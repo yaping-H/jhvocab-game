@@ -710,7 +710,7 @@ function startLearn(key) {
   const ids = info.ids;
   session = {
     kind: 'learn', group: info.key, title: info.title, ids,
-    phases: ['flash', 'listen', 'zh', 'fill', 'cons', 'spell', 'retry'],
+    phases: ['flash', 'listen', 'zh', 'fill', 'cons', 'spell'],   // 冒險版：第一次學不做⑦錯題再練（錯的字留給之後的複習）
     pi: Game.on() ? 1 : 0, queue: [], qi: 0,   // 冒險版：閃卡略過，直接從②開始（想看閃卡可以點上面的①）
     mistakes: new Map(), // id -> Set(錯過的題型)
     spellClean: new Map(), // id -> 第一次拼字是否全對
