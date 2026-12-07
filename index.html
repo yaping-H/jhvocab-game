@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>單字王 冒險版</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="單字冒險">
+<meta name="theme-color" content="#ffffff">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<header id="topbar">
+  <button id="homeBtn" class="link" hidden>← 首頁</button>
+  <div id="title">單字王 <span class="g-tag">冒險版</span></div>
+  <div id="coinHud" hidden></div>
+  <div id="crumb"></div>
+</header>
+<main id="app"><p class="muted center" style="margin-top:40px">載入中…</p></main>
+<div id="toast" hidden></div>
+<script src="words.js"></script>
+<script src="textbooks.js"></script>
+<script src="audio_index.js"></script>
+<script src="cnn.js" onerror="void 0"></script>
+<script src="game.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

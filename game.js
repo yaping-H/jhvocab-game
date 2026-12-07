@@ -1,0 +1,610 @@
+'use strict';
+/* 單字王 冒險版 — 遊戲層（金幣、裝備、角色、PvP、開場劇情）
+   原創方塊像素風格。學習流程（app.js）只在幾個地方呼叫 Game.xxx，關掉遊戲模式就完全不影響學習。 */
+
+const Game = (() => {
+  const KEY = 'jhvocab-game:rpg';
+  const SLOTS = ['weapon', 'helmet', 'chest', 'legs', 'boots', 'shield', 'cape', 'wings'];
+  const SLOT_NAME = { weapon: '武器', helmet: '頭盔', chest: '胸甲', legs: '護腿', boots: '靴子', shield: '盾牌', cape: '披風', wings: '飛行裝備' };
+  // 材質顏色（原創配色）
+  const MAT = {
+    wood: { n: '木頭', c: '#a8743f', d: '#6e4a27', l: '#c99a62' },
+    leather: { n: '皮革', c: '#a8643a', d: '#7a4223', l: '#c98458' },
+    stone: { n: '石頭', c: '#8f9399', d: '#62666c', l: '#b4b8bd' },
+    iron: { n: '鐵', c: '#d9dde2', d: '#9aa1aa', l: '#ffffff' },
+    diamond: { n: '鑽石', c: '#4fe3dc', d: '#1fa9a3', l: '#b8fffb' },
+    star: { n: '星耀', c: '#a56bff', d: '#6a35d1', l: '#e2ccff' },
+    red: { n: '紅', c: '#d8433a', d: '#962a24', l: '#f07a72' },
+    sky: { n: '天藍', c: '#3f8fe0', d: '#24609e', l: '#8cc4ff' },
+    cloth: { n: '布', c: '#e8e2d0', d: '#b3ab95', l: '#ffffff' },
+  };
+  // 裝備表：價格依「一組 10 字 × 5 種題型 = 50 題，首次答對 1000」設計。
+  // 一組答對 75%（約 37,500 + 訂正獎勵）剛好買得起 鑽石頭盔 32,000 + 木劍 4,000。
+  const ITEMS = [
+    { id: 'sw_wood', s: 'weapon', m: 'wood', kind: 'sword', n: '木劍', p: 4000, atk: 4 },
+    { id: 'sw_stone', s: 'weapon', m: 'stone', kind: 'sword', n: '石劍', p: 9000, atk: 6 },
+    { id: 'sw_iron', s: 'weapon', m: 'iron', kind: 'sword', n: '鐵劍', p: 22000, atk: 9 },
+    { id: 'hm_iron', s: 'weapon', m: 'iron', kind: 'hammer', n: '鐵重錘', p: 48000, atk: 12 },
+    { id: 'sw_dia', s: 'weapon', m: 'diamond', kind: 'sword', n: '鑽石劍', p: 64000, atk: 14 },
+    { id: 'hm_dia', s: 'weapon', m: 'diamond', kind: 'hammer', n: '鑽石重錘', p: 120000, atk: 18 },
+    { id: 'sw_star', s: 'weapon', m: 'star', kind: 'sword', n: '星耀劍', p: 170000, atk: 21 },
+    { id: 'hm_star', s: 'weapon', m: 'star', kind: 'hammer', n: '星耀重錘', p: 280000, atk: 26 },
+
+    { id: 'he_leather', s: 'helmet', m: 'leather', n: '皮革頭盔', p: 2500, def: 1 },
+    { id: 'he_stone', s: 'helmet', m: 'stone', n: '石頭頭盔', p: 6000, def: 2 },
+    { id: 'he_iron', s: 'helmet', m: 'iron', n: '鐵頭盔', p: 14000, def: 3 },
+    { id: 'he_dia', s: 'helmet', m: 'diamond', n: '鑽石頭盔', p: 32000, def: 5 },
+    { id: 'he_star', s: 'helmet', m: 'star', n: '星耀頭盔', p: 85000, def: 7 },
+
+    { id: 'ch_leather', s: 'chest', m: 'leather', n: '皮革胸甲', p: 4000, def: 2 },
+    { id: 'ch_stone', s: 'chest', m: 'stone', n: '石頭胸甲', p: 9600, def: 3 },
+    { id: 'ch_iron', s: 'chest', m: 'iron', n: '鐵胸甲', p: 22400, def: 5 },
+    { id: 'ch_dia', s: 'chest', m: 'diamond', n: '鑽石胸甲', p: 51200, def: 8 },
+    { id: 'ch_star', s: 'chest', m: 'star', n: '星耀胸甲', p: 136000, def: 11 },
+
+    { id: 'lg_leather', s: 'legs', m: 'leather', n: '皮革護腿', p: 3500, def: 1 },
+    { id: 'lg_stone', s: 'legs', m: 'stone', n: '石頭護腿', p: 8400, def: 2 },
+    { id: 'lg_iron', s: 'legs', m: 'iron', n: '鐵護腿', p: 19600, def: 4 },
+    { id: 'lg_dia', s: 'legs', m: 'diamond', n: '鑽石護腿', p: 44800, def: 7 },
+    { id: 'lg_star', s: 'legs', m: 'star', n: '星耀護腿', p: 119000, def: 10 },
+
+    { id: 'bt_leather', s: 'boots', m: 'leather', n: '皮革靴子', p: 2000, def: 1 },
+    { id: 'bt_stone', s: 'boots', m: 'stone', n: '石頭靴子', p: 4800, def: 1 },
+    { id: 'bt_iron', s: 'boots', m: 'iron', n: '鐵靴子', p: 11200, def: 2 },
+    { id: 'bt_dia', s: 'boots', m: 'diamond', n: '鑽石靴子', p: 25600, def: 4 },
+    { id: 'bt_star', s: 'boots', m: 'star', n: '星耀靴子', p: 68000, def: 6 },
+
+    { id: 'sh_wood', s: 'shield', m: 'wood', n: '木盾', p: 4500, def: 2 },
+    { id: 'sh_iron', s: 'shield', m: 'iron', n: '鐵盾', p: 20000, def: 4 },
+    { id: 'sh_dia', s: 'shield', m: 'diamond', n: '鑽石盾', p: 54000, def: 7 },
+    { id: 'sh_star', s: 'shield', m: 'star', n: '星耀盾', p: 140000, def: 10 },
+
+    { id: 'cp_red', s: 'cape', m: 'red', n: '紅色披風', p: 8000, def: 1 },
+    { id: 'cp_sky', s: 'cape', m: 'sky', n: '天藍披風', p: 8000, def: 1 },
+    { id: 'cp_star', s: 'cape', m: 'star', n: '星耀披風', p: 30000, def: 2 },
+
+    { id: 'wg_cloth', s: 'wings', m: 'cloth', n: '滑翔翼', p: 60000, spd: 4 },
+    { id: 'wg_star', s: 'wings', m: 'star', n: '星耀飛翼', p: 220000, spd: 8 },
+  ];
+  const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
+  const QBIT = { listen: 1, zh: 2, fill: 4, cons: 8, spell: 16 };
+  const PAY = { first: 1000, fix: 200, review: 500, reviewFix: 100 };
+  const BOSS = { name: '星錘霸主', eq: { weapon: 'hm_star', helmet: 'he_star', chest: 'ch_star', legs: 'lg_star', boots: 'bt_star', shield: null, cape: 'cp_star', wings: 'wg_star' }, skill: 0.92 };
+  const OPP_NAMES = ['草原劍士', '礦坑阿土', '紅帽小隊長', '霜雪騎士', '沙漠遊俠', '熔岩戰士', '雲端騎士', '月光劍客', '方塊阿凱', '竹林小俠', '河岸守衛', '峽谷探險家', '黃昏騎士', '晨星劍士', '雷雲小將', '冰原遊俠'];
+  const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#ffdbac', '#8d5524'];
+  const SHIRTS = ['#3fa7d6', '#59cd90', '#ee6352', '#fac05e', '#7b6cf6', '#f78fb3', '#4ecdc4'];
+  const HAIRS = ['#3b2a1a', '#1f1f1f', '#7a4a1f', '#c9a227', '#5a2e0e'];
+
+  const DEF = () => ({ v: 1, on: true, intro: false, coins: 0, earned: 0, owned: [], eq: {}, q: {}, rv: {}, rvf: {}, tickets: [], wins: 0, losses: 0, accHist: [], rvAcc: [], boss: 0, bossDay: -1, notified: 0, look: { skin: 0, shirt: 0, hair: 0 } });
+  let G = DEF();
+
+  const load = () => {
+    try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && raw.v) G = { ...DEF(), ...raw, eq: raw.eq || {}, look: { ...DEF().look, ...(raw.look || {}) } }; } catch (e) { /* 壞掉就重來 */ }
+  };
+  let _t = null;
+  const save = now => {
+    clearTimeout(_t);
+    const run = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* ignore */ } };
+    if (now) run(); else _t = setTimeout(run, 300);
+  };
+  const on = () => G.on;
+  const fmt = n => Math.round(n).toLocaleString('en-US');
+  const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
+
+  /* ---------------- 戰力 ---------------- */
+  function stats(eq) {
+    let atk = 0, def = 0, spd = 0;
+    for (const s of SLOTS) { const it = ITEM[eq[s]]; if (it) { atk += it.atk || 0; def += it.def || 0; spd += it.spd || 0; } }
+    return { atk, def, spd };
+  }
+  // 戰力 = 裝備（攻擊 × 防禦 × 飛行）× 答題實力（答對率的 1.5 次方，答對率太低就打不贏）
+  const gearPower = eq => { const s = stats(eq); return (8 + s.atk) * (20 + s.def) * (1 + s.spd / 50); };
+  const power = (eq, skill) => Math.round(gearPower(eq) * Math.pow(Math.max(0.05, skill), 1.5) / 2);
+
+  // 依預算挑一套合理的裝備（給 AI 對手用）：每次買「每塊錢增加最多戰力」的升級
+  function loadout(budget) {
+    const eq = {};
+    let left = budget;
+    for (let guard = 0; guard < 40; guard++) {
+      const base = gearPower(eq);
+      let best = null, bestV = 0;
+      for (const it of ITEMS) {
+        const cur = ITEM[eq[it.s]];
+        if (cur && cur.p >= it.p) continue;
+        const cost = it.p - (cur ? cur.p * 0.5 : 0); // 汰換舊裝備當作折一半
+        if (cost > left) continue;
+        const v = (gearPower({ ...eq, [it.s]: it.id }) - base) / cost;
+        if (v > bestV) { bestV = v; best = { it, cost }; }
+      }
+      if (!best) break;
+      eq[best.it.s] = best.it.id; left -= best.cost;
+    }
+    return eq;
+  }
+  // 同級對手：等級 = 已贏的場數。預算約等於「每組答對約 65% 的同學」到這一級存的錢
+  const level = () => G.wins + 1;
+  function opponent(seed) {
+    const n = G.wins;
+    const r = rng(seed);
+    const budget = (20000 + 24000 * n) * (0.94 + r() * 0.1);
+    return {
+      name: OPP_NAMES[Math.floor(r() * OPP_NAMES.length)], lv: n + 1,
+      eq: loadout(budget), skill: 0.63 + r() * 0.04,
+      look: { skin: Math.floor(r() * SKINS.length), shirt: Math.floor(r() * SHIRTS.length), hair: Math.floor(r() * HAIRS.length) },
+    };
+  }
+  function rng(seed) {
+    let h = 2166136261;
+    for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    return () => { h += 0x6D2B79F5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  // 長期複習成績：最近 5 次複習的答對率（沒複習過就用這組的答對率）
+  const reviewSkill = fallback => (G.rvAcc.length ? avg(G.rvAcc) : fallback);
+  const ticketSkill = t => 0.8 * t.acc + 0.2 * reviewSkill(t.acc);
+  const bossSkill = () => { const a = G.accHist.length ? avg(G.accHist.slice(-3)) : 0; return 0.8 * a + 0.2 * reviewSkill(a); };
+
+  /* ---------------- 賺錢（app.js 每答完一題呼叫） ---------------- */
+  function answer(session, id, type, firstTry) {
+    if (!session) return;
+    const phase = session.phases[session.pi];
+    const st = session.gst = session.gst || { q: 0, ok: 0, sq: 0, sok: 0, coins: 0 };
+    if (phase !== 'retry' && phase !== 'reflash') {
+      st.q++; if (firstTry) st.ok++;
+      if (type === 'spell') { st.sq++; if (firstTry) st.sok++; }
+    }
+    if (!G.on || !firstTry) return;
+    let pay = 0;
+    if (session.kind === 'learn') {
+      const bit = QBIT[type] || 0;
+      const fixBit = bit << 5;
+      const cur = G.q[id] || 0;
+      if (phase !== 'retry') { if (!(cur & bit)) { pay = PAY.first; G.q[id] = cur | bit; } }
+      else if (!(cur & bit) && !(cur & fixBit)) { pay = PAY.fix; G.q[id] = cur | fixBit; }
+    } else {
+      const t = today();
+      if (phase === 'spell') { if (G.rv[id] !== t) { pay = PAY.review; G.rv[id] = t; } }
+      else if (phase === 'retry') { if (G.rvf[id] !== t) { pay = PAY.reviewFix; G.rvf[id] = t; } }
+    }
+    if (!pay) return;
+    addCoins(pay);
+    st.coins += pay;
+    floatCoin(pay);
+  }
+  function addCoins(n) {
+    G.coins += n; G.earned += n; save();
+    hud(true);
+    // 存到可以買新裝備時，小小提醒一下（不擋住學習）
+    const up = bestAffordable();
+    if (up && up.p > G.notified) { G.notified = up.p; save(); setTimeout(() => toast(`🛒 金幣夠了！可以換「${up.n}」囉（學完再去商店）`, 2600), 900); }
+  }
+  // 買得起、而且比身上那件更好的最貴一件
+  function bestAffordable() {
+    let best = null;
+    for (const it of ITEMS) {
+      if (G.owned.includes(it.id) || it.p > G.coins) continue;
+      const cur = ITEM[G.eq[it.s]];
+      if (cur && cur.p >= it.p) continue;
+      if (!best || it.p > best.p) best = it;
+    }
+    return best;
+  }
+  function floatCoin(n) {
+    const el = document.createElement('div');
+    el.className = 'coin-float';
+    el.textContent = `+${fmt(n)} 💰`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1300);
+    coinSound(n >= 1000);
+  }
+
+  /* ---------------- 一組學完（app.js 的 finishSession 呼叫） ---------------- */
+  // 回傳結算畫面要顯示的資料
+  function finish(session, firstTime) {
+    const st = session.gst || { q: 0, ok: 0, sq: 0, sok: 0, coins: 0 };
+    const acc = st.q ? st.ok / st.q : 0;
+    const res = { coins: st.coins, acc, q: st.q, ok: st.ok, ticket: null, reason: '' };
+    if (session.kind === 'review') {
+      if (st.q) { G.rvAcc = [...G.rvAcc, acc].slice(-5); }
+      save(true);
+      return res;
+    }
+    if (!firstTime) res.reason = '這組之前學過了，重學一次不會再給對戰券（但答對新的題目一樣有金幣）。';
+    else if (st.q < 15) res.reason = '這次答的題目太少（跳過太多關），沒有得到對戰券。';
+    else {
+      const t = { g: session.group, title: session.title, acc, spell: st.sq ? st.sok / st.sq : acc, d: today(), id: Date.now().toString(36) };
+      G.tickets.push(t);
+      G.accHist = [...G.accHist, acc].slice(-5);
+      res.ticket = t;
+    }
+    save(true);
+    return res;
+  }
+  function resultHtml(res) {
+    if (!G.on) return '';
+    const pct = Math.round(res.acc * 100);
+    return `<div class="g-result">
+      <div class="g-result-row"><span>💰 這一回合賺到 <b>${fmt(res.coins)}</b> 金幣</span><span>目前共 <b>${fmt(G.coins)}</b></span></div>
+      ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
+      ${res.ticket ? `<div class="g-ticket">⚔️ 獲得一張 <b>PvP 對戰券</b>！${pct >= 75 ? '答對率很高，戰鬥力很強！' : '答對率越高，戰鬥越容易贏。'}</div>
+        <div class="row" style="justify-content:center"><button class="btn gbtn" id="gShop">🛒 去商店</button><button class="btn gbtn fight" id="gFight">⚔️ 去對戰</button></div>`
+        : res.reason ? `<p class="muted small">${res.reason}</p>` : ''}
+    </div>`;
+  }
+  function bindResult(back) {
+    const a = document.getElementById('gShop'), b = document.getElementById('gFight');
+    if (a) a.onclick = () => showShop(back);
+    if (b) b.onclick = () => showArena(back);
+  }
+
+  /* ---------------- 首頁的遊戲列 ---------------- */
+  function homeHtml() {
+    if (!G.on) return '';
+    const p = power(G.eq, G.accHist.length ? avg(G.accHist) : 0.75);
+    const up = bestAffordable();
+    return `<div class="g-home">
+      <div class="g-home-av" id="gChar">${avatar(G.eq, G.look, 3)}</div>
+      <div class="g-home-info">
+        <div class="g-home-top"><b>💰 ${fmt(G.coins)}</b><span>Lv.${level()}</span><span>⚔️ 對戰券 ${G.tickets.length}</span></div>
+        <div class="g-home-btns">
+          <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店${up ? ' !' : ''}</button>
+          <button class="btn gbtn" id="gCharH">🧍 角色</button>
+          <button class="btn gbtn fight ${G.tickets.length ? 'glow' : ''}" id="gArenaH">⚔️ 對戰</button>
+        </div>
+        <div class="muted g-home-tip">${G.tickets.length ? '你有對戰券，可以去 PvP 了！' : '每學完一組新單字 → 得到 1 張對戰券'}</div>
+      </div>
+    </div>`;
+  }
+  function bindHome(back) {
+    if (!G.on) return;
+    document.getElementById('gShopH').onclick = () => showShop(back);
+    document.getElementById('gCharH').onclick = () => showChar(back);
+    document.getElementById('gChar').onclick = () => showChar(back);
+    document.getElementById('gArenaH').onclick = () => showArena(back);
+  }
+  // 上方的金幣顯示
+  function hud(bump) {
+    const el = document.getElementById('coinHud');
+    if (!el) return;
+    el.hidden = !G.on;
+    el.textContent = `💰 ${fmt(G.coins)}`;
+    if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  }
+
+  /* ---------------- 角色像素圖（原創 SVG） ---------------- */
+  // 20 × 34 格的方塊小人；eq 決定盔甲顏色、武器、盾牌、披風、翅膀
+  function avatar(eq, look, scale = 6, opts = {}) {
+    look = look || {};
+    const skin = SKINS[look.skin || 0], shirt = SHIRTS[look.shirt || 0], hair = HAIRS[look.hair || 0];
+    const R = [];
+    const r = (x, y, w, h, c) => R.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`);
+    const it = s => ITEM[eq[s]];
+    const mt = s => (it(s) ? MAT[it(s).m] : null);
+    // 翅膀（在身體後面）
+    const wg = it('wings');
+    if (wg) {
+      const m = MAT[wg.m];
+      r(0, 10, 5, 3, m.l); r(1, 13, 5, 4, m.c); r(2, 17, 4, 4, m.d); r(0, 13, 1, 6, m.d);
+      r(15, 10, 5, 3, m.l); r(14, 13, 5, 4, m.c); r(14, 17, 4, 4, m.d); r(19, 13, 1, 6, m.d);
+    }
+    // 披風
+    const cp = mt('cape');
+    if (cp) { r(6, 10, 8, 17, cp.d); r(5, 26, 10, 1, cp.d); }
+    // 頭
+    r(6, 2, 8, 8, skin); r(6, 2, 8, 2, hair); r(6, 4, 1, 2, hair); r(13, 4, 1, 2, hair);
+    r(8, 6, 1, 1, '#1d2433'); r(11, 6, 1, 1, '#1d2433'); r(9, 8, 2, 1, '#9b5b4b');
+    const hm = mt('helmet');
+    if (hm) { r(5, 1, 10, 3, hm.c); r(5, 4, 1, 4, hm.c); r(14, 4, 1, 4, hm.c); r(6, 1, 8, 1, hm.l); r(5, 3, 10, 1, hm.d); }
+    // 身體與手
+    r(6, 10, 8, 8, shirt); r(4, 10, 2, 7, shirt); r(14, 10, 2, 7, shirt); r(4, 17, 2, 2, skin); r(14, 17, 2, 2, skin);
+    const ch = mt('chest');
+    if (ch) { r(6, 10, 8, 8, ch.c); r(4, 10, 2, 4, ch.c); r(14, 10, 2, 4, ch.c); r(7, 11, 6, 1, ch.l); r(6, 17, 8, 1, ch.d); r(9, 12, 2, 4, ch.d); }
+    // 腿
+    r(6, 18, 4, 8, '#3b4a8a'); r(10, 18, 4, 8, '#33407a');
+    const lg = mt('legs');
+    if (lg) { r(6, 18, 8, 2, lg.d); r(6, 20, 3, 5, lg.c); r(11, 20, 3, 5, lg.c); r(9, 20, 2, 5, lg.d); }
+    // 鞋子
+    const bt = mt('boots');
+    r(6, 26, 4, 2, bt ? bt.c : '#5b3a1e'); r(10, 26, 4, 2, bt ? bt.c : '#5b3a1e');
+    if (bt) { r(6, 27, 4, 1, bt.d); r(10, 27, 4, 1, bt.d); }
+    // 盾牌（左手）
+    const sh = mt('shield');
+    if (sh) { r(1, 12, 5, 8, sh.d); r(2, 13, 3, 6, sh.c); r(3, 14, 1, 4, sh.l); }
+    // 武器（右手）
+    const wp = it('weapon');
+    if (wp) {
+      const m = MAT[wp.m];
+      if (wp.kind === 'hammer') { r(16, 7, 2, 13, '#6e4a27'); r(13, 3, 8, 5, m.c); r(13, 3, 8, 1, m.l); r(13, 7, 8, 1, m.d); }
+      else { r(16, 5, 2, 11, m.c); r(16, 5, 1, 11, m.l); r(17, 4, 1, 1, m.c); r(14, 16, 6, 1, m.d); r(16, 17, 2, 3, '#6e4a27'); }
+    }
+    if (opts.star && (wp && wp.m === 'star')) R.push('<rect x="0" y="0" width="20" height="30" fill="url(#gl)" opacity=".25"/>');
+    return `<svg class="px ${opts.cls || ''}" viewBox="0 0 20 30" width="${20 * scale}" height="${30 * scale}" shape-rendering="crispEdges" aria-hidden="true">${opts.star ? '<defs><radialGradient id="gl"><stop offset="0" stop-color="#e2ccff"/><stop offset="1" stop-color="#e2ccff" stop-opacity="0"/></radialGradient></defs>' : ''}${R.join('')}</svg>`;
+  }
+  const itemIcon = it => avatar({ [it.s]: it.id }, null, 2, { cls: 'icon-only s-' + it.s });
+
+  /* ---------------- 商店 ---------------- */
+  function showShop(back, slot) {
+    slot = slot || 'weapon';
+    const list = ITEMS.filter(x => x.s === slot);
+    screen(`<div class="stack g-page">
+      <div class="g-head"><h2>🛒 裝備商店</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+      <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
+      <div class="g-shop">${list.map(it => {
+        const own = G.owned.includes(it.id), worn = G.eq[it.s] === it.id;
+        const stat = it.atk ? `攻擊 +${it.atk}` : it.def ? `防禦 +${it.def}` : `飛行 +${it.spd}`;
+        return `<div class="g-item ${worn ? 'worn' : ''}">
+          <div class="g-item-pic m-${it.m}">${shopPic(it)}</div>
+          <div class="g-item-txt"><b>${it.n}</b><span class="muted">${stat}</span><span class="g-price">${own ? (worn ? '✓ 穿在身上' : '已擁有') : '💰 ' + fmt(it.p)}</span></div>
+          ${own ? (worn ? '<button class="btn ghost small-btn" disabled>使用中</button>' : `<button class="btn small-btn" data-eq="${it.id}">換上</button>`)
+            : `<button class="btn primary small-btn" data-buy="${it.id}" ${G.coins < it.p ? 'disabled' : ''}>${G.coins < it.p ? `差 ${fmt(it.p - G.coins)}` : '購買'}</button>`}
+        </div>`;
+      }).join('')}</div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToChar" style="margin-left:auto">🧍 看我的角色</button></div>
+    </div>`, { crumb: '商店' });
+    $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.s)));
+    $$('[data-buy]').forEach(b => (b.onclick = () => {
+      const it = ITEM[b.dataset.buy];
+      if (G.coins < it.p) return;
+      if (!confirm(`要花 ${fmt(it.p)} 金幣買「${it.n}」嗎？`)) return;
+      G.coins -= it.p; G.owned.push(it.id); G.eq[it.s] = it.id; save(true); hud();
+      buySound(); toast(`買到「${it.n}」，已經穿上了！`);
+      showShop(back, slot);
+    }));
+    $$('[data-eq]').forEach(b => (b.onclick = () => { const it = ITEM[b.dataset.eq]; G.eq[it.s] = it.id; save(true); toast(`換上「${it.n}」`); showShop(back, slot); }));
+    $('#gBack').onclick = back;
+    $('#gToChar').onclick = () => showChar(back);
+  }
+  // 商店小圖：只畫這件裝備（穿在灰色人形上）
+  const shopPic = it => avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 2.2);
+
+  /* ---------------- 角色 ---------------- */
+  function showChar(back) {
+    const s = stats(G.eq);
+    const sk = G.accHist.length ? avg(G.accHist) : null;
+    const bp = power(G.eq, bossSkill() || 0.75), bossP = power(BOSS.eq, BOSS.skill);
+    screen(`<div class="stack g-page">
+      <div class="g-head"><h2>🧍 我的角色</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+      <div class="g-char">
+        <div class="g-stage">${avatar(G.eq, G.look, 8)}</div>
+        <div class="g-char-info">
+          <div class="g-statline">Lv.<b>${level()}</b>　勝 ${G.wins}・敗 ${G.losses}</div>
+          <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
+          <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
+          <div class="g-slots">${SLOTS.map(sl => { const it = ITEM[G.eq[sl]]; return `<div class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${ITEM[id].n}</option>`).join('')}</select></div>`; }).join('')}</div>
+          <div class="g-look"><span>外觀：</span><button class="btn small-btn" data-lk="skin">膚色</button><button class="btn small-btn" data-lk="shirt">衣服</button><button class="btn small-btn" data-lk="hair">頭髮</button></div>
+        </div>
+      </div>
+      <div class="card g-boss">
+        <div class="g-boss-pic">${avatar(BOSS.eq, { skin: 1, shirt: 4, hair: 1 }, 3, { star: true })}</div>
+        <div><b>最終目標：${BOSS.name}</b><p class="muted small" style="margin:4px 0">開場把你打飛的神秘高手。你的戰力 <b>${fmt(bp)}</b>／他的戰力 <b>${fmt(bossP)}</b></p>
+        <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${BOSS.name}</button>
+        <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
+      </div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToShop" style="margin-left:auto">🛒 去商店</button></div>
+    </div>`, { crumb: '角色' });
+    $$('select[data-sl]').forEach(sel => (sel.onchange = () => { G.eq[sel.dataset.sl] = sel.value || null; save(true); showChar(back); }));
+    $$('[data-lk]').forEach(b => (b.onclick = () => { const k = b.dataset.lk, n = { skin: SKINS, shirt: SHIRTS, hair: HAIRS }[k].length; G.look[k] = ((G.look[k] || 0) + 1) % n; save(true); showChar(back); }));
+    $('#gBack').onclick = back;
+    $('#gToShop').onclick = () => showShop(back);
+    $('#gBoss').onclick = () => {
+      if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
+      G.bossDay = today(); save(true);
+      const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill() };
+      const foe = { name: BOSS.name, eq: BOSS.eq, look: { skin: 1, shirt: 4, hair: 1 }, skill: BOSS.skill, boss: true };
+      battle(me, foe, `boss-${today()}`, win => {
+        if (win) { G.boss++; save(true); }
+        return win ? `你打敗了${BOSS.name}！你是真正的單字王！` : `${BOSS.name}：「還差得遠呢！繼續學單字吧。」`;
+      }, () => showChar(back));
+    };
+  }
+
+  /* ---------------- PvP 競技場 ---------------- */
+  function showArena(back) {
+    const t = G.tickets[0];
+    if (!t) {
+      screen(`<div class="stack g-page"><div class="g-head"><h2>⚔️ PvP 競技場</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+        <div class="card center"><p style="font-size:44px;margin:0">🎟️</p><h3>還沒有對戰券</h3><p class="muted">每學完一組新的 10 個單字，就能得到 1 張對戰券，跟同等級的對手比一場。</p></div>
+        <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div></div>`, { crumb: 'PvP' });
+      $('#gBack').onclick = back;
+      return;
+    }
+    const foe = opponent(t.id + ':' + G.wins);
+    const skill = ticketSkill(t);
+    const myP = power(G.eq, skill), foeP = power(foe.eq, foe.skill);
+    const fs = stats(foe.eq), ms = stats(G.eq);
+    screen(`<div class="stack g-page">
+      <div class="g-head"><h2>⚔️ PvP 競技場</h2><div class="g-coins">🎟️ 對戰券 ${G.tickets.length}</div></div>
+      <p class="muted small" style="margin:0">用「${esc(t.title)}」的成績出戰：第一次就答對 ${Math.round(t.acc * 100)}%。只會配到同等級（Lv.${level()}）的對手。</p>
+      <div class="g-vs">
+        <div class="g-fighter"><div class="g-name">你 <span>Lv.${level()}</span></div>${avatar(G.eq, G.look, 5)}<div class="g-mini">⚔️${ms.atk} 🛡️${ms.def} 🎯${Math.round(skill * 100)}%</div><div class="g-pow">戰力 ${fmt(myP)}</div></div>
+        <div class="g-vs-txt">VS</div>
+        <div class="g-fighter"><div class="g-name">${foe.name} <span>Lv.${foe.lv}</span></div><div class="flip">${avatar(foe.eq, foe.look, 5)}</div><div class="g-mini">⚔️${fs.atk} 🛡️${fs.def} 🎯${Math.round(foe.skill * 100)}%</div><div class="g-pow">戰力 ${fmt(foeP)}</div></div>
+      </div>
+      <div class="row" style="justify-content:center"><button class="btn primary big" id="gGo">⚔️ 開始對戰</button></div>
+      <p class="muted small center">戰力 = 裝備 × 答對率。輸了不會扣金幣或裝備，對戰券也會留著，可以買裝備或做完複習再來。</p>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToShop" style="margin-left:auto">🛒 先去買裝備</button></div>
+    </div>`, { crumb: 'PvP' });
+    $('#gBack').onclick = back;
+    $('#gToShop').onclick = () => showShop(back);
+    $('#gGo').onclick = () => {
+      const me = { name: '你', eq: G.eq, look: G.look, skill };
+      battle(me, foe, t.id + ':' + G.wins + ':' + G.losses, win => {
+        if (win) { G.wins++; G.tickets.shift(); addCoins(2000); }
+        else G.losses++;
+        save(true);
+        return win ? `你贏了！升到 Lv.${level()}，還得到 2,000 金幣獎勵！` : '這次輸了，但什麼都沒有被扣。對戰券還在，買新裝備或把複習做完，再來挑戰！';
+      }, () => showArena(back));
+    };
+  }
+
+  /* ---------------- 自動戰鬥動畫（約 12 秒，可跳過） ---------------- */
+  function battle(me, foe, seed, onEnd, after) {
+    const r = rng(seed);
+    const pa = power(me.eq, me.skill), pb = power(foe.eq, foe.skill);
+    // 結果：戰力比 × 一點點運氣（±6%）
+    const win = pa * (0.94 + r() * 0.12) > pb * (0.94 + r() * 0.12);
+    // 劇本：輸的一方 HP 歸零，贏的一方剩下的 HP 跟戰力差有關
+    const ratio = win ? pb / pa : pa / pb;
+    const winnerLeft = Math.max(8, Math.min(85, Math.round((1 - ratio) * 120 + 12)));
+    const rounds = 8;
+    const lossW = 100 - winnerLeft; // 贏家總共被扣的血
+    const dmgFor = (total, n) => {
+      const parts = Array.from({ length: n }, () => 0.6 + r());
+      const s = parts.reduce((x, y) => x + y, 0);
+      const out = parts.map(p => Math.max(1, Math.round(p / s * total)));
+      out[n - 1] += total - out.reduce((x, y) => x + y, 0); // 加起來剛好等於 total
+      return out;
+    };
+    const W = win ? 'a' : 'b', L = win ? 'b' : 'a';
+    const toLoser = dmgFor(100, rounds / 2), toWinner = dmgFor(lossW, rounds / 2);
+    // 輸家先攻、贏家後攻，所以最後一擊一定是贏家
+    const hits = Array.from({ length: rounds }, (_, i) => (i % 2 === 0 ? { by: L, d: toWinner[i >> 1] } : { by: W, d: toLoser[i >> 1] }));
+    let hpA = 100, hpB = 100;
+
+    screen(`<div class="g-battle">
+      <div class="g-bars">
+        <div class="g-hp"><span>${esc(me.name)}</span><div class="g-hpbar"><i id="hpA" style="width:100%"></i></div></div>
+        <div class="g-hp right"><span>${esc(foe.name)}</span><div class="g-hpbar"><i id="hpB" style="width:100%"></i></div></div>
+      </div>
+      <div class="g-arena ${foe.boss ? 'boss' : ''}">
+        <div class="g-sky"></div>
+        <div class="g-f a" id="fA">${avatar(me.eq, me.look, 5)}</div>
+        <div class="g-f b" id="fB"><div class="flip">${avatar(foe.eq, foe.look, 5, { star: !!foe.boss })}</div></div>
+        <div class="g-ground"></div>
+        <div id="gFx"></div>
+      </div>
+      <div class="g-log" id="gLog">對戰開始！</div>
+      <div class="row" style="justify-content:center"><button class="btn ghost" id="gSkip">跳過動畫 ⏭</button></div>
+    </div>`, { crumb: '對戰中', home: false });
+    let i = 0, ended = false, timer = null;
+    const lines = { a: ['你揮出一擊！', '你使出旋風斬！', '你跳起來重擊！', '你看準空檔出手！'], b: [`${foe.name}反擊！`, `${foe.name}衝過來了！`, `${foe.name}用力一揮！`, `${foe.name}發動猛攻！`] };
+    const show = () => {
+      $('#hpA').style.width = Math.max(0, hpA) + '%';
+      $('#hpB').style.width = Math.max(0, hpB) + '%';
+    };
+    const step = () => {
+      if (ended) return;
+      if (i >= hits.length) return end();
+      const h = hits[i++];
+      const atk = h.by === 'a' ? $('#fA') : $('#fB'), def = h.by === 'a' ? $('#fB') : $('#fA');
+      atk.classList.remove('hit', 'lunge'); def.classList.remove('hurt'); void atk.offsetWidth;
+      atk.classList.add('lunge');
+      setTimeout(() => {
+        if (ended) return;
+        def.classList.add('hurt');
+        if (h.by === 'a') hpB -= h.d; else hpA -= h.d;
+        show();
+        const fx = document.createElement('div');
+        fx.className = 'g-dmg ' + (h.by === 'a' ? 'onb' : 'ona');
+        fx.textContent = '-' + h.d;
+        $('#gFx').appendChild(fx);
+        setTimeout(() => fx.remove(), 900);
+        hitSound();
+        $('#gLog').textContent = lines[h.by][Math.floor(r() * 4)] + `（-${h.d}）`;
+      }, 260);
+      timer = setTimeout(step, 1300);
+    };
+    const end = () => {
+      if (ended) return;
+      ended = true; clearTimeout(timer);
+      hpA = win ? winnerLeft : 0; hpB = win ? 0 : winnerLeft; show();
+      (win ? $('#fB') : $('#fA')).classList.add('down');
+      const msg = onEnd(win);
+      win ? winSound() : null;
+      setTimeout(() => {
+        const box = document.createElement('div');
+        box.className = 'g-over ' + (win ? 'win' : 'lose');
+        box.innerHTML = `<h2>${win ? '🏆 勝利！' : '💫 這次輸了'}</h2><p>${esc(msg)}</p>
+          <p class="muted small">你的戰力 ${fmt(pa)}　對手戰力 ${fmt(pb)}</p>
+          <div class="row" style="justify-content:center"><button class="btn primary" id="gOk">好</button></div>`;
+        $('.g-battle').appendChild(box);
+        hud();
+        $('#gOk').onclick = after;
+      }, 500);
+    };
+    $('#gSkip').onclick = end;
+    setTimeout(step, 700);
+  }
+
+  /* ---------------- 開場劇情 ---------------- */
+  function showIntro(done) {
+    const hero = {}, boss = BOSS.eq;
+    const scenes = [
+      { t: '方塊平原的夜晚，你一個人在練習揮木棍……', a: 'calm' },
+      { t: '突然，天空裂開一道紫色閃光！', a: 'flash' },
+      { t: `一個穿著全套星耀盔甲、背著飛翼、扛著巨大重錘的神秘高手從天而降——他就是「${BOSS.name}」。`, a: 'land' },
+      { t: '「咚！」他只揮了一錘，就把你打飛到十格遠。', a: 'smash' },
+      { t: `${BOSS.name}：「就這點本事？」`, a: 'taunt' },
+      { t: '你爬起來大喊：「我要跟你 PK！等我變強！」', a: 'shout' },
+      { t: `${BOSS.name}：「哈哈，好啊。聽說真正的力量藏在英文單字裡。答對一題，就能得到 1,000 金幣。存錢買裝備，再來找我吧！」`, a: 'leave' },
+      { t: 'end' },
+    ];
+    let k = 0;
+    const draw = () => {
+      const s = scenes[k];
+      if (s.t === 'end') {
+        screen(`<div class="card center stack g-intro-end">
+          <h2 style="margin:0">⚔️ 你的冒險開始了！</h2>
+          <div class="g-rules">
+            <div>📖 每組 10 個單字，照原本的七個步驟學</div>
+            <div>💰 第一次就答對：<b>+1,000</b>；答錯後訂正答對：<b>+200</b></div>
+            <div>🛒 用金幣買武器、頭盔、胸甲、護腿、靴子、盾牌、披風、飛行裝備</div>
+            <div>⚔️ 每學完一組新單字 → 1 張對戰券，跟同等級的對手 PvP</div>
+            <div>🎯 答對率越高，戰鬥越強；輸了也不會被扣任何東西</div>
+            <div>👑 最後目標：打敗${BOSS.name}！</div>
+          </div>
+          <button class="btn primary big" id="gStart">開始冒險 →</button>
+        </div>`, { home: false });
+        $('#gStart').onclick = () => { G.intro = true; save(true); done(); };
+        return;
+      }
+      screen(`<div class="g-story a-${s.a}">
+        <div class="g-arena story">
+          <div class="g-sky"></div>
+          <div class="g-f a ${s.a === 'smash' ? 'flyaway' : ''} ${['taunt', 'leave'].includes(s.a) ? 'down' : ''}" id="sHero">${avatar(hero, G.look, 5)}</div>
+          ${['calm'].includes(s.a) ? '' : `<div class="g-f b ${s.a === 'land' ? 'drop' : ''} ${s.a === 'leave' ? 'flyup' : ''} ${s.a === 'smash' ? 'lunge' : ''}" ${s.a === 'flash' ? 'style="opacity:0"' : ''}><div class="flip">${avatar(boss, { skin: 1, shirt: 4, hair: 1 }, 5, { star: true })}</div></div>`}
+          ${s.a === 'flash' ? '<div class="g-flash"></div>' : ''}
+          <div class="g-ground"></div>
+        </div>
+        <div class="g-say">${esc(s.t)}</div>
+        <div class="row" style="justify-content:space-between"><button class="btn ghost" id="sSkip">跳過劇情 ⏭</button><button class="btn primary" id="sNext">下一步 →</button></div>
+      </div>`, { home: false });
+      if (s.a === 'smash' || s.a === 'flash') hitSound();
+      $('#sNext').onclick = () => { k++; draw(); };
+      $('#sSkip').onclick = () => { k = scenes.length - 1; draw(); };
+      setKeys(e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k++; draw(); } });
+    };
+    draw();
+  }
+
+  /* ---------------- 設定 ---------------- */
+  function settingsHtml() {
+    return `<div class="setting"><label>遊戲模式</label><div class="row"><label><input type="checkbox" id="gOn" ${G.on ? 'checked' : ''}> 答題賺金幣、買裝備、PvP（關掉就只剩單純背單字）</label><button class="btn" id="gIntro">重看開場劇情</button></div></div>`;
+  }
+  function bindSettings(back) {
+    $('#gOn').onchange = e => { G.on = e.target.checked; save(true); hud(); };
+    $('#gIntro').onclick = () => showIntro(back);
+  }
+
+  /* ---------------- 音效（Web Audio 合成，不需要音檔） ---------------- */
+  const tone = (seq, type = 'square', vol = 0.08) => {
+    try {
+      _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = _ac.currentTime;
+      seq.forEach(([f, at, dur]) => {
+        const o = _ac.createOscillator(), g = _ac.createGain();
+        o.type = type; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(vol, t0 + at + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + at + dur);
+        o.connect(g).connect(_ac.destination); o.start(t0 + at); o.stop(t0 + at + dur + 0.05);
+      });
+    } catch (e) { /* ignore */ }
+  };
+  const coinSound = big => tone(big ? [[988, 0.25, 0.08], [1319, 0.33, 0.25]] : [[880, 0.25, 0.12]], 'square', 0.05);
+  const buySound = () => tone([[523, 0, 0.1], [659, 0.08, 0.1], [784, 0.16, 0.1], [1047, 0.24, 0.3]], 'square', 0.06);
+  const hitSound = () => tone([[140, 0, 0.12], [90, 0.04, 0.15]], 'sawtooth', 0.09);
+  const winSound = () => tone([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.5]], 'square', 0.07);
+
+  load();
+  return { on, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena,
+    _dbg: { G: () => G, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
+})();
