@@ -152,6 +152,7 @@ const Game = (() => {
       st.q++; if (firstTry) st.ok++;
       if (type === 'spell') { st.sq++; if (firstTry) st.sok++; }
     }
+    if (G.on) setTimeout(dock, 0);
     if (!G.on || !firstTry) return;
     let pay = 0;
     if (session.kind === 'learn') {
@@ -172,7 +173,7 @@ const Game = (() => {
   }
   function addCoins(n) {
     G.coins += n; G.earned += n; save();
-    hud(true);
+    hud(true); dock();
     // 存到可以買新裝備時，小小提醒一下（不擋住學習）
     const up = bestAffordable();
     if (up && up.p > G.notified) { G.notified = up.p; save(); setTimeout(() => toast(`🛒 金幣夠了！可以換「${up.n}」囉（學完再去商店）`, 2600), 900); }
@@ -209,7 +210,7 @@ const Game = (() => {
       return res;
     }
     if (!firstTime) res.reason = '這組之前學過了，重學一次不會再給對戰券（但答對新的題目一樣有金幣）。';
-    else if (st.q < 15) res.reason = '這次答的題目太少（跳過太多關），沒有得到對戰券。';
+    else if (st.q < need(session)) res.reason = `這次只答了 ${st.q} 題，要答到 ${need(session)} 題才有對戰券。`;
     else {
       const t = { g: session.group, title: session.title, acc, spell: st.sq ? st.sok / st.sq : acc, d: today(), id: Date.now().toString(36) };
       G.tickets.push(t);
@@ -234,6 +235,33 @@ const Game = (() => {
     const a = document.getElementById('gShop'), b = document.getElementById('gFight');
     if (a) a.onclick = () => showShop(back);
     if (b) b.onclick = () => showArena(back);
+  }
+
+  // 一組要答幾題才能闖關：30 題（字比較少的組，就是每個字 3 題）
+  const need = session => Math.min(30, 3 * session.ids.length);
+
+  /* ---------------- 右下角浮動按鈕：購物車（一直都在）＋ 直接闖關 ---------------- */
+  function dock() {
+    let d = document.getElementById('gDock');
+    if (!d) { d = document.createElement('div'); d.id = 'gDock'; document.body.appendChild(d); }
+    const hide = !G.on || document.querySelector('.g-battle, .g-story, .g-intro-end, .start, .g-page');
+    if (hide) { d.hidden = true; return; }
+    d.hidden = false;
+    const ses = typeof session !== 'undefined' ? session : null;
+    const live = ses && !ses.finished;
+    const canFight = live && ses.kind === 'learn' && ses.gst && ses.gst.q >= need(ses);
+    const up = bestAffordable();
+    d.innerHTML = `${canFight ? '<button class="g-dock-btn fight" id="gDockFight">⚔️ 直接闖關</button>' : ''}
+      <button class="g-dock-btn cart ${up ? 'lit' : ''}" id="gDockCart" title="商店">🛒${up ? '<span class="g-dot">可以買了！</span>' : ''}</button>`;
+    // 學到一半去商店：回來會回到剛剛那一題
+    const back = () => (live && session === ses && !ses.finished ? showItem() : showHome());
+    document.getElementById('gDockCart').onclick = () => showShop(back);
+    const f = document.getElementById('gDockFight');
+    if (f) f.onclick = () => {
+      if (!confirm(`你已經答了 ${ses.gst.q} 題，可以闖關了！\n\n要結束這一組，去買裝備、開戰嗎？（學到這裡的進度會記錄）`)) return;
+      Speech.stop();
+      finishSession();
+    };
   }
 
   /* ---------------- 首頁的遊戲列 ---------------- */
@@ -421,10 +449,12 @@ const Game = (() => {
       </div>
       <div class="row" style="justify-content:center"><button class="btn primary big" id="gGo">⚔️ 開始對戰</button></div>
       <p class="muted small center">戰力 = 裝備 × 答對率。輸了不會扣金幣或裝備，對戰券也會留著，可以買裝備或做完複習再來。</p>
-      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToShop" style="margin-left:auto">🛒 先去買裝備</button></div>
+      <div class="row" style="justify-content:center"><button class="btn gbtn" id="gToShop">🛒 先買裝備</button><button class="btn gbtn" id="gToChar">🧍 換裝備</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
     </div>`, { crumb: 'PvP' });
     $('#gBack').onclick = back;
-    $('#gToShop').onclick = () => showShop(back);
+    $('#gToShop').onclick = () => showShop(() => showArena(back));
+    $('#gToChar').onclick = () => showChar(() => showArena(back));
     $('#gGo').onclick = () => {
       const me = { name: '你', eq: G.eq, look: G.look, skill };
       battle(me, foe, t.id + ':' + G.wins + ':' + G.losses, win => {
@@ -526,52 +556,94 @@ const Game = (() => {
   }
 
   /* ---------------- 開場劇情 ---------------- */
+  // 劇情配音：用裝置內建的中文語音（iPhone 是「美佳」），旁白、高手、你各用不同的音調
+  function speak(text, who, tok, cur) {
+    return new Promise(res => {
+      if (!window.speechSynthesis || tok !== cur()) return res();
+      const t = text.replace(/[「」…—]/g, ' ').replace(/PK/g, 'P K');
+      const u = new SpeechSynthesisUtterance(t);
+      const v = Speech.zhVoice;
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'zh-TW';
+      u.pitch = who === 'boss' ? 0.4 : who === 'hero' ? 1.5 : 1;
+      u.rate = who === 'boss' ? 0.85 : who === 'hero' ? 1.15 : 1;
+      let fin = false;
+      const done = () => { if (!fin) { fin = true; clearTimeout(tm); res(); } };
+      u.onend = done; u.onerror = done;
+      const tm = setTimeout(done, 1500 + t.length * 300);
+      speechSynthesis.speak(u);
+    });
+  }
   function showIntro(done) {
     const hero = {}, boss = BOSS.eq;
+    const B = BOSS.name;
+    // 每一幕：畫面動作 a、音效 fx、台詞 lines（自動唸完自動下一幕）
     const scenes = [
-      { t: '方塊平原的夜晚，你一個人在練習揮木棍……', a: 'calm' },
-      { t: '突然，天空裂開一道紫色閃光！', a: 'flash' },
-      { t: `一個穿著全套星耀盔甲、背著飛翼、扛著巨大重錘的神秘高手從天而降——他就是「${BOSS.name}」。`, a: 'land' },
-      { t: '「咚！」他只揮了一錘，就把你打飛到十格遠。', a: 'smash' },
-      { t: `${BOSS.name}：「就這點本事？」`, a: 'taunt' },
-      { t: '你爬起來大喊：「我要跟你 PK！等我變強！」', a: 'shout' },
-      { t: `${BOSS.name}：「哈哈，好啊。聽說真正的力量藏在英文單字裡。答對一題，就能得到 1,000 金幣。存錢買裝備，再來找我吧！」`, a: 'leave' },
-      { t: 'end' },
+      { a: 'calm', fx: 'wind', lines: [['n', '方塊平原的夜晚，你一個人在練習揮木棍。']] },
+      { a: 'flash', fx: 'thunder', lines: [['n', '突然，轟隆一聲，天空裂開一道紫色閃光！']] },
+      { a: 'land', fx: 'land', lines: [['n', `一個穿著全套星耀盔甲、背著飛翼、扛著巨大重錘的神秘高手從天而降。`], ['boss', `我是${B}！`]] },
+      { a: 'smash', fx: 'smash', lines: [['n', '咚！他只揮了一錘，就把你打飛到十格遠。']] },
+      { a: 'taunt', fx: '', lines: [['boss', '哼，就這點本事？']] },
+      { a: 'shout', fx: 'jump', lines: [['hero', '我要跟你 PK！等我變強！']] },
+      { a: 'leave', fx: 'fly', lines: [['boss', '哈哈哈，好啊。聽說真正的力量，藏在英文單字裡。答對一題，就能得到一千金幣。存錢買裝備，再來找我吧！']] },
+      { end: true },
     ];
-    let k = 0;
+    let k = 0, tok = 0;
+    const cur = () => tok;
+    const stop = () => { tok++; try { speechSynthesis.cancel(); } catch (e) { /* ignore */ } };
+    const go = n => { stop(); k = n; draw(); };
     const draw = () => {
       const s = scenes[k];
-      if (s.t === 'end') {
+      if (s.end) {
         screen(`<div class="card center stack g-intro-end">
           <h2 style="margin:0">⚔️ 你的冒險開始了！</h2>
           <div class="g-rules">
-            <div>📖 每組 10 個單字，照原本的七個步驟學</div>
+            <div>📖 每組 10 個單字，從②聽音選單字開始（閃卡想看可以點①）</div>
             <div>💰 第一次就答對：<b>+1,000</b>；答錯後訂正答對：<b>+200</b></div>
-            <div>🛒 用金幣買武器、頭盔、胸甲、護腿、靴子、盾牌、披風、飛行裝備</div>
-            <div>⚔️ 每學完一組新單字 → 1 張對戰券，跟同等級的對手 PvP</div>
+            <div>🛒 右下角的購物車一直都在，金幣夠買新裝備時會亮起來</div>
+            <div>⚔️ 一組答到 30 題，就會出現「直接闖關」按鈕，可以先買裝備再開戰</div>
             <div>🎯 答對率越高，戰鬥越強；輸了也不會被扣任何東西</div>
-            <div>👑 最後目標：打敗${BOSS.name}！</div>
+            <div>👑 最後目標：打敗${B}！</div>
           </div>
           <button class="btn primary big" id="gStart">開始冒險 →</button>
         </div>`, { home: false });
         $('#gStart').onclick = () => { G.intro = true; save(true); done(); };
         return;
       }
+      const my = ++tok;
+      const who = { n: '', boss: `<b class="g-who boss">${B}</b>`, hero: '<b class="g-who hero">你</b>' };
       screen(`<div class="g-story a-${s.a}">
         <div class="g-arena story">
           <div class="g-sky"></div>
           <div class="g-f a ${s.a === 'smash' ? 'flyaway' : ''} ${['taunt', 'leave'].includes(s.a) ? 'down' : ''}" id="sHero">${avatar(hero, G.look, 5)}</div>
-          ${['calm'].includes(s.a) ? '' : `<div class="g-f b ${s.a === 'land' ? 'drop' : ''} ${s.a === 'leave' ? 'flyup' : ''} ${s.a === 'smash' ? 'lunge' : ''}" ${s.a === 'flash' ? 'style="opacity:0"' : ''}><div class="flip">${avatar(boss, { skin: 1, shirt: 4, hair: 1 }, 5, { star: true })}</div></div>`}
+          ${s.a === 'calm' ? '' : `<div class="g-f b ${s.a === 'land' ? 'drop' : ''} ${s.a === 'leave' ? 'flyup' : ''} ${s.a === 'smash' ? 'lunge' : ''}" ${s.a === 'flash' ? 'style="opacity:0"' : ''}><div class="flip">${avatar(boss, { skin: 1, shirt: 4, hair: 1 }, 5, { star: true })}</div></div>`}
           ${s.a === 'flash' ? '<div class="g-flash"></div>' : ''}
+          ${s.a === 'smash' ? '<div class="g-boom">咚！</div>' : ''}
           <div class="g-ground"></div>
         </div>
-        <div class="g-say">${esc(s.t)}</div>
-        <div class="row" style="justify-content:space-between"><button class="btn ghost" id="sSkip">跳過劇情 ⏭</button><button class="btn primary" id="sNext">下一步 →</button></div>
+        <div class="g-say" id="sSay"></div>
+        <div class="g-dots">${scenes.slice(0, -1).map((_, i) => `<i class="${i < k ? 'done' : i === k ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="row" style="justify-content:space-between"><button class="btn ghost" id="sSkip">跳過劇情 ⏭</button><button class="btn ghost" id="sNext">下一幕 →</button></div>
       </div>`, { home: false });
-      if (s.a === 'smash' || s.a === 'flash') hitSound();
-      $('#sNext').onclick = () => { k++; draw(); };
-      $('#sSkip').onclick = () => { k = scenes.length - 1; draw(); };
-      setKeys(e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k++; draw(); } });
+      $('#sNext').onclick = () => go(k + 1);
+      $('#sSkip').onclick = () => go(scenes.length - 1);
+      setKeys(e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(k + 1); } });
+      (async () => {
+        sfx(s.fx);
+        await sleep(s.a === 'land' || s.a === 'flash' ? 900 : 400);
+        for (const [w, t] of s.lines) {
+          if (my !== tok) return;
+          const el = $('#sSay');
+          if (el) el.innerHTML += `<div>${who[w]}${w === 'n' ? '' : '：'}${esc(w === 'n' ? t : '「' + t + '」')}</div>`;
+          const t0 = Date.now();
+          await speak(t, w === 'n' ? 'n' : w, my, cur);
+          // 沒有語音（或唸太快）時，也讓字幕至少停留一段時間
+          const min = 900 + t.length * 140 - (Date.now() - t0);
+          if (min > 0) await sleep(min);
+          await sleep(250);
+        }
+        await sleep(900);
+        if (my === tok) go(k + 1);
+      })();
     };
     draw();
   }
@@ -602,9 +674,28 @@ const Game = (() => {
   const coinSound = big => tone(big ? [[988, 0.25, 0.08], [1319, 0.33, 0.25]] : [[880, 0.25, 0.12]], 'square', 0.05);
   const buySound = () => tone([[523, 0, 0.1], [659, 0.08, 0.1], [784, 0.16, 0.1], [1047, 0.24, 0.3]], 'square', 0.06);
   const hitSound = () => tone([[140, 0, 0.12], [90, 0.04, 0.15]], 'sawtooth', 0.09);
+  // 雜訊音效（雷聲、爆炸、風聲）
+  const noise = (dur, vol, freq, at = 0) => {
+    try {
+      _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
+      const n = Math.floor(_ac.sampleRate * dur), buf = _ac.createBuffer(1, n, _ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+      const src = _ac.createBufferSource(), f = _ac.createBiquadFilter(), g = _ac.createGain();
+      src.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
+      src.connect(f).connect(g).connect(_ac.destination); src.start(_ac.currentTime + at);
+    } catch (e) { /* ignore */ }
+  };
+  const sfx = k => {
+    if (k === 'wind') noise(2.2, 0.12, 500);
+    else if (k === 'thunder') { noise(0.25, 0.5, 4000); noise(2.2, 0.6, 300, 0.15); }
+    else if (k === 'land') { tone([[700, 0, 0.6], [200, 0.1, 0.5]], 'sine', 0.06); noise(0.6, 0.6, 250, 0.75); }
+    else if (k === 'smash') { noise(0.8, 0.8, 600); tone([[90, 0, 0.4], [60, 0.05, 0.5]], 'square', 0.12); tone([[600, 0.4, 0.3], [900, 0.5, 0.4]], 'sine', 0.05); }
+    else if (k === 'jump') tone([[300, 0, 0.1], [500, 0.08, 0.1], [700, 0.16, 0.15]], 'square', 0.05);
+    else if (k === 'fly') { noise(1.4, 0.2, 1200); tone([[400, 0, 0.3], [800, 0.3, 0.3], [1200, 0.6, 0.5]], 'triangle', 0.05); }
+  };
   const winSound = () => tone([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.5]], 'square', 0.07);
 
   load();
-  return { on, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena,
+  return { on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena,
     _dbg: { G: () => G, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

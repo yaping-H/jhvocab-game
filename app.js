@@ -491,6 +491,7 @@ function screen(html, { crumb = '', home = true } = {}) {
   $('#crumb').textContent = crumb;
   $('#homeBtn').hidden = !home;
   window.scrollTo(0, 0);
+  Game.dock();
 }
 $('#homeBtn').onclick = () => {
   if (session && !session.finished && !confirm('要離開嗎？這一回合還沒完成，進度不會記錄。')) return;
@@ -710,7 +711,7 @@ function startLearn(key) {
   session = {
     kind: 'learn', group: info.key, title: info.title, ids,
     phases: ['flash', 'listen', 'zh', 'fill', 'cons', 'spell', 'retry'],
-    pi: 0, queue: [], qi: 0,
+    pi: Game.on() ? 1 : 0, queue: [], qi: 0,   // 冒險版：閃卡略過，直接從②開始（想看閃卡可以點上面的①）
     mistakes: new Map(), // id -> Set(錯過的題型)
     spellClean: new Map(), // id -> 第一次拼字是否全對
     retryRounds: 0, finished: false,
