@@ -167,3 +167,5 @@ main { padding-bottom: 96px; }
 .g-choice2 { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
 .g-choice2 .btn.big { font-size: 20px; padding: 16px 22px; flex: 1 1 200px; max-width: 280px; }
 .g-canbuy { text-align: center; font-weight: 700; color: #8a5a00; margin: 8px 0 0; }
+
+.g-lock { display: flex; justify-content: center; margin-bottom: 6px; }

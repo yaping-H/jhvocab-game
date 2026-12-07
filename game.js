@@ -19,9 +19,10 @@ const Game = (() => {
     cloth: { n: '布', c: '#e8e2d0', d: '#b3ab95', l: '#ffffff' },
   };
   // 裝備表：價格依「一組 10 字 × 5 種題型 = 50 題，首次答對 1000」設計。
-  // 一組答對 75%（約 37,500 + 訂正獎勵）剛好買得起 鑽石頭盔 32,000 + 木劍 4,000。
+  // 對戰前要穿齊基本裝備（頭盔、胸甲、護腿、靴子＋武器）。最便宜一套（皮革＋木劍）10,500。
+  // 一組答對 75%（約 37,500 + 訂正獎勵）買得起 鑽石頭盔 25,000 + 木劍 3,000 + 皮革胸甲／護腿／靴子 6,000 = 34,000。
   const ITEMS = [
-    { id: 'sw_wood', s: 'weapon', m: 'wood', kind: 'sword', n: '木劍', p: 4000, atk: 4 },
+    { id: 'sw_wood', s: 'weapon', m: 'wood', kind: 'sword', n: '木劍', p: 3000, atk: 4 },
     { id: 'sw_stone', s: 'weapon', m: 'stone', kind: 'sword', n: '石劍', p: 9000, atk: 6 },
     { id: 'sw_iron', s: 'weapon', m: 'iron', kind: 'sword', n: '鐵劍', p: 22000, atk: 9 },
     { id: 'hm_iron', s: 'weapon', m: 'iron', kind: 'hammer', n: '鐵重錘', p: 48000, atk: 12 },
@@ -30,25 +31,25 @@ const Game = (() => {
     { id: 'sw_star', s: 'weapon', m: 'star', kind: 'sword', n: '星耀劍', p: 170000, atk: 21 },
     { id: 'hm_star', s: 'weapon', m: 'star', kind: 'hammer', n: '星耀重錘', p: 280000, atk: 26 },
 
-    { id: 'he_leather', s: 'helmet', m: 'leather', n: '皮革頭盔', p: 2500, def: 1 },
+    { id: 'he_leather', s: 'helmet', m: 'leather', n: '皮革頭盔', p: 1500, def: 1 },
     { id: 'he_stone', s: 'helmet', m: 'stone', n: '石頭頭盔', p: 6000, def: 2 },
     { id: 'he_iron', s: 'helmet', m: 'iron', n: '鐵頭盔', p: 14000, def: 3 },
-    { id: 'he_dia', s: 'helmet', m: 'diamond', n: '鑽石頭盔', p: 32000, def: 5 },
+    { id: 'he_dia', s: 'helmet', m: 'diamond', n: '鑽石頭盔', p: 25000, def: 5 },
     { id: 'he_star', s: 'helmet', m: 'star', n: '星耀頭盔', p: 85000, def: 7 },
 
-    { id: 'ch_leather', s: 'chest', m: 'leather', n: '皮革胸甲', p: 4000, def: 2 },
+    { id: 'ch_leather', s: 'chest', m: 'leather', n: '皮革胸甲', p: 2500, def: 2 },
     { id: 'ch_stone', s: 'chest', m: 'stone', n: '石頭胸甲', p: 9600, def: 3 },
     { id: 'ch_iron', s: 'chest', m: 'iron', n: '鐵胸甲', p: 22400, def: 5 },
     { id: 'ch_dia', s: 'chest', m: 'diamond', n: '鑽石胸甲', p: 51200, def: 8 },
     { id: 'ch_star', s: 'chest', m: 'star', n: '星耀胸甲', p: 136000, def: 11 },
 
-    { id: 'lg_leather', s: 'legs', m: 'leather', n: '皮革護腿', p: 3500, def: 1 },
+    { id: 'lg_leather', s: 'legs', m: 'leather', n: '皮革護腿', p: 2000, def: 1 },
     { id: 'lg_stone', s: 'legs', m: 'stone', n: '石頭護腿', p: 8400, def: 2 },
     { id: 'lg_iron', s: 'legs', m: 'iron', n: '鐵護腿', p: 19600, def: 4 },
     { id: 'lg_dia', s: 'legs', m: 'diamond', n: '鑽石護腿', p: 44800, def: 7 },
     { id: 'lg_star', s: 'legs', m: 'star', n: '星耀護腿', p: 119000, def: 10 },
 
-    { id: 'bt_leather', s: 'boots', m: 'leather', n: '皮革靴子', p: 2000, def: 1 },
+    { id: 'bt_leather', s: 'boots', m: 'leather', n: '皮革靴子', p: 1500, def: 1 },
     { id: 'bt_stone', s: 'boots', m: 'stone', n: '石頭靴子', p: 4800, def: 1 },
     { id: 'bt_iron', s: 'boots', m: 'iron', n: '鐵靴子', p: 11200, def: 2 },
     { id: 'bt_dia', s: 'boots', m: 'diamond', n: '鑽石靴子', p: 25600, def: 4 },
@@ -123,10 +124,20 @@ const Game = (() => {
   }
   // 同級對手：等級 = 已贏的場數。預算約等於「每組答對約 65% 的同學」到這一級存的錢
   const level = () => G.wins + 1;
+  // 對戰前一定要穿好的基本裝備
+  const KIT = ['helmet', 'chest', 'legs', 'boots', 'weapon'];
+  const missing = () => KIT.filter(sl => !ITEM[G.eq[sl]]);
+  function kitMsg() {
+    const miss = missing();
+    if (!miss.length) return '';
+    const cheap = miss.reduce((t, sl) => t + Math.min(...ITEMS.filter(x => x.s === sl).map(x => x.p)), 0);
+    return `還沒穿齊基本裝備，不能對戰！還缺：<b>${miss.map(sl => SLOT_NAME[sl]).join('、')}</b>。<br>` +
+      (G.coins >= cheap ? `你的金幣夠買了（最便宜的一套要 ${fmt(cheap)}），先去商店穿好裝備吧！` : `最便宜的也要 ${fmt(cheap)} 金幣，再多學幾組、多賺些金子再來對戰！`);
+  }
   function opponent(seed) {
     const n = G.wins;
     const r = rng(seed);
-    const budget = (20000 + 24000 * n) * (0.94 + r() * 0.1);
+    const budget = (12000 + 24000 * n) * (0.94 + r() * 0.1);
     return {
       name: OPP_NAMES[Math.floor(r() * OPP_NAMES.length)], lv: n + 1,
       eq: loadout(budget), skill: 0.63 + r() * 0.04,
@@ -235,6 +246,7 @@ const Game = (() => {
         <button class="btn gbtn big" id="gShop">🛒 用金幣換裝備</button>
         ${G.tickets.length ? `<button class="btn gbtn fight big" id="gFight">⚔️ 直接對戰</button>` : ''}
       </div>
+      ${G.tickets.length && missing().length ? `<p class="muted small center" style="margin:8px 0 0">⚠️ 要先穿齊頭盔、胸甲、護腿、靴子和武器才能對戰</p>` : ''}
     </div>`;
   }
   function bindResult(back) {
@@ -256,7 +268,8 @@ const Game = (() => {
     const ses = typeof session !== 'undefined' ? session : null;
     const live = ses && !ses.finished;
     const canFight = live && ses.kind === 'learn' && ses.gst && ses.gst.q >= need(ses);
-    // 練習時不放購物車（會分心）；買裝備在一組結束時的結算畫面、或首頁
+    // 練習時不放任何按鈕（不分心）；一組練完才在結算畫面選「換裝備」或「對戰」
+    d.hidden = true; return;
     d.hidden = !canFight;
     d.innerHTML = canFight ? '<button class="g-dock-btn fight" id="gDockFight">⚔️ 直接闖關</button>' : '';
     const f = document.getElementById('gDockFight');
@@ -417,6 +430,7 @@ const Game = (() => {
     $('#gBack').onclick = back;
     $('#gToShop').onclick = () => showShop(back);
     $('#gBoss').onclick = () => {
+      if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
       G.bossDay = today(); save(true);
       const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill() };
@@ -436,6 +450,15 @@ const Game = (() => {
         <div class="card center"><p style="font-size:44px;margin:0">🎟️</p><h3>還沒有對戰券</h3><p class="muted">每學完一組新的 10 個單字，就能得到 1 張對戰券，跟同等級的對手比一場。</p></div>
         <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div></div>`, { crumb: 'PvP' });
       $('#gBack').onclick = back;
+      return;
+    }
+    if (missing().length) {
+      screen(`<div class="stack g-page"><div class="g-head"><h2>⚔️ PvP 競技場</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+        <div class="card center"><div class="g-lock">${avatar(G.eq, G.look, 4)}</div><h3>🛡️ 裝備還沒穿齊</h3><p>${kitMsg()}</p></div>
+        <div class="row" style="justify-content:center"><button class="btn gbtn big" id="gToShop">🛒 去商店買裝備</button></div>
+        <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div></div>`, { crumb: 'PvP' });
+      $('#gBack').onclick = back;
+      $('#gToShop').onclick = () => showShop(() => showArena(back));
       return;
     }
     const foe = opponent(t.id + ':' + G.wins);
@@ -602,8 +625,8 @@ const Game = (() => {
           <div class="g-rules">
             <div>📖 每組 10 個單字，從②聽音選單字開始（閃卡想看可以點①）</div>
             <div>💰 第一次就答對：<b>+1,000</b>；答錯後訂正答對：<b>+200</b></div>
-            <div>🛒 每組練習結束時，可以選「用金幣換裝備」或「直接對戰」</div>
-            <div>⚔️ 一組答到 30 題，就會出現「直接闖關」按鈕，可以先買裝備再開戰</div>
+            <div>🛒 每練完一組，可以選「用金幣換裝備」或「直接對戰」</div>
+            <div>🛡️ 要穿齊頭盔、胸甲、護腿、靴子和一把武器，才能對戰</div>
             <div>🎯 答對率越高，戰鬥越強；輸了也不會被扣任何東西</div>
             <div>👑 最後目標：打敗${B}！</div>
           </div>
