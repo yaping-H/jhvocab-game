@@ -176,7 +176,7 @@ const Game = (() => {
     hud(true); dock();
     // 存到可以買新裝備時，小小提醒一下（不擋住學習）
     const up = bestAffordable();
-    if (up && up.p > G.notified) { G.notified = up.p; save(); setTimeout(() => toast(`🛒 金幣夠了！可以換「${up.n}」囉（學完再去商店）`, 2600), 900); }
+    if (up && up.p > G.notified) { G.notified = up.p; save(); }
   }
   // 買得起、而且比身上那件更好的最貴一件
   function bestAffordable() {
@@ -185,7 +185,9 @@ const Game = (() => {
       if (G.owned.includes(it.id) || it.p > G.coins) continue;
       const cur = ITEM[G.eq[it.s]];
       if (cur && cur.p >= it.p) continue;
-      if (!best || it.p > best.p) best = it;
+      // 披風只是好看，優先推薦武器和盔甲
+      const capeA = it.s === 'cape', capeB = best && best.s === 'cape';
+      if (!best || (capeB && !capeA) || (capeA === capeB && it.p > best.p)) best = it;
     }
     return best;
   }
@@ -226,9 +228,13 @@ const Game = (() => {
     return `<div class="g-result">
       <div class="g-result-row"><span>💰 這一回合賺到 <b>${fmt(res.coins)}</b> 金幣</span><span>目前共 <b>${fmt(G.coins)}</b></span></div>
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
-      ${res.ticket ? `<div class="g-ticket">⚔️ 獲得一張 <b>PvP 對戰券</b>！${pct >= 75 ? '答對率很高，戰鬥力很強！' : '答對率越高，戰鬥越容易贏。'}</div>
-        <div class="row" style="justify-content:center"><button class="btn gbtn" id="gShop">🛒 去商店</button><button class="btn gbtn fight" id="gFight">⚔️ 去對戰</button></div>`
+      ${res.ticket ? `<div class="g-ticket">⚔️ 獲得一張 <b>PvP 對戰券</b>！${pct >= 75 ? '答對率很高，戰鬥力很強！' : '答對率越高，戰鬥越容易贏。'}</div>`
         : res.reason ? `<p class="muted small">${res.reason}</p>` : ''}
+      ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
+      <div class="g-choice2">
+        <button class="btn gbtn big" id="gShop">🛒 用金幣換裝備</button>
+        ${G.tickets.length ? `<button class="btn gbtn fight big" id="gFight">⚔️ 直接對戰</button>` : ''}
+      </div>
     </div>`;
   }
   function bindResult(back) {
@@ -250,12 +256,9 @@ const Game = (() => {
     const ses = typeof session !== 'undefined' ? session : null;
     const live = ses && !ses.finished;
     const canFight = live && ses.kind === 'learn' && ses.gst && ses.gst.q >= need(ses);
-    const up = bestAffordable();
-    d.innerHTML = `${canFight ? '<button class="g-dock-btn fight" id="gDockFight">⚔️ 直接闖關</button>' : ''}
-      <button class="g-dock-btn cart ${up ? 'lit' : ''}" id="gDockCart" title="商店">🛒${up ? '<span class="g-dot">可以買了！</span>' : ''}</button>`;
-    // 學到一半去商店：回來會回到剛剛那一題
-    const back = () => (live && session === ses && !ses.finished ? showItem() : showHome());
-    document.getElementById('gDockCart').onclick = () => showShop(back);
+    // 練習時不放購物車（會分心）；買裝備在一組結束時的結算畫面、或首頁
+    d.hidden = !canFight;
+    d.innerHTML = canFight ? '<button class="g-dock-btn fight" id="gDockFight">⚔️ 直接闖關</button>' : '';
     const f = document.getElementById('gDockFight');
     if (f) f.onclick = () => {
       if (!confirm(`你已經答了 ${ses.gst.q} 題，可以闖關了！\n\n要結束這一組，去買裝備、開戰嗎？（學到這裡的進度會記錄）`)) return;
@@ -599,7 +602,7 @@ const Game = (() => {
           <div class="g-rules">
             <div>📖 每組 10 個單字，從②聽音選單字開始（閃卡想看可以點①）</div>
             <div>💰 第一次就答對：<b>+1,000</b>；答錯後訂正答對：<b>+200</b></div>
-            <div>🛒 右下角的購物車一直都在，金幣夠買新裝備時會亮起來</div>
+            <div>🛒 每組練習結束時，可以選「用金幣換裝備」或「直接對戰」</div>
             <div>⚔️ 一組答到 30 題，就會出現「直接闖關」按鈕，可以先買裝備再開戰</div>
             <div>🎯 答對率越高，戰鬥越強；輸了也不會被扣任何東西</div>
             <div>👑 最後目標：打敗${B}！</div>

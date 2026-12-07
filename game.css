@@ -163,3 +163,7 @@
 .g-dot { position: absolute; right: -4px; top: -26px; white-space: nowrap; font-size: 12px; background: #d8573f; color: #fff; padding: 2px 6px; border-radius: 8px; }
 .g-dock-btn.fight { background: #d8573f; color: #fff; font-size: 18px; padding: 12px 16px; animation: g-pop .4s ease-out, g-lit 1.2s ease-in-out infinite .4s; }
 main { padding-bottom: 96px; }
+
+.g-choice2 { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.g-choice2 .btn.big { font-size: 20px; padding: 16px 22px; flex: 1 1 200px; max-width: 280px; }
+.g-canbuy { text-align: center; font-weight: 700; color: #8a5a00; margin: 8px 0 0; }
