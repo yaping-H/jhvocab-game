@@ -291,3 +291,6 @@ main { padding-bottom: 96px; }
 /* 飢餓：一條紅線，越餓越短 */
 .fk-hp { display: block; width: 46px; height: 5px; margin: 0 auto 3px; border-radius: 3px; background: rgba(0,0,0,.3); overflow: hidden; }
 .fk-hp i { display: block; height: 100%; width: 100%; border: 0; border-radius: 3px; background: #ff4d6d; transition: width .6s; }
+/* 裝飾可以拖曳 */
+.fk-decor { touch-action: none; user-select: none; -webkit-user-select: none; }
+.fk-decor.dragging { z-index: 6; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); cursor: grabbing; }

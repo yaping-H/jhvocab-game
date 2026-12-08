@@ -82,6 +82,7 @@ const Tank = (() => {
   { const d = new Date(), td = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);   // 跟 app.js 的 today() 一樣
     T.fish.forEach(f => { if (f.ft == null) f.ft = Date.now() - Math.max(0, td - (f.fed == null ? td : f.fed)) * 864e5; }); }
   T.fish.forEach(f => { if (f.g == null) f.g = 3; if (!f.col) f.col = [SP[f.sp].c, SP[f.sp].c2]; if (f.st == null) f.st = 0; if (f.e == null) f.e = 0; if (f.ad == null) f.ad = 0; });
+  T.dpos = T.dpos || {};
   T.gems = T.gems || {}; T.gemAll = T.gemAll || {}; T.floor = T.floor || []; T.gseq = T.gseq || 0;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { /* ignore */ } };
   const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -148,7 +149,9 @@ const Tank = (() => {
         <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${f.ad}/${EVO_DAYS[f.e]}` : `👑 ${EVO[f.sp][1]}`}</div>
         <div class="fk-body">${fishSvg(f.sp, Math.round((f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * SCALE[f.g] * EVO_SCALE[f.e]), f.col)}</div></div>`).join('');
     const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${gemSvg(g.sp)}</div>`).join('');
-    const decorHtml = T.decor.map((d, i) => `<div class="fk-decor d-${d}" data-d="${d}" style="left:${4 + (i * 13) % 86}%">${decorSvg(d, d === 'ship' || d === 'castle' ? 92 : 64)}</div>`).join('');
+    // 裝飾的位置：玩家拖過就用存下來的位置（left %、離缸底的高度 %），沒拖過就自動排開
+    const decorHtml = T.decor.map((d, i) => { const p = T.dpos[d] || { x: 4 + (i * 13) % 86, y: 0 };
+      return `<div class="fk-decor d-${d}" data-d="${d}" style="left:${p.x}%;bottom:calc(22px + ${p.y}%)">${decorSvg(d, d === 'ship' || d === 'castle' ? 92 : 64)}</div>`; }).join('');
     const h = hungry();
     screen(`<div class="fk-full">
       <div class="fk-tank ${T.up.includes('light') ? 'light' : ''}" id="fkTank" style="--wa:${col.a};--wb:${col.b}">
@@ -172,7 +175,7 @@ const Tank = (() => {
     $('#fkShop').onclick = () => { stop(); showShop(() => show(back)); };
     $('#fkFeed').onclick = () => feed();
     $$('.fk-fish').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); poke(+el.dataset.i, el); }));
-    $$('.fk-decor').forEach(el => el.addEventListener('pointerdown', () => pokeDecor(el)));
+    $$('.fk-decor').forEach(el => dragDecor(el));
     $$('.fk-gem').forEach(el => el.addEventListener('pointerdown', e => { e.stopPropagation(); pickGem(el); }));
     if (T.floor.some(g => g.n)) { T.floor.forEach(g => delete g.n); save(); }
     swim();
@@ -284,6 +287,32 @@ const Tank = (() => {
     el.remove();
     tone2([[988, 0, 0.08], [1319, 0.08, 0.15]]);
   }
+  // 裝飾可以用手指或滑鼠拖到喜歡的位置；只是點一下（沒拖動）就照舊會動一下
+  function dragDecor(el) {
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const tank = $('#fkTank'), R = tank.getBoundingClientRect(), d = el.dataset.d;
+      const sx = e.clientX, sy = e.clientY;
+      const x0 = parseFloat(el.style.left) || 0, y0 = T.dpos[d] ? T.dpos[d].y : 0;
+      let moved = false, nx = x0, ny = y0;
+      try { el.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
+      const mv = ev => {
+        const dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (!moved && Math.hypot(dx, dy) < 8) return;
+        if (!moved) { moved = true; el.classList.add('dragging'); }
+        nx = Math.max(0, Math.min(92, x0 + dx / R.width * 100));
+        ny = Math.max(0, Math.min(75, y0 - dy / R.height * 100));
+        el.style.left = nx + '%'; el.style.bottom = `calc(22px + ${ny}%)`;
+      };
+      const up = () => {
+        el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+        el.classList.remove('dragging');
+        if (moved) { T.dpos[d] = { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 }; save(); }
+        else pokeDecor(el);
+      };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  }
   function pokeDecor(el) {
     const d = el.dataset.d;
     el.classList.remove('wiggle'); void el.offsetWidth; el.classList.add('wiggle');
@@ -368,7 +397,7 @@ const Tank = (() => {
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
         <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>`;
     else if (tab === 'decor') rows = DECOR.map(d => `<div class="g-item"><div class="g-item-pic fk-pic">${decorSvg(d.id, 40)}</div>
-        <div class="g-item-txt"><b>${d.n}</b><span class="muted">放在魚缸底，點一下會動</span><span class="g-price">💰 ${fmt(d.p)}</span></div>${btn('decor:' + d.id, d.p, T.decor.includes(d.id))}</div>`).join('');
+        <div class="g-item-txt"><b>${d.n}</b><span class="muted">放進魚缸後可以拖到喜歡的位置，點一下會動</span><span class="g-price">💰 ${fmt(d.p)}</span></div>${btn('decor:' + d.id, d.p, T.decor.includes(d.id))}</div>`).join('');
     else if (tab === 'gems') {
       const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0);
       rows = '<p class="muted small" style="margin:0 0 4px">大魚每天餵飽後會在缸底留下寶石（進化後掉更多），點一下就能撿起來。寶石可以換金幣。收集各種寶石換神秘魚，之後開放！</p>'
