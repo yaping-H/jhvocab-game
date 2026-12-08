@@ -1,7 +1,7 @@
 // 單字王 冒險版：離線快取（快取名稱都用 game- 開頭，跟原本的單字王完全分開，不會互相清掉）
-const VERSION = 'd353958d6c';
+const VERSION = 'ecb6c7e695';
 const CORE = ["./", "index.html", "app.js", "game.js", "style.css", "game.css", "words.js", "textbooks.js", "audio_index.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "cnn.js"];
-const PACKS = ["audio/cnn_886df362.bin", "audio/p0_833a17ab.bin", "audio/p10_5d69ad6e.bin", "audio/p11_f72f31c9.bin", "audio/p12_912c9543.bin", "audio/p1_899a0913.bin", "audio/p2_3e3a72bf.bin", "audio/p3_4319467b.bin", "audio/p4_a3265d58.bin", "audio/p5_e39512b4.bin", "audio/p6_38ffcf56.bin", "audio/p7_371acd6e.bin", "audio/p8_e55660bf.bin", "audio/p9_e54174d4.bin"];
+const PACKS = ["audio/cnn_61918e0b.bin", "audio/p0_833a17ab.bin", "audio/p10_5d69ad6e.bin", "audio/p11_f72f31c9.bin", "audio/p12_912c9543.bin", "audio/p1_899a0913.bin", "audio/p2_3e3a72bf.bin", "audio/p3_4319467b.bin", "audio/p4_a3265d58.bin", "audio/p5_e39512b4.bin", "audio/p6_38ffcf56.bin", "audio/p7_371acd6e.bin", "audio/p8_e55660bf.bin", "audio/p9_e54174d4.bin"];
 const CORE_CACHE = 'game-core-' + VERSION;
 const AUDIO_CACHE = 'game-audio';
 
