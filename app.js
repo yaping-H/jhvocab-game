@@ -446,9 +446,9 @@ async function playFlash(w, root) {
     return Speech.wait(300);
   };
   const lr = Math.max(S().letterRate, review ? 1.5 : 1.7);
-  // 練習：英文(慢)→中文、英文→中文、英文→拼字→拼字；複習：英文→中文→拼字 ×3
+  // 練習：英文(慢)→中文、英文→中文、英文→拼字→拼字；複習：英文→中文→拼字 ×2
   const rounds = review
-    ? [[() => en(1), () => zh(1.5), () => spell(lr)], [() => en(1), () => zh(1.5), () => spell(lr)], [() => en(1), () => zh(1.5), () => spell(lr)]]
+    ? [[() => en(1), () => zh(1.5), () => spell(lr)], [() => en(1), () => zh(1.5), () => spell(lr)]]
     : [[() => en(0.8), () => zh(1.5)], [() => en(0.8), () => zh(1.5)], [() => en(0.8), () => spell(lr), () => spell(lr)]];
   for (let k = 0; k < rounds.length; k++) {
     setDot(k, 'on');
@@ -977,14 +977,14 @@ function showFlash(w) {
     ${kkHtml(w)}
     <span class="pos">${esc(w.pos)}</span>
     <div class="zh">${esc(w.zh)}<button class="zh-edit" id="zhEdit" title="修改中文意思" aria-label="修改中文意思">✏️</button></div>
-    <div class="dots"><i></i><i></i><i></i></div>
+    <div class="dots"><i></i><i></i>${session && session.kind === 'review' ? '' : '<i></i>'}</div>
     <div class="row flash-btns" style="justify-content:center;margin-top:26px">
       <button class="btn ghost" id="prev" ${session.qi === 0 ? 'disabled' : ''}>← 上一個</button>
       <button class="btn" id="again">⏸ 暫停</button>
       <button class="btn primary" id="next">下一個 →</button>
     </div>
     ${exHtml(w)}
-    <p class="muted small flash-tip" style="margin-top:14px">${session && session.kind === 'review' ? '英文、中文、再快速拼出字母，共三次。' : '英文、中文念兩次，最後英文再拼兩次字母。'}可以跟著唸！</p>
+    <p class="muted small flash-tip" style="margin-top:14px">${session && session.kind === 'review' ? '英文、中文、再快速拼出字母，共兩次。' : '英文、中文念兩次，最後英文再拼兩次字母。'}可以跟著唸！</p>
   </div>`, { crumb: crumb() });
   const fc = $('#fc');
   // 四次念完自動跳下一個字
