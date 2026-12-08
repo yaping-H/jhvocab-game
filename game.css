@@ -259,3 +259,24 @@ main { padding-bottom: 96px; }
 /* 魚缸商店右上角「返回魚缸」 */
 .g-head .fk-backtank { margin-left: auto; padding: 8px 14px; font-size: 16px; white-space: nowrap; }
 @media (max-width: 700px) { .g-head .fk-backtank { font-size: 15px; padding: 7px 10px; } }
+/* 拉霸 */
+.g-spinbtn { background: linear-gradient(#ffd54a, #f59e0b); color: #5a3300; border: 3px solid #b86e00; font-weight: 800; box-shadow: 0 4px 0 #b86e00; }
+.g-spinbtn span { font-size: 14px; font-weight: 700; margin-left: 8px; opacity: .85; }
+.g-spinbtn:disabled { filter: grayscale(.7); opacity: .6; box-shadow: none; }
+.g-result .g-spinbtn { width: 100%; animation: gSpinPulse 1.4s ease-in-out infinite; }
+@keyframes gSpinPulse { 50% { transform: scale(1.03); } }
+.g-spin-note { margin: 0; font-weight: 800; color: #b45309; text-align: center; }
+.g-spinmini { background: #fde68a; color: #6b4300; border-color: #f1c04a; }
+.g-slotm { display: flex; justify-content: center; gap: 10px; padding: 16px; border-radius: 18px; background: linear-gradient(#ef4444, #b91c1c); border: 4px solid #7f1d1d; box-shadow: inset 0 0 0 4px #fbbf24; }
+.g-reel { width: 96px; height: 96px; border-radius: 12px; background: #fff; border: 3px solid #1f2937; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.g-reel svg { max-width: 80px; max-height: 80px; }
+.g-reel.spin > * { filter: blur(1px); transform: translateY(4px); }
+.g-sl-emo { font-size: 46px; line-height: 1; }
+.g-sl-col { display: inline-block; width: 60px; height: 60px; border-radius: 10px; border: 2px solid #fff; }
+.g-slot-res:empty { display: none; }
+.g-slot-prize { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; background: #fff7d6; border: 3px solid #f1c04a; font-size: 18px; font-weight: 700; animation: gPrizeIn .35s ease-out; }
+.g-slot-prize.dup { background: #f1f5f9; border-color: #cbd5e1; }
+.g-slot-pic { flex: none; width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; }
+.g-slot-pic svg { max-width: 80px; max-height: 80px; }
+@keyframes gPrizeIn { from { transform: scale(.7); opacity: 0; } }
+@media (max-width: 700px) { .g-reel { width: 84px; height: 84px; } .g-reel svg { max-width: 70px; max-height: 70px; } .g-slotm { gap: 8px; padding: 12px; } .g-slot-prize { font-size: 16px; } }

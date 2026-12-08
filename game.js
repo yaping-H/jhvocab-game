@@ -76,7 +76,7 @@ const Game = (() => {
   const SHIRTS = ['#3fa7d6', '#59cd90', '#ee6352', '#fac05e', '#7b6cf6', '#f78fb3', '#4ecdc4'];
   const HAIRS = ['#3b2a1a', '#1f1f1f', '#7a4a1f', '#c9a227', '#5a2e0e'];
 
-  const DEF = () => ({ v: 1, on: true, intro: false, coins: 0, earned: 0, owned: [], eq: {}, q: {}, rv: {}, rvf: {}, tickets: [], wins: 0, losses: 0, accHist: [], rvAcc: [], boss: 0, bossDay: -1, notified: 0, look: { skin: 0, shirt: 0, hair: 0 } });
+  const DEF = () => ({ v: 1, on: true, intro: false, coins: 0, earned: 0, owned: [], eq: {}, q: {}, rv: {}, rvf: {}, tickets: [], spins: 0, wins: 0, losses: 0, accHist: [], rvAcc: [], boss: 0, bossDay: -1, notified: 0, look: { skin: 0, shirt: 0, hair: 0 } });
   let G = DEF();
 
   const load = () => {
@@ -222,11 +222,12 @@ const Game = (() => {
       save(true);
       return res;
     }
-    if (!firstTime) res.reason = '這組之前學過了，重學一次不會再給對戰券（但答對新的題目一樣有金幣）。';
-    else if (st.q < need(session)) res.reason = `這次只答了 ${st.q} 題，要答到 ${need(session)} 題才有對戰券。`;
+    if (!firstTime) res.reason = '這組之前學過了，重學一次不會再送拉霸（但答對新的題目一樣有金幣）。';
+    else if (st.q < need(session)) res.reason = `這次只答了 ${st.q} 題，要答到 ${need(session)} 題才有拉霸。`;
     else {
       const t = { g: session.group, title: session.title, acc, spell: st.sq ? st.sok / st.sq : acc, d: today(), id: Date.now().toString(36) };
       G.tickets.push(t);
+      G.spins = (G.spins || 0) + 1; res.spin = true;   // 第一次練完一組：送 1 次拉霸
       G.accHist = [...G.accHist, acc].slice(-5);
       res.ticket = t;
     }
@@ -240,10 +241,15 @@ const Game = (() => {
       <div class="g-result-row"><span>💰 這一回合賺到 <b>${fmt(res.coins)}</b> 金幣</span><span>目前共 <b>${fmt(G.coins)}</b></span></div>
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
       ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
+      ${res.spin ? '<p class="g-spin-note">🎉 練完一組，送你 1 次拉霸！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
+      ${spinBtn('gSpin')}
       ${choiceHtml()}
     </div>`;
   }
+  const spinBtn = id => G.spins > 0 ? `<button class="btn g-spinbtn big" id="${id}">🎰 拉霸！<span>還有 ${G.spins} 次</span></button>` : '';
   function bindResult(back) {
+    const sp = document.getElementById('gSpin');
+    if (sp) sp.onclick = () => showSpin(back);
     const a = document.getElementById('gShop'), b = document.getElementById('gFight'), c = document.getElementById('gFeed');
     if (a) a.onclick = () => showShop(back);
     if (b) b.onclick = () => showArena(back);
@@ -275,6 +281,86 @@ const Game = (() => {
     };
   }
 
+
+  /* ---------------- 拉霸（練完一組送 1 次，不能用金幣買） ---------------- */
+  // 一半機會抽裝備商店、一半抽魚缸商店；同一間店裡「越貴越難抽到」（機率跟價錢成反比）。
+  // 每次都一定中獎；已經有的東西換成一半價錢的金幣。
+  function gearPool() {
+    return ITEMS.map(it => ({ key: 'gear:' + it.id, n: it.n, p: it.p, pic: w => gearPic(it, w) }));
+  }
+  // 拉霸格子裡只放大那件裝備的部位（把小人裁切一下）
+  const CROP = { helmet: [4, 0, 12, 10], chest: [3, 9, 14, 11], legs: [4, 17, 12, 10], boots: [4, 23, 12, 6], shield: [0, 11, 7, 10], weapon: [13, 2, 8, 19], cape: [2, 8, 16, 20], wings: [0, 8, 20, 14] };
+  function gearPic(it, w) {
+    const [x, y, cw, chh] = CROP[it.s] || [0, 0, 20, 30];
+    const k = w / Math.max(cw, chh);
+    return avatar({ [it.s]: it.id }, null, 2).replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, `viewBox="${x} ${y} ${cw} ${chh}" width="${Math.round(cw * k)}" height="${Math.round(chh * k)}"`);
+  }
+  function pickPrize() {
+    const pool = Math.random() < 0.5 ? gearPool() : Tank.prizePool();
+    const tot = pool.reduce((a, x) => a + 1 / x.p, 0);
+    let r = Math.random() * tot;
+    for (const x of pool) { r -= 1 / x.p; if (r <= 0) return x; }
+    return pool[0];
+  }
+  function grantGear(id) {
+    const it = ITEM[id];
+    if (G.owned.includes(id)) return { dup: true, n: it.n };
+    G.owned.push(id);
+    if (!G.eq[it.s]) G.eq[it.s] = id;   // 那個位置還空著就直接穿上
+    save(true);
+    return { dup: false, n: it.n };
+  }
+  let spinning = false;
+  function showSpin(back) {
+    const all = [...gearPool(), ...Tank.prizePool()];
+    screen(`<div class="stack g-page g-slot-page">
+      <div class="g-head"><h2>🎰 拉霸</h2><div class="g-coins">還有 <b id="gSlLeft">${G.spins}</b> 次</div></div>
+      <p class="muted small" style="margin:0">每練完一組新的單字就送 1 次。裝備商店和魚缸商店的東西都可能抽到，越貴的越難抽到！一定會中獎，抽到已經有的東西會換成金幣。</p>
+      <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
+      <div id="gSlRes" class="g-slot-res"></div>
+      <div class="row" style="justify-content:center"><button class="btn g-spinbtn big" id="gSlGo" ${G.spins > 0 ? '' : 'disabled'}>🎰 拉下去！</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
+    </div>`, { crumb: '拉霸' });
+    const reels = [0, 1, 2].map(i => document.getElementById('gR' + i));
+    const rnd = () => all[Math.floor(Math.random() * all.length)];
+    reels.forEach(r => (r.innerHTML = rnd().pic(56)));
+    document.getElementById('gBack').onclick = () => { if (!spinning) back(); };
+    const go = document.getElementById('gSlGo');
+    go.onclick = () => {
+      if (spinning || G.spins <= 0) return;
+      spinning = true; go.disabled = true;
+      G.spins--; const prize = pickPrize(); save(true);
+      document.getElementById('gSlLeft').textContent = G.spins;
+      document.getElementById('gSlRes').innerHTML = '';
+      const stopAt = [900, 1400, 1900];
+      const t0 = Date.now();
+      reels.forEach(r => r.classList.add('spin'));
+      const timer = setInterval(() => {
+        const t = Date.now() - t0;
+        reels.forEach((r, i) => {
+          if (!r.classList.contains('spin')) return;
+          if (t >= stopAt[i]) { r.classList.remove('spin'); r.innerHTML = prize.pic(56); tone([[392 + i * 131, 0, 0.08]], 'square', 0.05); }
+          else r.innerHTML = rnd().pic(56);
+        });
+        if (t >= stopAt[2]) { clearInterval(timer); done(); }
+      }, 90);
+      function done() {
+        const g = prize.key.startsWith('gear:') ? grantGear(prize.key.slice(5)) : Tank.grantPrize(prize.key);
+        let msg;
+        if (g.dup) {
+          const c = Math.max(500, Math.round(prize.p / 2));
+          addCoins(c);
+          msg = `抽到「${g.n}」！${g.why || '你已經有了'}，換成 <b>💰 ${fmt(c)}</b> 金幣`;
+        } else msg = prize.key.startsWith('gear:') ? `🎉 抽到「${g.n}」！已經放進你的裝備` : prize.key.startsWith('fish:') ? `🎉 抽到「${g.n}」！已經住進魚缸了` : `🎉 抽到「${g.n}」！`;
+        document.getElementById('gSlRes').innerHTML = `<div class="g-slot-prize ${g.dup ? 'dup' : ''}"><div class="g-slot-pic">${prize.pic(70)}</div><div>${msg}</div></div>`;
+        winSound();
+        spinning = false;
+        go.disabled = G.spins <= 0;
+        go.textContent = G.spins > 0 ? '🎰 再拉一次！' : '用完了，再練一組新的就有！';
+      }
+    };
+  }
+
   /* ---------------- 首頁的遊戲列 ---------------- */
   // 目前先關掉 PvP 對戰（程式留著，之後要再開只要改成 true）
   const PVP = false;
@@ -289,6 +375,7 @@ const Game = (() => {
         <div class="g-home-btns">
           <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店</button>
           <button class="btn gbtn" id="gCharH">🧍 角色</button>
+          ${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gSpinH">🎰 拉霸 ×${G.spins}</button>` : ''}
         </div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gTankH" aria-label="我的魚缸">
@@ -303,6 +390,8 @@ const Game = (() => {
     document.getElementById('gCharH').onclick = () => showChar(back);
     document.getElementById('gChar').onclick = () => showChar(back);
     document.getElementById('gTankH').onclick = () => Tank.show(back);
+    const sp = document.getElementById('gSpinH');
+    if (sp) sp.onclick = () => showSpin(back);
   }
   // 商店最上面：「裝備商店｜魚缸商店」兩個按鈕切換
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回魚缸」）
@@ -740,6 +829,6 @@ const Game = (() => {
   const winSound = () => tone([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.5]], 'square', 0.07);
 
   load();
-  return { coins: () => G.coins, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena,
-    _dbg: { G: () => G, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
+  return { coins: () => G.coins, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+    _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

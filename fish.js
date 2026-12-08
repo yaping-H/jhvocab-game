@@ -426,5 +426,31 @@ const Tank = (() => {
     const fish = T.fish.slice(0, 5).map(f => fishSvg(f.sp, 34, f.col)).join('');
     return `<div class="g-tc-water" style="--wa:${col.a};--wb:${col.b}">${fish || '<span class="g-tc-empty">還沒有魚</span>'}<div class="g-tc-sand"></div></div>`;
   }
-  return { show, showShop, hungry, count, stop, preview, _dbg: { T: () => T, set: x => { T = x; save(); } } };
+  // 拉霸用：魚缸商店的獎品清單（越貴 w 越小）＋ 發獎
+  function prizePool() {
+    const L = [];
+    SPECIES.forEach(sp => L.push({ key: 'fish:' + sp.id, n: sp.n + '（小小魚）', p: sp.p, pic: w => fishSvg(sp.id, w, [sp.vs[0].c, sp.vs[0].c2]) }));
+    DECOR.filter(d => d.id !== 'weed').forEach(d => L.push({ key: 'decor:' + d.id, n: d.n, p: d.p, pic: w => decorSvg(d.id, w) }));
+    L.push({ key: 'food', n: FOOD.n, p: FOOD.p, pic: () => '<span class="g-sl-emo">🍤</span>' });
+    COLORS.filter(c => c.p).forEach(c => L.push({ key: 'color:' + c.id, n: '魚缸顏色：' + c.n, p: c.p, pic: () => `<span class="g-sl-col" style="background:linear-gradient(${c.a},${c.b})"></span>` }));
+    UPGRADES.forEach(u => L.push({ key: 'up:' + u.id, n: u.n.replace(/（.*/, ''), p: u.p, pic: () => `<span class="g-sl-emo">${u.id === 'bubbles' ? '🫧' : '💡'}</span>` }));
+    return L;
+  }
+  // 回傳 { dup: 已經有了（要換金幣）, n: 名稱 }
+  function grantPrize(key) {
+    const [kind, id] = key.split(':');
+    if (kind === 'fish') {
+      if (T.fish.length >= MAX_FISH) return { dup: true, n: SP[id].n, why: '魚缸滿了' };
+      const v = SP[id].vs[Math.random() < 0.5 ? 0 : 1];
+      T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), n: ++T.seq });
+      save(); return { dup: false, n: `${SP[id].n}（${v.n}）小小魚` };
+    }
+    if (kind === 'food') { T.food += FOOD.portions; save(); return { dup: false, n: FOOD.n }; }
+    if (kind === 'decor') { if (T.decor.includes(id)) return { dup: true, n: DC[id].n }; T.decor.push(id); save(); return { dup: false, n: DC[id].n }; }
+    if (kind === 'color') { if (T.colors.includes(id)) return { dup: true, n: '魚缸顏色：' + CL[id].n }; T.colors.push(id); T.color = id; save(); return { dup: false, n: '魚缸顏色：' + CL[id].n }; }
+    if (kind === 'up') { const u = UPGRADES.find(x => x.id === id); if (T.up.includes(id)) return { dup: true, n: u.n.replace(/（.*/, '') }; T.up.push(id); save(); return { dup: false, n: u.n.replace(/（.*/, '') }; }
+    return { dup: true, n: '' };
+  }
+
+  return { show, showShop, hungry, count, stop, preview, prizePool, grantPrize, _dbg: { T: () => T, set: x => { T = x; save(); } } };
 })();
