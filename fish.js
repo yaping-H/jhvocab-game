@@ -377,15 +377,16 @@ const Tank = (() => {
         <div class="g-item-txt"><b>魚缸顏色：${c.n}</b><span class="g-price">${c.p ? '💰 ' + fmt(c.p) : '免費'}</span></div>
         ${T.colors.includes(c.id) ? (T.color === c.id ? '<button class="btn ghost small-btn" disabled>使用中</button>' : `<button class="btn small-btn" data-color="${c.id}">換這個</button>`) : btn('color:' + c.id, c.p, false)}</div>`).join('');
     screen(`<div class="stack g-page">
-      ${Game.shopSwitch('tank')}
+      ${Game.shopSwitch('tank', '<button class="btn gbtn fk-backtank" id="fkGo">🐠 返回魚缸</button>')}
       <div class="g-tabs">${Object.entries(TABS).map(([k, v]) => `<button class="${k === tab ? 'on' : ''}" data-t="${k}">${v}</button>`).join('')}</div>
       <div class="g-shop">${rows}</div>
-      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="fkGo" style="margin-left:auto">🐠 看我的魚缸</button></div>
+      <div class="row"><button class="btn ghost" id="fkVocab">📖 回單字</button></div>
     </div>`, { crumb: '魚缸商店' });
     Game.bindShopSwitch(back);
     $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.t)));
-    $('#gBack').onclick = back;
     $('#fkGo').onclick = () => show(back);
+    // 回單字：回到開始練習後的單字首頁（綠框那頁）
+    $('#fkVocab').onclick = () => (typeof showHome === 'function' ? showHome() : back());
     $$('[data-color]').forEach(b => (b.onclick = () => { T.color = b.dataset.color; save(); showShop(back, tab); }));
     const sell = $('#fkSell');
     if (sell) sell.onclick = () => {

@@ -305,8 +305,9 @@ const Game = (() => {
     document.getElementById('gTankH').onclick = () => Tank.show(back);
   }
   // 商店最上面：「裝備商店｜魚缸商店」兩個按鈕切換
-  function shopSwitch(on) {
-    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 魚缸商店</button></div><div class="g-coins">💰 ${fmt(G.coins)}</div></div>`;
+  // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回魚缸」）
+  function shopSwitch(on, right) {
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 魚缸商店</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
     $('#swGear').onclick = () => showShop(back);

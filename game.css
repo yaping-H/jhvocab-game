@@ -256,3 +256,6 @@ main { padding-bottom: 96px; }
 .g-tc-label span { display: block; font-size: 12px; color: #c92a2a; }
 .g-tankcard.hungry .g-tc-label { background: #fff3bf; }
 @media (max-width: 700px) { .g-tankcard { width: 128px; } .g-tc-water { min-height: 56px; gap: 0 4px; } .g-tc-water svg { width: 26px; height: 16px; } .g-tc-label { font-size: 13px; } }
+/* 魚缸商店右上角「返回魚缸」 */
+.g-head .fk-backtank { margin-left: auto; padding: 8px 14px; font-size: 16px; white-space: nowrap; }
+@media (max-width: 700px) { .g-head .fk-backtank { font-size: 15px; padding: 7px 10px; } }
