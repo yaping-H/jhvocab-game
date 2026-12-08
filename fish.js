@@ -7,35 +7,35 @@ const Tank = (() => {
   const MAX_FISH = 12;
   // 魚種：價格、顏色、點一下的反應
   const SPECIES = [
-    { id: 'gold', n: '小金魚', p: 2000, c: '#ff9f1c', c2: '#ffd166', act: 'bubble', say: '吐泡泡！' },
-    { id: 'clown', n: '小丑魚', p: 5000, c: '#ff6b35', c2: '#ffffff', act: 'heart', say: '送你愛心！' },
-    { id: 'angel', n: '神仙魚', p: 8000, c: '#f2e86d', c2: '#3d3d3d', act: 'spin', say: '轉圈圈～' },
-    { id: 'tang', n: '藍倒吊', p: 10000, c: '#2f80ed', c2: '#ffd23f', act: 'dash', say: '咻——衝刺！' },
-    { id: 'puffer', n: '河豚', p: 12000, c: '#e9c46a', c2: '#8a6d1d', act: 'puff', say: '噗！變成大圓球' },
-    { id: 'jelly', n: '水母', p: 15000, c: '#c77dff', c2: '#f0d6ff', act: 'glow', say: '閃閃發光～' },
-    { id: 'shark', n: '鯊魚寶寶', p: 30000, c: '#8d99ae', c2: '#edf2f4', act: 'flip', say: '開心翻跟斗！' },
-    { id: 'rainbow', n: '彩虹魚', p: 50000, c: '#ff5d8f', c2: '#7bdff2', act: 'sparkle', say: '彩虹星星！' },
+    { id: 'gold', n: '小金魚', p: 20000, c: '#ff9f1c', c2: '#ffd166', act: 'bubble', say: '吐泡泡！' },
+    { id: 'clown', n: '小丑魚', p: 50000, c: '#ff6b35', c2: '#ffffff', act: 'heart', say: '送你愛心！' },
+    { id: 'angel', n: '神仙魚', p: 80000, c: '#f2e86d', c2: '#3d3d3d', act: 'spin', say: '轉圈圈～' },
+    { id: 'tang', n: '藍倒吊', p: 100000, c: '#2f80ed', c2: '#ffd23f', act: 'dash', say: '咻——衝刺！' },
+    { id: 'puffer', n: '河豚', p: 120000, c: '#e9c46a', c2: '#8a6d1d', act: 'puff', say: '噗！變成大圓球' },
+    { id: 'jelly', n: '水母', p: 150000, c: '#c77dff', c2: '#f0d6ff', act: 'glow', say: '閃閃發光～' },
+    { id: 'shark', n: '鯊魚寶寶', p: 300000, c: '#8d99ae', c2: '#edf2f4', act: 'flip', say: '開心翻跟斗！' },
+    { id: 'rainbow', n: '彩虹魚', p: 500000, c: '#ff5d8f', c2: '#7bdff2', act: 'sparkle', say: '彩虹星星！' },
   ];
   const SP = Object.fromEntries(SPECIES.map(s => [s.id, s]));
   const DECOR = [
-    { id: 'weed', n: '水草', p: 1500, e: 'plant' },
-    { id: 'shell', n: '貝殼', p: 2000, e: 'shell' },
-    { id: 'coral', n: '珊瑚', p: 4000, e: 'coral' },
-    { id: 'diver', n: '小潛水員', p: 8000, e: 'diver' },
-    { id: 'castle', n: '石頭城堡', p: 10000, e: 'castle' },
-    { id: 'chest', n: '寶箱', p: 15000, e: 'chest' },
-    { id: 'ship', n: '沉船', p: 25000, e: 'ship' },
+    { id: 'weed', n: '水草', p: 15000, e: 'plant' },
+    { id: 'shell', n: '貝殼', p: 20000, e: 'shell' },
+    { id: 'coral', n: '珊瑚', p: 40000, e: 'coral' },
+    { id: 'diver', n: '小潛水員', p: 80000, e: 'diver' },
+    { id: 'castle', n: '石頭城堡', p: 100000, e: 'castle' },
+    { id: 'chest', n: '寶箱', p: 150000, e: 'chest' },
+    { id: 'ship', n: '沉船', p: 250000, e: 'ship' },
   ];
   const DC = Object.fromEntries(DECOR.map(d => [d.id, d]));
-  const FOOD = { id: 'food', n: '魚飼料（5 份）', p: 3000, portions: 5 };
+  const FOOD = { id: 'food', n: '魚飼料（5 份）', p: 30000, portions: 5 };
   const COLORS = [
     { id: 'sea', n: '海洋藍', p: 0, a: '#7fd3ff', b: '#1f6fb2' },
-    { id: 'mint', n: '薄荷綠', p: 20000, a: '#9ff0d0', b: '#1d8a73' },
-    { id: 'sunset', n: '夕陽橘', p: 20000, a: '#ffd0a1', b: '#d0604d' },
-    { id: 'night', n: '夜光紫', p: 25000, a: '#8a7bff', b: '#241a5e' },
+    { id: 'mint', n: '薄荷綠', p: 200000, a: '#9ff0d0', b: '#1d8a73' },
+    { id: 'sunset', n: '夕陽橘', p: 200000, a: '#ffd0a1', b: '#d0604d' },
+    { id: 'night', n: '夜光紫', p: 250000, a: '#8a7bff', b: '#241a5e' },
   ];
   const CL = Object.fromEntries(COLORS.map(c => [c.id, c]));
-  const UPGRADES = [{ id: 'bubbles', n: '泡泡機（缸裡一直冒泡泡）', p: 40000 }, { id: 'light', n: '魚缸燈光（會照下光線）', p: 30000 }];
+  const UPGRADES = [{ id: 'bubbles', n: '泡泡機（缸裡一直冒泡泡）', p: 400000 }, { id: 'light', n: '魚缸燈光（會照下光線）', p: 300000 }];
 
   const DEF = () => ({ v: 1, fish: [], decor: [], food: 0, color: 'sea', colors: ['sea'], up: [], seq: 0 });
   let T = DEF();
