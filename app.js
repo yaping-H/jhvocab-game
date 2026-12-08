@@ -120,7 +120,8 @@ function wordStatus(id) {
 function dueIds() {
   const t = today();
   return Object.entries(Store.data.words)
-    .filter(([id, r]) => r.d <= t && BY_ID.has(+id))
+    // 只算目前分頁的字：CNN 分頁複習 CNN 的字，其他分頁複習會考／課本的字
+    .filter(([id, r]) => r.d <= t && BY_ID.has(+id) && (mode() === 'C') === isCnn(+id))
     .sort((a, b) => a[1].d - b[1].d || a[1].b - b[1].b)
     .map(([id]) => +id);
 }
@@ -793,9 +794,54 @@ function showPick() {
   setKeys(e => { if (e.key === 'Enter') $('#pkGo').click(); });
 }
 
+// 複習前先列出到期的字：太簡單的打 ✕，直接算熟練（之後很久才會再出現）
 function startReview() {
-  const ids = dueIds().slice(0, REVIEW_BATCH);
-  if (!ids.length) return showHome();
+  const all = dueIds();
+  if (!all.length) return showHome();
+  const easy = new Set();
+  const render = () => {
+    const left = all.filter(id => !easy.has(id));
+    $('#pk').innerHTML = all.map(id => {
+      const w = BY_ID.get(id), k = easy.has(id);
+      return `<button class="pick ${k ? 'known' : ''}" data-id="${id}">
+        <span class="pk-mark">${k ? '✕' : ''}</span>
+        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">[${esc(w.kk)}]</span>` : ''}<br><span class="muted">${esc(w.zh)}</span></span>
+      </button>`;
+    }).join('');
+    $('#pkGo').textContent = left.length ? `開始複習 ${Math.min(left.length, REVIEW_BATCH)} 個字 →` : '全部都很熟，完成 ✓';
+    $('#pkInfo').textContent = easy.size ? `已打 ✕ ${easy.size} 個太簡單的字` : '';
+  };
+  screen(`<div class="card">
+    <h3 style="margin:0 0 4px">今天要複習的 ${all.length} 個字</h3>
+    <p class="muted small" style="margin:0 0 10px">太簡單、不用再複習的字點一下打 ✕（變灰色），就算已熟練，很久以後才會再出現。${all.length > REVIEW_BATCH ? `一次複習 ${REVIEW_BATCH} 個字，剩下的下一輪再複習。` : ''}</p>
+    <div class="picks" id="pk"></div>
+    <div class="row pk-go" style="justify-content:space-between;margin-top:12px">
+      <span class="muted small" id="pkInfo"></span>
+      <button class="btn primary" id="pkGo"></button>
+    </div>
+  </div>`, { crumb: '複習' });
+  render();
+  $('#pk').onclick = e => {
+    const b = e.target.closest('.pick'); if (!b) return;
+    const id = +b.dataset.id;
+    if (easy.has(id)) easy.delete(id); else easy.add(id);
+    Speech.stop(); Speech.word(BY_ID.get(id));
+    render();
+  };
+  $('#pkGo').onclick = () => {
+    Speech.stop();
+    if (easy.size) {
+      const t = today(), top = INTERVALS.length - 1;
+      for (const id of easy) { const r = Store.data.words[id]; if (r) { r.b = top; r.d = t + INTERVALS[top]; } }
+      Store.save(true);
+    }
+    const ids = all.filter(id => !easy.has(id)).slice(0, REVIEW_BATCH);
+    if (!ids.length) { toast(`${easy.size} 個字都算熟練了！`, 2000); return showHome(); }
+    runReview(ids);
+  };
+  setKeys(e => { if (e.key === 'Enter') $('#pkGo').click(); });
+}
+function runReview(ids) {
   session = {
     kind: 'review', ids,
     phases: ['spell', 'reflash', 'retry'],
