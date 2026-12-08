@@ -288,3 +288,6 @@ main { padding-bottom: 96px; }
 .g-story .g-flash { animation-duration: .5s; }
 .g-story .g-boom { animation-duration: .15s, .7s; animation-delay: 0s, .15s; }
 .a-shout .g-f.a { animation-duration: .3s; }
+/* 飢餓：一條紅線，越餓越短 */
+.fk-hp { display: block; width: 46px; height: 5px; margin: 0 auto 3px; border-radius: 3px; background: rgba(0,0,0,.3); overflow: hidden; }
+.fk-hp i { display: block; height: 100%; width: 100%; border: 0; border-radius: 3px; background: #ff4d6d; transition: width .6s; }

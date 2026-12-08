@@ -29,7 +29,7 @@ const Tank = (() => {
   };
   SPECIES.forEach(s => (s.vs = VARIANTS[s.id].map(([n, c, c2]) => ({ n, c, c2 }))));
   const SP = Object.fromEntries(SPECIES.map(s => [s.id, s]));
-  // 成長：0 小小魚 → 1 小魚 → 2 中魚 → 3 大魚；連續 3 天都有餵飽才長大一級，沒餵就重新算（不會變小）
+  // 成長：0 小小魚 → 1 小魚 → 2 中魚 → 3 大魚；有 3 天餵過、而且中間沒讓牠餓到躺平，就長大一級；餓到躺平就重新算（不會變小）
   const STAGES = ['小小魚', '小魚', '中魚', '大魚'];
   const SCALE = [0.5, 0.65, 0.82, 1];
   const GROW_DAYS = 3;
@@ -78,14 +78,20 @@ const Tank = (() => {
   let T = DEF();
   try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && raw.v) T = { ...DEF(), ...raw }; } catch (e) { /* ignore */ }
   if (!T.decor.includes('weed')) T.decor.unshift('weed'); // 每個魚缸都送一棵水草
+  // 舊資料：用「上次餵的日子」換算成時間（餓的速度改成每小時一點點）
+  { const d = new Date(), td = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);   // 跟 app.js 的 today() 一樣
+    T.fish.forEach(f => { if (f.ft == null) f.ft = Date.now() - Math.max(0, td - (f.fed == null ? td : f.fed)) * 864e5; }); }
   T.fish.forEach(f => { if (f.g == null) f.g = 3; if (!f.col) f.col = [SP[f.sp].c, SP[f.sp].c2]; if (f.st == null) f.st = 0; if (f.e == null) f.e = 0; if (f.ad == null) f.ad = 0; });
   T.gems = T.gems || {}; T.gemAll = T.gemAll || {}; T.floor = T.floor || []; T.gseq = T.gseq || 0;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { /* ignore */ } };
   const fmt = n => Math.round(n).toLocaleString('en-US');
 
-  // 生命：餵飽是 4 格，每過一天少 1 格
-  const hp = f => Math.max(0, Math.min(4, 4 - (today() - f.fed)));
-  const hungry = () => T.fish.filter(f => hp(f) < 4).length;
+  // 飽足度：剛餵飽是 1，每小時少一點，大約 2 天（48 小時）餓到 0
+  const EMPTY_H = 48;
+  const full = f => Math.max(0, Math.min(1, 1 - (Date.now() - (f.ft || 0)) / (EMPTY_H * 36e5)));
+  const hp = f => full(f) > 0 ? full(f) : 0;               // 0 = 餓到躺在缸底
+  const hungry = () => T.fish.filter(f => full(f) < 0.5).length;   // 首頁顯示「幾條餓了」
+  const canEat = () => T.fish.some(f => full(f) < 0.95);        // 不是全飽就可以餵
   const count = () => T.fish.length;
 
   /* ---------------- 魚的圖（原創 SVG，朝右） ---------------- */
@@ -138,7 +144,7 @@ const Tank = (() => {
     curBack = back;
     const col = CL[T.color] || COLORS[0];
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">
-        <div class="fk-hp">${[0, 1, 2, 3].map(k => `<i class="${k < hp(f) ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
         <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${f.ad}/${EVO_DAYS[f.e]}` : `👑 ${EVO[f.sp][1]}`}</div>
         <div class="fk-body">${fishSvg(f.sp, Math.round((f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * SCALE[f.g] * EVO_SCALE[f.e]), f.col)}</div></div>`).join('');
     const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${gemSvg(g.sp)}</div>`).join('');
@@ -198,7 +204,7 @@ const Tank = (() => {
         }
         const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy);
         if (d < 6) pick(o);
-        const v = o.sp * (o.boost > 0 ? 6 : 1) * (hp(o.f) <= 1 ? 0.5 : 1);
+        const v = o.sp * (o.boost > 0 ? 6 : 1) * (hp(o.f) <= 0.25 ? 0.5 : 1);
         if (o.boost > 0) o.boost--;
         o.x += dx / (d || 1) * v; o.y += dy / (d || 1) * v * 0.7;
         if (Math.abs(dx) > 2) o.dir = dx > 0 ? 1 : -1;
@@ -243,7 +249,7 @@ const Tank = (() => {
     if (!h) { say(x, y, '好餓…動不了…'); fx(x, y, ['💤']); blip(220); return; }
     // 被點到會轉身，往反方向游一小段
     if (o) { o.dir = -o.dir; o.tx = Math.max(10, Math.min(tank.clientWidth - 110, o.x + o.dir * 160)); o.ty = o.y; }
-    if (h <= 1) { say(x, y, '肚子好餓～'); fx(x, y, ['🍤', '❓']); blip(300); return; }
+    if (h <= 0.25) { say(x, y, '肚子好餓～'); fx(x, y, ['🍤', '❓']); blip(300); return; }
     const body = el.querySelector('.fk-body svg');
     body.classList.remove('a-puff', 'a-spin', 'a-flip', 'a-glow'); void body.offsetWidth;
     const all = tank._fish || [];
@@ -297,7 +303,7 @@ const Tank = (() => {
       if (confirm('飼料吃完了！要去「魚缸商店」買飼料嗎？')) { stop(); const back = $('#gBack').onclick; showShop(() => show(() => back && back())); }
       return;
     }
-    if (!hungry()) { toast('魚都吃飽了，明天再來餵吧！'); return; }
+    if (!canEat()) { toast('魚都吃得飽飽的，過一陣子再來餵吧！'); return; }
     T.food--;
     const t = today();
     const grown = [], evolved = [];
@@ -310,12 +316,12 @@ const Tank = (() => {
           if (f.e < 2 && f.ad >= EVO_DAYS[f.e]) { f.e++; evolved.push(f); }
           if (alive) for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1 }); gems++; }
         }
-        f.st = f.ld === t - 1 ? (f.st || 0) + 1 : 1;
+        f.st = alive ? (f.st || 0) + 1 : 1;   // 沒有餓到躺平就算連續
         f.ld = t;
         if (f.g < 3 && f.st >= GROW_DAYS) { f.g++; f.st = 0; grown.push(f); }
         if (f.g >= 3) f.st = 0;
       }
-      f.fed = t;
+      f.fed = t; f.ft = Date.now();
     });
     save();
     // 飼料從上面掉下來，魚游過去吃
@@ -327,7 +333,7 @@ const Tank = (() => {
     tone2([[660, 0, 0.1], [880, 0.1, 0.1], [1100, 0.2, 0.2]]);
     setTimeout(() => {
       // 重畫生命條，躺著的魚起來游
-      $$('.fk-fish', tank).forEach(el => { el.classList.remove('down'); el.querySelectorAll('.fk-hp i').forEach(i => i.classList.add('on')); });
+      $$('.fk-fish', tank).forEach(el => { el.classList.remove('down'); el.querySelectorAll('.fk-hp i').forEach(i => (i.style.width = '100%')); });
       $$('.fk-fish', tank).forEach(el => { const r = el.getBoundingClientRect(), tr = tank.getBoundingClientRect(); fx(r.left - tr.left + 30, r.top - tr.top, ['💗']); });
       const s = document.querySelector('.fk-status');
       if (s) s.innerHTML = `😊 魚都吃飽了！<span>飼料：<b>${T.food}</b> 份</span><span>魚：${T.fish.length} / ${MAX_FISH}</span>`;
@@ -354,7 +360,7 @@ const Tank = (() => {
     let rows = '';
     const btn = (key, price, owned, label) => owned ? `<button class="btn ghost small-btn" disabled>${label || '已擁有'}</button>`
       : `<button class="btn primary small-btn" data-buy="${key}" ${Game.coins() < price ? 'disabled' : ''}>${Game.coins() < price ? `差 ${fmt(price - Game.coins())}` : '購買'}</button>`;
-    if (tab === 'fish') rows = '<p class="muted small" style="margin:0 0 4px">買來的是「小小魚」，連續 3 天都有餵就會長大一級，總共可以長 3 次喔！</p>'
+    if (tab === 'fish') rows = '<p class="muted small" style="margin:0 0 4px">買來的是「小小魚」，有 3 天餵過、中間沒讓牠餓到躺在缸底，就會長大一級，總共可以長 3 次喔！魚每小時都會餓一點，紅線越短代表越餓。</p>'
       + SPECIES.map(s => s.vs.map((v, vi) => { const have = T.fish.filter(f => f.sp === s.id && f.col && f.col[0] === v.c).length;
         return `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, [v.c, v.c2])}</div>
         <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
@@ -404,7 +410,7 @@ const Tank = (() => {
       const label = v ? `${item.n}（${v.n}）` : item.n;
       if (!confirm(`要花 ${fmt(item.p)} 金幣買「${label}」嗎？`)) return;
       if (!Game.spend(item.p)) { toast('金幣不夠喔！'); return; }
-      if (kind === 'fish') T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), n: ++T.seq });
+      if (kind === 'fish') T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
       else if (kind === 'decor') T.decor.push(id);
       else if (kind === 'color') { T.colors.push(id); T.color = id; }
       else if (kind === 'up') T.up.push(id);
@@ -442,7 +448,7 @@ const Tank = (() => {
     if (kind === 'fish') {
       if (T.fish.length >= MAX_FISH) return { dup: true, n: SP[id].n, why: '魚缸滿了' };
       const v = SP[id].vs[Math.random() < 0.5 ? 0 : 1];
-      T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), n: ++T.seq });
+      T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
       save(); return { dup: false, n: `${SP[id].n}（${v.n}）小小魚` };
     }
     if (kind === 'food') { T.food += FOOD.portions; save(); return { dup: false, n: FOOD.n }; }
