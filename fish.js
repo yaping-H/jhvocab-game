@@ -205,7 +205,6 @@ const Tank = (() => {
     else if (s.act === 'glow') { body.classList.add('a-glow'); fx(x, y, ['✨', '💜', '✨']); }
     else if (s.act === 'flip') { body.classList.add('a-flip'); fx(x, y, ['⭐', '😆']); }
     else if (s.act === 'sparkle') fx(x, y, ['🌈', '⭐', '✨', '🌟'], 'rb');
-    say(x, y, s.say);
     blip(500 + Math.random() * 400);
   }
   function pokeDecor(el) {
