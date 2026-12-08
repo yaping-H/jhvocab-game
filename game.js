@@ -704,11 +704,11 @@ const Game = (() => {
       const v = Speech.zhVoice;
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'zh-TW';
       u.pitch = who === 'boss' ? 0.4 : who === 'hero' ? 1.5 : 1;
-      u.rate = who === 'boss' ? 0.85 : who === 'hero' ? 1.15 : 1;
+      u.rate = (who === 'boss' ? 0.85 : who === 'hero' ? 1.15 : 1) * 2;   // 開場劇情用兩倍速
       let fin = false;
       const done = () => { if (!fin) { fin = true; clearTimeout(tm); res(); } };
       u.onend = done; u.onerror = done;
-      const tm = setTimeout(done, 1500 + t.length * 300);
+      const tm = setTimeout(done, 1000 + t.length * 150);
       speechSynthesis.speak(u);
     });
   }
@@ -767,7 +767,7 @@ const Game = (() => {
       setKeys(e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(k + 1); } });
       (async () => {
         sfx(s.fx);
-        await sleep(s.a === 'land' || s.a === 'flash' ? 900 : 400);
+        await sleep(s.a === 'land' || s.a === 'flash' ? 450 : 200);
         for (const [w, t] of s.lines) {
           if (my !== tok) return;
           const el = $('#sSay');
@@ -775,11 +775,11 @@ const Game = (() => {
           const t0 = Date.now();
           await speak(t, w === 'n' ? 'n' : w, my, cur);
           // 沒有語音（或唸太快）時，也讓字幕至少停留一段時間
-          const min = 900 + t.length * 140 - (Date.now() - t0);
+          const min = 450 + t.length * 70 - (Date.now() - t0);
           if (min > 0) await sleep(min);
-          await sleep(250);
+          await sleep(120);
         }
-        await sleep(900);
+        await sleep(450);
         if (my === tok) go(k + 1);
       })();
     };

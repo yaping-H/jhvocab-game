@@ -280,3 +280,11 @@ main { padding-bottom: 96px; }
 .g-slot-pic svg { max-width: 80px; max-height: 80px; }
 @keyframes gPrizeIn { from { transform: scale(.7); opacity: 0; } }
 @media (max-width: 700px) { .g-reel { width: 84px; height: 84px; } .g-reel svg { max-width: 70px; max-height: 70px; } .g-slotm { gap: 8px; padding: 12px; } .g-slot-prize { font-size: 16px; } }
+/* 開場劇情：動畫也跟著兩倍速 */
+.g-story .g-f.drop { animation-duration: .4s; }
+.g-story .g-f.lunge { animation-duration: .25s; }
+.g-story .g-f.flyaway { animation-duration: .6s; }
+.g-story .g-f.flyup { animation-duration: .8s; }
+.g-story .g-flash { animation-duration: .5s; }
+.g-story .g-boom { animation-duration: .15s, .7s; animation-delay: 0s, .15s; }
+.a-shout .g-f.a { animation-duration: .3s; }
