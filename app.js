@@ -313,8 +313,13 @@ const Speech = {
     });
   },
   // 唸中文意思（把「…」「；」等符號換成好唸的停頓）
-  sayZh(text) {
-    const t = text.replace(/…/g, '').replace(/[；;／/]/g, '，').replace(/[（(]/g, '，').replace(/[）)]/g, '');
+  // 先用預錄的中文音檔（iPhone 的瀏覽器中文語音常常沒聲音，例如靜音開關打開時）；沒有才用系統語音
+  async sayZh(text) {
+    const t = text.replace(/…/g, '').replace(/[；;／/]/g, '，').replace(/[（(]/g, '，').replace(/[）)]/g, '').trim();
+    if ((window.AUDIO_INDEX || {})['z:' + t]) {
+      const r = await this.clip('z:' + t, 1);
+      if (r !== 'err') return r;
+    }
     return this.say(t, 1, null, true);
   },
   wait(ms) { const tok = this.token; return sleep(ms).then(() => tok === this.token); },
@@ -658,7 +663,7 @@ function showSettings() {
     <div class="setting"><label>長單字分段拼</label><label class="row"><input type="checkbox" id="chunk" ${s.chunk ? 'checked' : ''}> 7 個字母以上的字，依音節分段拼讀（例：<b>${esc(syllabify('basketball').join(' · '))}</b>）</label></div>
     <div class="setting"><label>學習紀錄</label><div class="row"><span class="muted small">存在這台裝置裡。換手機或平板前，先「備份」，到新裝置再「還原」。</span></div></div>
     <div class="setting"><label></label><div class="row"><button class="btn" id="exp">⬇️ 備份進度</button><button class="btn" id="imp">⬆️ 還原進度</button><input type="file" id="impf" accept=".json,application/json" hidden><button class="btn danger" id="reset" style="margin-left:auto">清除全部進度</button></div></div>
-    <p class="muted small">沒有聲音時：檢查音量，以及 iPhone 側邊的靜音開關。中文是用 iPhone 內建的中文語音唸的。</p>
+    <p class="muted small">沒有聲音時：檢查音量，以及 iPhone 側邊的靜音開關。中文意思是預錄好的語音（自己改過的中文才會用手機內建的中文語音唸）。</p>
   </div>`, { crumb: '設定' });
   $('#exp').onclick = () => {
     Store.save(true);
