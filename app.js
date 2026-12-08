@@ -424,29 +424,37 @@ async function playFlash(w, root) {
   dots.forEach(d => (d.className = ''));
   chars.forEach(c => c.classList.remove('on', 'done'));
   const review = session && session.kind === 'review';
-  const enRate = review ? 1 : 0.8, zhRate = review ? 1.5 : 1;
-  for (let k = 0; k < 3; k++) {
-    setDot(k, 'on');
+  const en = async rate => {
     chars.forEach(c => c.classList.add('on'));
-    const ok = await Speech.word(w, enRate);
+    const ok = await Speech.word(w, rate);
     chars.forEach(c => c.classList.remove('on'));
-    if (!ok) return false;
-    if (!await Speech.wait(300)) return false;
-    if (!await Speech.sayZh(w.zh, zhRate)) return false;
-    if (!await Speech.wait(250)) return false;
-    // 快速拼出每個字母（播到哪個字母就亮哪個）
+    return ok && Speech.wait(250);
+  };
+  const zh = async rate => (await Speech.sayZh(w.zh, rate)) && Speech.wait(250);
+  // 快速拼出每個字母（播到哪個字母就亮哪個）
+  const spell = async rate => {
     for (const chunk of spellChunks(w.w)) {
       for (const i of chunk) {
         chars.forEach(c => c.classList.remove('on'));
         const el = root.querySelector(`.ch[data-i="${i}"]`);
         if (el) el.classList.add('on');
-        if (!await Speech.letter(w.w[i], Math.max(S().letterRate, 1.5))) return false;
+        if (!await Speech.letter(w.w[i], rate)) return false;
       }
-      if (!await Speech.wait(S().chunk ? 100 : 20)) return false;
+      if (!await Speech.wait(S().chunk ? 80 : 20)) return false;
     }
     chars.forEach(c => c.classList.remove('on'));
+    return Speech.wait(300);
+  };
+  const lr = Math.max(S().letterRate, review ? 1.5 : 1.7);
+  // 練習：英文(慢)→中文、英文→中文、英文→拼字→拼字；複習：英文→中文→拼字 ×3
+  const rounds = review
+    ? [[() => en(1), () => zh(1.5), () => spell(lr)], [() => en(1), () => zh(1.5), () => spell(lr)], [() => en(1), () => zh(1.5), () => spell(lr)]]
+    : [[() => en(0.8), () => zh(1.5)], [() => en(0.8), () => zh(1.5)], [() => en(0.8), () => spell(lr), () => spell(lr)]];
+  for (let k = 0; k < rounds.length; k++) {
+    setDot(k, 'on');
+    for (const step of rounds[k]) if (!await step()) return false;
     setDot(k, 'done');
-    if (!await Speech.wait(500)) return false;
+    if (!await Speech.wait(400)) return false;
   }
   return true;
 }
@@ -976,7 +984,7 @@ function showFlash(w) {
       <button class="btn primary" id="next">下一個 →</button>
     </div>
     ${exHtml(w)}
-    <p class="muted small flash-tip" style="margin-top:14px">英文、中文、再快速拼出字母，共三次。可以跟著唸！</p>
+    <p class="muted small flash-tip" style="margin-top:14px">${session && session.kind === 'review' ? '英文、中文、再快速拼出字母，共三次。' : '英文、中文念兩次，最後英文再拼兩次字母。'}可以跟著唸！</p>
   </div>`, { crumb: crumb() });
   const fc = $('#fc');
   // 四次念完自動跳下一個字
