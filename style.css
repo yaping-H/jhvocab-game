@@ -418,11 +418,3 @@ table.words .zh-cell { word-break: break-word; }
 @keyframes attnPulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(47, 111, 222, .55); } 50% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(47, 111, 222, 0); } }
 .btn.attn { animation: attnPulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .btn.attn { animation: none; } }
-
-/* 字一律黑色、標題列下面不要分隔線（使用者要求：比較不像 AI 產生的畫面） */
-:root { --ink: #000; --muted: #333; }
-#title { color: #000; }
-#crumb { color: #000; }
-#topbar { border-bottom: none; }
-table.words th { color: #000; }
-.link, .stat b, .mode.on, .gnav b { color: #000; }
