@@ -196,7 +196,7 @@ main { padding-bottom: 96px; }
 .fk-decor .lid { transition: transform .3s; transform-origin: 10px 32px; }
 .fk-decor.open .lid { transform: rotate(-35deg); }
 .fk-fish { position: absolute; left: 0; top: 0; z-index: 2; cursor: pointer; will-change: transform; }
-.fk-fish .fk-body { transition: transform .25s; }
+.fk-fish .fk-body { transform-style: flat; }
 .fk-fish .fk-body svg { display: block; }
 .fk-fish.down .fk-body { filter: grayscale(.8) brightness(.9); }
 .fk-fish.down .fk-body svg { transform: rotate(180deg); }

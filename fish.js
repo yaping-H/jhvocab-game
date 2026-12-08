@@ -137,13 +137,13 @@ const Tank = (() => {
     const W = () => tank.clientWidth, H = () => tank.clientHeight;
     const st = $$('.fk-fish', tank).map((el, i) => {
       const f = T.fish[+el.dataset.i];
-      const o = { el, f, x: 20 + Math.random() * (W() - 120), y: 30 + Math.random() * (H() - 150), tx: 0, ty: 0, dir: 1, sp: 0.5 + Math.random() * 0.6, boost: 0 };
+      const o = { el, f, x: 20 + Math.random() * (W() - 120), y: 30 + Math.random() * (H() - 150), tx: 0, ty: 0, dir: 1, face: 1, ph: Math.random() * 6, b: el.querySelector('.fk-body'), sp: 0.5 + Math.random() * 0.6, boost: 0 };
       o.tx = o.x; o.ty = o.y;
       return o;
     });
     const pick = o => { o.tx = 10 + Math.random() * (W() - 110); o.ty = 24 + Math.random() * (H() - 140); };
     tank._fish = st;
-    const tick = () => {
+    const tick = now => {
       if (!document.body.contains(tank)) return stop();
       for (const o of st) {
         if (!hp(o.f)) {
@@ -158,8 +158,11 @@ const Tank = (() => {
         if (o.boost > 0) o.boost--;
         o.x += dx / (d || 1) * v; o.y += dy / (d || 1) * v * 0.7;
         if (Math.abs(dx) > 2) o.dir = dx > 0 ? 1 : -1;
+        // 假 3D：轉身時用 rotateY 慢慢轉過去，游的時候身體微微擺動、往上下游會抬頭低頭
+        o.face += (o.dir - o.face) * 0.09;
+        const tilt = (dy / (d || 1)) * 12 * o.dir + Math.sin(now / 260 + o.ph) * 2.5;
         o.el.style.transform = `translate(${o.x}px, ${o.y}px)`;
-        o.el.querySelector('.fk-body').style.transform = `scaleX(${o.dir})`;
+        o.b.style.transform = `rotate(${tilt.toFixed(1)}deg) perspective(500px) rotateY(${((1 - o.face) * 90).toFixed(1)}deg)`;
       }
       raf = requestAnimationFrame(tick);
     };
@@ -194,6 +197,8 @@ const Tank = (() => {
     const x = o ? o.x + 30 : 100, y = o ? o.y : 100;
     const h = hp(f);
     if (!h) { say(x, y, '好餓…動不了…'); fx(x, y, ['💤']); blip(220); return; }
+    // 被點到會轉身，往反方向游一小段
+    if (o) { o.dir = -o.dir; o.tx = Math.max(10, Math.min(tank.clientWidth - 110, o.x + o.dir * 160)); o.ty = o.y; }
     if (h <= 1) { say(x, y, '肚子好餓～'); fx(x, y, ['🍤', '❓']); blip(300); return; }
     const body = el.querySelector('.fk-body svg');
     body.classList.remove('a-puff', 'a-spin', 'a-flip', 'a-glow'); void body.offsetWidth;
