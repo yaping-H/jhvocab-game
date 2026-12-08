@@ -174,7 +174,11 @@ const Game = (() => {
       else if (!(cur & bit) && !(cur & fixBit)) { pay = PAY.fix; G.q[id] = cur | fixBit; }
     } else {
       const t = today();
-      if (phase === 'spell') { if (G.rv[id] !== t) { pay = PAY.review; G.rv[id] = t; } }
+      // 複習的每一步（看英文選中文、母音填空、拼字）第一次就答對都 +500；同一個字同一步每天只算一次
+      if (phase === 'spell' || phase === 'zh' || phase === 'fill' || phase === 'listen' || phase === 'cons') {
+        const k = phase === 'spell' ? id : id + ':' + phase;
+        if (G.rv[k] !== t) { pay = PAY.review; G.rv[k] = t; }
+      }
       else if (phase === 'retry') { if (G.rvf[id] !== t) { pay = PAY.reviewFix; G.rvf[id] = t; } }
     }
     if (!pay) return;
