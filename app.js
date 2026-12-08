@@ -1285,7 +1285,7 @@ function finishSession() {
   const top = session.kind === 'review';
   const navRow = `<div class="row" style="justify-content:center;margin-top:10px">
       <button class="btn" id="nHome">回首頁</button>
-      ${next ? `<button class="btn primary big" id="${next.id}">${next.text}</button>` : ''}
+      ${next ? `<button class="btn primary big${session.kind === 'review' && next.id === 'nReview' ? ' attn' : ''}" id="${next.id}">${next.text}</button>` : ''}
     </div>`;
   screen(`<div class="card center stack">
     <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>

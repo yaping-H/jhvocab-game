@@ -413,3 +413,8 @@ table.words .zh-cell { word-break: break-word; }
 #goReview:disabled { padding: 10px 16px; }
 #goReview:disabled h3 { font-size: 16px; display: inline; margin-right: 8px; }
 #goReview:disabled p { display: inline; font-size: 14px; }
+
+/* 複習完：「繼續複習」輕輕閃動，提醒繼續 */
+@keyframes attnPulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(47, 111, 222, .55); } 50% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(47, 111, 222, 0); } }
+.btn.attn { animation: attnPulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .btn.attn { animation: none; } }
