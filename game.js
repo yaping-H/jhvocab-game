@@ -311,6 +311,7 @@ const Game = (() => {
     return { dup: false, n: it.n };
   }
   let spinning = false;
+  const NEXT_TXT = '▶ 背下一組單字';
   function showSpin(back) {
     const all = [...gearPool(), ...Tank.prizePool()];
     screen(`<div class="stack g-page g-slot-page">
@@ -318,16 +319,20 @@ const Game = (() => {
       <p class="muted small" style="margin:0">每練完一組新的單字就送 1 次。裝備商店和魚缸商店的東西都可能抽到，越貴的越難抽到！一定會中獎，抽到已經有的東西會換成金幣。</p>
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
-      <div class="row" style="justify-content:center"><button class="btn g-spinbtn big" id="gSlGo" ${G.spins > 0 ? '' : 'disabled'}>🎰 拉下去！</button></div>
-      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
+      <div class="row" style="justify-content:center"><button class="btn g-spinbtn big" id="gSlGo">${G.spins > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回單字首頁</button></div>
     </div>`, { crumb: '拉霸' });
     const reels = [0, 1, 2].map(i => document.getElementById('gR' + i));
     const rnd = () => all[Math.floor(Math.random() * all.length)];
     reels.forEach(r => (r.innerHTML = rnd().pic(56)));
-    document.getElementById('gBack').onclick = () => { if (!spinning) back(); };
+    const goHome = () => (typeof showHome === 'function' ? showHome() : back());
+    document.getElementById('gBack').onclick = () => { if (!spinning) goHome(); };
+    // 次數用完：按鈕變成「背下一組單字」
+    const goNext = () => { const g = typeof nextGroup === 'function' ? nextGroup() : null; if (g !== null && g !== undefined && typeof startLearn === 'function') startLearn(g); else goHome(); };
     const go = document.getElementById('gSlGo');
     go.onclick = () => {
-      if (spinning || G.spins <= 0) return;
+      if (spinning) return;
+      if (G.spins <= 0) { goNext(); return; }
       spinning = true; go.disabled = true;
       G.spins--; const prize = pickPrize(); save(true);
       document.getElementById('gSlLeft').textContent = G.spins;
@@ -355,8 +360,8 @@ const Game = (() => {
         document.getElementById('gSlRes').innerHTML = `<div class="g-slot-prize ${g.dup ? 'dup' : ''}"><div class="g-slot-pic">${prize.pic(70)}</div><div>${msg}</div></div>`;
         winSound();
         spinning = false;
-        go.disabled = G.spins <= 0;
-        go.textContent = G.spins > 0 ? '🎰 再拉一次！' : '用完了，再練一組新的就有！';
+        go.disabled = false;
+        go.textContent = G.spins > 0 ? '🎰 再拉一次！' : NEXT_TXT;
       }
     };
   }
