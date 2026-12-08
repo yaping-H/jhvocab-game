@@ -239,20 +239,15 @@ const Game = (() => {
     return `<div class="g-result">
       <div class="g-result-row"><span>💰 這一回合賺到 <b>${fmt(res.coins)}</b> 金幣</span><span>目前共 <b>${fmt(G.coins)}</b></span></div>
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
-      ${res.ticket ? `<div class="g-ticket">⚔️ 獲得一張 <b>PvP 對戰券</b>！${pct >= 75 ? '答對率很高，戰鬥力很強！' : '答對率越高，戰鬥越容易贏。'}</div>`
-        : res.reason ? `<p class="muted small">${res.reason}</p>` : ''}
       ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
-      <div class="g-choice2">
-        <button class="btn gbtn big" id="gShop">🛒 用金幣換裝備</button>
-        ${G.tickets.length ? `<button class="btn gbtn fight big" id="gFight">⚔️ 直接對戰</button>` : ''}
-      </div>
-      ${G.tickets.length && missing().length ? `<p class="muted small center" style="margin:8px 0 0">⚠️ 要先穿齊頭盔、胸甲、護腿、靴子和武器才能對戰</p>` : ''}
+      ${choiceHtml()}
     </div>`;
   }
   function bindResult(back) {
-    const a = document.getElementById('gShop'), b = document.getElementById('gFight');
+    const a = document.getElementById('gShop'), b = document.getElementById('gFight'), c = document.getElementById('gFeed');
     if (a) a.onclick = () => showShop(back);
     if (b) b.onclick = () => showArena(back);
+    if (c) c.onclick = () => (Tank.count() ? Tank.show(back) : Tank.showShop(back));
   }
 
   // 一組要答幾題才能闖關：30 題（字比較少的組，就是每個字 3 題）
@@ -281,20 +276,22 @@ const Game = (() => {
   }
 
   /* ---------------- 首頁的遊戲列 ---------------- */
+  // 目前先關掉 PvP 對戰（程式留著，之後要再開只要改成 true）
+  const PVP = false;
   function homeHtml() {
     if (!G.on) return '';
-    const p = power(G.eq, G.accHist.length ? avg(G.accHist) : 0.75);
     const up = bestAffordable();
+    const h = Tank.hungry();
     return `<div class="g-home">
       <div class="g-home-av" id="gChar">${avatar(G.eq, G.look, 3)}</div>
       <div class="g-home-info">
-        <div class="g-home-top"><b>💰 ${fmt(G.coins)}</b><span>Lv.${level()}</span><span>⚔️ 對戰券 ${G.tickets.length}</span></div>
+        <div class="g-home-top"><b>💰 ${fmt(G.coins)}</b>${h ? `<span class="g-hungry">🍤 ${h} 條魚餓了</span>` : ''}</div>
         <div class="g-home-btns">
-          <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店${up ? ' !' : ''}</button>
+          <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店</button>
           <button class="btn gbtn" id="gCharH">🧍 角色</button>
-          <button class="btn gbtn fight ${G.tickets.length ? 'glow' : ''}" id="gArenaH">⚔️ 對戰</button>
+          <button class="btn gbtn fish ${h ? 'glow' : ''}" id="gTankH">🐠 我的魚缸</button>
         </div>
-        <div class="muted g-home-tip">${G.tickets.length ? '你有對戰券，可以去 PvP 了！' : '每學完一組新單字 → 得到 1 張對戰券'}</div>
+        <div class="muted g-home-tip">每答對一題 +1,000 金幣，可以買裝備、買魚、佈置魚缸</div>
       </div>
     </div>`;
   }
@@ -303,7 +300,25 @@ const Game = (() => {
     document.getElementById('gShopH').onclick = () => showShop(back);
     document.getElementById('gCharH').onclick = () => showChar(back);
     document.getElementById('gChar').onclick = () => showChar(back);
-    document.getElementById('gArenaH').onclick = () => showArena(back);
+    document.getElementById('gTankH').onclick = () => Tank.show(back);
+  }
+  // 商店最上面：「裝備商店｜魚缸商店」兩個按鈕切換
+  function shopSwitch(on) {
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 魚缸商店</button></div><div class="g-coins">💰 ${fmt(G.coins)}</div></div>`;
+  }
+  function bindShopSwitch(back) {
+    $('#swGear').onclick = () => showShop(back);
+    $('#swTank').onclick = () => Tank.showShop(back);
+  }
+  const spend = n => { if (G.coins < n) return false; G.coins -= n; save(true); hud(); return true; };
+  // 一組練完的兩個選擇：去商店／去魚缸
+  function choiceHtml() {
+    if (!G.on) return '';
+    const h = Tank.hungry(), n = Tank.count();
+    return `<div class="g-choice2">
+        <button class="btn gbtn big" id="gShop">🛒 去商店</button>
+        <button class="btn gbtn fish big ${h ? 'glow' : ''}" id="gFeed">${h ? '🍤 魚餓了，餵魚去' : n ? '🐠 看我的魚缸' : '🐠 去買第一條魚'}</button>
+      </div>`;
   }
   // 上方的金幣顯示
   function hud(bump) {
@@ -370,7 +385,7 @@ const Game = (() => {
     slot = slot || 'weapon';
     const list = ITEMS.filter(x => x.s === slot);
     screen(`<div class="stack g-page">
-      <div class="g-head"><h2>🛒 裝備商店</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+      ${shopSwitch('gear')}
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
         const own = G.owned.includes(it.id), worn = G.eq[it.s] === it.id;
@@ -384,6 +399,7 @@ const Game = (() => {
       }).join('')}</div>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToChar" style="margin-left:auto">🧍 看我的角色</button></div>
     </div>`, { crumb: '商店' });
+    bindShopSwitch(back);
     $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.s)));
     $$('[data-buy]').forEach(b => (b.onclick = () => {
       const it = ITEM[b.dataset.buy];
@@ -417,7 +433,7 @@ const Game = (() => {
           <div class="g-look"><span>外觀：</span><button class="btn small-btn" data-lk="skin">膚色</button><button class="btn small-btn" data-lk="shirt">衣服</button><button class="btn small-btn" data-lk="hair">頭髮</button></div>
         </div>
       </div>
-      <div class="card g-boss">
+      <div class="card g-boss" ${PVP ? '' : 'hidden'}>
         <div class="g-boss-pic">${avatar(BOSS.eq, { skin: 1, shirt: 4, hair: 1 }, 3, { star: true })}</div>
         <div><b>最終目標：${BOSS.name}</b><p class="muted small" style="margin:4px 0">開場把你打飛的神秘高手。你的戰力 <b>${fmt(bp)}</b>／他的戰力 <b>${fmt(bossP)}</b></p>
         <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${BOSS.name}</button>
@@ -625,10 +641,9 @@ const Game = (() => {
           <div class="g-rules">
             <div>📖 每組 10 個單字，從②聽音選單字開始（閃卡想看可以點①）</div>
             <div>💰 第一次就答對：<b>+1,000</b>；答錯後訂正答對：<b>+200</b></div>
-            <div>🛒 每練完一組，可以選「用金幣換裝備」或「直接對戰」</div>
-            <div>🛡️ 要穿齊頭盔、胸甲、護腿、靴子和一把武器，才能對戰</div>
-            <div>🎯 答對率越高，戰鬥越強；輸了也不會被扣任何東西</div>
-            <div>👑 最後目標：打敗${B}！</div>
+            <div>🛡️ 用金幣在「裝備商店」買裝備，打扮你的角色</div>
+            <div>🐠 在「魚缸商店」買魚、飼料和裝飾，佈置自己的魚缸</div>
+            <div>🍤 魚每天會餓，記得每天練完單字去餵魚！</div>
           </div>
           <button class="btn primary big" id="gStart">開始冒險 →</button>
         </div>`, { home: false });
@@ -722,6 +737,6 @@ const Game = (() => {
   const winSound = () => tone([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.5]], 'square', 0.07);
 
   load();
-  return { on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena,
+  return { coins: () => G.coins, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena,
     _dbg: { G: () => G, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

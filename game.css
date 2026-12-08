@@ -171,3 +171,60 @@ main { padding-bottom: 96px; }
 .g-lock { display: flex; justify-content: center; margin-bottom: 6px; }
 
 .fixup-btn { display: block; margin: 12px auto 0; background: #fff4d6; border: 2px solid #f1c04a; color: #6b4300; font-size: 19px; padding: 14px 22px; }
+
+/* ---------- 魚缸 ---------- */
+.gbtn.fish { background: #2f9ee0; }
+.g-hungry { background: #ffe3e3; color: #c92a2a; border-radius: 8px; padding: 1px 8px; font-size: 14px; }
+.g-switch { display: flex; gap: 8px; flex-wrap: nowrap; }
+.g-head:has(.g-switch) { flex-wrap: wrap; }
+.g-switch button { white-space: nowrap; }
+.g-switch button { border: 3px solid #1d2433; border-radius: 10px; padding: 8px 14px; font-size: 18px; font-weight: 800; background: #eef1f6; color: #5b6478; box-shadow: 0 3px 0 #1d2433; }
+.g-switch button.on { background: #6cbf4e; color: #fff; }
+.g-switch #swTank.on { background: #2f9ee0; }
+.fk-pic { background: #d8f1ff; }
+.fk-pic svg { width: auto; height: auto; }
+.fk-tank { position: relative; height: 380px; border: 6px solid #3a4a5c; border-radius: 14px; overflow: hidden; background: linear-gradient(var(--wa), var(--wb)); touch-action: manipulation; box-shadow: inset 0 0 40px rgba(0,0,0,.25); }
+.fk-sand { position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: radial-gradient(circle at 20% 30%, #f1dca7 2px, transparent 3px) 0 0/18px 12px, linear-gradient(#f3e2b3, #d9bf7f); }
+.fk-rays { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: repeating-linear-gradient(100deg, rgba(255,255,255,.18) 0 30px, transparent 30px 90px); }
+.fk-tank.light .fk-rays { opacity: 1; animation: fk-rays 6s ease-in-out infinite alternate; }
+@keyframes fk-rays { to { transform: translateX(40px); } }
+.fk-decor { position: absolute; bottom: 22px; z-index: 1; cursor: pointer; transform-origin: bottom center; }
+.fk-decor.d-weed svg { animation: fk-sway 3s ease-in-out infinite alternate; transform-origin: bottom center; }
+@keyframes fk-sway { from { transform: skewX(-6deg); } to { transform: skewX(6deg); } }
+.fk-decor.wiggle { animation: fk-wig .5s; }
+@keyframes fk-wig { 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+.fk-decor .lid { transition: transform .3s; transform-origin: 10px 32px; }
+.fk-decor.open .lid { transform: rotate(-35deg); }
+.fk-fish { position: absolute; left: 0; top: 0; z-index: 2; cursor: pointer; will-change: transform; }
+.fk-fish .fk-body { transition: transform .25s; }
+.fk-fish .fk-body svg { display: block; }
+.fk-fish.down .fk-body { filter: grayscale(.8) brightness(.9); }
+.fk-fish.down .fk-body svg { transform: rotate(180deg); }
+.fk-hp { display: flex; gap: 2px; justify-content: center; margin-bottom: 2px; }
+.fk-hp i { width: 11px; height: 6px; border-radius: 2px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.6); }
+.fk-hp i.on { background: #ff4d6d; }
+.a-puff { animation: fk-puff 1.2s ease-out; }
+@keyframes fk-puff { 20%, 70% { transform: scale(1.8); } }
+.a-spin { animation: fk-spin .8s ease-in-out; }
+@keyframes fk-spin { to { transform: rotate(360deg); } }
+.a-flip { animation: fk-flip .9s ease-in-out; }
+@keyframes fk-flip { 50% { transform: translateY(-40px) rotate(180deg); } 100% { transform: rotate(360deg); } }
+.a-glow { animation: fk-glow 1.5s; }
+@keyframes fk-glow { 30%, 70% { filter: drop-shadow(0 0 10px #fff) hue-rotate(120deg) brightness(1.4); } }
+.tent { animation: fk-tent 1.2s ease-in-out infinite alternate; }
+@keyframes fk-tent { to { transform: translateX(2px); } }
+#fkFx { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.fk-fx { position: absolute; font-size: 22px; animation: fk-up 2s ease-out forwards; }
+.fk-fx.bub { color: #fff; font-weight: 900; font-size: 20px; }
+.fk-fx.food { color: #8b4513; font-size: 26px; animation: fk-fall 1.6s ease-in forwards; }
+.fk-fx.rb { animation-duration: 2.2s; }
+@keyframes fk-up { from { opacity: 0; transform: translateY(0) scale(.6); } 15% { opacity: 1; } to { opacity: 0; transform: translateY(-110px) scale(1.2); } }
+@keyframes fk-fall { from { transform: translateY(0); } to { transform: translateY(150px); opacity: .2; } }
+.fk-say { position: absolute; background: #fff; color: #1d2433; border-radius: 12px; padding: 4px 10px; font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 0 rgba(0,0,0,.2); animation: g-pop .25s ease-out; }
+.fk-machine { position: absolute; right: 8%; bottom: 30px; width: 30px; height: 100%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,.85) 0 3px, transparent 4px) 0 0/30px 40px, radial-gradient(circle, rgba(255,255,255,.7) 0 2px, transparent 3px) 10px 20px/30px 34px;
+  animation: fk-bubbles 3s linear infinite; }
+@keyframes fk-bubbles { to { background-position: 0 -400px, 10px -380px; } }
+.fk-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff; font-size: 20px; font-weight: 700; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+.fk-status { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; font-size: 16px; }
+@media (max-width: 700px) { .fk-tank { height: 330px; } .g-switch button { font-size: 15px; padding: 7px 9px; } .g-head:has(.g-switch) .g-coins { font-size: 15px; padding: 3px 8px; } }

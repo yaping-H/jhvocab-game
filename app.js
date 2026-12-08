@@ -1270,8 +1270,8 @@ function finishFixup() {
     <p class="muted">${n} 個錯過的字都再練了一次。明天的「複習」還會再考這些字。</p>
     <div class="row" style="justify-content:center;margin-top:10px">
       <button class="btn" id="nHome">回首頁</button>
-      ${Game.on() ? '<button class="btn gbtn big" id="gShop">🛒 用金幣換裝備</button><button class="btn gbtn fight big" id="gFight">⚔️ 直接對戰</button>' : ''}
     </div>
+    ${Game.choiceHtml()}
   </div>`, { crumb: '完成' });
   $('#nHome').onclick = () => { session = null; showHome(); };
   Game.bindResult(() => { session = null; showHome(); });
