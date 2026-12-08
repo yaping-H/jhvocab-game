@@ -285,14 +285,16 @@ const Game = (() => {
     return `<div class="g-home">
       <div class="g-home-av" id="gChar">${avatar(G.eq, G.look, 3)}</div>
       <div class="g-home-info">
-        <div class="g-home-top"><b>💰 ${fmt(G.coins)}</b>${h ? `<span class="g-hungry">🍤 ${h} 條魚餓了</span>` : ''}</div>
+        <div class="g-home-top"><b>💰 ${fmt(G.coins)}</b></div>
         <div class="g-home-btns">
           <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店</button>
           <button class="btn gbtn" id="gCharH">🧍 角色</button>
-          <button class="btn gbtn fish ${h ? 'glow' : ''}" id="gTankH">🐠 我的魚缸</button>
         </div>
-        <div class="muted g-home-tip">每答對一題 +1,000 金幣，可以買裝備、買魚、佈置魚缸</div>
       </div>
+      <button class="g-tankcard ${h ? 'hungry' : ''}" id="gTankH" aria-label="我的魚缸">
+        ${Tank.preview()}
+        <div class="g-tc-label">🐠 我的魚缸${h ? `<span>🍤 ${h} 條餓了</span>` : ''}</div>
+      </button>
     </div>`;
   }
   function bindHome(back) {

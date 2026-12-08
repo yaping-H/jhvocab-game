@@ -419,5 +419,11 @@ const Tank = (() => {
   const tone2 = seq => { try { _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(); const t0 = _ac.currentTime; seq.forEach(([f, at, d]) => { const o = _ac.createOscillator(), g = _ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(0.08, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t0 + at + d); o.connect(g).connect(_ac.destination); o.start(t0 + at); o.stop(t0 + at + d + 0.05); }); } catch (e) { /* ignore */ } };
   const blip = f => tone2([[f, 0, 0.08], [f * 1.5, 0.07, 0.12]]);
 
-  return { show, showShop, hungry, count, stop, _dbg: { T: () => T, set: x => { T = x; save(); } } };
+  // 首頁綠框右邊的小魚缸（靜態小圖，只有輕輕上下浮動，不吃效能）
+  function preview() {
+    const col = CL[T.color] || COLORS[0];
+    const fish = T.fish.slice(0, 5).map(f => fishSvg(f.sp, 34, f.col)).join('');
+    return `<div class="g-tc-water" style="--wa:${col.a};--wb:${col.b}">${fish || '<span class="g-tc-empty">還沒有魚</span>'}<div class="g-tc-sand"></div></div>`;
+  }
+  return { show, showShop, hungry, count, stop, preview, _dbg: { T: () => T, set: x => { T = x; save(); } } };
 })();

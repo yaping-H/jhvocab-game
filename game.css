@@ -245,3 +245,14 @@ main { padding-bottom: 96px; }
 .fk-fish.evo2 .fk-body svg { filter: drop-shadow(0 0 7px #ffd43b); }
 .fk-fish.nightglow .fk-body svg { filter: drop-shadow(0 0 8px #e0b3ff); }
 .g-tabs { flex-wrap: wrap; }
+.g-tankcard { flex: none; width: 340px; align-self: stretch; display: flex; flex-direction: column; padding: 0; border: 3px solid #3a4a5c; border-radius: 12px; overflow: hidden; cursor: pointer; background: #1f6fb2; font: inherit; }
+.g-tc-water { flex: 1; min-height: 70px; position: relative; background: linear-gradient(var(--wa), var(--wb)); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; padding: 6px 4px 12px; }
+.g-tc-water svg { width: 48px; height: 30px; animation: g-tcbob 2.6s ease-in-out infinite; }
+.g-tc-water svg:nth-child(2n) { animation-delay: -1.3s; }
+@keyframes g-tcbob { 50% { transform: translateY(-4px); } }
+.g-tc-sand { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: #e9d49a; }
+.g-tc-empty { color: #fff; font-size: 13px; font-weight: 700; }
+.g-tc-label { background: #fff; font-weight: 800; font-size: 15px; padding: 4px 6px; color: #1d2433; text-align: center; line-height: 1.3; }
+.g-tc-label span { display: block; font-size: 12px; color: #c92a2a; }
+.g-tankcard.hungry .g-tc-label { background: #fff3bf; }
+@media (max-width: 700px) { .g-tankcard { width: 128px; } .g-tc-water { min-height: 56px; gap: 0 4px; } .g-tc-water svg { width: 26px; height: 16px; } .g-tc-label { font-size: 13px; } }
