@@ -16,7 +16,23 @@ const Tank = (() => {
     { id: 'shark', n: '鯊魚寶寶', p: 300000, c: '#8d99ae', c2: '#edf2f4', act: 'flip', say: '開心翻跟斗！' },
     { id: 'rainbow', n: '彩虹魚', p: 500000, c: '#ff5d8f', c2: '#7bdff2', act: 'sparkle', say: '彩虹星星！' },
   ];
+  // 每種魚兩種顏色（顏色直接存成色碼，以後可以做混色小魚）
+  const VARIANTS = {
+    gold: [['橘色', '#ff9f1c', '#ffd166'], ['紅白', '#fff4e6', '#ff6b6b']],
+    clown: [['橘色', '#ff6b35', '#ffffff'], ['黑白', '#343a40', '#ffffff']],
+    angel: [['黃色', '#f2e86d', '#3d3d3d'], ['銀色', '#e9ecef', '#495057']],
+    tang: [['藍色', '#2f80ed', '#ffd23f'], ['黃色', '#ffd23f', '#ffe066']],
+    puffer: [['黃色', '#e9c46a', '#8a6d1d'], ['粉紅', '#ffafcc', '#c9184a']],
+    jelly: [['紫色', '#c77dff', '#f0d6ff'], ['藍色', '#74c0fc', '#d0ebff']],
+    shark: [['灰色', '#8d99ae', '#edf2f4'], ['藍色', '#4dabf7', '#e7f5ff']],
+    rainbow: [['粉紅', '#ff5d8f', '#7bdff2'], ['綠色', '#63e6be', '#ffd6a5']],
+  };
+  SPECIES.forEach(s => (s.vs = VARIANTS[s.id].map(([n, c, c2]) => ({ n, c, c2 }))));
   const SP = Object.fromEntries(SPECIES.map(s => [s.id, s]));
+  // 成長：0 小小魚 → 1 小魚 → 2 中魚 → 3 大魚；連續 3 天都有餵飽才長大一級，沒餵就重新算（不會變小）
+  const STAGES = ['小小魚', '小魚', '中魚', '大魚'];
+  const SCALE = [0.5, 0.65, 0.82, 1];
+  const GROW_DAYS = 3;
   const DECOR = [
     { id: 'weed', n: '水草', p: 15000, e: 'plant' },
     { id: 'shell', n: '貝殼', p: 20000, e: 'shell' },
@@ -40,6 +56,8 @@ const Tank = (() => {
   const DEF = () => ({ v: 1, fish: [], decor: [], food: 0, color: 'sea', colors: ['sea'], up: [], seq: 0 });
   let T = DEF();
   try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && raw.v) T = { ...DEF(), ...raw }; } catch (e) { /* ignore */ }
+  if (!T.decor.includes('weed')) T.decor.unshift('weed'); // 每個魚缸都送一棵水草
+  T.fish.forEach(f => { if (f.g == null) f.g = 3; if (!f.col) f.col = [SP[f.sp].c, SP[f.sp].c2]; if (f.st == null) f.st = 0; });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { /* ignore */ } };
   const fmt = n => Math.round(n).toLocaleString('en-US');
 
@@ -49,8 +67,8 @@ const Tank = (() => {
   const count = () => T.fish.length;
 
   /* ---------------- 魚的圖（原創 SVG，朝右） ---------------- */
-  function fishSvg(sp, w = 70) {
-    const s = SP[sp];
+  function fishSvg(sp, w = 70, col) {
+    const s = col ? { ...SP[sp], c: col[0], c2: col[1] } : SP[sp];
     const h = Math.round(w * 0.62);
     let body;
     if (sp === 'jelly') {
@@ -93,16 +111,17 @@ const Tank = (() => {
   }
 
   /* ---------------- 我的魚缸 ---------------- */
-  let raf = 0;
+  let raf = 0, curBack = null;
   function show(back) {
+    curBack = back;
     const col = CL[T.color] || COLORS[0];
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'}" data-i="${i}">
         <div class="fk-hp">${[0, 1, 2, 3].map(k => `<i class="${k < hp(f) ? 'on' : ''}"></i>`).join('')}</div>
-        <div class="fk-body">${fishSvg(f.sp, f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68)}</div></div>`).join('');
+        ${f.g < 3 ? `<div class="fk-age">${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}</div>` : ''}
+        <div class="fk-body">${fishSvg(f.sp, Math.round((f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * SCALE[f.g]), f.col)}</div></div>`).join('');
     const decorHtml = T.decor.map((d, i) => `<div class="fk-decor d-${d}" data-d="${d}" style="left:${4 + (i * 13) % 86}%">${decorSvg(d, d === 'ship' || d === 'castle' ? 92 : 64)}</div>`).join('');
     const h = hungry();
-    screen(`<div class="stack g-page fk-page">
-      <div class="g-head"><h2>🐠 我的魚缸</h2><div class="g-coins">💰 ${fmt(Game.coins())}</div></div>
+    screen(`<div class="fk-full">
       <div class="fk-tank ${T.up.includes('light') ? 'light' : ''}" id="fkTank" style="--wa:${col.a};--wb:${col.b}">
         <div class="fk-rays"></div>
         ${decorHtml}
@@ -112,13 +131,12 @@ const Tank = (() => {
         <div id="fkFx"></div>
         ${T.fish.length ? '' : '<div class="fk-empty">魚缸還是空的～<br>去「魚缸商店」買第一條魚吧！</div>'}
       </div>
-      <div class="fk-status">${T.fish.length ? (h ? `🍤 有 <b>${h}</b> 條魚肚子餓了` : '😊 魚都吃飽了！') : ''}<span>飼料：<b>${T.food}</b> 份</span><span>魚：${T.fish.length} / ${MAX_FISH}</span></div>
-      <div class="row" style="justify-content:center">
-        <button class="btn gbtn big" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚</button>
-        <button class="btn gbtn big" id="fkShop">🛒 魚缸商店</button>
+      <div class="fk-bar">
+        <button class="fk-mini" id="gBack">← 回去</button>
+        <span class="fk-sp"></span>
+        <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
+        <button class="fk-mini" id="fkShop">🛒 商店</button>
       </div>
-      <p class="muted small center" style="margin:0">點一下魚，每種魚的反應都不一樣喔！每過一天魚會少 1 格血，沒血了會躺在缸底，餵飽了就會起來游泳。</p>
-      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
     </div>`, { crumb: '我的魚缸' });
     $('#gBack').onclick = () => { stop(); back(); };
     $('#fkShop').onclick = () => { stop(); showShop(() => show(back)); };
@@ -234,7 +252,16 @@ const Tank = (() => {
     if (!hungry()) { toast('魚都吃飽了，明天再來餵吧！'); return; }
     T.food--;
     const t = today();
-    T.fish.forEach(f => (f.fed = t));
+    const grown = [];
+    T.fish.forEach(f => {
+      if (f.ld !== t) {
+        f.st = f.ld === t - 1 ? (f.st || 0) + 1 : 1;
+        f.ld = t;
+        if (f.g < 3 && f.st >= GROW_DAYS) { f.g++; f.st = 0; grown.push(f); }
+        if (f.g >= 3) f.st = 0;
+      }
+      f.fed = t;
+    });
     save();
     // 飼料從上面掉下來，魚游過去吃
     const tank = $('#fkTank');
@@ -249,6 +276,17 @@ const Tank = (() => {
       $$('.fk-fish', tank).forEach(el => { const r = el.getBoundingClientRect(), tr = tank.getBoundingClientRect(); fx(r.left - tr.left + 30, r.top - tr.top, ['💗']); });
       const s = document.querySelector('.fk-status');
       if (s) s.innerHTML = `😊 魚都吃飽了！<span>飼料：<b>${T.food}</b> 份</span><span>魚：${T.fish.length} / ${MAX_FISH}</span>`;
+      // 長大了：重畫魚缸並慶祝；沒長大也更新進度點點
+      setTimeout(() => {
+        if (!document.body.contains(tank) || !curBack) return;
+        show(curBack);
+        if (grown.length) {
+          tone2([[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.3]]);
+          toast(grown.length === 1 ? `🎉 ${SP[grown[0].sp].n}長大成「${STAGES[grown[0].g]}」了！` : `🎉 有 ${grown.length} 條魚長大了！`, 2500);
+          const t2 = $('#fkTank');
+          $$('.fk-fish', t2).forEach(el => { if (grown.includes(T.fish[+el.dataset.i])) { const o = (t2._fish || []).find(z => z.el === el); if (o) fx(o.x + 20, o.y, ['🎉', '⭐', '✨']); } });
+        }
+      }, 900);
     }, 1400);
   }
 
@@ -259,9 +297,11 @@ const Tank = (() => {
     let rows = '';
     const btn = (key, price, owned, label) => owned ? `<button class="btn ghost small-btn" disabled>${label || '已擁有'}</button>`
       : `<button class="btn primary small-btn" data-buy="${key}" ${Game.coins() < price ? 'disabled' : ''}>${Game.coins() < price ? `差 ${fmt(price - Game.coins())}` : '購買'}</button>`;
-    if (tab === 'fish') rows = SPECIES.map(s => `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46)}</div>
-        <div class="g-item-txt"><b>${s.n}</b><span class="muted">點一下會${s.say.replace(/[！～]/g, '')}</span><span class="g-price">💰 ${fmt(s.p)}${T.fish.filter(f => f.sp === s.id).length ? `　（缸裡有 ${T.fish.filter(f => f.sp === s.id).length} 條）` : ''}</span></div>
-        ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>魚缸滿了</button>' : btn('fish:' + s.id, s.p, false)}</div>`).join('');
+    if (tab === 'fish') rows = '<p class="muted small" style="margin:0 0 4px">買來的是「小小魚」，連續 3 天都有餵就會長大一級，總共可以長 3 次喔！</p>'
+      + SPECIES.map(s => s.vs.map((v, vi) => { const have = T.fish.filter(f => f.sp === s.id && f.col && f.col[0] === v.c).length;
+        return `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, [v.c, v.c2])}</div>
+        <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">點一下會${s.say.replace(/[！～]/g, '')}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
+        ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>魚缸滿了</button>' : btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('')).join('');
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
         <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>`;
     else if (tab === 'decor') rows = DECOR.map(d => `<div class="g-item"><div class="g-item-pic fk-pic">${decorSvg(d.id, 40)}</div>
@@ -283,18 +323,20 @@ const Tank = (() => {
     $('#fkGo').onclick = () => show(back);
     $$('[data-color]').forEach(b => (b.onclick = () => { T.color = b.dataset.color; save(); showShop(back, tab); }));
     $$('[data-buy]').forEach(b => (b.onclick = () => {
-      const [kind, id] = b.dataset.buy.split(':');
+      const [kind, id, vi] = b.dataset.buy.split(':');
       const item = kind === 'fish' ? SP[id] : kind === 'decor' ? DC[id] : kind === 'color' ? CL[id] : kind === 'up' ? UPGRADES.find(u => u.id === id) : FOOD;
-      if (!confirm(`要花 ${fmt(item.p)} 金幣買「${item.n}」嗎？`)) return;
+      const v = kind === 'fish' ? SP[id].vs[+vi || 0] : null;
+      const label = v ? `${item.n}（${v.n}）` : item.n;
+      if (!confirm(`要花 ${fmt(item.p)} 金幣買「${label}」嗎？`)) return;
       if (!Game.spend(item.p)) { toast('金幣不夠喔！'); return; }
-      if (kind === 'fish') T.fish.push({ sp: id, fed: today(), n: ++T.seq });
+      if (kind === 'fish') T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), n: ++T.seq });
       else if (kind === 'decor') T.decor.push(id);
       else if (kind === 'color') { T.colors.push(id); T.color = id; }
       else if (kind === 'up') T.up.push(id);
       else T.food += FOOD.portions;
       save();
       tone2([[523, 0, 0.1], [784, 0.1, 0.1], [1047, 0.2, 0.25]]);
-      toast(kind === 'fish' ? `${item.n}住進你的魚缸了！` : kind === 'food' ? `買了 ${FOOD.portions} 份飼料` : `買到「${item.n}」！`);
+      toast(kind === 'fish' ? `${label}小小魚住進你的魚缸了！` : kind === 'food' ? `買了 ${FOOD.portions} 份飼料` : `買到「${item.n}」！`);
       showShop(back, tab);
     }));
   }
