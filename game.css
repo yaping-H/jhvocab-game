@@ -237,3 +237,11 @@ main { padding-bottom: 96px; }
 .fk-mini.glow { background: #ffd43b; animation: g-glow 1.4s infinite; }
 .fk-mini:disabled { opacity: .5; }
 .fk-full .fk-decor svg { transform: scale(1.4); transform-origin: bottom center; }
+.fk-gem { position: absolute; bottom: 12px; z-index: 3; cursor: pointer; padding: 8px; margin-left: -8px; }
+.fk-gem svg { display: block; filter: drop-shadow(0 0 3px rgba(255,255,255,.85)); }
+.fk-gem.new { animation: fk-gemdrop 1s ease-out; }
+@keyframes fk-gemdrop { from { transform: translateY(-300px); opacity: 0; } 30% { opacity: 1; } 85% { transform: translateY(0); } 92% { transform: translateY(-6px); } }
+.fk-fish.evo1 .fk-body svg { filter: drop-shadow(0 0 5px rgba(255,255,255,.9)); }
+.fk-fish.evo2 .fk-body svg { filter: drop-shadow(0 0 7px #ffd43b); }
+.fk-fish.nightglow .fk-body svg { filter: drop-shadow(0 0 8px #e0b3ff); }
+.g-tabs { flex-wrap: wrap; }
