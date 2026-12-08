@@ -166,7 +166,7 @@ const Game = (() => {
     if (G.on) setTimeout(dock, 0);
     if (!G.on || !firstTry) return;
     let pay = 0;
-    if (session.kind === 'learn') {
+    if (session.kind === 'learn' || session.kind === 'fixup') {
       const bit = QBIT[type] || 0;
       const fixBit = bit << 5;
       const cur = G.q[id] || 0;

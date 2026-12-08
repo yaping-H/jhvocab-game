@@ -169,3 +169,5 @@ main { padding-bottom: 96px; }
 .g-canbuy { text-align: center; font-weight: 700; color: #8a5a00; margin: 8px 0 0; }
 
 .g-lock { display: flex; justify-content: center; margin-bottom: 6px; }
+
+.fixup-btn { display: block; margin: 12px auto 0; background: #fff4d6; border: 2px solid #f1c04a; color: #6b4300; font-size: 19px; padding: 14px 22px; }

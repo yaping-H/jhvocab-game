@@ -803,7 +803,7 @@ function startReview() {
 // 「① 閃卡」→ 編號和名稱分開；手機上只有目前這一步顯示名稱，其他只顯示編號，省空間
 const stepLabel = t => { const i = t.indexOf(' '); return `<span class="sn">${t.slice(0, i)}</span><span class="sl">${t.slice(i)}</span>`; };
 function stepsBar(navOnly) {
-  const names = session.kind === 'learn' ? STEP_NAMES : REVIEW_STEPS;
+  const names = session.kind === 'review' ? REVIEW_STEPS : STEP_NAMES;
   let nav = '';
   if (session.kind === 'learn') {
     const prev = neighborGroup(session.group, -1), next = neighborGroup(session.group, 1);
@@ -838,6 +838,7 @@ document.addEventListener('click', e => {
   toast(`換到${groupInfo(k).short}`, 1500);
 }, true);
 function crumb() {
+  if (session.kind === 'fixup') return `${session.title}・錯題再複習`;
   return session.kind === 'learn' ? `${session.title}・新單字` : '複習';
 }
 function addMistake(id, type) {
@@ -1193,6 +1194,7 @@ function showSpell(w, kind = 'spell') {
 
 /* ---------------- 結算＋間隔複習排程 ---------------- */
 function finishSession() {
+  if (session.kind === 'fixup') return finishFixup();
   session.finished = true;
   const firstTime = session.kind === 'learn' && !Store.data.groups[session.group];
   const t = today();
@@ -1233,6 +1235,7 @@ function finishSession() {
     <h2 style="margin:0">${session.kind === 'learn' ? `${esc(session.title)} 完成！` : '複習完成！'}</h2>
     <p class="muted">${good} / ${results.length} 個字一次就全對${good < results.length ? '，有錯的字明天會再出現。' : '，太厲害了！'}</p>
     ${Game.resultHtml(gameRes)}
+    ${session.kind === 'learn' && session.mistakes.size ? `<button class="btn big fixup-btn" id="nFix">🔁 錯題再複習（${session.mistakes.size} 個字）</button>` : ''}
     <div class="result-list" style="text-align:left">${results.map(x => `<div><span class="${x.ok ? 'tag-ok' : 'tag-bad'}">${x.ok ? '✓' : '✗'}</span><b>${esc(x.w.w)}</b><span class="muted">${esc(x.w.zh)}</span></div>`).join('')}</div>
     <div class="row" style="justify-content:center;margin-top:10px">
       <button class="btn" id="nHome">回首頁</button>
@@ -1242,9 +1245,36 @@ function finishSession() {
   </div>`, { crumb: '完成' });
   $('#nHome').onclick = () => { session = null; showHome(); };
   Game.bindResult(() => { session = null; showHome(); });
+  if ($('#nFix')) $('#nFix').onclick = () => startFixup(session);
   if ($('#nReview')) $('#nReview').onclick = startReview;
   if ($('#nLearn')) $('#nLearn').onclick = () => startLearn(ng);
   setKeys(e => { if (e.key === 'Enter' && next) $('#' + next.id).click(); });
+}
+
+/* 錯題再複習（選擇性）：就是原本的⑦錯題再練，一組結算後想練再按。不影響已經算好的成績和複習排程 */
+function startFixup(prev) {
+  session = {
+    kind: 'fixup', group: prev.group, title: prev.title, ids: [...prev.mistakes.keys()],
+    phases: ['retry'], pi: 0, queue: [], qi: 0,
+    mistakes: new Map([...prev.mistakes].map(([id, t]) => [id, new Set(t)])),
+    spellClean: new Map(), retryRounds: 0, finished: false,
+  };
+  enterPhase();
+}
+function finishFixup() {
+  session.finished = true;
+  const n = session.ids.length;
+  screen(`<div class="card center stack">
+    <div class="stars">💪</div>
+    <h2 style="margin:0">錯題再複習完成！</h2>
+    <p class="muted">${n} 個錯過的字都再練了一次。明天的「複習」還會再考這些字。</p>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <button class="btn" id="nHome">回首頁</button>
+      ${Game.on() ? '<button class="btn gbtn big" id="gShop">🛒 用金幣換裝備</button><button class="btn gbtn fight big" id="gFight">⚔️ 直接對戰</button>' : ''}
+    </div>
+  </div>`, { crumb: '完成' });
+  $('#nHome').onclick = () => { session = null; showHome(); };
+  Game.bindResult(() => { session = null; showHome(); });
 }
 
 /* ---------------- 啟動 ---------------- */
