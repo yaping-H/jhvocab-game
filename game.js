@@ -739,7 +739,7 @@ const Game = (() => {
         screen(`<div class="card center stack g-intro-end">
           <h2 style="margin:0">⚔️ 你的冒險開始了！</h2>
           <div class="g-rules">
-            <div>📖 每組 10 個單字，從②聽音選單字開始（閃卡想看可以點①）</div>
+            <div>📖 每組 10 個單字，從①閃卡開始，做完⑤就能領獎勵</div>
             <div>💰 第一次就答對：<b>+1,000</b>；答錯後訂正答對：<b>+200</b></div>
             <div>🛡️ 用金幣在「裝備商店」買裝備，打扮你的角色</div>
             <div>🐠 在「魚缸商店」買魚、飼料和裝飾，佈置自己的魚缸</div>
