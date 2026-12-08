@@ -288,12 +288,13 @@ const Speech = {
     }
     return this.say(w.w, 0.85 * S().speed * mult);
   },
-  async letter(c) {
+  async letter(c, rate) {
+    rate = rate || S().letterRate;
     if (this.useAI()) {
-      const r = await this.clip('l_' + c.toLowerCase(), S().letterRate);
+      const r = await this.clip('l_' + c.toLowerCase(), rate);
       if (r !== 'err') return r;
     }
-    return this.say(letterName(c), S().letterRate);
+    return this.say(letterName(c), rate);
   },
   // 唸一段文字；回傳 false 代表已被中斷（換頁或重播）
   say(text, rate, onWord, zh) {
@@ -414,7 +415,7 @@ function wordHtml(word, colored) {
     : `<span class="ch${syl[i] === 1 ? ' s1' : syl[i] === 0 ? ' s0' : ''}" data-i="${i}">${esc(c)}</span>`)).join('');
 }
 
-// 閃卡播放：英文 → 中文，共 3 次。練習：英文 0.8 倍、中文正常；複習：英文正常、中文 1.5 倍
+// 閃卡播放：英文 → 中文 → 快速拼字母，共 3 次。練習：英文 0.8 倍、中文正常；複習：英文正常、中文 1.5 倍
 async function playFlash(w, root) {
   Speech.stop();
   const dots = $$('.dots i', root);
@@ -432,6 +433,18 @@ async function playFlash(w, root) {
     if (!ok) return false;
     if (!await Speech.wait(300)) return false;
     if (!await Speech.sayZh(w.zh, zhRate)) return false;
+    if (!await Speech.wait(250)) return false;
+    // 快速拼出每個字母（播到哪個字母就亮哪個）
+    for (const chunk of spellChunks(w.w)) {
+      for (const i of chunk) {
+        chars.forEach(c => c.classList.remove('on'));
+        const el = root.querySelector(`.ch[data-i="${i}"]`);
+        if (el) el.classList.add('on');
+        if (!await Speech.letter(w.w[i], Math.max(S().letterRate, 1.5))) return false;
+      }
+      if (!await Speech.wait(S().chunk ? 100 : 20)) return false;
+    }
+    chars.forEach(c => c.classList.remove('on'));
     setDot(k, 'done');
     if (!await Speech.wait(500)) return false;
   }
@@ -963,7 +976,7 @@ function showFlash(w) {
       <button class="btn primary" id="next">下一個 →</button>
     </div>
     ${exHtml(w)}
-    <p class="muted small flash-tip" style="margin-top:14px">英文唸慢一點、再唸中文，共三次。可以跟著唸！</p>
+    <p class="muted small flash-tip" style="margin-top:14px">英文、中文、再快速拼出字母，共三次。可以跟著唸！</p>
   </div>`, { crumb: crumb() });
   const fc = $('#fc');
   // 四次念完自動跳下一個字
