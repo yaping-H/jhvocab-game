@@ -418,3 +418,4 @@ table.words .zh-cell { word-break: break-word; }
 @keyframes attnPulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(47, 111, 222, .55); } 50% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(47, 111, 222, 0); } }
 .btn.attn { animation: attnPulse 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .btn.attn { animation: none; } }
+.pk-go.pk-top { position: static; padding: 0; }

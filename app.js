@@ -796,11 +796,11 @@ function startReview() {
   screen(`<div class="card">
     <h3 style="margin:0 0 4px">今天要複習的 ${all.length} 個字</h3>
     <p class="muted small" style="margin:0 0 10px">太簡單、不用再複習的字點一下打 ✕（變灰色），就算已熟練，很久以後才會再出現。${all.length > REVIEW_BATCH ? `一次複習 ${REVIEW_BATCH} 個字，剩下的下一輪再複習。` : ''}</p>
-    <div class="picks" id="pk"></div>
-    <div class="row pk-go" style="justify-content:space-between;margin-top:12px">
+    <div class="row pk-go pk-top" style="justify-content:space-between;margin:0 0 12px">
       <span class="muted small" id="pkInfo"></span>
       <button class="btn primary" id="pkGo"></button>
     </div>
+    <div class="picks" id="pk"></div>
   </div>`, { crumb: '複習' });
   render();
   $('#pk').onclick = e => {
