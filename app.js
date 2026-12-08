@@ -546,7 +546,7 @@ function showHome() {
     </button>
     <button class="action ${due ? 'hot' : ''}" id="goReview" ${due ? '' : 'disabled'}>
       <h3>🔁 複習 ${due ? `（${Math.min(due, REVIEW_BATCH)} 字）` : ''}</h3>
-      <p>${due ? `聽發音、看中文，拼出單字。今天還有 ${due} 個字到期。` : '今天沒有要複習的字，太棒了！'}</p>
+      <p>${due ? `選中文、母音填空、拼出單字。今天還有 ${due} 個字到期。` : '今天沒有要複習的字，太棒了！'}</p>
     </button>
     <div class="stats">
       <div class="stat"><b>${learned}</b><span>已學過 / 共 ${TOTAL} 字</span><div class="bar"><i style="width:${(learned / TOTAL * 100).toFixed(1)}%"></i></div></div>
@@ -709,7 +709,7 @@ function showSettings() {
 /* ---------------- 學習流程 ---------------- */
 // 每一個「關卡」：flash 閃卡、zh 英選中、listen 聽音選字、spell 拼字
 const STEP_NAMES = { flash: '① 閃卡', listen: '② 聽音選單字', zh: '③ 看英文選中文', fill: '④ 母音填空', cons: '⑤ 子音填空', spell: '⑥ 聽寫拼字', retry: '⑦ 錯題再練' };
-const REVIEW_STEPS = { spell: '① 聽寫拼字', reflash: '② 看錯的字', retry: '③ 再拼一次' };
+const REVIEW_STEPS = { zh: '① 看英文選中文', fill: '② 母音填空', spell: '③ 聽寫拼字' };
 
 function startLearn(key) {
   const info = groupInfo(key);
@@ -844,7 +844,7 @@ function startReview() {
 function runReview(ids) {
   session = {
     kind: 'review', ids,
-    phases: ['spell', 'reflash', 'retry'],
+    phases: ['zh', 'fill', 'spell'],
     pi: 0, queue: [], qi: 0,
     mistakes: new Map(), spellClean: new Map(), retryRounds: 0, finished: false,
   };
