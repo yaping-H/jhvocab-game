@@ -294,3 +294,6 @@ main { padding-bottom: 96px; }
 /* 裝飾可以拖曳 */
 .fk-decor { touch-action: none; user-select: none; -webkit-user-select: none; }
 .fk-decor.dragging { z-index: 6; filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); cursor: grabbing; }
+/* 首頁綠框：拿掉金幣，小人放大 */
+.g-home-btns { flex-direction: column; align-items: flex-start; margin-top: 0; }
+@media (max-width: 700px) { .g-home-av { padding: 4px; } .g-home-av svg { width: 72px; height: 108px; } .g-home-btns .btn { width: 100%; } }

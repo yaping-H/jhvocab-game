@@ -378,9 +378,8 @@ const Game = (() => {
     const up = bestAffordable();
     const h = Tank.hungry();
     return `<div class="g-home">
-      <div class="g-home-av" id="gChar">${avatar(G.eq, G.look, 3)}</div>
+      <div class="g-home-av" id="gChar">${avatar(G.eq, G.look, 5)}</div>
       <div class="g-home-info">
-        <div class="g-home-top"><b>💰 ${fmt(G.coins)}</b></div>
         <div class="g-home-btns">
           <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店</button>
           <button class="btn gbtn" id="gCharH">🧍 角色</button>
