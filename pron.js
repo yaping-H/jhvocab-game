@@ -19,7 +19,8 @@
         ['ɛ', '嘴巴只開一半，放鬆，就像注音「ㄝ」，短短的。'],
       ],
       tip: '把手背放在下巴下面：唸 bad 的 /æ/ 時，下巴要明顯往下碰到手；唸 bed 的 /ɛ/ 時幾乎不動。',
-      pairs: [['bad', 'bed'], ['man', 'men'], ['sad', 'said'], ['pan', 'pen']],
+      lab: ['/æ/', '/ɛ/'],
+      pairs: [['bad', '壞的', 'bed', '床'], ['man', '男人', 'men', '男人們'], ['sad', '難過的', 'said', '說（過去式）'], ['pan', '平底鍋', 'pen', '筆'], ['bag', '袋子', 'beg', '乞求'], ['had', '有（過去式）', 'head', '頭'], ['dad', '爸爸', 'dead', '死的'], ['sat', '坐（過去式）', 'set', '設定'], ['land', '陸地', 'lend', '借出'], ['bat', '球棒', 'bet', '打賭'], ['tan', '曬黑', 'ten', '十'], ['mat', '墊子', 'met', '遇見（過去式）'], ['pack', '打包', 'peck', '啄'], ['flash', '閃光', 'flesh', '肉'], ['sand', '沙子', 'send', '寄送']],
       items: [['b[a]d', 'æ', '壞的'], ['b[e]d', 'ɛ', '床'], ['m[a]n', 'æ', '男人'], ['m[e]n', 'ɛ', '男人們'], ['s[a]d', 'æ', '難過的'],
         ['s[ai]d', 'ɛ', '說（過去式）'], ['p[a]n', 'æ', '平底鍋'], ['p[e]n', 'ɛ', '筆'], ['b[a]g', 'æ', '袋子'], ['b[e]g', 'ɛ', '乞求'],
         ['h[a]d', 'æ', '有（過去式）'], ['h[ea]d', 'ɛ', '頭'], ['[a]pple', 'æ', '蘋果'], ['bl[a]ck', 'æ', '黑色'], ['r[e]d', 'ɛ', '紅色']],
@@ -31,7 +32,8 @@
         ['ɪ', '嘴巴放鬆、微微張開，聲音短短的，介於「一」和「ㄝ」之間。不要用力拉長。'],
       ],
       tip: '/i/ 是「用力、長」，/ɪ/ 是「放鬆、短」。sit 不要唸成 seat，ship 不要唸成 sheep。',
-      pairs: [['sheep', 'ship'], ['seat', 'sit'], ['feet', 'fit'], ['leave', 'live']],
+      lab: ['/i/', '/ɪ/'],
+      pairs: [['sheep', '綿羊', 'ship', '船'], ['seat', '座位', 'sit', '坐'], ['feet', '腳（複數）', 'fit', '合身'], ['leave', '離開', 'live', '住'], ['eat', '吃', 'it', '它'], ['heat', '熱', 'hit', '打'], ['beat', '打敗', 'bit', '一點點'], ['cheap', '便宜的', 'chip', '洋芋片'], ['steal', '偷', 'still', '仍然'], ['peel', '剝皮', 'pill', '藥丸'], ['deep', '深的', 'dip', '沾'], ['feel', '感覺', 'fill', '裝滿'], ['sleep', '睡覺', 'slip', '滑倒'], ['green', '綠色', 'grin', '咧嘴笑'], ['wheel', '輪子', 'will', '將會']],
       items: [['sh[ee]p', 'i', '綿羊'], ['sh[i]p', 'ɪ', '船'], ['s[ea]t', 'i', '座位'], ['s[i]t', 'ɪ', '坐'], ['f[ee]t', 'i', '腳（複數）'],
         ['f[i]t', 'ɪ', '合身'], ['l[ea]ve', 'i', '離開'], ['l[i]ve', 'ɪ', '住'], ['[ea]t', 'i', '吃'], ['[i]t', 'ɪ', '它'],
         ['h[ea]t', 'i', '熱'], ['h[i]t', 'ɪ', '打'], ['gr[ee]n', 'i', '綠色'], ['b[i]g', 'ɪ', '大的'], ['m[i]lk', 'ɪ', '牛奶']],
@@ -43,7 +45,8 @@
         ['s', '舌頭藏在牙齒後面，不伸出來，像注音「ㄙ」。'],
       ],
       tip: '照鏡子練：唸 /θ/ 的時候，鏡子裡要看得到舌尖；看不到就是唸成 /s/ 了。',
-      pairs: [['think', 'sink'], ['thing', 'sing'], ['thick', 'sick']],
+      lab: ['/θ/', '/s/'],
+      pairs: [['think', '想', 'sink', '水槽'], ['thing', '東西', 'sing', '唱歌'], ['thick', '厚的', 'sick', '生病的'], ['thank', '謝謝', 'sank', '沉沒（過去式）'], ['thin', '瘦的', 'sin', '罪'], ['mouth', '嘴巴', 'mouse', '老鼠'], ['path', '小路', 'pass', '通過'], ['math', '數學', 'mass', '大量'], ['faith', '信心', 'face', '臉'], ['thought', '想（過去式）', 'sought', '尋找（過去式）'], ['theme', '主題', 'seem', '似乎'], ['myth', '神話', 'miss', '錯過'], ['forth', '向前', 'force', '力量'], ['thumb', '拇指', 'sum', '總和']],
       items: [['[th]ink', 'θ', '想'], ['[s]ink', 's', '水槽'], ['[th]ank', 'θ', '謝謝'], ['[th]ree', 'θ', '三'], ['[th]in', 'θ', '瘦的'],
         ['mou[th]', 'θ', '嘴巴'], ['ba[th]', 'θ', '洗澡'], ['ma[th]', 'θ', '數學'], ['too[th]', 'θ', '牙齒'], ['nor[th]', 'θ', '北方'],
         ['bir[th]day', 'θ', '生日'], ['[th]ing', 'θ', '東西'], ['[s]ing', 's', '唱歌'], ['[th]ick', 'θ', '厚的'], ['[s]ick', 's', '生病的']],
@@ -54,7 +57,8 @@
         ['ð', '舌頭的位置跟 /θ/ 一樣（舌尖在上下牙齒中間），但這次喉嚨要震動、要出聲。'],
       ],
       tip: '手指摸著喉嚨：唸 /ð/ 時會感覺麻麻的在震動。不要唸成「ㄉ」（dis）或「ㄗ」（zis）。',
-      pairs: [['this', 'that'], ['mother', 'brother']],
+      lab: ['/ð/', '/d/ 或 /z/'],
+      pairs: [['they', '他們', 'day', '天'], ['then', '然後', 'den', '獸穴'], ['those', '那些', 'doze', '打瞌睡'], ['though', '雖然', 'dough', '麵團'], ['there', '那裡', 'dare', '敢'], ['breathe', '呼吸', 'breed', '繁殖'], ['worthy', '值得的', 'wordy', '囉嗦的'], ['lather', '泡沫', 'ladder', '梯子'], ['breathe', '呼吸', 'breeze', '微風'], ['then', '然後', 'Zen', '禪']],
       items: [['[th]is', 'ð', '這個'], ['[th]at', 'ð', '那個'], ['[th]ey', 'ð', '他們'], ['[th]em', 'ð', '他們（受格）'], ['[th]ere', 'ð', '那裡'],
         ['mo[th]er', 'ð', '媽媽'], ['fa[th]er', 'ð', '爸爸'], ['bro[th]er', 'ð', '兄弟'], ['wea[th]er', 'ð', '天氣'], ['[th]ose', 'ð', '那些'],
         ['[th]ese', 'ð', '這些'], ['[th]en', 'ð', '然後'], ['o[th]er', 'ð', '其他的'], ['toge[th]er', 'ð', '一起'], ['smoo[th]', 'ð', '光滑的']],
@@ -66,7 +70,8 @@
         ['n', '舌尖一樣頂住那裡，但聲音從鼻子出來。'],
       ],
       tip: '捏住鼻子試試看：/l/ 還是唸得出來，/n/ 就唸不出來了。',
-      pairs: [['light', 'night'], ['line', 'nine'], ['low', 'no'], ['life', 'knife']],
+      lab: ['/l/', '/n/'],
+      pairs: [['light', '燈', 'night', '晚上'], ['line', '線', 'nine', '九'], ['low', '低的', 'no', '不'], ['lot', '很多', 'not', '不'], ['let', '讓', 'net', '網子'], ['life', '生命', 'knife', '刀子'], ['lead', '帶領', 'need', '需要'], ['lame', '跛的', 'name', '名字'], ['lock', '鎖', 'knock', '敲門'], ['lap', '膝上', 'nap', '小睡'], ['lever', '槓桿', 'never', '從不'], ['lit', '點燃（過去式）', 'knit', '編織']],
       items: [['[l]ight', 'l', '燈'], ['[n]ight', 'n', '晚上'], ['[l]ine', 'l', '線'], ['[n]ine', 'n', '九'], ['[l]ow', 'l', '低的'],
         ['[n]o', 'n', '不'], ['[l]ot', 'l', '很多'], ['[n]ot', 'n', '不'], ['[l]et', 'l', '讓'], ['[n]et', 'n', '網子'],
         ['[l]ife', 'l', '生命'], ['[kn]ife', 'n', '刀子'], ['[l]ake', 'l', '湖'], ['[n]ame', 'n', '名字'], ['[l]ong', 'l', '長的']],
@@ -78,7 +83,8 @@
         ['f', '姿勢一樣，上排牙齒輕咬下嘴唇，但只吹氣，喉嚨不震動。'],
       ],
       tip: '/v/ 不要唸成「ㄨ」（very 不是 wery）或 /b/。一定要看到上牙碰下唇。',
-      pairs: [['van', 'fan'], ['very', 'ferry'], ['five', 'four']],
+      lab: ['/v/', '/f/'],
+      pairs: [['van', '廂型車', 'fan', '電風扇'], ['very', '非常', 'ferry', '渡輪'], ['vine', '葡萄藤', 'fine', '好的'], ['vast', '廣大的', 'fast', '快的'], ['veil', '面紗', 'fail', '失敗'], ['view', '景色', 'few', '很少'], ['leave', '離開', 'leaf', '葉子'], ['save', '救', 'safe', '安全的'], ['have', '有', 'half', '一半'], ['prove', '證明', 'proof', '證據'], ['believe', '相信', 'belief', '信念'], ['vary', '變化', 'fairy', '仙女'], ['vile', '卑鄙的', 'file', '檔案'], ['vault', '拱形屋頂', 'fault', '錯誤']],
       items: [['[v]ery', 'v', '非常'], ['[v]an', 'v', '廂型車'], ['[f]an', 'f', '電風扇'], ['fi[v]e', 'v', '五'], ['lo[v]e', 'v', '愛'],
         ['ha[v]e', 'v', '有'], ['gi[v]e', 'v', '給'], ['[v]oice', 'v', '聲音'], ['[v]isit', 'v', '拜訪'], ['se[v]en', 'v', '七'],
         ['ne[v]er', 'v', '從不'], ['[f]ine', 'f', '好的'], ['[f]our', 'f', '四'], ['[f]ace', 'f', '臉'], ['mo[v]e', 'v', '移動']],
@@ -91,7 +97,8 @@
         ['不要吞掉', '也不要整個吞掉：good 不是「goo」，desk 不是「des」。'],
       ],
       tip: 'd、g、b 是「有聲」的，前面的母音會稍微拉長一點（bag 比 back 長一點點）。',
-      pairs: [['bed', 'bet'], ['bag', 'back'], ['dog', 'dock']],
+      lab: ['d g b 結尾（有聲）', 't k p 結尾（無聲）'],
+      pairs: [['bed', '床', 'bet', '打賭'], ['bag', '袋子', 'back', '背'], ['dog', '狗', 'dock', '碼頭'], ['cab', '計程車', 'cap', '帽子'], ['need', '需要', 'neat', '整潔的'], ['card', '卡片', 'cart', '推車'], ['ride', '騎', 'right', '右邊'], ['pig', '豬', 'pick', '挑選'], ['robe', '長袍', 'rope', '繩子'], ['seed', '種子', 'seat', '座位'], ['had', '有（過去式）', 'hat', '帽子'], ['mad', '生氣的', 'mat', '墊子'], ['log', '木頭', 'lock', '鎖'], ['feed', '餵', 'feet', '腳（複數）'], ['bad', '壞的', 'bat', '球棒']],
       items: [['be[d]', 'last', '床'], ['do[g]', 'last', '狗'], ['boo[k]', 'last', '書'], ['cu[p]', 'last', '杯子'], ['ca[t]', 'last', '貓'],
         ['bi[g]', 'last', '大的'], ['goo[d]', 'last', '好的'], ['mil[k]', 'last', '牛奶'], ['des[k]', 'last', '書桌'], ['hel[p]', 'last', '幫忙'],
         ['han[d]', 'last', '手'], ['ma[p]', 'last', '地圖'], ['ba[g]', 'last', '袋子'], ['sto[p]', 'last', '停止'], ['ni[ce]', 'last', '好的；親切的']],
@@ -300,37 +307,168 @@
     const d = St.get();
     screen(`<div class="stack">
       <div class="card pr-head"><h2 style="margin:0">👄 基礎發音練習</h2>
-        <p class="muted" style="margin:6px 0 0">每一組先教怎麼發音，再練 15 個常用單字：聽 App 唸 → 你唸一次 → AI 只檢查這一組的音。</p></div>
+        <p class="muted" style="margin:6px 0 0">每一組有三個模式：① 學會辨識（耳朵先聽出差別）→ ② 聽聲選字（測測看聽不聽得出來）→ ③ 錄音校正（自己唸，AI 檢查）。</p></div>
       <div class="pr-sets">${SETS.map((s, i) => {
         const r = d.sets[s.id];
         return `<button class="pr-set" data-i="${i}">
           <span class="pr-n">${i + 1}</span>
           <span class="pr-st"><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></span>
-          <span class="pr-best">${r ? `${r.best >= 13 ? '⭐' : ''} ${r.best}/15` : ''}</span></button>`;
+          <span class="pr-best">${r && r.quiz != null ? `<span>🎧 ${r.quiz}</span>` : ''}${r && r.best != null ? `<span>🎤 ${r.best}</span>` : ''}</span></button>`;
       }).join('')}</div>
       <p class="muted small">建議用耳機或安靜的地方練習。錄音只拿來評分，不會被保存。</p>
     </div>`, { crumb: '基礎發音練習' });
     $$('.pr-set').forEach(b => (b.onclick = () => showTeach(SETS[+b.dataset.i])));
   }
   function showTeach(set) {
+    const r = St.get().sets[set.id] || {};
+    const np = set.pairs.length;
     screen(`<div class="stack pr-teach">
       <div class="card stack">
         <h2 style="margin:0">${esc(set.title)} <span class="muted" style="font-size:18px">${esc(set.sub)}</span></h2>
         ${set.teach.map(([s, t]) => `<div class="pr-how">${set.sym.includes(s) ? symHtml(s) : `<span class="pr-sym pr-sym-t">${esc(s)}</span>`}<p>${esc(t)}</p></div>`).join('')}
         <div class="pr-tip">💡 ${esc(set.tip)}</div>
       </div>
-      <div class="card stack">
-        <h3 style="margin:0">🔊 聽聽看差別（點單字聽示範）</h3>
-        <div class="pr-pairs">${set.pairs.map(p => `<div class="pr-pair">${p.map(w => `<button class="btn ghost pr-say" data-w="${esc(w)}">${esc(w)}</button>`).join('<span class="muted">↔</span>')}</div>`).join('')}</div>
+      <div class="pr-modes">
+        <button class="pr-mode" id="prM1"><span class="pr-mi">👂</span><b>① 學會辨識</b><small>字卡快速輪播 ${np} 組對比字，先讓耳朵聽出差別</small></button>
+        <button class="pr-mode" id="prM2"><span class="pr-mi">🎧</span><b>② 聽聲選字</b><small>隨機播一個字，選出它的中文</small>${r.quiz != null ? `<em>最佳 ${r.quiz}/${QUIZ_N}</em>` : ''}</button>
+        <button class="pr-mode" id="prM3"><span class="pr-mi">🎤</span><b>③ 錄音校正</b><small>唸 15 個字，AI 檢查這組的音</small>${r.best != null ? `<em>最佳 ${r.best}/15</em>` : ''}</button>
+      </div>
+      <div class="row" style="justify-content:center"><button class="btn" id="prBack">← 選別組</button></div>
+    </div>`, { crumb: '基礎發音練習・' + set.title });
+    $('#prBack').onclick = showSets;
+    $('#prM1').onclick = () => showCards(set);
+    $('#prM2').onclick = () => startQuiz(set);
+    $('#prM3').onclick = () => startRun(set, set.items.map((x, i) => i));
+  }
+
+  /* ---------- ① 學會辨識：字卡快速輪播 A、B、A、B ---------- */
+  const pairHtml = (set, p, on) => `<div class="pr-cards">
+      ${[0, 1].map(k => `<div class="pr-card ${on === k ? 'on' : ''} pr-c${k}" data-k="${k}">
+        <small>${esc(set.lab[k])}</small><b>${esc(p[k * 2])}</b><span>${esc(p[k * 2 + 1])}</span></div>`).join('')}
+    </div>`;
+  function showCards(set) {
+    let i = 0, playing = true, fast = false, tok = 0;
+    screen(`<div class="card stack center pr-flash">
+      <div class="counter" id="prCnt"></div>
+      <div id="prPair"></div>
+      <p class="muted small">注意聽兩個字中間「不一樣的那個音」。點字卡可以單獨再聽一次。</p>
+      <div class="row" style="justify-content:center">
+        <button class="btn ghost" id="prPrev">◀ 上一組</button>
+        <button class="btn primary" id="prPlayP">⏸ 暫停</button>
+        <button class="btn ghost" id="prNextP">下一組 ▶</button>
       </div>
       <div class="row" style="justify-content:center">
-        <button class="btn" id="prBack">← 選別組</button>
-        <button class="btn primary big" id="prStart">開始練習 15 個字 →</button>
+        <button class="btn ghost" id="prSpeed">🐢 正常速度</button>
+        <button class="btn" id="prToQuiz">去 ② 聽聲選字 →</button>
       </div>
-    </div>`, { crumb: '基礎發音練習・' + set.title });
-    $$('.pr-say').forEach(b => (b.onclick = () => { Speech.stop(); sayWord(b.dataset.w); }));
-    $('#prBack').onclick = showSets;
-    $('#prStart').onclick = () => startRun(set, set.items.map((x, i) => i));
+    </div>`, { crumb: set.title + '・學會辨識' });
+    const paint = on => {
+      const el = $('#prPair'); if (!el) return false;
+      el.innerHTML = pairHtml(set, set.pairs[i], on);
+      $('#prCnt').textContent = `${i + 1} / ${set.pairs.length}`;
+      $$('.pr-card').forEach(c => (c.onclick = () => { stop(); paint(+c.dataset.k); sayWord(set.pairs[i][c.dataset.k * 2]); }));
+      return true;
+    };
+    const stop = () => { tok++; playing = false; Speech.stop(); const b = $('#prPlayP'); if (b) b.textContent = '▶ 播放'; };
+    async function loop() {
+      const my = ++tok;
+      playing = true; $('#prPlayP').textContent = '⏸ 暫停';
+      while (my === tok && i < set.pairs.length) {
+        const p = set.pairs[i];
+        // A、B、A、B，最後再停一下
+        for (const k of [0, 1, 0, 1]) {
+          if (my !== tok || !paint(k)) return;
+          const ok = await sayWord(p[k * 2]);
+          if (my !== tok || ok === false) return;
+          await sleep(fast ? 250 : 600);
+        }
+        if (my !== tok) return;
+        paint(null);
+        await sleep(fast ? 400 : 900);
+        if (my !== tok) return;
+        if (i + 1 >= set.pairs.length) { stop(); i = 0; paint(null); toast('全部聽完一輪了！可以再聽一次，或去 ② 聽聲選字'); return; }
+        i++;
+      }
+    }
+    paint(null);
+    $('#prPlayP').onclick = () => (playing ? stop() : loop());
+    $('#prPrev').onclick = () => { stop(); i = Math.max(0, i - 1); loop(); };
+    $('#prNextP').onclick = () => { stop(); i = Math.min(set.pairs.length - 1, i + 1); loop(); };
+    $('#prSpeed').onclick = () => { fast = !fast; $('#prSpeed').textContent = fast ? '🐇 快速' : '🐢 正常速度'; };
+    $('#prToQuiz').onclick = () => { stop(); startQuiz(set); };
+    loop();
+  }
+
+  /* ---------- ② 聽聲選字：播一個字，從兩個中文裡選 ---------- */
+  const QUIZ_N = 15;
+  let quiz = null;
+  function startQuiz(set, only) {
+    // 每一題：隨機一組對比字、隨機播其中一個
+    const pool = only || set.pairs.map((p, i) => i);
+    const n = only ? Math.max(only.length * 2, 6) : QUIZ_N;
+    const qs = [];
+    while (qs.length < n) {
+      for (const pi of shuffle(pool)) { if (qs.length >= n) break; qs.push({ pi, k: Math.random() < 0.5 ? 0 : 1 }); }
+    }
+    quiz = { set, qs, i: 0, right: 0, wrong: [], full: !only };
+    showQ();
+  }
+  function showQ() {
+    const { set, qs, i } = quiz;
+    if (i >= qs.length) return showQuizDone();
+    const q = qs[i], p = set.pairs[q.pi];
+    const order = Math.random() < 0.5 ? [0, 1] : [1, 0];
+    screen(`<div class="card stack center pr-quiz">
+      <div class="counter">${i + 1} / ${qs.length}</div>
+      <button class="pr-big-speaker" id="prQPlay">🔊</button>
+      <p class="muted" style="margin:0">聽到的是哪一個？（可以按喇叭再聽）</p>
+      <div class="pr-qopts">${order.map(k => `<button class="choice pr-qopt" data-k="${k}">${esc(p[k * 2 + 1])}</button>`).join('')}</div>
+      <div id="prQOut" class="pr-out"></div>
+    </div>`, { crumb: set.title + '・聽聲選字' });
+    const play = () => { Speech.stop(); sayWord(p[q.k * 2]); };
+    $('#prQPlay').onclick = play;
+    play();
+    let done = false;
+    $$('.pr-qopt').forEach(b => (b.onclick = () => {
+      if (done) return;
+      done = true;
+      const ok = +b.dataset.k === q.k;
+      $$('.pr-qopt').forEach(x => { x.disabled = true; if (+x.dataset.k === q.k) x.classList.add('right'); });
+      if (ok) { quiz.right++; try { chime(); } catch (e) { /* ignore */ } } else { b.classList.add('wrong'); quiz.wrong.push(q.pi); }
+      $('#prQOut').innerHTML = `<p class="${ok ? 'pr-good' : 'pr-bad'}">${ok ? '👍 答對了！' : '再仔細聽聽看差別：'}</p>
+        ${pairHtml(set, p, q.k)}
+        <div class="row" style="justify-content:center">
+          <button class="btn ghost" id="prQBoth">🔊 兩個都聽</button>
+          <button class="btn primary" id="prQNext">${i + 1 < qs.length ? '下一題 →' : '看結果 →'}</button>
+        </div>`;
+      $$('#prQOut .pr-card').forEach(c => (c.onclick = () => { Speech.stop(); sayWord(p[c.dataset.k * 2]); }));
+      $('#prQBoth').onclick = async () => { Speech.stop(); if (await sayWord(p[0]) !== false) { await sleep(400); sayWord(p[2]); } };
+      $('#prQNext').onclick = () => { quiz.i++; showQ(); };
+      setKeys(e => { if (e.key === 'Enter') $('#prQNext').click(); });
+      if (!ok) setTimeout(() => { if ($('#prQBoth')) $('#prQBoth').click(); }, 500);
+    }));
+    setKeys(e => { if (e.key === ' ') { e.preventDefault(); play(); } });
+  }
+  function showQuizDone() {
+    const { set, qs, right, wrong, full } = quiz;
+    const d = St.get();
+    if (full) { const r = d.sets[set.id] || {}; r.quiz = Math.max(r.quiz || 0, right); d.sets[set.id] = r; St.save(); }
+    const miss = [...new Set(wrong)];
+    const great = right >= qs.length * 0.9;
+    screen(`<div class="card center stack">
+      <div class="stars">${great ? '🎉' : right >= qs.length * 0.7 ? '💪' : '🌱'}</div>
+      <h2 style="margin:0">聽聲選字：${right} / ${qs.length} 題答對</h2>
+      <p class="muted">${great ? '耳朵已經聽得出差別了！可以去 ③ 錄音校正，練習自己唸出來。' : '還有些容易混淆，回 ① 學會辨識多聽幾次會更清楚。'}</p>
+      ${miss.length ? `<p class="muted" style="margin:0">聽錯的對比字：</p><div class="pr-weak">${miss.map(pi => { const p = set.pairs[pi]; return `<span>${esc(p[0])} ↔ ${esc(p[2])}</span>`; }).join('')}</div>` : ''}
+      <div class="row" style="justify-content:center;margin-top:10px">
+        <button class="btn" id="prBackSet">回這一組</button>
+        ${miss.length ? `<button class="btn" id="prMissQ">只練聽錯的</button>` : ''}
+        <button class="btn primary big" id="prAgainQ">${great ? '再測一次' : '再測一次'}</button>
+      </div>
+    </div>`, { crumb: set.title + '・聽聲選字' });
+    $('#prBackSet').onclick = () => showTeach(set);
+    $('#prAgainQ').onclick = () => startQuiz(set);
+    if ($('#prMissQ')) $('#prMissQ').onclick = () => startQuiz(set, miss);
   }
 
   let run = null;
@@ -455,8 +593,8 @@
     const good = done.filter(([, s]) => s >= GOOD).length;
     const weak = done.filter(([, s]) => !(s >= GOOD)).map(([k]) => k);
     if (run.idx.length === set.items.length) {
-      const r = d.sets[set.id] || { best: 0, times: 0 };
-      r.best = Math.max(r.best, good); r.times++; d.sets[set.id] = r; St.save();
+      const r = d.sets[set.id] || {};
+      r.best = Math.max(r.best || 0, good); r.times = (r.times || 0) + 1; d.sets[set.id] = r; St.save();
     }
     screen(`<div class="card center stack">
       <div class="stars">${good >= run.idx.length * 0.85 ? '🎉' : good >= run.idx.length / 2 ? '💪' : '🌱'}</div>
@@ -465,7 +603,7 @@
         <div class="pr-weak">${weak.map(k => { const it = itemAt(k); return `<span>${markHtml(it.m)}${run.res[k] != null ? ` <small>${run.res[k]}</small>` : ''}</span>`; }).join('')}</div>` : '<p>全部都發得很好，太厲害了！</p>'}
       <div class="row" style="justify-content:center;margin-top:10px">
         <button class="btn" id="prSets">選別組</button>
-        <button class="btn" id="prTeach">再看一次教學</button>
+        <button class="btn" id="prTeach">回這一組</button>
         ${weak.length ? `<button class="btn primary big" id="prWeak">重練這 ${weak.length} 個字</button>` : `<button class="btn primary big" id="prAgain">整組再練一次</button>`}
       </div>
     </div>`, { crumb: set.title });

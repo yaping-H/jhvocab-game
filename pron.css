@@ -70,3 +70,37 @@
   .pr-e-icon { font-size: 34px; }
 }
 .pr-out .pr-help { font-size: 16px; text-align: left; background: #fff6f6; border: 1px solid #f3c4c4; border-radius: 12px; padding: 12px 14px; color: var(--ink); }
+/* 三個模式 */
+.pr-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.pr-mode { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 18px; text-align: left;
+  background: var(--card); border: 2px solid var(--line); border-radius: 16px; font: inherit; color: var(--ink); cursor: pointer; }
+.pr-mode:hover { border-color: var(--brand); }
+.pr-mode b { font-size: 20px; }
+.pr-mode small { color: var(--muted); font-size: 15px; line-height: 1.5; }
+.pr-mode em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--good); }
+.pr-mi { font-size: 30px; }
+.pr-best span + span { margin-left: 8px; }
+.pr-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 520px; margin: 0 auto; }
+.pr-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 8px; border: 3px solid var(--line); border-radius: 18px; background: var(--card); cursor: pointer; transition: transform .12s, border-color .12s, background .12s; }
+.pr-card small { font-size: 13px; color: var(--muted); }
+.pr-card b { font-size: 40px; line-height: 1.15; }
+.pr-card span { color: var(--muted); font-size: 16px; }
+.pr-card.on.pr-c0 { border-color: #2f6fde; background: #eef4ff; transform: scale(1.04); }
+.pr-card.on.pr-c1 { border-color: #e0622b; background: #fff1ec; transform: scale(1.04); }
+.pr-flash, .pr-quiz { max-width: 600px; margin: 0 auto; }
+.pr-big-speaker { width: 110px; height: 110px; border-radius: 50%; border: none; background: #eef4ff; font-size: 50px; cursor: pointer; margin: 0 auto; }
+.pr-big-speaker:active { transform: scale(.95); }
+.pr-qopts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.pr-qopt { font-size: 22px; padding: 20px 10px; }
+.pr-quiz .pr-cards { margin-top: 6px; }
+@media (max-width: 700px) {
+  .pr-card b { font-size: 32px; }
+  .pr-qopt { font-size: 19px; padding: 16px 8px; }
+}
+.pr-qopt { text-align: center; justify-content: center; }
+.pr-qopt:disabled { opacity: 1; }
+@media (max-width: 700px) {
+  .pr-mode { display: grid; grid-template-columns: 44px 1fr; column-gap: 10px; row-gap: 2px; align-items: center; padding: 12px 14px; }
+  .pr-mode .pr-mi { grid-row: span 3; font-size: 30px; text-align: center; }
+}
+.pr-qopt:disabled { color: var(--ink); } .pr-qopt.wrong:disabled { color: var(--bad); }
