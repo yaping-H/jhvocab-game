@@ -256,7 +256,7 @@
 
   /* ---------- 上方導覽：在發音練習裡，左上角回「開始畫面」，右上角回「發音首頁」 ---------- */
   let origHome = null;
-  function nav(level) {
+  function nav(level, up) {
     const hb = document.getElementById('homeBtn');
     if (hb) {
       if (!hb.dataset.pron) { origHome = hb.onclick; hb.dataset.pron = '1'; }
@@ -264,14 +264,18 @@
       hb.textContent = '← 開始畫面';
       hb.onclick = () => { leave(); showStart(); };
     }
-    let tb = document.getElementById('prTopBack');
-    if (!tb) {
-      tb = document.createElement('button');
-      tb.id = 'prTopBack'; tb.className = 'pr-topback';
-      tb.textContent = '↩ 發音首頁';
-      document.getElementById('topbar').appendChild(tb);
-    }
+    const bar = document.getElementById('topbar');
+    const mk = (id, txt) => {
+      let el = document.getElementById(id);
+      if (!el) { el = document.createElement('button'); el.id = id; el.className = 'pr-topback'; el.innerHTML = txt; bar.appendChild(el); }
+      return el;
+    };
+    // 右上角：「回上一層」（第三層以下才有）＋「發音首頁」
+    const ub = mk('prTopUp', '↩ <span class="pr-tl">回</span>上一層');
+    const tb = mk('prTopBack', '🏠 發音首頁');
+    ub.hidden = !(level === 'sub' && up && up !== showSets);
     tb.hidden = level !== 'sub';
+    ub.onclick = () => { Mic.cancel(); up(); };
     tb.onclick = () => { Mic.cancel(); showSets(); };
   }
   // 離開發音練習：把左上角按鈕還原成單字區原本的「首頁」
@@ -279,7 +283,7 @@
     Mic.cancel(); Speech.stop();
     const hb = document.getElementById('homeBtn');
     if (hb && hb.dataset.pron) { hb.textContent = '← 首頁'; hb.onclick = origHome; delete hb.dataset.pron; }
-    const tb = document.getElementById('prTopBack'); if (tb) tb.hidden = true;
+    for (const id of ['prTopBack', 'prTopUp']) { const el = document.getElementById(id); if (el) el.hidden = true; }
   }
 
   function entryHtml() {
@@ -365,7 +369,7 @@
       </div>
       <div class="row" style="justify-content:center"><button class="btn" id="prBack">← 選別組</button></div>
     </div>`, { crumb: '基礎發音練習・' + set.title });
-    nav('sub');
+    nav('sub', showSets);
     $('#prBack').onclick = showSets;
     $('#prM1').onclick = () => showCards(set);
     $('#prM2').onclick = () => startQuiz(set);
@@ -393,7 +397,7 @@
         <button class="btn" id="prToQuiz">去 ② 聽聲選字 →</button>
       </div>
     </div>`, { crumb: set.title + '・學會辨識' });
-    nav('sub');
+    nav('sub', () => showTeach(set));
     const paint = on => {
       const el = $('#prPair'); if (!el) return false;
       el.innerHTML = pairHtml(set, set.pairs[i], on);
@@ -457,7 +461,7 @@
       <div class="pr-qopts">${order.map(k => `<button class="choice pr-qopt" data-k="${k}">${esc(p[k * 2 + 1])}</button>`).join('')}</div>
       <div id="prQOut" class="pr-out"></div>
     </div>`, { crumb: set.title + '・聽聲選字' });
-    nav('sub');
+    nav('sub', () => showTeach(set));
     const play = () => { Speech.stop(); sayWord(p[q.k * 2]); };
     $('#prQPlay').onclick = play;
     play();
@@ -499,7 +503,7 @@
         <button class="btn primary big" id="prAgainQ">${great ? '再測一次' : '再測一次'}</button>
       </div>
     </div>`, { crumb: set.title + '・聽聲選字' });
-    nav('sub');
+    nav('sub', () => showTeach(set));
     $('#prBackSet').onclick = () => showTeach(set);
     $('#prAgainQ').onclick = () => startQuiz(set);
     if ($('#prMissQ')) $('#prMissQ').onclick = () => startQuiz(set, miss);
@@ -530,7 +534,7 @@
         <button class="btn" id="prSkip">略過</button>
       </div>
     </div>`, { crumb: run.set.title });
-    nav('sub');
+    nav('sub', () => showTeach(run.set));
     $('#prPlay').onclick = () => { Speech.stop(); sayWord(it.w); };
     $('#prSkip').onclick = () => { Mic.cancel(); run.i++; showItem(); };
     $('#prMic').onclick = () => toggleRec(it);
@@ -642,7 +646,7 @@
         ${weak.length ? `<button class="btn primary big" id="prWeak">重練這 ${weak.length} 個字</button>` : `<button class="btn primary big" id="prAgain">整組再練一次</button>`}
       </div>
     </div>`, { crumb: set.title });
-    nav('sub');
+    nav('sub', () => showTeach(set));
     $('#prSets').onclick = showSets;
     $('#prTeach').onclick = () => showTeach(set);
     if ($('#prWeak')) $('#prWeak').onclick = () => startRun(set, weak);

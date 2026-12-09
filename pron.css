@@ -104,8 +104,14 @@
   .pr-mode .pr-mi { grid-row: span 3; font-size: 30px; text-align: center; }
 }
 .pr-qopt:disabled { color: var(--ink); } .pr-qopt.wrong:disabled { color: var(--bad); }
-/* 右上角「發音首頁」 */
-.pr-topback { margin-left: auto; flex: none; background: #fff7ec; border: 1px solid #f3c98b; color: #a35c00; border-radius: 99px; padding: 6px 14px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+/* 右上角「回上一層」「發音首頁」 */
+.pr-topback { flex: none; margin-left: 8px; background: #fff7ec; border: 1px solid #f3c98b; color: #a35c00; border-radius: 99px; padding: 6px 14px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .pr-topback[hidden] { display: none; }
-#crumb + .pr-topback { margin-left: 12px; }
-@media (max-width: 700px) { .pr-topback { padding: 5px 10px; font-size: 14px; margin-left: auto !important; } }
+#prTopUp, #prTopUp[hidden] + #prTopBack { margin-left: 12px; }
+@media (max-width: 700px) {
+  .pr-topback { padding: 5px 9px; font-size: 14px; margin-left: 6px; }
+  #prTopUp, #prTopUp[hidden] + #prTopBack { margin-left: auto; }
+  .pr-tl { display: none; }
+  #topbar:has(#prTopBack:not([hidden])) #title { display: none; }
+  #topbar:has(#prTopBack:not([hidden])) { gap: 6px; }
+}
