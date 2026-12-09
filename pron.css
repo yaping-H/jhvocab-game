@@ -58,3 +58,14 @@
   .pr-mic { width: 130px; height: 130px; }
   .pr-sym { min-width: 52px; font-size: 26px; }
 }
+
+/* 開始畫面：上方留白縮小，讓「基礎發音練習」入口在手機上也能一眼看到 */
+.start { margin-top: 3vh; }
+@media (max-width: 700px) {
+  .start { margin-top: 8px; padding: 20px 18px; }
+  .start.stack > * + * { margin-top: 10px; }
+  .start .start-icon { width: 68px; height: 68px; font-size: 32px; border-radius: 18px; }
+  .start .btn.big { padding: 14px 28px; }
+  .pr-entry { margin-top: 12px; padding: 14px 16px; }
+  .pr-e-icon { font-size: 34px; }
+}
