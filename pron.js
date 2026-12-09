@@ -254,6 +254,34 @@
   }
   const symHtml = s => `<span class="pr-sym">/${esc(s)}/</span>`;
 
+  /* ---------- 上方導覽：在發音練習裡，左上角回「開始畫面」，右上角回「發音首頁」 ---------- */
+  let origHome = null;
+  function nav(level) {
+    const hb = document.getElementById('homeBtn');
+    if (hb) {
+      if (!hb.dataset.pron) { origHome = hb.onclick; hb.dataset.pron = '1'; }
+      hb.hidden = false;
+      hb.textContent = '← 開始畫面';
+      hb.onclick = () => { leave(); showStart(); };
+    }
+    let tb = document.getElementById('prTopBack');
+    if (!tb) {
+      tb = document.createElement('button');
+      tb.id = 'prTopBack'; tb.className = 'pr-topback';
+      tb.textContent = '↩ 發音首頁';
+      document.getElementById('topbar').appendChild(tb);
+    }
+    tb.hidden = level !== 'sub';
+    tb.onclick = () => { Mic.cancel(); showSets(); };
+  }
+  // 離開發音練習：把左上角按鈕還原成單字區原本的「首頁」
+  function leave() {
+    Mic.cancel(); Speech.stop();
+    const hb = document.getElementById('homeBtn');
+    if (hb && hb.dataset.pron) { hb.textContent = '← 首頁'; hb.onclick = origHome; delete hb.dataset.pron; }
+    const tb = document.getElementById('prTopBack'); if (tb) tb.hidden = true;
+  }
+
   function entryHtml() {
     return `<button class="pr-entry" id="prEntry">
       <span class="pr-e-icon">👄</span>
@@ -278,6 +306,7 @@
       <p class="pr-err" id="prErr">${msg ? esc(msg) : ''}</p>
       <button class="btn primary big" id="prGo">進入</button>
     </div>`, { crumb: '基礎發音練習' });
+    nav('top');
     const inp = $('#prPw'), go = $('#prGo');
     setTimeout(() => inp.focus(), 50);
     const submit = async () => {
@@ -317,6 +346,7 @@
       }).join('')}</div>
       <p class="muted small">建議用耳機或安靜的地方練習。錄音只拿來評分，不會被保存。</p>
     </div>`, { crumb: '基礎發音練習' });
+    nav('top');
     $$('.pr-set').forEach(b => (b.onclick = () => showTeach(SETS[+b.dataset.i])));
   }
   function showTeach(set) {
@@ -335,6 +365,7 @@
       </div>
       <div class="row" style="justify-content:center"><button class="btn" id="prBack">← 選別組</button></div>
     </div>`, { crumb: '基礎發音練習・' + set.title });
+    nav('sub');
     $('#prBack').onclick = showSets;
     $('#prM1').onclick = () => showCards(set);
     $('#prM2').onclick = () => startQuiz(set);
@@ -362,6 +393,7 @@
         <button class="btn" id="prToQuiz">去 ② 聽聲選字 →</button>
       </div>
     </div>`, { crumb: set.title + '・學會辨識' });
+    nav('sub');
     const paint = on => {
       const el = $('#prPair'); if (!el) return false;
       el.innerHTML = pairHtml(set, set.pairs[i], on);
@@ -425,6 +457,7 @@
       <div class="pr-qopts">${order.map(k => `<button class="choice pr-qopt" data-k="${k}">${esc(p[k * 2 + 1])}</button>`).join('')}</div>
       <div id="prQOut" class="pr-out"></div>
     </div>`, { crumb: set.title + '・聽聲選字' });
+    nav('sub');
     const play = () => { Speech.stop(); sayWord(p[q.k * 2]); };
     $('#prQPlay').onclick = play;
     play();
@@ -466,6 +499,7 @@
         <button class="btn primary big" id="prAgainQ">${great ? '再測一次' : '再測一次'}</button>
       </div>
     </div>`, { crumb: set.title + '・聽聲選字' });
+    nav('sub');
     $('#prBackSet').onclick = () => showTeach(set);
     $('#prAgainQ').onclick = () => startQuiz(set);
     if ($('#prMissQ')) $('#prMissQ').onclick = () => startQuiz(set, miss);
@@ -496,6 +530,7 @@
         <button class="btn" id="prSkip">略過</button>
       </div>
     </div>`, { crumb: run.set.title });
+    nav('sub');
     $('#prPlay').onclick = () => { Speech.stop(); sayWord(it.w); };
     $('#prSkip').onclick = () => { Mic.cancel(); run.i++; showItem(); };
     $('#prMic').onclick = () => toggleRec(it);
@@ -607,6 +642,7 @@
         ${weak.length ? `<button class="btn primary big" id="prWeak">重練這 ${weak.length} 個字</button>` : `<button class="btn primary big" id="prAgain">整組再練一次</button>`}
       </div>
     </div>`, { crumb: set.title });
+    nav('sub');
     $('#prSets').onclick = showSets;
     $('#prTeach').onclick = () => showTeach(set);
     if ($('#prWeak')) $('#prWeak').onclick = () => startRun(set, weak);
