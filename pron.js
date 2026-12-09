@@ -363,6 +363,30 @@
     $('#prMic').onclick = () => toggleRec(it);
     sayWord(it.w);
   }
+  // 麥克風打不開時，依情況給看得懂的說明
+  function micHelp(e) {
+    const ua = navigator.userAgent;
+    const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua);
+    const android = /Android/i.test(ua), ios = IS_IOS;
+    const name = (e && e.name) || '';
+    let tip;
+    if (inApp || !navigator.mediaDevices) {
+      tip = '你現在是在 LINE、Facebook 等 App 裡面開網頁，這種情況不能用麥克風。請點右上角「⋯」選「用瀏覽器開啟」（Chrome 或 Safari）再試。';
+    } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+      tip = '找不到麥克風。請確認裝置有麥克風（電腦要插耳麥），再試一次。';
+    } else if (name === 'NotReadableError') {
+      tip = '麥克風正被別的 App 使用中（例如通話、錄音、視訊）。請先關掉那個 App 再試。';
+    } else if (android) {
+      tip = '請允許麥克風：<br>① 點網址列左邊的「🔒」或「⚙」圖示 →「權限」→「麥克風」→ 選「允許」，然後重新整理網頁。<br>'
+        + '② 如果還是不行：手機「設定」→「應用程式」→「Chrome」→「權限」→「麥克風」→ 選「僅在使用時允許」。<br>'
+        + '③ 如果是從主畫面圖示打開的，也可以改用 Chrome 直接打開網站試試。';
+    } else if (ios) {
+      tip = '請允許麥克風：iPhone「設定」→「Safari」→「麥克風」→ 選「允許」或「詢問」，然後重新打開網站。';
+    } else {
+      tip = '請點網址列左邊的鎖頭圖示，把「麥克風」改成「允許」，然後重新整理網頁。';
+    }
+    return `<p class="pr-bad">🎤 沒辦法使用麥克風</p><p class="pr-help">${tip}</p>`;
+  }
   let busy = false;
   async function toggleRec(it) {
     const btn = $('#prMic');
@@ -372,7 +396,7 @@
     try {
       await Mic.start(l => { const el = $('#prLvl'); if (el) el.style.transform = `scale(${1 + l * 0.35})`; }, () => finishRec(it));
     } catch (e) {
-      $('#prOut').innerHTML = `<p class="pr-bad">沒辦法使用麥克風。請在瀏覽器允許「麥克風」權限後再試。</p>`;
+      $('#prOut').innerHTML = micHelp(e);
       return;
     }
     btn.classList.add('on'); $('#prMicT').textContent = '錄音中…唸完會自動停';
