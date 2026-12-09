@@ -645,7 +645,8 @@ function showSettings() {
     <div class="setting"><label>拼字母速度</label><div class="row"><input type="range" id="lrate" min="0.8" max="2" step="0.1" value="${s.letterRate}"><span id="lrateV">${s.letterRate}</span><button class="btn" id="tl">試聽</button></div></div>
     <div class="setting"><label>中文語音</label><div class="row"><button class="btn" id="tz">試聽中文</button></div></div>
     <div class="setting"><label>長單字分段拼</label><label class="row"><input type="checkbox" id="chunk" ${s.chunk ? 'checked' : ''}> 7 個字母以上的字，依音節分段拼讀（例：<b>${esc(syllabify('basketball').join(' · '))}</b>）</label></div>
-    <div class="setting"><label>學習紀錄</label><div class="row"><span class="muted small">存在這台裝置裡。換手機或平板前，先「備份」，到新裝置再「還原」。</span></div></div>
+    ${window.Sync ? Sync.settingsHtml() : ''}
+    <div class="setting"><label>學習紀錄</label><div class="row"><span class="muted small">${window.Sync && Sync.on ? '已開啟雲端同步，換裝置時登入同一個代號就好。也可以「備份」成檔案留著。' : '存在這台裝置裡。換手機或平板前，先「備份」，到新裝置再「還原」（或開啟上面的雲端同步）。'}</span></div></div>
     <div class="setting"><label></label><div class="row"><button class="btn" id="exp">⬇️ 備份進度</button><button class="btn" id="imp">⬆️ 還原進度</button><input type="file" id="impf" accept=".json,application/json" hidden><button class="btn danger" id="reset" style="margin-left:auto">清除全部進度</button></div></div>
     <p class="muted small">沒有聲音時：檢查音量，以及 iPhone 側邊的靜音開關。中文意思是預錄好的語音（自己改過的中文才會用手機內建的中文語音唸）。</p>
   </div>`, { crumb: '設定' });
@@ -660,6 +661,7 @@ function showSettings() {
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
   };
+  if (window.Sync) Sync.bindSettings(showSettings);
   $('#imp').onclick = () => $('#impf').click();
   $('#impf').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -667,7 +669,7 @@ function showSettings() {
       const raw = JSON.parse(await f.text());
       if (!raw || !raw.v || !raw.words) throw new Error('格式不對');
       if (!confirm(`要用這個備份取代目前的進度嗎？（備份裡學過 ${Object.keys(raw.words).length} 個字）`)) return;
-      Store.data = Store.merge(raw); Store.save(true); Speech.pick(); applyZh();
+      Store.data = Store.merge(raw); Store.data.rid = Date.now(); Store.save(true); Speech.pick(); applyZh();
       toast('已還原進度'); showHome();
     } catch (err) { toast('這個檔案不能還原：' + err.message); }
   };
@@ -683,7 +685,7 @@ function showSettings() {
     if (!confirm('確定要清除全部學習進度嗎？')) return;
     if (!confirm('再確認一次：清除後無法復原。')) return;
     const keep = Store.data.settings;
-    Store.data = DEFAULT_DATA(); Store.data.settings = keep; Store.save(true); applyZh();
+    Store.data = DEFAULT_DATA(); Store.data.settings = keep; Store.data.rid = Date.now(); Store.save(true); applyZh();
     toast('已清除進度'); showHome();
   };
 }

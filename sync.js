@@ -1,0 +1,371 @@
+// 雲端同步學習紀錄：用「代號＋密碼」把這台裝置的學習紀錄和雲端（Cloudflare）合併。
+// - 打開網頁時：先從雲端拿最新紀錄，合併後才開始（沒網路就直接用這台的）
+// - 學習中有變動：約 20 秒後、或離開／切到背景時，自動存上雲端
+// - 一般版和冒險版各存各的（<script src="sync.js" data-ver="..."> 決定）；代號密碼兩版共用
+// - 不存真名、不存錄音；發音練習的會員密碼不會上傳
+(function () {
+  const API = 'https://jhvocab-pron.s41335.workers.dev/sync';
+  const me = document.currentScript;
+  const VER = (me && me.dataset.ver) || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab');
+  const MAIN = VER;                       // 主要學習紀錄（字、組別、每日次數、設定）
+  const LWW = VER === 'jhvocab-game'      // 其他存檔：以「最後改的那台」為準
+    ? ['jhvocab-game:rpg', 'jhvocab-game:tank', 'jhvocab-game:pron']
+    : ['jhvocab:pron'];
+  const KEYS = [MAIN, ...LWW];
+  const ACC = 'jhvocab-sync';             // { id, pw } 或 { skip: true }
+  const META = 'jhvocab-sync:' + VER;     // { t: {key: 修改時間}, cloudT, dirty, last, err }
+  const ls = window.localStorage;
+  const rawSet = Storage.prototype.setItem, rawGet = Storage.prototype.getItem;
+  const get = k => { try { return rawGet.call(ls, k); } catch (e) { return null; } };
+  const put = (k, v) => { try { rawSet.call(ls, k, v); } catch (e) { /* ignore */ } };
+  const parse = s => { try { return JSON.parse(s); } catch (e) { return null; } };
+
+  let acc = parse(get(ACC)) || {};
+  const meta = Object.assign({ t: {}, cloudT: 0, dirty: false, last: 0, err: '' }, parse(get(META)) || {});
+  const saveMeta = () => put(META, JSON.stringify(meta));
+  const saveAcc = () => put(ACC, JSON.stringify(acc));
+  const on = () => !!(acc.id && acc.pw);
+  let cloud = null;      // 上次跟雲端對齊時，雲端的內容（合併用）
+  let frozen = false;    // 換成雲端資料、準備重新整理時，不讓舊畫面再寫回去
+  let timer = null, busy = false;
+
+  /* ---------- 記錄哪個存檔什麼時候改過 ---------- */
+  Storage.prototype.setItem = function (k, v) {
+    if (this === ls && KEYS.includes(k)) {
+      if (frozen) return;
+      const same = rawGet.call(this, k) === String(v);
+      rawSet.call(this, k, v);
+      if (!same) { meta.t[k] = Date.now(); meta.dirty = true; saveMeta(); schedule(); }
+      return;
+    }
+    return rawSet.call(this, k, v);
+  };
+
+  /* ---------- 合併 ---------- */
+  function snap() {
+    const keys = {};
+    for (const k of KEYS) {
+      let v = parse(get(k));
+      if (!v) continue;
+      if (k.endsWith(':pron')) { v = { ...v }; delete v.pw; }
+      keys[k] = { v, t: meta.t[k] || 0 };
+    }
+    return { keys };
+  }
+  // 同一個字兩邊都有：複習次數多的 → 下次複習日晚的 → 新的那份
+  function better(n, o) {
+    if ((n.n || 0) !== (o.n || 0)) return (n.n || 0) > (o.n || 0) ? n : o;
+    if ((n.d || 0) !== (o.d || 0)) return (n.d || 0) > (o.d || 0) ? n : o;
+    return n;
+  }
+  function mergeMain(a, b, aNewer) {
+    const N = aNewer ? a : b, O = aNewer ? b : a;
+    // 「清除全部進度」或「還原備份」過：以較晚那次為準，不再合併舊的
+    if ((N.rid || 0) !== (O.rid || 0)) return (N.rid || 0) > (O.rid || 0) ? N : O;
+    const r = { ...O, ...N };
+    r.words = { ...(O.words || {}) };
+    for (const [id, w] of Object.entries(N.words || {})) r.words[id] = r.words[id] ? better(w, r.words[id]) : w;
+    r.groups = { ...(O.groups || {}), ...(N.groups || {}) };
+    r.zh = { ...(O.zh || {}), ...(N.zh || {}) };
+    r.days = { ...(O.days || {}) };
+    for (const [d, x] of Object.entries(N.days || {})) {
+      const y = r.days[d];
+      if (!y) { r.days[d] = x; continue; }
+      const z = { ...y };
+      for (const [f, v] of Object.entries(x)) z[f] = typeof v === 'number' ? Math.max(v, y[f] || 0) : v;
+      r.days[d] = z;
+    }
+    return r;
+  }
+  // pick(k, 這台, 雲端) → 用哪一份；預設：最後改的
+  function merge(L, C, pick) {
+    const out = { keys: {} };
+    const ck = (C && C.keys) || {};
+    for (const k of KEYS) {
+      const a = L.keys[k], b = ck[k];
+      if (!a || !b) { if (a || b) out.keys[k] = a || b; continue; }
+      if (k === MAIN) out.keys[k] = { v: mergeMain(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
+      else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
+    }
+    return out;
+  }
+  const differs = (x, y) => KEYS.some(k => JSON.stringify((x.keys[k] || {}).v || null) !== JSON.stringify(((y && y.keys && y.keys[k]) || {}).v || null));
+  // 把合併好的寫回這台（發音練習的會員密碼保留這台的）
+  function apply(M) {
+    for (const k of KEYS) {
+      const e = M.keys[k];
+      if (!e) continue;
+      let v = e.v;
+      if (k.endsWith(':pron')) { const pw = (parse(get(k)) || {}).pw; v = { ...v }; if (pw) v.pw = pw; }
+      put(k, JSON.stringify(v));
+      meta.t[k] = e.t || 0;
+    }
+    saveMeta();
+  }
+
+  /* ---------- 壓縮（減少流量） ---------- */
+  async function pack(obj) {
+    const s = JSON.stringify(obj);
+    if (!window.CompressionStream) return s;
+    try {
+      const buf = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+      const u = new Uint8Array(buf); let b = '';
+      for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+      return 'gz:' + btoa(b);
+    } catch (e) { return s; }
+  }
+  async function unpack(s) {
+    if (!s) return null;
+    if (s.startsWith('gz:')) {
+      const u = Uint8Array.from(atob(s.slice(3)), c => c.charCodeAt(0));
+      s = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }
+    return parse(s);
+  }
+
+  /* ---------- 連線 ---------- */
+  async function call(body, ms = 15000, keepalive = false) {
+    const ctl = new AbortController();
+    const to = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal, keepalive: keepalive && body.body && body.body.length < 60000 });
+      let j = {}; try { j = await r.json(); } catch (e) { /* ignore */ }
+      return { status: r.status, ...j };
+    } catch (e) { return { status: 0 }; } finally { clearTimeout(to); }
+  }
+  async function pull(ms) {
+    const r = await call({ act: 'get', id: acc.id, pw: acc.pw, ver: VER }, ms);
+    if (r.status === 401) { meta.err = 'pw'; saveMeta(); return null; }
+    if (r.status !== 200) { meta.err = 'net'; saveMeta(); return null; }
+    meta.err = '';
+    let C = null;
+    try { C = await unpack(r.body); } catch (e) { C = null; }
+    return { C: C || { keys: {} }, t: r.t || 0 };
+  }
+
+  async function push(keepalive) {
+    if (!on() || busy || frozen) return;
+    clearTimeout(timer); timer = null;
+    busy = true; meta.dirty = false; saveMeta();
+    try {
+      const L = snap();
+      if (!cloud) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; }
+      for (let i = 0; i < 2; i++) {
+        const M = merge(L, cloud);
+        const r = await call({ act: 'put', id: acc.id, pw: acc.pw, ver: VER, base: meta.cloudT, body: await pack(M) }, 15000, keepalive);
+        if (r.status === 200) { cloud = M; meta.cloudT = r.t; meta.last = Date.now(); meta.err = ''; saveMeta(); return; }
+        if (r.status === 409) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; continue; }
+        meta.err = r.status === 401 ? 'pw' : 'net';
+        throw 0;
+      }
+      throw 0;
+    } catch (e) {
+      meta.dirty = true; saveMeta();
+    } finally { busy = false; }
+  }
+  function schedule() {
+    if (!on() || frozen) return;
+    if (document.hidden) { clearTimeout(timer); timer = setTimeout(() => push(true), 100); return; }
+    if (!timer) timer = setTimeout(() => push(false), 20000);
+  }
+
+  /* ---------- 別台裝置更新過 → 回到首頁時換成最新的 ---------- */
+  const atHome = () => { const b = document.getElementById('homeBtn'); return !b || b.hidden; };
+  let pendingSince = 0, hiddenAt = 0;
+  async function check() {
+    if (!on() || busy || frozen) return;
+    const p = await pull(8000);
+    if (!p || p.t === meta.cloudT) return;
+    cloud = p.C; meta.cloudT = p.t; saveMeta();
+    const L = snap(), M = merge(L, p.C);
+    if (differs(L, M)) waitHomeThenReload(); else if (differs(M, p.C)) schedule();
+  }
+  function waitHomeThenReload() {
+    if (pendingSince) return;
+    pendingSince = Date.now();
+    const tick = () => {
+      if (!atHome()) return setTimeout(tick, 3000);
+      setTimeout(() => {   // 等畫面自己的存檔先寫完
+        const M = merge(snap(), cloud);
+        frozen = true; apply(M); meta.dirty = differs(M, cloud); saveMeta();
+        location.reload();
+      }, 800);
+    };
+    tick();
+  }
+
+  /* ---------- 介面 ---------- */
+  const css = `.sy-card{max-width:460px;margin:6vh auto 0;padding:28px 22px}
+.sy-card h2{margin:0 0 6px}.sy-f{display:block;margin:14px 0 4px;font-weight:600}
+.sy-in{width:100%;box-sizing:border-box;font-size:20px;padding:12px 14px;border:1px solid var(--line,#dde2ee);border-radius:12px}
+.sy-msg{min-height:1.4em;margin:10px 0;color:var(--bad,#c0392b)}.sy-msg.ok{color:var(--good,#1f9d55)}
+.sy-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.sy-row .btn{flex:1}
+.sy-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;overflow:auto;padding:12px}`;
+  const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  // 登入卡片；done(true=已登入, false=略過)
+  function loginCard(host, { canSkip, skipText }, done) {
+    host.innerHTML = `<div class="card sy-card">
+      <h2>☁️ 雲端同步學習紀錄</h2>
+      <p class="muted">在手機、平板、電腦輸入<b>同一組</b>代號和密碼，學習紀錄就會自動接起來。</p>
+      <label class="sy-f" for="syId">代號</label>
+      <input id="syId" class="sy-in" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="30" placeholder="英文或數字，例如 amy0912" value="${esc(acc.id || '')}">
+      <p class="muted small" style="margin:4px 0 0">不要用真名。</p>
+      <label class="sy-f" for="syPw">密碼</label>
+      <input id="syPw" class="sy-in" type="password" autocomplete="current-password" maxlength="64" placeholder="至少 4 個字">
+      <p class="muted small" style="margin:4px 0 0">別用和其他重要帳號一樣的密碼。</p>
+      <div class="sy-msg" id="syMsg"></div>
+      <div class="sy-row" id="syBtns">
+        <button class="btn primary big" id="syGo">開始同步</button>
+        ${canSkip ? `<button class="btn" id="sySkip">${skipText || '略過，只存在這台'}</button>` : ''}
+      </div>
+    </div>`;
+    const $ = s => host.querySelector(s);
+    const msg = (t, ok) => { $('#syMsg').textContent = t; $('#syMsg').className = 'sy-msg' + (ok ? ' ok' : ''); };
+    if (canSkip) $('#sySkip').onclick = () => done(false);
+    $('#syPw').onkeydown = e => { if (e.key === 'Enter') $('#syGo').click(); };
+    $('#syGo').onclick = async () => {
+      const id = $('#syId').value.trim().toLowerCase(), pw = $('#syPw').value;
+      if (!id) return msg('請輸入代號');
+      if (pw.length < 4) return msg('密碼至少 4 個字');
+      const go = $('#syGo'); go.disabled = true; msg('連線中…', true);
+      const tryLogin = async create => {
+        const r = await call({ act: 'login', id, pw, create }, 12000);
+        go.disabled = false;
+        if (r.status === 200) { acc = { id, pw }; saveAcc(); msg(r.created ? '已建立新代號！' : '登入成功！', true); return done(true, !!r.created); }
+        if (r.status === 404) {
+          msg('');
+          $('#syBtns').innerHTML = `<p style="margin:0 0 6px;width:100%">「<b>${esc(id)}</b>」還沒有人用過。<br>如果你在別台裝置已經用過代號，請檢查有沒有打錯。</p>
+            <button class="btn primary" id="syNew">建立這個新代號</button><button class="btn" id="syBack">我打錯了</button>`;
+          $('#syNew').onclick = () => { $('#syNew').disabled = true; tryLogin(true); };
+          $('#syBack').onclick = () => loginCard(host, { canSkip, skipText }, done);
+          return;
+        }
+        if (r.status === 401) return msg('密碼不對，請再試一次');
+        if (r.status === 400) return msg('代號或密碼格式不對');
+        msg('連不上雲端，請檢查網路' + (canSkip ? '，或先按「略過」' : ''));
+      };
+      tryLogin(false);
+    };
+  }
+
+  // 冒險版第一次登入：這台和雲端都有金幣／魚缸 → 問要留哪一份
+  function askGame(host, L, C) {
+    const coins = s => { const g = s.keys['jhvocab-game:rpg']; return g ? Math.round(g.v.coins || 0).toLocaleString('en-US') : '0'; };
+    const fish = s => { const t = s.keys['jhvocab-game:tank']; return t ? (t.v.fish || []).length : 0; };
+    return new Promise(res => {
+      host.innerHTML = `<div class="card sy-card">
+        <h2>要保留哪一份遊戲紀錄？</h2>
+        <p class="muted">背過的單字會自動合併，不會不見。<br>但金幣和魚缸只能留一份：</p>
+        <div class="sy-row" style="flex-direction:column">
+          <button class="btn big" id="syC">☁️ 雲端的（金幣 ${coins(C)}、魚 ${fish(C)} 隻）</button>
+          <button class="btn big" id="syL">📱 這台的（金幣 ${coins(L)}、魚 ${fish(L)} 隻）</button>
+        </div></div>`;
+      host.querySelector('#syC').onclick = () => res('cloud');
+      host.querySelector('#syL').onclick = () => res('local');
+    });
+  }
+
+  // 登入後第一次對齊：拿雲端 → 合併 → 寫回這台 → 存上雲端
+  async function firstSync(host) {
+    const p = await pull(12000);
+    if (!p) return false;
+    const L = snap();
+    let pick = null;
+    const gk = ['jhvocab-game:rpg', 'jhvocab-game:tank'];
+    if (VER === 'jhvocab-game' && gk.some(k => L.keys[k] && p.C.keys[k] && JSON.stringify(L.keys[k].v) !== JSON.stringify(p.C.keys[k].v))) {
+      const ans = await askGame(host, L, p.C);
+      pick = (k, a, b) => (ans === 'local' ? { ...a, t: Date.now() } : b);
+    } else if (Object.keys(p.C.keys).length) {
+      pick = (k, a, b) => b;   // 其他存檔：第一次以雲端為準
+    }
+    const M = merge(L, p.C, pick);
+    cloud = p.C; meta.cloudT = p.t;
+    apply(M);
+    meta.dirty = differs(M, p.C); saveMeta();
+    return true;
+  }
+
+  function settingsHtml() {
+    const when = meta.last ? new Date(meta.last).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '還沒有';
+    const err = meta.err === 'pw' ? '<span style="color:var(--bad)">（密碼不對，請登出後重新登入）</span>' : meta.err === 'net' ? '（上次沒連上，有網路時會自動補存）' : '';
+    return on()
+      ? `<div class="setting"><label>雲端同步</label><div class="row"><span>☁️ 已開啟・代號 <b>${esc(acc.id)}</b><br><span class="muted small">上次同步：${when}${err}</span></span><button class="btn" id="syNow">立即同步</button><button class="btn" id="syOut">登出</button></div></div>`
+      : `<div class="setting"><label>雲端同步</label><div class="row"><span class="muted small">目前只存在這台裝置。開啟後，手機和電腦的紀錄會自動接起來。</span><button class="btn primary" id="syOn">開啟雲端同步</button></div></div>`;
+  }
+  function bindSettings(rerender) {
+    const q = s => document.getElementById(s);
+    if (q('syNow')) q('syNow').onclick = async () => {
+      q('syNow').disabled = true; q('syNow').textContent = '同步中…';
+      await push(false);
+      if (meta.err === '') await check();
+      rerender();
+    };
+    if (q('syOut')) q('syOut').onclick = () => {
+      if (!confirm('要登出雲端同步嗎？（這台的紀錄會留著，只是不再同步）')) return;
+      acc = { skip: true }; saveAcc(); cloud = null; meta.cloudT = 0; meta.err = ''; saveMeta(); rerender();
+    };
+    if (q('syOn')) q('syOn').onclick = () => {
+      const mask = document.createElement('div'); mask.className = 'sy-mask';
+      document.body.appendChild(mask);
+      loginCard(mask, { canSkip: true, skipText: '取消' }, async ok => {
+        if (!ok) { mask.remove(); return; }
+        // 先讓畫面把目前的進度存好，再合併
+        await new Promise(r => setTimeout(r, 800));
+        const done = await firstSync(mask);
+        if (!done) { acc = { skip: true }; saveAcc(); mask.remove(); alert('連不上雲端，請稍後再試'); return; }
+        frozen = true;
+        location.reload();
+      });
+    };
+  }
+
+  /* ---------- 開始：先同步，再載入其他程式 ---------- */
+  function loadScripts(list) {
+    return new Promise(res => {
+      let n = list.length;
+      if (!n) return res();
+      for (const src of list) {
+        const s = document.createElement('script');
+        s.src = src; s.async = false;
+        s.onload = s.onerror = () => { if (--n === 0) res(); };
+        document.body.appendChild(s);
+      }
+    });
+  }
+  async function start(list) {
+    const host = document.getElementById('app');
+    try {
+      if (!acc.id && !acc.skip) {
+        await new Promise(res => loginCard(host, { canSkip: true }, async ok => {
+          if (!ok) { acc = { skip: true }; saveAcc(); return res(); }
+          host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>';
+          await firstSync(host);
+          res();
+        }));
+        host.innerHTML = '<p class="muted center" style="margin-top:40px">載入中…</p>';
+      } else if (on() && navigator.onLine !== false) {
+        const p = await pull(3500);
+        if (p) {
+          cloud = p.C;
+          const L = snap(), M = merge(L, p.C);
+          meta.cloudT = p.t;
+          if (differs(L, M)) apply(M);
+          if (differs(M, p.C)) meta.dirty = true;
+          saveMeta();
+        }
+      }
+    } catch (e) { console.warn('sync', e); }
+    await loadScripts(list);
+    if (meta.dirty) schedule();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { hiddenAt = Date.now(); if (meta.dirty) schedule(); }
+      else if (Date.now() - hiddenAt > 30000) check();
+    });
+    window.addEventListener('pagehide', () => { if (meta.dirty) push(true); });
+    window.addEventListener('online', () => { if (meta.dirty) schedule(); });
+  }
+
+  window.Sync = { start, settingsHtml, bindSettings, push, get on() { return on(); } };
+})();
