@@ -1275,13 +1275,19 @@ function finishSession() {
     </div>`;
   screen(`<div class="card center stack">
     <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-    <h2 style="margin:0">${session.kind === 'learn' ? `${esc(session.title)} 完成！` : '複習完成！'}</h2>
+    ${top ? '' : `<div class="fin-sub">${esc(session.title)}</div>`}
+    <h2 style="margin:0">${top ? '複習完成！' : '這一組練習完成！'}</h2>
     <p class="muted">${good} / ${results.length} 個字一次就全對${good < results.length ? '，有錯的字明天會再出現。' : '，太厲害了！'}</p>
-    ${top ? navRow : ''}
+    ${top ? navRow : `<div class="fin-actions">
+      ${ng !== null ? `<button class="btn primary big" id="nLearn">▶ 繼續背下一組</button>` : ''}
+      ${due ? `<button class="btn big fin-rev" id="nReview">🔁 複習今日的份（${due} 字）</button>` : ''}
+      <div class="row fin-more">
+        <button class="btn" id="nFix">💪 繼續熟練（⑥ 拼字＋⑦ 錯題）</button>
+        <button class="btn" id="nHome">回首頁</button>
+      </div>
+    </div>`}
     ${Game.resultHtml(gameRes)}
-    ${session.kind === 'learn' ? `<button class="btn big fixup-btn" id="nFix">💪 繼續熟練（⑥ 拼字＋⑦ 錯題）</button>` : ''}
     <div class="result-list" style="text-align:left">${results.map(x => `<div><span class="${x.ok ? 'tag-ok' : 'tag-bad'}">${x.ok ? '✓' : '✗'}</span><b>${esc(x.w.w)}</b><span class="muted">${esc(x.w.zh)}</span></div>`).join('')}</div>
-    ${top ? '' : navRow}
     <p class="muted small">今天已新學 ${day.learn} 字、複習 ${day.review} 字。${day.learn + day.review >= 40 ? '今天份量很夠了，休息一下吧！' : ''}</p>
   </div>`, { crumb: '完成' });
   $('#nHome').onclick = () => { session = null; showHome(); };
@@ -1289,7 +1295,7 @@ function finishSession() {
   if ($('#nFix')) $('#nFix').onclick = () => startFixup(session);
   if ($('#nReview')) $('#nReview').onclick = startReview;
   if ($('#nLearn')) $('#nLearn').onclick = () => startLearn(ng);
-  setKeys(e => { if (e.key === 'Enter' && next) $('#' + next.id).click(); });
+  setKeys(e => { if (e.key !== 'Enter') return; const b = top ? next && $('#' + next.id) : ($('#nLearn') || $('#nReview')); if (b) b.click(); });
 }
 
 /* 錯題再複習（選擇性）：就是原本的⑦錯題再練，一組結算後想練再按。不影響已經算好的成績和複習排程 */
@@ -1315,12 +1321,13 @@ function finishFixup() {
   const ng = nextGroup(), due = dueIds().length;
   screen(`<div class="card center stack">
     <div class="stars">💪</div>
+    <div class="fin-sub">${esc(session.title)}</div>
     <h2 style="margin:0">繼續熟練完成！</h2>
     <p class="muted">拼字一次就對 ${good} / ${n} 個字。明天的「複習」還會再考這些字。</p>
-    <div class="row" style="justify-content:center;margin-top:10px">
-      <button class="btn" id="nHome">回首頁</button>
+    <div class="fin-actions">
       ${ng !== null ? `<button class="btn primary big" id="nLearn">▶ 繼續背下一組</button>` : ''}
-      ${due ? `<button class="btn big" id="nReview">🔁 複習今日的份（${due} 字）</button>` : ''}
+      ${due ? `<button class="btn big fin-rev" id="nReview">🔁 複習今日的份（${due} 字）</button>` : ''}
+      <div class="row fin-more"><button class="btn" id="nHome">回首頁</button></div>
     </div>
     ${Game.choiceHtml()}
   </div>`, { crumb: '完成' });
