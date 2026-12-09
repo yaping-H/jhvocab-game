@@ -297,3 +297,11 @@ main { padding-bottom: 96px; }
 /* 首頁綠框：拿掉金幣，小人放大 */
 .g-home-btns { flex-direction: column; align-items: flex-start; margin-top: 0; }
 @media (max-width: 700px) { .g-home-av { padding: 4px; } .g-home-av svg { width: 72px; height: 108px; } .g-home-btns .btn { width: 100%; } }
+/* 魚的新畫法：尾巴、胸鰭擺動，進化魚的皇冠 */
+.fsh .tail { transform-box: fill-box; transform-origin: right center; animation: fk-tail .7s ease-in-out infinite alternate; }
+.fsh .fin { transform-box: fill-box; transform-origin: top right; animation: fk-fin .9s ease-in-out infinite alternate; }
+@keyframes fk-tail { from { transform: scaleX(.85) skewY(-6deg); } to { transform: scaleX(1) skewY(6deg); } }
+@keyframes fk-fin { from { transform: rotate(-8deg); } to { transform: rotate(10deg); } }
+.g-item-pic .fsh .tail, .g-item-pic .fsh .fin, .g-reel .fsh .tail, .g-reel .fsh .fin { animation: none; }
+.fk-fish .fk-body { position: relative; }
+.fk-crown { position: absolute; left: 58%; top: -6px; z-index: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }

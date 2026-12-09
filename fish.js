@@ -96,35 +96,76 @@ const Tank = (() => {
   const count = () => T.fish.length;
 
   /* ---------------- 魚的圖（原創 SVG，朝右） ---------------- */
+  // 顏色工具：k > 0 變亮、k < 0 變暗
+  const shade = (hex, k) => {
+    const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k))));
+    return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join('');
+  };
+  // 魚的圖（原創 SVG，朝右）：漸層身體、半透明魚鰭、會擺動的尾巴
   function fishSvg(sp, w = 70, col) {
     const s = col ? { ...SP[sp], c: col[0], c2: col[1] } : SP[sp];
     const h = Math.round(w * 0.62);
-    let body;
+    const id = 'f' + sp + s.c.slice(1) + s.c2.slice(1);
+    const c = s.c, c2 = s.c2, dk = shade(c, -0.35), lt = shade(c, 0.45);
+    const grad = `<linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dk}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${lt}"/></linearGradient>
+      <linearGradient id="${id}f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${shade(c, 0.2)}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity=".95"/></linearGradient>`;
+    const eye = (x, y, r = 3.6) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#23233a" stroke-width="1"/><circle cx="${x + r * 0.2}" cy="${y}" r="${r * 0.62}" fill="#1b1b2f"/><circle cx="${x + r * 0.45}" cy="${y - r * 0.35}" r="${r * 0.25}" fill="#fff"/>`;
+    const shine = (x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" opacity=".28"/>`;
+    const rays = (pts, col2) => `<path d="${pts}" stroke="${col2}" stroke-width=".6" opacity=".5" fill="none"/>`;
+    let defs = grad, body;
     if (sp === 'jelly') {
-      body = `<path d="M15 26 Q35 -4 55 26 Z" fill="${s.c}" opacity=".85"/><path d="M15 26 Q35 20 55 26" fill="${s.c2}"/>
-        ${[20, 28, 36, 44, 50].map((x, i) => `<path d="M${x} 27 q${i % 2 ? 4 : -4} 8 0 16" stroke="${s.c}" stroke-width="2.5" fill="none" class="tent"/>`).join('')}
-        <circle cx="29" cy="17" r="2.6" fill="#2b2b2b"/><circle cx="41" cy="17" r="2.6" fill="#2b2b2b"/><path d="M32 22 q3 3 6 0" stroke="#2b2b2b" stroke-width="1.6" fill="none"/>`;
+      defs = `<radialGradient id="${id}j" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="${c2}"/><stop offset=".6" stop-color="${c}" stop-opacity=".85"/><stop offset="1" stop-color="${dk}" stop-opacity=".7"/></radialGradient>`;
+      body = `${[18, 25, 32, 39, 46, 52].map((x, i) => `<path class="tent" d="M${x} 25 q${i % 2 ? 5 : -5} 7 0 13 q${i % 2 ? -4 : 4} 6 0 11" stroke="${shade(c, 0.3)}" stroke-width="1.6" fill="none" opacity=".75"/>`).join('')}
+        <path d="M24 25 q4 10 -1 18 M44 25 q-4 10 1 18" stroke="${c2}" stroke-width="3" fill="none" opacity=".6" class="tent"/>
+        <path d="M13 26 Q14 0 35 -1 Q56 0 57 26 Q50 23 45 27 Q40 23 35 27 Q30 23 25 27 Q20 23 13 26 Z" fill="url(#${id}j)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M20 14 Q35 4 50 14" stroke="#fff" stroke-width="1.2" fill="none" opacity=".45"/>${shine(27, 8, 7, 3.5)}
+        <circle cx="30" cy="17" r="2.4" fill="#2b2b3b"/><circle cx="40" cy="17" r="2.4" fill="#2b2b3b"/><circle cx="30.8" cy="16.2" r=".8" fill="#fff"/><circle cx="40.8" cy="16.2" r=".8" fill="#fff"/><path d="M33 21 q2 2 4 0" stroke="#2b2b3b" stroke-width="1.2" fill="none"/>`;
     } else if (sp === 'puffer') {
-      body = `<path d="M8 22 L0 12 L0 32 Z" fill="${s.c2}"/><circle cx="34" cy="22" r="20" fill="${s.c}"/>
-        ${[[20, 6], [34, 2], [48, 6], [54, 18], [52, 32], [40, 41], [26, 41], [16, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="${s.c2}"/>`).join('')}
-        <ellipse cx="36" cy="30" rx="12" ry="7" fill="#fff6d6"/><circle cx="44" cy="17" r="4.5" fill="#fff"/><circle cx="45" cy="17" r="2.5" fill="#222"/><path d="M50 26 q3 2 0 4" stroke="#222" stroke-width="1.6" fill="none"/>`;
+      body = `<g class="tail"><path d="M14 22 L2 12 Q5 22 2 32 Z" fill="url(#${id}f)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>${rays('M13 22 L4 15 M13 22 L4 22 M13 22 L4 29', dk)}</g>
+        <circle cx="35" cy="22" r="20" fill="url(#${id}b)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>
+        ${[[22, 8], [32, 4], [43, 6], [51, 13], [19, 18], [27, 14], [37, 12], [46, 18], [24, 26]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="${c2}" opacity=".85"/>`).join('')}
+        ${[[16, 5], [28, -1], [42, 0], [54, 6], [12, 30], [55, 34]].map(([x, y]) => `<path d="M${x} ${y + 4} l1 -4 l1 4" fill="${dk}"/>`).join('')}
+        <ellipse cx="37" cy="31" rx="13" ry="8" fill="#fffbe6" opacity=".85"/>${shine(30, 10, 9, 4)}
+        <path class="fin" stroke="#23233a" stroke-width="1" d="M33 24 q-7 2 -9 8 q6 -1 9 -5 Z" fill="url(#${id}f)"/>${eye(46, 15, 6)}<ellipse cx="55" cy="25" rx="2" ry="1.6" fill="${dk}"/>`;
     } else if (sp === 'angel') {
-      body = `<path d="M14 22 L2 10 L2 34 Z" fill="${s.c}"/><path d="M30 2 L20 22 L30 42 L56 22 Z" fill="${s.c}"/>
-        <path d="M30 2 L36 -2 L40 12 Z M30 42 L36 46 L40 32 Z" fill="${s.c}"/>
-        <path d="M30 6 L30 38 M38 10 L38 34" stroke="${s.c2}" stroke-width="3"/><circle cx="47" cy="19" r="3.2" fill="#fff"/><circle cx="48" cy="19" r="1.8" fill="#222"/>`;
+      const st = shade(c2, 0);
+      body = `<g class="tail"><path d="M18 22 L4 9 Q8 22 4 35 Z" fill="url(#${id}f)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>${rays('M17 22 L6 12 M17 22 L6 22 M17 22 L6 32', dk)}</g>
+        <path d="M30 4 Q24 -4 18 -4 Q26 2 28 8 Z M30 40 Q22 50 14 50 Q24 44 28 36 Z" fill="url(#${id}f)"/>
+        <path d="M32 2 Q42 6 56 21 Q44 38 32 42 Q20 34 18 22 Q20 9 32 2 Z" fill="url(#${id}b)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M29 4 Q25 22 29 40 M38 5 Q35 22 38 39" stroke="${st}" stroke-width="3.2" fill="none" opacity=".85"/><path d="M46 12 Q44 22 46 31" stroke="${st}" stroke-width="2.2" fill="none" opacity=".7"/>
+        ${shine(36, 12, 8, 4)}<path class="fin" stroke="#23233a" stroke-width="1" d="M40 26 q-6 3 -7 9 q5 -2 8 -6 Z" fill="url(#${id}f)"/>${eye(48, 17, 4.4)}<path d="M55 22 q-2 1.4 -4 0" stroke="${dk}" stroke-width="1.1" fill="none"/>`;
     } else if (sp === 'shark') {
-      body = `<path d="M12 22 L0 6 L4 22 L0 36 Z" fill="${s.c}"/><path d="M10 22 Q30 4 62 20 Q50 34 10 24 Z" fill="${s.c}"/><path d="M14 24 Q36 34 60 22 Q46 32 14 25 Z" fill="${s.c2}"/>
-        <path d="M30 10 L36 -2 L42 12 Z" fill="${s.c}"/><circle cx="50" cy="17" r="2.8" fill="#222"/><path d="M52 24 q-4 3 -8 0" stroke="#222" stroke-width="1.4" fill="none"/><ellipse cx="46" cy="22" rx="2.5" ry="1.5" fill="#ffb3c1"/>`;
+      body = `<g class="tail"><path d="M14 22 L0 4 Q6 18 6 22 Q6 28 2 38 Z" fill="${shade(c, -0.15)}" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/></g>
+        <path d="M30 11 Q34 -2 40 -3 Q38 6 42 12 Z" fill="${shade(c, -0.15)}"/>
+        <path d="M10 22 Q26 6 50 10 Q62 14 63 20 Q56 28 46 30 Q28 34 10 24 Z" fill="url(#${id}b)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M14 24 Q34 33 58 24 Q50 31 40 31 Q24 32 14 25 Z" fill="${c2}" opacity=".95"/>
+        <path d="M40 17 v6 M43 16.5 v6 M46 16 v6" stroke="${dk}" stroke-width=".9" opacity=".7"/>${shine(36, 13, 11, 3)}
+        <path class="fin" stroke="#23233a" stroke-width="1" d="M36 26 Q30 36 24 39 Q34 36 42 28 Z" fill="${shade(c, -0.1)}"/>${eye(52, 15, 3.8)}<path d="M60 23 q-5 3 -10 1" stroke="${dk}" stroke-width="1.2" fill="none"/><ellipse cx="51" cy="22" rx="2.2" ry="1.2" fill="#ffb3c1" opacity=".8"/>`;
     } else {
-      const stripes = sp === 'clown' ? `<path d="M24 8 q-4 14 0 28 M40 6 q-4 16 0 32" stroke="${s.c2}" stroke-width="5" fill="none"/>`
-        : sp === 'tang' ? `<path d="M18 16 Q32 6 50 16 Q36 22 18 16 Z" fill="#1b2a52"/><path d="M4 12 L14 22 L4 32 Z" fill="${s.c2}"/>`
-        : sp === 'rainbow' ? `<path d="M16 14 Q34 6 52 14" stroke="#ffe066" stroke-width="4" fill="none"/><path d="M14 22 Q34 16 56 22" stroke="#7bdff2" stroke-width="4" fill="none"/><path d="M16 30 Q34 28 52 30" stroke="#b5e48c" stroke-width="4" fill="none"/>`
-        : `<path d="M30 4 Q38 -2 44 8" fill="${s.c2}"/>`;
-      body = `<path d="M14 22 L0 8 L4 22 L0 36 Z" fill="${sp === 'tang' ? s.c2 : s.c}"/><ellipse cx="34" cy="22" rx="24" ry="16" fill="${s.c}"/>${stripes}
-        <path d="M30 34 q6 8 12 0" fill="${s.c}" opacity=".8"/><circle cx="48" cy="18" r="4" fill="#fff"/><circle cx="49" cy="18" r="2.3" fill="#222"/><path d="M54 25 q-3 2 -6 0" stroke="#222" stroke-width="1.5" fill="none"/>`;
+      // 一般魚形：金魚、小丑魚、倒吊、彩虹魚
+      const tailCol = sp === 'tang' ? c2 : null;
+      const tail = sp === 'gold'
+        ? `<g class="tail"><path d="M16 22 Q4 4 -2 6 Q6 14 4 22 Q6 30 -2 40 Q4 40 16 22 Z" fill="url(#${id}f)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>${rays('M15 22 Q6 12 0 8 M15 22 Q6 22 2 22 M15 22 Q6 32 0 37', dk)}</g>`
+        : `<g class="tail"><path d="M15 22 L2 8 Q6 22 2 36 Z" fill="${tailCol || `url(#${id}f)`}" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>${rays('M14 22 L4 12 M14 22 L4 22 M14 22 L4 32', tailCol ? shade(tailCol, -0.3) : dk)}</g>`;
+      const dorsal = sp === 'gold' ? `<path d="M26 9 Q32 -4 44 4 Q38 6 40 10 Z" fill="url(#${id}f)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>`
+        : `<path d="M24 10 Q34 1 46 8 L44 11 Q34 7 26 12 Z" fill="${sp === 'clown' ? c : `url(#${id}f)`}" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>`;
+      const anal = `<path d="M28 33 Q34 41 42 34 Z" fill="${sp === 'clown' ? c : `url(#${id}f)`}" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>`;
+      const shape = 'M13 22 C16 8 40 4 54 13 C60 17 60 27 54 31 C40 40 16 36 13 22 Z';
+      let mark = '';
+      if (sp === 'clown') mark = `<g stroke="#1b1b2f" stroke-width="1"><path d="M23 9 Q19 22 23 35 L29 36 Q25 22 29 8 Z" fill="${c2}"/><path d="M38 6 Q34 22 38 38 L44 36 Q41 22 44 8 Z" fill="${c2}"/><path d="M15 17 Q14 22 15 27 L18 28 Q17 22 18 16 Z" fill="${c2}"/></g>`;
+      else if (sp === 'tang') mark = `<path d="M20 16 Q30 6 46 12 Q38 13 32 18 Q38 20 46 26 Q30 24 22 20 Z" fill="#14213d" opacity=".9"/>`;
+      else if (sp === 'rainbow') mark = `<path d="M16 15 Q34 7 54 15" stroke="#ffe066" stroke-width="3.2" fill="none" opacity=".9"/><path d="M14 22 Q34 15 57 22" stroke="${c2}" stroke-width="3.2" fill="none" opacity=".9"/><path d="M16 29 Q34 28 53 29" stroke="#b5e48c" stroke-width="3" fill="none" opacity=".9"/>
+        ${[[24, 12], [36, 9], [46, 13], [28, 25], [42, 27]].map(([x, y]) => `<path d="M${x} ${y - 2} l.7 2 l2 .7 l-2 .7 l-.7 2 l-.7 -2 l-2 -.7 l2 -.7 Z" fill="#fff" opacity=".9"/>`).join('')}`;
+      else if (sp === 'gold' && c2 !== '#ffd166') mark = `<path d="M24 10 Q30 14 28 22 Q22 26 18 20 Q18 13 24 10 Z M40 24 Q46 22 50 28 Q44 33 38 31 Z" fill="${c2}" opacity=".9"/>`;
+      const scales = [[28, 18], [34, 15], [40, 17], [31, 25], [37, 23], [43, 25]].map(([x, y]) => `<path d="M${x} ${y} q2 2 0 4" stroke="#fff" stroke-width=".7" fill="none" opacity=".25"/>`).join('');
+      body = `${tail}${dorsal}${anal}<path d="${shape}" fill="url(#${id}b)" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/>${mark}${sp === 'clown' || sp === 'tang' ? '' : scales}
+        <path d="M47 13 Q44 22 47 30" stroke="${dk}" stroke-width="1" fill="none" opacity=".45"/>${shine(36, 12, 12, 3.6)}
+        <path class="fin" stroke="#23233a" stroke-width="1" d="M41 24 q-7 2 -9 8 q6 0 10 -5 Z" fill="url(#${id}f)"/>${eye(49, 17, 4.6)}<ellipse cx="50" cy="25" rx="2.4" ry="1.3" fill="#ff8fab" opacity=".7"/><path d="M57 24 q-2.5 1.6 -5 0" stroke="${dk}" stroke-width="1.2" fill="none"/>`;
     }
-    return `<svg viewBox="0 -4 64 52" width="${w}" height="${h}" aria-hidden="true">${body}</svg>`;
+    return `<svg class="fsh" viewBox="0 -4 64 52" width="${w}" height="${h}" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
   }
+  // 進化過的魚頭上戴小皇冠
+  const CROWN = '<svg class="fk-crown" viewBox="0 0 20 14" width="18" height="13" aria-hidden="true"><path d="M2 12 L1 3 L6 7 L10 1 L14 7 L19 3 L18 12 Z" fill="#ffd43b" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="10" cy="8" r="1.6" fill="#ff5fa2"/></svg>';
   // 裝飾的圖
   function decorSvg(id, w = 70) {
     const art = {
@@ -147,7 +188,7 @@ const Tank = (() => {
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">
         <div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
         <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${f.ad}/${EVO_DAYS[f.e]}` : `👑 ${EVO[f.sp][1]}`}</div>
-        <div class="fk-body">${fishSvg(f.sp, Math.round((f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * SCALE[f.g] * EVO_SCALE[f.e]), f.col)}</div></div>`).join('');
+        <div class="fk-body">${f.e ? CROWN : ''}${fishSvg(f.sp, Math.round((f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * (innerWidth >= 900 ? 1.35 : 1) * SCALE[f.g] * EVO_SCALE[f.e]), f.col)}</div></div>`).join('');
     const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${gemSvg(g.sp)}</div>`).join('');
     // 裝飾的位置：玩家拖過就用存下來的位置（left %、離缸底的高度 %），沒拖過就自動排開
     const decorHtml = T.decor.map((d, i) => { const p = T.dpos[d] || { x: 4 + (i * 13) % 86, y: 0 };
