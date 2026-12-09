@@ -445,7 +445,7 @@ async function playFlash(w, root) {
     chars.forEach(c => c.classList.remove('on'));
     return Speech.wait(300);
   };
-  const lr = S().letterRate;   // 字母音檔本身就很短（Zira），用設定的速度即可
+  const lr = S().letterRate * (review ? 1 : 1.5);   // 字母音檔本身就很短（Zira）；練習再快 1.5 倍
   // 練習：英文(慢)→中文、英文→中文、英文→拼字→拼字；複習：英文→中文→拼字 ×2
   const rounds = review
     ? [[() => en(1), () => zh(1.5), () => spell(lr)], [() => en(1), () => zh(1.5), () => spell(lr)]]
@@ -1312,16 +1312,21 @@ function finishFixup() {
   }
   Store.save(true);
   const good = [...session.spellClean.values()].filter(Boolean).length;
+  const ng = nextGroup(), due = dueIds().length;
   screen(`<div class="card center stack">
     <div class="stars">💪</div>
     <h2 style="margin:0">繼續熟練完成！</h2>
     <p class="muted">拼字一次就對 ${good} / ${n} 個字。明天的「複習」還會再考這些字。</p>
     <div class="row" style="justify-content:center;margin-top:10px">
       <button class="btn" id="nHome">回首頁</button>
+      ${ng !== null ? `<button class="btn primary big" id="nLearn">▶ 繼續背下一組</button>` : ''}
+      ${due ? `<button class="btn big" id="nReview">🔁 複習今日的份（${due} 字）</button>` : ''}
     </div>
     ${Game.choiceHtml()}
   </div>`, { crumb: '完成' });
   $('#nHome').onclick = () => { session = null; showHome(); };
+  if ($('#nLearn')) $('#nLearn').onclick = () => startLearn(ng);
+  if ($('#nReview')) $('#nReview').onclick = startReview;
   Game.bindResult(() => { session = null; showHome(); });
 }
 
