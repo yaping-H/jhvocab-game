@@ -445,7 +445,7 @@ async function playFlash(w, root) {
     chars.forEach(c => c.classList.remove('on'));
     return Speech.wait(300);
   };
-  const lr = Math.max(S().letterRate, review ? 1.5 : 1.7);
+  const lr = S().letterRate;   // 字母音檔本身就很短（Zira），用設定的速度即可
   // 練習：英文(慢)→中文、英文→中文、英文→拼字→拼字；複習：英文→中文→拼字 ×2
   const rounds = review
     ? [[() => en(1), () => zh(1.5), () => spell(lr)], [() => en(1), () => zh(1.5), () => spell(lr)]]
