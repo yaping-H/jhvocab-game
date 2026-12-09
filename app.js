@@ -1338,7 +1338,9 @@ function showStart() {
     <p class="muted">會考 2000 字・康軒／翰林課本單字</p>
     <button class="btn primary big" id="startBtn">▶ 開始練習</button>
     <p class="muted small">請打開聲音（iPhone 側邊的靜音開關也要關掉）</p>
-  </div>`, { home: false });
+  </div>
+  ${window.Pron ? Pron.entryHtml() : ''}`, { home: false });
+  if (window.Pron) Pron.bindEntry();
   $('#startBtn').onclick = () => { Speech.unlock(); if (Game.needIntro()) Game.showIntro(showHome); else showHome(); };
 }
 async function boot() {
