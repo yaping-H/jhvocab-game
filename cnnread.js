@@ -428,7 +428,7 @@
     anchor.closest('.ex').appendChild(el);
     el.onclick = e => {
       const a = e.target.closest('button'); if (!a) return;
-      if (a.dataset.a === 'say' && w) { Speech.stop(); Speech.word(w); }
+      if (a.dataset.a === 'say' && w) { Speech.stop(); sayW(w); }
       if (a.dataset.a === 'x') el.remove();
     };
   }
@@ -460,13 +460,19 @@
     return ok(r);
   }
 
+  // 念單字：AI 預錄音檔；練習室把這個字設成「電腦語音」的就用系統語音
+  function sayW(w) {
+    if (w.tts && window.speechSynthesis) return Speech.say(w.w, 0.85 * ((S() || {}).speed || 1));
+    return Speech.word(w);
+  }
+
   async function playWord(r, w) {
     show(r, w);
     const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !ytFailed);   // 快速閃卡：不播原句
     const times = hasClip || r.noClip ? 2 : 3;
     for (let n = 0; n < times; n++) {
       if (!ok(r)) return false;
-      if (!(await Speech.word(w)) && !ok(r)) return false;
+      if (!(await sayW(w)) && !ok(r)) return false;
       if (!(await wait(r, n < times - 1 ? 450 : 300))) return false;
     }
     if (hasClip) {
@@ -537,7 +543,7 @@
     const res = await Practice.run({
       host, title: gName(gr), modes, words,
       pool: (window.CNN.words || []).filter(w => w.added).map(toP),
-      speak: x => Speech.word(x.src),
+      speak: x => sayW(x.src),
       onFinish: onFinish ? async () => onFinish() : null,
       actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true },
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
