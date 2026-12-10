@@ -344,7 +344,7 @@
       </div>
     </div>`, { crumb: 'CNN 跟讀複習' });
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
-    const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null };
+    const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
     document.getElementById('cnrStop').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrBack').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrEx').onclick = e => {
@@ -510,7 +510,7 @@
         if (!alive(r)) return;
         if (act === 'stop') { toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
         if (act === 'redo') { r.i = 0; continue; }
-      } else if (!(await wait(r, 3000))) return;   // 讀完一組：等 3 秒再接下一組
+      } else if (!(await wait(r, 1000))) return;   // 讀完一組：等 1 秒再接下一組
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
@@ -526,7 +526,7 @@
       let nx = -1;
       for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
       // 今天的都讀過了（重新複習）：照順序接下一組
-      if (nx < 0 && r.k + 1 < n) nx = r.k + 1;
+      if (nx < 0 && r.again && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
       if (nx < 0) { toList('今天的複習都完成了 🎉', 'today'); return; }
       r.k = nx; r.i = 0;
     }
