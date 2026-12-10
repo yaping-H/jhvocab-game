@@ -230,17 +230,11 @@
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
   const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spell'];
   const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : ['flash']; };
-  function modesHtml() {
-    const on = curModes(), names = (window.Practice && Practice.MODES) || {};
-    return `<div class="cnr-modes"><b>練習模式</b>${MODE_KEYS.map(m => `<label><input type="checkbox" data-m="${m}" ${on.includes(m) ? 'checked' : ''}> ${names[m] || m}</label>`).join('')}</div>`;
-  }
-  function bindModes() {
-    document.querySelectorAll('.cnr-modes input').forEach(x => (x.onchange = () => {
-      if (!document.querySelector('.cnr-modes input:checked')) x.checked = true;   // 至少要選一個
-      const s = load();
-      s.modes = [...document.querySelectorAll('.cnr-modes input:checked')].map(i => i.dataset.m); s.modes_t = Date.now();
-      save(s);
-    }));
+  function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
+  function bindModes() {   // 可以勾選、拖拉或按 ◀ ▶ 換順序：排在前面的先做
+    const host = document.getElementById('cnrModes');
+    if (!host || !window.Practice) return;
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.modes_t = Date.now(); save(s); });
   }
   function showList(msg, tab) {
     stopRun();
@@ -486,31 +480,40 @@
     const byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
     while (alive(r)) {
       const gr = r.p.groups[r.k];
-      const modes = curModes(), quiz = modes.some(m => m !== 'flash' && m !== 'quick');
-      const passes = ['flash', 'quick'].filter(m => modes.includes(m)), flash = passes.length > 0;   // 閃卡、快速閃卡（兩個都選就各一輪）
-      for (let pi = 0; pi < passes.length; pi++) {
-        r.noClip = passes[pi] === 'quick';
-        if (pi > 0) r.i = 0;
-        while (r.i < gr.ids.length) {
-          while (r.paused && alive(r)) await sleep(80);
+      const wasNew = !!(gr.newIds && gr.newIds.length);
+      let marked = false;   // 第一次讀完一段（閃卡讀完、或測驗做完）就算今天讀過
+      const finish = () => { if (marked) return; marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`); };
+      // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
+      const segs = Practice.segments(curModes());
+      let act = 'next', first = true;
+      for (let si = 0; si < segs.length; si++) {
+        const sg = segs[si];
+        if (sg.card) {
+          r.noClip = sg.card === 'quick';   // 快速閃卡：不播原句
+          if (!first) r.i = 0;
+          first = false;
+          while (r.i < gr.ids.length) {
+            while (r.paused && alive(r)) await sleep(80);
+            if (!alive(r)) return;
+            if (r.jump != null) { r.i = r.jump; r.jump = null; }
+            const w = byId.get(gr.ids[r.i]);
+            const fin = w ? await playWord(r, w) : true;
+            if (!alive(r)) return;
+            if (r.jump != null) continue;
+            if (fin && !r.paused) r.i++;
+          }
+          finish();
+          act = 'card';
+        } else {
+          first = false;
+          act = await practice(r, gr, byId, sg.quiz, finish, si === segs.length - 1);
           if (!alive(r)) return;
-          if (r.jump != null) { r.i = r.jump; r.jump = null; }
-          const w = byId.get(gr.ids[r.i]);
-          const fin = w ? await playWord(r, w) : true;
-          if (!alive(r)) return;
-          if (r.jump != null) continue;
-          if (fin && !r.paused) r.i++;
+          if (act === 'stop' || act === 'redo') break;
         }
       }
-      const wasNew = !!(gr.newIds && gr.newIds.length);
-      const finish = () => { markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`); };
-      if (flash) finish();
-      if (quiz) {   // 讀完接著練選的模式（沒選閃卡：練完才算讀過）
-        const act = await practice(r, gr, byId, modes, flash ? null : finish);
-        if (!alive(r)) return;
-        if (act === 'stop') { toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
-        if (act === 'redo') { r.i = 0; continue; }
-      } else if (!(await wait(r, 1000))) return;   // 讀完一組：等 1 秒再接下一組
+      if (act === 'stop') { toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
+      if (act === 'redo') { r.i = 0; continue; }
+      if (act === 'card' && !(await wait(r, 1000))) return;   // 最後是閃卡：等 1 秒再接下一組
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
@@ -533,7 +536,7 @@
   }
 
   // 練習模式：在字卡的位置出題，練完回傳 'next'／'redo'／'stop'
-  async function practice(r, gr, byId, modes, onFinish) {
+  async function practice(r, gr, byId, modes, onFinish, last = true) {
     const card = document.querySelector('.cnr-play'), host = document.getElementById('cnrPrac');
     const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? `[${w.kk}]` : '', src: w });
     const words = gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP);
@@ -541,7 +544,7 @@
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     card.classList.add('prac');
     const res = await Practice.run({
-      host, title: gName(gr), modes, words,
+      host, title: gName(gr), modes, words, summary: last,
       pool: (window.CNN.words || []).filter(w => w.added).map(toP),
       speak: x => sayW(x.src),
       onFinish: onFinish ? async () => onFinish() : null,

@@ -20,6 +20,16 @@
   const zh1 = (z) => String(z || "").split(/\n|；|;/)[0].trim().replace(/^(\[?[a-z]+\.\]?\s*)+/i, "").trim() || String(z || "").trim();
 
   const CSS = `
+  .pm-row { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; margin:8px 0 2px; font-size:14px; }
+  .pm-lbl { margin-right:2px; }
+  .pm-chip { display:inline-flex; align-items:center; gap:2px; border:1px solid var(--line,#dde2ee); border-radius:999px; padding:2px 4px; background:var(--card,#fff); cursor:grab; user-select:none; }
+  .pm-chip.off { opacity:.6; }
+  .pm-chip.drag { opacity:.4; }
+  .pm-chip label { display:inline-flex; align-items:center; gap:4px; cursor:pointer; padding:2px 2px; }
+  .pm-n { font-style:normal; font-weight:700; color:var(--brand,#2f6fde); }
+  .pm-mv { border:0; background:none; color:var(--muted,#8a91a3); cursor:pointer; font-size:11px; padding:4px 3px; line-height:1; }
+  .pm-mv:hover { color:var(--brand,#2f6fde); }
+  .pm-tip { color:var(--muted,#8a91a3); font-size:12px; width:100%; }
   .pr { text-align:center; }
   .pr-head { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted,#6b7385); margin-bottom:10px; }
   .pr-mode { font-weight:600; color:var(--text,#1f2430); }
@@ -219,7 +229,59 @@
     if (!alive(P)) return "stop";
     if (P.onFinish && !P.finished) { P.finished = true; await P.onFinish(); }   // 例如：記成今天讀過
     if (!alive(P)) return "stop";
+    if (P.summary === false) { stop(); return "done"; }   // 後面還有閃卡：先不出總結
     return summary(P);
+  }
+
+  /* 練習模式的格子：可以勾選、用 ◀ ▶ 或拖拉改順序；排在前面的先做，有勾的才做。
+     modesUI(host, list, onChange)：list＝有勾的（照順序）；onChange(新的 list) */
+  const ORDER = Object.keys(MODES);
+  const isCard = (m) => m === "flash" || m === "quick";
+  function modesUI(host, list, onChange) {
+    css();
+    list = (list || []).filter((m) => MODES[m]);
+    const all = list.concat(ORDER.filter((m) => !list.includes(m)));
+    host.classList.add("pm-row");
+    host.innerHTML = `<b class="pm-lbl">練習模式</b>` + all.map((m) => `<span class="pm-chip" draggable="true" data-m="${m}">
+      <button type="button" class="pm-mv" data-d="-1" title="往前（先做）">◀</button><label><input type="checkbox" ${list.includes(m) ? "checked" : ""}><i class="pm-n"></i>${MODES[m]}</label><button type="button" class="pm-mv" data-d="1" title="往後">▶</button></span>`).join("")
+      + `<span class="pm-tip">排在前面的先做，有勾的才做（可以拖拉或按 ◀ ▶ 換順序）</span>`;
+    const chips = () => [...host.querySelectorAll(".pm-chip")];
+    const cur = () => chips().filter((c) => c.querySelector("input").checked).map((c) => c.dataset.m);
+    const number = () => { let n = 0; chips().forEach((c) => { c.querySelector(".pm-n").textContent = c.querySelector("input").checked ? `${++n} ` : ""; c.classList.toggle("off", !c.querySelector("input").checked); }); };
+    const emit = () => { number(); onChange(cur()); };
+    number();
+    host.onchange = (e) => {
+      if (!e.target.matches("input")) return;
+      if (!cur().length) e.target.checked = true;   // 至少要選一個
+      emit();
+    };
+    host.onclick = (e) => {
+      const b = e.target.closest(".pm-mv"); if (!b) return;
+      const c = b.closest(".pm-chip"), d = +b.dataset.d;
+      const sib = d < 0 ? c.previousElementSibling : c.nextElementSibling;
+      if (!sib || !sib.classList.contains("pm-chip")) return;
+      if (d < 0) host.insertBefore(c, sib); else host.insertBefore(sib, c);
+      emit();
+    };
+    let drag = null;
+    host.ondragstart = (e) => { drag = e.target.closest(".pm-chip"); if (drag) { drag.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", drag.dataset.m); } catch (x) { /* */ } } };
+    host.ondragover = (e) => {
+      const c = e.target.closest(".pm-chip"); if (!drag || !c || c === drag) return;
+      e.preventDefault();
+      const r = c.getBoundingClientRect();
+      host.insertBefore(drag, e.clientX < r.left + r.width / 2 ? c : c.nextElementSibling);
+    };
+    host.ondragend = () => { if (drag) { drag.classList.remove("drag"); drag = null; emit(); } };
+  }
+  // 把一組的模式切成一段一段：連在一起的閃卡算一段一段（每個一輪），連在一起的測驗算一段
+  function segments(list) {
+    const out = [];
+    for (const m of list) {
+      if (isCard(m)) out.push({ card: m });
+      else if (out.length && out[out.length - 1].quiz) out[out.length - 1].quiz.push(m);
+      else out.push({ quiz: [m] });
+    }
+    return out;
   }
 
   function summary(P) {
@@ -261,5 +323,5 @@
   }
   document.addEventListener("keydown", (e) => { key(e); });
 
-  window.Practice = { MODES, run, stop, get active() { return !!cur; } };
+  window.Practice = { MODES, run, stop, modesUI, segments, isCard, get active() { return !!cur; } };
 })();
