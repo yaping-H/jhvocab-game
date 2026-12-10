@@ -67,10 +67,13 @@
       days = [...set].sort();
     }
     const nToday = days.length, due = [], groups = [];
-    // 最上面：還沒背過的新單字（照加入順序），最多 5 組；讀完一組，那組就從今天開始排複習
+    // 最上面：還沒背過的新單字（照加入順序），照「每天背新字」的目標，扣掉今天已經背的；讀完一組，那組就從今天開始排複習
     const order0 = words().slice().sort((a, b) => a.id - b.id).map(w => w.id);
-    const fresh = order0.filter(id => !seen.has(id)), fb = { fresh: true, total: fresh.length };
-    for (let k = 0, g = 0; k < fresh.length && g < 5; k += SIZE, g++) {
+    const goal = (+s.goal || 5) * SIZE, doneNew = ((s.learn || {})[t] || []).length;
+    const freshAll = order0.filter(id => !seen.has(id));
+    const fresh = freshAll.slice(0, Math.max(0, goal - doneNew));
+    const fb = { fresh: true, total: freshAll.length };
+    for (let k = 0, g = 0; k < fresh.length; k += SIZE, g++) {
       const ids = fresh.slice(k, k + SIZE);
       groups.push({ b: fb, g, ids, newIds: ids.slice(), isNew: true, done: false });
     }
@@ -96,7 +99,7 @@
       all.push({ b: ab, g, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length,
                  dueToday: ids.some(id => dueIds.has(id)), done: false });
     }
-    return { today: t, nToday, due, groups, all, studio: !!s.studio, total: order.length,
+    return { today: t, nToday, due, groups, all, studio: !!s.studio, total: order.length, goal, doneNew, nFreshAll: freshAll.length,
              learned: order.filter(id => seen.has(id)).length };
   }
   // 今天那批（今天讀完的新單字會接在後面）
@@ -169,6 +172,8 @@
   .cnr-g small { display:block; color:var(--muted,#6b7385); margin-top:4px; line-height:1.4; }
   .cnr-batch { margin:14px 0 6px; font-weight:600; }
   .cnr-tabs { display:flex; gap:8px; }
+  .cnr-goal { font-size:14px; color:var(--muted,#6b7385); }
+  .cnr-goal select { font:inherit; padding:4px 6px; border-radius:8px; margin-left:4px; }
   .cnr-tabs .btn { flex:1; }
   .cnr-tag { display:inline-block; font-size:12px; font-weight:500; padding:1px 8px; border-radius:99px; margin-left:6px; background:#fff3d6; color:#8a5a00; vertical-align:middle; }
   .cnr-tag.ok { background:#d8f3e3; color:#18794e; }
@@ -227,7 +232,7 @@
       const fr = p.groups.filter(x => x.b.fresh);
       if (fr.length) {
         const shown = fr.reduce((a, g) => a + g.ids.length, 0), tot = fr[0].b.total;
-        html += `<div class="cnr-batch">新單字<span>還沒背過・${shown} 個字${tot > shown ? `（共 ${tot} 個，先放 5 組）` : ''}・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
+        html += `<div class="cnr-batch">新單字<span>還沒背過・今天目標 ${p.goal} 個${p.doneNew ? `，已背 ${p.doneNew} 個` : ''}・這裡 ${shown} 個字・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
         for (const gr of fr) {
           html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b><small>${wl(gr)}</small></button>`;
           idx++;
@@ -246,7 +251,9 @@
       top = left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
         : p.groups.length ? '<button class="btn primary big" disabled>今天的複習都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
-      if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面 → 背新單字</button>`;
+      if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
+      if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面（想多背可以改「每天背新字」）→ 背新單字</button>`;
+      top += `<label class="cnr-goal">每天背新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>${(g - 1) * SIZE + 1}～${g * SIZE} 個（${g} 組）</option>`).join('')}</select></label>`;
     } else {
       html += '<div class="cnr-groups">';
       for (const gr of p.all) {
@@ -272,6 +279,9 @@
     </div>`, { crumb: 'CNN 跟讀複習' });
     document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
     const list = tab === 'today' ? p : { ...p, groups: p.all, mode: 'all' };
+    // 每天背新字：選一次就記住（有登入代號會跟著雲端存檔，電腦版也用同一個），隨時可以改
+    const gs = document.getElementById('cnrGoal');
+    if (gs) gs.onchange = () => { const s = load(); s.goal = +gs.value; s.goal_t = Date.now(); save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon(); showList('', 'today'); };
     const tn = document.getElementById('cnrToNew');
     if (tn) tn.onclick = () => showList('', 'new');
     const go = document.getElementById('cnrGo');
