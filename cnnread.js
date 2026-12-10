@@ -67,6 +67,13 @@
       days = [...set].sort();
     }
     const nToday = days.length, due = [], groups = [];
+    // 最上面：還沒背過的新單字（照加入順序），最多 5 組；讀完一組，那組就從今天開始排複習
+    const order0 = words().slice().sort((a, b) => a.id - b.id).map(w => w.id);
+    const fresh = order0.filter(id => !seen.has(id)), fb = { fresh: true, total: fresh.length };
+    for (let k = 0, g = 0; k < fresh.length && g < 5; k += SIZE, g++) {
+      const ids = fresh.slice(k, k + SIZE);
+      groups.push({ b: fb, g, ids, newIds: ids.slice(), isNew: true, done: false });
+    }
     OFFSETS.forEach((off, i) => {
       const n = nToday - off;
       if (n < 1) return;
@@ -81,7 +88,7 @@
       }
     }
     // 背新單字：全部字（新加的接在最後），已經讀過、排進複習的組打記號
-    const dueIds = new Set(groups.flatMap(g => g.ids));
+    const dueIds = new Set(groups.filter(g => !g.b.fresh).flatMap(g => g.ids));
     const order = words().slice().sort((a, b) => a.id - b.id).map(w => w.id);
     const all = [], ab = { all: true };
     for (let k = 0, g = 0; k < order.length; k += SIZE, g++) {
@@ -113,12 +120,12 @@
         const part = today.slice(k, k + SIZE);
         if (part.some(id => set.has(id)) && part.every(id => read.has(id))) s.done[`${t}|${t}|${g}`] = part.length;
       }
-      gr.newIds = []; gr.isNew = false; gr.learned = true;
+      gr.newIds = []; gr.isNew = false; gr.learned = true; gr.learnedNow = true;
     } else if (!gr.b.all) s.done[`${t}|${gr.b.date}|${gr.g}`] = gr.ids.length;
     save(s);
     gr.done = true;
   }
-  const gName = gr => gr.b.all ? `背新單字・第 ${gr.g + 1} 組` : `第 ${gr.b.dayN} 天・第 ${gr.g + 1} 組`;
+  const gName = gr => gr.b.all ? `背新單字・第 ${gr.g + 1} 組` : gr.b.fresh ? `新單字・第 ${gr.g + 1} 組` : `第 ${gr.b.dayN} 天・第 ${gr.g + 1} 組`;
 
   /* ---------- YouTube（只播那一句） ---------- */
   let ytReady = null, player = null, playerReady = null, ytFailed = false;
@@ -217,6 +224,16 @@
     const nNew = p.total - p.learned;
     let html = '', top = '', idx = 0;
     if (tab === 'today') {
+      const fr = p.groups.filter(x => x.b.fresh);
+      if (fr.length) {
+        const shown = fr.reduce((a, g) => a + g.ids.length, 0), tot = fr[0].b.total;
+        html += `<div class="cnr-batch">新單字<span>還沒背過・${shown} 個字${tot > shown ? `（共 ${tot} 個，先放 5 組）` : ''}・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
+        for (const gr of fr) {
+          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b><small>${wl(gr)}</small></button>`;
+          idx++;
+        }
+        html += '</div>';
+      }
       for (const b of p.due) {
         html += `<div class="cnr-batch">第 ${b.dayN} 天學的字<span>${esc(b.date.slice(5).replace('-', '/'))}・${b.stage === 1 ? '新字・第 1 次' : `第 ${b.stage} 次`}${b.stage === 5 ? '（最後一次）' : ''}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
         for (const gr of p.groups.filter(x => x.b === b)) {
@@ -227,8 +244,9 @@
       }
       const left = p.groups.filter(g => !g.done).length;
       top = left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
-        : p.groups.length ? '<button class="btn primary big" disabled>今天的複習都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。</p>';
-      if (nNew) top += `<button class="btn" id="cnrToNew">還有 ${nNew} 個新單字還沒背 → 背新單字</button>`;
+        : p.groups.length ? '<button class="btn primary big" disabled>今天的複習都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
+      const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
+      if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面 → 背新單字</button>`;
     } else {
       html += '<div class="cnr-groups">';
       for (const gr of p.all) {
@@ -433,6 +451,12 @@
       markDone(gr);
       toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       if (!(await wait(r, 600))) return;
+      if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
+        r.p = plan();
+        const k = r.p.groups.findIndex(g => !g.done);
+        if (k < 0) { showList('今天的複習都完成了 🎉', 'today'); return; }
+        r.k = k; r.i = 0; continue;
+      }
       if (r.p.mode === 'all') {   // 背新單字：照順序接下一組
         if (r.k + 1 >= r.p.groups.length) { showList('最後一組讀完了 👏', 'new'); return; }
         r.k++; r.i = 0; continue;
