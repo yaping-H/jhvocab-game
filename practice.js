@@ -26,6 +26,7 @@
   .pr-word { font-size:40px; font-weight:700; letter-spacing:.5px; margin:8px 0 2px; word-break:break-word; }
   .pr-ph { color:var(--muted,#6b7385); min-height:1.2em; }
   .pr-zh { font-size:20px; margin:8px 0 12px; min-height:1.4em; }
+  .pr-bigzh { font-size:26px; font-weight:600; margin:14px 0 4px; }
   .pr-hint { color:var(--muted,#6b7385); font-size:14px; margin:6px 0; }
   .pr-opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:560px; margin:12px auto; }
   .pr-opts button, .pr-letters button { font:inherit; font-size:18px; padding:12px 10px; border-radius:12px; border:2px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
@@ -64,7 +65,8 @@
     const val = (x) => (key === "zh" ? zh1(x.zh) : x.w);
     const right = val(w), seen = new Set([right.toLowerCase()]);
     const pool = shuffle(P.pool.filter((x) => x.w !== w.w && val(x)));
-    if (key !== "zh") pool.sort((a, b) => (b.w[0] === w.w[0]) - (a.w[0] === w.w[0]));
+    // English choices: prefer the same first letter and a similar length (like 單字王)
+    if (key !== "zh") pool.sort((a, b) => ((b.w[0] === w.w[0]) + (Math.abs(b.w.length - w.w.length) <= 3)) - ((a.w[0] === w.w[0]) + (Math.abs(a.w.length - w.w.length) <= 3)));
     const out = [right];
     for (const x of pool) {
       const v = val(x);
@@ -81,7 +83,7 @@
     if (mode === "listen" || mode === "zh") {
       const { list, right } = options(P, w, mode);
       box.querySelector(".pr-q").innerHTML = mode === "listen"
-        ? `<div class="pr-hint">聽發音，選出你聽到的單字</div><div class="pr-word">🔊</div>`
+        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div><div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
         : `<div class="pr-word">${esc(w.w)}</div><div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-hint">選出正確的中文意思</div>`;
       const opts = document.createElement("div"); opts.className = "pr-opts";
       opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("");
@@ -94,9 +96,13 @@
           const b = e.target.closest("button"); if (!b || P.locked) return;
           if (b.dataset.v === right) {
             P.locked = true; b.classList.add("good");
-            if (mode === "listen") box.querySelector(".pr-word").innerHTML = `${esc(w.w)} <div class="pr-zh">${esc(zh1(w.zh))}</div>`;
+            if (mode === "listen") box.querySelector(".pr-hint").innerHTML = `<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
             await say(); await sleep(400); res(!miss);
-          } else { miss = true; b.classList.add("bad"); }
+          } else {   // 選錯：顯示那個選項的意思
+            miss = true; b.classList.add("bad");
+            const x = P.pool.find((y) => (mode === "zh" ? zh1(y.zh) : y.w) === b.dataset.v);
+            if (x && !b.dataset.shown) { b.dataset.shown = 1; b.lastChild.textContent = mode === "zh" ? `${b.dataset.v}（${x.w}）` : `${b.dataset.v}（${zh1(x.zh)}）`; }
+          }
         };
       });
     }
