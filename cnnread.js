@@ -123,6 +123,7 @@
   .cnr-vid.off { display:none; }
   .cnr-hint { text-align:center; color:var(--warn,#d98a00); font-size:14px; min-height:20px; margin-top:6px; }
   .cnr-play .ex-en mark { background:#ffe58a; color:inherit; border-radius:4px; padding:0 2px; }
+  .cnr-pos { font-size:.65em; color:var(--muted,#8a93a6); margin-left:4px; }
   .cnr-k { text-decoration:underline dashed #8aa4d6; text-decoration-thickness:1.5px; text-underline-offset:4px; cursor:pointer; }
   .cnr-pop { margin-top:8px; padding:10px 12px; border-radius:10px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); box-shadow:0 6px 18px rgba(0,0,0,.12); }
   .cnr-pop-b { display:flex; gap:8px; margin-top:6px; }
@@ -219,13 +220,15 @@
   const ok = r => alive(r) && r.jump == null && !r.paused;
   async function wait(r, ms) { const end = Date.now() + ms; while (Date.now() < end) { if (!ok(r)) return false; await sleep(40); } return ok(r); }
 
+  // 中文在前；詞性放後面，灰色小字加 [ ]（不是翻譯，不要一樣顯眼）
+  const zhPos = w => esc(w.zh) + (w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : '');
   function show(r, w) {
     const gr = r.p.groups[r.k];
     document.getElementById('cnrName').textContent = gName(gr);
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
     document.getElementById('cnrWord').textContent = w.w;
     document.getElementById('cnrKk').textContent = w.kk ? `[${w.kk}]` : '';
-    document.getElementById('cnrZh').textContent = (w.pos ? w.pos + '　' : '') + w.zh;
+    document.getElementById('cnrZh').innerHTML = zhPos(w);
     document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
   }
 
@@ -273,7 +276,7 @@
     const el = document.createElement('div');
     el.id = 'cnrPop'; el.className = 'cnr-pop';
     el.innerHTML = w
-      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span><div>${esc((w.pos ? w.pos + '　' : '') + w.zh)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" data-a="x">關閉</button></div>`
+      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span><div>${zhPos(w)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" data-a="x">關閉</button></div>`
       : `<b>${esc(lemma)}</b><div class="muted small">已在你的生字庫（這個字沒有放上網站）</div><div class="cnr-pop-b"><button class="btn" data-a="x">關閉</button></div>`;
     anchor.closest('.ex').appendChild(el);
     el.onclick = e => {
