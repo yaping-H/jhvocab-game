@@ -99,6 +99,9 @@
       all.push({ b: ab, g, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length,
                  dueToday: ids.some(id => dueIds.has(id)), done: false });
     }
+    // 第一天（新單字＋今天背過的組）照順序編號
+    let no = 0;
+    for (const g of groups) if (g.b.fresh || g.b.stage === 1) g.no = no++;
     return { today: t, nToday, due, groups, all, studio: !!s.studio, total: order.length, goal, doneNew, nFreshAll: freshAll.length,
              learned: order.filter(id => seen.has(id)).length };
   }
@@ -128,7 +131,10 @@
     save(s);
     gr.done = true;
   }
-  const gName = gr => gr.b.all ? `背新單字・第 ${gr.g + 1} 組` : gr.b.fresh ? `新單字・第 ${gr.g + 1} 組` : `第 ${gr.b.dayN} 天・第 ${gr.g + 1} 組`;
+  // 今天的複習：第幾次讀 → 從第一次背那天算起的第幾天
+  const STAGE_NAME = ['', '第一天', '第二天', '第四天', '第七天', '第十五天'];
+  const gNo = gr => (gr.no != null ? gr.no : gr.g) + 1;
+  const gName = gr => gr.b.all ? `背新單字・第 ${gr.g + 1} 組` : gr.b.fresh ? `第一天・第 ${gNo(gr)} 組` : `${STAGE_NAME[gr.b.stage]}・第 ${gNo(gr)} 組`;
 
   /* ---------- YouTube（只播那一句） ---------- */
   let ytReady = null, player = null, playerReady = null, ytFailed = false;
@@ -230,18 +236,19 @@
     const nNew = p.total - p.learned;
     let html = '', top = '', idx = 0;
     if (tab === 'today') {
-      const fr = p.groups.filter(x => x.b.fresh);
-      if (fr.length) {
-        const shown = fr.reduce((a, g) => a + g.ids.length, 0), tot = fr[0].b.total;
-        html += `<div class="cnr-batch">新單字<span>還沒背過・今天目標 ${p.goal} 個${p.doneNew ? `，已背 ${p.doneNew} 個` : ''}・這裡 ${shown} 個字・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
-        for (const gr of fr) {
-          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b><small>${wl(gr)}</small></button>`;
+      // 第一天：還沒背的新單字＋今天已經背過的組，放在同一區（p.groups 裡本來就排在最前面）
+      const first = p.groups.filter(x => x.b.fresh || x.b.stage === 1);
+      if (first.length) {
+        html += `<div class="cnr-batch">新單字（第一天）<span>今天目標 ${p.goal} 個新字${p.doneNew ? `，已背 ${p.doneNew} 個` : ''}・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
+        for (const gr of first) {
+          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gNo(gr)} 組 ${gr.done ? '✓' : ''}</b><small>${wl(gr)}</small></button>`;
           idx++;
         }
         html += '</div>';
       }
       for (const b of p.due) {
-        html += `<div class="cnr-batch">第 ${b.dayN} 天學的字<span>${esc(b.date.slice(5).replace('-', '/'))}・${b.stage === 1 ? '新字・第 1 次' : `第 ${b.stage} 次`}${b.stage === 5 ? '（最後一次）' : ''}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
+        if (b.stage === 1) continue;
+        html += `<div class="cnr-batch">${STAGE_NAME[b.stage]}的單字<span>${esc(b.date.slice(5).replace('-', '/'))} 第一次背・${b.stage === 5 ? '最後一次複習' : `第 ${b.stage} 次`}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
         for (const gr of p.groups.filter(x => x.b === b)) {
           html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b><small>${wl(gr)}</small></button>`;
           idx++;
@@ -273,7 +280,7 @@
       <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
       <div class="cnr-tabs"><button class="btn ${tab === 'today' ? 'primary' : ''}" data-tab="today">今天的複習</button><button class="btn ${tab === 'new' ? 'primary' : ''}" data-tab="new">背新單字</button></div>
       <p class="muted small" style="margin:0">${tab === 'today'
-        ? `今天是你的第 ${p.nToday} 個學習日。背過的字會在第 1、2、4、7、15 個學習日各讀一次（有讀完東西的日子才算，沒上來的日子不算）。`
+        ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
         : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今天的複習」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${top}
