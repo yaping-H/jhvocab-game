@@ -350,6 +350,8 @@
       const n = r.p.groups.length;
       let nx = -1;
       for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
+      // 今天的都讀過了（重新複習）：照順序接下一組
+      if (nx < 0 && r.k + 1 < n) nx = r.k + 1;
       if (nx < 0) { showList('今天的複習都完成了 🎉'); return; }
       r.k = nx; r.i = 0;
     }
