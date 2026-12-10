@@ -87,9 +87,19 @@
       if (k === MAIN) out.keys[k] = { v: mergeMain(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':cnnread')) out.keys[k] = { v: {   // CNN 跟讀複習：兩台讀過的都算
         days: [...new Set([...(a.v.days || []), ...(b.v.days || [])])].sort(),
-        done: { ...(b.v.done || {}), ...(a.v.done || {}) } }, t: Math.max(a.t, b.t) };
+        done: { ...(b.v.done || {}), ...(a.v.done || {}) },
+        studio: !!(a.v.studio || b.v.studio),   // 和電腦版連線的代號
+        learn: mergeLearn(a.v.learn, b.v.learn) }, t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
+    return out;
+  }
+  // 新生字學習紀錄：日期 → 字（照讀的順序）；同一個字以最早那天為準
+  function mergeLearn(x, y) {
+    const out = {}, first = {};
+    for (const L of [x || {}, y || {}]) for (const d of Object.keys(L)) for (const id of L[d]) if (!first[id] || d < first[id]) first[id] = d;
+    for (const L of [x || {}, y || {}]) for (const d of Object.keys(L).sort()) for (const id of L[d])
+      if (first[id] === d && !(out[d] = out[d] || []).includes(id)) out[d].push(id);
     return out;
   }
   const differs = (x, y) => KEYS.some(k => JSON.stringify((x.keys[k] || {}).v || null) !== JSON.stringify(((y && y.keys && y.keys[k]) || {}).v || null));

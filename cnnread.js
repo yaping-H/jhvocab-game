@@ -42,7 +42,9 @@
   }
   // 今天要讀的批次：[{ date, dayN, stage, ids }]
   function plan() {
-    const s = load(), t = ymd();
+    const s0 = load();
+    if (!s0.studio) return planNew(s0, ymd());
+    const s = s0, t = ymd();
     if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); save(s); }
     const days = studyDays(s), nToday = days.length;
     const batches = batchMap();
@@ -63,13 +65,49 @@
     }
     return { today: t, nToday, due, groups };
   }
+  /* 沒有和電腦版連線的人（別的使用者）：從自己的第 1 天開始。
+     全部 CNN 字照加入順序放在「新生字」，每 10 個一組；讀完哪一組，那組才記成「今天學的」，
+     之後在自己的第 2、4、7、15 個學習日複習。學習日＝有讀完東西的日子（加上今天）。 */
+  function planNew(s, t) {
+    const learn = s.learn || {};
+    const seen = new Set();
+    for (const d of Object.keys(learn)) for (const id of learn[d]) seen.add(id);
+    const days = new Set([t, ...Object.keys(learn)]);
+    for (const k of Object.keys(s.done)) days.add(k.slice(0, 10));
+    const dl = [...days].sort(), nToday = dl.length;
+    const due = [], groups = [];
+    OFFSETS.forEach((off, i) => {
+      const n = nToday - off;
+      if (n < 1) return;
+      const d = dl[n - 1];
+      if (learn[d] && learn[d].length) due.push({ date: d, dayN: n, stage: i + 1, ids: learn[d] });
+    });
+    for (const b of due) {
+      for (let k = 0, g = 0; k < b.ids.length; k += SIZE, g++) {
+        const ids = b.ids.slice(k, k + SIZE);
+        const dn = s.done[`${t}|${b.date}|${g}`];
+        groups.push({ b, g, ids, done: dn != null && (dn === true || dn >= ids.length) });
+      }
+    }
+    const rest = words().slice().sort((a, b) => a.id - b.id).map(w => w.id).filter(id => !seen.has(id));
+    const nb = { date: 'new', dayN: 0, stage: 0, isNew: true, ids: rest };
+    for (let k = 0, g = 0; k < rest.length; k += SIZE, g++) groups.push({ b: nb, g, ids: rest.slice(k, k + SIZE), done: false, isNew: true });
+    if (rest.length) due.push(nb);
+    return { today: t, nToday, due, groups, fresh: true, total: words().length, learned: seen.size };
+  }
   function markDone(gr) {
-    const s = load();
-    s.done[`${ymd()}|${gr.b.date}|${gr.g}`] = gr.ids.length;
+    const s = load(), t = ymd();
+    if (gr.isNew) {   // 新生字讀完：記成今天學的，明天起照順序複習
+      const L = (s.learn = s.learn || {});
+      const cur = (L[t] = L[t] || []);
+      const start = cur.length;
+      for (const id of gr.ids) if (!cur.includes(id)) cur.push(id);
+      for (let g = Math.floor(start / SIZE); g * SIZE < cur.length; g++) s.done[`${t}|${t}|${g}`] = cur.slice(g * SIZE, g * SIZE + SIZE).length;
+    } else s.done[`${t}|${gr.b.date}|${gr.g}`] = gr.ids.length;
     save(s);
     gr.done = true;
   }
-  const gName = gr => `第 ${gr.b.dayN} 天・第 ${gr.g + 1} 組`;
+  const gName = gr => gr.isNew ? `新生字・第 ${gr.g + 1} 組` : `第 ${gr.b.dayN} 天・第 ${gr.g + 1} 組`;
 
   /* ---------- YouTube（只播那一句） ---------- */
   let ytReady = null, player = null, playerReady = null, ytFailed = false;
@@ -158,7 +196,8 @@
     const p = plan(), byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
     let html = '', idx = 0;
     for (const b of p.due) {
-      html += `<div class="cnr-batch">第 ${b.dayN} 天加的字<span>${esc(b.date.slice(5).replace('-', '/'))}・${b.stage === 1 ? '新字・第 1 次' : `第 ${b.stage} 次`}${b.stage === 5 ? '（最後一次）' : ''}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
+      if (b.isNew) html += `<div class="cnr-batch">新生字<span>還沒讀過的 ${b.ids.length} 個字・讀完一組，那組明天起開始複習</span></div><div class="cnr-groups">`;
+      else html += `<div class="cnr-batch">第 ${b.dayN} 天${p.fresh ? '學' : '加'}的字<span>${esc(b.date.slice(5).replace('-', '/'))}・${b.stage === 1 ? '新字・第 1 次' : `第 ${b.stage} 次`}${b.stage === 5 ? '（最後一次）' : ''}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
       for (const gr of p.groups.filter(x => x.b === b)) {
         html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b>
           <small>${gr.ids.filter(id => byId.has(id)).map(id => esc(byId.get(id).w)).join(' · ') || '（片語等，網站上沒有的字）'}</small></button>`;
@@ -166,16 +205,21 @@
       }
       html += '</div>';
     }
-    const left = p.groups.filter(g => !g.done).length;
+    const left = p.groups.filter(g => !g.done && !g.isNew).length;
+    const firstNew = p.groups.findIndex(g => g.isNew);
     screen(`<div class="stack" id="cnrList">
       <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
-      <p class="muted small" style="margin:0">今天是你的第 ${p.nToday} 個學習日。每一天加的字，會在第 1、2、4、7、15 個學習日各讀一次（沒打開的日子不算）。</p>
+      <p class="muted small" style="margin:0">${p.fresh
+        ? `今天是你的第 ${p.nToday} 個學習日。全部 ${p.total} 個字，已經學了 ${p.learned} 個。新生字讀完一組，那組會在第 2、4、7、15 個學習日再複習（沒讀的日子不算）。`
+        : `今天是你的第 ${p.nToday} 個學習日。每一天加的字，會在第 1、2、4、7、15 個學習日各讀一次（沒打開的日子不算）。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
-      ${p.groups.length ? `<button class="btn primary big" id="cnrGo" ${left ? '' : 'disabled'}>${left ? `▶ 開始複習（還有 ${left} 組）` : '今天的複習都完成了 🎉'}</button>` : '<p class="muted">今天沒有要讀的字。</p>'}
+      ${left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
+        : firstNew >= 0 ? `<button class="btn primary big" id="cnrGo">${p.groups.some(g => !g.isNew) ? '今天的複習都完成了 🎉　' : ''}▶ 讀新生字</button>`
+        : p.groups.length ? '<button class="btn primary big" disabled>今天的複習都完成了 🎉</button>' : '<p class="muted">今天沒有要讀的字。</p>'}
       ${html}
     </div>`, { crumb: 'CNN 跟讀複習' });
     const go = document.getElementById('cnrGo');
-    if (go) go.onclick = () => { Speech.unlock(); const k = p.groups.findIndex(g => !g.done); if (k >= 0) play(p, k); };
+    if (go) go.onclick = () => { Speech.unlock(); const k = p.groups.findIndex(g => !g.done); if (k >= 0) play(p, k); };   // 複習先，沒有就第一組新生字
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(p, +b.dataset.i); }));
   }
 
@@ -345,13 +389,14 @@
       }
       markDone(gr);
       toast(`${gName(gr)}：今天的份讀完了`);
+      if (gr.isNew) { showList(`${gName(gr)} 讀完了，明天會出現在複習裡。`); return; }
       if (!(await wait(r, 600))) return;
       // 下一組還沒讀的（從這組往後找，到底再從頭）
       const n = r.p.groups.length;
       let nx = -1;
-      for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
-      // 今天的都讀過了（重新複習）：照順序接下一組
-      if (nx < 0 && r.k + 1 < n) nx = r.k + 1;
+      for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done && !r.p.groups[j].isNew) { nx = j; break; } }
+      // 今天的都讀過了（重新複習）：照順序接下一組（新生字不自動開始）
+      if (nx < 0 && r.k + 1 < n && !r.p.groups[r.k + 1].isNew) nx = r.k + 1;
       if (nx < 0) { showList('今天的複習都完成了 🎉'); return; }
       r.k = nx; r.i = 0;
     }
