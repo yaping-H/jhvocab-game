@@ -10,7 +10,7 @@
    words / pool: [{ w, zh, ph }]; speak(word) → Promise; actions: [{ key, label, primary, auto }]. */
 (function () {
   const MODES = {
-    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spell: "聽寫拼字",
+    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "聽寫拼字（難）",
   };
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -50,6 +50,17 @@
   .pr-blanks .b { display:inline-block; min-width:.7em; border-bottom:3px solid var(--line,#c8cfdd); color:#2fa86a; }
   .pr-blanks .b.next { border-color:var(--brand,#2f6fde); }
   .pr-blanks .b.shown { color:#e06c75; }
+  .pr-boxes { display:flex; justify-content:center; gap:5px; flex-wrap:wrap; margin:14px 0 6px; }
+  .pr-box { width:min(44px, calc((100vw - 60px) / var(--n) - 5px)); height:54px; border:2px solid var(--line,#c8cfdd); border-radius:8px; display:inline-flex; align-items:center; justify-content:center; font-size:28px; font-weight:700; }
+  .pr-box.fixed { border-color:transparent; }
+  .pr-box.cur { border-color:var(--brand,#2f6fde); box-shadow:0 0 0 2px rgba(47,111,222,.2); }
+  .pr-box.ok { color:#2fa86a; border-color:#9fdcbc; }
+  .pr-box.hint { color:#e06c75; border-color:#f2b8bd; }
+  .pr-box.bad { background:#fff1f1; }
+  .pr-kbd { margin:10px auto 0; max-width:520px; }
+  .pr-kbd div { display:flex; justify-content:center; gap:4px; margin:4px 0; }
+  .pr-kbd button { font:inherit; font-size:17px; min-width:34px; padding:9px 0; flex:0 1 44px; border-radius:8px; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
+  .pr-kbd button:active { background:var(--line,#dde2ee); }
   .pr-in { font:inherit; font-size:26px; padding:8px 12px; border-radius:10px; border:2px solid var(--line,#c8cfdd); width:min(420px,90%); text-align:center; }
   .pr-in.good { border-color:#2fa86a; background:#eefaf3; } .pr-in.bad { border-color:#e06c75; background:#fff1f1; }
   .pr-tools { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
@@ -158,6 +169,49 @@
           q.querySelectorAll(".b").forEach((b) => { if (!b.textContent.trim()) { b.textContent = chars[+b.dataset.i]; b.classList.add("shown"); } });
           letters.innerHTML = "";
           say().then(() => sleep(900)).then(() => res(false));
+        };
+      });
+    }
+    if (mode === "spelleasy") {   // 和單字王一樣：一個字母一格，依序打；同一格錯 3 次就直接給那格的字母
+      const q = box.querySelector(".pr-q");
+      const chars = [...w.w], idx = chars.map((c, i) => (/[a-z]/i.test(c) ? i : -1)).filter((i) => i >= 0);
+      q.innerHTML = `<div class="pr-zh pr-bigzh">${esc(zh1(w.zh))}</div><div class="pr-boxes" style="--n:${chars.length}"></div>
+        <div class="pr-hint">聽發音，一格一格打出字母（同一格錯 3 次會直接告訴你）</div>
+        <div class="pr-kbd">${["qwertyuiop", "asdfghjkl", "zxcvbnm"].map((r) => `<div>${[...r].map((c) => `<button type="button" data-k="${c}">${c}</button>`).join("")}</div>`).join("")}</div>`;
+      const boxes = q.querySelector(".pr-boxes"), hint = q.querySelector(".pr-hint");
+      let pos = 0, miss = false;
+      const wrong = {}, st = {};
+      const render = () => {
+        const cur = idx[pos];
+        boxes.innerHTML = chars.map((c, i) => (!/[a-z]/i.test(c) ? `<span class="pr-box fixed">${esc(c)}</span>`
+          : `<span class="pr-box ${st[i] || ""} ${i === cur && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(c) : ""}</span>`)).join("");
+      };
+      render();
+      say();
+      return new Promise((res) => {
+        const done = async () => { P.locked = true; render(); await say(); await sleep(miss ? 900 : 500); res(!miss); };
+        const pick = (ch) => {
+          if (P.locked || pos >= idx.length) return;
+          const i = idx[pos];
+          if (ch === chars[i].toLowerCase()) { st[i] = "ok"; pos++; hint.textContent = "聽發音，一格一格打出字母（同一格錯 3 次會直接告訴你）"; }
+          else {
+            miss = true; wrong[i] = (wrong[i] || 0) + 1;
+            if (wrong[i] >= 3) { st[i] = "hint"; pos++; hint.textContent = "這格錯 3 次了，答案在紅色的格子裡"; }
+            else {
+              hint.textContent = `不對喔，再想想看（這格還可以試 ${3 - wrong[i]} 次）`;
+              const b = boxes.querySelector(`[data-i="${i}"]`); if (b) { b.classList.remove("pr-shake"); void b.offsetWidth; b.classList.add("bad", "pr-shake"); }
+              return;
+            }
+          }
+          render();
+          if (pos >= idx.length) done();
+        };
+        q.querySelector(".pr-kbd").onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.k); };
+        P.onKey = (k) => { if (/^[a-z]$/i.test(k)) pick(k.toLowerCase()); };
+        P.skip = async () => {
+          if (P.locked) return;
+          miss = true; idx.slice(pos).forEach((i) => (st[i] = "hint")); pos = idx.length;
+          P.locked = true; render(); await say(); await sleep(1200); res(false);
         };
       });
     }

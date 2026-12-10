@@ -228,7 +228,7 @@
 
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
-  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spell'];
+  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell'];
   const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : ['flash']; };
   function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
   function bindModes() {   // 可以勾選、拖拉或按 ◀ ▶ 換順序：排在前面的先做
