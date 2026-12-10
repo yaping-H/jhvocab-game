@@ -50,53 +50,28 @@
     set.add(ymd());
     return [...set].sort();
   }
-  // 今天要讀的批次：[{ date, dayN, stage, ids }]
+  // 今天的複習：到期的批次 [{ date, dayN, stage, ids }]；背新單字：全部字照加入順序，每 10 個一組（all）
+  // 和電腦版連線的人（studio）：分批＝電腦版的（CNN.drill）＋在網站讀完的；別人：自己讀完的（learn）
   function plan() {
-    const s0 = load();
-    if (!s0.studio) return planNew(s0, ymd());
-    const s = s0, t = ymd();
-    const days = studyDays(s), nToday = days.length;
-    const { out: batches, seen } = studioBatches(s);
-    const due = [];
+    const s = load(), t = ymd();
+    let batches, seen, days;
+    if (s.studio) {
+      ({ out: batches, seen } = studioBatches(s));
+      days = studyDays(s);
+    } else {
+      batches = s.learn || {};
+      seen = new Set();
+      for (const d of Object.keys(batches)) for (const id of batches[d]) seen.add(id);
+      const set = new Set([t, ...s.days, ...Object.keys(batches)]);
+      for (const k of Object.keys(s.done)) set.add(k.slice(0, 10));
+      days = [...set].sort();
+    }
+    const nToday = days.length, due = [], groups = [];
     OFFSETS.forEach((off, i) => {
       const n = nToday - off;
       if (n < 1) return;
       const d = days[n - 1];
-      if (batches[d]) due.push({ date: d, dayN: n, stage: i + 1, ids: batches[d] });
-    });
-    const groups = [];
-    for (const b of due) {
-      for (let k = 0, g = 0; k < b.ids.length; k += SIZE, g++) {
-        const ids = b.ids.slice(k, k + SIZE);
-        const dn = s.done[`${t}|${b.date}|${g}`];
-        groups.push({ b, g, ids, done: dn != null && (dn === true || dn >= ids.length) });
-      }
-    }
-    // 電腦版新加、還沒讀過的字：新生字（讀完一組，那組才從今天開始排複習）
-    const rest = words().slice().sort((a, b) => a.id - b.id).map(w => w.id).filter(id => !seen.has(id));
-    if (rest.length) {
-      const nb = { date: 'new', dayN: 0, stage: 0, isNew: true, ids: rest };
-      for (let k = 0, g = 0; k < rest.length; k += SIZE, g++) groups.push({ b: nb, g, ids: rest.slice(k, k + SIZE), done: false, isNew: true });
-      due.push(nb);
-    }
-    return { today: t, nToday, due, groups, studio: true };
-  }
-  /* 沒有和電腦版連線的人（別的使用者）：從自己的第 1 天開始。
-     全部 CNN 字照加入順序放在「新生字」，每 10 個一組；讀完哪一組，那組才記成「今天學的」，
-     之後在自己的第 2、4、7、15 個學習日複習。學習日＝有讀完東西的日子（加上今天）。 */
-  function planNew(s, t) {
-    const learn = s.learn || {};
-    const seen = new Set();
-    for (const d of Object.keys(learn)) for (const id of learn[d]) seen.add(id);
-    const days = new Set([t, ...Object.keys(learn)]);
-    for (const k of Object.keys(s.done)) days.add(k.slice(0, 10));
-    const dl = [...days].sort(), nToday = dl.length;
-    const due = [], groups = [];
-    OFFSETS.forEach((off, i) => {
-      const n = nToday - off;
-      if (n < 1) return;
-      const d = dl[n - 1];
-      if (learn[d] && learn[d].length) due.push({ date: d, dayN: n, stage: i + 1, ids: learn[d] });
+      if (batches[d] && batches[d].length) due.push({ date: d, dayN: n, stage: i + 1, ids: batches[d] });
     });
     for (const b of due) {
       for (let k = 0, g = 0; k < b.ids.length; k += SIZE, g++) {
@@ -105,41 +80,45 @@
         groups.push({ b, g, ids, done: dn != null && (dn === true || dn >= ids.length) });
       }
     }
-    const rest = words().slice().sort((a, b) => a.id - b.id).map(w => w.id).filter(id => !seen.has(id));
-    const nb = { date: 'new', dayN: 0, stage: 0, isNew: true, ids: rest };
-    for (let k = 0, g = 0; k < rest.length; k += SIZE, g++) groups.push({ b: nb, g, ids: rest.slice(k, k + SIZE), done: false, isNew: true });
-    if (rest.length) due.push(nb);
-    return { today: t, nToday, due, groups, fresh: true, total: words().length, learned: seen.size };
+    // 背新單字：全部字（新加的接在最後），已經讀過、排進複習的組打記號
+    const dueIds = new Set(groups.flatMap(g => g.ids));
+    const order = words().slice().sort((a, b) => a.id - b.id).map(w => w.id);
+    const all = [], ab = { all: true };
+    for (let k = 0, g = 0; k < order.length; k += SIZE, g++) {
+      const ids = order.slice(k, k + SIZE), newIds = ids.filter(id => !seen.has(id));
+      all.push({ b: ab, g, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length,
+                 dueToday: ids.some(id => dueIds.has(id)), done: false });
+    }
+    return { today: t, nToday, due, groups, all, studio: !!s.studio, total: order.length,
+             learned: order.filter(id => seen.has(id)).length };
   }
+  // 今天那批（今天讀完的新單字會接在後面）
+  const todayBatch = (s, t) => (s.studio ? studioBatches(s).out[t] : (s.learn || {})[t]) || [];
   function markDone(gr) {
     const s = load(), t = ymd();
     if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); }   // 今天有讀，才算一個學習日
-    if (gr.isNew && s.studio) {   // 和電腦版連線：讀完的新生字接在今天那批後面，今天那批含這些字的組記成讀過
-      // 今天那批裡已經讀過的字（組上有打勾的）＋這組：今天那批的組全是這些字，才記成讀過
-      const read = new Set(gr.ids), before = studioBatches(s).out[t] || [];
+    if (gr.newIds && gr.newIds.length) {
+      // 背新單字讀完一組：還沒學的字記成今天學的（接在今天那批後面），從今天開始排複習。
+      // 今天那批的組，全是讀過的字（這組＋今天已經打勾的組）才記成讀過
+      const read = new Set(gr.ids), before = todayBatch(s, t);
       for (let k = 0, g = 0; k < before.length; k += SIZE, g++) {
         const dn = s.done[`${t}|${t}|${g}`], part = before.slice(k, k + SIZE);
         if (dn != null && (dn === true || dn >= part.length)) part.forEach(id => read.add(id));
       }
-      const L = (s.learn = s.learn || {});
-      const cur = (L[t] = L[t] || []);
-      for (const id of gr.ids) if (!cur.includes(id)) cur.push(id);
-      const today = studioBatches(s).out[t] || [], set = new Set(gr.ids);
+      const Lr = (s.learn = s.learn || {});
+      const cur = (Lr[t] = Lr[t] || []);
+      for (const id of gr.newIds) if (!cur.includes(id)) cur.push(id);
+      const today = todayBatch(s, t), set = new Set(gr.newIds);
       for (let k = 0, g = 0; k < today.length; k += SIZE, g++) {
         const part = today.slice(k, k + SIZE);
         if (part.some(id => set.has(id)) && part.every(id => read.has(id))) s.done[`${t}|${t}|${g}`] = part.length;
       }
-    } else if (gr.isNew) {   // 新生字讀完：記成今天學的，明天起照順序複習
-      const L = (s.learn = s.learn || {});
-      const cur = (L[t] = L[t] || []);
-      const start = cur.length;
-      for (const id of gr.ids) if (!cur.includes(id)) cur.push(id);
-      for (let g = Math.floor(start / SIZE); g * SIZE < cur.length; g++) s.done[`${t}|${t}|${g}`] = cur.slice(g * SIZE, g * SIZE + SIZE).length;
-    } else s.done[`${t}|${gr.b.date}|${gr.g}`] = gr.ids.length;
+      gr.newIds = []; gr.isNew = false; gr.learned = true;
+    } else if (!gr.b.all) s.done[`${t}|${gr.b.date}|${gr.g}`] = gr.ids.length;
     save(s);
     gr.done = true;
   }
-  const gName = gr => gr.isNew ? `新生字・第 ${gr.g + 1} 組` : `第 ${gr.b.dayN} 天・第 ${gr.g + 1} 組`;
+  const gName = gr => gr.b.all ? `背新單字・第 ${gr.g + 1} 組` : `第 ${gr.b.dayN} 天・第 ${gr.g + 1} 組`;
 
   /* ---------- YouTube（只播那一句） ---------- */
   let ytReady = null, player = null, playerReady = null, ytFailed = false;
@@ -182,6 +161,11 @@
   .cnr-g.done { background:var(--good-bg,#e3f6ea); border-color:transparent; }
   .cnr-g small { display:block; color:var(--muted,#6b7385); margin-top:4px; line-height:1.4; }
   .cnr-batch { margin:14px 0 6px; font-weight:600; }
+  .cnr-tabs { display:flex; gap:8px; }
+  .cnr-tabs .btn { flex:1; }
+  .cnr-tag { display:inline-block; font-size:12px; font-weight:500; padding:1px 8px; border-radius:99px; margin-left:6px; background:#fff3d6; color:#8a5a00; vertical-align:middle; }
+  .cnr-tag.ok { background:#d8f3e3; color:#18794e; }
+  .cnr-tag.new { background:#e6eefc; color:#2f5fb3; }
   .cnr-batch span { font-weight:400; color:var(--muted,#6b7385); font-size:13px; margin-left:6px; }
   .cnr-play { max-width:720px; margin:0 auto; }
   .cnr-top { display:flex; justify-content:space-between; color:var(--muted,#6b7385); font-size:14px; margin-bottom:6px; }
@@ -208,7 +192,7 @@
     if (!words().length) return '';
     css();
     return `<button class="cnr-entry" id="cnrEntry"><span class="ic">🎬</span>
-      <span><b>CNN 跟讀複習</b><small>照加字的日期分批複習：每個字念兩次，再播影片原句</small></span></button>`;
+      <span><b>CNN 跟讀複習</b><small>今天的複習＋背新單字：每個字念兩次，再播影片原句</small></span></button>`;
   }
   function bindEntry() {
     const b = document.getElementById('cnrEntry');
@@ -219,40 +203,66 @@
   let tok = 0;
   function stopRun() { tok++; run = null; try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
 
-  function showList(msg) {
+  const TABKEY = KEY + ':tab';
+  function showList(msg, tab) {
     stopRun();
+    tab = tab || localStorage.getItem(TABKEY) || 'today';
+    localStorage.setItem(TABKEY, tab);
     // 先畫出來，再去雲端拿最新進度（家裡電腦或另一台讀過的），有變就重畫
-    if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg); }).catch(() => {});
+    if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg, tab); }).catch(() => {});
     css();
     loadYT();
     const p = plan(), byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
-    let html = '', idx = 0;
-    for (const b of p.due) {
-      if (b.isNew) html += `<div class="cnr-batch">新生字<span>還沒讀過的 ${b.ids.length} 個字・讀完一組，那組明天起開始複習</span></div><div class="cnr-groups">`;
-      else html += `<div class="cnr-batch">第 ${b.dayN} 天${p.fresh ? '學' : '加'}的字<span>${esc(b.date.slice(5).replace('-', '/'))}・${b.stage === 1 ? '新字・第 1 次' : `第 ${b.stage} 次`}${b.stage === 5 ? '（最後一次）' : ''}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
-      for (const gr of p.groups.filter(x => x.b === b)) {
-        html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b>
-          <small>${gr.ids.filter(id => byId.has(id)).map(id => esc(byId.get(id).w)).join(' · ') || '（片語等，網站上沒有的字）'}</small></button>`;
+    const wl = gr => gr.ids.filter(id => byId.has(id)).map(id => esc(byId.get(id).w)).join(' · ') || '（片語等，網站上沒有的字）';
+    const nNew = p.total - p.learned;
+    let html = '', top = '', idx = 0;
+    if (tab === 'today') {
+      for (const b of p.due) {
+        html += `<div class="cnr-batch">第 ${b.dayN} 天學的字<span>${esc(b.date.slice(5).replace('-', '/'))}・${b.stage === 1 ? '新字・第 1 次' : `第 ${b.stage} 次`}${b.stage === 5 ? '（最後一次）' : ''}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
+        for (const gr of p.groups.filter(x => x.b === b)) {
+          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b><small>${wl(gr)}</small></button>`;
+          idx++;
+        }
+        html += '</div>';
+      }
+      const left = p.groups.filter(g => !g.done).length;
+      top = left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
+        : p.groups.length ? '<button class="btn primary big" disabled>今天的複習都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。</p>';
+      if (nNew) top += `<button class="btn" id="cnrToNew">還有 ${nNew} 個新單字還沒背 → 背新單字</button>`;
+    } else {
+      html += '<div class="cnr-groups">';
+      for (const gr of p.all) {
+        const part = !gr.learned && gr.newIds.length < gr.ids.length;
+        const tag = gr.learned ? '<span class="cnr-tag ok">✓ 已排進複習</span>'
+          : part ? `<span class="cnr-tag">${gr.newIds.length} 個還沒背</span>` : '<span class="cnr-tag new">還沒背</span>';
+        html += `<button class="cnr-g ${gr.learned ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${tag}${gr.dueToday ? '<span class="cnr-tag">今天複習</span>' : ''}</b><small>${wl(gr)}</small></button>`;
         idx++;
       }
       html += '</div>';
+      top = nNew ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNew} 個字）</button>`
+        : '<p class="muted" style="margin:0">全部的字都背過了，都已經排進今天的複習。</p>';
     }
-    const left = p.groups.filter(g => !g.done && !g.isNew).length;
-    const firstNew = p.groups.findIndex(g => g.isNew);
     screen(`<div class="stack" id="cnrList">
       <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
-      <p class="muted small" style="margin:0">${p.fresh
-        ? `今天是你的第 ${p.nToday} 個學習日。全部 ${p.total} 個字，已經學了 ${p.learned} 個。新生字讀完一組，那組會在第 2、4、7、15 個學習日再複習（沒讀的日子不算）。`
-        : `今天是你的第 ${p.nToday} 個學習日。新加的字先放在新生字，讀完哪一組，那組就從那天起在第 1、2、4、7、15 個學習日各讀一次（有讀完東西的日子才算，沒上來的日子不算）。`}</p>
+      <div class="cnr-tabs"><button class="btn ${tab === 'today' ? 'primary' : ''}" data-tab="today">今天的複習</button><button class="btn ${tab === 'new' ? 'primary' : ''}" data-tab="new">背新單字</button></div>
+      <p class="muted small" style="margin:0">${tab === 'today'
+        ? `今天是你的第 ${p.nToday} 個學習日。背過的字會在第 1、2、4、7、15 個學習日各讀一次（有讀完東西的日子才算，沒上來的日子不算）。`
+        : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今天的複習」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
-      ${left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
-        : firstNew >= 0 ? `<button class="btn primary big" id="cnrGo">${p.groups.some(g => !g.isNew) ? '今天的複習都完成了 🎉　' : ''}▶ 讀新生字</button>`
-        : p.groups.length ? '<button class="btn primary big" disabled>今天的複習都完成了 🎉</button>' : '<p class="muted">今天沒有要讀的字。</p>'}
+      ${top}
       ${html}
     </div>`, { crumb: 'CNN 跟讀複習' });
+    document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
+    const list = tab === 'today' ? p : { ...p, groups: p.all, mode: 'all' };
+    const tn = document.getElementById('cnrToNew');
+    if (tn) tn.onclick = () => showList('', 'new');
     const go = document.getElementById('cnrGo');
-    if (go) go.onclick = () => { Speech.unlock(); const k = p.groups.findIndex(g => !g.done); if (k >= 0) play(p, k); };   // 複習先，沒有就第一組新生字
-    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(p, +b.dataset.i); }));
+    if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
+    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(list, +b.dataset.i); }));
+    if (tab === 'new') {   // 捲到第一組還沒背的
+      const k = p.all.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
+      if (k > 0 && el) el.scrollIntoView({ block: 'center' });
+    }
   }
 
   function play(p, k) {
@@ -275,7 +285,7 @@
     </div>`, { crumb: 'CNN 跟讀複習' });
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
     const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null };
-    document.getElementById('cnrStop').onclick = () => showList();
+    document.getElementById('cnrStop').onclick = () => showList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrEx').onclick = e => {
       const k = e.target.closest('.cnr-k'); if (!k) return;
       if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
@@ -419,20 +429,24 @@
         if (r.jump != null) continue;
         if (fin && !r.paused) r.i++;
       }
+      const wasNew = !!(gr.newIds && gr.newIds.length);
       markDone(gr);
-      toast(`${gName(gr)}：今天的份讀完了`);
-      if (gr.isNew) { showList(`${gName(gr)} 讀完了，明天會出現在複習裡。`); return; }
+      toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       if (!(await wait(r, 600))) return;
+      if (r.p.mode === 'all') {   // 背新單字：照順序接下一組
+        if (r.k + 1 >= r.p.groups.length) { showList('最後一組讀完了 👏', 'new'); return; }
+        r.k++; r.i = 0; continue;
+      }
       // 下一組還沒讀的（從這組往後找，到底再從頭）
       const n = r.p.groups.length;
       let nx = -1;
-      for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done && !r.p.groups[j].isNew) { nx = j; break; } }
-      // 今天的都讀過了（重新複習）：照順序接下一組（新生字不自動開始）
-      if (nx < 0 && r.k + 1 < n && !r.p.groups[r.k + 1].isNew) nx = r.k + 1;
-      if (nx < 0) { showList('今天的複習都完成了 🎉'); return; }
+      for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
+      // 今天的都讀過了（重新複習）：照順序接下一組
+      if (nx < 0 && r.k + 1 < n) nx = r.k + 1;
+      if (nx < 0) { showList('今天的複習都完成了 🎉', 'today'); return; }
       r.k = nx; r.i = 0;
     }
   }
 
-  window.CnnRead = { entryHtml, bindEntry, open: showList, _plan: plan };
+  window.CnnRead = { entryHtml, bindEntry, open: showList, _plan: plan, _markDone: markDone };
 })();
