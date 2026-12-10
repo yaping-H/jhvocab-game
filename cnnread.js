@@ -190,6 +190,7 @@
   .cnr-hint { text-align:center; color:var(--warn,#d98a00); font-size:14px; min-height:20px; margin-top:6px; }
   .cnr-play .ex-en mark { background:#ffe58a; color:inherit; border-radius:4px; padding:0 2px; }
   .cnr-pos { font-size:.65em; color:var(--muted,#8a93a6); margin-left:4px; }
+  .cnr-back { align-self:flex-start; background:none; border:0; padding:4px 0; margin:0 0 6px; font-size:15px; color:var(--accent,#2f6fe0); cursor:pointer; }
   .cnr-k { text-decoration:underline dashed #8aa4d6; text-decoration-thickness:1.5px; text-underline-offset:4px; cursor:pointer; }
   .cnr-pop { margin-top:8px; padding:10px 12px; border-radius:10px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); box-shadow:0 6px 18px rgba(0,0,0,.12); }
   .cnr-pop-b { display:flex; gap:8px; margin-top:6px; }
@@ -268,6 +269,7 @@
         : '<p class="muted" style="margin:0">全部的字都背過了，都已經排進今天的複習。</p>';
     }
     screen(`<div class="stack" id="cnrList">
+      <button class="cnr-back" id="cnrHome">← 回首頁</button>
       <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
       <div class="cnr-tabs"><button class="btn ${tab === 'today' ? 'primary' : ''}" data-tab="today">今天的複習</button><button class="btn ${tab === 'new' ? 'primary' : ''}" data-tab="new">背新單字</button></div>
       <p class="muted small" style="margin:0">${tab === 'today'
@@ -287,6 +289,7 @@
     const go = document.getElementById('cnrGo');
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(list, +b.dataset.i); }));
+    document.getElementById('cnrHome').onclick = () => { stopRun(); showHome(); };
     if (tab === 'new') {   // 捲到第一組還沒背的
       const k = p.all.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
       if (k > 0 && el) el.scrollIntoView({ block: 'center' });
@@ -297,6 +300,7 @@
     stopRun();
     const firstYt = (p.groups[k].ids.map(id => (window.CNN.words || []).find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
     screen(`<div class="card cnr-play">
+      <button class="cnr-back" id="cnrBack">← 回列表</button>
       <div class="cnr-top"><span id="cnrName"></span><span id="cnrProg"></span></div>
       <div class="cnr-word" id="cnrWord"></div>
       <div class="cnr-kk" id="cnrKk"></div>
@@ -314,6 +318,7 @@
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
     const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null };
     document.getElementById('cnrStop').onclick = () => showList('', p.mode === 'all' ? 'new' : 'today');
+    document.getElementById('cnrBack').onclick = () => showList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrEx').onclick = e => {
       const k = e.target.closest('.cnr-k'); if (!k) return;
       if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
