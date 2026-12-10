@@ -510,7 +510,7 @@
         if (!alive(r)) return;
         if (act === 'stop') { toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
         if (act === 'redo') { r.i = 0; continue; }
-      } else if (!(await wait(r, 600))) return;
+      } else if (!(await wait(r, 3000))) return;   // 讀完一組：等 3 秒再接下一組
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);

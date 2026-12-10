@@ -241,8 +241,8 @@
       };
       btns.forEach((b) => (b.onclick = () => done(acts[+b.dataset.i])));
       const ai = acts.findIndex((a) => a.auto && !a.disabled);
-      if (ai >= 0) {   // 5 秒後自動接下一組（按任何按鈕就停）
-        let left = 5; const b = btns[ai], label = acts[ai].label;
+      if (ai >= 0) {   // 3 秒後自動接下一組（按任何按鈕就停）
+        let left = 3; const b = btns[ai], label = acts[ai].label;
         const tick = () => { b.textContent = `${label}（${left} 秒後自動開始）`; };
         tick();
         cd = setInterval(() => { if (!alive(P)) return clearInterval(cd); left--; if (left <= 0) done(acts[ai]); else tick(); }, 1000);
