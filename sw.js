@@ -1,5 +1,5 @@
 // 單字王 冒險版：離線快取（快取名稱都用 game- 開頭，跟原本的單字王完全分開，不會互相清掉）
-const VERSION = 'b33902f396';
+const VERSION = 'bab9debe89';
 const CORE = ["./", "index.html", "app.js", "sync.js", "game.js", "fish.js", "pron.js", "pron.css", "cnnread.js", "style.css", "game.css", "words.js", "textbooks.js", "audio_index.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "cnn.js"];
 const PACKS = ["audio/cnn_6c19074c.bin", "audio/p0_833a17ab.bin", "audio/p10_5d69ad6e.bin", "audio/p11_f72f31c9.bin", "audio/p12_72c3401d.bin", "audio/p13_542a14e2.bin", "audio/p14_e2c7cea0.bin", "audio/p15_62308969.bin", "audio/p16_7f548f13.bin", "audio/p17_73f38c48.bin", "audio/p1_899a0913.bin", "audio/p2_3e3a72bf.bin", "audio/p3_4319467b.bin", "audio/p4_a3265d58.bin", "audio/p5_e39512b4.bin", "audio/p6_38ffcf56.bin", "audio/p7_371acd6e.bin", "audio/p8_e55660bf.bin", "audio/p9_e54174d4.bin"];
 const CORE_CACHE = 'game-core-' + VERSION;

@@ -215,7 +215,7 @@
   }
   function bindEntry() {
     const b = document.getElementById('cnrEntry');
-    if (b) b.onclick = () => { Speech.unlock(); showList(); };
+    if (b) b.onclick = () => { Speech.unlock(); enter(); };
   }
 
   let run = null;   // 正在播的那一組 { tok, ... }
@@ -276,7 +276,6 @@
         : '<p class="muted" style="margin:0">全部的字都背過了，都已經排進今天的複習。</p>';
     }
     screen(`<div class="stack" id="cnrList">
-      <button class="cnr-back" id="cnrHome">← 回首頁</button>
       <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
       <div class="cnr-tabs"><button class="btn ${tab === 'today' ? 'primary' : ''}" data-tab="today">今天的複習</button><button class="btn ${tab === 'new' ? 'primary' : ''}" data-tab="new">背新單字</button></div>
       <p class="muted small" style="margin:0">${tab === 'today'
@@ -296,7 +295,6 @@
     const go = document.getElementById('cnrGo');
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(list, +b.dataset.i); }));
-    document.getElementById('cnrHome').onclick = () => { stopRun(); showHome(); };
     if (tab === 'new') {   // 捲到第一組還沒背的
       const k = p.all.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
       if (k > 0 && el) el.scrollIntoView({ block: 'center' });
@@ -305,6 +303,7 @@
 
   function play(p, k) {
     stopRun();
+    if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => (window.CNN.words || []).find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
     screen(`<div class="card cnr-play">
       <button class="cnr-back" id="cnrBack">← 回列表</button>
@@ -324,8 +323,8 @@
     </div>`, { crumb: 'CNN 跟讀複習' });
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
     const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null };
-    document.getElementById('cnrStop').onclick = () => showList('', p.mode === 'all' ? 'new' : 'today');
-    document.getElementById('cnrBack').onclick = () => showList('', p.mode === 'all' ? 'new' : 'today');
+    document.getElementById('cnrStop').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
+    document.getElementById('cnrBack').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrEx').onclick = e => {
       const k = e.target.closest('.cnr-k'); if (!k) return;
       if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
@@ -476,11 +475,11 @@
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
-        if (k < 0) { showList('今天的複習都完成了 🎉', 'today'); return; }
+        if (k < 0) { toList('今天的複習都完成了 🎉', 'today'); return; }
         r.k = k; r.i = 0; continue;
       }
       if (r.p.mode === 'all') {   // 背新單字：照順序接下一組
-        if (r.k + 1 >= r.p.groups.length) { showList('最後一組讀完了 👏', 'new'); return; }
+        if (r.k + 1 >= r.p.groups.length) { toList('最後一組讀完了 👏', 'new'); return; }
         r.k++; r.i = 0; continue;
       }
       // 下一組還沒讀的（從這組往後找，到底再從頭）
@@ -489,10 +488,35 @@
       for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
       // 今天的都讀過了（重新複習）：照順序接下一組
       if (nx < 0 && r.k + 1 < n) nx = r.k + 1;
-      if (nx < 0) { showList('今天的複習都完成了 🎉', 'today'); return; }
+      if (nx < 0) { toList('今天的複習都完成了 🎉', 'today'); return; }
       r.k = nx; r.i = 0;
     }
   }
 
-  window.CnnRead = { entryHtml, bindEntry, open: showList, _plan: plan, _markDone: markDone };
+  /* ---------- 手機的「上一頁」：字卡 → 列表 → 首頁（不會直接離開網站） ---------- */
+  let depth = 0, pending = null;   // 0＝不在 CNN，1＝列表，2＝字卡
+  function enter(msg, tab) {
+    if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
+    showList(msg, tab);
+  }
+  function toList(msg, tab) {
+    if (depth === 2) { pending = [msg, tab]; history.back(); }   // 交給 popstate 畫列表
+    else showList(msg, tab);
+  }
+  window.addEventListener('popstate', e => {
+    if (!depth) return;
+    const st = (e.state && e.state.cnr) || 0;
+    if (st === 2) { history.back(); return; }          // 按了「下一頁」回到字卡：不要
+    stopRun();
+    if (st === 1) { depth = 1; const a = pending || []; pending = null; showList(a[0], a[1]); }
+    else { depth = 0; pending = null; showHome(); }
+  });
+  // 上方的「← 首頁」：在 CNN 裡時也走瀏覽器的上一頁，歷史紀錄才不會亂
+  document.addEventListener('click', e => {
+    if (!depth || !e.target.closest('#homeBtn')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    history.go(-depth);
+  }, true);
+
+  window.CnnRead = { entryHtml, bindEntry, open: enter, _plan: plan, _markDone: markDone };
 })();
