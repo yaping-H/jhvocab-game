@@ -122,6 +122,10 @@
   .cnr-vid iframe, .cnr-vid > div { position:absolute; inset:0; width:100%; height:100%; }
   .cnr-vid.off { display:none; }
   .cnr-hint { text-align:center; color:var(--warn,#d98a00); font-size:14px; min-height:20px; margin-top:6px; }
+  .cnr-play .ex-en mark { background:#ffe58a; color:inherit; border-radius:4px; padding:0 2px; }
+  .cnr-k { text-decoration:underline dashed #8aa4d6; text-decoration-thickness:1.5px; text-underline-offset:4px; cursor:pointer; }
+  .cnr-pop { margin-top:8px; padding:10px 12px; border-radius:10px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); box-shadow:0 6px 18px rgba(0,0,0,.12); }
+  .cnr-pop-b { display:flex; gap:8px; margin-top:6px; }
   .cnr-ctl { display:flex; justify-content:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
   @media (max-width:700px) { .cnr-word { font-size:36px; } .cnr-zh { font-size:20px; } .cnr-entry { padding:14px 16px; } }`;
   function css() {
@@ -195,6 +199,11 @@
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
     const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null };
     document.getElementById('cnrStop').onclick = () => showList();
+    document.getElementById('cnrEx').onclick = e => {
+      const k = e.target.closest('.cnr-k'); if (!k) return;
+      if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
+      wordPop(k.dataset.l, k);
+    };
     document.getElementById('cnrPause').onclick = () => {
       r.paused = !r.paused;
       document.getElementById('cnrPause').textContent = r.paused ? '▶ 繼續' : '❚❚ 暫停';
@@ -217,9 +226,61 @@
     document.getElementById('cnrWord').textContent = w.w;
     document.getElementById('cnrKk').textContent = w.kk ? `[${w.kk}]` : '';
     document.getElementById('cnrZh').textContent = (w.pos ? w.pos + '　' : '') + w.zh;
-    const f = (w.form || w.w).replace(/[^a-z]/gi, '');
-    const en = f ? esc(w.ex).replace(new RegExp(`\\b(${f})\\b`, 'i'), '<b>$1</b>') : esc(w.ex);
-    document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${en}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
+    document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
+  }
+
+  /* ---------- 例句：這個字標黃色；已在家裡生字庫的字加淡藍虛線，點一下看意思（和練習 app 一樣） ---------- */
+  let known = null, lemmaWord = null;
+  function knownSet() {
+    if (known) return known;
+    known = new Set((window.CNN && window.CNN.known) || []);
+    lemmaWord = new Map();
+    for (const w of (window.CNN && window.CNN.words) || []) { known.add(w.w); lemmaWord.set(w.w, w); }
+    return known;
+  }
+  // 簡單的字形還原：charges→charge、grilling→grill、studied→study…
+  function lemmaOf(bare) {
+    const K = knownSet();
+    if (K.has(bare)) return bare;
+    const c = [];
+    if (bare.endsWith("'s")) c.push(bare.slice(0, -2));
+    if (bare.endsWith('ies')) c.push(bare.slice(0, -3) + 'y');
+    if (bare.endsWith('es')) c.push(bare.slice(0, -2));
+    if (bare.endsWith('s')) c.push(bare.slice(0, -1));
+    if (bare.endsWith('ied')) c.push(bare.slice(0, -3) + 'y');
+    if (bare.endsWith('ed')) c.push(bare.slice(0, -2), bare.slice(0, -1), bare.slice(0, -3));
+    if (bare.endsWith('ing')) c.push(bare.slice(0, -3), bare.slice(0, -3) + 'e', bare.slice(0, -4));
+    if (bare.endsWith('er')) c.push(bare.slice(0, -2), bare.slice(0, -1));
+    if (bare.endsWith('ly')) c.push(bare.slice(0, -2));
+    return c.find(x => x.length > 2 && K.has(x)) || '';
+  }
+  function exWords(w) {
+    const target = (w.form || w.w).toLowerCase().replace(/[^a-z0-9']/g, '');
+    let marked = false;
+    return String(w.ex).split(/(\s+)/).map(t => {
+      if (!t.trim()) return t;
+      const bare = t.toLowerCase().replace(/[^a-z0-9']/g, '');
+      const hit = !marked && target && (bare === target || bare === target + 's' || (bare.startsWith(target) && bare.length - target.length <= 3));
+      if (hit) { marked = true; return `<mark>${esc(t)}</mark>`; }
+      const lm = bare.length > 2 ? lemmaOf(bare) : '';
+      return lm ? `<span class="cnr-k" data-l="${esc(lm)}">${esc(t)}</span>` : esc(t);
+    }).join('');
+  }
+  function wordPop(lemma, anchor) {
+    knownSet();
+    const w = lemmaWord.get(lemma);
+    const old = document.getElementById('cnrPop'); if (old) old.remove();
+    const el = document.createElement('div');
+    el.id = 'cnrPop'; el.className = 'cnr-pop';
+    el.innerHTML = w
+      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span><div>${esc((w.pos ? w.pos + '　' : '') + w.zh)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" data-a="x">關閉</button></div>`
+      : `<b>${esc(lemma)}</b><div class="muted small">已在你的生字庫（這個字沒有放上網站）</div><div class="cnr-pop-b"><button class="btn" data-a="x">關閉</button></div>`;
+    anchor.closest('.ex').appendChild(el);
+    el.onclick = e => {
+      const a = e.target.closest('button'); if (!a) return;
+      if (a.dataset.a === 'say' && w) { Speech.stop(); Speech.word(w); }
+      if (a.dataset.a === 'x') el.remove();
+    };
   }
 
   async function clip(r, w) {
