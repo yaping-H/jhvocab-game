@@ -10,7 +10,7 @@
    words / pool: [{ w, zh, ph }]; speak(word) → Promise; actions: [{ key, label, primary, auto }]. */
 (function () {
   const MODES = {
-    flash: "閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spell: "聽寫拼字",
+    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spell: "聽寫拼字",
   };
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -190,7 +190,7 @@
     css();
     const P = cur = { ...opts, closed: false, wrong: new Set(), right: 0, total: 0, finished: !!opts.finished };
     P.box = opts.host;
-    const modes = (opts.modes || []).filter((m) => MODES[m] && m !== "flash");
+    const modes = (opts.modes || []).filter((m) => MODES[m] && m !== "flash" && m !== "quick");   // 閃卡、快速閃卡在字卡上做
     const usable = (m, w) => (m === "vowel" ? [...w.w].some((c) => VOW.includes(c.toLowerCase()))
       : m === "cons" ? [...w.w].some((c) => CONS.includes(c.toLowerCase())) : true);
     for (const mode of modes) {

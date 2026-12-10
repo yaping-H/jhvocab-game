@@ -228,7 +228,7 @@
 
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
-  const MODE_KEYS = ['flash', 'listen', 'zh', 'vowel', 'cons', 'spell'];
+  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spell'];
   const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : ['flash']; };
   function modesHtml() {
     const on = curModes(), names = (window.Practice && Practice.MODES) || {};
@@ -462,8 +462,8 @@
 
   async function playWord(r, w) {
     show(r, w);
-    const hasClip = !!(w.yt && w.t1 > w.t0 && !ytFailed);
-    const times = hasClip ? 2 : 3;
+    const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !ytFailed);   // 快速閃卡：不播原句
+    const times = hasClip || r.noClip ? 2 : 3;
     for (let n = 0; n < times; n++) {
       if (!ok(r)) return false;
       if (!(await Speech.word(w)) && !ok(r)) return false;
@@ -480,16 +480,21 @@
     const byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
     while (alive(r)) {
       const gr = r.p.groups[r.k];
-      const modes = curModes(), flash = modes.includes('flash'), quiz = modes.some(m => m !== 'flash');
-      while (flash && r.i < gr.ids.length) {
-        while (r.paused && alive(r)) await sleep(80);
-        if (!alive(r)) return;
-        if (r.jump != null) { r.i = r.jump; r.jump = null; }
-        const w = byId.get(gr.ids[r.i]);
-        const fin = w ? await playWord(r, w) : true;
-        if (!alive(r)) return;
-        if (r.jump != null) continue;
-        if (fin && !r.paused) r.i++;
+      const modes = curModes(), quiz = modes.some(m => m !== 'flash' && m !== 'quick');
+      const passes = ['flash', 'quick'].filter(m => modes.includes(m)), flash = passes.length > 0;   // 閃卡、快速閃卡（兩個都選就各一輪）
+      for (let pi = 0; pi < passes.length; pi++) {
+        r.noClip = passes[pi] === 'quick';
+        if (pi > 0) r.i = 0;
+        while (r.i < gr.ids.length) {
+          while (r.paused && alive(r)) await sleep(80);
+          if (!alive(r)) return;
+          if (r.jump != null) { r.i = r.jump; r.jump = null; }
+          const w = byId.get(gr.ids[r.i]);
+          const fin = w ? await playWord(r, w) : true;
+          if (!alive(r)) return;
+          if (r.jump != null) continue;
+          if (fin && !r.paused) r.i++;
+        }
       }
       const wasNew = !!(gr.newIds && gr.newIds.length);
       const finish = () => { markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`); };
