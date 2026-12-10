@@ -498,6 +498,7 @@
   function enter(msg, tab) {
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
     showList(msg, tab);
+    homeLabel(true);
   }
   function toList(msg, tab) {
     if (depth === 2) { pending = [msg, tab]; history.back(); }   // 交給 popstate 畫列表
@@ -509,8 +510,13 @@
     if (st === 2) { history.back(); return; }          // 按了「下一頁」回到字卡：不要
     stopRun();
     if (st === 1) { depth = 1; const a = pending || []; pending = null; showList(a[0], a[1]); }
-    else { depth = 0; pending = null; showHome(); }
+    else { depth = 0; pending = null; homeLabel(false); showStart(); }   // 回到「開始練習／發音／CNN」那個開始畫面
   });
+  // 在 CNN 裡，左上角的按鈕寫「← 開始畫面」（從那裡進來的，也回那裡）
+  function homeLabel(on) {
+    const hb = document.getElementById('homeBtn');
+    if (hb && !hb.dataset.pron) hb.textContent = on ? '← 開始畫面' : '← 首頁';
+  }
   // 上方的「← 首頁」：在 CNN 裡時也走瀏覽器的上一頁，歷史紀錄才不會亂
   document.addEventListener('click', e => {
     if (!depth || !e.target.closest('#homeBtn')) return;
