@@ -34,9 +34,19 @@
     for (const w of words()) (out[w.added] = out[w.added] || []).push(w.id);
     return out;
   }
+  // 和電腦版連線的人：電腦版的分批（學習日期 → 字），再補上在網站讀完的新生字（s.learn，接在那天後面）
+  function studioBatches(s) {
+    const out = {}, seen = new Set();
+    const base = batchMap();
+    for (const d of Object.keys(base)) { out[d] = base[d].slice(); for (const id of base[d]) if (id) seen.add(id); }
+    const L = s.learn || {};
+    for (const d of Object.keys(L).sort()) for (const id of L[d]) if (!seen.has(id)) { (out[d] = out[d] || []).push(id); seen.add(id); }
+    return { out, seen };
+  }
+  // 學習日＝有讀完東西的日子（兩邊都算）＋今天；沒上來的日子不算
   function studyDays(s) {
     const set = new Set(s.days);
-    for (const d of Object.keys(batchMap())) set.add(d);
+    for (const d of Object.keys(studioBatches(s).out)) set.add(d);
     set.add(ymd());
     return [...set].sort();
   }
@@ -45,9 +55,8 @@
     const s0 = load();
     if (!s0.studio) return planNew(s0, ymd());
     const s = s0, t = ymd();
-    if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); save(s); }
     const days = studyDays(s), nToday = days.length;
-    const batches = batchMap();
+    const { out: batches, seen } = studioBatches(s);
     const due = [];
     OFFSETS.forEach((off, i) => {
       const n = nToday - off;
@@ -63,7 +72,14 @@
         groups.push({ b, g, ids, done: dn != null && (dn === true || dn >= ids.length) });
       }
     }
-    return { today: t, nToday, due, groups };
+    // 電腦版新加、還沒讀過的字：新生字（讀完一組，那組才從今天開始排複習）
+    const rest = words().slice().sort((a, b) => a.id - b.id).map(w => w.id).filter(id => !seen.has(id));
+    if (rest.length) {
+      const nb = { date: 'new', dayN: 0, stage: 0, isNew: true, ids: rest };
+      for (let k = 0, g = 0; k < rest.length; k += SIZE, g++) groups.push({ b: nb, g, ids: rest.slice(k, k + SIZE), done: false, isNew: true });
+      due.push(nb);
+    }
+    return { today: t, nToday, due, groups, studio: true };
   }
   /* 沒有和電腦版連線的人（別的使用者）：從自己的第 1 天開始。
      全部 CNN 字照加入順序放在「新生字」，每 10 個一組；讀完哪一組，那組才記成「今天學的」，
@@ -97,7 +113,23 @@
   }
   function markDone(gr) {
     const s = load(), t = ymd();
-    if (gr.isNew) {   // 新生字讀完：記成今天學的，明天起照順序複習
+    if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); }   // 今天有讀，才算一個學習日
+    if (gr.isNew && s.studio) {   // 和電腦版連線：讀完的新生字接在今天那批後面，今天那批含這些字的組記成讀過
+      // 今天那批裡已經讀過的字（組上有打勾的）＋這組：今天那批的組全是這些字，才記成讀過
+      const read = new Set(gr.ids), before = studioBatches(s).out[t] || [];
+      for (let k = 0, g = 0; k < before.length; k += SIZE, g++) {
+        const dn = s.done[`${t}|${t}|${g}`], part = before.slice(k, k + SIZE);
+        if (dn != null && (dn === true || dn >= part.length)) part.forEach(id => read.add(id));
+      }
+      const L = (s.learn = s.learn || {});
+      const cur = (L[t] = L[t] || []);
+      for (const id of gr.ids) if (!cur.includes(id)) cur.push(id);
+      const today = studioBatches(s).out[t] || [], set = new Set(gr.ids);
+      for (let k = 0, g = 0; k < today.length; k += SIZE, g++) {
+        const part = today.slice(k, k + SIZE);
+        if (part.some(id => set.has(id)) && part.every(id => read.has(id))) s.done[`${t}|${t}|${g}`] = part.length;
+      }
+    } else if (gr.isNew) {   // 新生字讀完：記成今天學的，明天起照順序複習
       const L = (s.learn = s.learn || {});
       const cur = (L[t] = L[t] || []);
       const start = cur.length;
@@ -211,7 +243,7 @@
       <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
       <p class="muted small" style="margin:0">${p.fresh
         ? `今天是你的第 ${p.nToday} 個學習日。全部 ${p.total} 個字，已經學了 ${p.learned} 個。新生字讀完一組，那組會在第 2、4、7、15 個學習日再複習（沒讀的日子不算）。`
-        : `今天是你的第 ${p.nToday} 個學習日。每一天加的字，會在第 1、2、4、7、15 個學習日各讀一次（沒打開的日子不算）。`}</p>
+        : `今天是你的第 ${p.nToday} 個學習日。新加的字先放在新生字，讀完哪一組，那組就從那天起在第 1、2、4、7、15 個學習日各讀一次（有讀完東西的日子才算，沒上來的日子不算）。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
         : firstNew >= 0 ? `<button class="btn primary big" id="cnrGo">${p.groups.some(g => !g.isNew) ? '今天的複習都完成了 🎉　' : ''}▶ 讀新生字</button>`
