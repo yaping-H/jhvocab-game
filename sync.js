@@ -90,6 +90,8 @@
         done: { ...(b.v.done || {}), ...(a.v.done || {}) },
         studio: !!(a.v.studio || b.v.studio),   // 和電腦版連線的代號
         learn: mergeLearn(a.v.learn, b.v.learn),
+        // 練習模式：誰後改就用誰的
+        ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}) }, t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);

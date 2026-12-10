@@ -178,6 +178,10 @@
   .cnr-g small { display:block; color:var(--muted,#6b7385); margin-top:4px; line-height:1.4; }
   .cnr-batch { margin:14px 0 6px; font-weight:600; }
   .cnr-tabs { display:flex; gap:8px; }
+  .cnr-modes { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-size:14px; }
+  .cnr-modes label { display:inline-flex; align-items:center; gap:4px; }
+  .cnr-play.prac > :not(#cnrPrac):not(.cnr-back) { display:none !important; }
+  .cnr-play.prac #cnrWord { display:block !important; height:0; overflow:hidden; margin:0; }
   .cnr-goal { font-size:14px; color:var(--muted,#6b7385); }
   .cnr-goal select { font:inherit; padding:4px 6px; border-radius:8px; margin-left:4px; }
   .cnr-tabs .btn { flex:1; }
@@ -220,9 +224,24 @@
 
   let run = null;   // 正在播的那一組 { tok, ... }
   let tok = 0;
-  function stopRun() { tok++; run = null; try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
+  function stopRun() { tok++; run = null; if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
 
   const TABKEY = KEY + ':tab';
+  // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
+  const MODE_KEYS = ['flash', 'listen', 'zh', 'vowel', 'cons', 'spell'];
+  const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : ['flash']; };
+  function modesHtml() {
+    const on = curModes(), names = (window.Practice && Practice.MODES) || {};
+    return `<div class="cnr-modes"><b>練習模式</b>${MODE_KEYS.map(m => `<label><input type="checkbox" data-m="${m}" ${on.includes(m) ? 'checked' : ''}> ${names[m] || m}</label>`).join('')}</div>`;
+  }
+  function bindModes() {
+    document.querySelectorAll('.cnr-modes input').forEach(x => (x.onchange = () => {
+      if (!document.querySelector('.cnr-modes input:checked')) x.checked = true;   // 至少要選一個
+      const s = load();
+      s.modes = [...document.querySelectorAll('.cnr-modes input:checked')].map(i => i.dataset.m); s.modes_t = Date.now();
+      save(s);
+    }));
+  }
   function showList(msg, tab) {
     stopRun();
     tab = tab || localStorage.getItem(TABKEY) || 'today';
@@ -282,10 +301,12 @@
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
         : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今天的複習」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
+      ${modesHtml()}
       ${top}
       ${html}
     </div>`, { crumb: 'CNN 跟讀複習' });
     document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
+    bindModes();
     const list = tab === 'today' ? p : { ...p, groups: p.all, mode: 'all' };
     // 每天背新字：選一次就記住（有登入代號會跟著雲端存檔，電腦版也用同一個），隨時可以改
     const gs = document.getElementById('cnrGoal');
@@ -314,6 +335,7 @@
       <div id="cnrEx"></div>
       <div class="cnr-vid ${firstYt ? '' : 'off'}" id="cnrVidBox"><div id="cnrVid"></div></div>
       <div class="cnr-hint" id="cnrHint"></div>
+      <div id="cnrPrac"></div>
       <div class="cnr-ctl">
         <button class="btn" id="cnrPrev">◀ 上一個</button>
         <button class="btn" id="cnrPause">❚❚ 暫停</button>
@@ -458,7 +480,8 @@
     const byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
     while (alive(r)) {
       const gr = r.p.groups[r.k];
-      while (r.i < gr.ids.length) {
+      const modes = curModes(), flash = modes.includes('flash'), quiz = modes.some(m => m !== 'flash');
+      while (flash && r.i < gr.ids.length) {
         while (r.paused && alive(r)) await sleep(80);
         if (!alive(r)) return;
         if (r.jump != null) { r.i = r.jump; r.jump = null; }
@@ -469,9 +492,14 @@
         if (fin && !r.paused) r.i++;
       }
       const wasNew = !!(gr.newIds && gr.newIds.length);
-      markDone(gr);
-      toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
-      if (!(await wait(r, 600))) return;
+      const finish = () => { markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`); };
+      if (flash) finish();
+      if (quiz) {   // 讀完接著練選的模式（沒選閃卡：練完才算讀過）
+        const act = await practice(r, gr, byId, modes, flash ? null : finish);
+        if (!alive(r)) return;
+        if (act === 'stop') { toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
+        if (act === 'redo') { r.i = 0; continue; }
+      } else if (!(await wait(r, 600))) return;
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
@@ -491,6 +519,27 @@
       if (nx < 0) { toList('今天的複習都完成了 🎉', 'today'); return; }
       r.k = nx; r.i = 0;
     }
+  }
+
+  // 練習模式：在字卡的位置出題，練完回傳 'next'／'redo'／'stop'
+  async function practice(r, gr, byId, modes, onFinish) {
+    const card = document.querySelector('.cnr-play'), host = document.getElementById('cnrPrac');
+    const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? `[${w.kk}]` : '', src: w });
+    const words = gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP);
+    if (!words.length || !window.Practice) { if (onFinish) onFinish(); return 'next'; }
+    try { player && player.pauseVideo(); } catch (e) { /* */ }
+    card.classList.add('prac');
+    const res = await Practice.run({
+      host, title: gName(gr), modes, words,
+      pool: (window.CNN.words || []).filter(w => w.added).map(toP),
+      speak: x => Speech.word(x.src),
+      onFinish: onFinish ? async () => onFinish() : null,
+      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true },
+        { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
+    });
+    if (card) card.classList.remove('prac');
+    if (host) host.innerHTML = '';
+    return res;
   }
 
   /* ---------- 手機的「上一頁」：字卡 → 列表 → 首頁（不會直接離開網站） ---------- */

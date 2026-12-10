@@ -1,0 +1,259 @@
+/* ================================================================== PRACTICE (練習模式)
+   Shared by 分組背誦 in the practice app and 「CNN 跟讀複習」 on the 單字王 websites (same file in both places).
+   After reading a group (閃卡), the words are practised in the modes the user picked:
+     listen  聽音選單字   hear the word, pick it from 4 English words
+     zh      看英文選中文  see the word, pick its meaning from 4
+     vowel   母音填空     a e i o u are blanks, fill them in order (A E I O U buttons or keys)
+     cons    子音填空     the consonants are blanks, each from 4 letters
+     spell   聽寫拼字     hear the word, type it
+   Practice.run({ host, words, pool, modes, speak, title, actions }) → Promise of the action the user picked.
+   words / pool: [{ w, zh, ph }]; speak(word) → Promise; actions: [{ key, label, primary, auto }]. */
+(function () {
+  const MODES = {
+    flash: "閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spell: "聽寫拼字",
+  };
+  const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // first meaning only, without the part of speech (vt. n. a. …), so the choices don't give the answer away
+  const zh1 = (z) => String(z || "").split(/\n|；|;/)[0].trim().replace(/^(\[?[a-z]+\.\]?\s*)+/i, "").trim() || String(z || "").trim();
+
+  const CSS = `
+  .pr { text-align:center; }
+  .pr-head { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted,#6b7385); margin-bottom:10px; }
+  .pr-mode { font-weight:600; color:var(--text,#1f2430); }
+  .pr-word { font-size:40px; font-weight:700; letter-spacing:.5px; margin:8px 0 2px; word-break:break-word; }
+  .pr-ph { color:var(--muted,#6b7385); min-height:1.2em; }
+  .pr-zh { font-size:20px; margin:8px 0 12px; min-height:1.4em; }
+  .pr-hint { color:var(--muted,#6b7385); font-size:14px; margin:6px 0; }
+  .pr-opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:560px; margin:12px auto; }
+  .pr-opts button, .pr-letters button { font:inherit; font-size:18px; padding:12px 10px; border-radius:12px; border:2px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
+  .pr-opts button:hover, .pr-letters button:hover { border-color:var(--brand,#2f6fde); }
+  .pr-opts button.good, .pr-letters button.good { background:#d8f3e3; border-color:#2fa86a; }
+  .pr-opts button.bad, .pr-letters button.bad { background:#fde2e2; border-color:#e06c75; }
+  .pr-opts button .k { color:var(--muted,#9aa1b2); font-size:13px; margin-right:6px; }
+  .pr-letters { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin:12px 0; }
+  .pr-letters button { min-width:56px; text-transform:uppercase; }
+  .pr-blanks { font-size:40px; font-weight:700; letter-spacing:2px; margin:8px 0; }
+  .pr-blanks .b { display:inline-block; min-width:.7em; border-bottom:3px solid var(--line,#c8cfdd); color:#2fa86a; }
+  .pr-blanks .b.next { border-color:var(--brand,#2f6fde); }
+  .pr-blanks .b.shown { color:#e06c75; }
+  .pr-in { font:inherit; font-size:26px; padding:8px 12px; border-radius:10px; border:2px solid var(--line,#c8cfdd); width:min(420px,90%); text-align:center; }
+  .pr-in.good { border-color:#2fa86a; background:#eefaf3; } .pr-in.bad { border-color:#e06c75; background:#fff1f1; }
+  .pr-tools { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .pr-tools button, .pr-actions button { font:inherit; padding:8px 14px; border-radius:10px; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
+  .pr-actions { display:flex; flex-direction:column; gap:8px; max-width:420px; margin:14px auto 0; }
+  .pr-actions button.primary { background:var(--brand,#2f6fde); color:#fff; border-color:transparent; font-weight:600; padding:12px 14px; }
+  .pr-actions button:disabled { opacity:.5; cursor:default; }
+  .pr-big { font-size:26px; font-weight:700; margin:6px 0; }
+  .pr-wrong { margin:10px auto; max-width:520px; text-align:left; display:flex; flex-wrap:wrap; gap:6px 14px; }
+  .pr-shake { animation:prShake .3s; }
+  @keyframes prShake { 25% { transform:translateX(-5px); } 75% { transform:translateX(5px); } }
+  @media (max-width:700px) { .pr-word, .pr-blanks { font-size:32px; } .pr-opts { grid-template-columns:1fr; } }`;
+  function css() {
+    if (document.getElementById("prCss")) return;
+    const st = document.createElement("style"); st.id = "prCss"; st.textContent = CSS; document.head.appendChild(st);
+  }
+
+  let cur = null;   // the running practice
+  const alive = (P) => cur === P && !P.closed;
+
+  // 4 options: the answer + 3 others (prefer the same first letter for English words)
+  function options(P, w, key) {
+    const val = (x) => (key === "zh" ? zh1(x.zh) : x.w);
+    const right = val(w), seen = new Set([right.toLowerCase()]);
+    const pool = shuffle(P.pool.filter((x) => x.w !== w.w && val(x)));
+    if (key !== "zh") pool.sort((a, b) => (b.w[0] === w.w[0]) - (a.w[0] === w.w[0]));
+    const out = [right];
+    for (const x of pool) {
+      const v = val(x);
+      if (!seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); out.push(v); }
+      if (out.length === 4) break;
+    }
+    return { list: shuffle(out), right };
+  }
+
+  async function ask(P, mode, w) {
+    const box = P.box;
+    P.locked = false;
+    const say = () => P.speak(w);
+    if (mode === "listen" || mode === "zh") {
+      const { list, right } = options(P, w, mode);
+      box.querySelector(".pr-q").innerHTML = mode === "listen"
+        ? `<div class="pr-hint">聽發音，選出你聽到的單字</div><div class="pr-word">🔊</div>`
+        : `<div class="pr-word">${esc(w.w)}</div><div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-hint">選出正確的中文意思</div>`;
+      const opts = document.createElement("div"); opts.className = "pr-opts";
+      opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("");
+      box.querySelector(".pr-q").appendChild(opts);
+      say();
+      return new Promise((res) => {
+        let miss = false;
+        P.onKey = (k) => { const b = opts.children[+k - 1]; if (b) b.click(); };
+        opts.onclick = async (e) => {
+          const b = e.target.closest("button"); if (!b || P.locked) return;
+          if (b.dataset.v === right) {
+            P.locked = true; b.classList.add("good");
+            if (mode === "listen") box.querySelector(".pr-word").innerHTML = `${esc(w.w)} <div class="pr-zh">${esc(zh1(w.zh))}</div>`;
+            await say(); await sleep(400); res(!miss);
+          } else { miss = true; b.classList.add("bad"); }
+        };
+      });
+    }
+    if (mode === "vowel" || mode === "cons") {
+      const set = mode === "vowel" ? VOW : CONS;
+      const chars = [...w.w], blanks = chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0);
+      const q = box.querySelector(".pr-q");
+      q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : esc(c))).join("")}</div>
+        <div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="pr-letters"></div>
+        <div class="pr-hint">${mode === "vowel" ? "依序填入母音（可以直接按鍵盤 A E I O U）" : "依序填入子音（可以直接按鍵盤字母）"}</div>`;
+      const letters = q.querySelector(".pr-letters");
+      let pos = 0, miss = false;
+      const mark = () => q.querySelectorAll(".b").forEach((b) => b.classList.toggle("next", +b.dataset.i === blanks[pos]));
+      const fill = () => {
+        mark();
+        const want = chars[blanks[pos]].toLowerCase();
+        let opts = mode === "vowel" ? [...VOW] : shuffle([...CONS].filter((c) => c !== want)).slice(0, 3).concat(want);
+        if (mode === "cons") opts = shuffle(opts);
+        letters.innerHTML = opts.map((c) => `<button data-v="${c}">${c}</button>`).join("");
+      };
+      fill();
+      say();
+      return new Promise((res) => {
+        const pick = async (v, btn) => {
+          if (P.locked) return;
+          const want = chars[blanks[pos]].toLowerCase();
+          if (v !== want) {
+            miss = true;
+            if (btn) btn.classList.add("bad");
+            const b = q.querySelector(`.b[data-i="${blanks[pos]}"]`); b.classList.remove("pr-shake"); void b.offsetWidth; b.classList.add("pr-shake");
+            return;
+          }
+          const b = q.querySelector(`.b[data-i="${blanks[pos]}"]`); b.textContent = chars[blanks[pos]]; b.classList.remove("next");
+          pos++;
+          if (pos < blanks.length) return fill();
+          P.locked = true; letters.innerHTML = "";
+          await say(); await sleep(500); res(!miss);
+        };
+        letters.onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.v, b); };
+        P.onKey = (k) => { if (/^[a-z]$/i.test(k)) { const v = k.toLowerCase(); const btn = letters.querySelector(`[data-v="${v}"]`); if (mode === "vowel" ? VOW.includes(v) : btn) pick(v, btn); } };
+        P.skip = () => {   // 看答案
+          if (P.locked) return; P.locked = true; miss = true;
+          q.querySelectorAll(".b").forEach((b) => { if (!b.textContent.trim()) { b.textContent = chars[+b.dataset.i]; b.classList.add("shown"); } });
+          letters.innerHTML = "";
+          say().then(() => sleep(900)).then(() => res(false));
+        };
+      });
+    }
+    if (mode === "spell") {
+      const q = box.querySelector(".pr-q");
+      q.innerHTML = `<div class="pr-hint">聽發音，把整個單字拼出來，按 Enter 確定</div><div class="pr-zh">${esc(zh1(w.zh))}</div>
+        <input class="pr-in" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="pr-ans pr-ph"></div>`;
+      const inp = q.querySelector(".pr-in");
+      setTimeout(() => inp.focus(), 50);
+      say();
+      return new Promise((res) => {
+        let tries = 0;
+        const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+        const check = async () => {
+          if (P.locked) return;
+          const ok = norm(inp.value) === norm(w.w);
+          if (!ok && !inp.value.trim()) return;
+          if (ok) {
+            P.locked = true; inp.classList.add("good");
+            q.querySelector(".pr-ans").textContent = w.ph || "";
+            await say(); await sleep(400); return res(tries === 0);
+          }
+          tries++; inp.classList.remove("bad"); void inp.offsetWidth; inp.classList.add("bad", "pr-shake");
+          if (tries >= 2) {   // 錯兩次：給答案
+            P.locked = true;
+            q.querySelector(".pr-ans").innerHTML = `正確拼法：<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
+            await say(); await sleep(1800); return res(false);
+          }
+          say();
+        };
+        inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
+        q.insertAdjacentHTML("beforeend", `<div class="pr-tools"><button class="pr-ok">確定</button></div>`);
+        q.querySelector(".pr-ok").onclick = check;
+        P.skip = async () => {
+          if (P.locked) return; P.locked = true;
+          q.querySelector(".pr-ans").innerHTML = `正確拼法：<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
+          await say(); await sleep(1500); res(false);
+        };
+      });
+    }
+    return true;
+  }
+
+  async function run(opts) {
+    stop();
+    css();
+    const P = cur = { ...opts, closed: false, wrong: new Set(), right: 0, total: 0, finished: !!opts.finished };
+    P.box = opts.host;
+    const modes = (opts.modes || []).filter((m) => MODES[m] && m !== "flash");
+    const usable = (m, w) => (m === "vowel" ? [...w.w].some((c) => VOW.includes(c.toLowerCase()))
+      : m === "cons" ? [...w.w].some((c) => CONS.includes(c.toLowerCase())) : true);
+    for (const mode of modes) {
+      const list = shuffle(opts.words.filter((w) => usable(mode, w)));
+      for (let k = 0; k < list.length; k++) {
+        if (!alive(P)) return "stop";
+        P.skip = null; P.onKey = null;
+        P.box.innerHTML = `<div class="pr"><div class="pr-head"><span class="pr-mode">${esc(opts.title || "")} · ${MODES[mode]}</span>
+          <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
+          <div class="pr-tools"><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button></div></div>`;
+        P.box.querySelector(".pr-say").onclick = () => P.speak(list[k]);
+        const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
+        P.box.querySelector(".pr-quit").onclick = () => { const r = P.resolveQuit; stop(); if (r) r(); };
+        const quit = new Promise((r) => { P.resolveQuit = r; });
+        const ok = await Promise.race([ask(P, mode, list[k]), quit.then(() => "quit")]);
+        if (ok === "quit" || !alive(P)) return "stop";
+        P.total++; if (ok) P.right++; else P.wrong.add(list[k]);
+      }
+    }
+    if (!alive(P)) return "stop";
+    if (P.onFinish && !P.finished) { P.finished = true; await P.onFinish(); }   // 例如：記成今天讀過
+    if (!alive(P)) return "stop";
+    return summary(P);
+  }
+
+  function summary(P) {
+    P.onKey = null;
+    const wrong = [...P.wrong];
+    const acts = (typeof P.actions === "function" ? P.actions() : P.actions || []).slice();
+    if (wrong.length) acts.splice(1, 0, { key: "retry", label: `再練一次錯的字（${wrong.length}）` });
+    P.box.innerHTML = `<div class="pr"><div class="pr-big">${wrong.length ? "練習完成" : "全部答對 🎉"}</div>
+      <div>一次就對 <b>${P.right}</b> / ${P.total} 題</div>
+      ${wrong.length ? `<div class="pr-wrong"><span class="pr-hint" style="width:100%">要再加強的字：</span>${wrong.map((w) => `<span><b>${esc(w.w)}</b> <span class="pr-hint">${esc(zh1(w.zh))}</span></span>`).join("")}</div>` : ""}
+      <div class="pr-actions">${acts.map((a, i) => `<button data-i="${i}" class="${a.primary ? "primary" : ""}" ${a.disabled ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div></div>`;
+    return new Promise((res) => {
+      let cd = null;
+      const btns = [...P.box.querySelectorAll(".pr-actions button")];
+      const done = async (a) => {
+        clearInterval(cd);
+        if (a.key === "retry") { const r = await run({ ...P, words: wrong, finished: true }); return res(r); }
+        stop(); res(a.key);
+      };
+      btns.forEach((b) => (b.onclick = () => done(acts[+b.dataset.i])));
+      const ai = acts.findIndex((a) => a.auto && !a.disabled);
+      if (ai >= 0) {   // 5 秒後自動接下一組（按任何按鈕就停）
+        let left = 5; const b = btns[ai], label = acts[ai].label;
+        const tick = () => { b.textContent = `${label}（${left} 秒後自動開始）`; };
+        tick();
+        cd = setInterval(() => { if (!alive(P)) return clearInterval(cd); left--; if (left <= 0) done(acts[ai]); else tick(); }, 1000);
+      }
+    });
+  }
+
+  function stop() { if (cur) { cur.closed = true; cur = null; } }
+  // keys while practising (A E I O U / letters / 1–4); returns true when it used the key
+  function key(e) {
+    if (!cur || !cur.onKey) return false;
+    if (e.target && e.target.tagName === "INPUT") return false;
+    if (e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (/^[a-z1-4]$/i.test(e.key)) { cur.onKey(e.key); e.preventDefault(); return true; }
+    return false;
+  }
+  document.addEventListener("keydown", (e) => { key(e); });
+
+  window.Practice = { MODES, run, stop, get active() { return !!cur; } };
+})();
