@@ -9,8 +9,8 @@
   const VER = (me && me.dataset.ver) || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab');
   const MAIN = VER;                       // 主要學習紀錄（字、組別、每日次數、設定）
   const LWW = VER === 'jhvocab-game'      // 其他存檔：以「最後改的那台」為準
-    ? ['jhvocab-game:rpg', 'jhvocab-game:tank', 'jhvocab-game:pron']
-    : ['jhvocab:pron'];
+    ? ['jhvocab-game:rpg', 'jhvocab-game:tank', 'jhvocab-game:pron', 'jhvocab-game:cnnread']
+    : ['jhvocab:pron', 'jhvocab:cnnread'];
   const KEYS = [MAIN, ...LWW];
   const ACC = 'jhvocab-sync';             // { id, pw } 或 { skip: true }
   const META = 'jhvocab-sync:' + VER;     // { t: {key: 修改時間}, cloudT, dirty, last, err }
@@ -85,6 +85,9 @@
       const a = L.keys[k], b = ck[k];
       if (!a || !b) { if (a || b) out.keys[k] = a || b; continue; }
       if (k === MAIN) out.keys[k] = { v: mergeMain(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
+      else if (k.endsWith(':cnnread')) out.keys[k] = { v: {   // CNN 跟讀複習：兩台讀過的都算
+        days: [...new Set([...(a.v.days || []), ...(b.v.days || [])])].sort(),
+        done: { ...(b.v.done || {}), ...(a.v.done || {}) } }, t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
     return out;

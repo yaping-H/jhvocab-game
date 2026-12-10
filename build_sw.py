@@ -1,7 +1,7 @@
 """產生 sw.js（版本號＝所有檔案內容的雜湊）。執行：python build_sw.py"""
 import hashlib, json, os
 SITE = os.path.dirname(os.path.abspath(__file__))
-core = ['./', 'index.html', 'app.js', 'sync.js', 'game.js', 'fish.js', 'pron.js', 'pron.css', 'style.css', 'game.css', 'words.js', 'textbooks.js', 'audio_index.js',
+core = ['./', 'index.html', 'app.js', 'sync.js', 'game.js', 'fish.js', 'pron.js', 'pron.css', 'cnnread.js', 'style.css', 'game.css', 'words.js', 'textbooks.js', 'audio_index.js',
         'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
 if os.path.exists(os.path.join(SITE, 'cnn.js')):
     core.append('cnn.js')

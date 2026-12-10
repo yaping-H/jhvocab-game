@@ -1,0 +1,286 @@
+'use strict';
+/* CNN 跟讀複習：照「加字日期」分批，第 1、2、4、7、15 個學習日各讀一次；每 10 個字一組。
+   每個字：念 2 次 → 播影片原句（YouTube 嵌入，只播那一句）→ 停 0.5 秒 → 下一個字；一組讀完自動接下一組。
+   進度存在瀏覽器（localStorage「<版本>:cnnread」），有登入代號時會跟著雲端存檔同步到其他裝置。
+   只用到 CNN 的字，不影響會考／康軒／翰林。需要 app.js 的 screen、Speech、CNN_WORDS 等。 */
+(function () {
+  const VER = location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab';
+  const KEY = VER + ':cnnread';
+  const OFFSETS = [0, 1, 3, 6, 14];   // 第 1、2、4、7、15 個學習日
+  const SIZE = 10;
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  /* ---------- 進度 ---------- */
+  function load() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    return Object.assign({ days: [], done: {} }, s || {});
+  }
+  function save(s) {
+    // 只留 60 天內的完成紀錄
+    const cut = ymd(new Date(Date.now() - 60 * 86400000));
+    for (const k of Object.keys(s.done)) if (k.slice(0, 10) < cut) delete s.done[k];
+    localStorage.setItem(KEY, JSON.stringify(s));
+  }
+  const words = () => (window.CNN && window.CNN.words || []).filter(w => w.added);
+  function studyDays(s) {
+    const set = new Set(s.days);
+    for (const w of words()) set.add(w.added);
+    set.add(ymd());
+    return [...set].sort();
+  }
+  // 今天要讀的批次：[{ date, dayN, stage, ids }]
+  function plan() {
+    const s = load(), t = ymd();
+    if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); save(s); }
+    const days = studyDays(s), nToday = days.length;
+    const batches = {};
+    for (const w of words()) (batches[w.added] = batches[w.added] || []).push(w.id);
+    const due = [];
+    OFFSETS.forEach((off, i) => {
+      const n = nToday - off;
+      if (n < 1) return;
+      const d = days[n - 1];
+      if (batches[d]) due.push({ date: d, dayN: n, stage: i + 1, ids: batches[d] });
+    });
+    const groups = [];
+    for (const b of due) {
+      for (let k = 0, g = 0; k < b.ids.length; k += SIZE, g++) {
+        const ids = b.ids.slice(k, k + SIZE);
+        const dn = s.done[`${t}|${b.date}|${g}`];
+        groups.push({ b, g, ids, done: dn != null && (dn === true || dn >= ids.length) });
+      }
+    }
+    return { today: t, nToday, due, groups };
+  }
+  function markDone(gr) {
+    const s = load();
+    s.done[`${ymd()}|${gr.b.date}|${gr.g}`] = gr.ids.length;
+    save(s);
+    gr.done = true;
+  }
+  const gName = gr => `第 ${gr.b.dayN} 天・第 ${gr.g + 1} 組`;
+
+  /* ---------- YouTube（只播那一句） ---------- */
+  let ytReady = null, player = null, playerReady = null, ytFailed = false;
+  function loadYT() {
+    if (ytReady) return ytReady;
+    ytReady = new Promise(res => {
+      if (window.YT && window.YT.Player) return res();
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (prev) prev(); res(); };
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => { ytFailed = true; res(); };   // 沒網路：之後沒有影片，只念單字
+      document.head.appendChild(s);
+    });
+    return ytReady;
+  }
+  function makePlayer(el, videoId) {
+    player = null;
+    playerReady = loadYT().then(() => new Promise(res => {
+      if (!window.YT || !window.YT.Player) return res(null);
+      const p = new YT.Player(el, {
+        videoId, width: '100%', height: '100%',
+        playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, fs: 0 },
+        events: { onReady: () => { player = p; res(p); } },
+      });
+      setTimeout(() => res(player), 15000);
+    }));
+    return playerReady;
+  }
+
+  /* ---------- 畫面 ---------- */
+  const CSS = `
+  .cnr-entry { display:flex; align-items:center; gap:14px; width:100%; max-width:520px; margin:12px auto 0; padding:16px 20px;
+    background:var(--card,#fff); border:2px solid var(--line,#dde2ee); border-radius:16px; text-align:left; cursor:pointer; font:inherit; color:inherit; }
+  .cnr-entry:hover { border-color: var(--brand,#2f6fde); }
+  .cnr-entry .ic { font-size:30px; }
+  .cnr-entry small { display:block; color:var(--muted,#6b7385); margin-top:2px; }
+  .cnr-groups { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+  .cnr-g { text-align:left; padding:12px 14px; border-radius:12px; border:2px solid var(--line,#dde2ee); background:var(--card,#fff); cursor:pointer; font:inherit; color:inherit; }
+  .cnr-g.done { background:var(--good-bg,#e3f6ea); border-color:transparent; }
+  .cnr-g small { display:block; color:var(--muted,#6b7385); margin-top:4px; line-height:1.4; }
+  .cnr-batch { margin:14px 0 6px; font-weight:600; }
+  .cnr-batch span { font-weight:400; color:var(--muted,#6b7385); font-size:13px; margin-left:6px; }
+  .cnr-play { max-width:720px; margin:0 auto; }
+  .cnr-top { display:flex; justify-content:space-between; color:var(--muted,#6b7385); font-size:14px; margin-bottom:6px; }
+  .cnr-word { font-size:44px; font-weight:700; text-align:center; letter-spacing:.5px; }
+  .cnr-kk { text-align:center; color:var(--muted,#6b7385); font-size:20px; }
+  .cnr-zh { text-align:center; font-size:24px; margin-top:4px; }
+  .cnr-vid { position:relative; width:100%; aspect-ratio:16/9; margin-top:12px; background:#000; border-radius:12px; overflow:hidden; }
+  .cnr-vid iframe, .cnr-vid > div { position:absolute; inset:0; width:100%; height:100%; }
+  .cnr-vid.off { display:none; }
+  .cnr-hint { text-align:center; color:var(--warn,#d98a00); font-size:14px; min-height:20px; margin-top:6px; }
+  .cnr-ctl { display:flex; justify-content:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  @media (max-width:700px) { .cnr-word { font-size:36px; } .cnr-zh { font-size:20px; } .cnr-entry { padding:14px 16px; } }`;
+  function css() {
+    if (document.getElementById('cnrCss')) return;
+    const st = document.createElement('style'); st.id = 'cnrCss'; st.textContent = CSS; document.head.appendChild(st);
+  }
+
+  function entryHtml() {
+    if (!words().length) return '';
+    css();
+    return `<button class="cnr-entry" id="cnrEntry"><span class="ic">🎬</span>
+      <span><b>CNN 跟讀複習</b><small>照加字的日期分批複習：每個字念兩次，再播影片原句</small></span></button>`;
+  }
+  function bindEntry() {
+    const b = document.getElementById('cnrEntry');
+    if (b) b.onclick = () => { Speech.unlock(); showList(); };
+  }
+
+  let run = null;   // 正在播的那一組 { tok, ... }
+  let tok = 0;
+  function stopRun() { tok++; run = null; try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
+
+  function showList(msg) {
+    stopRun();
+    css();
+    loadYT();
+    const p = plan(), byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
+    let html = '', idx = 0;
+    for (const b of p.due) {
+      html += `<div class="cnr-batch">第 ${b.dayN} 天加的字<span>${esc(b.date.slice(5).replace('-', '/'))}・${b.stage === 1 ? '新字・第 1 次' : `第 ${b.stage} 次`}${b.stage === 5 ? '（最後一次）' : ''}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
+      for (const gr of p.groups.filter(x => x.b === b)) {
+        html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b>
+          <small>${gr.ids.map(id => esc((byId.get(id) || {}).w || '')).join(' · ')}</small></button>`;
+        idx++;
+      }
+      html += '</div>';
+    }
+    const left = p.groups.filter(g => !g.done).length;
+    screen(`<div class="stack">
+      <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
+      <p class="muted small" style="margin:0">今天是你的第 ${p.nToday} 個學習日。每一天加的字，會在第 1、2、4、7、15 個學習日各讀一次（沒打開的日子不算）。</p>
+      ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
+      ${p.groups.length ? `<button class="btn primary big" id="cnrGo" ${left ? '' : 'disabled'}>${left ? `▶ 開始複習（還有 ${left} 組）` : '今天的複習都完成了 🎉'}</button>` : '<p class="muted">今天沒有要讀的字。</p>'}
+      ${html}
+    </div>`, { crumb: 'CNN 跟讀複習' });
+    const go = document.getElementById('cnrGo');
+    if (go) go.onclick = () => { Speech.unlock(); const k = p.groups.findIndex(g => !g.done); if (k >= 0) play(p, k); };
+    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(p, +b.dataset.i); }));
+  }
+
+  function play(p, k) {
+    stopRun();
+    const firstYt = (p.groups[k].ids.map(id => (window.CNN.words || []).find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
+    screen(`<div class="card cnr-play">
+      <div class="cnr-top"><span id="cnrName"></span><span id="cnrProg"></span></div>
+      <div class="cnr-word" id="cnrWord"></div>
+      <div class="cnr-kk" id="cnrKk"></div>
+      <div class="cnr-zh" id="cnrZh"></div>
+      <div id="cnrEx"></div>
+      <div class="cnr-vid ${firstYt ? '' : 'off'}" id="cnrVidBox"><div id="cnrVid"></div></div>
+      <div class="cnr-hint" id="cnrHint"></div>
+      <div class="cnr-ctl">
+        <button class="btn" id="cnrPrev">◀ 上一個</button>
+        <button class="btn" id="cnrPause">❚❚ 暫停</button>
+        <button class="btn" id="cnrNext">下一個 ▶</button>
+        <button class="btn ghost" id="cnrStop">■ 回列表</button>
+      </div>
+    </div>`, { crumb: 'CNN 跟讀複習' });
+    if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
+    const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null };
+    document.getElementById('cnrStop').onclick = () => showList();
+    document.getElementById('cnrPause').onclick = () => {
+      r.paused = !r.paused;
+      document.getElementById('cnrPause').textContent = r.paused ? '▶ 繼續' : '❚❚ 暫停';
+      if (r.paused) { r.jump = r.i; Speech.stop(); try { player && player.pauseVideo(); } catch (e) { /* */ } }
+    };
+    const go = d => { r.jump = Math.max(0, Math.min(r.p.groups[r.k].ids.length - 1, r.i + d)); Speech.stop(); try { player && player.pauseVideo(); } catch (e) { /* */ } };
+    document.getElementById('cnrPrev').onclick = () => go(-1);
+    document.getElementById('cnrNext').onclick = () => go(1);
+    loop(r);
+  }
+
+  const alive = r => r === run && r.tok === tok && document.getElementById('cnrWord');
+  const ok = r => alive(r) && r.jump == null && !r.paused;
+  async function wait(r, ms) { const end = Date.now() + ms; while (Date.now() < end) { if (!ok(r)) return false; await sleep(40); } return ok(r); }
+
+  function show(r, w) {
+    const gr = r.p.groups[r.k];
+    document.getElementById('cnrName').textContent = gName(gr);
+    document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
+    document.getElementById('cnrWord').textContent = w.w;
+    document.getElementById('cnrKk').textContent = w.kk ? `[${w.kk}]` : '';
+    document.getElementById('cnrZh').textContent = (w.pos ? w.pos + '　' : '') + w.zh;
+    const f = (w.form || w.w).replace(/[^a-z]/gi, '');
+    const en = f ? esc(w.ex).replace(new RegExp(`\\b(${f})\\b`, 'i'), '<b>$1</b>') : esc(w.ex);
+    document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${en}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
+  }
+
+  async function clip(r, w) {
+    const box = document.getElementById('cnrVidBox'), hint = document.getElementById('cnrHint');
+    box.classList.remove('off');
+    if (!player) {
+      if (!playerReady) makePlayer(document.getElementById('cnrVid'), w.yt);
+      await Promise.race([playerReady, sleep(8000)]);
+    }
+    if (!player || !ok(r)) return ok(r);
+    try { player.loadVideoById({ videoId: w.yt, startSeconds: w.t0, endSeconds: w.t1 }); } catch (e) { return ok(r); }
+    const t0 = Date.now();
+    let started = false, limit = (w.t1 - w.t0) * 1000 + 12000;
+    while (true) {
+      if (!ok(r)) { try { player.pauseVideo(); } catch (e) { /* */ } hint.textContent = ''; return false; }
+      let st = -1, t = 0;
+      try { st = player.getPlayerState(); t = player.getCurrentTime(); } catch (e) { /* */ }
+      if (st === 1 && t >= w.t0 - 0.5) { started = true; hint.textContent = ''; }
+      if (started && (st === 0 || st === 2 || t >= w.t1)) break;
+      // 手機第一次：瀏覽器規定要親手點一下影片才會播
+      if (!started && Date.now() - t0 > 2500) { hint.textContent = '👆 點一下影片開始播放（只有第一次需要）'; limit = Math.max(limit, 60000); }
+      if (Date.now() - t0 > limit) break;
+      await sleep(80);
+    }
+    try { player.pauseVideo(); } catch (e) { /* */ }
+    hint.textContent = '';
+    return ok(r);
+  }
+
+  async function playWord(r, w) {
+    show(r, w);
+    const hasClip = !!(w.yt && w.t1 > w.t0 && !ytFailed);
+    const times = hasClip ? 2 : 3;
+    for (let n = 0; n < times; n++) {
+      if (!ok(r)) return false;
+      if (!(await Speech.word(w)) && !ok(r)) return false;
+      if (!(await wait(r, n < times - 1 ? 450 : 300))) return false;
+    }
+    if (hasClip) {
+      if (!(await clip(r, w))) return false;
+      if (!(await wait(r, 500))) return false;
+    }
+    return true;
+  }
+
+  async function loop(r) {
+    const byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
+    while (alive(r)) {
+      const gr = r.p.groups[r.k];
+      while (r.i < gr.ids.length) {
+        while (r.paused && alive(r)) await sleep(80);
+        if (!alive(r)) return;
+        if (r.jump != null) { r.i = r.jump; r.jump = null; }
+        const w = byId.get(gr.ids[r.i]);
+        const fin = w ? await playWord(r, w) : true;
+        if (!alive(r)) return;
+        if (r.jump != null) continue;
+        if (fin && !r.paused) r.i++;
+      }
+      markDone(gr);
+      toast(`${gName(gr)}：今天的份讀完了`);
+      if (!(await wait(r, 600))) return;
+      // 下一組還沒讀的（從這組往後找，到底再從頭）
+      const n = r.p.groups.length;
+      let nx = -1;
+      for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
+      if (nx < 0) { showList('今天的複習都完成了 🎉'); return; }
+      r.k = nx; r.i = 0;
+    }
+  }
+
+  window.CnnRead = { entryHtml, bindEntry, open: showList, _plan: plan };
+})();

@@ -1353,8 +1353,10 @@ function showStart() {
     <button class="btn primary big" id="startBtn">▶ 開始練習</button>
     <p class="muted small">請打開聲音（iPhone 側邊的靜音開關也要關掉）</p>
   </div>
-  ${window.Pron ? Pron.entryHtml() : ''}`, { home: false });
+  ${window.Pron ? Pron.entryHtml() : ''}
+  ${window.CnnRead ? CnnRead.entryHtml() : ''}`, { home: false });
   if (window.Pron) Pron.bindEntry();
+  if (window.CnnRead) CnnRead.bindEntry();
   $('#startBtn').onclick = () => { Speech.unlock(); if (Game.needIntro()) Game.showIntro(showHome); else showHome(); };
 }
 async function boot() {
