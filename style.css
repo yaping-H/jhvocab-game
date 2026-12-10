@@ -427,3 +427,5 @@ table.words .zh-cell { word-break: break-word; }
 .fin-actions .fin-rev { background: #fff4d6; border-color: #f0c869; color: #7a5200; }
 .fin-more { justify-content: center; gap: 8px; flex-wrap: wrap; }
 .fin-more .btn { flex: 1 1 auto; font-size: 14px; }
+
+.fin-actions .fin-rev.done { background: #e8f6ec; border-color: #9fd4ae; color: #2e7d46; opacity: 1; cursor: default; }

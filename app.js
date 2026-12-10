@@ -1279,8 +1279,8 @@ function finishSession() {
     <h2 style="margin:0">${top ? '複習完成！' : '這一組練習完成！'}</h2>
     <p class="muted">${good} / ${results.length} 個字一次就全對${good < results.length ? '，有錯的字明天會再出現。' : '，太厲害了！'}</p>
     ${top ? navRow : `<div class="fin-actions">
-      ${ng !== null ? `<button class="btn primary big" id="nLearn">▶ 繼續背下一組</button>` : ''}
-      ${due ? `<button class="btn big fin-rev" id="nReview">🔁 複習今日的份（${due} 字）</button>` : ''}
+      ${ng !== null ? `<button class="btn primary big" id="nLearn">▶ 練習下一組</button>` : ''}
+      ${due ? `<button class="btn big fin-rev" id="nReview">🔁 複習今天的任務（${due} 字）</button>` : `<button class="btn big fin-rev done" disabled>✓ 今天的複習任務都完成了</button>`}
       <div class="row fin-more">
         <button class="btn" id="nFix">💪 繼續熟練（⑥ 拼字＋⑦ 錯題）</button>
         <button class="btn" id="nHome">回首頁</button>
@@ -1325,8 +1325,8 @@ function finishFixup() {
     <h2 style="margin:0">繼續熟練完成！</h2>
     <p class="muted">拼字一次就對 ${good} / ${n} 個字。明天的「複習」還會再考這些字。</p>
     <div class="fin-actions">
-      ${ng !== null ? `<button class="btn primary big" id="nLearn">▶ 繼續背下一組</button>` : ''}
-      ${due ? `<button class="btn big fin-rev" id="nReview">🔁 複習今日的份（${due} 字）</button>` : ''}
+      ${ng !== null ? `<button class="btn primary big" id="nLearn">▶ 練習下一組</button>` : ''}
+      ${due ? `<button class="btn big fin-rev" id="nReview">🔁 複習今天的任務（${due} 字）</button>` : `<button class="btn big fin-rev done" disabled>✓ 今天的複習任務都完成了</button>`}
       <div class="row fin-more"><button class="btn" id="nHome">回首頁</button></div>
     </div>
     ${Game.choiceHtml()}
