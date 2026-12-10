@@ -26,9 +26,17 @@
     localStorage.setItem(KEY, JSON.stringify(s));
   }
   const words = () => (window.CNN && window.CNN.words || []).filter(w => w.added);
+  // 分批：有練習室的分組資料（CNN.drill：日期 → 照順序的字，0＝不在網站上的字）就用它，組別才會和家裡電腦一樣
+  function batchMap() {
+    const d = window.CNN && window.CNN.drill;
+    if (d) return d;
+    const out = {};
+    for (const w of words()) (out[w.added] = out[w.added] || []).push(w.id);
+    return out;
+  }
   function studyDays(s) {
     const set = new Set(s.days);
-    for (const w of words()) set.add(w.added);
+    for (const d of Object.keys(batchMap())) set.add(d);
     set.add(ymd());
     return [...set].sort();
   }
@@ -37,8 +45,7 @@
     const s = load(), t = ymd();
     if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); save(s); }
     const days = studyDays(s), nToday = days.length;
-    const batches = {};
-    for (const w of words()) (batches[w.added] = batches[w.added] || []).push(w.id);
+    const batches = batchMap();
     const due = [];
     OFFSETS.forEach((off, i) => {
       const n = nToday - off;
@@ -139,6 +146,8 @@
 
   function showList(msg) {
     stopRun();
+    // 先畫出來，再去雲端拿最新進度（家裡電腦或另一台讀過的），有變就重畫
+    if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg); }).catch(() => {});
     css();
     loadYT();
     const p = plan(), byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
@@ -147,13 +156,13 @@
       html += `<div class="cnr-batch">第 ${b.dayN} 天加的字<span>${esc(b.date.slice(5).replace('-', '/'))}・${b.stage === 1 ? '新字・第 1 次' : `第 ${b.stage} 次`}${b.stage === 5 ? '（最後一次）' : ''}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
       for (const gr of p.groups.filter(x => x.b === b)) {
         html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b>
-          <small>${gr.ids.map(id => esc((byId.get(id) || {}).w || '')).join(' · ')}</small></button>`;
+          <small>${gr.ids.filter(id => byId.has(id)).map(id => esc(byId.get(id).w)).join(' · ') || '（片語等，網站上沒有的字）'}</small></button>`;
         idx++;
       }
       html += '</div>';
     }
     const left = p.groups.filter(g => !g.done).length;
-    screen(`<div class="stack">
+    screen(`<div class="stack" id="cnrList">
       <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
       <p class="muted small" style="margin:0">今天是你的第 ${p.nToday} 個學習日。每一天加的字，會在第 1、2、4、7、15 個學習日各讀一次（沒打開的日子不算）。</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}

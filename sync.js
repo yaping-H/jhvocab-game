@@ -370,5 +370,18 @@
     window.addEventListener('online', () => { if (meta.dirty) schedule(); });
   }
 
-  window.Sync = { start, settingsHtml, bindSettings, push, get on() { return on(); } };
+  // 只把雲端上某一個存檔（例如 CNN 跟讀複習）合併進這台，不重新整理畫面；有變動回傳 true
+  async function pullKey(k) {
+    if (!on() || busy || frozen || !KEYS.includes(k)) return false;
+    const p = await pull(5000);
+    if (!p) return false;
+    cloud = p.C; meta.cloudT = p.t;
+    const L = snap(), M = merge(L, p.C), e = M.keys[k];
+    const changed = !!e && JSON.stringify(e.v) !== JSON.stringify((L.keys[k] || {}).v || null);
+    if (changed) { put(k, JSON.stringify(e.v)); meta.t[k] = e.t || 0; }
+    saveMeta();
+    if (differs(M, p.C)) { meta.dirty = true; saveMeta(); schedule(); }
+    return changed;
+  }
+  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, get on() { return on(); } };
 })();
