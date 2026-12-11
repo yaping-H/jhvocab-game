@@ -94,10 +94,20 @@
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
-        ...mergeGrowth(a.v, b.v) }, t: Math.max(a.t, b.t) };
+        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks) }, t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
     return out;
+  }
+  // 內建字庫（雅思…）篩過的字：兩邊聯集，同一個字留比較早的日期（和電腦版 decks.merge_part 一樣）
+  function mergeDecks(x, y) {
+    const out = {};
+    for (const src of [x || {}, y || {}]) for (const [did, v] of Object.entries(src)) {
+      if (!v || typeof v !== 'object') continue;
+      const o = out[did] = out[did] || { add: {}, known: {} };
+      for (const k of ['add', 'known']) for (const [lem, d] of Object.entries(v[k] || {})) if (!o[k][lem] || (d || '') < (o[k][lem] || '')) o[k][lem] = d;
+    }
+    return Object.keys(out).length ? { decks: out } : {};
   }
   // 學習成長（和電腦版同樣的規則）：目標歷史、過去紀錄取聯集（同一天：紀錄留讀得多的），單字量設定誰後改用誰的
   function mergeGrowth(a, b) {

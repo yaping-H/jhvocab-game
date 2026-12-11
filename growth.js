@@ -80,7 +80,7 @@
     const last14 = rows.slice(-14);
     const pace = last14.reduce((a, r) => a + r.n, 0) / Math.max(1, last14.length);
     return { today, rows, freeze, mastered, owe, pace, waiting: I.waiting || 0, totalNew: cn, totalTarget: ct,
-             totalRev: rows.reduce((a, r) => a + r.r, 0), cfg: { base: 6000, add: 5000, ...(I.cfg || {}) } };
+             totalRev: rows.reduce((a, r) => a + r.r, 0), known: I.known || 0, cfg: { base: 6000, add: 5000, ...(I.cfg || {}) } };
   }
 
   function stats(rows) {
@@ -109,6 +109,17 @@
   }
 
   const CSS = `
+  .gw-bd { display:inline-flex !important; align-items:center; gap:6px; height:34px; padding:0 12px 0 9px !important; border-radius:999px !important;
+           border:2px solid #c8cfdd !important; background:#fff !important; font:inherit; font-size:15px; font-weight:700; line-height:1; cursor:pointer;
+           color:#4a5468; white-space:nowrap; box-shadow:0 1px 4px rgba(30,40,70,.12); }
+  .gw-bd .gw-bd-l { font-size:12px; font-weight:600; opacity:.8; }
+  .gw-bd .gw-bd-ring { width:22px; height:22px; border-radius:50%; flex:none;
+           background:conic-gradient(currentColor calc(var(--p,0) * 1%), #e6e9f0 0); -webkit-mask:radial-gradient(circle, transparent 6px, #000 7px); mask:radial-gradient(circle, transparent 6px, #000 7px); }
+  .gw-bd.ok { color:#1f8f57; border-color:#7fd1a5 !important; background:#eefaf3 !important; }
+  .gw-bd.mid { color:#b07a00; border-color:#f0cf73 !important; background:#fff8e1 !important; }
+  .gw-bd.low { color:#d04a55; border-color:#f2b0b6 !important; background:#fff1f2 !important; }
+  .gw-bd:hover { filter:brightness(.97); }
+  @media (max-width:520px) { .gw-bd .gw-bd-l { display:none; } .gw-bd { height:32px; padding:0 10px 0 7px !important; font-size:14px; } }
   .gw-ov { position:fixed; inset:0; z-index:9500; background:var(--bg,#f5f7fb); overflow:auto; -webkit-overflow-scrolling:touch; color:var(--text,#1f2430); }
   .gw { max-width:760px; margin:0 auto; padding:12px 14px 40px; }
   .gw-top { display:flex; align-items:center; gap:8px; position:sticky; top:0; background:var(--bg,#f5f7fb); padding:6px 0 8px; z-index:2; }
@@ -227,7 +238,7 @@
   function addDaysText(k) { return k == null || !isFinite(k) ? "—" : `${ymd(Date.now() + Math.ceil(k) * 864e5).replace(/-/g, "/")}（約 ${Math.ceil(k)} 天）`; }
 
   function render(box, R, opts) {
-    const c = R.cfg, est = c.base + R.mastered;
+    const c = R.cfg, est = c.base + R.mastered + R.known;
     const towards = Math.min(1, R.totalNew / Math.max(1, c.add));
     const st = stats(S.range ? R.rows.slice(-S.range) : R.rows), sk = streaks(R.rows);
     const t = R.rows[R.rows.length - 1];
@@ -238,7 +249,7 @@
       <div class="gw-card gw-hero">
         <div><div class="gw-k">目前估計單字量</div><div class="gw-v">${est.toLocaleString()} <small>字</small></div>
           <div class="gw-bar"><i style="width:${(towards * 100).toFixed(1)}%"></i></div>
-          <div class="gw-k" style="margin-top:4px">目標再多 ${c.add.toLocaleString()} 字：已經背了 ${R.totalNew.toLocaleString()}（${pct(towards)}），掌握 ${R.mastered.toLocaleString()}</div></div>
+          <div class="gw-k" style="margin-top:4px">目標再多 ${c.add.toLocaleString()} 字：已經背了 ${R.totalNew.toLocaleString()}（${pct(towards)}），掌握 ${R.mastered.toLocaleString()}${R.known ? `，字庫裡本來就認得 ${R.known.toLocaleString()}` : ""}</div></div>
         <div><div class="gw-k">今天執行率</div><div class="gw-v">${pct(t && t.rate)}</div>
           <div class="gw-k">新學 ${t ? t.n : 0}/${t ? t.goal : 0}・複習 ${t ? t.r : 0}/${t ? t.due : 0}</div></div>
         <div><div class="gw-k">欠的複習</div><div class="gw-v ${R.owe ? "gw-owe" : "gw-ok"}">${R.owe}</div>
@@ -272,7 +283,7 @@
       </div>
       <div class="gw-card gw-note">
         <div class="gw-set">原本單字量 <input type="number" class="gw-base" value="${c.base}" min="0" step="500"> 想再增加 <input type="number" class="gw-add" value="${c.add}" min="100" step="500"> 字</div>
-        <div style="margin-top:6px">「估計單字量」＝原本單字量＋已掌握的字（讀完第 15 個學習日那一輪）。上面的「範圍」只影響圖和平均、達成率、達標天數。每天新字目標用當時的設定，改目標不會改到以前的達成率。</div>
+        <div style="margin-top:6px">「估計單字量」＝原本單字量＋已掌握的字（讀完第 15 個學習日那一輪）＋內建字庫篩字時按「認得」的字。上面的「範圍」只影響圖和平均、達成率、達標天數。每天新字目標用當時的設定，改目標不會改到以前的達成率。</div>
       </div>`;
     box.querySelector(".gw-x").onclick = () => close();
     box.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { S.mode = b.dataset.m; S.sel = null; S.anim = true; render(box, R, opts); }));
@@ -295,11 +306,13 @@
   }
 
   let ov = null;
-  function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); } }
+  function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); } }
+  let lastBtn = null;
   function onKey(e) { if (e.key === "Escape") close(); }
 
   async function open(opts) {
     css();
+    if (opts.btn) lastBtn = { btn: opts.btn, load: opts.load };
     close();
     ov = document.createElement("div");
     ov.className = "gw-ov";
@@ -318,5 +331,27 @@
     }
   }
 
-  window.Growth = { open, close, compute };
+  // 右上角的按鈕：圓環＋今天執行率，顏色看進度（達標綠、過半黃、不到一半紅）
+  const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="12" width="4" height="9" rx="1.2" fill="#36b37e"/><rect x="10" y="7" width="4" height="14" rx="1.2" fill="#2f6fde"/><rect x="17" y="3" width="4" height="18" rx="1.2" fill="#e0a800"/></svg>';
+  function badge(btn, R) {
+    css();
+    const t = R && R.rows && R.rows[R.rows.length - 1];
+    const rate = t ? t.rate : null;
+    btn.classList.add("gw-bd");
+    btn.classList.remove("ok", "mid", "low");
+    if (rate == null) { btn.innerHTML = ICON + '<span class="gw-bd-l">學習成長</span>'; return; }
+    const p = Math.max(0, Math.min(100, Math.round(rate * 100)));
+    btn.classList.add(rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
+    btn.innerHTML = `<span class="gw-bd-ring" style="--p:${p}"></span><span class="gw-bd-l">今天</span><span>${p}%</span>`;
+    btn.title = `學習成長：今天執行率 ${p}%（點開看每天新學、複習和累積單字量）`;
+  }
+  let rTimer = 0;
+  function refresh(btn, load) {      // 讀資料、算今天執行率、更新按鈕（連續呼叫只算最後一次）
+    if (!btn) return;
+    if (!btn.classList.contains("gw-bd")) badge(btn, null);
+    clearTimeout(rTimer);
+    rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
+  }
+
+  window.Growth = { open, close, compute, badge, refresh };
 })();

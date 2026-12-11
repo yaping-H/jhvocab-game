@@ -25,7 +25,137 @@
     for (const k of Object.keys(s.done)) if (k.slice(0, 10) < cut) delete s.done[k];
     localStorage.setItem(KEY, JSON.stringify(s));
   }
-  const words = () => (window.CNN && window.CNN.words || []).filter(w => w.added);
+  const words = () => allW().filter(w => w.added);
+  /* ---------- 內建字庫（雅思…）：和電腦版一樣先篩「認得／不認得」，不認得的才加進來背 ----------
+     s.decks = { 代號: { add: {字: 加入日期}, known: {字: 日期} } }（跟著代號同步，電腦版也會加進生字庫）
+     CNN.decks = { 代號: { name, tag, audio, words:[{id,w,kk,zh,ex,exzh,form,a,ax}] } }（編號和電腦版加進來以後一樣） */
+  const DECKS = () => (window.CNN && window.CNN.decks) || {};
+  let _aw = null, _awRaw = null, _awBase = null, _dw = null;
+  function deckWord(lemma) {
+    if (!_dw) {
+      _dw = new Map();
+      for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) _dw.set(x.w, { did, x, au: d.audio + x.a, ax: d.audio + x.ax });
+    }
+    return _dw.get(lemma);
+  }
+  // 所有的字＝CNN 的字＋在手機版從字庫加的字（電腦版還沒同步上來的）
+  function allW() {
+    const base = (window.CNN && window.CNN.words) || [];
+    const raw = localStorage.getItem(KEY) || '';
+    if (_aw && raw === _awRaw && base === _awBase) return _aw;
+    const s = load(), have = new Set(base.map(w => w.w));
+    const out = base.map(w => { const d = w.deck && deckWord(w.w); return d ? { ...w, au: d.au, ax: d.ax } : w; });
+    for (const [did, v] of Object.entries(s.decks || {})) {
+      for (const [lem, date] of Object.entries(v.add || {}).sort((a, b) => (a[1] || '').localeCompare(b[1] || ''))) {
+        const d = deckWord(lem);
+        if (!d || have.has(lem)) continue;
+        have.add(lem);
+        out.push({ id: d.x.id, w: lem, kk: d.x.kk, pos: '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax });
+      }
+    }
+    _aw = out; _awRaw = raw; _awBase = base;
+    return out;
+  }
+  const ordW = (a, b) => (a.deck ? 1 : 0) - (b.deck ? 1 : 0) || a.id - b.id;   // 新字：影片的字先，字庫的字後
+  function deckInfo() {   // 每個字庫：已加入、認得、還沒篩
+    const s = load(), all = allW(), have = new Set(all.map(w => w.w));
+    return Object.entries(DECKS()).map(([id, d]) => {
+      const v = (s.decks || {})[id] || {}, kn = v.known || {};
+      const added = all.filter(w => w.deck === id).length;
+      const left = (d.words || []).filter(x => !have.has(x.w) && !kn[x.w]);
+      return { id, name: d.name, tag: d.tag, total: (d.words || []).length, added, known: Object.keys(kn).length, left: left.length, leftW: left, audio: d.audio };
+    });
+  }
+  const deckSel = () => { const v = localStorage.getItem('cnnDeck') || ''; return DECKS()[v] ? v : ''; };
+  function srcTag(gr) {
+    const byId = new Map(allW().map(w => [w.id, w]));
+    const ds = [...new Set(gr.ids.map(id => (byId.get(id) || {}).deck || ''))];
+    if (ds.length === 1 && !ds[0]) return '';
+    return ds.map(d => `<span class="cnr-tag src">${d ? esc(`${(DECKS()[d] || {}).tag || ''} ${(DECKS()[d] || {}).name || d}`) : '🎬 影片'}</span>`).join('');
+  }
+  let curAudio = null;
+  function playMp3(url) {
+    return new Promise(res => {
+      try { if (curAudio) curAudio.pause(); } catch (e) { /* */ }
+      const a = curAudio = new Audio(url);
+      a.onended = () => res(true); a.onerror = () => res(true); a.onpause = () => res(true);
+      a.play().catch(() => res(true));
+    });
+  }
+  // 今天的新字不夠目標：選字庫 → 篩字
+  function topUp(need) {
+    const ds = deckInfo().filter(d => d.left);
+    if (!ds.length) return;
+    const p = plan(), owe = p.groups.filter(g => !g.b.fresh && g.b.stage > 1 && !g.done).length;
+    const ll = localStorage.getItem('cnnDeckLast'), last = ds.some(d => d.id === ll) ? ll : ds[0].id;
+    const w = document.createElement('div'); w.className = 'cnr-dlg';
+    w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">新字還差 ${Math.ceil(need / SIZE)} 組</div>
+      <p class="muted small">今天的目標還差 ${need} 個新字。想從哪個字庫補？先快速看「認得／不認得」，只有不認得的字才加進來，接著就能背。</p>
+      ${owe ? `<p class="cnr-warn">今天還有 ${owe} 組複習沒讀，建議先讀完複習再補新字，免得越欠越多。</p>` : ''}
+      ${ds.map(d => `<label class="cnr-drow"><input type="radio" name="dk" value="${esc(d.id)}" ${d.id === last ? 'checked' : ''}> <b>${esc(d.tag)} ${esc(d.name)}</b><span class="muted small">還有 ${d.left} 個沒篩</span></label>`).join('')}
+      <div class="cnr-dbtn"><button class="btn" data-a="x">今天先不補</button><button class="btn primary" data-a="go">開始篩字 ▶</button></div></div>`;
+    document.body.appendChild(w);
+    w.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.a === 'x') return w.remove();
+      const id = w.querySelector('input[name=dk]:checked').value; w.remove();
+      screenDeck(id, need, n => showList(n ? `加進 ${n} 個新字，在「新單字（第一天）」可以開始背` : '', 'today'));
+    };
+  }
+  // 篩字：一個一個看，認得／不認得。湊到 target 個不認得的（或字庫看完）就存
+  function screenDeck(did, target, onDone) {
+    const d = deckInfo().find(x => x.id === did);
+    const list = d ? d.leftW.slice(0, target * 5) : [];
+    if (!list.length) { toast('這個字庫都篩完了'); return; }
+    const unknown = [], known = [], hist = [];
+    let i = 0, closed = false;
+    const w = document.createElement('div'); w.className = 'cnr-dlg';
+    w.innerHTML = `<div class="cnr-dbox cnr-scr"><div class="cnr-sh"><b>${esc(d.tag)} ${esc(d.name)}・篩新字</b><span class="muted small" data-q="cnt"></span></div>
+      <div class="cnr-sw" data-q="w"></div><div class="muted cnr-skk" data-q="kk"></div><div class="muted cnr-szh" data-q="zh"></div>
+      <div class="cnr-sb"><button class="btn" data-a="k">認得</button><button class="btn primary" data-a="u">不認得</button></div>
+      <div class="cnr-sf"><button class="btn small" data-a="back">↶ 上一個</button><button class="btn small" data-a="say">🔊 再聽</button><button class="btn small" data-a="zh">看中文</button><span style="flex:1"></span><button class="btn small" data-a="end">完成</button></div></div>`;
+    document.body.appendChild(w);
+    const q = k => w.querySelector(`[data-q="${k}"]`);
+    const show = () => {
+      const x = list[i];
+      q('cnt').textContent = `不認得 ${unknown.length} / ${target}・看過 ${hist.length} 個`;
+      if (!x) return finish();
+      q('w').textContent = x.w; q('kk').textContent = x.kk ? `[${x.kk}]` : ''; q('zh').textContent = '';
+      w.querySelector('[data-a="back"]').disabled = !hist.length;
+      playMp3(d.audio + x.a);
+    };
+    const pick = isKnown => {
+      const x = list[i]; if (!x || closed) return;
+      (isKnown ? known : unknown).push(x.w); hist.push(isKnown); i++;
+      if (unknown.length >= target) return finish();
+      show();
+    };
+    const finish = () => {
+      if (closed) return; closed = true;
+      try { if (curAudio) curAudio.pause(); } catch (e) { /* */ }
+      const s = load(), t = ymd();
+      const v = ((s.decks = s.decks || {})[did] = s.decks[did] || { add: {}, known: {} });
+      v.add = v.add || {}; v.known = v.known || {};
+      for (const x of unknown) if (!v.add[x]) v.add[x] = t;
+      for (const x of known) if (!v.known[x]) v.known[x] = t;
+      save(s);
+      localStorage.setItem('cnnDeckLast', did);
+      if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+      w.remove();
+      if (onDone) onDone(unknown.length);
+    };
+    w.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const a = b.dataset.a;
+      if (a === 'k') pick(true);
+      else if (a === 'u') pick(false);
+      else if (a === 'back' && hist.length && !closed) { const k = hist.pop(); (k ? known : unknown).pop(); i--; show(); }
+      else if (a === 'say' && list[i]) playMp3(d.audio + list[i].a);
+      else if (a === 'zh' && list[i]) q('zh').textContent = list[i].zh;
+      else if (a === 'end') finish();
+    };
+    show();
+  }
   // 分批：有練習室的分組資料（CNN.drill：日期 → 照順序的字，0＝不在網站上的字）就用它，組別才會和家裡電腦一樣
   function batchMap() {
     const d = window.CNN && window.CNN.drill;
@@ -68,7 +198,7 @@
     }
     const nToday = days.length, due = [], groups = [];
     // 最上面：還沒背過的新單字（照加入順序），照「每天背新字」的目標，扣掉今天已經背的；讀完一組，那組就從今天開始排複習
-    const order0 = words().slice().sort((a, b) => a.id - b.id).map(w => w.id);
+    const order0 = words().slice().sort(ordW).map(w => w.id);
     const goal = (+s.goal || 5) * SIZE, doneNew = ((s.learn || {})[t] || []).length;
     const freshAll = order0.filter(id => !seen.has(id));
     const fresh = freshAll.slice(0, Math.max(0, goal - doneNew));
@@ -92,12 +222,16 @@
     }
     // 背新單字：全部字（新加的接在最後），已經讀過、排進複習的組打記號
     const dueIds = new Set(groups.filter(g => !g.b.fresh).flatMap(g => g.ids));
-    const order = words().slice().sort((a, b) => a.id - b.id).map(w => w.id);
-    const all = [], ab = { all: true };
-    for (let k = 0, g = 0; k < order.length; k += SIZE, g++) {
-      const ids = order.slice(k, k + SIZE), newIds = ids.filter(id => !seen.has(id));
-      all.push({ b: ab, g, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length,
-                 dueToday: ids.some(id => dueIds.has(id)), done: false });
+    const order = words().slice().sort(ordW).map(w => w.id);
+    // 背新單字：每個字庫（''＝影片的字）各自照順序每 10 個一組
+    const all = [], deckOf = new Map(words().map(w => [w.id, w.deck || '']));
+    for (const dk of [...new Set(order.map(id => deckOf.get(id)))]) {
+      const ab = { all: true, deck: dk }, ord = order.filter(id => deckOf.get(id) === dk);
+      for (let k = 0, g = 0; k < ord.length; k += SIZE, g++) {
+        const ids = ord.slice(k, k + SIZE), newIds = ids.filter(id => !seen.has(id));
+        all.push({ b: ab, g, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length,
+                   dueToday: ids.some(id => dueIds.has(id)), done: false });
+      }
     }
     // 第一天（新單字＋今天背過的組）照順序編號
     let no = 0;
@@ -106,8 +240,8 @@
              learned: order.filter(id => seen.has(id)).length };
   }
   /* ---------- 學習成長（growth.js，和電腦版同一個檔）：資料照電腦版同樣的規則 ---------- */
-  async function growthData() {
-    if (window.Sync && Sync.pullKey) { try { await Sync.pullKey(KEY); } catch (e) { /* 沒網路就用這台的 */ } }
+  async function growthData(noPull) {
+    if (!noPull && window.Sync && Sync.pullKey) { try { await Sync.pullKey(KEY); } catch (e) { /* 沒網路就用這台的 */ } }
     const s = load(), t = ymd(), p = plan();
     const batches = s.studio ? studioBatches(s).out : (s.learn || {});
     const learned = {};
@@ -126,6 +260,7 @@
       s.ghist = gh; save(s);
     }
     return { today: t, learned, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
+             known: Object.values(s.decks || {}).reduce((a, v) => a + Object.keys(v.known || {}).length, 0),
              hist: s.ghis || {}, cfg: Object.assign({ base: 6000, add: 5000 }, s.gcfg || {}), group: SIZE };
   }
   function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）
@@ -218,6 +353,22 @@
   .cnr-batch { margin:14px 0 6px; font-weight:600; }
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-modes { font-size:14px; }
+  .cnr-tag.src { background:#fff6db; color:#8a6400; }
+  .cnr-topup { border-color:#e0a800 !important; }
+  .cnr-dlg { position:fixed; inset:0; background:rgba(20,24,34,.45); display:flex; align-items:center; justify-content:center; z-index:300; }
+  .cnr-dbox { background:var(--card,#fff); color:inherit; border-radius:14px; padding:16px 18px; width:min(520px,94vw); box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  .cnr-dt { font-size:19px; font-weight:700; margin-bottom:8px; }
+  .cnr-warn { background:#fff6e6; border:1px solid #f3d19c; border-radius:10px; padding:8px 10px; font-size:14px; color:#8a5a00; }
+  .cnr-drow { display:flex; gap:8px; align-items:center; padding:8px; border:1px solid var(--line,#dde2ee); border-radius:10px; margin:6px 0; }
+  .cnr-dbtn { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; }
+  .cnr-scr { text-align:center; }
+  .cnr-sh { display:flex; justify-content:space-between; gap:8px; align-items:center; text-align:left; }
+  .cnr-sw { font-size:38px; font-weight:700; margin:20px 0 4px; word-break:break-word; }
+  .cnr-skk { font-size:18px; min-height:24px; }
+  .cnr-szh { min-height:22px; margin-top:6px; font-size:16px; }
+  .cnr-sb { display:flex; gap:12px; justify-content:center; margin-top:14px; }
+  .cnr-sb .btn { font-size:18px; padding:12px 22px; min-width:120px; }
+  .cnr-sf { display:flex; gap:6px; align-items:center; margin-top:14px; flex-wrap:wrap; }
   .growth-btn { margin-left:auto; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); border-radius:10px; padding:5px 7px; cursor:pointer; line-height:0; }
   .cnr-play.prac > :not(#cnrPrac):not(.cnr-back) { display:none !important; }
   .cnr-play.prac #cnrWord { display:block !important; height:0; overflow:hidden; margin:0; }
@@ -264,7 +415,7 @@
 
   let run = null;   // 正在播的那一組 { tok, ... }
   let tok = 0;
-  function stopRun() { tok++; run = null; if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
+  function stopRun() { tok++; run = null; try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
 
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
@@ -285,17 +436,17 @@
     if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg, tab); }).catch(() => {});
     css();
     loadYT();
-    const p = plan(), byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
+    const p = plan(), byId = new Map(allW().map(w => [w.id, w]));
     const wl = gr => gr.ids.filter(id => byId.has(id)).map(id => esc(byId.get(id).w)).join(' · ') || '（片語等，網站上沒有的字）';
     const nNew = p.total - p.learned;
-    let html = '', top = '', idx = 0;
+    let html = '', top = '', idx = 0, allF = p.all;
     if (tab === 'today') {
       // 第一天：還沒背的新單字＋今天已經背過的組，放在同一區（p.groups 裡本來就排在最前面）
       const first = p.groups.filter(x => x.b.fresh || x.b.stage === 1);
       if (first.length) {
         html += `<div class="cnr-batch">新單字（第一天）<span>今天目標 ${p.goal} 個新字${p.doneNew ? `，已背 ${p.doneNew} 個` : ''}・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
         for (const gr of first) {
-          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gNo(gr)} 組 ${gr.done ? '✓' : ''}</b><small>${wl(gr)}</small></button>`;
+          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gNo(gr)} 組 ${gr.done ? '✓' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
           idx++;
         }
         html += '</div>';
@@ -304,7 +455,7 @@
         if (b.stage === 1) continue;
         html += `<div class="cnr-batch">${STAGE_NAME[b.stage]}的單字<span>${esc(b.date.slice(5).replace('-', '/'))} 第一次背・${b.stage === 5 ? '最後一次複習' : `第 ${b.stage} 次`}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
         for (const gr of p.groups.filter(x => x.b === b)) {
-          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}</b><small>${wl(gr)}</small></button>`;
+          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
           idx++;
         }
         html += '</div>';
@@ -314,11 +465,18 @@
         : p.groups.length ? '<button class="btn primary big" disabled>今天的複習都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
       if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
+      const short = Math.max(0, p.goal - p.doneNew - nFr);   // 新字不夠今天的目標：可以從內建字庫補
+      if (short && deckInfo().some(d => d.left)) top += `<button class="btn cnr-topup" id="cnrTopUp">＋ 從內建字庫補（今天還差 ${short} 個新字）</button>`;
       if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面（想多背可以改「每天背新字」）→ 背新單字</button>`;
       top += `<label class="cnr-goal">每天背新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>${(g - 1) * SIZE + 1}～${g * SIZE} 個（${g} 組）</option>`).join('')}</select></label>`;
     } else {
+      const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
+      allF = p.all.filter(g => g.b.deck === dk);
+      top += `<label class="cnr-goal">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
+      if (di) top += `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>
+        ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       html += '<div class="cnr-groups">';
-      for (const gr of p.all) {
+      for (const gr of allF) {
         const part = !gr.learned && gr.newIds.length < gr.ids.length;
         const tag = gr.learned ? '<span class="cnr-tag ok">✓ 已排進複習</span>'
           : part ? `<span class="cnr-tag">${gr.newIds.length} 個還沒背</span>` : '<span class="cnr-tag new">還沒背</span>';
@@ -326,8 +484,10 @@
         idx++;
       }
       html += '</div>';
-      top = nNew ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNew} 個字）</button>`
-        : '<p class="muted" style="margin:0">全部的字都背過了，都已經排進今天的複習。</p>';
+      const nNewF = allF.reduce((a, g) => a + g.newIds.length, 0);
+      top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
+        : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今天的複習。</p>'
+        : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
     }
     screen(`<div class="stack" id="cnrList">
       <h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 CNN 跟讀複習<button class="growth-btn" id="cnrGrowth" title="學習成長：每天新學、複習、執行率和累積單字量" aria-label="學習成長"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="12" width="4" height="9" rx="1.2" fill="#36b37e"/><rect x="10" y="7" width="4" height="14" rx="1.2" fill="#2f6fde"/><rect x="17" y="3" width="4" height="18" rx="1.2" fill="#e0a800"/></svg></button></h2>
@@ -342,19 +502,28 @@
     </div>`, { crumb: 'CNN 跟讀複習' });
     document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
     bindModes();
-    const list = tab === 'today' ? p : { ...p, groups: p.all, mode: 'all' };
+    const list = tab === 'today' ? p : { ...p, groups: allF, mode: 'all' };
+    const tu = document.getElementById('cnrTopUp');
+    if (tu) tu.onclick = () => topUp(Math.max(1, p.goal - p.doneNew - p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0)));
+    const dsel = document.getElementById('cnrDeck');
+    if (dsel) dsel.onchange = () => { localStorage.setItem('cnnDeck', dsel.value); showList('', 'new'); };
+    const dgo = document.getElementById('cnrDeckGo');
+    if (dgo) dgo.onclick = () => screenDeck(deckSel(), SIZE, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'));
     // 每天背新字：選一次就記住（有登入代號會跟著雲端存檔，電腦版也用同一個），隨時可以改
     const gs = document.getElementById('cnrGoal');
     if (gs) gs.onchange = () => { const s = load(); s.goal = +gs.value; s.goal_t = Date.now(); (s.ghist = s.ghist || {})[ymd()] = s.goal * SIZE; save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon(); showList('', 'today'); };
     const tn = document.getElementById('cnrToNew');
     if (tn) tn.onclick = () => showList('', 'new');
     const gb = document.getElementById('cnrGrowth');
-    if (gb && window.Growth) gb.onclick = () => Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg });
+    if (gb && window.Growth) {
+      gb.onclick = () => Growth.open({ btn: gb, load: growthData, saveHist: growthHist, saveCfg: growthCfg });
+      if (Growth.refresh) Growth.refresh(gb, () => growthData(true));   // 按鈕顯示「今天 NN%」
+    }
     const go = document.getElementById('cnrGo');
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(list, +b.dataset.i); }));
     if (tab === 'new') {   // 捲到第一組還沒背的
-      const k = p.all.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
+      const k = allF.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
       if (k > 0 && el) el.scrollIntoView({ block: 'center' });
     }
   }
@@ -362,7 +531,7 @@
   function play(p, k) {
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
-    const firstYt = (p.groups[k].ids.map(id => (window.CNN.words || []).find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
+    const firstYt = (p.groups[k].ids.map(id => allW().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
     screen(`<div class="card cnr-play">
       <button class="cnr-back" id="cnrBack">← 回列表</button>
       <div class="cnr-top"><span id="cnrName"></span><span id="cnrProg"></span></div>
@@ -422,7 +591,7 @@
     if (known) return known;
     known = new Set((window.CNN && window.CNN.known) || []);
     lemmaWord = new Map();
-    for (const w of (window.CNN && window.CNN.words) || []) { known.add(w.w); lemmaWord.set(w.w, w); }
+    for (const w of allW()) { known.add(w.w); lemmaWord.set(w.w, w); }
     return known;
   }
   // 簡單的字形還原：charges→charge、grilling→grill、studied→study…
@@ -499,6 +668,7 @@
 
   // 念單字：AI 預錄音檔；練習室把這個字設成「電腦語音」的就用系統語音
   function sayW(w) {
+    if (w.au && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) return playMp3(w.au);   // 字庫的字：字庫附的發音
     if (w.tts && window.speechSynthesis) return Speech.say(w.w, 0.85 * ((S() || {}).speed || 1));
     return Speech.word(w);
   }
@@ -506,7 +676,7 @@
   async function playWord(r, w) {
     show(r, w);
     const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !ytFailed);   // 快速閃卡：不播原句
-    const times = hasClip || r.noClip ? 2 : 3;
+    const times = hasClip || r.noClip || (w.ax && w.ex) ? 2 : 3;
     for (let n = 0; n < times; n++) {
       if (!ok(r)) return false;
       if (!(await sayW(w)) && !ok(r)) return false;
@@ -515,12 +685,16 @@
     if (hasClip) {
       if (!(await clip(r, w))) return false;
       if (!(await wait(r, 500))) return false;
+    } else if (!r.noClip && w.ax && w.ex) {   // 字庫的字：播 AI 例句的發音
+      await playMp3(w.ax);
+      if (!ok(r)) return false;
+      if (!(await wait(r, 500))) return false;
     }
     return true;
   }
 
   async function loop(r) {
-    const byId = new Map((window.CNN.words || []).map(w => [w.id, w]));
+    const byId = new Map(allW().map(w => [w.id, w]));
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
@@ -590,7 +764,7 @@
       host, title: gName(gr), modes, words, summary: last,
       // 看英選中：放影片原句（英文、中文）；聽寫難的原句挖空先只在電腦版（cloze:false＝照舊）
       example: pw => { const w = pw.src || {}; return w.ex ? { en: w.ex, zh: w.exzh, form: w.form, clip: null } : null; }, cloze: false,
-      pool: (window.CNN.words || []).filter(w => w.added).map(toP),
+      pool: allW().filter(w => w.added).map(toP),
       speak: x => sayW(x.src),
       onFinish: onFinish ? async () => onFinish() : null,
       actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true },
