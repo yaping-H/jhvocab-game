@@ -229,6 +229,7 @@
   .cnr-tag.new { background:#e6eefc; color:#2f5fb3; }
   .cnr-batch span { font-weight:400; color:var(--muted,#6b7385); font-size:13px; margin-left:6px; }
   .cnr-play { max-width:720px; margin:0 auto; }
+  .cnr-play .ex-en { font-size:22px; line-height:1.5; } .cnr-play .ex-zh { font-size:17px; }   /* 閃卡例句放大，方便閱讀 */
   .cnr-top { display:flex; justify-content:space-between; color:var(--muted,#6b7385); font-size:14px; margin-bottom:6px; }
   .cnr-word { font-size:44px; font-weight:700; text-align:center; letter-spacing:.5px; }
   .cnr-kk { text-align:center; color:var(--muted,#6b7385); font-size:20px; }
@@ -587,6 +588,8 @@
     card.classList.add('prac');
     const res = await Practice.run({
       host, title: gName(gr), modes, words, summary: last,
+      // 看英選中：放影片原句（英文、中文）；聽寫難的原句挖空先只在電腦版（cloze:false＝照舊）
+      example: pw => { const w = pw.src || {}; return w.ex ? { en: w.ex, zh: w.exzh, form: w.form, clip: null } : null; }, cloze: false,
       pool: (window.CNN.words || []).filter(w => w.added).map(toP),
       speak: x => sayW(x.src),
       onFinish: onFinish ? async () => onFinish() : null,

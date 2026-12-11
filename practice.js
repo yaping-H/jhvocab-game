@@ -32,13 +32,19 @@
   .pm-tip { color:var(--muted,#8a91a3); font-size:12px; margin-top:4px; }
   .pr { text-align:center; }
   .pr-head { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted,#6b7385); margin-bottom:10px; }
-  .pr-mode { font-weight:600; color:var(--text,#1f2430); }
+  .pr-ttl { display:inline-block; max-width:62%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; font-weight:600;
+            color:var(--muted,#6b7385); background:var(--line,#eef1f7); border-radius:999px; padding:2px 10px; cursor:pointer; line-height:1.6; }
+  .pr-ttl.open { white-space:normal; max-width:100%; }
   .pr-word { font-size:40px; font-weight:700; letter-spacing:.5px; margin:8px 0 2px; word-break:break-word; }
   .pr-ph { color:var(--muted,#6b7385); min-height:1.2em; }
   .pr-zh { font-size:20px; margin:8px 0 12px; min-height:1.4em; }
   .pr-bigzh { font-size:26px; font-weight:600; margin:14px 0 4px; }
   .pr-hint { color:var(--muted,#6b7385); font-size:14px; margin:6px 0; }
   .pr-opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:560px; margin:12px auto; }
+  .pr-opts button { font-size:21px !important; font-weight:500; line-height:1.35; padding:14px 12px !important; color:var(--text,#1f2430) !important; }
+  .pr-ex { font-size:19px; line-height:1.6; max-width:640px; margin:8px auto 2px; color:var(--text,#1f2430); }
+  .pr-ex b { background:#fff1b8; border-radius:3px; padding:0 2px; }
+  .pr-exzh { font-size:16px; line-height:1.6; max-width:640px; margin:0 auto 4px; color:var(--muted,#6b7385); min-height:1.6em; }
   .pr-opts button, .pr-letters button { font:inherit; font-size:18px; padding:12px 10px; border-radius:12px; border:2px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
   .pr-opts button:hover, .pr-letters button:hover { border-color:var(--brand,#2f6fde); }
   .pr-opts button.good, .pr-letters button.good { background:#d8f3e3; border-color:#2fa86a; }
@@ -61,6 +67,11 @@
   .pr-kbd div { display:flex; justify-content:center; gap:4px; margin:4px 0; }
   .pr-kbd button { font:inherit; font-size:17px; min-width:34px; padding:9px 0; flex:0 1 44px; border-radius:8px; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
   .pr-kbd button:active { background:var(--line,#dde2ee); }
+  .pr-sent { font-size:22px; line-height:1.6; max-width:760px; margin:10px auto 4px; text-align:left; }
+  .pr-sentzh { color:var(--muted,#6b7385); max-width:760px; margin:0 auto 6px; text-align:left; }
+  .pr-gap { display:inline-block; min-width:3em; border-bottom:3px solid var(--brand,#2f6fde); color:var(--brand,#2f6fde); text-align:center; font-weight:700; letter-spacing:1px; }
+  .pr-gap.ok { color:#2fa86a; border-color:#2fa86a; letter-spacing:0; }
+  .pr-gap.shown { color:#e06c75; border-color:#e06c75; letter-spacing:0; }
   .pr-in { font:inherit; font-size:26px; padding:8px 12px; border-radius:10px; border:2px solid var(--line,#c8cfdd); width:min(420px,90%); text-align:center; }
   .pr-in.good { border-color:#2fa86a; background:#eefaf3; } .pr-in.bad { border-color:#e06c75; background:#fff1f1; }
   .pr-tools { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
@@ -105,7 +116,7 @@
       const { list, right } = options(P, w, mode);
       box.querySelector(".pr-q").innerHTML = mode === "listen"
         ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div><div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
-        : `<div class="pr-word">${esc(w.w)}</div><div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-hint">選出正確的中文意思</div>`;
+        : `<div class="pr-word">${esc(w.w)}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">選出正確的中文意思</div>`;
       const opts = document.createElement("div"); opts.className = "pr-opts";
       opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("");
       box.querySelector(".pr-q").appendChild(opts);
@@ -118,6 +129,7 @@
           if (b.dataset.v === right) {
             P.locked = true; b.classList.add("good");
             if (mode === "listen") box.querySelector(".pr-hint").innerHTML = `<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
+            const ez = box.querySelector(".pr-exzh"); if (ez) ez.textContent = ez.dataset.zh || "";
             await say(); await sleep(400); res(!miss);
           } else {   // 選錯：顯示那個選項的意思
             miss = true; b.classList.add("bad");
@@ -215,6 +227,60 @@
         };
       });
     }
+    if (mode === "spell" && P.example && P.cloze !== false) {   // 有影片原句：句子挖空，播原句，把空格的字打出來（cloze:false＝照舊只聽單字）
+      const ex = P.example(w);
+      const m = ex && ex.en && ex.form ? new RegExp(`\\b${ex.form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").exec(ex.en) : null;
+      if (m) {
+        const q = box.querySelector(".pr-q"), form = m[0];
+        q.innerHTML = `<div class="pr-sent">${esc(ex.en.slice(0, m.index))}<span class="pr-gap">${"＿".repeat(Math.min(8, Math.max(3, form.length)))}</span>${esc(ex.en.slice(m.index + form.length))}</div>
+          ${ex.zh ? `<div class="pr-sentzh">${esc(ex.zh)}</div>` : ""}
+          <div class="pr-hint">${ex.clip ? "聽" + (ex.label || "影片原句") : "聽發音"}，把空格裡的字打出來，按 Enter 確定</div>
+          <input class="pr-in" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="pr-ans pr-ph"></div>
+          <div class="pr-tools">${ex.clip ? `<button class="pr-clip">${ex.label ? "🔊 再播" + ex.label : "🎬 再播原句"}</button>` : ""}<button class="pr-word1">🔤 只念單字</button><button class="pr-ok">確定</button></div>`;
+        const inp = q.querySelector(".pr-in"), gap = q.querySelector(".pr-gap");
+        const play = () => (ex.clip ? ex.clip() : say());
+        P.replay = play;
+        if (ex.clip) q.querySelector(".pr-clip").onclick = () => { if (P.stopClip) P.stopClip(); play(); inp.focus(); };
+        q.querySelector(".pr-word1").onclick = () => { if (P.stopClip) P.stopClip(); say(); inp.focus(); };
+        setTimeout(() => inp.focus(), 50);
+        play();
+        return new Promise((res) => {
+          let tries = 0;
+          const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+          const reveal = (cls) => { gap.textContent = form; gap.classList.add(cls); };
+          const end = async (ok, wait) => {
+            P.locked = true; if (P.stopClip) P.stopClip();
+            await say(); await sleep(wait); res(ok);
+          };
+          const check = async () => {
+            if (P.locked) return;
+            const v = norm(inp.value);
+            if (!v) return;
+            if (v === norm(form) || v === norm(w.w)) {
+              inp.classList.add("good"); reveal("ok");
+              q.querySelector(".pr-ans").textContent = `${w.w} ${w.ph || ""}`;
+              return end(tries === 0, 500);
+            }
+            tries++; inp.classList.remove("bad"); void inp.offsetWidth; inp.classList.add("bad", "pr-shake");
+            if (tries >= 2) {   // 錯兩次：給答案
+              reveal("shown");
+              q.querySelector(".pr-ans").innerHTML = `正確答案：<b>${esc(form)}</b>（${esc(w.w)} ${esc(w.ph || "")}）`;
+              return end(false, 1800);
+            }
+            if (P.stopClip) P.stopClip();
+            say();   // 錯一次：念一次單字幫忙
+          };
+          inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
+          q.querySelector(".pr-ok").onclick = check;
+          P.skip = async () => {
+            if (P.locked) return;
+            reveal("shown");
+            q.querySelector(".pr-ans").innerHTML = `正確答案：<b>${esc(form)}</b>（${esc(w.w)} ${esc(w.ph || "")}）`;
+            end(false, 1500);
+          };
+        });
+      }
+    }
     if (mode === "spell") {
       const q = box.querySelector(".pr-q");
       q.innerHTML = `<div class="pr-hint">聽發音，把整個單字拼出來，按 Enter 確定</div><div class="pr-zh">${esc(zh1(w.zh))}</div>
@@ -255,6 +321,16 @@
     return true;
   }
 
+  // 例句（看英選中用）：英文，生字加粗；中文先藏著，答對才顯示
+  function exHtml(P, w) {
+    const ex = P.example && P.example(w);
+    if (!ex || !ex.en) return "";
+    const f = (ex.form || w.w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = new RegExp(`\\b${f}\\b`, "i").exec(ex.en);
+    const en = m ? esc(ex.en.slice(0, m.index)) + `<b>${esc(m[0])}</b>` + esc(ex.en.slice(m.index + m[0].length)) : esc(ex.en);
+    return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}"></div>`;
+  }
+
   async function run(opts) {
     stop();
     css();
@@ -267,11 +343,12 @@
       const list = shuffle(opts.words.filter((w) => usable(mode, w)));
       for (let k = 0; k < list.length; k++) {
         if (!alive(P)) return "stop";
-        P.skip = null; P.onKey = null;
-        P.box.innerHTML = `<div class="pr"><div class="pr-head"><span class="pr-mode">${esc(opts.title || "")} · ${MODES[mode]}</span>
+        P.skip = null; P.onKey = null; P.replay = null;
+        if (P.stopClip) P.stopClip();
+        P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
           <div class="pr-tools"><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button></div></div>`;
-        P.box.querySelector(".pr-say").onclick = () => P.speak(list[k]);
+        P.box.querySelector(".pr-say").onclick = () => { if (P.stopClip) P.stopClip(); (P.replay || (() => P.speak(list[k])))(); };
         const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
         P.box.querySelector(".pr-quit").onclick = () => { const r = P.resolveQuit; stop(); if (r) r(); };
         const quit = new Promise((r) => { P.resolveQuit = r; });
