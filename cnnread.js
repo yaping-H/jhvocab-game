@@ -105,6 +105,45 @@
     return { today: t, nToday, due, groups, all, studio: !!s.studio, total: order.length, goal, doneNew, nFreshAll: freshAll.length,
              learned: order.filter(id => seen.has(id)).length };
   }
+  /* ---------- 學習成長（growth.js，和電腦版同一個檔）：資料照電腦版同樣的規則 ---------- */
+  async function growthData() {
+    if (window.Sync && Sync.pullKey) { try { await Sync.pullKey(KEY); } catch (e) { /* 沒網路就用這台的 */ } }
+    const s = load(), t = ymd(), p = plan();
+    const batches = s.studio ? studioBatches(s).out : (s.learn || {});
+    const learned = {};
+    for (const d of Object.keys(batches)) if (batches[d].length) learned[d] = batches[d].length;
+    let days;
+    if (s.studio) days = studyDays(s);
+    else {
+      const set = new Set([t, ...s.days, ...Object.keys(batches)]);
+      for (const k of Object.keys(s.done)) set.add(k.slice(0, 10));
+      days = [...set].sort();
+    }
+    const goalNow = (+s.goal || 5) * SIZE;
+    let gh = s.ghist || {};
+    if (!Object.keys(gh).length) {   // 以前沒記：就當作一開始就是現在的目標
+      gh = { [[...Object.keys(learned), ...days].sort()[0] || t]: goalNow };
+      s.ghist = gh; save(s);
+    }
+    return { today: t, learned, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
+             hist: s.ghis || {}, cfg: Object.assign({ base: 6000, add: 5000 }, s.gcfg || {}), group: SIZE };
+  }
+  function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）
+    const s = load(), h = (s.ghis = s.ghis || {});
+    for (const [d, v] of Object.entries(o || {})) if (d.length === 10 && !h[d] && v && typeof v === 'object')
+      h[d] = { n: +v.n || 0, r: +v.r || 0, due: +v.due || 0, goal: +v.goal || 0 };
+    save(s);
+    if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+    return Promise.resolve({ ok: true });
+  }
+  function growthCfg(c) {
+    const s = load(), g = Object.assign({ base: 6000, add: 5000 }, s.gcfg || {});
+    if (c && c.base != null) g.base = Math.max(0, Math.min(50000, +c.base || 0));
+    if (c && c.add != null) g.add = Math.max(100, Math.min(50000, +c.add || 0));
+    g.t = Date.now(); s.gcfg = g; save(s);
+    if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+    return Promise.resolve(g);
+  }
   // 今天那批（今天讀完的新單字會接在後面）
   const todayBatch = (s, t) => (s.studio ? studioBatches(s).out[t] : (s.learn || {})[t]) || [];
   function markDone(gr) {
@@ -179,6 +218,7 @@
   .cnr-batch { margin:14px 0 6px; font-weight:600; }
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-modes { font-size:14px; }
+  .growth-btn { margin-left:auto; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); border-radius:10px; padding:5px 7px; cursor:pointer; line-height:0; }
   .cnr-play.prac > :not(#cnrPrac):not(.cnr-back) { display:none !important; }
   .cnr-play.prac #cnrWord { display:block !important; height:0; overflow:hidden; margin:0; }
   .cnr-goal { font-size:14px; color:var(--muted,#6b7385); }
@@ -289,7 +329,7 @@
         : '<p class="muted" style="margin:0">全部的字都背過了，都已經排進今天的複習。</p>';
     }
     screen(`<div class="stack" id="cnrList">
-      <h2 style="margin:0">🎬 CNN 跟讀複習</h2>
+      <h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 CNN 跟讀複習<button class="growth-btn" id="cnrGrowth" title="學習成長：每天新學、複習、執行率和累積單字量" aria-label="學習成長"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="12" width="4" height="9" rx="1.2" fill="#36b37e"/><rect x="10" y="7" width="4" height="14" rx="1.2" fill="#2f6fde"/><rect x="17" y="3" width="4" height="18" rx="1.2" fill="#e0a800"/></svg></button></h2>
       <div class="cnr-tabs"><button class="btn ${tab === 'today' ? 'primary' : ''}" data-tab="today">今天的複習</button><button class="btn ${tab === 'new' ? 'primary' : ''}" data-tab="new">背新單字</button></div>
       <p class="muted small" style="margin:0">${tab === 'today'
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
@@ -304,9 +344,11 @@
     const list = tab === 'today' ? p : { ...p, groups: p.all, mode: 'all' };
     // 每天背新字：選一次就記住（有登入代號會跟著雲端存檔，電腦版也用同一個），隨時可以改
     const gs = document.getElementById('cnrGoal');
-    if (gs) gs.onchange = () => { const s = load(); s.goal = +gs.value; s.goal_t = Date.now(); save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon(); showList('', 'today'); };
+    if (gs) gs.onchange = () => { const s = load(); s.goal = +gs.value; s.goal_t = Date.now(); (s.ghist = s.ghist || {})[ymd()] = s.goal * SIZE; save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon(); showList('', 'today'); };
     const tn = document.getElementById('cnrToNew');
     if (tn) tn.onclick = () => showList('', 'new');
+    const gb = document.getElementById('cnrGrowth');
+    if (gb && window.Growth) gb.onclick = () => Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg });
     const go = document.getElementById('cnrGo');
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(list, +b.dataset.i); }));

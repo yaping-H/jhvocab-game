@@ -93,9 +93,25 @@
         // 練習模式：誰後改就用誰的
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
-        ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}) }, t: Math.max(a.t, b.t) };
+        ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
+        ...mergeGrowth(a.v, b.v) }, t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
+    return out;
+  }
+  // 學習成長（和電腦版同樣的規則）：目標歷史、過去紀錄取聯集（同一天：紀錄留讀得多的），單字量設定誰後改用誰的
+  function mergeGrowth(a, b) {
+    const out = {};
+    const gh = { ...(b.ghist || {}), ...(a.ghist || {}) };
+    if (Object.keys(gh).length) out.ghist = gh;
+    const hs = { ...(a.ghis || {}) };
+    for (const [d, v] of Object.entries(b.ghis || {})) {
+      const o = hs[d];
+      if (v && typeof v === 'object' && (!o || (v.n || 0) + (v.r || 0) > (o.n || 0) + (o.r || 0))) hs[d] = v;
+    }
+    if (Object.keys(hs).length) out.ghis = hs;
+    const gc = (+((b.gcfg || {}).t) || 0) > (+((a.gcfg || {}).t) || 0) ? b.gcfg : a.gcfg;
+    if (gc) out.gcfg = gc;
     return out;
   }
   // 新生字學習紀錄：日期 → 字（照讀的順序）；同一個字以最早那天為準
