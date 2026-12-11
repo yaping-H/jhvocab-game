@@ -234,6 +234,7 @@
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
     Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.modes_t = Date.now(); save(s); });
+    Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
   }
   function showList(msg, tab) {
     stopRun();

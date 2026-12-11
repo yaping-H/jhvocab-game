@@ -20,15 +20,15 @@
   const zh1 = (z) => String(z || "").split(/\n|；|;/)[0].trim().replace(/^(\[?[a-z]+\.\]?\s*)+/i, "").trim() || String(z || "").trim();
 
   const CSS = `
-  .pm-row { margin:6px 0 2px; font-size:14px; }
-  .pm-sum { display:flex; align-items:center; gap:6px; width:100%; border:0; background:none; padding:4px 0; font:inherit; color:inherit; text-align:left; cursor:pointer; }
-  .pm-sum b { color:var(--muted,#6b7385); font-weight:600; flex:none; }
-  .pm-sum span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .pm-sum i { font-style:normal; color:var(--brand,#2f6fde); flex:none; }
-  .pm-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
-  .pm-chip { border:1px solid var(--line,#dde2ee); border-radius:999px; padding:6px 12px; background:var(--card,#fff); color:var(--text,#1f2430); font:inherit; cursor:pointer; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
-  .pm-chip.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; }
-  .pm-chip.drag { opacity:.55; transform:scale(1.08); box-shadow:0 4px 12px rgba(0,0,0,.18); }
+  .pm-row { margin:8px 0 2px; font-size:14px; }
+  .pm-chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .pm-chip { border:1px solid var(--line,#d5dbe8); border-radius:999px; padding:5px 11px; background:var(--card,#fff); color:var(--muted,#6b7385); cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:pan-y; -webkit-touch-callout:none; line-height:1.2; }
+  .pm-chip.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
+  .pm-chip.drag { opacity:.45; outline:2px dashed var(--brand,#2f6fde); }
+  .pm-sum { display:none; cursor:pointer; color:var(--muted,#6b7385); }
+  .pm-sum b { color:var(--text,#1f2430); font-weight:600; }
+  .pm-row.fold .pm-chips, .pm-row.fold .pm-tip { display:none; }
+  .pm-row.fold .pm-sum { display:block; }
   .pm-tip { color:var(--muted,#8a91a3); font-size:12px; margin-top:4px; }
   .pr { text-align:center; }
   .pr-head { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted,#6b7385); margin-bottom:10px; }
@@ -287,68 +287,69 @@
     return summary(P);
   }
 
-  /* 練習模式：一排字塊。點一下變藍＝要做，再點一下取消；長按拖曳換順序；藍色的照排列順序做。
-     平常收成一行（例如「閃卡 → 聽寫難」），點一下才展開。
-     modesUI(host, list, onChange)：list＝要做的（照順序）；onChange(新的 list) */
+  /* 練習模式：一排字塊。點一下變藍（要練），再點一下取消；按住拖曳換順序（手機要長按）。
+     照字塊的順序做藍色的。開始練習後可以收成一行（modesFold）。
+     modesUI(host, list, onChange)：list＝藍色的（照順序）；onChange(新的 list) */
+  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "聽音選字", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難" };
   const ORDER = Object.keys(MODES);
-  const SHORT = { flash: "閃卡", quick: "快閃", listen: "聽音選字", zh: "選中文", vowel: "母音", cons: "子音", spelleasy: "聽寫易", spell: "聽寫難" };
   const isCard = (m) => m === "flash" || m === "quick";
-  function modesUI(host, list, onChange, { open = false } = {}) {
+  function modesUI(host, list, onChange) {
     css();
     list = (list || []).filter((m) => MODES[m]);
-    let order = list.concat(ORDER.filter((m) => !list.includes(m)));
-    const on = new Set(list);
-    const cur = () => order.filter((m) => on.has(m));
+    const all = list.concat(ORDER.filter((m) => !list.includes(m)));
     host.classList.add("pm-row");
-    const draw = () => {
-      const sum = cur().map((m) => SHORT[m] || MODES[m]).join(" → ");
-      host.innerHTML = `<button type="button" class="pm-sum"><b>練習模式</b><span>${esc(sum)}</span><i>${open ? "收起 ▲" : "調整 ▼"}</i></button>`
-        + (open ? `<div class="pm-chips">${order.map((m) => `<button type="button" class="pm-chip ${on.has(m) ? "on" : ""}" data-m="${m}" title="${esc(MODES[m])}">${esc(SHORT[m] || MODES[m])}</button>`).join("")}</div>
-          <div class="pm-tip">點一下選／取消（藍色的才做），長按拖曳換順序，前面的先做。</div>` : "");
-      host.querySelector(".pm-sum").onclick = () => { open = !open; draw(); };
-      if (open) bindChips();
+    host.innerHTML = `<div class="pm-sum" title="點一下展開，改練習模式"></div>
+      <div class="pm-chips">${all.map((m) => `<span class="pm-chip ${list.includes(m) ? "on" : ""}" data-m="${m}" title="${MODES[m]}">${SHORT[m]}</span>`).join("")}</div>
+      <div class="pm-tip">點一下變藍＝要練，照排的順序做；按住拖曳可以換順序</div>`;
+    const box = host.querySelector(".pm-chips");
+    const chips = () => [...box.querySelectorAll(".pm-chip")];
+    const cur = () => chips().filter((c) => c.classList.contains("on")).map((c) => c.dataset.m);
+    const sum = () => { host.querySelector(".pm-sum").innerHTML = `練習模式：<b>${cur().map((m) => SHORT[m]).join(" → ")}</b>　▾ 改`; };
+    const emit = () => { sum(); onChange(cur()); };
+    sum();
+    host.querySelector(".pm-sum").onclick = () => host.classList.remove("fold");
+    // 按住拖曳（滑鼠：按住移動就拖；手機：按住 0.35 秒再拖，才不會擋到捲動）
+    let st = null;
+    const under = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(".pm-chip"); };
+    box.addEventListener("pointerdown", (e) => {
+      const c = e.target.closest(".pm-chip"); if (!c || (e.button && e.button !== 0)) return;
+      st = { c, x: e.clientX, y: e.clientY, drag: false, touch: e.pointerType !== "mouse", moved: false };
+      if (st.touch) st.timer = setTimeout(() => { if (st && !st.moved) { st.drag = true; c.classList.add("drag"); if (navigator.vibrate) navigator.vibrate(15); } }, 350);
+    });
+    const move = (x, y) => {
+      if (!st) return;
+      if (!st.drag) {
+        if (Math.abs(x - st.x) + Math.abs(y - st.y) > 8) { st.moved = true; if (st.touch) { clearTimeout(st.timer); st = null; return; } st.drag = true; st.c.classList.add("drag"); }
+        else return;
+      }
+      const t = under(x, y);
+      if (!t || t === st.c) return;
+      const r = t.getBoundingClientRect();
+      box.insertBefore(st.c, x < r.left + r.width / 2 ? t : t.nextElementSibling);
     };
-    function bindChips() {
-      const box = host.querySelector(".pm-chips");
-      let press = null, drag = null, moved = false;
-      const end = () => {
-        clearTimeout(press && press.timer);
-        if (drag) {
-          drag.classList.remove("drag");
-          order = [...box.querySelectorAll(".pm-chip")].map((c) => c.dataset.m);
-          drag = null; moved = true;
-          onChange(cur()); draw();
-        }
-        press = null;
-      };
-      box.addEventListener("pointerdown", (e) => {
-        const c = e.target.closest(".pm-chip"); if (!c) return;
-        moved = false;
-        press = { c, x: e.clientX, y: e.clientY, timer: setTimeout(() => { drag = c; c.classList.add("drag"); if (navigator.vibrate) navigator.vibrate(15); }, 350) };
-      });
-      box.addEventListener("pointermove", (e) => {
-        if (!press) return;
-        if (!drag) { if (Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y) > 10) { clearTimeout(press.timer); press = null; } return; }
-        const el = document.elementFromPoint(e.clientX, e.clientY);
-        const t = el && el.closest(".pm-chip");
-        if (!t || t === drag || t.parentNode !== box) return;
-        const r = t.getBoundingClientRect();
-        box.insertBefore(drag, e.clientX < r.left + r.width / 2 ? t : t.nextElementSibling);
-      });
-      box.addEventListener("pointerup", end);
-      box.addEventListener("pointercancel", end);
-      // 拖曳時不要讓畫面捲動
-      box.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { passive: false });
-      box.addEventListener("contextmenu", (e) => e.preventDefault());
-      box.onclick = (e) => {
-        const c = e.target.closest(".pm-chip"); if (!c || moved) { moved = false; return; }
-        const m = c.dataset.m;
-        if (on.has(m)) { if (on.size > 1) on.delete(m); } else on.add(m);   // 至少要留一個
-        onChange(cur()); draw();
-      };
-    }
-    draw();
+    box.addEventListener("pointermove", (e) => { if (st && !st.touch) move(e.clientX, e.clientY); });
+    box.addEventListener("touchmove", (e) => {
+      if (!st) return;
+      const t = e.touches[0];
+      if (st.drag) e.preventDefault();       // 拖曳中：不要捲動畫面
+      move(t.clientX, t.clientY);
+    }, { passive: false });
+    const up = (e) => {
+      if (!st) return;
+      clearTimeout(st.timer);
+      const s0 = st; st = null;
+      if (s0.drag) { s0.c.classList.remove("drag"); emit(); return; }
+      if (e.type === "pointercancel") return;
+      s0.c.classList.toggle("on");
+      if (!cur().length) s0.c.classList.add("on");   // 至少要選一個
+      emit();
+    };
+    box.addEventListener("pointerup", up);
+    box.addEventListener("pointercancel", (e) => { if (st && st.drag) up(e); else if (st) { clearTimeout(st.timer); st = null; } });
+    box.addEventListener("contextmenu", (e) => e.preventDefault());   // 手機長按不要跳出選單
   }
+  // 收成一行（練習時）或展開
+  function modesFold(host, fold = true) { if (host) host.classList.toggle("fold", fold); }
   // 把一組的模式切成一段一段：連在一起的閃卡算一段一段（每個一輪），連在一起的測驗算一段
   function segments(list) {
     const out = [];
@@ -399,5 +400,5 @@
   }
   document.addEventListener("keydown", (e) => { key(e); });
 
-  window.Practice = { MODES, run, stop, modesUI, segments, isCard, get active() { return !!cur; } };
+  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, get active() { return !!cur; } };
 })();
