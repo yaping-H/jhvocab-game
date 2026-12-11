@@ -178,8 +178,7 @@
   .cnr-g small { display:block; color:var(--muted,#6b7385); margin-top:4px; line-height:1.4; }
   .cnr-batch { margin:14px 0 6px; font-weight:600; }
   .cnr-tabs { display:flex; gap:8px; }
-  .cnr-modes { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; font-size:14px; }
-  .cnr-modes label { display:inline-flex; align-items:center; gap:4px; }
+  .cnr-modes { font-size:14px; }
   .cnr-play.prac > :not(#cnrPrac):not(.cnr-back) { display:none !important; }
   .cnr-play.prac #cnrWord { display:block !important; height:0; overflow:hidden; margin:0; }
   .cnr-goal { font-size:14px; color:var(--muted,#6b7385); }
@@ -231,7 +230,7 @@
   const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell'];
   const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : ['flash']; };
   function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
-  function bindModes() {   // 可以勾選、拖拉或按 ◀ ▶ 換順序：排在前面的先做
+  function bindModes() {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
     Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.modes_t = Date.now(); save(s); });
