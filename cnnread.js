@@ -449,6 +449,18 @@
   .cnr-allw > summary { cursor:pointer; font-size:17px; font-weight:600; padding:10px 12px; border:1px solid var(--line, #d5dbe8); border-radius:12px; background:var(--card, #fff); }
   .cnr-allw > summary small { color:var(--muted, #888); font-weight:400; margin-left:6px; }
   .cnr-allw[open] > summary { margin-bottom:8px; }
+  .cnr-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .cnr-tg { font:inherit; font-size:14px; font-weight:600; color:var(--muted, #6b7385); background:var(--card, #fff); border:1.5px solid var(--line, #d5dbe8); border-radius:999px; padding:3px 9px; cursor:pointer; white-space:nowrap; line-height:1.5; }
+  .cnr-tg.on { color:var(--text, #1f2430); border-color:var(--text, #1f2430); }
+  .cnr-bar { gap:5px; }
+  .cnr-bar .pm-edit { font-size:14px; padding:3px 9px; line-height:1.5; }
+  .cnr-pan { border:1px solid var(--line, #e3e6ee); border-radius:12px; padding:8px 10px; }
+  .cnr-cs { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .cnr-cs .btn { flex:0 0 auto; padding:10px 12px; }
+  .cnr-ct { flex:1; min-width:0; text-align:center; background:var(--card, #fff); border:1px solid var(--line, #e3e6ee); border-radius:12px; padding:10px 8px; }
+  .cnr-cen { font-size:23px; font-weight:600; line-height:1.45; }
+  .cnr-cen .cv-k.now { background:#ffe58a; border-radius:5px; box-shadow:0 0 0 2px #ffe58a; }
+  .cnr-czh { color:var(--muted, #6b7385); margin-top:4px; font-size:16px; }
   .cnr-lespick { display:flex; gap:8px; align-items:center; }
   .cnr-lespick select { flex:1; min-width:0; font-size:17px; padding:10px; border-radius:12px; border:1px solid var(--line, #d5dbe8); background:var(--card, #fff); }
   .cnr-lespick .btn { white-space:nowrap; padding:10px 12px; font-size:17px; flex:0 0 46%; }
@@ -822,10 +834,10 @@
   const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell'];
   const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : ['flash']; };
   function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
-  function bindModes() {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行
+  function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
-    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.modes_t = Date.now(); save(s); });
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.modes_t = Date.now(); save(s); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
   }
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
@@ -860,7 +872,7 @@
     const p = plan(), byId = new Map(allP().map(w => [w.id, w]));
     const wl = gr => gr.ids.filter(id => byId.has(id)).map(id => esc(byId.get(id).w)).join(' · ') || '（片語等，網站上沒有的字）';
     const nNew = p.total - p.learned;
-    let html = '', top = '', pre = '', idx = 0, allF = p.all;
+    let html = '', top = '', pre = '', help = '', idx = 0, allF = p.all, jhv = false;
     if (tab === 'today') {
       // 第一天：還沒背的新單字＋今天已經背過的組，放在同一區（p.groups 裡本來就排在最前面）
       const first = p.groups.filter(x => x.b.fresh || x.b.stage === 1);
@@ -892,18 +904,18 @@
       top += `<label class="cnr-goal">每天背新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>${(g - 1) * SIZE + 1}～${g * SIZE} 個（${g} 組）</option>`).join('')}</select></label>`;
     } else {
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
-      const jh = isJH(dk);
+      const jh = isJH(dk); jhv = jh;
       allF = jh ? jhGroups(dk, p) : p.all.filter(g => g.b.deck === dk);
       pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
-        top += `<details class="cnr-help"><summary>ℹ️ 說明</summary><p class="muted small" style="margin:4px 0 0">${esc(di.name)}：${di.total} 個字照課次排好，每課分成幾組（每組最多 ${SIZE} 個），不用篩字。點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p></details>`;
-      } else if (di) top += `<details class="cnr-help"><summary>ℹ️ 說明</summary><p class="muted small" style="margin:4px 0 0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p></details>
+        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字照課次排好，每課分成幾組（每組最多 ${SIZE} 個），不用篩字。點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
+      } else if (di) top += `${(help = `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>`, '')}
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
       const firstNew = allF.findIndex(g => g.isNew);
       if (!jh) html += '<div class="cnr-groups">';
-      else html += `<details class="cnr-allw"><summary>📖 全部生字 <small>${new Set(allF.map(g => g.b)).size} 課・${allF.length} 組</small></summary>`;   // 各課、各組收在這一層裡
+      else html += `<div class="cnr-pan" id="cnrPanAll" hidden><div class="muted small" style="margin:0 0 6px">${new Set(allF.map(g => g.b)).size} 課・${allF.length} 組</div>`;   // 各課、各組收在「全部生字」裡
       for (const gr of allF) {
         if (jh && gr.g === 0) {
           const gs = allF.filter(x => x.b === gr.b), nl = gs.filter(x => x.learned).length;
@@ -917,14 +929,15 @@
         idx++;
         if (jh && gr.g === gr.b.n - 1) html += '</div></details>';
       }
-      html += jh ? '</details>' : '</div>';
+      html += '</div>';
       if (di && !jh) html += deckAllHtml(dk);
       const nNewF = allF.reduce((a, g) => a + g.newIds.length, 0);
       if (jh) {   // 國中：選年級課次，按開始（從那課第一組還沒背的開始）
-        const les = [...new Set(allF.map(g => g.b))], cur = (allF[firstNew] || allF[0] || {}).b;
+        const les = [...new Set(allF.map(g => g.b))], lastL = localStorage.getItem('cnrJhLes:' + dk);
+        const cur = les.find(b => b.les === lastL) || (allF[firstNew] || allF[0] || {}).b;
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
-          <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div>`;
+          <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
@@ -937,12 +950,19 @@
         : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今日複習任務」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${pre}
+      ${tab === 'new' ? `<div class="cnr-bar" id="cnrBar">${help ? '<button class="cnr-tg" data-t="cnrPanHelp">ℹ️ 說明</button>' : ''}${jhv ? '<button class="cnr-tg" data-t="cnrPanAll">📖 全部生字</button>' : ''}</div>` : ''}
       ${modesHtml()}
-      ${top}
-      ${html}
+      ${help ? `<div class="cnr-pan" id="cnrPanHelp" hidden>${help}</div>` : ''}
+      ${jhv ? html + top : top + html}
     </div>`, { crumb: '看影片學單字' });
     bindHead();
-    bindModes();
+    bindModes(document.getElementById('cnrBar'));
+    const bar = document.getElementById('cnrBar');
+    if (bar) bar.onclick = e => {
+      const b = e.target.closest('.cnr-tg'); if (!b) return;
+      const pan = document.getElementById(b.dataset.t); if (!pan) return;
+      pan.hidden = !pan.hidden; b.classList.toggle('on', !pan.hidden);
+    };
     const list = tab === 'today' ? p : { ...p, groups: allF, mode: 'all' };
     const tu = document.getElementById('cnrTopUp');
     if (tu) tu.onclick = () => topUp(Math.max(1, p.goal - p.doneNew - p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0)));
@@ -959,27 +979,72 @@
     if (tn) tn.onclick = () => showList('', 'new');
     const go = document.getElementById('cnrGo');
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
-    // 國中・翰林：選了課，下面直接放那課的影片（只有登入代號、在朋友名單的人有）
-    const lsel = document.getElementById('cnrLes'), lvb = document.getElementById('cnrLv');
+    // 國中・翰林：選了課，下面直接放那課的影片＋放大字幕（只有登入代號、在朋友名單的人有）；換課就跟著換
+    const lsel = document.getElementById('cnrLes'), lvb = document.getElementById('cnrLv'), cap = document.getElementById('cnrCap');
     if (lsel && lvb) {
-      const KIND = { Dialogue: '對話', Reading: '閱讀' };
+      const KIND = { Dialogue: '對話', Reading: '閱讀' }, me = tok;
+      let ss = [], cur = -1, curK = -1;
+      const capHtml = i => {
+        const x = ss[i]; if (!x) return '';
+        let k = 0;
+        return `<div class="cnr-cs"><button class="btn small" data-c="-1" ${i > 0 ? '' : 'disabled'}>◀</button>
+          <div class="cnr-ct"><div class="cnr-cen">${x[2].split(/(\s+)/).map(c => (!c || /^\s+$/.test(c)) ? esc(c) : `<span class="cv-k" data-k="${k++}">${esc(c)}</span>`).join('')}</div><div class="cnr-czh">${esc(x[3])}</div></div>
+          <button class="btn small" data-c="1" ${i + 1 < ss.length ? '' : 'disabled'}>▶</button></div>`;
+      };
+      const setCap = i => { cur = i; curK = -1; if (cap) cap.innerHTML = capHtml(i); };
+      const loadV = (v, vs, n) => {
+        lvb.innerHTML = `<div class="cnr-lvf"><div id="cnrLvP"></div></div>
+          <div class="cnr-lvb">${vs.length > 1 ? vs.map((x, j) => `<button class="btn small ${j === n ? 'primary' : ''}" data-k="${j}">${KIND[x[0]] || x[0]}</button>`).join('') : ''}<span style="flex:1"></span><a href="https://www.youtube.com/watch?v=${v[1]}" target="_blank" rel="noopener" class="muted small">在 YouTube 開啟 ↗</a></div>`;
+        makePlayer(document.getElementById('cnrLvP'), v[1]);
+        ss = (JCLIP.__ls || {})[v[1]] || [];
+        setCap(ss.length ? 0 : -1);
+        lvb.onclick = e => { const k = e.target.closest('[data-k]'); if (k) loadV(vs[+k.dataset.k], vs, +k.dataset.k); };
+      };
       const showV = () => {
         const bs = [...new Set(list.groups.map(g => g.b))], b = bs[+lsel.value];
+        if (b) localStorage.setItem('cnrJhLes:' + deckSel(), b.les);
         const vs = (b && JCLIP && JCLIP.__les && JCLIP.__les[b.les]) || [];
-        if (!vs.length) { lvb.innerHTML = ''; return; }
-        const at = i => `<div class="cnr-lvf"><iframe src="https://www.youtube.com/embed/${vs[i][1]}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
-          <div class="cnr-lvb">${vs.length > 1 ? vs.map((v, j) => `<button class="btn small ${j === i ? 'primary' : ''}" data-k="${j}">${KIND[v[0]] || v[0]}</button>`).join('') : ''}<span style="flex:1"></span><a href="https://www.youtube.com/watch?v=${vs[i][1]}" target="_blank" rel="noopener" class="muted small">在 YouTube 開啟 ↗</a></div>`;
-        lvb.innerHTML = at(0);
-        lvb.onclick = e => { const k = e.target.closest('[data-k]'); if (k) lvb.innerHTML = at(+k.dataset.k); };
+        if (!vs.length) { lvb.innerHTML = ''; ss = []; setCap(-1); return; }
+        loadV(vs[0], vs, 0);
+      };
+      if (cap) cap.onclick = async e => {
+        const b = e.target.closest('[data-c]'); if (!b || b.disabled) return;
+        const i = Math.max(0, Math.min(ss.length - 1, cur + (+b.dataset.c)));
+        setCap(i);
+        await Promise.race([playerReady, sleep(6000)]);
+        try { player.seekTo(ss[i][0], true); player.playVideo(); } catch (err) { /* */ }
       };
       lsel.onchange = showV;
       showV();
       if (!JCLIP && cvAcc()) setTimeout(() => { if (JCLIP && document.getElementById('cnrLv') === lvb) showV(); }, 2500);   // 影片資料還在讀
+      // 播到哪一句，放大字幕就換到那一句；念到的字標起來
+      (async () => {
+        while (me === tok && document.getElementById('cnrCap') === cap) {
+          await sleep(120);
+          if (!ss.length) continue;
+          let t = -1;
+          try { t = player && player.getCurrentTime ? player.getCurrentTime() : -1; } catch (err) { /* */ }
+          if (t < 0) continue;
+          let i = -1;
+          for (let j = 0; j < ss.length; j++) if (ss[j][0] <= t + 0.15) i = j; else break;
+          if (i >= 0 && i !== cur) setCap(i);
+          const wt = i >= 0 ? ss[i][4] || [] : [];
+          let kk = -1;
+          for (let j = 0; j < wt.length; j++) if (wt[j] <= t + 0.05) kk = j; else break;
+          if (i >= 0 && t > ss[i][1] + 0.3) kk = -1;
+          if (kk !== curK) {
+            const o = cap.querySelector('.cv-k.now'); if (o) o.classList.remove('now');
+            const n = kk >= 0 && cap.querySelector(`.cv-k[data-k="${kk}"]`); if (n) n.classList.add('now');
+            curK = kk;
+          }
+        }
+      })();
     }
     const lgo = document.getElementById('cnrLesGo');
     if (lgo) lgo.onclick = () => {
       Speech.unlock();
       const bs = [...new Set(list.groups.map(g => g.b))], b = bs[+document.getElementById('cnrLes').value];
+      if (b) localStorage.setItem('cnrJhLes:' + deckSel(), b.les);
       let k = list.groups.findIndex(g => g.b === b && g.isNew);
       if (k < 0) k = list.groups.findIndex(g => g.b === b);
       if (k >= 0) play(list, k);

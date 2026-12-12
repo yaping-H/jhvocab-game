@@ -36,6 +36,15 @@
   /* 還沒打開過設定：按鈕會閃，提醒去設定（打開一次就不閃了，每台裝置各自記） */
   @keyframes pm-glow { 0%,100% { box-shadow:0 0 0 0 rgba(47,111,222,.55); background:#eef4ff; } 50% { box-shadow:0 0 0 6px rgba(47,111,222,0); background:#ffe98a; } }
   .pm-row.fold.pm-new .pm-edit { animation:pm-glow 1.4s ease-in-out infinite; }
+  /* 「設定練習模式」按鈕放在別的地方（sumHost，例如和其他按鈕同一行） */
+  .pm-sumhost .pm-sum { margin:0; display:inline-flex; }
+  .pm-sumhost .pm-e1 { display:none; }
+  .pm-sumhost.fold .pm-e1 { display:inline; }
+  .pm-sumhost.fold .pm-e2 { display:none; }
+  .pm-sumhost.fold.pm-new .pm-edit { animation:pm-glow 1.4s ease-in-out infinite; }
+  .pm-row.pm-out.fold { display:none; }
+  .pm-row.pm-out .pm-mtxt { margin-bottom:6px; color:var(--muted,#6b7385); }
+  .pm-row.pm-out .pm-mtxt b { color:var(--text,#1f2430); }
   .pm-tip { color:var(--muted,#8a91a3); font-size:14px; margin-top:4px; }
   .pr { text-align:center; }
   .pr-head { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted,#6b7385); margin-bottom:10px; }
@@ -377,26 +386,35 @@
   const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "聽音選字", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難" };
   const ORDER = Object.keys(MODES);
   const isCard = (m) => m === "flash" || m === "quick";
-  function modesUI(host, list, onChange) {
+  function modesUI(host, list, onChange, sumHost) {
     css();
     list = (list || []).filter((m) => MODES[m]);
     const all = list.concat(ORDER.filter((m) => !list.includes(m)));
     host.classList.add("pm-row");
     host.innerHTML = `<div class="pm-sum" title="點一下展開／收起，改練習模式"></div>
+      ${sumHost ? '<div class="pm-mtxt"></div>' : ""}
       <div class="pm-chips">${all.map((m) => `<span class="pm-chip ${list.includes(m) ? "on" : ""}" data-m="${m}" title="${MODES[m]}">${SHORT[m]}</span>`).join("")}</div>
       <div class="pm-tip">點一下變藍＝要練，照排的順序做；按住拖曳可以換順序</div>`;
-    const box = host.querySelector(".pm-chips");
+    const box = host.querySelector(".pm-chips"), sumEl = host.querySelector(".pm-sum");
+    if (sumHost) { sumHost.querySelectorAll(":scope > .pm-sum").forEach((x) => x.remove()); sumHost.classList.add("pm-sumhost"); sumHost.prepend(sumEl); host.classList.add("pm-out"); }
+    host._sync = () => { if (sumHost) { sumHost.classList.toggle("fold", host.classList.contains("fold")); sumHost.classList.toggle("pm-new", host.classList.contains("pm-new")); } };
     const chips = () => [...box.querySelectorAll(".pm-chip")];
     const cur = () => chips().filter((c) => c.classList.contains("on")).map((c) => c.dataset.m);
-    const sum = () => { host.querySelector(".pm-sum").innerHTML = `<span>練習模式：<b>${cur().map((m) => SHORT[m]).join(" → ")}</b></span><span class="pm-edit"><span class="pm-e1">✎ 設定練習模式 ▾</span><span class="pm-e2">收起 ▴</span></span>`; };
+    const sum = () => {
+      const txt = `練習模式：<b>${cur().map((m) => SHORT[m]).join(" → ")}</b>`;
+      if (sumHost) { host.querySelector(".pm-mtxt").innerHTML = txt; }
+      sumEl.innerHTML = (sumHost ? "" : `<span>${txt}</span>`) + `<span class="pm-edit"><span class="pm-e1">✎ 設定練習模式 ▾</span><span class="pm-e2">收起 ▴</span></span>`;
+    };
     const emit = () => { sum(); onChange(cur()); };
     sum();
     const SEEN = "pm-modes-seen";
     try { host.classList.toggle("pm-new", !localStorage.getItem(SEEN)); } catch (e) { /* */ }
-    host.querySelector(".pm-sum").onclick = () => {
+    host._sync();
+    sumEl.onclick = () => {
       host.classList.toggle("fold");   // 再按一次收起
       try { localStorage.setItem(SEEN, "1"); } catch (e) { /* */ }
       host.classList.remove("pm-new");
+      host._sync();
     };
     // 按住拖曳（滑鼠：按住移動就拖；手機：按住 0.35 秒再拖，才不會擋到捲動）
     let st = null;
@@ -439,7 +457,7 @@
     box.addEventListener("contextmenu", (e) => e.preventDefault());   // 手機長按不要跳出選單
   }
   // 收成一行（練習時）或展開
-  function modesFold(host, fold = true) { if (host) host.classList.toggle("fold", fold); }
+  function modesFold(host, fold = true) { if (host) { host.classList.toggle("fold", fold); if (host._sync) host._sync(); } }
   // 把一組的模式切成一段一段：連在一起的閃卡算一段一段（每個一輪），連在一起的測驗算一段
   function segments(list) {
     const out = [];
