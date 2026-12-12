@@ -88,6 +88,23 @@
       return { id, name: d.name, tag: d.tag, total: (d.words || []).length, added, known: Object.keys(kn).length, left: left.length, leftW: left, audio: d.audio };
     });
   }
+  // 字庫的全部生字，照課次（翰林：課內照影片出現的順序，🎬＝影片裡有）
+  function deckAllHtml(did) {
+    const d = DECKS()[did]; if (!d) return '';
+    const s = load(), v = (s.decks || {})[did] || {}, kn = v.known || {};
+    const mine = new Set(allW().map(w => w.w));
+    const jw = typeof Store !== 'undefined' && Store.data && Store.data.words || {};
+    const les = [];
+    for (const x of d.words || []) {
+      const k = x.les || '';
+      if (!les.length || les[les.length - 1][0] !== k) les.push([k, []]);
+      les[les.length - 1][1].push(x);
+    }
+    const anyV = (d.words || []).some(x => x.v);
+    return `<div class="cnr-batch">📖 全部生字（照課次）<span>${anyV ? '每課前面是影片裡出現的字（照出現的順序，🎬），後面是影片裡沒有的字。' : ''}綠色＝已加入，灰色＝認得，點字聽發音</span></div>
+      <div class="dk-all">${les.map(([k, ws]) => `<details ${les.length < 3 ? 'open' : ''}><summary>${esc(k || '其他')} <small>${ws.length} 字・已加入 ${ws.filter(x => mine.has(x.w)).length}</small></summary>
+        <div class="dk-ws">${ws.map(x => `<span class="dk-w ${mine.has(x.w) ? 'in' : kn[x.w] || (x.j && jw[x.j]) ? 'kn' : ''}" data-w="${esc(x.w)}">${x.v ? '🎬' : ''}${esc(x.w)}<small>${esc(String(x.zh || '').split(/[；;,，]/)[0])}</small></span>`).join('')}</div></details>`).join('')}</div>`;
+  }
   const deckSel = () => { const v = localStorage.getItem('cnnDeck') || ''; return DECKS()[v] ? v : ''; };
   function srcTag(gr) {
     const byId = new Map(allW().map(w => [w.id, w]));
@@ -377,6 +394,14 @@
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-modes { font-size:17px; }
   .cnr-tag.src { background:#fff6db; color:#8a6400; }
+  .dk-all details { border:1px solid var(--line,#dde2ee); border-radius:10px; margin:6px 0; background:var(--card,#fff); }
+  .dk-all summary { padding:10px 12px; font-weight:600; cursor:pointer; font-size:17px; }
+  .dk-all summary small { font-weight:400; color:var(--muted,#6b7385); margin-left:6px; }
+  .dk-ws { display:flex; flex-wrap:wrap; gap:6px; padding:0 10px 10px; }
+  .dk-w { padding:5px 9px; border-radius:8px; background:#f3f5fa; cursor:pointer; font-size:16px; }
+  .dk-w small { display:block; font-size:12px; color:var(--muted,#6b7385); }
+  .dk-w.in { background:#e3f6ea; }
+  .dk-w.kn { opacity:.55; }
   .cv-code { display:flex; gap:6px; margin-top:8px; }
   .cv-code input { flex:1; min-width:0; font:inherit; font-size:20px; letter-spacing:2px; padding:8px 10px; border:2px solid var(--line,#dde2ee); border-radius:10px; text-transform:uppercase; }
   .cv-card { display:flex; flex-direction:column; gap:6px; }
@@ -803,6 +828,7 @@
         idx++;
       }
       html += '</div>';
+      if (di) html += deckAllHtml(dk);
       const nNewF = allF.reduce((a, g) => a + g.newIds.length, 0);
       top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
@@ -826,6 +852,8 @@
     const dsel = document.getElementById('cnrDeck');
     if (dsel) dsel.onchange = () => { localStorage.setItem('cnnDeck', dsel.value); showList('', 'new'); };
     const dgo = document.getElementById('cnrDeckGo');
+    const dka = document.querySelector('.dk-all');
+    if (dka) dka.onclick = e => { const w = e.target.closest('.dk-w'); const x = w && deckWord(w.dataset.w); if (x) { Speech.stop(); sayW({ id: x.x.id, w: x.x.w, j: x.j, au: x.au }); } };
     if (dgo) dgo.onclick = () => screenDeck(deckSel(), SIZE, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'));
     // 每天背新字：選一次就記住（有登入代號會跟著雲端存檔，電腦版也用同一個），隨時可以改
     const gs = document.getElementById('cnrGoal');
