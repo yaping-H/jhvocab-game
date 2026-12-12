@@ -33,6 +33,9 @@
   .pm-row.fold .pm-e2 { display:none; }
   .pm-row.fold .pm-chips, .pm-row.fold .pm-tip { display:none; }
   .pm-row.fold .pm-sum { margin-bottom:0; }
+  /* 還沒打開過設定：按鈕會閃，提醒去設定（打開一次就不閃了，每台裝置各自記） */
+  @keyframes pm-glow { 0%,100% { box-shadow:0 0 0 0 rgba(47,111,222,.55); background:#eef4ff; } 50% { box-shadow:0 0 0 6px rgba(47,111,222,0); background:#ffe98a; } }
+  .pm-row.fold.pm-new .pm-edit { animation:pm-glow 1.4s ease-in-out infinite; }
   .pm-tip { color:var(--muted,#8a91a3); font-size:14px; margin-top:4px; }
   .pr { text-align:center; }
   .pr-head { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted,#6b7385); margin-bottom:10px; }
@@ -385,10 +388,16 @@
     const box = host.querySelector(".pm-chips");
     const chips = () => [...box.querySelectorAll(".pm-chip")];
     const cur = () => chips().filter((c) => c.classList.contains("on")).map((c) => c.dataset.m);
-    const sum = () => { host.querySelector(".pm-sum").innerHTML = `<span>練習模式：<b>${cur().map((m) => SHORT[m]).join(" → ")}</b></span><span class="pm-edit"><span class="pm-e1">✎ 改練習模式 ▾</span><span class="pm-e2">收起 ▴</span></span>`; };
+    const sum = () => { host.querySelector(".pm-sum").innerHTML = `<span>練習模式：<b>${cur().map((m) => SHORT[m]).join(" → ")}</b></span><span class="pm-edit"><span class="pm-e1">✎ 設定練習模式 ▾</span><span class="pm-e2">收起 ▴</span></span>`; };
     const emit = () => { sum(); onChange(cur()); };
     sum();
-    host.querySelector(".pm-sum").onclick = () => host.classList.toggle("fold");   // 再按一次收起
+    const SEEN = "pm-modes-seen";
+    try { host.classList.toggle("pm-new", !localStorage.getItem(SEEN)); } catch (e) { /* */ }
+    host.querySelector(".pm-sum").onclick = () => {
+      host.classList.toggle("fold");   // 再按一次收起
+      try { localStorage.setItem(SEEN, "1"); } catch (e) { /* */ }
+      host.classList.remove("pm-new");
+    };
     // 按住拖曳（滑鼠：按住移動就拖；手機：按住 0.35 秒再拖，才不會擋到捲動）
     let st = null;
     const under = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(".pm-chip"); };
