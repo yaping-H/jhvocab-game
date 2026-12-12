@@ -44,13 +44,15 @@
     const raw = localStorage.getItem(KEY) || '';
     if (_aw && raw === _awRaw && base === _awBase) return _aw;
     const s = load(), have = new Set(base.map(w => w.w));
-    const out = base.map(w => { const d = w.deck && deckWord(w.w); return d ? { ...w, au: d.au, ax: d.ax } : w; });
+    const zm = s.zhm || {};   // 我的翻譯（手機版或電腦版改的，誰後改用誰的）
+    const myZh = w => { const m = zm[w.w]; return m && m[0] ? { ...w, zh: m[0], pos: '' } : w; };
+    const out = base.map(w => { const d = w.deck && deckWord(w.w); return myZh(d ? { ...w, au: d.au, ax: d.ax } : w); });
     for (const [did, v] of Object.entries(s.decks || {})) {
       for (const [lem, date] of Object.entries(v.add || {}).sort((a, b) => (a[1] || '').localeCompare(b[1] || ''))) {
         const d = deckWord(lem);
         if (!d || have.has(lem)) continue;
         have.add(lem);
-        out.push({ id: d.x.id, w: lem, kk: d.x.kk, pos: '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax });
+        out.push(myZh({ id: d.x.id, w: lem, kk: d.x.kk, pos: '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax }));
       }
     }
     _aw = out; _awRaw = raw; _awBase = base;
@@ -354,6 +356,13 @@
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-modes { font-size:14px; }
   .cnr-tag.src { background:#fff6db; color:#8a6400; }
+  .cnr-steps { display:flex; align-items:center; gap:6px; margin:0 0 6px; }
+  .cnr-steps > .btn { padding:4px 8px; font-size:13px; white-space:nowrap; }
+  .cnr-sl { display:flex; gap:4px; flex:1; justify-content:center; flex-wrap:wrap; }
+  .cnr-st { border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:3px 9px; font:inherit; font-size:13px; cursor:pointer; }
+  .cnr-st.done { color:inherit; border-color:#9cc3a0; background:#eef8ef; }
+  .cnr-st.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
+  .cnr-zhed { border:none; background:none; cursor:pointer; font-size:16px; padding:0 2px; opacity:.6; }
   .cnr-topup { border-color:#e0a800 !important; }
   .cnr-dlg { position:fixed; inset:0; background:rgba(20,24,34,.45); display:flex; align-items:center; justify-content:center; z-index:300; }
   .cnr-dbox { background:var(--card,#fff); color:inherit; border-radius:14px; padding:16px 18px; width:min(520px,94vw); box-shadow:0 10px 40px rgba(0,0,0,.25); }
@@ -370,7 +379,7 @@
   .cnr-sb .btn { font-size:18px; padding:12px 22px; min-width:120px; }
   .cnr-sf { display:flex; gap:6px; align-items:center; margin-top:14px; flex-wrap:wrap; }
   .growth-btn { margin-left:auto; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); border-radius:10px; padding:5px 7px; cursor:pointer; line-height:0; }
-  .cnr-play.prac > :not(#cnrPrac):not(.cnr-back) { display:none !important; }
+  .cnr-play.prac > :not(#cnrPrac):not(.cnr-back):not(.cnr-steps) { display:none !important; }
   .cnr-play.prac #cnrWord { display:block !important; height:0; overflow:hidden; margin:0; }
   .cnr-goal { font-size:14px; color:var(--muted,#6b7385); }
   .cnr-goal select { font:inherit; padding:4px 6px; border-radius:8px; margin-left:4px; }
@@ -547,13 +556,14 @@
     }
   }
 
-  function play(p, k) {
+  function play(p, k, seg0 = 0) {
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => allW().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
     screen(`<div class="card cnr-play">
       <button class="cnr-back" id="cnrBack">← 回列表</button>
       <div class="cnr-top"><span id="cnrName"></span><span id="cnrProg"></span></div>
+      <div class="cnr-steps" id="cnrSteps"></div>
       <div class="cnr-word" id="cnrWord"></div>
       <div class="cnr-kk" id="cnrKk"></div>
       <div class="cnr-zh" id="cnrZh"></div>
@@ -569,7 +579,7 @@
       </div>
     </div>`, { crumb: 'CNN 跟讀複習' });
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
-    const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
+    const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null, seg0, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
     document.getElementById('cnrStop').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrBack').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrEx').onclick = e => {
@@ -584,6 +594,26 @@
     };
     const go = d => { r.jump = Math.max(0, Math.min(r.p.groups[r.k].ids.length - 1, r.i + d)); Speech.stop(); try { player && player.pauseVideo(); } catch (e) { /* */ } };
     document.getElementById('cnrPrev').onclick = () => go(-1);
+    // 關卡列：點關卡直接跳過去；上一組／下一組直接換組
+    document.getElementById('cnrSteps').onclick = e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.s != null) return play(r.p, r.k, +b.dataset.s);
+      const nk = r.k + (+b.dataset.g);
+      if (nk >= 0 && nk < r.p.groups.length) { play(r.p, nk); toast(`換到${gName(r.p.groups[nk])}`); }
+    };
+    // 改中文（我的翻譯）：存起來跟著代號同步，電腦版的生字庫也會改
+    document.getElementById('cnrZh').onclick = e => {
+      if (!e.target.closest('#cnrZhEd') || !r.cur) return;
+      const w = r.cur;
+      if (!r.paused) document.getElementById('cnrPause').click();
+      const v = prompt(`「${w.w}」的中文意思（全部刪掉＝改回原本的意思）`, w.zh);
+      if (v === null) return;
+      const s = load(); s.zhm = s.zhm || {}; s.zhm[w.w] = [v.trim(), Date.now()]; save(s);
+      if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+      const nw = allW().find(x => x.w === w.w) || w;
+      r.cur = nw; document.getElementById('cnrZh').innerHTML = zhPos(nw) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>';
+      toast(v.trim() ? '已改中文（電腦版也會跟著改）' : '已改回原本的意思');
+    };
     document.getElementById('cnrNext').onclick = () => go(1);
     loop(r);
   }
@@ -598,9 +628,10 @@
     const gr = r.p.groups[r.k];
     document.getElementById('cnrName').textContent = gName(gr);
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
-    document.getElementById('cnrWord').textContent = w.w;
+    document.getElementById('cnrWord').innerHTML = Practice.sylHtml ? Practice.sylHtml(w.w) : esc(w.w);   // 音節兩色
+    r.cur = w;
     document.getElementById('cnrKk').textContent = w.kk ? `[${w.kk}]` : '';
-    document.getElementById('cnrZh').innerHTML = zhPos(w);
+    document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>';
     document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
   }
 
@@ -712,6 +743,16 @@
     return true;
   }
 
+  // 關卡列：◀ 上一組 ①閃卡 ②看英選中 … 下一組 ▶
+  function steps(r, segs, si) {
+    const el = document.getElementById('cnrSteps'); if (!el) return;
+    const S = Practice.SHORT || {}, N = '①②③④⑤⑥⑦⑧⑨';
+    const name = sg => sg.card ? (S[sg.card] || sg.card) : sg.quiz.map(m => S[m] || m).join('＋');
+    el.innerHTML = `<button class="btn small" data-g="-1" ${r.k > 0 ? '' : 'disabled'}>◀ 上一組</button>
+      <span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}">${N[i] || i + 1} ${esc(name(sg))}</button>`).join('')}</span>
+      <button class="btn small" data-g="1" ${r.k + 1 < r.p.groups.length ? '' : 'disabled'}>下一組 ▶</button>`;
+  }
+
   async function loop(r) {
     const byId = new Map(allW().map(w => [w.id, w]));
     while (alive(r)) {
@@ -722,8 +763,10 @@
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
       const segs = Practice.segments(curModes());
       let act = 'next', first = true;
-      for (let si = 0; si < segs.length; si++) {
+      const s0 = Math.min(r.seg0 || 0, segs.length - 1); r.seg0 = 0;
+      for (let si = s0; si < segs.length; si++) {
         const sg = segs[si];
+        steps(r, segs, si);
         if (sg.card) {
           r.noClip = sg.card === 'quick';   // 快速閃卡：不播原句
           if (!first) r.i = 0;
@@ -732,7 +775,7 @@
             while (r.paused && alive(r)) await sleep(80);
             if (!alive(r)) return;
             if (r.jump != null) { r.i = r.jump; r.jump = null; }
-            const w = byId.get(gr.ids[r.i]);
+            const w = allW().find(x => x.id === gr.ids[r.i]);
             const fin = w ? await playWord(r, w) : true;
             if (!alive(r)) return;
             if (r.jump != null) continue;

@@ -477,5 +477,58 @@
   }
   document.addEventListener("keydown", (e) => { key(e); });
 
-  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, get active() { return !!cur; } };
+  // 音節：把長單字切成音節（和單字王一樣的規則），字卡上用兩種顏色交替標出，例：im·peach·ment
+  const BLENDS = new Set(["bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "pl", "pr", "sl", "sw", "tr", "tw", "wr", "ch", "sh", "th", "ph", "wh", "kn"]);
+  function syllabify(s) {
+    const low = s.toLowerCase();
+    if (low.length < 7) return [s];
+    const isV = (i) => {
+      const c = low[i];
+      if ("aeiou".includes(c)) return !(c === "u" && low[i - 1] === "q");
+      if (c === "y") return i > 0 && !"aeiou".includes(low[i - 1]);
+      return false;
+    };
+    const groups = [];
+    for (let i = 0; i < low.length;) {
+      if (isV(i)) { let j = i; while (j < low.length && isV(j)) j++; groups.push([i, j]); i = j; } else i++;
+    }
+    if (groups.length > 1) {   // 字尾不發音的 e（但保留 -ble、-tle 這類音節）
+      const g = groups[groups.length - 1], n = low.length;
+      if (g[0] === n - 1 && low[n - 1] === "e" && !(low[n - 2] === "l" && !isV(n - 3))) groups.pop();
+    }
+    const cuts = [];
+    for (let k = 0; k < groups.length - 1; k++) {
+      const a = groups[k][1], b = groups[k + 1][0], n = b - a;
+      let cut;
+      if (n <= 1) cut = a;
+      else if (BLENDS.has(low.slice(b - 2, b))) cut = b - 2;
+      else cut = b - 1;
+      if (n >= 2 && low.slice(a, a + 2) === "ck") cut = a + 2;
+      if (n >= 2 && low.slice(a, a + 2) === "ng" && n > 2) cut = a + 2;
+      cuts.push(cut);
+    }
+    const parts = []; let prev = 0;
+    for (const c of cuts) if (c > prev && c < low.length) { parts.push(s.slice(prev, c)); prev = c; }
+    parts.push(s.slice(prev));
+    const out = [];
+    for (const p of parts) {
+      if (out.length && (p.length < 2 || out[out.length - 1].length < 2)) out[out.length - 1] += p; else out.push(p);
+    }
+    return out;
+  }
+  // 字卡上的單字：音節兩色交替（片語每個字各自切）
+  function sylHtml(word) {
+    let k = 0;
+    return String(word || "").split(/([^A-Za-z]+)/).map((t) => {
+      if (!/[A-Za-z]/.test(t)) return esc(t);
+      return syllabify(t).map((sg) => `<span class="syl${k++ % 2}">${esc(sg)}</span>`).join("");
+    }).join("");
+  }
+  if (!document.getElementById("sylCss")) {
+    const st = document.createElement("style"); st.id = "sylCss";
+    st.textContent = ".syl1 { color: var(--brand, #2f6fde); }";
+    document.head.appendChild(st);
+  }
+
+  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, syllabify, sylHtml, get active() { return !!cur; } };
 })();

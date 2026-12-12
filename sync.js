@@ -94,10 +94,16 @@
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
-        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks) }, t: Math.max(a.t, b.t) };
+        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm) }, t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
     return out;
+  }
+  // 我的翻譯 {字: [中文, 改的時間]}：誰後改用誰的（和電腦版一樣）
+  function mergeZhm(x, y) {
+    const out = { ...(x || {}) };
+    for (const [k, v] of Object.entries(y || {})) if (Array.isArray(v) && (!out[k] || (v[1] || 0) > (out[k][1] || 0))) out[k] = v;
+    return Object.keys(out).length ? { zhm: out } : {};
   }
   // 內建字庫（雅思…）篩過的字：兩邊聯集，同一個字留比較早的日期（和電腦版 decks.merge_part 一樣）
   function mergeDecks(x, y) {
