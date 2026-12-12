@@ -34,7 +34,7 @@
   function deckWord(lemma) {
     if (!_dw) {
       _dw = new Map();
-      for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) _dw.set(x.w, { did, x, au: d.audio + x.a, ax: d.audio + x.ax });
+      for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) _dw.set(x.w, { did, x, au: x.j ? '' : d.audio + x.a, ax: x.j ? '' : d.audio + x.ax, j: x.j || 0 });
     }
     return _dw.get(lemma);
   }
@@ -46,13 +46,13 @@
     const s = load(), have = new Set(base.map(w => w.w));
     const zm = s.zhm || {};   // 我的翻譯（手機版或電腦版改的，誰後改用誰的）
     const myZh = w => { const m = zm[w.w]; return m && m[0] ? { ...w, zh: m[0], pos: '' } : w; };
-    const out = base.map(w => { const d = w.deck && deckWord(w.w); return myZh(d ? { ...w, au: d.au, ax: d.ax } : w); });
+    const out = base.map(w => { const d = w.deck && deckWord(w.w); return myZh(d ? { ...w, au: d.au, ax: d.ax, j: d.j } : w); });
     for (const [did, v] of Object.entries(s.decks || {})) {
       for (const [lem, date] of Object.entries(v.add || {}).sort((a, b) => (a[1] || '').localeCompare(b[1] || ''))) {
         const d = deckWord(lem);
         if (!d || have.has(lem)) continue;
         have.add(lem);
-        out.push(myZh({ id: d.x.id, w: lem, kk: d.x.kk, pos: '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax }));
+        out.push(myZh({ id: d.x.id, w: lem, kk: d.x.kk, pos: '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax, j: d.j }));
       }
     }
     _aw = out; _awRaw = raw; _awBase = base;
@@ -64,7 +64,9 @@
     return Object.entries(DECKS()).map(([id, d]) => {
       const v = (s.decks || {})[id] || {}, kn = v.known || {};
       const added = all.filter(w => w.deck === id).length;
-      const left = (d.words || []).filter(x => !have.has(x.w) && !kn[x.w]);
+      // 國中：單字王裡已經學過的字直接跳過，不用再背一次
+      const jw = typeof Store !== 'undefined' && Store.data && Store.data.words || {};
+      const left = (d.words || []).filter(x => !have.has(x.w) && !kn[x.w] && !(x.j && jw[x.j]));
       return { id, name: d.name, tag: d.tag, total: (d.words || []).length, added, known: Object.keys(kn).length, left: left.length, leftW: left, audio: d.audio };
     });
   }
@@ -108,6 +110,7 @@
   function screenDeck(did, target, onDone) {
     const d = deckInfo().find(x => x.id === did);
     const list = d ? d.leftW.slice(0, target * 5) : [];
+    const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(d.audio + x.a);   // 國中：單字王的錄音
     if (!list.length) { toast('這個字庫都篩完了'); return; }
     const unknown = [], known = [], hist = [];
     let i = 0, closed = false;
@@ -124,7 +127,7 @@
       if (!x) return finish();
       q('w').textContent = x.w; q('kk').textContent = x.kk ? `[${x.kk}]` : ''; q('zh').textContent = '';
       w.querySelector('[data-a="back"]').disabled = !hist.length;
-      playMp3(d.audio + x.a);
+      sayX(x);
     };
     const pick = isKnown => {
       const x = list[i]; if (!x || closed) return;
@@ -152,7 +155,7 @@
       if (a === 'k') pick(true);
       else if (a === 'u') pick(false);
       else if (a === 'back' && hist.length && !closed) { const k = hist.pop(); (k ? known : unknown).pop(); i--; show(); }
-      else if (a === 'say' && list[i]) playMp3(d.audio + list[i].a);
+      else if (a === 'say' && list[i]) sayX(list[i]);
       else if (a === 'zh' && list[i]) q('zh').textContent = list[i].zh;
       else if (a === 'end') finish();
     };
@@ -720,6 +723,7 @@
 
   // 念單字：AI 預錄音檔；練習室把這個字設成「電腦語音」的就用系統語音
   function sayW(w) {
+    if (w.j) return Speech.word({ id: w.j, w: w.w });   // 國中的字：單字王原本的錄音
     if (w.au && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) return playMp3(w.au);   // 字庫的字：字庫附的發音
     if (w.tts && window.speechSynthesis) return Speech.say(w.w, 0.85 * ((S() || {}).speed || 1));
     return Speech.word(w);
