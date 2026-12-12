@@ -42,7 +42,7 @@
     }
     return D;
   };
-  let _aw = null, _awRaw = null, _awBase = null, _dw = null;
+  let _aw = null, _awRaw = null, _awBase = null, _dw = null, JCLIP = null, _awJ = null, jclipTry = '';
   function deckWord(lemma) {
     if (!_dw) {
       _dw = new Map();
@@ -54,7 +54,7 @@
   function allW() {
     const base = (window.CNN && window.CNN.words) || [];
     const raw = localStorage.getItem(KEY) || '';
-    if (_aw && raw === _awRaw && base === _awBase) return _aw;
+    if (_aw && raw === _awRaw && base === _awBase && _awJ === JCLIP) return _aw;
     const s = load(), have = new Set(base.map(w => w.w));
     const zm = s.zhm || {};   // 我的翻譯（手機版或電腦版改的，誰後改用誰的）
     const myZh = w => { const m = zm[w.w]; return m && m[0] ? { ...w, zh: m[0], pos: '' } : w; };
@@ -73,7 +73,12 @@
       have.add(lem);
       out.push(myZh({ id: v.id, w: lem, kk: v.kk, pos: v.pos || '', zh: v.zh, ex: v.ex, exzh: v.exzh, form: v.form, yt: v.yt, t0: v.t0, t1: v.t1, added: v.d, tts: 1 }));
     }
-    _aw = out; _awRaw = raw; _awBase = base;
+    // 翰林影片的句子（只有自己和朋友名單看得到）：還沒有影片原句的字，複習時回播那一句
+    if (JCLIP) for (let i = 0; i < out.length; i++) {
+      const w = out[i], c = !w.yt && JCLIP[w.w];
+      if (c) out[i] = { ...w, yt: c[0], t0: c[1], t1: c[2], ex: c[3], exzh: c[4], form: c[5] || w.w, ax: '' };
+    }
+    _aw = out; _awRaw = raw; _awBase = base; _awJ = JCLIP;
     return out;
   }
   const ordW = (a, b) => (a.deck ? 1 : 0) - (b.deck ? 1 : 0) || a.id - b.id;   // 新字：影片的字先，字庫的字後
@@ -771,7 +776,14 @@
       if (Growth.refresh) Growth.refresh(gb, () => growthData(true));   // 按鈕顯示「今天 NN%」
     }
   }
+  // 登入的代號看得到加密資料時，載入翰林影片的回播句子（一次）
+  function loadJclip() {
+    const acc = cvAcc(); if (!acc || jclipTry === acc.id) return;
+    jclipTry = acc.id;
+    cvGet('vid/jclip.bin').then(d => { JCLIP = d || null; }).catch(() => { jclipTry = ''; });
+  }
   function showList(msg, tab) {
+    loadJclip();
     stopRun();
     tab = tab || localStorage.getItem(TABKEY) || 'today';
     localStorage.setItem(TABKEY, tab);
