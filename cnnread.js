@@ -29,7 +29,19 @@
   /* ---------- 內建字庫（雅思…）：和電腦版一樣先篩「認得／不認得」，不認得的才加進來背 ----------
      s.decks = { 代號: { add: {字: 加入日期}, known: {字: 日期} } }（跟著代號同步，電腦版也會加進生字庫）
      CNN.decks = { 代號: { name, tag, audio, words:[{id,w,kk,zh,ex,exzh,form,a,ax}] } }（編號和電腦版加進來以後一樣） */
-  const DECKS = () => (window.CNN && window.CNN.decks) || {};
+  let _hyd = false;
+  const DECKS = () => {
+    const D = (window.CNN && window.CNN.decks) || {};
+    if (!_hyd && window.WORDS) {   // 國中的字：音標、中文用單字王本來的資料（words.js），cnn.js 只放編號和課次
+      _hyd = true;
+      const J = new Map([...(window.WORDS || []), ...(window.EXTRA_WORDS || [])].map(w => [w.id, w]));
+      for (const d of Object.values(D)) for (const x of d.words || []) {
+        const w = x.j && J.get(x.j);
+        if (w) { if (x.kk == null) x.kk = w.kk || ''; if (x.zh == null) x.zh = w.zh || ''; if (x.pos == null) x.pos = w.pos || ''; }
+      }
+    }
+    return D;
+  };
   let _aw = null, _awRaw = null, _awBase = null, _dw = null;
   function deckWord(lemma) {
     if (!_dw) {
@@ -52,7 +64,7 @@
         const d = deckWord(lem);
         if (!d || have.has(lem)) continue;
         have.add(lem);
-        out.push(myZh({ id: d.x.id, w: lem, kk: d.x.kk, pos: '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax, j: d.j }));
+        out.push(myZh({ id: d.x.id, w: lem, kk: d.x.kk, pos: d.x.pos || '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax, j: d.j }));
       }
     }
     _aw = out; _awRaw = raw; _awBase = base;
@@ -125,7 +137,7 @@
       const x = list[i];
       q('cnt').textContent = `不認得 ${unknown.length} / ${target}・看過 ${hist.length} 個`;
       if (!x) return finish();
-      q('w').textContent = x.w; q('kk').textContent = x.kk ? `[${x.kk}]` : ''; q('zh').textContent = '';
+      q('w').textContent = x.w; q('kk').textContent = (x.kk ? `[${x.kk}]` : '') + (x.les ? `　${x.les}` : ''); q('zh').textContent = '';
       w.querySelector('[data-a="back"]').disabled = !hist.length;
       sayX(x);
     };
