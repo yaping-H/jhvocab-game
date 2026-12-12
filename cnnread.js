@@ -331,7 +331,7 @@
   // 今天的複習：第幾次讀 → 從第一次背那天算起的第幾天
   const STAGE_NAME = ['', '第一天', '第二天', '第四天', '第七天', '第十五天'];
   const gNo = gr => (gr.no != null ? gr.no : gr.g) + 1;
-  const gName = gr => gr.b.all ? `背新單字・第 ${gr.g + 1} 組` : gr.b.fresh ? `第一天・第 ${gNo(gr)} 組` : `${STAGE_NAME[gr.b.stage]}・第 ${gNo(gr)} 組`;
+  const gName = gr => gr.b.all ? `單字庫・第 ${gr.g + 1} 組` : gr.b.fresh ? `第一天・第 ${gNo(gr)} 組` : `${STAGE_NAME[gr.b.stage]}・第 ${gNo(gr)} 組`;
 
   /* ---------- YouTube（只播那一句） ---------- */
   let ytReady = null, player = null, playerReady = null, ytFailed = false;
@@ -485,7 +485,7 @@
     if (!words().length) return '';
     css();
     return `<button class="cnr-entry" id="cnrEntry"><span class="ic">🎬</span>
-      <span><b>CNN 跟讀複習</b><small>今天的複習＋背新單字：每個字念兩次，再播影片原句</small></span></button>`;
+      <span><b>看影片學單字</b><small>影片選字＋今日複習任務＋單字庫：每個字念兩次，再播影片原句</small></span></button>`;
   }
   function bindEntry() {
     const b = document.getElementById('cnrEntry');
@@ -538,7 +538,7 @@
   const fmtDur = s => s ? `${Math.floor(s / 60)} 分 ${String(Math.round(s % 60)).padStart(2, '0')} 秒` : '';
 
   async function showVids(msg, head) {
-    screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p><div class="cnr-groups" id="cvList"></div></div>`, { crumb: 'CNN 跟讀複習' });
+    screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p><div class="cnr-groups" id="cvList"></div></div>`, { crumb: '看影片學單字' });
     bindHead('vid');
     const box = document.getElementById('cvMsg');
     let d;
@@ -554,7 +554,7 @@
     }
     if (!document.getElementById('cvMsg')) return;
     const vs = d.vids || [], va = load().vadd || {};
-    box.textContent = msg || (vs.length ? `點一部影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「背新單字」。` : '還沒有發佈的影片。');
+    box.textContent = msg || (vs.length ? `點一部影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。` : '還沒有發佈的影片。');
     const nAdd = id => Object.values(va).filter(v => v.lid === id).length;
     document.getElementById('cvList').innerHTML = vs.map(v => `<button class="cnr-g cv-card" data-v="${v.id}">
       <img src="https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg" alt="" loading="lazy">
@@ -571,7 +571,7 @@
       <div class="cnr-vid cv-vid"><div id="cnrVid"></div></div>
       <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> 跟著影片捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><span class="muted small" id="cvCnt"></span></div>
       <div class="cv-sents" id="cvSents"></div>
-    </div>`, { crumb: 'CNN 跟讀複習' });
+    </div>`, { crumb: '看影片學單字' });
     document.getElementById('cnrBack').onclick = () => toList('', 'vid');
     let d;
     try { d = await cvGet(`vid/${id}.bin`); } catch (e) { const t = document.getElementById('cvTitle'); if (t) t.textContent = '這部影片讀不出來（可能已經取消發佈）'; return; }
@@ -670,7 +670,7 @@
           ex: s[3], exzh: s[4], form: surf, yt: d.yt, t0: s[1], t1: s[2] };
         save(st);
         el.remove();
-        toast(`加入「${l}」了，在「背新單字」的 🎬 自選影片單字可以背`);
+        toast(`加入「${l}」了，在「單字庫」的 🎬 自選影片單字可以背`);
         redraw();
       }
     };
@@ -689,8 +689,8 @@
   }
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
   function headHtml(tab) {
-    return `<h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 CNN 跟讀複習<button class="growth-btn" id="cnrGrowth" title="學習成長：每天新學、複習、執行率和累積單字量" aria-label="學習成長"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="12" width="4" height="9" rx="1.2" fill="#36b37e"/><rect x="10" y="7" width="4" height="14" rx="1.2" fill="#2f6fde"/><rect x="17" y="3" width="4" height="18" rx="1.2" fill="#e0a800"/></svg></button></h2>
-      <div class="cnr-tabs">${[['vid', '看影片學生字'], ['today', '今天的複習'], ['new', '背新單字']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
+    return `<h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 看影片學單字<button class="growth-btn" id="cnrGrowth" title="學習成長：每天新學、複習、執行率和累積單字量" aria-label="學習成長"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="12" width="4" height="9" rx="1.2" fill="#36b37e"/><rect x="10" y="7" width="4" height="14" rx="1.2" fill="#2f6fde"/><rect x="17" y="3" width="4" height="18" rx="1.2" fill="#e0a800"/></svg></button></h2>
+      <div class="cnr-tabs">${[['vid', '影片選字'], ['today', '今日複習任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
   }
   function bindHead() {
     document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
@@ -735,12 +735,12 @@
       }
       const left = p.groups.filter(g => !g.done).length;
       top = left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
-        : p.groups.length ? '<button class="btn primary big" disabled>今天的複習都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
+        : p.groups.length ? '<button class="btn primary big" disabled>今日複習任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
       if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
       const short = Math.max(0, p.goal - p.doneNew - nFr);   // 新字不夠今天的目標：可以從內建字庫補
       if (short && deckInfo().some(d => d.left)) top += `<button class="btn cnr-topup" id="cnrTopUp">＋ 從內建字庫補（今天還差 ${short} 個新字）</button>`;
-      if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面（想多背可以改「每天背新字」）→ 背新單字</button>`;
+      if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面（想多背可以改「每天背新字」）→ 單字庫</button>`;
       top += `<label class="cnr-goal">每天背新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>${(g - 1) * SIZE + 1}～${g * SIZE} 個（${g} 組）</option>`).join('')}</select></label>`;
     } else {
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
@@ -759,19 +759,19 @@
       html += '</div>';
       const nNewF = allF.reduce((a, g) => a + g.newIds.length, 0);
       top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
-        : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今天的複習。</p>'
+        : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
     }
     screen(`<div class="stack" id="cnrList">
       ${headHtml(tab)}
       <p class="muted small" style="margin:0">${tab === 'today'
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
-        : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今天的複習」。`}</p>
+        : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今日複習任務」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${modesHtml()}
       ${top}
       ${html}
-    </div>`, { crumb: 'CNN 跟讀複習' });
+    </div>`, { crumb: '看影片學單字' });
     bindHead();
     bindModes();
     const list = tab === 'today' ? p : { ...p, groups: allF, mode: 'all' };
@@ -816,7 +816,7 @@
         <button class="btn" id="cnrNext">下一個 ▶</button>
         <button class="btn ghost" id="cnrStop">■ 回列表</button>
       </div>
-    </div>`, { crumb: 'CNN 跟讀複習' });
+    </div>`, { crumb: '看影片學單字' });
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
     const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null, seg0, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
     document.getElementById('cnrStop').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
@@ -1036,7 +1036,7 @@
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
-        if (k < 0) { toList('今天的複習都完成了 🎉', 'today'); return; }
+        if (k < 0) { toList('今日複習任務都完成了 🎉', 'today'); return; }
         r.k = k; r.i = 0; continue;
       }
       if (r.p.mode === 'all') {   // 背新單字：照順序接下一組
@@ -1049,7 +1049,7 @@
       for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
       // 今天的都讀過了（重新複習）：照順序接下一組
       if (nx < 0 && r.again && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
-      if (nx < 0) { toList('今天的複習都完成了 🎉', 'today'); return; }
+      if (nx < 0) { toList('今日複習任務都完成了 🎉', 'today'); return; }
       r.k = nx; r.i = 0;
     }
   }
