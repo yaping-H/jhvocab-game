@@ -432,3 +432,9 @@ table.words .zh-cell { word-break: break-word; }
 
 /* 單字王首頁左上角「← 開始畫面」：做成明顯的按鈕（回到有看影片學單字、學發音的那一頁） */
 #homeBtn[data-top], #homeBtn[data-pron] { background: var(--brand, #2f6fde); color: #fff; border-radius: 999px; padding: 5px 12px; font-weight: 600; text-decoration: none; }
+
+/* 分類 6 格（加了托福、雅思）：手機上擠成一排，還放不下就可以左右滑 */
+@media (max-width: 700px) {
+  .modes:has(> .mode:nth-child(6)) { overflow-x: auto; scrollbar-width: none; gap: 2px; }
+  .modes:has(> .mode:nth-child(6)) .mode { flex: 1 0 auto; white-space: nowrap; padding: 10px 2px; font-size: 12px; }
+}
