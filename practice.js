@@ -60,6 +60,9 @@
   .pr-opts button { font-size:21px !important; font-weight:500; line-height:1.35; padding:14px 12px !important; color:var(--text,#1f2430) !important; }
   .pr-ex { font-size:19px; line-height:1.6; max-width:640px; margin:8px auto 2px; color:var(--text,#1f2430); }
   .pr-ex b { background:#fff1b8; border-radius:3px; padding:0 2px; }
+  .pr-ex { position:relative; }
+  .pr-tk { cursor:pointer; border-bottom:1px dotted #9aa3b5; }
+  .pr-tk:hover { background:#eef3ff; }
   .pr-exzh { font-size:16px; line-height:1.6; max-width:640px; margin:0 auto 4px; color:var(--muted,#6b7385); min-height:1.6em; }
   .pr-opts button, .pr-letters button { font:inherit; font-size:18px; padding:12px 10px; border-radius:12px; border:2px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
   .pr-opts button:hover, .pr-letters button:hover { border-color:var(--brand,#2f6fde); }
@@ -133,6 +136,8 @@
       box.querySelector(".pr-q").innerHTML = mode === "listen"
         ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div><div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
         : `<div class="pr-word">${esc(w.w)}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">選出正確的中文意思</div>`;
+      const pex = box.querySelector(".pr-ex");
+      if (pex && P.onWord) pex.onclick = (e) => { const t = e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); };
       const opts = document.createElement("div"); opts.className = "pr-opts";
       opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("");
       box.querySelector(".pr-q").appendChild(opts);
@@ -343,7 +348,9 @@
     if (!ex || !ex.en) return "";
     const f = (ex.form || w.w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const m = new RegExp(`\\b${f}\\b`, "i").exec(ex.en);
-    const en = m ? esc(ex.en.slice(0, m.index)) + `<b>${esc(m[0])}</b>` + esc(ex.en.slice(m.index + m[0].length)) : esc(ex.en);
+    // P.onWord：例句裡別的字可以點（看意思、加入生字）；正在考的字（加粗）不能點
+    const tk = (t) => P.onWord ? esc(t).replace(/[A-Za-z][A-Za-z'’-]*/g, (x) => (!P.canWord || P.canWord(x, w)) ? `<span class="pr-tk">${x}</span>` : x) : esc(t);
+    const en = m ? tk(ex.en.slice(0, m.index)) + `<b>${esc(m[0])}</b>` + tk(ex.en.slice(m.index + m[0].length)) : tk(ex.en);
     return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}"></div>`;
   }
 

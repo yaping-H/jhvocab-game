@@ -581,6 +581,9 @@
   .cnr-pos { font-size:.65em; color:var(--muted,#8a93a6); margin-left:4px; }
   .cnr-back { align-self:flex-start; background:none; border:0; padding:4px 0; margin:0 0 6px; font-size:15px; color:var(--accent,#2f6fe0); cursor:pointer; }
   .cnr-k { text-decoration:underline dashed #8aa4d6; text-decoration-thickness:1.5px; text-underline-offset:4px; cursor:pointer; }
+  .cnr-k.cnr-kb { text-decoration:none; }
+  .pr-ex .cnr-pop { font-size:16px; line-height:1.5; }
+  .pr-ex .cnr-pop b { background:none; padding:0; }
   .cnr-pop { margin-top:8px; padding:10px 12px; border-radius:10px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); box-shadow:0 6px 18px rgba(0,0,0,.12); }
   .cnr-pop-b { display:flex; gap:8px; margin-top:6px; }
   .cnr-ctl { display:flex; justify-content:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
@@ -1149,7 +1152,7 @@
     document.getElementById('cnrEx').onclick = e => {
       const k = e.target.closest('.cnr-k'); if (!k) return;
       if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
-      wordPop(k.dataset.l, k);
+      wordPop(k.dataset.l, k, r.cur);
     };
     document.getElementById('cnrPause').onclick = () => {
       r.paused = !r.paused;
@@ -1232,24 +1235,50 @@
       const bare = t.toLowerCase().replace(/[^a-z0-9']/g, '');
       const hit = !marked && target && (bare === target || bare === target + 's' || (bare.startsWith(target) && bare.length - target.length <= 3));
       if (hit) { marked = true; return `<mark>${esc(t)}</mark>`; }
-      const lm = bare.length > 2 ? lemmaOf(bare) : '';
-      return lm ? `<span class="cnr-k" data-l="${esc(lm)}">${esc(t)}</span>` : esc(t);
+      const mine = bare.length > 2 ? lemmaOf(bare) : '', xi = mine ? null : exInfo(bare), lm = mine || (xi && xi.lem) || '';
+      // 虛線＝生字裡的字、可以加入的字；常用的簡單字也能點（看意思），但不畫線
+      return lm ? t.replace(/^([^A-Za-z]*)(.*?)([^A-Za-z']*)$/, (_, a, m, b) => `${esc(a)}<span class="cnr-k${mine || xi.id ? '' : ' cnr-kb'}" data-l="${esc(lm)}">${esc(m)}</span>${esc(b)}`) : esc(t);
     }).join('');
   }
-  function wordPop(lemma, anchor) {
+  // 例句的字典（sync_cnn.py 查好的）：字形 → 原形、中文、KK；編號 0＝太簡單（國小程度），只看意思
+  function exInfo(tok) {
+    const E = (window.CNN && window.CNN.exd) || null;
+    const bare = String(tok || '').toLowerCase().replace(/’/g, "'").replace(/[^a-z']/g, '').replace(/^'+|'+$/g, '');
+    if (!bare || !E) return null;
+    const lem = (E.f || {})[bare] || bare, x = (E.w || {})[lem];
+    return x ? { lem, id: x[0], kk: x[1], zh: x[2] } : null;
+  }
+  // 點例句裡的字：意思、音標，還沒在生字裡的可以加入（跟影片選字加的字一樣，排進新單字），例句就用這一句
+  function wordPop(lemma, anchor, ctx) {
     knownSet();
-    const w = lemmaWord.get(lemma);
+    const w = lemmaWord.get(lemma) || allW().find(x => x.w === lemma), info = w ? null : exInfo(lemma);
+    const mine = !!w || ((window.CNN && window.CNN.known) || []).includes(lemma);
     const old = document.getElementById('cnrPop'); if (old) old.remove();
     const el = document.createElement('div');
     el.id = 'cnrPop'; el.className = 'cnr-pop';
+    const surf = anchor.textContent;
     el.innerHTML = w
-      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span><div>${zhPos(w)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" data-a="x">關閉</button></div>`
-      : `<b>${esc(lemma)}</b><div class="muted small">已在你的生字庫（這個字沒有放上網站）</div><div class="cnr-pop-b"><button class="btn" data-a="x">關閉</button></div>`;
-    anchor.closest('.ex').appendChild(el);
+      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span><div>${zhPos(w)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" disabled>✓ 已在生字裡</button><button class="btn" data-a="x">關閉</button></div>`
+      : info ? `<b>${esc(info.lem)}</b> <span class="muted">${info.kk ? '[' + esc(info.kk) + ']' : ''}</span><div>${esc(info.zh)}</div>
+          ${!mine && !info.id ? '<div class="muted small">常用的簡單字，不用加</div>' : ''}
+          <div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>${mine ? '<button class="btn" disabled>✓ 已在生字裡</button>' : info.id ? '<button class="btn primary" data-a="add">＋ 加入生字</button>' : ''}<button class="btn" data-a="x">關閉</button></div>`
+      : `<b>${esc(lemma)}</b><div class="muted small">${mine ? '已在你的生字庫（這個字沒有放上網站）' : '查不到這個字'}</div><div class="cnr-pop-b"><button class="btn" data-a="x">關閉</button></div>`;
+    (anchor.closest('.ex, .pr-ex') || anchor.parentNode).appendChild(el);
     el.onclick = e => {
+      e.stopPropagation();
       const a = e.target.closest('button'); if (!a) return;
-      if (a.dataset.a === 'say' && w) { Speech.stop(); sayW(w); }
+      if (a.dataset.a === 'say') { Speech.stop(); if (w) sayW(w); else Speech.say(info ? info.lem : lemma, 0.85); }
       if (a.dataset.a === 'x') el.remove();
+      if (a.dataset.a === 'add' && info) {
+        const st = load(), c = ctx || {};
+        st.vadd = st.vadd || {};
+        if (!st.vadd[info.lem]) st.vadd[info.lem] = { d: ymd(), id: info.id, t: surf, kk: info.kk, zh: info.zh, pos: '',
+          ex: c.ex || '', exzh: c.exzh || '', form: surf, ...(c.yt && c.t1 > c.t0 ? { yt: c.yt, t0: c.t0, t1: c.t1 } : {}) };
+        save(st);
+        known = null;
+        el.remove();
+        toast(`加入「${info.lem}」了，會排進新單字（第一天）`);
+      }
     };
   }
 
@@ -1392,6 +1421,8 @@
       host, title: gName(gr), modes, words, summary: last,
       // 看英選中：放影片原句（英文、中文）；聽寫難的原句挖空先只在電腦版（cloze:false＝照舊）
       example: pw => { const w = pw.src || {}; return w.ex ? { en: w.ex, zh: w.exzh, form: w.form, clip: null } : null; }, cloze: false,
+      canWord: t => { const b = t.toLowerCase(); return !!((b.length > 2 && lemmaOf(b)) || (exInfo(t) || {}).id); },
+      onWord: (t, el, pw) => { const bare = t.toLowerCase(); wordPop(lemmaOf(bare) || (exInfo(t) || {}).lem || bare, el, pw.src); },
       pool: allW().filter(w => w.added).map(toP),
       speak: x => sayW(x.src),
       onFinish: onFinish ? async () => onFinish() : null,
