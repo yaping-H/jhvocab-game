@@ -531,8 +531,9 @@
   .cnr-deck select { font-size:19px !important; padding:9px 10px !important; flex:1; min-width:0; border-radius:10px !important; }
   .cnr-steps { display:flex; align-items:center; gap:6px; margin:0 0 6px; }
   .cnr-steps > .btn { padding:6px 9px; font-size:14px; white-space:nowrap; }
-  .cnr-sl { display:flex; gap:4px; flex:1; justify-content:center; flex-wrap:wrap; }
-  .cnr-st { border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:5px 11px; font:inherit; font-size:15px; cursor:pointer; }
+  .cnr-sl { display:flex; gap:3px; flex:1; min-width:0; flex-wrap:nowrap; }
+  .cnr-st { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:5px 5px; font:inherit; font-size:13px; letter-spacing:-0.3px; cursor:pointer; }
+  .cnr-st.on { flex:0 0 auto; }
   .cnr-st.done { color:inherit; border-color:#9cc3a0; background:#eef8ef; }
   .cnr-st.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
   .cnr-zhed { border:none; background:none; cursor:pointer; font-size:16px; padding:0 2px; opacity:.6; }
@@ -1308,9 +1309,9 @@
     const el = document.getElementById('cnrSteps'); if (!el) return;
     const S = Practice.SHORT || {}, N = '①②③④⑤⑥⑦⑧⑨';
     const name = sg => sg.card ? (S[sg.card] || sg.card) : sg.quiz.map(m => S[m] || m).join('＋');
-    el.innerHTML = `<button class="btn small" data-g="-1" ${r.k > 0 ? '' : 'disabled'}>◀ 上一組</button>
-      <span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}">${N[i] || i + 1} ${esc(name(sg))}</button>`).join('')}</span>
-      <button class="btn small" data-g="1" ${r.k + 1 < r.p.groups.length ? '' : 'disabled'}>下一組 ▶</button>`;
+    // 一排放得下：只放練習步驟（上一組／下一組拿掉）；步驟多的時候，只有目前這一步寫名稱
+    const many = segs.length > 4;
+    el.innerHTML = `<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}</span>`;
   }
 
   async function loop(r) {
