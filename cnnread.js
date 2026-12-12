@@ -1113,7 +1113,7 @@
       if (off.size) setSkip(ws.filter(w => off.has(w.id)).map(w => w.w), true);
       const ids = gr.ids.filter(id => !off.has(id));
       if (!ids.length) { toList(`劃掉 ${off.size} 個字，以後不會再複習`, 'today'); return; }
-      gr.ids = ids; gr.newIds = (gr.newIds || []).filter(id => !off.has(id)); gr.picked = true;
+      gr.ids = ids; if (gr.newIds) gr.newIds = gr.newIds.filter(id => !off.has(id)); gr.picked = true;
       if (off.size) toast(`劃掉 ${off.size} 個字，以後不會再複習`);
       play(p, k);
     };
@@ -1121,7 +1121,7 @@
 
   function play(p, k, seg0 = 0) {
     const g0 = p.groups[k];
-    if (g0 && g0.b.fresh && !g0.done && !g0.picked && !seg0) return pickNew(p, k);   // 第一天的新單字：先看清單
+    if (g0 && (g0.b.fresh || g0.b.stage === 1) && !g0.picked && !seg0) return pickNew(p, k);   // 第一天的組（讀過的也是）：先看清單，太簡單的劃掉
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => allP().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
@@ -1362,7 +1362,7 @@
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
         if (k < 0) { toList('今日複習任務都完成了 🎉', 'today'); return; }
-        if (r.p.groups[k].b.fresh) { play(r.p, k); return; }
+        if (r.p.groups[k].b.fresh || r.p.groups[k].b.stage === 1) { play(r.p, k); return; }
         r.k = k; r.i = 0; continue;
       }
       if (r.p.mode === 'all') {   // 背新單字：照順序接下一組
