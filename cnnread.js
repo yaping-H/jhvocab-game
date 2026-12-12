@@ -446,6 +446,9 @@
   .cnr-lvb { display:flex; align-items:center; gap:6px; margin-top:6px; }
   .cnr-help > summary { cursor:pointer; color:var(--muted, #6b7385); font-size:14px; display:inline-block; padding:2px 10px; border:1px solid var(--line, #d5dbe8); border-radius:999px; }
   .cnr-help[open] > summary { color:var(--text, #1f2430); }
+  .cnr-allw > summary { cursor:pointer; font-size:17px; font-weight:600; padding:10px 12px; border:1px solid var(--line, #d5dbe8); border-radius:12px; background:var(--card, #fff); }
+  .cnr-allw > summary small { color:var(--muted, #888); font-weight:400; margin-left:6px; }
+  .cnr-allw[open] > summary { margin-bottom:8px; }
   .cnr-lespick { display:flex; gap:8px; align-items:center; }
   .cnr-lespick select { flex:1; min-width:0; font-size:17px; padding:10px; border-radius:12px; border:1px solid var(--line, #d5dbe8); background:var(--card, #fff); }
   .cnr-lespick .btn { white-space:nowrap; padding:10px 12px; font-size:17px; flex:0 0 46%; }
@@ -900,6 +903,7 @@
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
       const firstNew = allF.findIndex(g => g.isNew);
       if (!jh) html += '<div class="cnr-groups">';
+      else html += `<details class="cnr-allw"><summary>📖 全部生字 <small>${new Set(allF.map(g => g.b)).size} 課・${allF.length} 組</small></summary>`;   // 各課、各組收在這一層裡
       for (const gr of allF) {
         if (jh && gr.g === 0) {
           const gs = allF.filter(x => x.b === gr.b), nl = gs.filter(x => x.learned).length;
@@ -913,7 +917,7 @@
         idx++;
         if (jh && gr.g === gr.b.n - 1) html += '</div></details>';
       }
-      if (!jh) html += '</div>';
+      html += jh ? '</details>' : '</div>';
       if (di && !jh) html += deckAllHtml(dk);
       const nNewF = allF.reduce((a, g) => a + g.newIds.length, 0);
       if (jh) {   // 國中：選年級課次，按開始（從那課第一組還沒背的開始）
