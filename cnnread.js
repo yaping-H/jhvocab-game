@@ -377,6 +377,8 @@
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-modes { font-size:17px; }
   .cnr-tag.src { background:#fff6db; color:#8a6400; }
+  .cv-code { display:flex; gap:6px; margin-top:8px; }
+  .cv-code input { flex:1; min-width:0; font:inherit; font-size:20px; letter-spacing:2px; padding:8px 10px; border:2px solid var(--line,#dde2ee); border-radius:10px; text-transform:uppercase; }
   .cv-card { display:flex; flex-direction:column; gap:6px; }
   .cv-card img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:#000; }
   .cv-card b { font-size:16px; line-height:1.35; }
@@ -527,13 +529,42 @@
     const txt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
     return JSON.parse(txt);
   }
+  // 影片碼（朋友用）：分享影片的人在電腦版加你的代號時給的 8 碼
+  const CODEKEY = id => 'jhvocab-vidcode:' + id;
+  const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const hidOf = async id => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8('cnnvid-id:' + id.trim().toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+  let ckP = null, ckFor = '';
+  // 內容鑰匙：keys.json 裡用「你的代號＋密碼」或「你的代號＋影片碼」包起來的那一份
+  function contentKey(acc) {
+    const code = localStorage.getItem(CODEKEY(acc.id)) || '';
+    const tag = [acc.id, acc.pw, code].join('|');
+    if (ckP && ckFor === tag) return ckP;
+    ckFor = tag;
+    ckP = (async () => {
+      const r = await fetch('vid/keys.json?t=' + Date.now(), { cache: 'no-store' });
+      if (r.status === 404) return cvKey(acc);   // 舊格式：直接用自己的密碼
+      if (!r.ok) throw new Error('net');
+      const ent = ((await r.json()).k || {})[await hidOf(acc.id)];
+      if (!ent) throw new Error('notlisted');
+      const unwrap = async pw => { cvKeyP = null; const k = await cvKey({ id: acc.id, pw }); cvKeyP = null; return (await cvDec(k, b64(ent))).k; };
+      let hex = null;
+      try { hex = await unwrap(acc.pw); } catch (e) { /* 不是自己發佈的 → 用影片碼 */ }
+      if (!hex && code) { try { hex = await unwrap(code); } catch (e) { throw new Error('badcode'); } }
+      if (!hex) throw new Error('code');
+      const raw = new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16)));
+      return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    })();
+    ckP.catch(() => { ckP = null; });
+    return ckP;
+  }
   async function cvGet(path) {
     const acc = cvAcc();
     if (!acc) throw new Error('login');
+    const key = await contentKey(acc);
     const r = await fetch(path + '?t=' + Date.now(), { cache: 'no-store' });
     if (r.status === 404) throw new Error('none');
     if (!r.ok) throw new Error('net');
-    try { return await cvDec(await cvKey(acc), await r.arrayBuffer()); } catch (e) { throw new Error(e.message === 'key' ? 'key' : 'bad'); }
+    try { return await cvDec(key, await r.arrayBuffer()); } catch (e) { throw new Error(e.message === 'key' ? 'key' : 'bad'); }
   }
   const fmtDur = s => s ? `${Math.floor(s / 60)} 分 ${String(Math.round(s % 60)).padStart(2, '0')} 秒` : '';
 
@@ -544,12 +575,27 @@
     let d;
     try { d = await cvGet('vid/index.bin'); } catch (e) {
       if (!document.getElementById('cvMsg')) return;
+      if (e.message === 'code' || e.message === 'badcode') {
+        box.innerHTML = `${e.message === 'badcode' ? '<b style="color:var(--bad,#c33)">影片碼不對，請再確認一次。</b><br>' : ''}請輸入分享影片的人給你的<b>影片碼</b>（8 個字，只要輸入一次）：
+          <span class="cv-code"><input id="cvCode" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="例如 K7QM3PXA"><button class="btn primary" id="cvCodeOk">確定</button></span>`;
+        const inp = document.getElementById('cvCode'), go = () => {
+          const v = inp.value.replace(/\s+/g, '').toUpperCase(); if (!v) return;
+          localStorage.setItem(CODEKEY(cvAcc().id), v); showVids('', head);
+        };
+        document.getElementById('cvCodeOk').onclick = go;
+        inp.onkeydown = ev => { if (ev.key === 'Enter') go(); };
+        return;
+      }
       box.innerHTML = {
-        login: '這裡是你在電腦版發佈的影片，要先登入代號才看得到（首頁的「設定」→ 雲端同步）。',
+        login: '要先登入你的代號才看得到這裡的影片。<br><button class="btn primary" id="cvLogin" style="margin-top:8px">⚙️ 到設定登入代號</button>',
+        notlisted: '你的代號還不在可以看的名單上。請把你的代號告訴分享影片的人，請他加你，再給你影片碼。',
+
         none: '還沒有發佈的影片。在電腦版的影片頁按「🌐 發佈到網站」，再按「同步到 GitHub」，影片就會出現在這裡。',
         key: '這些影片是用別的代號發佈的，這個代號打不開。',
         net: '連不上網路，等一下再試。',
       }[e.message] || '影片資料讀不出來，請在電腦版重新「同步到 GitHub」。';
+      const lg = document.getElementById('cvLogin');
+      if (lg) lg.onclick = () => { if (typeof showSettings === 'function') showSettings(); };
       return;
     }
     if (!document.getElementById('cvMsg')) return;
