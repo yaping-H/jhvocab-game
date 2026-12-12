@@ -396,6 +396,25 @@
   .cnr-pop { margin-top:8px; padding:10px 12px; border-radius:10px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); box-shadow:0 6px 18px rgba(0,0,0,.12); }
   .cnr-pop-b { display:flex; gap:8px; margin-top:6px; }
   .cnr-ctl { display:flex; justify-content:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  #cnrToNew { font-size:14px; font-weight:400; padding:8px 12px; }
+  .cnr-play .cnr-zh { font-size:24px; }
+  /* 手機直式：字卡、例句、按鈕縮到一個畫面放得下，控制鈕固定在下面 */
+  @media (max-width:520px) {
+    #cnrList { gap:10px; }
+    .cnr-tabs .btn { padding:8px 6px; font-size:16px; }
+    .cnr-groups { grid-template-columns:1fr; gap:8px; }
+    .cnr-g { padding:10px 12px; }
+    .cnr-play.card { padding:12px 14px 0; }
+    .cnr-play .cnr-word { font-size:34px; }
+    .cnr-play .cnr-kk { font-size:16px; }
+    .cnr-play .cnr-zh { font-size:20px; }
+    .cnr-play .ex { margin-top:8px; padding:8px 10px; }
+    .cnr-play .ex-en { font-size:18px; line-height:1.45; }
+    .cnr-play .ex-zh { font-size:14px; }
+    .cnr-vid { margin-top:8px; }
+    .cnr-ctl { position:sticky; bottom:0; flex-wrap:nowrap; gap:6px; margin:10px -14px 0; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:var(--card,#fff); border-top:1px solid var(--line,#dde2ee); z-index:5; }
+    .cnr-ctl .btn { flex:1; min-width:0; padding:9px 2px; font-size:14px; white-space:nowrap; }
+  }
   @media (max-width:700px) { .cnr-word { font-size:36px; } .cnr-zh { font-size:20px; } .cnr-entry { padding:14px 16px; } }`;
   function css() {
     if (document.getElementById('cnrCss')) return;
