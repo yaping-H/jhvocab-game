@@ -446,7 +446,7 @@
   .cnr-lvb { display:flex; align-items:center; gap:6px; margin-top:6px; }
   .cnr-lespick { display:flex; gap:8px; align-items:center; }
   .cnr-lespick select { flex:1; min-width:0; font-size:17px; padding:10px; border-radius:12px; border:1px solid var(--line, #d5dbe8); background:var(--card, #fff); }
-  .cnr-lespick .btn { white-space:nowrap; padding:10px 18px; font-size:17px; }
+  .cnr-lespick .btn { white-space:nowrap; padding:10px 12px; font-size:17px; flex:0 0 46%; }
   .cnr-les { border:1px solid var(--line, #e3e6ee); border-radius:12px; padding:6px 10px; margin:0 0 8px; }
   .cnr-les > summary { cursor:pointer; padding:6px 0; }
   .cnr-les > summary small { color:var(--muted, #888); margin-left:6px; }
@@ -918,7 +918,7 @@
         const les = [...new Set(allF.map(g => g.b))], cur = (allF[firstNew] || allF[0] || {}).b;
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
-          <button class="btn primary" id="cnrLesGo">▶ 背單字</button></div><div id="cnrLv"></div>`;
+          <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div>`;
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
