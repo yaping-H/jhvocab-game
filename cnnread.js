@@ -444,6 +444,8 @@
   .cnr-lvf { position:relative; padding-top:56.25%; background:#000; border-radius:12px; overflow:hidden; }
   .cnr-lvf iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
   .cnr-lvb { display:flex; align-items:center; gap:6px; margin-top:6px; }
+  .cnr-help > summary { cursor:pointer; color:var(--muted, #6b7385); font-size:14px; display:inline-block; padding:2px 10px; border:1px solid var(--line, #d5dbe8); border-radius:999px; }
+  .cnr-help[open] > summary { color:var(--text, #1f2430); }
   .cnr-lespick { display:flex; gap:8px; align-items:center; }
   .cnr-lespick select { flex:1; min-width:0; font-size:17px; padding:10px; border-radius:12px; border:1px solid var(--line, #d5dbe8); background:var(--card, #fff); }
   .cnr-lespick .btn { white-space:nowrap; padding:10px 12px; font-size:17px; flex:0 0 46%; }
@@ -892,8 +894,8 @@
       pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
-        top += `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字照課次排好，每課分成幾組（每組最多 ${SIZE} 個），不用篩字。點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
-      } else if (di) top += `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>
+        top += `<details class="cnr-help"><summary>ℹ️ 說明</summary><p class="muted small" style="margin:4px 0 0">${esc(di.name)}：${di.total} 個字照課次排好，每課分成幾組（每組最多 ${SIZE} 個），不用篩字。點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p></details>`;
+      } else if (di) top += `<details class="cnr-help"><summary>ℹ️ 說明</summary><p class="muted small" style="margin:4px 0 0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p></details>
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
       const firstNew = allF.findIndex(g => g.isNew);
