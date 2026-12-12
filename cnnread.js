@@ -393,6 +393,8 @@
   .cv-zh { font-size:15px; color:var(--muted,#6b7385); margin-top:2px; }
   .cv-sents.nozh .cv-zh { display:none; }
   .cv-w { cursor:pointer; border-radius:4px; }
+  .cv-k { border-radius:4px; transition:background .08s; }
+  .cv-k.now { background:#ffd84d; box-shadow:0 0 0 2px #ffd84d; }
   .cv-w:hover { background:#e8f0ff; }
   .cv-w.hard { border-bottom:2px dotted #e0a800; }
   .cv-w.mine { border-bottom:2px solid #36b37e; }
@@ -581,16 +583,19 @@
     const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
     const mine = () => new Set(allW().map(w => w.w));   // 綠底線＝已經在你的生字裡
     let have = mine();
-    const sentHtml = s => s[3].split(/([A-Za-z][A-Za-z'’-]*)/).map((t, i) => {
+    const wordHtml = c => c.split(/([A-Za-z][A-Za-z'’-]*)/).map((t, i) => {
       if (!(i % 2)) return esc(t);
       const l = lemOf(t), w = dict[l];
       return w ? `<span class="cv-w ${have.has(l) ? 'mine' : w.r > 4000 ? 'hard' : ''}" data-l="${esc(l)}">${esc(t)}</span>` : esc(t);
     }).join('');
+    // 照空白切成一段一段（和電腦版逐字時間對應），播到哪段就 highlight
+    let k = 0;
+    const sentHtml = s => s[3].split(/(\s+)/).map(c => (!c || /^\s+$/.test(c)) ? esc(c) : `<span class="cv-k" data-k="${k++}">${wordHtml(c)}</span>`).join('');
     const draw = () => {
       have = mine();
       document.getElementById('cvSents').innerHTML = d.sents.map((s, i) => `<div class="cv-s" data-i="${i}">
         <button class="cv-play-btn" data-p="${i}" title="從這一句播放">▶</button>
-        <div><div class="cv-en">${sentHtml(s)}</div><div class="cv-zh">${esc(s[4])}</div></div></div>`).join('');
+        <div><div class="cv-en">${(k = 0, sentHtml(s))}</div><div class="cv-zh">${esc(s[4])}</div></div></div>`).join('');
       const n = Object.values(load().vadd || {}).filter(v => v.lid === d.id).length;
       document.getElementById('cvCnt').textContent = n ? `這部已加 ${n} 個生字` : '';
     };
@@ -610,16 +615,22 @@
       if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, draw);
     };
     // 播到哪一句就標起來
-    let cur = -1;
+    let cur = -1, curK = null;
     (async () => {
       while (me === tok && document.getElementById('cvSents')) {
-        await sleep(300);
+        await sleep(120);
         let t = -1;
         let playing = false;
         try { t = player && player.getCurrentTime ? player.getCurrentTime() : -1; playing = player.getPlayerState() === 1; } catch (e) { /* */ }
         if (t < 0) continue;
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
+        // 逐字：這一句裡念到哪一段
+        const wt = k >= 0 ? d.sents[k][6] || [] : [];
+        let kk = -1;
+        for (let i = 0; i < wt.length; i++) if (wt[i] <= t + 0.05) kk = i; else break;
+        const el = kk >= 0 && t < d.sents[k][2] + 0.3 ? sents.querySelector(`.cv-s[data-i="${k}"] .cv-k[data-k="${kk}"]`) : null;
+        if (el !== curK) { if (curK) curK.classList.remove('now'); if (el) el.classList.add('now'); curK = el; }
         if (k === cur) continue;
         const els = sents.querySelectorAll('.cv-s');
         if (cur >= 0 && els[cur]) els[cur].classList.remove('on');
