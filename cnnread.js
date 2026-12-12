@@ -531,8 +531,8 @@
   .cnr-deck select { font-size:19px !important; padding:9px 10px !important; flex:1; min-width:0; border-radius:10px !important; }
   .cnr-steps { display:flex; align-items:center; gap:6px; margin:0 0 6px; }
   .cnr-steps > .btn { padding:6px 9px; font-size:14px; white-space:nowrap; }
-  .cnr-sl { display:flex; gap:3px; flex:1; min-width:0; flex-wrap:nowrap; }
-  .cnr-st { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:5px 5px; font:inherit; font-size:13px; letter-spacing:-0.3px; cursor:pointer; }
+  .cnr-sl { display:flex; gap:3px; flex:1; min-width:0; flex-wrap:nowrap; justify-content:center; }
+  .cnr-st { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:5px 5px; font:inherit; font-size:13px; letter-spacing:-0.3px; cursor:pointer; }
   .cnr-st.on { flex:0 0 auto; }
   .cnr-st.done { color:inherit; border-color:#9cc3a0; background:#eef8ef; }
   .cnr-st.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
@@ -553,7 +553,7 @@
   .cnr-sb .btn { font-size:18px; padding:12px 22px; min-width:120px; }
   .cnr-sf { display:flex; gap:6px; align-items:center; margin-top:14px; flex-wrap:wrap; }
   .growth-btn { margin-left:auto; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); border-radius:10px; padding:5px 7px; cursor:pointer; line-height:0; }
-  .cnr-play.prac > :not(#cnrPrac):not(.cnr-back):not(.cnr-steps) { display:none !important; }
+  .cnr-play.prac > :not(#cnrPrac):not(.cnr-back):not(.cnr-steps):not(.cnr-hd) { display:none !important; }
   .cnr-play.prac #cnrWord { display:block !important; height:0; overflow:hidden; margin:0; }
   .cnr-goal { font-size:17px; color:var(--muted,#6b7385); }
   .cnr-goal select { font:inherit; font-size:17px; padding:7px 8px; border-radius:8px; margin-left:4px; }
@@ -564,6 +564,11 @@
   .cnr-batch span { font-weight:400; color:var(--muted,#6b7385); font-size:13px; margin-left:6px; }
   .cnr-play { max-width:720px; margin:0 auto; }
   .cnr-play .ex-en { font-size:22px; line-height:1.5; } .cnr-play .ex-zh { font-size:17px; }   /* 閃卡例句放大，方便閱讀 */
+  /* ← 回列表（左）・第幾天第幾組（中）・4 / 10（右）排在同一排 */
+  .cnr-hd { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:6px; margin:0 0 6px; }
+  .cnr-hd .cnr-back { margin:0; justify-self:start; white-space:nowrap; }
+  .cnr-hd #cnrName { color:var(--muted,#6b7385); font-size:14px; text-align:center; white-space:nowrap; }
+  .cnr-hd #cnrProg { color:var(--muted,#6b7385); font-size:14px; justify-self:end; white-space:nowrap; }
   .cnr-top { display:flex; justify-content:space-between; color:var(--muted,#6b7385); font-size:14px; margin-bottom:6px; }
   .cnr-word { font-size:44px; font-weight:700; text-align:center; letter-spacing:.5px; }
   .cnr-kk { text-align:center; color:var(--muted,#6b7385); font-size:20px; }
@@ -1121,8 +1126,7 @@
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => allP().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
     screen(`<div class="card cnr-play">
-      <button class="cnr-back" id="cnrBack">← 回列表</button>
-      <div class="cnr-top"><span id="cnrName"></span><span id="cnrProg"></span></div>
+      <div class="cnr-hd"><button class="cnr-back" id="cnrBack">← 回列表</button><span id="cnrName"></span><span id="cnrProg"></span></div>
       <div class="cnr-steps" id="cnrSteps"></div>
       <div class="cnr-word" id="cnrWord"></div>
       <div class="cnr-kk" id="cnrKk"></div>
