@@ -441,6 +441,9 @@
   .cnr-entry:hover { border-color: var(--brand,#2f6fde); }
   .cnr-entry .ic { font-size:30px; }
   .cnr-entry small { display:block; color:var(--muted,#6b7385); margin-top:2px; }
+  .cnr-lvf { position:relative; padding-top:56.25%; background:#000; border-radius:12px; overflow:hidden; }
+  .cnr-lvf iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .cnr-lvb { display:flex; align-items:center; gap:6px; margin-top:6px; }
   .cnr-lespick { display:flex; gap:8px; align-items:center; }
   .cnr-lespick select { flex:1; min-width:0; font-size:17px; padding:10px; border-radius:12px; border:1px solid var(--line, #d5dbe8); background:var(--card, #fff); }
   .cnr-lespick .btn { white-space:nowrap; padding:10px 18px; font-size:17px; }
@@ -915,7 +918,7 @@
         const les = [...new Set(allF.map(g => g.b))], cur = (allF[firstNew] || allF[0] || {}).b;
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
-          <button class="btn primary" id="cnrLesGo">▶ 開始</button></div>`;
+          <button class="btn primary" id="cnrLesGo">▶ 練習單字</button></div><div id="cnrLv"></div>`;
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
@@ -950,6 +953,23 @@
     if (tn) tn.onclick = () => showList('', 'new');
     const go = document.getElementById('cnrGo');
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
+    // 國中・翰林：選了課，下面直接放那課的影片（只有登入代號、在朋友名單的人有）
+    const lsel = document.getElementById('cnrLes'), lvb = document.getElementById('cnrLv');
+    if (lsel && lvb) {
+      const KIND = { Dialogue: '對話', Reading: '閱讀' };
+      const showV = () => {
+        const bs = [...new Set(list.groups.map(g => g.b))], b = bs[+lsel.value];
+        const vs = (b && JCLIP && JCLIP.__les && JCLIP.__les[b.les]) || [];
+        if (!vs.length) { lvb.innerHTML = ''; return; }
+        const at = i => `<div class="cnr-lvf"><iframe src="https://www.youtube.com/embed/${vs[i][1]}?playsinline=1&rel=0" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+          <div class="cnr-lvb">${vs.length > 1 ? vs.map((v, j) => `<button class="btn small ${j === i ? 'primary' : ''}" data-k="${j}">${KIND[v[0]] || v[0]}</button>`).join('') : ''}<span style="flex:1"></span><a href="https://www.youtube.com/watch?v=${vs[i][1]}" target="_blank" rel="noopener" class="muted small">在 YouTube 開啟 ↗</a></div>`;
+        lvb.innerHTML = at(0);
+        lvb.onclick = e => { const k = e.target.closest('[data-k]'); if (k) lvb.innerHTML = at(+k.dataset.k); };
+      };
+      lsel.onchange = showV;
+      showV();
+      if (!JCLIP && cvAcc()) setTimeout(() => { if (JCLIP && document.getElementById('cnrLv') === lvb) showV(); }, 2500);   // 影片資料還在讀
+    }
     const lgo = document.getElementById('cnrLesGo');
     if (lgo) lgo.onclick = () => {
       Speech.unlock();
