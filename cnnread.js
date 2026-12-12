@@ -67,6 +67,12 @@
         out.push(myZh({ id: d.x.id, w: lem, kk: d.x.kk, pos: d.x.pos || '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax, j: d.j }));
       }
     }
+    // 在「看影片學生字」加的字（電腦版還沒同步上來的）：用影片那一句當例句、播那一段
+    for (const [lem, v] of Object.entries(s.vadd || {}).sort((a, b) => (a[1].d || '').localeCompare(b[1].d || ''))) {
+      if (have.has(lem) || !v.id) continue;
+      have.add(lem);
+      out.push(myZh({ id: v.id, w: lem, kk: v.kk, pos: v.pos || '', zh: v.zh, ex: v.ex, exzh: v.exzh, form: v.form, yt: v.yt, t0: v.t0, t1: v.t1, added: v.d, tts: 1 }));
+    }
     _aw = out; _awRaw = raw; _awBase = base;
     return out;
   }
@@ -371,6 +377,31 @@
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-modes { font-size:17px; }
   .cnr-tag.src { background:#fff6db; color:#8a6400; }
+  .cv-card { display:flex; flex-direction:column; gap:6px; }
+  .cv-card img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:#000; }
+  .cv-card b { font-size:16px; line-height:1.35; }
+  .cv-play { max-width:820px; }
+  .cv-top { font-weight:700; font-size:17px; margin:2px 0 6px; line-height:1.35; }
+  .cnr-vid.cv-vid { position:sticky; top:56px; z-index:4; margin-top:0; }
+  .cv-bar { display:flex; gap:14px; align-items:center; font-size:15px; margin:8px 0 4px; flex-wrap:wrap; }
+  .cv-bar label { display:inline-flex; gap:4px; align-items:center; }
+  .cv-sents { display:flex; flex-direction:column; gap:2px; }
+  .cv-s { position:relative; display:flex; gap:8px; align-items:flex-start; padding:8px 6px; border-radius:10px; }
+  .cv-s.on { background:#fff6d6; }
+  .cv-play-btn { flex:none; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--brand,#2f6fde); border-radius:999px; width:30px; height:30px; font-size:12px; cursor:pointer; margin-top:2px; }
+  .cv-en { font-size:19px; line-height:1.55; }
+  .cv-zh { font-size:15px; color:var(--muted,#6b7385); margin-top:2px; }
+  .cv-sents.nozh .cv-zh { display:none; }
+  .cv-w { cursor:pointer; border-radius:4px; }
+  .cv-w:hover { background:#e8f0ff; }
+  .cv-w.hard { border-bottom:2px dotted #e0a800; }
+  .cv-w.mine { border-bottom:2px solid #36b37e; }
+  .cv-s { flex-wrap:wrap; }
+  .cv-s > div { flex:1; min-width:0; }
+  .cv-s > .cv-pop { flex:0 0 calc(100% - 38px); margin:6px 0 0 38px; }
+  .cv-pop .btn { white-space:nowrap; }
+  .cv-pop .cnr-pop-b { flex-wrap:wrap; }
+  .cv-gl { background:#eef8ef; border-radius:6px; padding:3px 6px; margin:4px 0; font-size:15px; }
   .cnr-deck { font-size:19px; font-weight:600; color:inherit; display:flex; align-items:center; gap:6px; }
   .cnr-deck select { font-size:19px !important; padding:9px 10px !important; flex:1; min-width:0; border-radius:10px !important; }
   .cnr-steps { display:flex; align-items:center; gap:6px; margin:0 0 6px; }
@@ -427,7 +458,8 @@
   /* 手機直式：字卡、例句、按鈕縮到一個畫面放得下，控制鈕固定在下面 */
   @media (max-width:520px) {
     #cnrList { gap:10px; }
-    .cnr-tabs .btn { padding:9px 6px; font-size:18px; }
+    .cnr-tabs .btn { padding:9px 4px; font-size:17px; white-space:nowrap; letter-spacing:-.5px; }
+    .cnr-tabs { gap:6px; }
     .cnr-groups { grid-template-columns:1fr; gap:8px; }
     .cnr-g { padding:10px 12px; }
     .cnr-play.card { padding:12px 14px 0; }
@@ -462,6 +494,177 @@
   let tok = 0;
   function stopRun() { tok++; run = null; try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
 
+  /* ---------- 看影片學生字：電腦版「🌐 發佈到網站」的影片（字幕、查字資料用代號的密碼加密，只有登入這個代號打得開） ---------- */
+  const enc8 = t => new TextEncoder().encode(t);
+  let cvKeyP = null, cvKeyAcc = '';
+  function cvAcc() { try { const a = JSON.parse(localStorage.getItem('jhvocab-sync') || '{}'); return a.id && a.pw ? a : null; } catch (e) { return null; } }
+  function cvKey(acc) {
+    if (cvKeyP && cvKeyAcc === acc.id + '\n' + acc.pw) return cvKeyP;
+    cvKeyAcc = acc.id + '\n' + acc.pw;
+    cvKeyP = (async () => {
+      const base = await crypto.subtle.importKey('raw', enc8(acc.pw), 'PBKDF2', false, ['deriveBits']);
+      const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc8('cnnvid:' + acc.id), iterations: 100000 }, base, 256);
+      return crypto.subtle.importKey('raw', bits, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    })();
+    return cvKeyP;
+  }
+  // 和 tools/sync_cnn.py 的 _cv_enc 對應：'CV1' + nonce(16) + tag(16) + 密文；金鑰流＝HMAC(key, nonce+計數)
+  async function cvDec(key, buf) {
+    const b = new Uint8Array(buf);
+    if (b.length < 35 || String.fromCharCode(b[0], b[1], b[2]) !== 'CV1') throw new Error('bad');
+    const nonce = b.slice(3, 19), tag = b.slice(19, 35), ct = b.slice(35);
+    const tg = new Uint8Array(await crypto.subtle.sign('HMAC', key, new Uint8Array([...enc8('tag'), ...nonce, ...ct])));
+    for (let i = 0; i < 16; i++) if (tg[i] !== tag[i]) throw new Error('key');
+    const n = Math.ceil(ct.length / 32), blocks = [];
+    for (let i = 0; i < n; i++) {
+      const m = new Uint8Array(20); m.set(nonce); new DataView(m.buffer).setUint32(16, i);
+      blocks.push(crypto.subtle.sign('HMAC', key, m));
+    }
+    const ks = await Promise.all(blocks), pt = new Uint8Array(ct.length);
+    for (let i = 0; i < ct.length; i++) pt[i] = ct[i] ^ new Uint8Array(ks[i >> 5])[i & 31];
+    const txt = await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('deflate'))).text();
+    return JSON.parse(txt);
+  }
+  async function cvGet(path) {
+    const acc = cvAcc();
+    if (!acc) throw new Error('login');
+    const r = await fetch(path + '?t=' + Date.now(), { cache: 'no-store' });
+    if (r.status === 404) throw new Error('none');
+    if (!r.ok) throw new Error('net');
+    try { return await cvDec(await cvKey(acc), await r.arrayBuffer()); } catch (e) { throw new Error(e.message === 'key' ? 'key' : 'bad'); }
+  }
+  const fmtDur = s => s ? `${Math.floor(s / 60)} 分 ${String(Math.round(s % 60)).padStart(2, '0')} 秒` : '';
+
+  async function showVids(msg, head) {
+    screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p><div class="cnr-groups" id="cvList"></div></div>`, { crumb: 'CNN 跟讀複習' });
+    bindHead('vid');
+    const box = document.getElementById('cvMsg');
+    let d;
+    try { d = await cvGet('vid/index.bin'); } catch (e) {
+      if (!document.getElementById('cvMsg')) return;
+      box.innerHTML = {
+        login: '這裡是你在電腦版發佈的影片，要先登入代號才看得到（首頁的「設定」→ 雲端同步）。',
+        none: '還沒有發佈的影片。在電腦版的影片頁按「🌐 發佈到網站」，再按「同步到 GitHub」，影片就會出現在這裡。',
+        key: '這些影片是用別的代號發佈的，這個代號打不開。',
+        net: '連不上網路，等一下再試。',
+      }[e.message] || '影片資料讀不出來，請在電腦版重新「同步到 GitHub」。';
+      return;
+    }
+    if (!document.getElementById('cvMsg')) return;
+    const vs = d.vids || [], va = load().vadd || {};
+    box.textContent = msg || (vs.length ? `點一部影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「背新單字」。` : '還沒有發佈的影片。');
+    const nAdd = id => Object.values(va).filter(v => v.lid === id).length;
+    document.getElementById('cvList').innerHTML = vs.map(v => `<button class="cnr-g cv-card" data-v="${v.id}">
+      <img src="https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg" alt="" loading="lazy">
+      <b>${esc(v.title)}</b><small>${v.n} 句${v.dur ? '・' + fmtDur(v.dur) : ''}${nAdd(v.id) ? `・已加 ${nAdd(v.id)} 個生字` : ''}</small></button>`).join('');
+    document.getElementById('cvList').onclick = e => { const b = e.target.closest('[data-v]'); if (b) openVid(+b.dataset.v); };
+  }
+
+  async function openVid(id) {
+    stopRun();
+    if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
+    screen(`<div class="card cnr-play cv-play">
+      <button class="cnr-back" id="cnrBack">← 影片清單</button>
+      <div class="cv-top" id="cvTitle">讀取中…</div>
+      <div class="cnr-vid cv-vid"><div id="cnrVid"></div></div>
+      <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> 跟著影片捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><span class="muted small" id="cvCnt"></span></div>
+      <div class="cv-sents" id="cvSents"></div>
+    </div>`, { crumb: 'CNN 跟讀複習' });
+    document.getElementById('cnrBack').onclick = () => toList('', 'vid');
+    let d;
+    try { d = await cvGet(`vid/${id}.bin`); } catch (e) { const t = document.getElementById('cvTitle'); if (t) t.textContent = '這部影片讀不出來（可能已經取消發佈）'; return; }
+    if (!document.getElementById('cvSents')) return;
+    const me = ++tok;
+    document.getElementById('cvTitle').textContent = d.title;
+    makePlayer(document.getElementById('cnrVid'), d.yt);
+    const forms = d.forms || {}, dict = d.words || {};
+    const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
+    const mine = () => new Set(allW().map(w => w.w));   // 綠底線＝已經在你的生字裡
+    let have = mine();
+    const sentHtml = s => s[3].split(/([A-Za-z][A-Za-z'’-]*)/).map((t, i) => {
+      if (!(i % 2)) return esc(t);
+      const l = lemOf(t), w = dict[l];
+      return w ? `<span class="cv-w ${have.has(l) ? 'mine' : w.r > 4000 ? 'hard' : ''}" data-l="${esc(l)}">${esc(t)}</span>` : esc(t);
+    }).join('');
+    const draw = () => {
+      have = mine();
+      document.getElementById('cvSents').innerHTML = d.sents.map((s, i) => `<div class="cv-s" data-i="${i}">
+        <button class="cv-play-btn" data-p="${i}" title="從這一句播放">▶</button>
+        <div><div class="cv-en">${sentHtml(s)}</div><div class="cv-zh">${esc(s[4])}</div></div></div>`).join('');
+      const n = Object.values(load().vadd || {}).filter(v => v.lid === d.id).length;
+      document.getElementById('cvCnt').textContent = n ? `這部已加 ${n} 個生字` : '';
+    };
+    draw();
+    const zhBox = document.getElementById('cvZh');
+    zhBox.onchange = () => document.getElementById('cvSents').classList.toggle('nozh', !zhBox.checked);
+    const sents = document.getElementById('cvSents');
+    sents.onclick = async e => {
+      const p = e.target.closest('[data-p]');
+      if (p) {
+        const s = d.sents[+p.dataset.p];
+        await Promise.race([playerReady, sleep(6000)]);
+        try { player.seekTo(s[1], true); player.playVideo(); } catch (err) { /* */ }
+        return;
+      }
+      const w = e.target.closest('.cv-w');
+      if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, draw);
+    };
+    // 播到哪一句就標起來
+    let cur = -1;
+    (async () => {
+      while (me === tok && document.getElementById('cvSents')) {
+        await sleep(300);
+        let t = -1;
+        let playing = false;
+        try { t = player && player.getCurrentTime ? player.getCurrentTime() : -1; playing = player.getPlayerState() === 1; } catch (e) { /* */ }
+        if (t < 0) continue;
+        let k = -1;
+        for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
+        if (k === cur) continue;
+        const els = sents.querySelectorAll('.cv-s');
+        if (cur >= 0 && els[cur]) els[cur].classList.remove('on');
+        cur = k;
+        if (k >= 0 && els[k]) {
+          els[k].classList.add('on');
+          if (playing && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop')) els[k].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      }
+    })();
+  }
+
+  // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
+  function vidPop(d, si, anchor, redraw) {
+    const old = document.getElementById('cnrPop'); if (old) old.remove();
+    const s = d.sents[si], surf = anchor.textContent, l = anchor.dataset.l, w = d.words[l] || {};
+    const g = (s[5] || []).find(x => { const t = x[0].toLowerCase(); return t === l || t === surf.toLowerCase() || t.split(' ').includes(surf.toLowerCase()); });
+    const inMine = allW().some(x => x.w === l) || ((window.CNN && window.CNN.known) || []).includes(l);
+    try { if (player && player.pauseVideo) player.pauseVideo(); } catch (e) { /* */ }
+    const el = document.createElement('div');
+    el.id = 'cnrPop'; el.className = 'cnr-pop cv-pop';
+    el.innerHTML = `<b>${esc(l)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span>
+      ${g ? `<div class="cv-gl">這句裡：<b>${esc(g[0])}</b> ${esc(g[1])}</div>` : ''}
+      <div>${esc(w.zh || '')}${w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : ''}</div>
+      <div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>
+      ${inMine ? '<button class="btn" disabled>✓ 已在生字裡</button>' : w.id ? '<button class="btn primary" data-a="add">＋ 加入生字</button>' : ''}
+      <button class="btn" data-a="x">關閉</button></div>`;
+    anchor.closest('.cv-s').appendChild(el);
+    el.onclick = e => {
+      const a = e.target.closest('button'); if (!a) return;
+      if (a.dataset.a === 'say') { Speech.stop(); Speech.say(l, 0.85); }
+      if (a.dataset.a === 'x') el.remove();
+      if (a.dataset.a === 'add') {
+        const st = load();
+        st.vadd = st.vadd || {};
+        if (!st.vadd[l]) st.vadd[l] = { d: ymd(), id: w.id, lid: d.id, sid: s[0], t: surf, kk: w.kk || '', zh: (g && g[1]) || w.zh || '', pos: w.pos || '',
+          ex: s[3], exzh: s[4], form: surf, yt: d.yt, t0: s[1], t1: s[2] };
+        save(st);
+        el.remove();
+        toast(`加入「${l}」了，在「背新單字」的 🎬 自選影片單字可以背`);
+        redraw();
+      }
+    };
+  }
+
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
   const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell'];
@@ -473,10 +676,24 @@
     Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.modes_t = Date.now(); save(s); });
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
   }
+  // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
+  function headHtml(tab) {
+    return `<h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 CNN 跟讀複習<button class="growth-btn" id="cnrGrowth" title="學習成長：每天新學、複習、執行率和累積單字量" aria-label="學習成長"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="12" width="4" height="9" rx="1.2" fill="#36b37e"/><rect x="10" y="7" width="4" height="14" rx="1.2" fill="#2f6fde"/><rect x="17" y="3" width="4" height="18" rx="1.2" fill="#e0a800"/></svg></button></h2>
+      <div class="cnr-tabs">${[['vid', '看影片學生字'], ['today', '今天的複習'], ['new', '背新單字']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
+  }
+  function bindHead() {
+    document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
+    const gb = document.getElementById('cnrGrowth');
+    if (gb && window.Growth) {
+      gb.onclick = () => Growth.open({ btn: gb, load: growthData, saveHist: growthHist, saveCfg: growthCfg });
+      if (Growth.refresh) Growth.refresh(gb, () => growthData(true));   // 按鈕顯示「今天 NN%」
+    }
+  }
   function showList(msg, tab) {
     stopRun();
     tab = tab || localStorage.getItem(TABKEY) || 'today';
     localStorage.setItem(TABKEY, tab);
+    if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
     // 先畫出來，再去雲端拿最新進度（家裡電腦或另一台讀過的），有變就重畫
     if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg, tab); }).catch(() => {});
     css();
@@ -535,8 +752,7 @@
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
     }
     screen(`<div class="stack" id="cnrList">
-      <h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 CNN 跟讀複習<button class="growth-btn" id="cnrGrowth" title="學習成長：每天新學、複習、執行率和累積單字量" aria-label="學習成長"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="12" width="4" height="9" rx="1.2" fill="#36b37e"/><rect x="10" y="7" width="4" height="14" rx="1.2" fill="#2f6fde"/><rect x="17" y="3" width="4" height="18" rx="1.2" fill="#e0a800"/></svg></button></h2>
-      <div class="cnr-tabs"><button class="btn ${tab === 'today' ? 'primary' : ''}" data-tab="today">今天的複習</button><button class="btn ${tab === 'new' ? 'primary' : ''}" data-tab="new">背新單字</button></div>
+      ${headHtml(tab)}
       <p class="muted small" style="margin:0">${tab === 'today'
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
         : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今天的複習」。`}</p>
@@ -545,7 +761,7 @@
       ${top}
       ${html}
     </div>`, { crumb: 'CNN 跟讀複習' });
-    document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
+    bindHead();
     bindModes();
     const list = tab === 'today' ? p : { ...p, groups: allF, mode: 'all' };
     const tu = document.getElementById('cnrTopUp');
@@ -559,11 +775,6 @@
     if (gs) gs.onchange = () => { const s = load(); s.goal = +gs.value; s.goal_t = Date.now(); (s.ghist = s.ghist || {})[ymd()] = s.goal * SIZE; save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon(); showList('', 'today'); };
     const tn = document.getElementById('cnrToNew');
     if (tn) tn.onclick = () => showList('', 'new');
-    const gb = document.getElementById('cnrGrowth');
-    if (gb && window.Growth) {
-      gb.onclick = () => Growth.open({ btn: gb, load: growthData, saveHist: growthHist, saveCfg: growthCfg });
-      if (Growth.refresh) Growth.refresh(gb, () => growthData(true));   // 按鈕顯示「今天 NN%」
-    }
     const go = document.getElementById('cnrGo');
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(list, +b.dataset.i); }));
