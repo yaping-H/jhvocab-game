@@ -356,6 +356,8 @@
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-modes { font-size:17px; }
   .cnr-tag.src { background:#fff6db; color:#8a6400; }
+  .cnr-deck { font-size:19px; font-weight:600; color:inherit; display:flex; align-items:center; gap:6px; }
+  .cnr-deck select { font-size:19px !important; padding:9px 10px !important; flex:1; min-width:0; border-radius:10px !important; }
   .cnr-steps { display:flex; align-items:center; gap:6px; margin:0 0 6px; }
   .cnr-steps > .btn { padding:6px 9px; font-size:14px; white-space:nowrap; }
   .cnr-sl { display:flex; gap:4px; flex:1; justify-content:center; flex-wrap:wrap; }
@@ -500,7 +502,7 @@
     } else {
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
       allF = p.all.filter(g => g.b.deck === dk);
-      top += `<label class="cnr-goal">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
+      top += `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di) top += `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       html += '<div class="cnr-groups">';
