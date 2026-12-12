@@ -472,17 +472,22 @@ function toast(msg, ms = 2200) {
   t.textContent = msg; t.hidden = false;
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
 }
-function screen(html, { crumb = '', home = true } = {}) {
+function screen(html, { crumb = '', home = true, top = false } = {}) {
   Speech.stop();
   setKeys(null);
   app.onclick = null;
   app.innerHTML = html;
   $('#crumb').textContent = crumb;
-  $('#homeBtn').hidden = !home;
+  // 單字王首頁：左上角改成「← 開始畫面」（回到有 CNN、發音練習的那一頁）
+  const hb = $('#homeBtn');
+  if (top) { hb.textContent = '← 開始畫面'; hb.dataset.top = '1'; }
+  else if (hb.dataset.top) { hb.textContent = '← 首頁'; delete hb.dataset.top; }
+  hb.hidden = !(home || top);
   window.scrollTo(0, 0);
   Game.dock();
 }
 $('#homeBtn').onclick = () => {
+  if ($('#homeBtn').dataset.top) { showStart(); return; }
   if (session && !session.finished && !confirm('要離開嗎？這一回合還沒完成，進度不會記錄。')) return;
   session = null;
   showHome();
@@ -545,7 +550,7 @@ function showHome() {
     <p class="muted small">建議每天約 15 分鐘：先把「複習」做完，再學 1～2 組新單字。不用趕，拼得出來才算真的學會。</p>
     <div id="offline" class="offline"></div>
     ${installHint()}
-  </div>`, { crumb: '', home: false });
+  </div>`, { crumb: '', home: false, top: true });
   Offline.paint();
   Game.bindHome(showHome); Game.hud();
   $('#goReview').onclick = () => startReview();
