@@ -62,6 +62,12 @@ const Tank = (() => {
     { id: 'castle', n: '石頭城堡', p: 100000, e: 'castle' },
     { id: 'chest', n: '寶箱', p: 150000, e: 'chest' },
     { id: 'ship', n: '沉船', p: 250000, e: 'ship' },
+    { id: 'rock', n: '大石頭', p: 30000, e: 'rock' },
+    { id: 'mush', n: '紅蘑菇', p: 50000, e: 'mush' },
+    { id: 'mush2', n: '紫蘑菇', p: 60000, e: 'mush2' },
+    { id: 'coral2', n: '黃珊瑚', p: 60000, e: 'coral2' },
+    { id: 'anemone', n: '海葵', p: 70000, e: 'anemone' },
+    { id: 'crystal', n: '粉紅水晶', p: 120000, e: 'crystal' },
   ];
   const DC = Object.fromEntries(DECOR.map(d => [d.id, d]));
   const FOOD = { id: 'food', n: '魚飼料（5 份）', p: 30000, portions: 5 };
@@ -164,18 +170,33 @@ const Tank = (() => {
     }
     return `<svg class="fsh" viewBox="0 -4 64 52" width="${w}" height="${h}" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
   }
+  // 魚缸背景：只有光束、亮光和愛心泡泡（石頭、蘑菇、水晶這些要在商店買）
+  const SCENE_BG = `<svg class="fk-scene-bg" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="scRay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="scGlow" cx=".35" cy=".3" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+    <rect width="400" height="300" fill="url(#scGlow)"/>
+    <g class="sc-rays">${[[250, 22], [295, 30], [345, 20], [385, 26]].map(([x, w]) => `<path d="M${x} 0 L${x + w} 0 L${x - 140 + w * 1.6} 300 L${x - 160} 300 Z" fill="url(#scRay)"/>`).join('')}</g></svg>
+    <div class="fk-amb">${'<i>♡</i>'.repeat(8)}</div>`;
   // 進化過的魚頭上戴小皇冠
   const CROWN = '<svg class="fk-crown" viewBox="0 0 20 14" width="18" height="13" aria-hidden="true"><path d="M2 12 L1 3 L6 7 L10 1 L14 7 L19 3 L18 12 Z" fill="#ffd43b" stroke="#23233a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="10" cy="8" r="1.6" fill="#ff5fa2"/></svg>';
   // 裝飾的圖
   function decorSvg(id, w = 70) {
+    const O = 'stroke="#23233a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+    const hl = d => `<path d="${d}" stroke="#fff" stroke-width="2.2" fill="none" opacity=".6" stroke-linecap="round"/>`;
+    const br = (d, col, wd) => `<path d="${d}" stroke="#23233a" stroke-width="${wd + 3}" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" stroke="${col}" stroke-width="${wd}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
     const art = {
-      weed: `<path d="M18 60 q-8 -20 2 -34 q8 -12 0 -24" stroke="#2f9e44" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M30 60 q8 -18 -2 -30 q-6 -10 4 -22" stroke="#40c057" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M42 60 q-6 -14 4 -26" stroke="#2b8a3e" stroke-width="5" fill="none" stroke-linecap="round"/>`,
-      shell: `<path d="M12 58 Q30 18 48 58 Z" fill="#ffc8dd"/><path d="M30 58 L30 30 M20 58 L26 34 M40 58 L34 34" stroke="#f497b6" stroke-width="2.5"/>`,
-      coral: `<path d="M30 60 L30 30 M30 42 L18 30 L16 18 M30 36 L42 24 L44 12 M18 30 L10 26 M42 24 L50 22" stroke="#ff6b6b" stroke-width="6" fill="none" stroke-linecap="round"/>`,
-      diver: `<circle cx="30" cy="22" r="12" fill="#ffd43b" stroke="#adb5bd" stroke-width="3"/><circle cx="30" cy="22" r="7" fill="#a5d8ff"/><rect x="20" y="34" width="20" height="20" rx="4" fill="#ffd43b"/><rect x="22" y="54" width="6" height="6" fill="#495057"/><rect x="32" y="54" width="6" height="6" fill="#495057"/>`,
-      castle: `<rect x="10" y="26" width="40" height="34" fill="#adb5bd"/><rect x="6" y="14" width="12" height="46" fill="#ced4da"/><rect x="42" y="14" width="12" height="46" fill="#ced4da"/><path d="M6 14 v-6 h4 v4 h4 v-4 h4 v6 Z M42 14 v-6 h4 v4 h4 v-4 h4 v6 Z" fill="#ced4da"/><path d="M24 60 v-14 a6 6 0 0 1 12 0 v14 Z" fill="#495057"/><path d="M48 8 v-8 l8 3 l-8 3" fill="#ff6b6b"/>`,
-      chest: `<rect x="10" y="32" width="40" height="26" rx="3" fill="#a0522d"/><path d="M10 32 Q30 14 50 32 Z" fill="#c26a3a" class="lid"/><rect x="10" y="40" width="40" height="4" fill="#ffd43b"/><rect x="27" y="38" width="6" height="9" fill="#ffd43b"/>`,
-      ship: `<path d="M4 44 L56 40 L50 58 L10 58 Z" fill="#7f5539"/><path d="M28 40 L30 8" stroke="#6b4226" stroke-width="3"/><path d="M30 10 L46 22 L30 30 Z" fill="#e9ecef" opacity=".8"/><circle cx="18" cy="50" r="3" fill="#3d2b1f"/><circle cx="32" cy="50" r="3" fill="#3d2b1f"/>`,
+      weed: `<path d="M16 60 C8 44 26 32 16 6 C30 28 22 44 24 60 Z" fill="#4cbf5a" ${O}/><path d="M28 60 C24 42 40 30 36 12 C48 32 36 46 38 60 Z" fill="#3aa64a" ${O}/><path d="M38 60 C36 50 48 42 48 30 C54 44 46 52 46 60 Z" fill="#62cf6e" ${O}/>`,
+      shell: `<path d="M8 56 Q30 8 52 56 Q30 62 8 56 Z" fill="#ffb3cf" ${O}/><path d="M30 57 L30 22 M20 56 L25 26 M40 56 L35 26 M13 52 L20 34 M47 52 L40 34" stroke="#e8659a" stroke-width="2" fill="none"/>${hl('M18 40 Q22 28 28 24')}`,
+      coral: br('M30 60 L30 34 M30 44 L19 32 L17 20 M30 38 L42 26 L44 14 M19 32 L11 27 M42 26 L51 23', '#ff7aa2', 6),
+      coral2: br('M30 60 L30 36 M30 46 L18 36 L14 24 M30 40 L40 30 L46 18 M18 36 L12 34 M14 24 L10 16 M14 24 L20 16 M46 18 L42 10 M46 18 L52 12', '#ffb703', 5),
+      diver: `<circle cx="30" cy="22" r="13" fill="#ffd43b" ${O}/><circle cx="30" cy="22" r="7.5" fill="#a5d8ff" ${O}/>${hl('M26 18 q2 -3 5 -3')}<rect x="19" y="35" width="22" height="19" rx="5" fill="#ffd43b" ${O}/><rect x="21" y="54" width="7" height="6" rx="2" fill="#495057" ${O}/><rect x="32" y="54" width="7" height="6" rx="2" fill="#495057" ${O}/>`,
+      castle: `<rect x="11" y="26" width="38" height="34" fill="#c3c8d4" ${O}/><path d="M5 60 V14 h3 v-5 h4 v5 h2 v-5 h4 v51 Z M42 60 V14 h3 v-5 h4 v5 h2 v-5 h4 v51 Z" fill="#dfe3ea" ${O}/><path d="M23 60 v-13 a7 7 0 0 1 14 0 v13 Z" fill="#4a4e69" ${O}/><path d="M48 9 v-9 l9 3.5 l-9 3.5" fill="#ff6b6b" ${O}/>${hl('M9 20 v14')}`,
+      chest: `<rect x="8" y="32" width="44" height="26" rx="4" fill="#b5652f" ${O}/><path d="M8 33 Q30 12 52 33 Z" fill="#d98142" class="lid" ${O}/><rect x="8" y="39" width="44" height="5" fill="#ffd43b" ${O}/><rect x="26" y="37" width="8" height="11" rx="2" fill="#ffd43b" ${O}/>${hl('M14 30 Q22 22 30 21')}`,
+      ship: `<path d="M3 44 L57 39 L50 59 L10 59 Z" fill="#8a5a3b" ${O}/><path d="M29 40 L31 7" stroke="#23233a" stroke-width="4.5"/><path d="M29 40 L31 7" stroke="#6b4226" stroke-width="2.5"/><path d="M31 9 L48 22 L31 30 Z" fill="#f1f3f5" ${O}/><circle cx="18" cy="50" r="3.2" fill="#3d2b1f" ${O}/><circle cx="33" cy="50" r="3.2" fill="#3d2b1f" ${O}/>`,
+      rock: `<path d="M4 60 L6 44 L16 32 L30 28 L44 32 L54 42 L57 60 Z" fill="#c5c9d3" ${O}/><path d="M20 40 Q28 34 38 36" stroke="#fff" stroke-width="2.4" fill="none" opacity=".7" stroke-linecap="round"/><path d="M40 52 L48 48" stroke="#8e94a3" stroke-width="2" stroke-linecap="round"/>`,
+      mush: `<path d="M25 60 Q26 46 27 40 L34 40 Q35 50 36 60 Z" fill="#f3ead9" ${O}/><path d="M6 42 Q30 4 54 42 Q30 48 6 42 Z" fill="#e8505b" ${O}/><circle cx="20" cy="30" r="4" fill="#fff"/><circle cx="34" cy="22" r="3.2" fill="#fff"/><circle cx="43" cy="33" r="2.6" fill="#fff"/>`,
+      mush2: `<path d="M26 60 Q27 48 28 42 L33 42 Q34 52 35 60 Z" fill="#e8dcf5" ${O}/><path d="M8 44 Q30 10 52 44 Q30 49 8 44 Z" fill="#7b5cff" ${O}/><circle cx="22" cy="32" r="3.4" fill="#fff" opacity=".9"/><circle cx="36" cy="26" r="2.6" fill="#fff" opacity=".9"/><circle cx="42" cy="36" r="2" fill="#fff" opacity=".9"/>`,
+      crystal: `<path d="M10 60 L12 38 L17 32 L22 38 L22 60 Z" fill="#ff7eb6" ${O}/><path d="M20 60 L22 22 L30 12 L38 22 L38 60 Z" fill="#ff5fa2" ${O}/><path d="M36 60 L40 34 L46 28 L51 36 L48 60 Z" fill="#ff8fc4" ${O}/>${hl('M26 24 L26 52')}${hl('M15 40 L15 54')}`,
+      anemone: `<g class="sc-sway">${br('M30 52 q-10 -6 -16 -20 M30 52 q-6 -10 -8 -26 M30 52 q0 -12 0 -28 M30 52 q6 -10 8 -26 M30 52 q10 -6 16 -20', '#ff9ecf', 4)}</g><ellipse cx="30" cy="55" rx="13" ry="5.5" fill="#d9669f" ${O}/>`,
     }[id];
     return `<svg viewBox="0 0 60 62" width="${w}" height="${Math.round(w * 62 / 60)}" aria-hidden="true">${art}</svg>`;
   }
@@ -188,7 +209,7 @@ const Tank = (() => {
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">
         <div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
         <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${f.ad}/${EVO_DAYS[f.e]}` : `👑 ${EVO[f.sp][1]}`}</div>
-        <div class="fk-body">${f.e ? CROWN : ''}${fishSvg(f.sp, Math.round((f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * (innerWidth >= 900 ? 1.35 : 1) * SCALE[f.g] * EVO_SCALE[f.e]), f.col)}</div></div>`).join('');
+        <div class="fk-body">${f.e ? CROWN : ''}${fishSvg(f.sp, Math.round(Math.min(innerWidth * 0.36, (f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * 2 * (innerWidth >= 900 ? 1.35 : 1) * SCALE[f.g] * EVO_SCALE[f.e])), f.col)}</div></div>`).join('');
     const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${gemSvg(g.sp)}</div>`).join('');
     // 裝飾的位置：玩家拖過就用存下來的位置（left %、離缸底的高度 %），沒拖過就自動排開
     const decorHtml = T.decor.map((d, i) => { const p = T.dpos[d] || { x: 4 + (i * 13) % 86, y: 0 };
@@ -197,6 +218,7 @@ const Tank = (() => {
     screen(`<div class="fk-full">
       <div class="fk-tank ${T.up.includes('light') ? 'light' : ''}" id="fkTank" style="--wa:${col.a};--wb:${col.b}">
         <div class="fk-rays"></div>
+        ${SCENE_BG}
         ${decorHtml}
         ${gemHtml}
         ${fishHtml}
@@ -207,7 +229,7 @@ const Tank = (() => {
       </div>
       <div class="fk-bar">
         <button class="fk-mini" id="gBack">← 回去</button>
-        <span class="fk-sp"></span>
+        <span class="fk-sp"><span class="fk-gems" id="fkGems">${gemBar()}</span></span>
         <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
         <button class="fk-mini" id="fkShop">🛒 商店</button>
       </div>
@@ -231,18 +253,19 @@ const Tank = (() => {
     const W = () => tank.clientWidth, H = () => tank.clientHeight;
     const st = $$('.fk-fish', tank).map((el, i) => {
       const f = T.fish[+el.dataset.i];
-      const o = { el, f, x: 20 + Math.random() * (W() - 120), y: 30 + Math.random() * (H() - 150), tx: 0, ty: 0, dir: 1, face: 1, ph: Math.random() * 6, b: el.querySelector('.fk-body'), sp: 0.5 + Math.random() * 0.6, boost: 0 };
+      const fw = el.offsetWidth || 110, fh = el.offsetHeight || 80;
+      const o = { el, f, fw, fh, x: 10 + Math.random() * Math.max(1, W() - fw - 20), y: 24 + Math.random() * Math.max(1, H() - fh - 70), tx: 0, ty: 0, dir: 1, face: 1, ph: Math.random() * 6, b: el.querySelector('.fk-body'), sp: 0.5 + Math.random() * 0.6, boost: 0 };
       o.tx = o.x; o.ty = o.y;
       return o;
     });
-    const pick = o => { o.tx = 10 + Math.random() * (W() - 110); o.ty = 24 + Math.random() * (H() - 140); };
+    const pick = o => { o.tx = 10 + Math.random() * Math.max(1, W() - o.fw - 20); o.ty = 24 + Math.random() * Math.max(1, H() - o.fh - 70); };
     tank._fish = st;
     const tick = now => {
       if (!document.body.contains(tank)) return stop();
       for (const o of st) {
         if (!hp(o.f)) {
           // 沒血：慢慢沉到缸底躺著
-          o.y += (H() - 92 - o.y) * 0.03;
+          o.y += (H() - o.fh - 30 - o.y) * 0.03;
           o.el.style.transform = `translate(${o.x}px, ${o.y}px)`;
           continue;
         }
@@ -292,7 +315,7 @@ const Tank = (() => {
     const h = hp(f);
     if (!h) { say(x, y, '好餓…動不了…'); fx(x, y, ['💤']); blip(220); return; }
     // 被點到會轉身，往反方向游一小段
-    if (o) { o.dir = -o.dir; o.tx = Math.max(10, Math.min(tank.clientWidth - 110, o.x + o.dir * 160)); o.ty = o.y; }
+    if (o) { o.dir = -o.dir; o.tx = Math.max(10, Math.min(tank.clientWidth - o.fw - 10, o.x + o.dir * 160)); o.ty = o.y; }
     if (h <= 0.25) { say(x, y, '肚子好餓～'); fx(x, y, ['🍤', '❓']); blip(300); return; }
     const body = el.querySelector('.fk-body svg');
     body.classList.remove('a-puff', 'a-spin', 'a-flip', 'a-glow'); void body.offsetWidth;
@@ -305,17 +328,19 @@ const Tank = (() => {
     else if (s.act === 'spin') { body.classList.add('a-spin'); fx(x, y, ['✨']); }
     else if (s.act === 'dash') {
       fx(x, y + 10, ['💨']);
-      if (o) { o.x = 10 + Math.random() * (tank.clientWidth - 120); o.y = 30 + Math.random() * (tank.clientHeight - 160); o.tx = o.x; o.ty = o.y; fx(o.x + 30, o.y + 10, ['💨', '✨']); }
+      if (o) { o.x = 10 + Math.random() * Math.max(1, tank.clientWidth - o.fw - 20); o.y = 24 + Math.random() * Math.max(1, tank.clientHeight - o.fh - 70); o.tx = o.x; o.ty = o.y; fx(o.x + 30, o.y + 10, ['💨', '✨']); }
     }
     else if (s.act === 'puff') { body.classList.add('a-puff'); fx(x, y, ['💥']); }
     else if (s.act === 'glow') { body.classList.add('a-glow'); fx(x, y, ['✨', '💜', '✨']); }
     else if (s.act === 'flip') {
       body.classList.add('a-flip'); fx(x, y, ['⭐', '😆']);
-      if (o) all.forEach(z => { if (z !== o && hp(z.f)) { z.tx = Math.max(10, Math.min(tank.clientWidth - 110, z.x + (z.x < o.x ? -1 : 1) * 220)); z.boost = 25; } });
+      if (o) all.forEach(z => { if (z !== o && hp(z.f)) { z.tx = Math.max(10, Math.min(tank.clientWidth - z.fw - 10, z.x + (z.x < o.x ? -1 : 1) * 220)); z.boost = 25; } });
     }
     else if (s.act === 'sparkle') fx(x, y, ['🌈', '⭐', '✨', '🌟'], 'rb');
     blip(500 + Math.random() * 400);
   }
+  // 魚缸上方：撿到的寶石，每一種一個圖案＋數量
+  const gemBar = () => SPECIES.filter(sp => T.gems[sp.id]).map(sp => `<span class="fk-gemc" title="${GEM[sp.id][0]}">${gemSvg(sp.id, 18)}<b>${T.gems[sp.id]}</b></span>`).join('');
   function pickGem(el) {
     const id = +el.dataset.id, g = T.floor.find(z => z.id === id);
     if (!g) return;
@@ -326,6 +351,7 @@ const Tank = (() => {
     const r = el.getBoundingClientRect(), t = $('#fkTank').getBoundingClientRect();
     fx(r.left - t.left, r.top - t.top - 10, ['✨', '💎']);
     el.remove();
+    const gb = $('#fkGems'); if (gb) { gb.innerHTML = gemBar(); const c = gb.querySelector(`[title="${GEM[g.sp][0]}"]`); if (c) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
     tone2([[988, 0, 0.08], [1319, 0.08, 0.15]]);
   }
   // 裝飾可以用手指或滑鼠拖到喜歡的位置；只是點一下（沒拖動）就照舊會動一下

@@ -305,3 +305,28 @@ main { padding-bottom: 96px; }
 .g-item-pic .fsh .tail, .g-item-pic .fsh .fin, .g-reel .fsh .tail, .g-reel .fsh .fin { animation: none; }
 .fk-fish .fk-body { position: relative; }
 .fk-crown { position: absolute; left: 58%; top: -6px; z-index: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+/* 魚缸上方：撿到的寶石數量 */
+.fk-gems { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; pointer-events: none; }
+.fk-gemc { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px 2px 4px; border-radius: 999px; background: rgba(255,255,255,.8); box-shadow: 0 2px 6px rgba(0,0,0,.15); font-size: 13px; color: #1d2433; }
+.fk-gemc svg { display: block; }
+.fk-gemc.pop { animation: fk-gpop .4s ease-out; }
+@keyframes fk-gpop { 50% { transform: scale(1.35); } }
+/* 魚缸背景（卡通風）：光束、亮光、愛心泡泡、淺藍沙底 */
+.fk-scene-bg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.sc-rays { animation: sc-ray 5s ease-in-out infinite alternate; }
+@keyframes sc-ray { from { opacity: .55; } to { opacity: 1; } }
+.sc-sway { transform-box: fill-box; transform-origin: bottom center; animation: sc-sw 3.2s ease-in-out infinite alternate; }
+@keyframes sc-sw { from { transform: skewX(-5deg); } to { transform: skewX(5deg); } }
+.fk-amb { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.fk-amb i { position: absolute; bottom: -30px; font-style: normal; color: #fff; opacity: 0; text-shadow: 0 0 4px rgba(255,255,255,.6); animation: fk-heart 11s linear infinite; }
+.fk-amb i:nth-child(1) { left: 8%; font-size: 18px; animation-delay: 0s; }
+.fk-amb i:nth-child(2) { left: 22%; font-size: 12px; animation-delay: 3s; }
+.fk-amb i:nth-child(3) { left: 37%; font-size: 22px; animation-delay: 6s; }
+.fk-amb i:nth-child(4) { left: 51%; font-size: 14px; animation-delay: 1.5s; }
+.fk-amb i:nth-child(5) { left: 64%; font-size: 20px; animation-delay: 8s; }
+.fk-amb i:nth-child(6) { left: 76%; font-size: 13px; animation-delay: 4.5s; }
+.fk-amb i:nth-child(7) { left: 87%; font-size: 17px; animation-delay: 9.5s; }
+.fk-amb i:nth-child(8) { left: 44%; font-size: 11px; animation-delay: 7s; }
+@keyframes fk-heart { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: .75; } 50% { transform: translate(14px, -50vh); } 90% { opacity: .6; } 100% { transform: translate(-6px, -100vh); opacity: 0; } }
+.fk-sand { background: linear-gradient(#c6e7f7, #8cc3e0); border-top: 2px solid #5fa3c7; border-radius: 50% 50% 0 0 / 14px 14px 0 0; }
+.fk-full .fk-decor.d-weed svg { transform: scale(1.4); animation: none; }
