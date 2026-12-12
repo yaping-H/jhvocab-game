@@ -441,6 +441,9 @@
   .cnr-entry:hover { border-color: var(--brand,#2f6fde); }
   .cnr-entry .ic { font-size:30px; }
   .cnr-entry small { display:block; color:var(--muted,#6b7385); margin-top:2px; }
+  .cnr-lespick { display:flex; gap:8px; align-items:center; }
+  .cnr-lespick select { flex:1; min-width:0; font-size:17px; padding:10px; border-radius:12px; border:1px solid var(--line, #d5dbe8); background:var(--card, #fff); }
+  .cnr-lespick .btn { white-space:nowrap; padding:10px 18px; font-size:17px; }
   .cnr-les { border:1px solid var(--line, #e3e6ee); border-radius:12px; padding:6px 10px; margin:0 0 8px; }
   .cnr-les > summary { cursor:pointer; padding:6px 0; }
   .cnr-les > summary small { color:var(--muted, #888); margin-left:6px; }
@@ -849,7 +852,7 @@
     const p = plan(), byId = new Map(allP().map(w => [w.id, w]));
     const wl = gr => gr.ids.filter(id => byId.has(id)).map(id => esc(byId.get(id).w)).join(' · ') || '（片語等，網站上沒有的字）';
     const nNew = p.total - p.learned;
-    let html = '', top = '', idx = 0, allF = p.all;
+    let html = '', top = '', pre = '', idx = 0, allF = p.all;
     if (tab === 'today') {
       // 第一天：還沒背的新單字＋今天已經背過的組，放在同一區（p.groups 裡本來就排在最前面）
       const first = p.groups.filter(x => x.b.fresh || x.b.stage === 1);
@@ -883,7 +886,7 @@
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
       const jh = isJH(dk);
       allF = jh ? jhGroups(dk, p) : p.all.filter(g => g.b.deck === dk);
-      top += `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
+      pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
         top += `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字照課次排好，每課分成幾組（每組最多 ${SIZE} 個），不用篩字。點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
@@ -908,7 +911,12 @@
       if (!jh) html += '</div>';
       if (di && !jh) html += deckAllHtml(dk);
       const nNewF = allF.reduce((a, g) => a + g.newIds.length, 0);
-      top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
+      if (jh) {   // 國中：選年級課次，按開始（從那課第一組還沒背的開始）
+        const les = [...new Set(allF.map(g => g.b))], cur = (allF[firstNew] || allF[0] || {}).b;
+        top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
+          return `<option value="${i}" ${b === cur ? 'selected' : ''}>${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
+          <button class="btn primary" id="cnrLesGo">▶ 開始</button></div>`;
+      } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
     }
@@ -919,6 +927,7 @@
         : isJH(deckSel()) ? '國中字庫不用篩字：照課次，每課分成幾組，每組最多 10 個字。'
         : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今日複習任務」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
+      ${pre}
       ${modesHtml()}
       ${top}
       ${html}
@@ -941,6 +950,14 @@
     if (tn) tn.onclick = () => showList('', 'new');
     const go = document.getElementById('cnrGo');
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
+    const lgo = document.getElementById('cnrLesGo');
+    if (lgo) lgo.onclick = () => {
+      Speech.unlock();
+      const bs = [...new Set(list.groups.map(g => g.b))], b = bs[+document.getElementById('cnrLes').value];
+      let k = list.groups.findIndex(g => g.b === b && g.isNew);
+      if (k < 0) k = list.groups.findIndex(g => g.b === b);
+      if (k >= 0) play(list, k);
+    };
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(list, +b.dataset.i); }));
     if (tab === 'new') {   // 捲到第一組還沒背的
       const k = allF.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);

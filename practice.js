@@ -25,10 +25,14 @@
   .pm-chip { border:1px solid var(--line,#d5dbe8); border-radius:999px; padding:8px 16px; font-size:17px; background:var(--card,#fff); color:var(--muted,#6b7385); cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:pan-y; -webkit-touch-callout:none; line-height:1.2; }
   .pm-chip.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
   .pm-chip.drag { opacity:.45; outline:2px dashed var(--brand,#2f6fde); }
-  .pm-sum { display:none; cursor:pointer; color:var(--muted,#6b7385); }
+  .pm-sum { display:flex; align-items:center; gap:8px; flex-wrap:wrap; cursor:pointer; color:var(--muted,#6b7385); margin-bottom:8px; }
   .pm-sum b { color:var(--text,#1f2430); font-weight:600; }
+  .pm-edit { display:inline-block; border:1.5px solid var(--brand,#2f6fde); color:var(--brand,#2f6fde); background:#eef4ff; border-radius:999px; padding:3px 12px; font-weight:600; white-space:nowrap; }
+  .pm-row .pm-e1 { display:none; }
+  .pm-row.fold .pm-e1 { display:inline; }
+  .pm-row.fold .pm-e2 { display:none; }
   .pm-row.fold .pm-chips, .pm-row.fold .pm-tip { display:none; }
-  .pm-row.fold .pm-sum { display:block; }
+  .pm-row.fold .pm-sum { margin-bottom:0; }
   .pm-tip { color:var(--muted,#8a91a3); font-size:14px; margin-top:4px; }
   .pr { text-align:center; }
   .pr-head { display:flex; gap:8px; align-items:center; justify-content:space-between; font-size:14px; color:var(--muted,#6b7385); margin-bottom:10px; }
@@ -375,16 +379,16 @@
     list = (list || []).filter((m) => MODES[m]);
     const all = list.concat(ORDER.filter((m) => !list.includes(m)));
     host.classList.add("pm-row");
-    host.innerHTML = `<div class="pm-sum" title="點一下展開，改練習模式"></div>
+    host.innerHTML = `<div class="pm-sum" title="點一下展開／收起，改練習模式"></div>
       <div class="pm-chips">${all.map((m) => `<span class="pm-chip ${list.includes(m) ? "on" : ""}" data-m="${m}" title="${MODES[m]}">${SHORT[m]}</span>`).join("")}</div>
       <div class="pm-tip">點一下變藍＝要練，照排的順序做；按住拖曳可以換順序</div>`;
     const box = host.querySelector(".pm-chips");
     const chips = () => [...box.querySelectorAll(".pm-chip")];
     const cur = () => chips().filter((c) => c.classList.contains("on")).map((c) => c.dataset.m);
-    const sum = () => { host.querySelector(".pm-sum").innerHTML = `練習模式：<b>${cur().map((m) => SHORT[m]).join(" → ")}</b>　▾ 改`; };
+    const sum = () => { host.querySelector(".pm-sum").innerHTML = `<span>練習模式：<b>${cur().map((m) => SHORT[m]).join(" → ")}</b></span><span class="pm-edit"><span class="pm-e1">✎ 改練習模式 ▾</span><span class="pm-e2">收起 ▴</span></span>`; };
     const emit = () => { sum(); onChange(cur()); };
     sum();
-    host.querySelector(".pm-sum").onclick = () => host.classList.remove("fold");
+    host.querySelector(".pm-sum").onclick = () => host.classList.toggle("fold");   // 再按一次收起
     // 按住拖曳（滑鼠：按住移動就拖；手機：按住 0.35 秒再拖，才不會擋到捲動）
     let st = null;
     const under = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest(".pm-chip"); };
