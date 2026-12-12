@@ -461,11 +461,8 @@
   // 把一組的模式切成一段一段：連在一起的閃卡算一段一段（每個一輪），連在一起的測驗算一段
   function segments(list) {
     const out = [];
-    for (const m of list) {
-      if (isCard(m)) out.push({ card: m });
-      else if (out.length && out[out.length - 1].quiz) out[out.length - 1].quiz.push(m);
-      else out.push({ quiz: [m] });
-    }
+    // 一個練習模式＝一段＝上面關卡列的一顆按鈕（可以隨時跳到第 3、第 4 項）
+    for (const m of list) out.push(isCard(m) ? { card: m } : { quiz: [m] });
     return out;
   }
 
