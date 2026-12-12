@@ -918,7 +918,7 @@
         const les = [...new Set(allF.map(g => g.b))], cur = (allF[firstNew] || allF[0] || {}).b;
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
-          <button class="btn primary" id="cnrLesGo">▶ 練習單字</button></div><div id="cnrLv"></div>`;
+          <button class="btn primary" id="cnrLesGo">▶ 背單字</button></div><div id="cnrLv"></div>`;
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
