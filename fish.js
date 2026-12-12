@@ -254,14 +254,50 @@ const Tank = (() => {
     const st = $$('.fk-fish', tank).map((el, i) => {
       const f = T.fish[+el.dataset.i];
       const fw = el.offsetWidth || 110, fh = el.offsetHeight || 80;
-      const o = { el, f, fw, fh, x: 10 + Math.random() * Math.max(1, W() - fw - 20), y: 24 + Math.random() * Math.max(1, H() - fh - 70), tx: 0, ty: 0, dir: 1, face: 1, ph: Math.random() * 6, b: el.querySelector('.fk-body'), sp: 0.5 + Math.random() * 0.6, boost: 0 };
+      const o = { el, f, fw, fh, x: 10 + Math.random() * Math.max(1, W() - fw - 20), y: 24 + Math.random() * Math.max(1, H() - fh - 70), tx: 0, ty: 0, dir: 1, face: 1, ph: Math.random() * 6, b: el.querySelector('.fk-body'), sp: 0.5 + Math.random() * 0.6, boost: 0, px: 0, py: 0, cd: 0 };
+      // 身體（不含名字和血條）在 el 裡的位置，碰撞用
+      o.bt = o.b ? o.b.offsetTop : 0; o.bh = o.b ? o.b.offsetHeight : fh;
       o.tx = o.x; o.ty = o.y;
       return o;
     });
-    const pick = o => { o.tx = 10 + Math.random() * Math.max(1, W() - o.fw - 20); o.ty = 24 + Math.random() * Math.max(1, H() - o.fh - 70); };
+    // 障礙物：裝飾品的位置（相對魚缸），每半秒更新一次（玩家可能拖動裝飾）
+    let obs = [], obsT = 0;
+    const readObs = () => {
+      const tr = tank.getBoundingClientRect();
+      obs = $$('.fk-decor svg', tank).map(e => { const r = e.getBoundingClientRect(), sx = r.width * 0.14, sy = r.height * 0.1;
+        return { l: r.left - tr.left + sx, r: r.right - tr.left - sx, t: r.top - tr.top + sy, b: r.bottom - tr.top }; });
+    };
+    // 魚身體的方框（以 el 左上角 x,y 為準）
+    const box = (o, x = o.x, y = o.y) => ({ l: x + o.fw * 0.1, r: x + o.fw * 0.9, t: y + o.bt + o.bh * 0.15, b: y + o.bt + o.bh * 0.85 });
+    const hit = (a, r) => a.l < r.r && a.r > r.l && a.t < r.b && a.b > r.t;
+    const blocked = (o, x, y) => { const a = box(o, x, y); return obs.find(r => hit(a, r)); };
+    const pick = o => {
+      for (let k = 0; k < 6; k++) {
+        o.tx = 10 + Math.random() * Math.max(1, W() - o.fw - 20); o.ty = 24 + Math.random() * Math.max(1, H() - o.fh - 70);
+        if (!blocked(o, o.tx, o.ty)) return;
+      }
+    };
     tank._fish = st;
     const tick = now => {
       if (!document.body.contains(tank)) return stop();
+      if (now - obsT > 500) { obsT = now; readObs(); }
+      // 魚互相碰到：彈開，正面撞上的會掉頭
+      for (let i = 0; i < st.length; i++) {
+        const a = st[i]; if (!hp(a.f)) continue;
+        for (let j = i + 1; j < st.length; j++) {
+          const c = st[j]; if (!hp(c.f)) continue;
+          const ax = a.x + a.fw / 2, ay = a.y + a.bt + a.bh / 2, cx = c.x + c.fw / 2, cy = c.y + c.bt + c.bh / 2;
+          const rx = (a.fw + c.fw) * 0.36, ry = (a.bh + c.bh) * 0.3;
+          const ex = (cx - ax) / rx, ey = (cy - ay) / ry, dn = Math.hypot(ex, ey);
+          if (dn >= 1) continue;
+          const nx = dn ? ex / dn : 1, ny0 = dn ? ey / dn : 0, ny = Math.abs(ny0) < 0.4 ? (ny0 < 0 ? -0.4 : 0.4) : ny0, f = (1 - dn) * 4;
+          // 小魚被彈得比較遠
+          const ma = a.fw * a.bh, mc = c.fw * c.bh, ka = mc / (ma + mc), kc = ma / (ma + mc);
+          a.px -= nx * f * ka * 2; a.py -= ny * f * ka * 1.4; c.px += nx * f * kc * 2; c.py += ny * f * kc * 1.4;
+          if (!a.cd && a.dir * nx > 0) { a.tx = Math.max(10, Math.min(W() - a.fw - 10, a.x - nx * 200)); a.cd = 40; }
+          if (!c.cd && c.dir * nx < 0) { c.tx = Math.max(10, Math.min(W() - c.fw - 10, c.x + nx * 200)); c.cd = 40; }
+        }
+      }
       for (const o of st) {
         if (!hp(o.f)) {
           // 沒血：慢慢沉到缸底躺著
@@ -273,7 +309,22 @@ const Tank = (() => {
         if (d < 6) pick(o);
         const v = o.sp * (o.boost > 0 ? 6 : 1) * (hp(o.f) <= 0.25 ? 0.5 : 1);
         if (o.boost > 0) o.boost--;
-        o.x += dx / (d || 1) * v; o.y += dy / (d || 1) * v * 0.7;
+        if (o.cd) o.cd--;
+        let mx = dx / (d || 1) * v, my = dy / (d || 1) * v * 0.7;
+        // 前面有裝飾擋住：往上繞過去，或乾脆掉頭
+        const ob = obs.length && blocked(o, o.x + Math.sign(mx) * 24, o.y + Math.sign(my) * 10);
+        if (ob) {
+          if (blocked(o, o.x, o.y)) { o.py -= 0.6; my = Math.min(my, 0); } // 卡在裡面：慢慢浮出來
+          else if (!o.cd) {
+            o.cd = 50;
+            const over = ob.t - o.bt - o.bh * 0.9 - 6;
+            if (over > 24 && Math.random() < 0.6) { o.ty = over; o.tx = Math.max(10, Math.min(W() - o.fw - 10, mx > 0 ? ob.r + 10 : ob.l - o.fw - 10)); }
+            else { o.tx = Math.max(10, Math.min(W() - o.fw - 10, o.x - Math.sign(mx || 1) * (120 + Math.random() * 160))); o.ty = Math.max(24, Math.min(o.ty, over > 24 ? over : o.y)); }
+            mx = 0; my = 0;
+          } else { mx *= 0.3; my = Math.min(my, 0) - 0.4; }
+        }
+        o.x += mx + o.px; o.y += my + o.py; o.px *= 0.9; o.py *= 0.9;
+        o.x = Math.max(4, Math.min(W() - o.fw - 4, o.x)); o.y = Math.max(16, Math.min(H() - o.fh - 24, o.y));
         if (Math.abs(dx) > 2) o.dir = dx > 0 ? 1 : -1;
         // 假 3D：轉身時用 rotateY 慢慢轉過去，游的時候身體微微擺動、往上下游會抬頭低頭
         o.face += (o.dir - o.face) * 0.09;
