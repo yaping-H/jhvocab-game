@@ -561,6 +561,9 @@
   .cnr-rate { flex:0 0 auto; margin-left:auto; font:inherit; font-size:13px; padding:4px 2px; border:1px solid var(--line,#dde2ee); border-radius:999px; background:var(--card,#fff); color:inherit; }
   .cnr-st.done { color:inherit; border-color:#9cc3a0; background:#eef8ef; }
   .cnr-st.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
+  .cnr-fix { background:var(--card,#fff); border-radius:16px; padding:16px; max-width:360px; width:calc(100% - 32px); }
+  .cnr-fix-t { font-size:20px; font-weight:700; margin-bottom:10px; }
+  .cnr-fix-r { display:flex; gap:8px; justify-content:center; margin:8px 0; flex-wrap:wrap; }
   .cnr-zhed { border:none; background:none; cursor:pointer; font-size:16px; padding:0 2px; opacity:.6; }
   .cnr-topup { border-color:#e0a800 !important; }
   .cnr-dlg { position:fixed; inset:0; background:rgba(20,24,34,.45); display:flex; align-items:center; justify-content:center; z-index:300; }
@@ -1214,10 +1217,42 @@
       const v = prompt(`「${w.w}」的中文意思（全部刪掉＝改回原本的意思）`, w.zh);
       if (v === null) return;
       const s = load(); s.zhm = s.zhm || {}; s.zhm[w.w] = [v.trim(), Date.now()]; save(s);
-      if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+      if (window.Sync && Sync.on && Sync.push) Sync.push(false).catch(() => {});
       const nw = allP().find(x => x.w === w.w) || w;
       r.cur = nw; document.getElementById('cnrZh').innerHTML = zhPos(nw) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>';
       toast(v.trim() ? '已改中文（電腦版也會跟著改）' : '已改回原本的意思');
+    };
+    // 🔧 發音不對：再聽一次（系統的聲音、手機語音），回報是音標還是聲音不對；電腦版打開這個字的 🔧 會自動檢查、改好後手機跟著更新
+    document.getElementById('cnrKk').onclick = e => {
+      if (!e.target.closest('#cnrFix') || !r.cur) return;
+      const w = r.cur;
+      if (!r.paused) document.getElementById('cnrPause').click();
+      document.getElementById('cnrFixBox')?.remove();
+      const rep = (load().rep || {})[w.w];
+      const box = document.createElement('div');
+      box.id = 'cnrFixBox'; box.className = 'cnr-dlg';
+      box.innerHTML = `<div class="cnr-fix">
+        <div class="cnr-fix-t">「${esc(w.w)}」 <span class="muted">${w.kk ? esc(`[${w.kk}]`) : ''}</span></div>
+        <div class="cnr-fix-r"><button class="btn" data-p="sys">▶ 系統的聲音</button><button class="btn" data-p="tts">▶ 手機語音</button></div>
+        <p class="muted small">哪裡不對？回報之後，電腦版打開這個字的 🔧 會自動檢查音標（對發音字典）和聲音（AI 聽聲音打分數），改好之後手機版跟著更新。</p>
+        <div class="cnr-fix-r"><button class="btn" data-r="kk">音標不對</button><button class="btn" data-r="say">聲音不對</button></div>
+        ${rep && rep[0] ? `<p class="small">已回報（${rep[2] === 'kk' ? '音標' : '聲音'}不對），等電腦版檢查。 <button class="cnr-zhed" data-r="off">取消回報</button></p>` : ''}
+        <div class="cnr-fix-r"><button class="btn" data-x>關閉</button></div></div>`;
+      document.body.appendChild(box);
+      box.onclick = ev => {
+        if (ev.target === box || ev.target.closest('[data-x]')) return box.remove();
+        const b = ev.target.closest('button'); if (!b) return;
+        if (b.dataset.p === 'sys') return sayW(w);
+        if (b.dataset.p === 'tts') return Speech.say(w.w, 0.85);
+        if (b.dataset.r) {
+          const s = load(); s.rep = s.rep || {};
+          s.rep[w.w] = b.dataset.r === 'off' ? [0, Date.now()] : [1, Date.now(), b.dataset.r];
+          save(s);
+          if (window.Sync && Sync.on && Sync.push) Sync.push(false).catch(() => {});
+          box.remove();
+          toast(b.dataset.r === 'off' ? '已取消回報' : `已回報${b.dataset.r === 'kk' ? '音標' : '聲音'}不對，電腦版會檢查`);
+        }
+      };
     };
     document.getElementById('cnrNext').onclick = () => go(1);
     loop(r);
@@ -1235,7 +1270,7 @@
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
     document.getElementById('cnrWord').innerHTML = Practice.sylHtml ? Practice.sylHtml(w.w) : esc(w.w);   // 音節兩色
     r.cur = w;
-    document.getElementById('cnrKk').textContent = w.kk ? `[${w.kk}]` : '';
+    document.getElementById('cnrKk').innerHTML = (w.kk ? esc(`[${w.kk}]`) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
     document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>';
     document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
   }
