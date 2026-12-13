@@ -178,10 +178,24 @@
     return ds.map(d => `<span class="cnr-tag src">${d ? esc(`${(DECKS()[d] || {}).tag || ''} ${(DECKS()[d] || {}).name || d}`) : '🎬 影片'}</span>`).join('');
   }
   let curAudio = null;
+  /* 念的速度：每個練習步驟各自記住（存在這台）。改前面的步驟，後面的步驟也跟著改；改後面的不影響前面 */
+  const RATES = [[0.7, '很慢'], [0.8, '慢'], [0.9, '稍慢'], [1, '正常'], [1.1, '稍快'], [1.25, '快'], [1.4, '很快']];
+  const RK = 'cnrRates';
+  let curRate = 1;
+  const segKey = sg => sg.card || sg.quiz.join('+');
+  const rateMap = () => { try { return JSON.parse(localStorage.getItem(RK) || '{}') || {}; } catch (e) { return {}; } };
+  const rateOf = sg => +rateMap()[segKey(sg)] || 1;
+  function setRate(segs, si, v) {
+    const m = rateMap();
+    for (let i = si; i < segs.length; i++) m[segKey(segs[i])] = v;   // 這一步和後面的步驟
+    localStorage.setItem(RK, JSON.stringify(m));
+    curRate = v;
+  }
   function playMp3(url) {
     return new Promise(res => {
       try { if (curAudio) curAudio.pause(); } catch (e) { /* */ }
       const a = curAudio = new Audio(url);
+      a.preservesPitch = true; a.playbackRate = curRate;
       a.onended = () => res(true); a.onerror = () => res(true); a.onpause = () => res(true);
       a.play().catch(() => res(true));
     });
@@ -544,6 +558,7 @@
   .cnr-sl { display:flex; gap:3px; flex:1; min-width:0; flex-wrap:nowrap; justify-content:center; }
   .cnr-st { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:5px 5px; font:inherit; font-size:13px; letter-spacing:-0.3px; cursor:pointer; }
   .cnr-st.on { flex:0 0 auto; }
+  .cnr-rate { flex:0 0 auto; margin-left:auto; font:inherit; font-size:13px; padding:4px 2px; border:1px solid var(--line,#dde2ee); border-radius:999px; background:var(--card,#fff); color:inherit; }
   .cnr-st.done { color:inherit; border-color:#9cc3a0; background:#eef8ef; }
   .cnr-st.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
   .cnr-zhed { border:none; background:none; cursor:pointer; font-size:16px; padding:0 2px; opacity:.6; }
@@ -636,7 +651,7 @@
 
   let run = null;   // 正在播的那一組 { tok, ... }
   let tok = 0;
-  function stopRun() { tok++; run = null; try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
+  function stopRun() { tok++; run = null; curRate = 1; try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
 
   /* ---------- 看影片學生字：電腦版「🌐 發佈到網站」的影片（字幕、查字資料用代號的密碼加密，只有登入這個代號打得開） ---------- */
   const enc8 = t => new TextEncoder().encode(t);
@@ -1334,10 +1349,10 @@
 
   // 念單字：AI 預錄音檔；練習室把這個字設成「電腦語音」的就用系統語音
   function sayW(w) {
-    if (w.j) return Speech.word({ id: w.j, w: w.w });   // 國中的字：單字王原本的錄音
+    if (w.j) return Speech.word({ id: w.j, w: w.w }, curRate);   // 國中的字：單字王原本的錄音
     if (w.au && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) return playMp3(w.au);   // 字庫的字：字庫附的發音
-    if (w.tts && window.speechSynthesis) return Speech.say(w.w, 0.85 * ((S() || {}).speed || 1));
-    return Speech.word(w);
+    if (w.tts && window.speechSynthesis) return Speech.say(w.w, 0.85 * ((S() || {}).speed || 1) * curRate);
+    return Speech.word(w, curRate);
   }
 
   async function playWord(r, w) {
@@ -1367,7 +1382,12 @@
     const name = sg => sg.card ? (S[sg.card] || sg.card) : sg.quiz.map(m => S[m] || m).join('＋');
     // 一排放得下：只放練習步驟（上一組／下一組拿掉）；步驟多的時候，只有目前這一步寫名稱
     const many = segs.length > 4;
-    el.innerHTML = `<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}</span>`;
+    curRate = segs[si] ? rateOf(segs[si]) : 1;
+    el.innerHTML = `<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}</span>
+      <select class="cnr-rate" title="念的速度（這一步和後面的步驟）">${RATES.map(([v, t]) => `<option value="${v}" ${v === curRate ? 'selected' : ''}>🔊${t}</option>`).join('')}</select>`;
+    const rs = el.querySelector('.cnr-rate');
+    rs.onclick = e => e.stopPropagation();
+    rs.onchange = () => { setRate(segs, si, +rs.value); toast(`念的速度：${RATES.find(x => x[0] === +rs.value)[1]}（這一步和後面的步驟）`); };
   }
 
   async function loop(r) {
