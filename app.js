@@ -1414,6 +1414,19 @@ async function boot() {
   showStart();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
+    // 網站更新了：新版接手後，畫面還是舊的程式和舊的資料（例如舊的發音、沒有中文的例句）。
+    // 剛打開（20 秒內）就直接重新整理；已經在用的話，上面出現一條「有新版本」讓使用者自己點。
+    const hadCtl = !!navigator.serviceWorker.controller, t0 = Date.now();
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCtl || window.__swReload) return;
+      window.__swReload = true;
+      if (Date.now() - t0 < 20000) { Store.save(true); return location.reload(); }
+      const bar = document.createElement('button');
+      bar.textContent = '🔄 單字王有新版本，點這裡更新';
+      bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;border:none;padding:10px;font:inherit;font-weight:600;background:#2f6fde;color:#fff;cursor:pointer';
+      bar.onclick = () => { Store.save(true); location.reload(); };
+      document.body.appendChild(bar);
+    });
   }
   setTimeout(() => Offline.prepare(), 1500);
 }
