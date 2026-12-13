@@ -162,7 +162,7 @@
   .gw-set input { width:90px; font:inherit; padding:4px 6px; border:1px solid var(--line,#d5dbe8); border-radius:8px; }
   @media (max-width:520px) { .gw-hero { grid-template-columns:1fr 1fr; } .gw-hero > :first-child { grid-column:1 / -1; } .gw-v { font-size:22px; } }
   
-  .rl { position:relative; margin:-16px; min-height:100vh; padding:16px 18px 24px; color:#fff; overflow:hidden; }
+  .rl { position:relative; margin:-12px -14px -40px; min-height:100vh; padding:16px 18px 24px; color:#fff; overflow:hidden; }
   .rl-bg { position:absolute; inset:0; width:100%; height:100%; z-index:0; }
   .rl > :not(.rl-bg) { position:relative; z-index:1; }
   .rl-top { display:flex; justify-content:flex-end; }
