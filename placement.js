@@ -33,7 +33,12 @@
   .pt-row button { border:none; border-radius:12px; padding:12px 18px; font:inherit; font-size:16px; font-weight:600; cursor:pointer; }
   .pt-save { background:#ffd76a; color:#3a2a00; }
   .pt-again { background:rgba(255,255,255,.9); color:#2a2f55; }
-  @media (max-width:420px) { .pt-w { font-size:38px; } .pt-o { font-size:16px; } }`;
+  /* 四個選項分開一點、大一點，手機上一排一個，不容易按錯 */
+  .pt-opts { gap:16px; margin-top:8px; }
+  .pt-o { font-size:20px; min-height:72px; padding:18px 14px; }
+  .pt-dk { margin-top:26px; padding:12px 34px; font-size:17px; }
+  @media (max-width:600px) { .pt-opts { grid-template-columns:1fr; gap:14px; } .pt-o { min-height:64px; font-size:20px; } .pt-w { margin:30px 0 26px; } }
+  @media (max-width:420px) { .pt-w { font-size:40px; } }`;
   function css() { if (!document.getElementById("ptCss")) { const s = document.createElement("style"); s.id = "ptCss"; s.textContent = CSS; document.head.appendChild(s); } }
   const pick = (a, n) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b.slice(0, n); };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
