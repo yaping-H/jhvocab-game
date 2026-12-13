@@ -94,6 +94,7 @@
   .pr-in { font:inherit; font-size:26px; padding:8px 12px; border-radius:10px; border:2px solid var(--line,#c8cfdd); width:min(420px,90%); text-align:center; }
   .pr-in.good { border-color:#2fa86a; background:#eefaf3; } .pr-in.bad { border-color:#e06c75; background:#fff1f1; }
   .pr-tools { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .pr-tools button:disabled { opacity:.35; cursor:default; }
   .pr-tools button, .pr-actions button { font:inherit; padding:8px 14px; border-radius:10px; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
   .pr-actions { display:flex; flex-direction:column; gap:8px; max-width:420px; margin:14px auto 0; }
   .pr-actions button.primary { background:var(--brand,#2f6fde); color:#fff; border-color:transparent; font-weight:600; padding:12px 14px; }
@@ -364,21 +365,33 @@
       : m === "cons" ? [...w.w].some((c) => CONS.includes(c.toLowerCase())) : true);
     for (const mode of modes) {
       const list = shuffle(opts.words.filter((w) => usable(mode, w)));
+      const got = [];   // 每一題的結果（上一題回去重做會蓋掉；按「下一題」跳過的不算）
       for (let k = 0; k < list.length; k++) {
         if (!alive(P)) return "stop";
         P.skip = null; P.onKey = null; P.replay = null;
         if (P.stopClip) P.stopClip();
         P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-          <div class="pr-tools"><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button></div></div>`;
+          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button><button class="pr-next">下一題 ▶</button></div></div>`;
         P.box.querySelector(".pr-say").onclick = () => { if (P.stopClip) P.stopClip(); (P.replay || (() => P.speak(list[k])))(); };
         const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
         P.box.querySelector(".pr-quit").onclick = () => { const r = P.resolveQuit; stop(); if (r) r(); };
         const quit = new Promise((r) => { P.resolveQuit = r; });
-        const ok = await Promise.race([ask(P, mode, list[k]), quit.then(() => "quit")]);
+        const nav = new Promise((r) => {
+          P.box.querySelector(".pr-prev").onclick = () => r("prev");
+          P.box.querySelector(".pr-next").onclick = () => r("next");
+        });
+        const ok = await Promise.race([ask(P, mode, list[k]), quit.then(() => "quit"), nav]);
         if (ok === "quit" || !alive(P)) return "stop";
-        P.total++; if (ok) P.right++; else P.wrong.add(list[k]);
+        if (ok === "prev" || ok === "next") {
+          if (P.stopClip) P.stopClip();
+          if ("speechSynthesis" in window) speechSynthesis.cancel();
+          if (ok === "prev") k = Math.max(-1, k - 2);
+          continue;
+        }
+        got[k] = !!ok;
       }
+      got.forEach((ok, k) => { if (ok == null) return; P.total++; if (ok) P.right++; else P.wrong.add(list[k]); });
     }
     if (!alive(P)) return "stop";
     if (P.onFinish && !P.finished) { P.finished = true; await P.onFinish(); }   // 例如：記成今天讀過
