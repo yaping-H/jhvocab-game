@@ -355,7 +355,7 @@
     // P.onWord：例句裡別的字可以點（看意思、加入生字）；正在考的字（加粗）不能點
     const tk = (t) => P.onWord ? esc(t).replace(/[A-Za-z][A-Za-z'’-]*/g, (x) => (!P.canWord || P.canWord(x, w)) ? `<span class="pr-tk">${x}</span>` : x) : esc(t);
     const en = m ? tk(ex.en.slice(0, m.index)) + `<b>${esc(m[0])}</b>` + tk(ex.en.slice(m.index + m[0].length)) : tk(ex.en);
-    return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}"></div>`;
+    return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}">${esc(ex.zh || "")}</div>`;
   }
 
   // 題目上的音標旁邊放 🔧（發音不對：檢查、改音標或發音）；opts.onFix(字, 改好後的回呼) 由電腦版／手機版各自接

@@ -1612,7 +1612,7 @@
             const fin = w ? await playWord(r, w) : true;
             if (!alive(r)) return;
             // 冒險版：閃卡看完一個字 +100 金幣（同一個字每天只算一次；測驗題答對是 +500）
-            if (fin && w && window.Game && Game.earn) Game.earn('cnr:' + w.w + ':card', 100);
+            if (fin && w && typeof Game !== 'undefined' && Game.earn) Game.earn('cnr:' + w.w + ':card', 100);
             if (r.jump != null) continue;
             if (fin && !r.paused) r.i++;
           }
@@ -1668,7 +1668,7 @@
       speak: x => sayW(x.src),
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
-      onAnswer: (x, mode, ok) => { if (ok && window.Game && Game.earn) Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, 500); },
+      onAnswer: (x, mode, ok) => { if (ok && typeof Game !== 'undefined' && Game.earn) Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, 500); },
       onFinish: onFinish ? async () => onFinish() : null,
       actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true },
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
