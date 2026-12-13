@@ -120,9 +120,9 @@
   function jhGroups(did, p) {
     const d = DECKS()[did]; if (!d) return [];
     const byW = new Map(allP().map(w => [w.w, w])), les = [];
-    const dws = d.words || [];
+    const dws = d.words || [], kn = isJH(did) ? {} : ((load().decks || {})[did] || {}).known || {};
     for (const [i, x] of dws.entries()) {
-      const w = byW.get(x.w); if (!w) continue;
+      const w = byW.get(x.w); if (!w || kn[x.w]) continue;   // 篩字時按「認得」的字不排進組
       const k = lesOf({ les: x.les || (isJH(did) ? '其他' : '') }, i, dws.length);
       if (!les.length || les[les.length - 1][0] !== k) les.push([k, []]);
       les[les.length - 1][1].push(w.id);
@@ -967,6 +967,8 @@
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
+        // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
+        if (di && !isJH(dk)) top += di.left ? `<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button><p class="muted small" style="margin:0">已加入 ${di.added} 個、認得 ${di.known} 個、還有 ${di.left} 個沒篩。認得的字不會排進上面的組。</p>` : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>';
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
@@ -976,7 +978,7 @@
       <p class="muted small" style="margin:0">${tab === 'today'
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
         : isJH(deckSel()) ? '國中字庫不用篩字：照課次，每課分成幾組，每組最多 10 個字。'
-        : isFix(deckSel()) ? `內建字庫不用篩字：照字庫順序，每 ${EX_PER} 個字一段，每段分成 10 個字一組。點哪一組就開始背，太簡單的字在第一天的劃字清單劃掉。`
+        : isFix(deckSel()) ? `照字庫順序，每 ${EX_PER} 個字一段，每段分成 10 個字一組，點哪一組就開始背。也可以先「篩新字」：認得的不排進組，不認得的加進來背。`
         : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今日複習任務」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${pre}
