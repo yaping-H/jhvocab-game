@@ -1704,5 +1704,13 @@
     history.go(-depth);
   }, true);
 
-  window.CnnRead = { entryHtml, bindEntry, open: enter, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
+  // 首頁的「實力測驗」：打開修為境界，直接開始測驗
+  function openTest() { if (window.Growth) Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, test: true }); }
+  // 頁面最上方的學習成長按鈕（和看影片學單字右上角的同一個）
+  function bindGrowth(b) {
+    if (!b || !window.Growth) return;
+    b.onclick = () => Growth.open({ btn: b, load: growthData, saveHist: growthHist, saveCfg: growthCfg });
+    if (Growth.refresh) Growth.refresh(b, () => growthData(true));
+  }
+  window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
 })();

@@ -1,0 +1,142 @@
+/* 實力測驗（電腦版和兩個網站同一個檔）：
+   從常用到罕見每個頻率帶抽 4 個字，選中文意思（四選一，或按「不會」），
+   每帶的答對比例（扣掉猜對的機率）× 那一帶的字數，加起來就是估計單字量。
+   Placement.open({ gateOk, onSave(est) })；題庫在 placement_bank.js（window.PLACEMENT_BANK） */
+(function () {
+  const PER = 4;
+  const CSS = `
+  .pt-ov { position:fixed; inset:0; z-index:9700; background:linear-gradient(#1b1f3b,#363a6e 60%,#5a4e7a); color:#fff; overflow:auto; -webkit-overflow-scrolling:touch; }
+  .pt { max-width:560px; margin:0 auto; padding:16px 18px 40px; min-height:100%; box-sizing:border-box; display:flex; flex-direction:column; }
+  .pt-top { display:flex; align-items:center; gap:10px; }
+  .pt-top h2 { margin:0; font-size:20px; flex:1; letter-spacing:2px; }
+  .pt-x { border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.12); color:#fff; border-radius:10px; width:38px; height:38px; font-size:18px; cursor:pointer; }
+  .pt-prog { height:8px; border-radius:5px; background:rgba(255,255,255,.15); overflow:hidden; margin:12px 0 4px; }
+  .pt-prog i { display:block; height:100%; background:linear-gradient(90deg,#7fb77e,#4a7fd4,#d03fb8); transition:width .25s; }
+  .pt-n { font-size:13px; opacity:.75; text-align:right; }
+  .pt-w { text-align:center; font-size:46px; font-weight:800; margin:26px 0 22px; letter-spacing:1px; word-break:break-word; text-shadow:0 2px 12px rgba(0,0,0,.4); }
+  .pt-opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pt-o { border:none; border-radius:14px; padding:16px 10px; font:inherit; font-size:18px; font-weight:600; background:rgba(255,255,255,.92); color:#2a2f55; cursor:pointer; min-height:64px; }
+  .pt-o:active { transform:scale(.98); }
+  .pt-dk { margin:14px auto 0; display:block; border:1px solid rgba(255,255,255,.4); background:rgba(0,0,0,.2); color:#fff; border-radius:12px; padding:10px 26px; font:inherit; font-size:16px; cursor:pointer; }
+  .pt-tip { font-size:13px; opacity:.75; text-align:center; margin-top:14px; line-height:1.6; }
+  .pt-intro p { line-height:1.8; font-size:16px; opacity:.95; }
+  .pt-go { border:none; border-radius:14px; padding:14px 28px; font:inherit; font-size:18px; font-weight:700; background:#ffd76a; color:#3a2a00; cursor:pointer; }
+  .pt-res { text-align:center; margin-top:18px; }
+  .pt-res .k { opacity:.8; letter-spacing:3px; }
+  .pt-res .v { font-size:54px; font-weight:800; margin:4px 0; }
+  .pt-res .pt-rl { font-size:28px; font-weight:800; margin:6px 0 4px; text-shadow:0 0 18px var(--c,#fff); }
+  .pt-res .say { opacity:.9; line-height:1.6; }
+  .pt-rec { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); border-radius:14px; padding:12px 14px; margin:16px 0; text-align:left; line-height:1.7; }
+  .pt-bands { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin:12px 0; }
+  .pt-bands span { font-size:11px; text-align:center; border-radius:6px; padding:4px 0; background:rgba(255,255,255,calc(.08 + var(--p) * .6)); color:#fff; }
+  .pt-row { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:8px; }
+  .pt-row button { border:none; border-radius:12px; padding:12px 18px; font:inherit; font-size:16px; font-weight:600; cursor:pointer; }
+  .pt-save { background:#ffd76a; color:#3a2a00; }
+  .pt-again { background:rgba(255,255,255,.9); color:#2a2f55; }
+  @media (max-width:420px) { .pt-w { font-size:38px; } .pt-o { font-size:16px; } }`;
+  function css() { if (!document.getElementById("ptCss")) { const s = document.createElement("style"); s.id = "ptCss"; s.textContent = CSS; document.head.appendChild(s); } }
+  const pick = (a, n) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b.slice(0, n); };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function makeQs(B) {
+    const qs = [];
+    B.forEach((band, bi) => {
+      pick(band.w, PER).forEach(([w, z, p]) => {
+        const same = band.w.filter((x) => x[0] !== w && x[1] !== z && x[2] === p);
+        const other = band.w.filter((x) => x[0] !== w && x[1] !== z && x[2] !== p);
+        const wrong = pick(same, 3);
+        if (wrong.length < 3) wrong.push(...pick(other, 3 - wrong.length));
+        qs.push({ bi, w, z, opts: pick([z, ...wrong.map((x) => x[1])], 4) });
+      });
+    });
+    return qs;   // 由常用到罕見
+  }
+  // 每帶：答對 c、答錯 x（按「不會」不扣分），扣掉亂猜答對的機率（四選一 → 錯 3 個約等於猜對 1 個）
+  function estimate(B, qs) {
+    const per = B.map(() => ({ c: 0, x: 0, n: 0 }));
+    qs.forEach((q) => { const r = per[q.bi]; r.n++; if (q.ans === "ok") r.c++; else if (q.ans === "bad") r.x++; });
+    const ps = per.map((r) => (r.n ? Math.max(0, Math.min(1, (r.c - r.x / 3) / r.n)) : 0));
+    const est = B.reduce((a, b, i) => a + ps[i] * (b.hi - b.lo + 1), 0);
+    return { est: Math.round(est / 50) * 50, ps };
+  }
+  function recommend(est) {
+    if (est < 1200) return "先把<b>國中課本</b>（康軒／翰林）和<b>會考 2000 字</b>背熟，打好根基。";
+    if (est < 2500) return "國中的字大致都會了。把<b>會考 2000 字</b>補齊，接著開始<b>高中 7000 字</b>。";
+    if (est < 7000) return "從<b>高中 7000 字</b>（高中・翰林）開始背，配合<b>看影片學單字</b>的新聞影片。";
+    if (est < 11600) return "高中的字已經夠了，下一步是<b>托福、雅思字庫</b>，全部收服才能突破到化神。";
+    return "托福雅思程度的字大多都會了。把托福、雅思字庫篩完（會的按「認得」），之後挑戰 GRE。";
+  }
+
+  let ov = null;
+  function close() { if (ov) { ov.remove(); ov = null; } }
+  function open(opts) {
+    opts = opts || {};
+    css(); close();
+    const B = window.PLACEMENT_BANK;
+    ov = document.createElement("div"); ov.className = "pt-ov";
+    ov.innerHTML = `<div class="pt"></div>`;
+    document.body.appendChild(ov);
+    const box = ov.firstElementChild;
+    const top = (t) => `<div class="pt-top"><h2>${t}</h2><button class="pt-x" title="關閉">✕</button></div>`;
+    const bindX = () => { box.querySelector(".pt-x").onclick = close; };
+    if (!B || !B.length) { box.innerHTML = top("🎯 實力測驗") + `<p>題庫還沒載入，請重新整理再試一次。</p>`; bindX(); return; }
+    const N = B.length * PER;
+    box.innerHTML = top("🎯 實力測驗") + `<div class="pt-intro">
+      <p>從最常用的字一路考到很少見的字，共 <b>${N}</b> 題，大約 3～5 分鐘。</p>
+      <p>每題選出英文字的中文意思。<b>不認得就按「不會」</b>，不要用猜的：亂猜答錯會扣分，按「不會」不扣分。</p>
+      <p>做完會估出你的單字量，換算成修為境界，也會建議你從哪一包開始背。</p>
+      <div style="text-align:center;margin-top:24px"><button class="pt-go">開始測驗</button></div></div>`;
+    bindX();
+    box.querySelector(".pt-go").onclick = () => run(makeQs(B), 0);
+
+    function run(qs, i) {
+      if (!ov) return;
+      if (i >= qs.length) return result(qs);
+      const q = qs[i];
+      box.innerHTML = top("🎯 實力測驗") + `<div class="pt-prog"><i style="width:${(i / qs.length * 100).toFixed(1)}%"></i></div>
+        <div class="pt-n">${i + 1} / ${qs.length}</div>
+        <div class="pt-w">${esc(q.w)}</div>
+        <div class="pt-opts">${q.opts.map((o, k) => `<button class="pt-o" data-k="${k}">${esc(o)}</button>`).join("")}</div>
+        <button class="pt-dk">不會</button>
+        <div class="pt-tip">鍵盤：1～4 選答案，0 或空白鍵＝不會${i ? "　·　← 上一題" : ""}</div>`;
+      bindX();
+      const go = (ans) => { q.ans = ans; document.removeEventListener("keydown", key); run(qs, i + 1); };
+      box.querySelectorAll(".pt-o").forEach((b) => (b.onclick = () => go(q.opts[+b.dataset.k] === q.z ? "ok" : "bad")));
+      box.querySelector(".pt-dk").onclick = () => go("skip");
+      function key(e) {
+        if (!ov) return document.removeEventListener("keydown", key);
+        if (/^[1-4]$/.test(e.key)) { e.preventDefault(); go(q.opts[+e.key - 1] === q.z ? "ok" : "bad"); }
+        else if (e.key === "0" || e.key === " ") { e.preventDefault(); go("skip"); }
+        else if (e.key === "ArrowLeft" && i) { e.preventDefault(); document.removeEventListener("keydown", key); run(qs, i - 1); }
+        else if (e.key === "Escape") { document.removeEventListener("keydown", key); close(); }
+      }
+      document.addEventListener("keydown", key);
+    }
+
+    function result(qs) {
+      const { est, ps } = estimate(B, qs);
+      const G = window.Growth;
+      const m = G && G.realmOf ? G.realmOf(est, !!opts.gateOk) : null;
+      const plain = (() => { try { return localStorage.getItem("realmMode") === "lv"; } catch (e) { return false; } })();
+      const ph = m && m.r.L > 1 ? `${["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)]}・${m.layer === m.r.L ? "圓滿" : `第${"一二三四五六七八九十"[m.layer - 1] || m.layer}層`}` : "";
+      const right = qs.filter((q) => q.ans === "ok").length;
+      box.innerHTML = top("🎯 測驗結果") + `<div class="pt-res">
+        <div class="k">估計單字量</div><div class="v">${est.toLocaleString()} <small style="font-size:20px">字</small></div>
+        ${m ? `<div class="pt-rl" style="--c:${m.r.c}">你目前是 ${plain && G.lvOf ? `Lv.${G.lvOf(est)}` : `${m.r.n} ${ph}`}</div><div class="say">${m.r.say}</div>` : ""}
+        ${m && m.capped ? `<div class="pt-tip">字數已經到化神了，但要先把托福、雅思字庫背完或篩成認得，才能正式突破。</div>` : ""}
+        <div class="pt-bands" title="每個頻率帶答對的比例（越亮越會）">${B.map((b, k) => `<span style="--p:${ps[k].toFixed(2)}">${b.hi >= 1000 ? Math.round(b.hi / 1000) + "k" : b.hi}</span>`).join("")}</div>
+        <div class="pt-tip">答對 ${right} / ${qs.length} 題・上面每一格是一個頻率帶（1k＝最常用的 1000 字），越亮表示那一帶越熟</div>
+        <div class="pt-rec">📚 建議：${recommend(est)}</div>
+        <div class="pt-row">${opts.onSave ? `<button class="pt-save">用這個當我的單字量</button>` : ""}<button class="pt-again">再測一次</button></div>
+        ${opts.onSave ? `<div class="pt-tip">按了以後，修為境界會從這個字數開始算，之後每背熟一個字就往上爬。電腦版和手機版會同步。</div>` : ""}</div>`;
+      bindX();
+      box.querySelector(".pt-again").onclick = () => run(makeQs(B), 0);
+      const sv = box.querySelector(".pt-save");
+      if (sv) sv.onclick = async () => {
+        sv.disabled = true; sv.textContent = "存檔中…";
+        try { await opts.onSave(est); close(); } catch (e) { sv.disabled = false; sv.textContent = "存不進去，再按一次"; }
+      };
+    }
+  }
+  window.Placement = { open, close, estimate };
+})();

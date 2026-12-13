@@ -183,6 +183,7 @@
   .rl-go { border:none; border-radius:12px; padding:10px 18px; font:inherit; font-weight:600; background:rgba(255,255,255,.92); color:#2a2f55; cursor:pointer; }
   .rl-note { font-size:12px; opacity:.75; max-width:460px; margin:10px auto 0; line-height:1.6; }
   .rl-back { margin-right:8px; }
+  .rl-go.rl-test { background:#ffd76a; color:#3a2a00; }
   .rl-mode { margin-top:10px; border:1px solid rgba(255,255,255,.35); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; background:rgba(0,0,0,.25); color:#fff; cursor:pointer; }
   @media (max-width:520px) { .rl-big { font-size:48px; } .rl-big small { font-size:22px; } }
 `;
@@ -404,16 +405,27 @@
         <div class="rl-say">${m.r.say}</div>
         <div class="rl-num">估計單字量 <b>${est.toLocaleString()}</b> 字${m.need && !m.capped ? `・再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
       <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
-      <div class="rl-foot"><button class="rl-go">📊 學習成長（每天新學、複習、執行率）</button>
+      <div class="rl-foot"><button class="rl-go rl-test">🎯 實力測驗（3～5 分鐘估出單字量）</button>
+        <div style="margin-top:10px"><button class="rl-go">📊 學習成長（每天新學、複習、執行率）</button></div>
         <div><button class="rl-mode">${P ? "換成修仙模式（境界名稱）" : "換成一般模式（Lv.1–99）"}</button></div>
-        <div class="rl-note">估計單字量＝原本單字量 ${c.base.toLocaleString()}（在學習成長頁可以改）＋已掌握的字 ${R.mastered.toLocaleString()}＋字庫篩字按「認得」的 ${R.known.toLocaleString()}。境界和字數之後還可以調。</div></div></div>`;
+        <div class="rl-note">估計單字量＝原本單字量 ${c.base.toLocaleString()}（做實力測驗會自動填，學習成長頁也可以改）＋已掌握的字 ${R.mastered.toLocaleString()}＋字庫篩字按「認得」的 ${R.known.toLocaleString()}。境界和字數之後還可以調。</div></div></div>`;
     box.querySelector(".gw-x").onclick = close;
     box.querySelector(".rl-mode").onclick = () => { try { localStorage.setItem("realmMode", P ? "" : "lv"); } catch (e) {} realm(box, R, opts, I); };
-    box.querySelector(".rl-go").onclick = () => {
+    box.querySelector(".rl-test").onclick = () => test(R, opts, G);
+    box.querySelector(".rl-go:not(.rl-test)").onclick = () => {
       render(box, R, opts);
       const t = box.querySelector(".gw-top h2");
       if (t) { const b = document.createElement("button"); b.className = "gw-x rl-back"; b.textContent = "← 境界"; b.onclick = () => realm(box, R, opts, I); t.before(b); }
     };
+  }
+
+  // 實力測驗（placement.js）：測出來的單字量當起始，扣掉已經算進去的「已掌握」「認得」，存成原本單字量
+  function test(R, opts, G) {
+    if (!window.Placement) return alert("實力測驗還沒載入，請重新整理再試一次。");
+    Placement.open({ gateOk: G && G.ok, onSave: opts.saveCfg ? async (est) => {
+      await opts.saveCfg({ base: Math.max(0, est - R.mastered - R.known) });
+      open(Object.assign({}, opts, { test: false }));
+    } : null });
   }
 
   let ov = null;
@@ -436,7 +448,7 @@
     try {
       const I = await opts.load(), R = compute(I);
       if (Object.keys(R.freeze).length && opts.saveHist) Promise.resolve(opts.saveHist(R.freeze)).catch(() => {});
-      if (ov && ov.firstElementChild === box) realm(box, R, opts, I);
+      if (ov && ov.firstElementChild === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); }
     } catch (e) {
       box.querySelector(".gw-note").textContent = "讀不到學習紀錄：" + (e && e.message || e);
     }
@@ -464,5 +476,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS };
+  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf };
 })();

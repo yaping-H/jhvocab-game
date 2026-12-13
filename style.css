@@ -438,3 +438,12 @@ table.words .zh-cell { word-break: break-word; }
   .modes:has(> .mode:nth-child(6)) { overflow-x: auto; scrollbar-width: none; gap: 2px; }
   .modes:has(> .mode:nth-child(6)) .mode { flex: 1 0 auto; white-space: nowrap; padding: 10px 2px; font-size: 12px; }
 }
+
+/* 首頁最上面的實力測驗 */
+.action.pt-home { width:100%; margin-bottom:12px; text-align:left; display:block; box-sizing:border-box;
+   background: linear-gradient(120deg,#2a2f62,#5b4a8f); color:#fff; border-color:#5b4a8f; padding:12px 16px; }
+.action.pt-home h3 { color:#ffd76a; margin:0 0 2px; }
+.action.pt-home p { color:#e8e6ff; margin:0; }
+
+#hdGrowth { margin-left:auto; flex:none; }
+#topbar #crumb:empty { display:none; }
