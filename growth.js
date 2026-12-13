@@ -543,8 +543,8 @@
       try {
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
-        btn.innerHTML = `<b>${est.toLocaleString()}</b><span class="rl-bd-u">字</span><span class="rl-bd-r" style="--c:${m.r.c}">${nm}</span>`;
-        btn.title = `修為境界：估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`;
+        btn.innerHTML = `<b>${est.toLocaleString()}</b><span class="rl-bd-u">字</span>`;   // 只寫字數（手機上方塞不下境界名稱）
+        btn.title = `修為境界：${nm}・估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`;
       } catch (e) {}
     }, 450);
   }
