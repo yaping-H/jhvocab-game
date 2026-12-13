@@ -92,6 +92,8 @@
   }
   // 國中字庫（康軒、翰林）：不用篩字，全部的字都當成選好的生字，照課每 10 個一組
   const isJH = did => /^jh/.test(did || '');
+  // 照課次分組的字庫：國中（不用篩字）＋高中翰林（照課次，也可以篩字）
+  const hasLes = did => isJH(did) || did === 'hsh';
   // 內建字庫（國中、托福、雅思…）都照字庫順序先分好組，點了就背；國中照課次，其他每 50 字一段
   const isFix = did => !!did;
   const EX_PER = 50;
@@ -488,6 +490,9 @@
   .cnr-skd { margin-top:8px; } .cnr-skd summary { cursor:pointer; color:var(--muted,#6b7385); }
   .cnr-skl { display:flex; flex-wrap:wrap; gap:6px; }
   .cnr-skw { font:inherit; font-size:15px; border:1.5px solid var(--line,#d5dbe8); background:var(--card,#fff); border-radius:999px; padding:3px 10px; cursor:pointer; color:inherit; }
+  .cnr-gc { position:relative; padding-right:56px !important; }
+  .cnr-cut { position:absolute; top:8px; right:8px; font-size:18px; line-height:1; padding:6px 9px; border-radius:999px; border:1px solid var(--line,#dde2ee); background:var(--bg,#f4f6fb); color:var(--muted,#6b7385); }
+  .cnr-cut:hover { border-color:#e06c75; color:#e06c75; }
   .cnr-g { text-align:left; padding:12px 14px; border-radius:12px; border:2px solid var(--line,#dde2ee); background:var(--card,#fff); cursor:pointer; font:inherit; color:inherit; }
   .cnr-g.done { background:var(--good-bg,#e3f6ea); border-color:transparent; }
   .cnr-g small { display:block; color:var(--muted,#6b7385); margin-top:4px; line-height:1.45; font-size:15px; }
@@ -907,7 +912,7 @@
       if (first.length) {
         html += `<div class="cnr-batch">新單字（第一天）<span>今天目標 ${p.goal} 個新字${p.doneNew ? `，已背 ${p.doneNew} 個` : ''}・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
         for (const gr of first) {
-          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gNo(gr)} 組 ${gr.done ? '✓' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
+          html += `<button class="cnr-g cnr-gc ${gr.done ? 'done' : ''}" data-i="${idx}"><span class="cnr-cut" role="button" title="劃掉太簡單的字">✂</span><b>第 ${gNo(gr)} 組 ${gr.done ? '✓' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
           idx++;
         }
         html += '</div>';
@@ -916,7 +921,7 @@
         if (b.stage === 1) continue;
         html += `<div class="cnr-batch">${STAGE_NAME[b.stage]}的單字<span>${esc(b.date.slice(5).replace('-', '/'))} 第一次背・${b.stage === 5 ? '最後一次複習' : `第 ${b.stage} 次`}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
         for (const gr of p.groups.filter(x => x.b === b)) {
-          html += `<button class="cnr-g ${gr.done ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
+          html += `<button class="cnr-g cnr-gc ${gr.done ? 'done' : ''}" data-i="${idx}"><span class="cnr-cut" role="button" title="劃掉太簡單的字">✂</span><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
           idx++;
         }
         html += '</div>';
@@ -938,13 +943,13 @@
       pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
-        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) ? '照課次排好，每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），不用篩字。點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
+        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${hasLes(dk) && !isJH(dk) ? '可以直接背，也可以先篩字。' : '不用篩字。'}點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
       } else if (di) top += `${(help = `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>`, '')}
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
       const firstNew = allF.findIndex(g => g.isNew);
       if (!jh) html += '<div class="cnr-groups">';
-      else html += `<div class="cnr-pan" id="cnrPanAll" hidden><div class="muted small" style="margin:0 0 6px">${new Set(allF.map(g => g.b)).size} ${isJH(dk) ? '課' : '段'}・${allF.length} 組</div>`;   // 各課、各組收在「全部生字」裡
+      else html += `<div class="cnr-pan" id="cnrPanAll" hidden><div class="muted small" style="margin:0 0 6px">${new Set(allF.map(g => g.b)).size} ${hasLes(dk) ? '課' : '段'}・${allF.length} 組</div>`;   // 各課、各組收在「全部生字」裡
       for (const gr of allF) {
         if (jh && gr.g === 0) {
           const gs = allF.filter(x => x.b === gr.b), nl = gs.filter(x => x.learned).length;
@@ -978,6 +983,7 @@
       <p class="muted small" style="margin:0">${tab === 'today'
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
         : isJH(deckSel()) ? '國中字庫不用篩字：照課次，每課分成幾組，每組最多 10 個字。'
+        : hasLes(deckSel()) ? '照課次，每課分成幾組，每組最多 10 個字，點哪一組就開始背。選課可以先看課文影片。也可以先「篩新字」：認得的不排進組。'
         : isFix(deckSel()) ? `照字庫順序，每 ${EX_PER} 個字一段，每段分成 10 個字一組，點哪一組就開始背。也可以先「篩新字」：認得的不排進組，不認得的加進來背。`
         : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今日複習任務」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
@@ -1084,7 +1090,8 @@
       if (k < 0) k = list.groups.findIndex(g => g.b === b);
       if (k >= 0) play(list, k);
     };
-    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = () => { Speech.unlock(); play(list, +b.dataset.i); }));
+    // 今日複習任務：每組右上角「✂ 劃字」，點了才先列出單字劃掉太簡單的；點組的其他地方就直接開始
+    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = e => { Speech.unlock(); if (e.target.closest('.cnr-cut')) pickNew(list, +b.dataset.i); else play(list, +b.dataset.i); }));
     if (tab === 'new') {   // 捲到第一組還沒背的
       const k = allF.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
       if (k > 0 && el) el.scrollIntoView({ block: 'center' });
@@ -1133,7 +1140,6 @@
 
   function play(p, k, seg0 = 0) {
     const g0 = p.groups[k];
-    if (g0 && (g0.b.fresh || g0.b.stage === 1) && !g0.picked && !seg0) return pickNew(p, k);   // 第一天的組（讀過的也是）：先看清單，太簡單的劃掉
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => allP().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
