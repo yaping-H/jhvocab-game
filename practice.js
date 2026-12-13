@@ -58,7 +58,8 @@
   .pr-zh { font-size:20px; margin:8px 0 12px; min-height:1.4em; }
   .pr-bigzh { font-size:26px; font-weight:600; margin:14px 0 4px; }
   .pr-hint { color:var(--muted,#6b7385); font-size:14px; margin:6px 0; }
-  .pr-opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:560px; margin:12px auto; }
+  .pr-opts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; max-width:560px; margin:12px auto; }
+  .pr-opts button { white-space:normal; overflow-wrap:anywhere; min-width:0; }
   .pr-opts button { font-size:21px !important; font-weight:500; line-height:1.35; padding:14px 12px !important; color:var(--text,#1f2430) !important; }
   .pr-ex { font-size:19px; line-height:1.6; max-width:640px; margin:8px auto 2px; color:var(--text,#1f2430); }
   .pr-ex b { background:#fff1b8; border-radius:3px; padding:0 2px; }
