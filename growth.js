@@ -83,6 +83,7 @@
              totalRev: rows.reduce((a, r) => a + r.r, 0), known: I.known || 0, cfg: { base: 6000, add: 5000, ...(I.cfg || {}) } };
   }
 
+  const startOf = (c) => (c.hb != null ? +c.hb : +c.base);   // 做過實力測驗：起點固定是第一次的結果，之後只靠背熟的字往上
   function stats(rows) {
     const act = rows.filter((r) => r.n + r.r > 0);
     const rated = rows.filter((r) => r.rate != null);
@@ -184,6 +185,18 @@
   .rl-note { font-size:12px; opacity:.75; max-width:460px; margin:10px auto 0; line-height:1.6; }
   .rl-back { margin-right:8px; }
   .rl-go.rl-test { background:#ffd76a; color:#3a2a00; }
+  .rl-top .hr-h { flex:1; margin:0; text-align:center; font-size:22px; letter-spacing:3px; color:#ffd76a; text-shadow:0 2px 10px rgba(0,0,0,.5); }
+  .rl.hero .rl-top { justify-content:space-between; align-items:center; gap:8px; }
+  .hr-list, .hr-me { max-width:480px; margin:14px auto 0; }
+  .hr-soon { text-align:center; background:rgba(10,12,35,.5); border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:28px 14px; font-size:18px; line-height:1.8; }
+  .hr-ol { list-style:none; margin:0; padding:8px; background:rgba(10,12,35,.5); border:1px solid rgba(255,255,255,.18); border-radius:16px; }
+  .hr-ol li { display:grid; grid-template-columns:2.4em 1fr auto 4.2em; gap:8px; align-items:center; padding:7px 8px; border-radius:10px; font-size:15px; }
+  .hr-ol li:nth-child(odd) { background:rgba(255,255,255,.05); }
+  .hr-ol li.me { background:rgba(255,215,106,.25); outline:1px solid #ffd76a; }
+  .hr-r { text-align:center; font-weight:800; } .hr-n { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hr-l { font-size:13px; opacity:.85; } .hr-e { text-align:right; font-size:13px; opacity:.8; }
+  .hr-card { background:rgba(10,12,35,.55); border:1px solid rgba(255,255,255,.2); border-radius:16px; padding:12px 14px; line-height:1.6; }
+  .hr-form { display:flex; gap:8px; margin-top:10px; } .hr-nick { flex:1; min-width:0; border-radius:10px; border:1px solid rgba(255,255,255,.4); background:rgba(255,255,255,.95); padding:8px 10px; font:inherit; color:#222; }
   .rl-mode { margin-top:10px; border:1px solid rgba(255,255,255,.35); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; background:rgba(0,0,0,.25); color:#fff; cursor:pointer; }
   @media (max-width:520px) { .rl-big { font-size:48px; } .rl-big small { font-size:22px; } }
 `;
@@ -269,7 +282,7 @@
   function addDaysText(k) { return k == null || !isFinite(k) ? "—" : `${ymd(Date.now() + Math.ceil(k) * 864e5).replace(/-/g, "/")}（約 ${Math.ceil(k)} 天）`; }
 
   function render(box, R, opts) {
-    const c = R.cfg, est = c.base + R.mastered + R.known;
+    const c = R.cfg, est = startOf(c) + R.mastered + R.known;
     const towards = Math.min(1, R.totalNew / Math.max(1, c.add));
     const st = stats(S.range ? R.rows.slice(-S.range) : R.rows), sk = streaks(R.rows);
     const t = R.rows[R.rows.length - 1];
@@ -313,7 +326,7 @@
         <div class="gw-st"><div class="gw-k">連續學習（最長）</div><div class="gw-v">${sk.now} <small>天（最長 ${sk.best}）</small></div></div>
       </div>
       <div class="gw-card gw-note">
-        <div class="gw-set">原本單字量 <input type="number" class="gw-base" value="${c.base}" min="0" step="500"> 想再增加 <input type="number" class="gw-add" value="${c.add}" min="100" step="500"> 字</div>
+        <div class="gw-set">原本單字量 <input type="number" class="gw-base" value="${startOf(c)}" min="0" step="500"${c.hb != null ? ' disabled title="已經用第一次實力測驗定好起點，之後靠背熟的字往上加"' : ""}> 想再增加 <input type="number" class="gw-add" value="${c.add}" min="100" step="500"> 字</div>
         <div style="margin-top:6px">「估計單字量」＝原本單字量＋已掌握的字（讀完第 15 個學習日那一輪）＋內建字庫篩字時按「認得」的字。上面的「範圍」只影響圖和平均、達成率、達標天數。每天新字目標用當時的設定，改目標不會改到以前的達成率。</div>
       </div>`;
     box.querySelector(".gw-x").onclick = () => close();
@@ -327,7 +340,7 @@
     };
     draw();
     const saveCfg = () => {
-      const base = Math.max(0, +box.querySelector(".gw-base").value || 0), add = Math.max(100, +box.querySelector(".gw-add").value || 5000);
+      const base = c.hb != null ? c.base : Math.max(0, +box.querySelector(".gw-base").value || 0), add = Math.max(100, +box.querySelector(".gw-add").value || 5000);
       R.cfg = { ...R.cfg, base, add };
       if (opts.saveCfg) Promise.resolve(opts.saveCfg({ base, add })).catch(() => {});
       render(box, R, opts);
@@ -389,7 +402,7 @@
   const lvOf = (n) => Math.max(1, Math.min(99, 1 + Math.floor(n / (TOP / 98))));
   const plain = () => { try { return localStorage.getItem("realmMode") === "lv"; } catch (e) { return false; } };
   function realm(box, R, opts, I) {
-    const c = R.cfg, est = c.base + R.mastered + R.known, G = gateInfo(I), m = realmOf(est, G.ok);
+    const c = R.cfg, est = startOf(c) + R.mastered + R.known, G = gateInfo(I), m = realmOf(est, G.ok);
     const P = plain(), shown = Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est);
     const lad = REALMS.map((r, i) => {
       const fill = i < m.i ? 1 : i === m.i ? m.frac : 0;
@@ -406,13 +419,16 @@
         <div class="rl-num">估計單字量 <b>${est.toLocaleString()}</b> 字${m.need && !m.capped ? `・再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
       <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
       <div class="rl-foot"><button class="rl-go rl-test">🎯 實力測驗（3～5 分鐘估出單字量）</button>
+        ${opts.hero ? `<div style="margin-top:10px"><button class="rl-go rl-hero">🏆 英雄榜</button></div>` : ""}
         <div style="margin-top:10px"><button class="rl-go">📊 學習成長（每天新學、複習、執行率）</button></div>
         <div><button class="rl-mode">${P ? "換成修仙模式（境界名稱）" : "換成一般模式（Lv.1–99）"}</button></div>
-        <div class="rl-note">估計單字量＝原本單字量 ${c.base.toLocaleString()}（做實力測驗會自動填，學習成長頁也可以改）＋已掌握的字 ${R.mastered.toLocaleString()}＋字庫篩字按「認得」的 ${R.known.toLocaleString()}。境界和字數之後還可以調。</div></div></div>`;
+        <div class="rl-note">估計單字量＝${c.hb != null ? `第一次實力測驗的起點 ${startOf(c).toLocaleString()}（之後重考只看程度，不會改）` : `原本單字量 ${c.base.toLocaleString()}（做一次實力測驗就會定下來）`}＋已掌握的字 ${R.mastered.toLocaleString()}＋字庫篩字按「認得」的 ${R.known.toLocaleString()}。境界和字數之後還可以調。</div></div></div>`;
     box.querySelector(".gw-x").onclick = close;
     box.querySelector(".rl-mode").onclick = () => { try { localStorage.setItem("realmMode", P ? "" : "lv"); } catch (e) {} realm(box, R, opts, I); };
     box.querySelector(".rl-test").onclick = () => test(R, opts, G);
-    box.querySelector(".rl-go:not(.rl-test)").onclick = () => {
+    const hb = box.querySelector(".rl-hero"); if (hb) hb.onclick = () => hero(box, R, opts, I);
+    heroAuto(R, opts);
+    box.querySelector(".rl-go:not(.rl-test):not(.rl-hero)").onclick = () => {
       render(box, R, opts);
       const t = box.querySelector(".gw-top h2");
       if (t) { const b = document.createElement("button"); b.className = "gw-x rl-back"; b.textContent = "← 境界"; b.onclick = () => realm(box, R, opts, I); t.before(b); }
@@ -420,12 +436,92 @@
   }
 
   // 實力測驗（placement.js）：測出來的單字量當起始，扣掉已經算進去的「已掌握」「認得」，存成原本單字量
-  function test(R, opts, G) {
+  async function test(R, opts, G) {
     if (!window.Placement) return alert("實力測驗還沒載入，請重新整理再試一次。");
-    Placement.open({ gateOk: G && G.ok, onSave: opts.saveCfg ? async (est) => {
-      await opts.saveCfg({ base: Math.max(0, est - R.mastered - R.known) });
+    // 一定要先用自己的代號登入：第一次的成績記在代號上
+    let noAcc = false;
+    if (opts.account) { try { noAcc = !(await opts.account()); } catch (e) { noAcc = true; } }
+    Placement.open({ gateOk: G && G.ok, first: R.cfg.hb == null, noAcc, login: () => { close(); if (opts.login) opts.login(); }, onSave: opts.saveCfg && R.cfg.hb == null ? async (est) => {
+      const base = Math.max(0, est - R.mastered - R.known);
+      // 英雄榜只採計第一次的測驗：第一次存的起點（hb）永遠不改，之後靠系統裡背熟的字往上加
+      const hbAt = Date.now();
+      await opts.saveCfg(Object.assign({ base }, R.cfg.hb == null ? { hb: base, hb_at: hbAt } : {}));
+      // 雲端也記下這個代號第一次的起點（只記第一次；不會上榜，要自己按「上榜」才會出現在英雄榜）
+      if (R.cfg.hb == null && opts.hero) Promise.resolve(opts.hero({ act: "start", hb: base, hb_at: hbAt, mastered: R.mastered, known: R.known })).catch(() => {});
       open(Object.assign({}, opts, { test: false }));
-    } : null });
+    } : null, onHero: opts.hero ? () => { Placement.close(); hero(box0(), R, opts, null); } : null });
+  }
+  const box0 = () => ov && ov.firstElementChild;
+
+  /* ---------- 🏆 英雄榜：雲端排行（只顯示暱稱和境界，自己選要不要上榜）----------
+     opts.hero(body) → 呼叫雲端 /hero（網站：帶 localStorage 的代號密碼；電腦版：/api/hero 代轉）
+     act: top（前 50 名＋自己的名次）、submit（上榜／更新）、leave（退出） */
+  const HERO_NICK = "realmHeroNick";
+  let heroSent = 0;
+  function heroAuto(R, opts) {
+    let nick = ""; try { nick = localStorage.getItem(HERO_NICK) || ""; } catch (e) {}
+    if (!opts.hero || !nick || R.cfg.hb == null || Date.now() - heroSent < 60000) return;
+    heroSent = Date.now();
+    Promise.resolve(opts.hero({ act: "submit", nick, hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, auto: 1 })).catch(() => {});
+  }
+  function hero(box, R, opts, I) {
+    if (!box) return;
+    const c = R.cfg, est = c.hb == null ? null : startOf(c) + R.mastered + R.known;   // 英雄榜的分數：第一次測驗的起點＋背熟的字
+    const plainM = plain();
+    const label = (e) => { const m = realmOf(e, true); return plainM ? `Lv.${lvOf(e)}` : `${m.r.n} ${m.r.L > 1 ? ["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)] : ""}`; };
+    const back = () => (I ? realm(box, R, opts, I) : close());
+    box.innerHTML = `<div class="rl hero">${SCENE}
+      <div class="rl-top"><button class="gw-x rl-back" title="回境界">←</button><h2 class="hr-h">🏆 英雄榜</h2><button class="gw-x" title="關閉">✕</button></div>
+      <div class="hr-list"><div class="rl-note">讀取中…</div></div>
+      <div class="hr-me"></div></div>`;
+    box.querySelector(".rl-back").onclick = back;
+    box.querySelectorAll(".gw-x")[1].onclick = close;
+    const list = box.querySelector(".hr-list"), me = box.querySelector(".hr-me");
+    const nick0 = (() => { try { return localStorage.getItem(HERO_NICK) || ""; } catch (e) { return ""; } })();
+    const esc = (t) => String(t).replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]));
+    async function load() {
+      let r;
+      try { r = await opts.hero({ act: "top" }); } catch (e) { r = { status: 0 }; }
+      if (!r || r.status === 404 || r.status === 400 && r.error === "act") {
+        list.innerHTML = `<div class="hr-soon">🏗️ 英雄榜即將開放<br><small>雲端排行榜還在準備中，開放後這裡就會出現排名。</small></div>`;
+        return paintMe(null);
+      }
+      if (r.status !== 200) { list.innerHTML = `<div class="hr-soon">連不上英雄榜，等一下再試。<br><small>（${r.status || "沒有網路"}）</small></div>`; return paintMe(null); }
+      const L = r.list || [];
+      list.innerHTML = L.length ? `<ol class="hr-ol">${L.map((x, k) => `<li class="${r.me && r.me.rank === k + 1 ? "me" : ""}">
+          <span class="hr-r">${k < 3 ? ["🥇", "🥈", "🥉"][k] : k + 1}</span><span class="hr-n">${esc(x.nick)}</span>
+          <span class="hr-l">${label(x.est)}</span><span class="hr-e">${(+x.est).toLocaleString()}</span></li>`).join("")}</ol>`
+        : `<div class="hr-soon">還沒有人上榜，第一名就是你！</div>`;
+      paintMe(r);
+    }
+    function paintMe(r) {
+      const mine = r && r.me;
+      const nt = r && r.noacc;
+      me.innerHTML = `<div class="hr-card">
+        ${est == null ? `<div>還沒做過實力測驗。<b>先做一次實力測驗並按「用這個當我的單字量」</b>，才能上榜。</div>`
+          : `<div>我的英雄榜成績：<b>${label(est)}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
+        <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
+        ${est == null ? "" : nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
+        <div class="hr-form"><input class="hr-nick" maxlength="12" placeholder="暱稱（2～12 字，不要用真名）" value="${esc(mine ? mine.nick : nick0)}">
+          <button class="rl-go hr-sub">${mine ? "更新成績" : "上榜"}</button></div>
+        ${mine ? `<button class="rl-mode hr-leave">退出英雄榜</button>` : ""}
+        <div class="rl-note hr-msg">英雄榜只顯示暱稱、境界和字數，不會顯示代號或真名。</div>`}</div>`;
+      const sb = me.querySelector(".hr-sub");
+      if (sb) sb.onclick = async () => {
+        const nick = me.querySelector(".hr-nick").value.trim(), msg = me.querySelector(".hr-msg");
+        if (nick.length < 2) { msg.textContent = "暱稱至少 2 個字。"; return; }
+        try { localStorage.setItem(HERO_NICK, nick); } catch (e) {}
+        sb.disabled = true; msg.textContent = "上傳中…";
+        let x; try { x = await opts.hero({ act: "submit", nick, hb: +c.hb, hb_at: +c.hb_at || 0, mastered: R.mastered, known: R.known }); } catch (e) { x = { status: 0 }; }
+        sb.disabled = false;
+        if (x && x.status === 200) return load();
+        msg.textContent = x && x.status === 404 ? "英雄榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請到「☁ 同步」重新登入。"
+          : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? `資料不對：${x.error || ""}` : "上傳失敗，等一下再試。";
+      };
+      const lv = me.querySelector(".hr-leave");
+      if (lv) lv.onclick = async () => { if (!confirm("確定要退出英雄榜？（之後還可以再上榜）")) return; try { localStorage.removeItem(HERO_NICK); } catch (e) {} try { await opts.hero({ act: "leave" }); } catch (e) {} load(); };
+    }
+    load();
   }
 
   let ov = null;

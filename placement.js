@@ -85,8 +85,11 @@
       <p>從最常用的字一路考到很少見的字，共 <b>${N}</b> 題，大約 3～5 分鐘。</p>
       <p>每題選出英文字的中文意思。<b>不認得就按「不會」</b>，不要用猜的：亂猜答錯會扣分，按「不會」不扣分。</p>
       <p>做完會估出你的單字量，換算成修為境界，也會建議你從哪一包開始背。</p>
-      <div style="text-align:center;margin-top:24px"><button class="pt-go">開始測驗</button></div></div>`;
+      ${opts.noAcc ? `<div class="pt-rec">🔐 <b>要先用自己的代號登入才能測驗。</b>第一次測驗的成績會記在你的代號上，當作修為境界和英雄榜的起點，之後只能靠自己背熟的字往上加。</div>
+        <div style="text-align:center;margin-top:16px"><button class="pt-go pt-login">🔐 用代號登入</button></div>`
+        : `<div style="text-align:center;margin-top:24px"><button class="pt-go">開始測驗</button></div>`}</div>`;
     bindX();
+    if (opts.noAcc) { box.querySelector(".pt-login").onclick = () => { close(); if (opts.login) opts.login(); }; return; }
     box.querySelector(".pt-go").onclick = () => run(makeQs(B), 0);
 
     function run(qs, i) {
@@ -127,10 +130,12 @@
         <div class="pt-bands" title="每個頻率帶答對的比例（越亮越會）">${B.map((b, k) => `<span style="--p:${ps[k].toFixed(2)}">${b.hi >= 1000 ? Math.round(b.hi / 1000) + "k" : b.hi}</span>`).join("")}</div>
         <div class="pt-tip">答對 ${right} / ${qs.length} 題・上面每一格是一個頻率帶（1k＝最常用的 1000 字），越亮表示那一帶越熟</div>
         <div class="pt-rec">📚 建議：${recommend(est)}</div>
-        <div class="pt-row">${opts.onSave ? `<button class="pt-save">用這個當我的單字量</button>` : ""}<button class="pt-again">再測一次</button></div>
-        ${opts.onSave ? `<div class="pt-tip">按了以後，修為境界會從這個字數開始算，之後每背熟一個字就往上爬。電腦版和手機版會同步。</div>` : ""}</div>`;
+        <div class="pt-row">${opts.onSave ? `<button class="pt-save">用這個當我的單字量</button>` : ""}<button class="pt-again">再測一次</button>${opts.onHero ? `<button class="pt-again pt-hero">🏆 英雄榜</button>` : ""}</div>
+        ${opts.onSave ? `<div class="pt-tip">這是你的<b>第一次</b>實力測驗：按了以後，修為境界和英雄榜都從這個字數開始算，之後只靠自己一個一個字背熟往上爬（重考不會再改）。電腦版和手機版會同步。</div>`
+          : `<div class="pt-tip">起點已經用第一次測驗定好了，這次只是看看現在的程度，不會改你的境界和英雄榜。</div>`}</div>`;
       bindX();
-      box.querySelector(".pt-again").onclick = () => run(makeQs(B), 0);
+      box.querySelector(".pt-again:not(.pt-hero)").onclick = () => run(makeQs(B), 0);
+      const hb = box.querySelector(".pt-hero"); if (hb) hb.onclick = () => opts.onHero();
       const sv = box.querySelector(".pt-save");
       if (sv) sv.onclick = async () => {
         sv.disabled = true; sv.textContent = "存檔中…";

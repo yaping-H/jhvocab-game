@@ -400,6 +400,7 @@
     const s = load(), g = Object.assign({ base: 6000, add: 5000 }, s.gcfg || {});
     if (c && c.base != null) g.base = Math.max(0, Math.min(50000, +c.base || 0));
     if (c && c.add != null) g.add = Math.max(100, Math.min(50000, +c.add || 0));
+    if (c && c.hb != null && g.hb == null) { g.hb = Math.max(0, Math.min(50000, +c.hb || 0)); g.hb_at = +c.hb_at || Date.now(); }   // 英雄榜起點：只存第一次
     g.t = Date.now(); s.gcfg = g; save(s);
     if (window.Sync && Sync.pushSoon) Sync.pushSoon();
     return Promise.resolve(g);
@@ -1017,7 +1018,7 @@
     document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
     const gb = document.getElementById('cnrGrowth');
     if (gb && window.Growth) {
-      gb.onclick = () => Growth.open({ btn: gb, load: growthData, saveHist: growthHist, saveCfg: growthCfg });
+      gb.onclick = () => Growth.open({ btn: gb, load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin });
       if (Growth.refresh) Growth.refresh(gb, () => growthData(true));   // 按鈕顯示「今天 NN%」
     }
   }
@@ -1704,12 +1705,32 @@
     history.go(-depth);
   }, true);
 
+  // 🏆 英雄榜：雲端 /hero（和同步同一個 worker），帶這台登入的代號密碼
+  const HERO_API = 'https://jhvocab-pron.s41335.workers.dev/hero';
+  async function growthHero(body) {
+    const a = cvAcc();
+    if (!a && body.act !== 'top') return { status: 200, noacc: true };
+    try {
+      const r = await fetch(HERO_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, body, a ? { id: a.id, pw: a.pw } : {})) });
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      return Object.assign({ status: r.status, noacc: !a }, j);
+    } catch (e) { return { status: 0, noacc: !a }; }
+  }
+  // 實力測驗要先登入代號：沒登入就叫出同步的登入畫面（登入後網頁會重新整理）
+  const growthAcc = () => !!cvAcc();
+  function growthLogin() {
+    if (!window.Sync || !Sync.settingsHtml) return alert('請到「⚙️ 設定」打開雲端同步，用自己的代號登入。');
+    const d = document.createElement('div'); d.hidden = true; d.innerHTML = Sync.settingsHtml(); document.body.appendChild(d);
+    Sync.bindSettings(() => {});
+    const b = document.getElementById('syOn'); d.remove();
+    if (b) b.click(); else alert('已經登入了，請重新整理再試一次。');
+  }
   // 首頁的「實力測驗」：打開修為境界，直接開始測驗
-  function openTest() { if (window.Growth) Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, test: true }); }
+  function openTest() { if (window.Growth) Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, test: true }); }
   // 頁面最上方的學習成長按鈕（和看影片學單字右上角的同一個）
   function bindGrowth(b) {
     if (!b || !window.Growth) return;
-    b.onclick = () => Growth.open({ btn: b, load: growthData, saveHist: growthHist, saveCfg: growthCfg });
+    b.onclick = () => Growth.open({ btn: b, load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin });
     if (Growth.refresh) Growth.refresh(b, () => growthData(true));
   }
   window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
