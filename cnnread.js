@@ -596,6 +596,13 @@
   .cnr-hd { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:6px; margin:0 0 6px; }
   .cnr-hd .cnr-back { margin:0; justify-self:start; white-space:nowrap; }
   .cnr-hd #cnrName { color:var(--muted,#6b7385); font-size:14px; text-align:center; white-space:nowrap; }
+  .cnr-hd { grid-template-columns:auto 1fr auto; }
+  .cnr-trk { display:block; padding:0 14px; min-width:60px; }
+  .cnr-tl { position:relative; display:block; height:6px; border:1.5px solid #c9cfdb; border-radius:4px; margin:10px 0; }
+  .cnr-tf { position:absolute; left:0; top:0; bottom:0; background:#3dbb74; border-radius:3px; transition:width .4s; }
+  .cnr-tt { position:absolute; top:50%; transform:translate(-50%,-62%) scaleX(-1); font-size:20px; line-height:1; transition:left .4s; }
+  .cnr-hr { justify-self:end; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .cnr-hd .cnr-nxg { margin:0; }
   .cnr-hd #cnrProg { color:var(--muted,#6b7385); font-size:14px; justify-self:end; white-space:nowrap; }
   .cnr-top { display:flex; justify-content:space-between; color:var(--muted,#6b7385); font-size:14px; margin-bottom:6px; }
   .cnr-word { font-size:44px; font-weight:700; text-align:center; letter-spacing:.5px; }
@@ -1170,7 +1177,7 @@
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => allP().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
     screen(`<div class="card cnr-play">
-      <div class="cnr-hd"><button class="cnr-back" id="cnrBack">← 回列表</button><span id="cnrName"></span><span id="cnrProg"></span></div>
+      <div class="cnr-hd"><button class="cnr-back" id="cnrBack">← 回列表</button><span id="cnrName" class="cnr-trk"></span><span class="cnr-hr"><button class="cnr-back cnr-nxg" id="cnrNextG" style="display:none">下一組 ▶</button><span id="cnrProg"></span></span></div>
       <div class="cnr-steps" id="cnrSteps"></div>
       <div class="cnr-word" id="cnrWord"></div>
       <div class="cnr-kk" id="cnrKk"></div>
@@ -1254,6 +1261,10 @@
         }
       };
     };
+    document.getElementById('cnrNextG').onclick = () => {
+      const nk = r.k + 1;
+      if (nk < r.p.groups.length) { play(r.p, nk); toast(`換到${gName(r.p.groups[nk])}`); }
+    };
     document.getElementById('cnrNext').onclick = () => go(1);
     loop(r);
   }
@@ -1266,7 +1277,7 @@
   const zhPos = w => esc(w.zh) + (w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : '');
   function show(r, w) {
     const gr = r.p.groups[r.k];
-    document.getElementById('cnrName').textContent = gName(gr);
+    trk(r);
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
     document.getElementById('cnrWord').innerHTML = Practice.sylHtml ? Practice.sylHtml(w.w) : esc(w.w);   // 音節兩色
     r.cur = w;
@@ -1411,7 +1422,19 @@
   }
 
   // 關卡列：◀ 上一組 ①閃卡 ②看英選中 … 下一組 ▶
+  // 今天的進度：小烏龜在一條線上往前爬（爬過的綠色、還沒爬的空心灰線），用今天的組數算
+  function trk(r) {
+    const el = document.getElementById('cnrName'); if (!el) return;
+    const gs = r.p.groups.filter(g => !g.b.all).length ? r.p.groups.filter(g => !g.b.all) : r.p.groups;
+    const gr = r.p.groups[r.k], n = gs.length || 1, dn = gs.filter(g => g.done).length;
+    const inGr = gr && !gr.done && gs.includes(gr) && gr.ids.length ? Math.min(1, r.i / gr.ids.length) : 0;
+    const f = Math.min(1, (dn + inGr) / n);
+    el.title = `今天的複習：${dn} / ${gs.length} 組（現在：${gName(gr)}）`;
+    el.innerHTML = `<span class="cnr-tl"><span class="cnr-tf" style="width:${(f * 100).toFixed(1)}%"></span><span class="cnr-tt" style="left:${(f * 100).toFixed(1)}%">🐢</span></span>`;
+  }
   function steps(r, segs, si) {
+    const ng = document.getElementById('cnrNextG');
+    if (ng) ng.style.display = si === 0 && r.k < r.p.groups.length - 1 ? '' : 'none';   // 第一步：右上角可以直接換下一組
     const el = document.getElementById('cnrSteps'); if (!el) return;
     const S = Practice.SHORT || {}, N = '①②③④⑤⑥⑦⑧⑨';
     const name = sg => sg.card ? (S[sg.card] || sg.card) : sg.quiz.map(m => S[m] || m).join('＋');
