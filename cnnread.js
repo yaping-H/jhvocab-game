@@ -84,12 +84,14 @@
     }
     // 翰林影片的句子（只有自己和朋友名單看得到）：還沒有影片原句的字，複習時回播那一句
     if (JCLIP) for (let i = 0; i < out.length; i++) {
-      const w = out[i], c = !w.yt && JCLIP[w.w];
+      const w = out[i], c = !w.yt && jclipOf(w.w, w.deck);
       if (c) out[i] = { ...w, yt: c[0], t0: c[1], t1: c[2], ex: c[3], exzh: c[4], form: c[5] || w.w, ax: '' };
     }
     _aw = out; _awRaw = raw; _awBase = base; _awJ = JCLIP;
     return out;
   }
+  // 課本影片的回播句子：康軒字庫的字先找康軒影片（Vimeo）那一句，沒有再用一般的（翰林）
+  function jclipOf(w, did) { return (did === 'jhk' && JCLIP.__jk && JCLIP.__jk[w]) || JCLIP[w]; }
   // 國中字庫（康軒、翰林）：不用篩字，全部的字都當成選好的生字，照課每 10 個一組
   const isJH = did => /^jh/.test(did || '');
   // 照課次分組的字庫：國中（不用篩字）＋高中翰林（照課次，也可以篩字）
@@ -110,7 +112,7 @@
         have.add(x.w);
         const dw = deckWord(x.w) || { au: '', ax: '', j: x.j || 0 };
         let w = { id: x.id, w: x.w, kk: x.kk, pos: x.pos || '', zh: x.zh, ex: x.ex || '', exzh: x.exzh || '', form: x.form || x.w, added: '', deck: did, au: dw.au, ax: dw.ax, j: dw.j, pend: 1 };
-        const c = JCLIP && JCLIP[x.w];
+        const c = JCLIP && jclipOf(x.w, did);
         if (c) w = { ...w, yt: c[0], t0: c[1], t1: c[2], ex: c[3], exzh: c[4], form: c[5] || x.w, ax: '' };
         out.push(w);
       }
@@ -1174,7 +1176,7 @@
       const showV = () => {
         const bs = [...new Set(list.groups.map(g => g.b))], b = bs[+lsel.value];
         if (b) localStorage.setItem('cnrJhLes:' + deckSel(), b.les);
-        const vs = (b && JCLIP && JCLIP.__les && JCLIP.__les[b.les]) || [];
+        const vs = (b && JCLIP && JCLIP.__les && JCLIP.__les[(deckSel() === 'jhk' ? 'jhk|' : '') + b.les]) || [];   // 康軒的課前面有 'jhk|'
         if (!vs.length) { lvb.innerHTML = ''; ss = []; setCap(-1); return; }
         loadV(vs[0], vs, 0);
       };
