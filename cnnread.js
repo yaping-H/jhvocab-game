@@ -452,17 +452,102 @@
     });
     return ytReady;
   }
-  function makePlayer(el, videoId, onEnd) {
-    player = null;
-    playerReady = loadYT().then(() => new Promise(res => {
+  function ytMake(el, videoId, onEnd) {
+    return loadYT().then(() => new Promise(res => {
       if (!window.YT || !window.YT.Player) return res(null);
+      let done = false;
       const p = new YT.Player(el, {
         videoId, width: '100%', height: '100%',
         playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, fs: 0 },
-        events: { onReady: () => { player = p; res(p); }, onStateChange: e => { if (onEnd && e.data === 0) onEnd(); } },
+        events: { onReady: () => { done = true; res(p); }, onStateChange: e => { if (onEnd && e.data === 0) onEnd(); } },
       });
-      setTimeout(() => res(player), 15000);
+      setTimeout(() => res(done ? p : null), 15000);
     }));
+  }
+
+  /* ---------- Vimeo（康軒課本影片：沒下載，直接嵌入康軒官方的 Vimeo 播放器；編號寫成 "vm:數字"） ---------- */
+  let vmReady = null, vmFailed = false;
+  const isVm = id => /^vm:\d+$/.test(id || '');
+  function loadVM() {
+    if (vmReady) return vmReady;
+    vmReady = new Promise(res => {
+      if (window.Vimeo && window.Vimeo.Player) return res();
+      const s = document.createElement('script');
+      s.src = 'https://player.vimeo.com/api/player.js';
+      s.onload = () => res();
+      s.onerror = () => { vmFailed = true; res(); };
+      document.head.appendChild(s);
+    });
+    return vmReady;
+  }
+  // 包成和 YouTube 播放器一樣的用法（seekTo、playVideo、pauseVideo、getCurrentTime、getPlayerState、loadVideoById）
+  function vmMake(el, num, onEnd) {
+    return loadVM().then(() => new Promise(res => {
+      if (!window.Vimeo || !window.Vimeo.Player) return res(null);
+      const f = document.createElement('iframe');
+      f.id = el.id; f.allow = 'autoplay; fullscreen; picture-in-picture';
+      f.src = `https://player.vimeo.com/video/${num}?playsinline=1&dnt=1&title=0&byline=0&portrait=0&autopause=0`;
+      el.replaceWith(f);
+      const vp = new Vimeo.Player(f);
+      let t = 0, stamp = 0, st = -1, end = null, cur = String(num);
+      const upd = d => { if (d && typeof d.seconds === 'number') { t = d.seconds; stamp = performance.now(); } };
+      vp.on('timeupdate', d => { upd(d); if (end != null && t >= end - 0.05) { end = null; vp.pause().catch(() => {}); } });
+      vp.on('play', d => { upd(d); st = 1; });
+      vp.on('pause', d => { upd(d); if (st !== 0) st = 2; });
+      vp.on('ended', d => { upd(d); st = 0; if (onEnd) onEnd(); });
+      vp.on('seeked', upd);
+      const A = {
+        iframe: f,
+        // Vimeo 大約每 0.25 秒才報一次時間：播放中用經過的時間補上（最多 0.4 秒）
+        getCurrentTime: () => st === 1 ? t + Math.min(0.4, (performance.now() - stamp) / 1000) : t,
+        getPlayerState: () => st,
+        seekTo: x => { t = +x || 0; stamp = performance.now(); vp.setCurrentTime(t).catch(() => {}); },
+        playVideo: () => { vp.play().catch(() => {}); },
+        pauseVideo: () => { vp.pause().catch(() => {}); },
+        loadVideoById: o => {
+          const id = String(o.videoId || '').replace(/^vm:/, ''), s0 = +o.startSeconds || 0;
+          end = o.endSeconds != null ? +o.endSeconds : null; st = -1; t = s0; stamp = performance.now();
+          const go = () => vp.setCurrentTime(s0).then(() => vp.play()).catch(() => {});
+          if (id !== cur) { cur = id; vp.loadVideo(+id).then(go).catch(() => {}); } else go();
+        },
+        destroy: () => { try { vp.destroy(); } catch (e) { /* */ } },
+      };
+      let done = false;
+      vp.ready().then(() => { done = true; res(A); }).catch(() => res(null));
+      setTimeout(() => { if (!done) res(null); }, 15000);
+    }));
+  }
+
+  // 同一個位置可以輪流放 YouTube（CNN、翰林）和 Vimeo（康軒）：換種類時把舊的播放器換成新的
+  function makePlayer(el, videoId, onEnd) {
+    player = null;
+    const H = { node: el, b: null, kind: '' };
+    const build = id => {
+      if (H.b) {
+        const d = document.createElement('div'); d.id = H.node.id;
+        const old = H.b; H.b = null;
+        H.node.replaceWith(d); H.node = d;
+        try { old.destroy && old.destroy(); } catch (e) { /* */ }
+      }
+      H.kind = isVm(id) ? 'vm' : 'yt';
+      return (H.kind === 'vm' ? vmMake(H.node, id.slice(3), onEnd) : ytMake(H.node, id, onEnd)).then(b => {
+        if (b) { H.b = b; H.node = b.iframe || (b.getIframe && b.getIframe()) || H.node; }
+        return b;
+      });
+    };
+    const call = (m, ...a) => { if (H.b && H.b[m]) return H.b[m](...a); };
+    const P = {
+      seekTo: (x, k) => call('seekTo', x, k),
+      playVideo: () => call('playVideo'),
+      pauseVideo: () => call('pauseVideo'),
+      getCurrentTime: () => (H.b ? H.b.getCurrentTime() : 0),
+      getPlayerState: () => (H.b ? H.b.getPlayerState() : -1),
+      loadVideoById: o => {
+        if (H.b && H.kind === (isVm(o.videoId) ? 'vm' : 'yt')) return H.b.loadVideoById(o);
+        build(o.videoId).then(b => { if (b) b.loadVideoById(o); });
+      },
+    };
+    playerReady = build(videoId).then(b => { if (b) player = P; return b ? P : null; });
     return playerReady;
   }
 
@@ -1079,7 +1164,7 @@
       const setCap = i => { cur = i; curK = -1; if (cap) cap.innerHTML = capHtml(i); };
       const loadV = (v, vs, n) => {
         lvb.innerHTML = `<div class="cnr-lvf"><div id="cnrLvP"></div></div>
-          <div class="cnr-lvb">${vs.length > 1 ? vs.map((x, j) => `<button class="btn small ${j === n ? 'primary' : ''}" data-k="${j}">${KIND[x[0]] || x[0]}</button>`).join('') : ''}<span style="flex:1"></span><a href="https://www.youtube.com/watch?v=${v[1]}" target="_blank" rel="noopener" class="muted small">在 YouTube 開啟 ↗</a></div>`;
+          <div class="cnr-lvb">${vs.length > 1 ? vs.map((x, j) => `<button class="btn small ${j === n ? 'primary' : ''}" data-k="${j}">${KIND[x[0]] || x[0]}</button>`).join('') : ''}<span style="flex:1"></span>${isVm(v[1]) ? `<a href="https://player.vimeo.com/video/${v[1].slice(3)}" target="_blank" rel="noopener" class="muted small">在 Vimeo 開啟 ↗</a>` : `<a href="https://www.youtube.com/watch?v=${v[1]}" target="_blank" rel="noopener" class="muted small">在 YouTube 開啟 ↗</a>`}</div>`;
         // 影片看完：自動按「開始背單字」
         makePlayer(document.getElementById('cnrLvP'), v[1], () => { const g = document.getElementById('cnrLesGo'); if (g && me === tok) g.click(); });
         ss = (JCLIP.__ls || {})[v[1]] || [];
@@ -1448,7 +1533,7 @@
 
   async function playWord(r, w) {
     show(r, w);
-    const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !ytFailed);   // 快速閃卡：不播原句
+    const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !(isVm(w.yt) ? vmFailed : ytFailed));   // 快速閃卡：不播原句
     const times = hasClip || r.noClip || (w.ax && w.ex) ? 2 : 3;
     for (let n = 0; n < times; n++) {
       if (!ok(r)) return false;
