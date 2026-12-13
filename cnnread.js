@@ -1611,6 +1611,8 @@
             const w = byId.get(gr.ids[r.i]);
             const fin = w ? await playWord(r, w) : true;
             if (!alive(r)) return;
+            // 冒險版：閃卡看完一個字 +100 金幣（同一個字每天只算一次；測驗題答對是 +500）
+            if (fin && w && window.Game && Game.earn) Game.earn('cnr:' + w.w + ':card', 100);
             if (r.jump != null) continue;
             if (fin && !r.paused) r.i++;
           }
