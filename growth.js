@@ -424,16 +424,16 @@
         <div class="rl-num">估計單字量 <b>${est.toLocaleString()}</b> 字${m.need && !m.capped ? `・再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
       <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
       <div class="rl-foot"><button class="rl-go rl-test">🎯 實力測驗（3～5 分鐘估出單字量）</button>
-        ${opts.hero ? `<div style="margin-top:10px"><button class="rl-go rl-hero">🏆 英雄榜</button></div>` : ""}
+        ${opts.hero ? `<div style="margin-top:10px"><button class="rl-go rl-hb">🏆 英雄榜</button></div>` : ""}
         <div style="margin-top:10px"><button class="rl-go">📊 學習成長（每天新學、複習、執行率）</button></div>
         <div><button class="rl-mode">${P ? "換成修仙模式（境界名稱）" : "換成一般模式（Lv.1–99）"}</button></div>
         <div class="rl-note">估計單字量＝${c.hb != null ? `第一次實力測驗的起點 ${startOf(c).toLocaleString()}（之後重考只看程度，不會改）` : `原本單字量 ${c.base.toLocaleString()}（做一次實力測驗就會定下來）`}＋已掌握的字 ${R.mastered.toLocaleString()}＋字庫篩字按「認得」的 ${R.known.toLocaleString()}。境界和字數之後還可以調。</div></div></div>`;
     box.querySelector(".gw-x").onclick = close;
     box.querySelector(".rl-mode").onclick = () => { try { localStorage.setItem("realmMode", P ? "" : "lv"); } catch (e) {} realm(box, R, opts, I); };
     box.querySelector(".rl-test").onclick = () => test(R, opts, G);
-    const hb = box.querySelector(".rl-hero"); if (hb) hb.onclick = () => hero(box, R, opts, I);
+    const hb = box.querySelector(".rl-hb"); if (hb) hb.onclick = () => hero(box, R, opts, I);
     heroAuto(R, opts);
-    box.querySelector(".rl-go:not(.rl-test):not(.rl-hero)").onclick = () => {
+    box.querySelector(".rl-go:not(.rl-test):not(.rl-hb)").onclick = () => {
       render(box, R, opts);
       const t = box.querySelector(".gw-top h2");
       if (t) { const b = document.createElement("button"); b.className = "gw-x rl-back"; b.textContent = "← 境界"; b.onclick = () => realm(box, R, opts, I); t.before(b); }
