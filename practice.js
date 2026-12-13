@@ -155,7 +155,7 @@
             P.locked = true; b.classList.add("good");
             if (mode === "listen") box.querySelector(".pr-hint").innerHTML = `<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
             const ez = box.querySelector(".pr-exzh"); if (ez) ez.textContent = ez.dataset.zh || "";
-            await say(); await sleep(400); res(!miss);
+            hit(P, !miss); await say(); await sleep(400); res(!miss);
           } else {   // 選錯：顯示那個選項的意思
             miss = true; b.classList.add("bad");
             const x = P.pool.find((y) => (mode === "zh" ? zh1(y.zh) : y.w) === b.dataset.v);
@@ -197,7 +197,7 @@
           pos++;
           if (pos < blanks.length) return fill();
           P.locked = true; letters.innerHTML = "";
-          await say(); await sleep(500); res(!miss);
+          hit(P, !miss); await say(); await sleep(500); res(!miss);
         };
         letters.onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.v, b); };
         P.onKey = (k) => { if (/^[a-z]$/i.test(k)) { const v = k.toLowerCase(); const btn = letters.querySelector(`[data-v="${v}"]`); if (mode === "vowel" ? VOW.includes(v) : btn) pick(v, btn); } };
@@ -226,7 +226,7 @@
       render();
       say();
       return new Promise((res) => {
-        const done = async () => { P.locked = true; render(); await say(); await sleep(miss ? 900 : 500); res(!miss); };
+        const done = async () => { P.locked = true; render(); hit(P, !miss); await say(); await sleep(miss ? 900 : 500); res(!miss); };
         const pick = (ch) => {
           if (P.locked || pos >= idx.length) return;
           const i = idx[pos];
@@ -275,7 +275,7 @@
           const reveal = (cls) => { gap.textContent = form; gap.classList.add(cls); };
           const end = async (ok, wait) => {
             P.locked = true; if (P.stopClip) P.stopClip();
-            await say(); await sleep(wait); res(ok);
+            hit(P, ok); await say(); await sleep(wait); res(ok);
           };
           const check = async () => {
             if (P.locked) return;
@@ -323,7 +323,7 @@
           if (ok) {
             P.locked = true; inp.classList.add("good");
             q.querySelector(".pr-ans").textContent = w.ph || "";
-            await say(); await sleep(400); return res(tries === 0);
+            hit(P, tries === 0); await say(); await sleep(400); return res(tries === 0);
           }
           tries++; inp.classList.remove("bad"); void inp.offsetWidth; inp.classList.add("bad", "pr-shake");
           if (tries >= 2) {   // 錯兩次：給答案
@@ -369,6 +369,11 @@
       el.appendChild(b);
     });
   }
+  // 一答完就回報（例如冒險版馬上跳 +金幣），不用等念完發音
+  function hit(P, ok) {
+    if (P.hitDone) return; P.hitDone = true;
+    if (P.onAnswer && P.curW) { try { P.onAnswer(P.curW, P.curMode, !!ok); } catch (e) { /* */ } }
+  }
   async function run(opts) {
     stop();
     css();
@@ -395,6 +400,7 @@
           P.box.querySelector(".pr-prev").onclick = () => r("prev");
           P.box.querySelector(".pr-next").onclick = () => r("next");
         });
+        P.hitDone = false; P.curW = list[k]; P.curMode = mode;
         const asking = ask(P, mode, list[k]);
         addFix(P, list[k]);
         const fx = P.box.querySelector(".pr-fx");
@@ -413,7 +419,7 @@
           continue;
         }
         got[k] = !!ok;
-        if (P.onAnswer) { try { P.onAnswer(list[k], mode, !!ok); } catch (e) { /* 例如冒險版加金幣 */ } }
+        hit(P, ok);   // 萬一題目沒有先回報
       }
       got.forEach((ok, k) => { if (ok == null) return; P.total++; if (ok) P.right++; else P.wrong.add(list[k]); });
     }
