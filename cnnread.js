@@ -1135,10 +1135,10 @@
         : isFix(deckSel()) ? `選一段（每段 ${EX_PER} 個字），按「▶ 開始背單字」，從還沒背的組開始（每組最多 ${SIZE} 個）。也可以先「篩新字」，認得的就不用背。`
         : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日複習任務」。'}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
-      ${pre}
       ${tab === 'new' ? `<div class="cnr-bar" id="cnrBar">${help ? '<button class="cnr-tg" data-t="cnrPanHelp">ℹ️ 說明</button>' : ''}${jhv ? '<button class="cnr-tg" data-t="cnrPanAll">📖 全部生字</button>' : ''}</div>` : ''}
       ${modesHtml()}
       ${help ? `<div class="cnr-pan" id="cnrPanHelp" hidden>${help}</div>` : ''}
+      ${pre}
       ${jhv ? html + top : top + html}
     </div>`, { crumb: '看影片學單字' });
     bindHead();
