@@ -53,6 +53,8 @@
   .pr-ttl.open { white-space:normal; max-width:100%; }
   .pr-word { font-size:40px; font-weight:700; letter-spacing:.5px; margin:8px 0 2px; word-break:break-word; }
   .pr-ph { color:var(--muted,#6b7385); min-height:1.2em; }
+  .pr-fix { border:none; background:none; cursor:pointer; font-size:15px; padding:0 4px; opacity:.6; vertical-align:middle; }
+  .pr-fix:hover { opacity:1; }
   .pr-zh { font-size:20px; margin:8px 0 12px; min-height:1.4em; }
   .pr-bigzh { font-size:26px; font-weight:600; margin:14px 0 4px; }
   .pr-hint { color:var(--muted,#6b7385); font-size:14px; margin:6px 0; }
@@ -355,6 +357,17 @@
     return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}"></div>`;
   }
 
+  // 題目上的音標旁邊放 🔧（發音不對：檢查、改音標或發音）；opts.onFix(字, 改好後的回呼) 由電腦版／手機版各自接
+  function addFix(P, w) {
+    if (!P.onFix) return;
+    P.box.querySelectorAll(".pr-q .pr-ph").forEach((el) => {
+      if (!el.textContent.trim() || el.querySelector(".pr-fix") || el.classList.contains("pr-ans")) return;
+      const b = document.createElement("button");
+      b.className = "pr-fix"; b.title = "發音不對：檢查音標和聲音，可以改"; b.textContent = "🔧";
+      b.onclick = (e) => { e.stopPropagation(); P.onFix(w, (ph) => { if (ph != null) { w.ph = ph; el.firstChild.textContent = ph; } }); };
+      el.appendChild(b);
+    });
+  }
   async function run(opts) {
     stop();
     css();
@@ -372,7 +385,7 @@
         if (P.stopClip) P.stopClip();
         P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button><button class="pr-next">下一題 ▶</button></div></div>`;
+          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${P.onFix ? `<button class="pr-fx" title="念得怪怪的：檢查音標和聲音，可以改">🔧 發音不對</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button><button class="pr-next">下一題 ▶</button></div></div>`;
         P.box.querySelector(".pr-say").onclick = () => { if (P.stopClip) P.stopClip(); (P.replay || (() => P.speak(list[k])))(); };
         const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
         P.box.querySelector(".pr-quit").onclick = () => { const r = P.resolveQuit; stop(); if (r) r(); };
@@ -381,7 +394,16 @@
           P.box.querySelector(".pr-prev").onclick = () => r("prev");
           P.box.querySelector(".pr-next").onclick = () => r("next");
         });
-        const ok = await Promise.race([ask(P, mode, list[k]), quit.then(() => "quit"), nav]);
+        const asking = ask(P, mode, list[k]);
+        addFix(P, list[k]);
+        const fx = P.box.querySelector(".pr-fx");
+        if (fx) fx.onclick = () => P.onFix(list[k], (ph) => {
+          if (ph == null) return;
+          list[k].ph = ph;
+          const el = P.box.querySelector(".pr-q .pr-ph:not(.pr-ans)");
+          if (el && el.firstChild && el.firstChild.nodeType === 3) el.firstChild.textContent = ph;
+        });
+        const ok = await Promise.race([asking, quit.then(() => "quit"), nav]);
         if (ok === "quit" || !alive(P)) return "stop";
         if (ok === "prev" || ok === "next") {
           if (P.stopClip) P.stopClip();

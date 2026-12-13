@@ -1232,8 +1232,19 @@
     // 🔧 發音不對：再聽一次（系統的聲音、手機語音），回報是音標還是聲音不對；電腦版打開這個字的 🔧 會自動檢查、改好後手機跟著更新
     document.getElementById('cnrKk').onclick = e => {
       if (!e.target.closest('#cnrFix') || !r.cur) return;
-      const w = r.cur;
       if (!r.paused) document.getElementById('cnrPause').click();
+      openFix(r.cur);
+    };
+    document.getElementById('cnrNextG').onclick = () => {
+      const nk = r.k + 1;
+      if (nk < r.p.groups.length) { play(r.p, nk); toast(`換到${gName(r.p.groups[nk])}`); }
+    };
+    document.getElementById('cnrNext').onclick = () => go(1);
+    loop(r);
+  }
+
+  // 🔧 發音不對（字卡、每個測驗步驟都用這個）：再聽一次、回報音標或聲音不對給電腦版檢查
+  function openFix(w, onDone) {
       document.getElementById('cnrFixBox')?.remove();
       const rep = (load().rep || {})[w.w];
       const box = document.createElement('div');
@@ -1247,7 +1258,7 @@
         <div class="cnr-fix-r"><button class="btn" data-x>關閉</button></div></div>`;
       document.body.appendChild(box);
       box.onclick = ev => {
-        if (ev.target === box || ev.target.closest('[data-x]')) return box.remove();
+        if (ev.target === box || ev.target.closest('[data-x]')) { box.remove(); if (onDone) onDone(); return; }
         const b = ev.target.closest('button'); if (!b) return;
         if (b.dataset.p === 'sys') return sayW(w);
         if (b.dataset.p === 'tts') return Speech.say(w.w, 0.85);
@@ -1258,15 +1269,9 @@
           if (window.Sync && Sync.on && Sync.push) Sync.push(false).catch(() => {});
           box.remove();
           toast(b.dataset.r === 'off' ? '已取消回報' : `已回報${b.dataset.r === 'kk' ? '音標' : '聲音'}不對，電腦版會檢查`);
+          if (onDone) onDone();
         }
       };
-    };
-    document.getElementById('cnrNextG').onclick = () => {
-      const nk = r.k + 1;
-      if (nk < r.p.groups.length) { play(r.p, nk); toast(`換到${gName(r.p.groups[nk])}`); }
-    };
-    document.getElementById('cnrNext').onclick = () => go(1);
-    loop(r);
   }
 
   const alive = r => r === run && r.tok === tok && document.getElementById('cnrWord');
@@ -1529,6 +1534,7 @@
       onWord: (t, el, pw) => { const bare = t.toLowerCase(); wordPop(lemmaOf(bare) || (exInfo(t) || {}).lem || bare, el, pw.src); },
       pool: allW().filter(w => w.added).map(toP),
       speak: x => sayW(x.src),
+      onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       onFinish: onFinish ? async () => onFinish() : null,
       actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true },
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
