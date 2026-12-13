@@ -155,7 +155,37 @@
   .gw-set { display:flex; gap:10px; flex-wrap:wrap; align-items:center; font-size:14px; }
   .gw-set input { width:90px; font:inherit; padding:4px 6px; border:1px solid var(--line,#d5dbe8); border-radius:8px; }
   @media (max-width:520px) { .gw-hero { grid-template-columns:1fr 1fr; } .gw-hero > :first-child { grid-column:1 / -1; } .gw-v { font-size:22px; } }
-  `;
+  
+  .rl { position:relative; margin:-16px; min-height:100vh; padding:16px 18px 24px; color:#fff; overflow:hidden; }
+  .rl-bg { position:absolute; inset:0; width:100%; height:100%; z-index:0; }
+  .rl > :not(.rl-bg) { position:relative; z-index:1; }
+  .rl-top { display:flex; justify-content:flex-end; }
+  .rl .gw-x { color:#fff; background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.25); }
+  .rl-hero { text-align:center; margin:4px 0 14px; text-shadow:0 2px 10px rgba(0,0,0,.45); }
+  .rl-k { font-size:14px; opacity:.8; letter-spacing:4px; }
+  .rl-big { font-size:64px; font-weight:800; letter-spacing:6px; line-height:1.15; color:#fff; text-shadow:0 0 24px var(--c), 0 2px 8px rgba(0,0,0,.5); }
+  .rl-big small { font-size:28px; letter-spacing:2px; margin-left:8px; font-weight:700; }
+  .rl-say { font-size:15px; opacity:.92; max-width:460px; margin:6px auto 0; line-height:1.6; }
+  .rl-num { margin-top:10px; font-size:14px; opacity:.9; }
+  .rl-gate { margin:10px auto 0; max-width:460px; font-size:13px; background:rgba(0,0,0,.35); border:1px solid rgba(255,215,140,.5); border-radius:10px; padding:8px 10px; line-height:1.6; }
+  .rl-lad { display:flex; flex-direction:column; gap:6px; max-width:460px; margin:0 auto; background:rgba(10,12,35,.45); border:1px solid rgba(255,255,255,.15); border-radius:16px; padding:12px; }
+  .rl-st { display:grid; grid-template-columns:3.2em 1fr 4.2em; align-items:center; gap:10px; font-size:15px; }
+  .rl-nm { font-weight:700; letter-spacing:2px; }
+  .rl-bar { height:12px; border-radius:7px; border:1.5px solid var(--c,#888); background:rgba(255,255,255,.06); overflow:hidden; }
+  .rl-bar i { display:block; height:100%; background:var(--c); box-shadow:0 0 10px var(--c); }
+  .rl-rg { font-size:12px; opacity:.7; text-align:right; }
+  .rl-st.cur { background:rgba(255,255,255,.12); border-radius:10px; padding:4px 6px; margin:0 -6px; }
+  .rl-st.cur .rl-nm { text-shadow:0 0 10px var(--c); }
+  .rl-st:not(.cur):not(.done) { opacity:.6; }
+  .rl-hide { opacity:.35 !important; }
+  .rl-hide .rl-bar { border-style:dashed; border-color:#aaa; }
+  .rl-foot { text-align:center; margin-top:14px; }
+  .rl-go { border:none; border-radius:12px; padding:10px 18px; font:inherit; font-weight:600; background:rgba(255,255,255,.92); color:#2a2f55; cursor:pointer; }
+  .rl-note { font-size:12px; opacity:.75; max-width:460px; margin:10px auto 0; line-height:1.6; }
+  .rl-back { margin-right:8px; }
+  .rl-mode { margin-top:10px; border:1px solid rgba(255,255,255,.35); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; background:rgba(0,0,0,.25); color:#fff; cursor:pointer; }
+  @media (max-width:520px) { .rl-big { font-size:48px; } .rl-big small { font-size:22px; } }
+`;
   function css() {
     if (document.getElementById("gwCss")) return;
     const s = document.createElement("style"); s.id = "gwCss"; s.textContent = CSS; document.head.appendChild(s);
@@ -305,6 +335,87 @@
     box.querySelector(".gw-add").onchange = saveCfg;
   }
 
+
+  /* ---------- 修為境界：估計單字量對應到修仙的境界（由下往上），右上角按鈕先打開這一頁 ----------
+     境界和字數可以再調。化神有門檻：托福、雅思字庫每個字都背過或篩成認得，才能突破。 */
+  const REALMS = [
+    { n: "練氣", lo: 0, hi: 1000, L: 13, c: "#7fb77e", say: "認得課本裡最常見的字，簡單的句子讀得懂，靈氣剛入體。" },
+    { n: "築基", lo: 1000, hi: 2000, L: 9, c: "#4fa3a5", say: "國中會考兩千字築好根基，短文和日常對話難不倒你。" },
+    { n: "結丹", lo: 2000, hi: 7000, L: 9, c: "#4a7fd4", say: "高中學測七千字凝成金丹，一般文章、課外讀物讀得順。" },
+    { n: "元嬰", lo: 7000, hi: 11600, L: 9, c: "#8a6be0", say: "托福雅思級的字彙孕出元嬰，新聞、學術文章大致看得懂。" },
+    { n: "化神", lo: 11600, hi: 13000, L: 9, c: "#d03fb8", say: "托福雅思全部收服，英文新聞、影片幾乎沒有生字擋路。", gate: true },
+    { n: "煉虛", lo: 13000, hi: 14500, L: 9, c: "#e0567c", say: "踏進 GRE 的世界，艱深的字開始在你眼前現形。" },
+    { n: "合體", lo: 14500, hi: 16000, L: 9, c: "#e9784a", say: "英文書報雜誌暢行無阻，讀原文書像讀中文。" },
+    { n: "大乘", lo: 16000, hi: 17500, L: 9, c: "#f0a92a", say: "罕見字、文學用字也逃不過你的眼睛。" },
+    { n: "渡劫", lo: 17500, hi: 18000, L: 1, c: "#f5cf4a", say: "GRE 全部背完，只差最後一道天劫：最終測驗。" },
+  ];
+  const CN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三"];
+  function realmOf(est, gateOk) {
+    const cap = gateOk ? Infinity : REALMS.find((r) => r.gate).lo - 1;   // 沒過門檻：最多元嬰圓滿
+    const v = Math.min(est, cap);
+    let i = REALMS.findIndex((r) => v < r.hi);
+    if (i < 0) i = REALMS.length - 1;
+    const r = REALMS[i], per = (r.hi - r.lo) / r.L;
+    const layer = Math.max(1, Math.min(r.L, Math.floor((v - r.lo) / per) + 1));
+    const nextAt = layer < r.L ? Math.ceil(r.lo + layer * per) : r.hi;
+    return { i, r, layer, need: Math.max(0, nextAt - est), capped: est > cap, frac: Math.max(0, Math.min(1, (v - r.lo) / (r.hi - r.lo))) };
+  }
+  function gateInfo(I) {
+    const g = (I && I.gate) || {};
+    const ds = ["toefl", "ielts"].map((k) => Object.assign({ k, total: 0, done: 0 }, g[k] || {}));
+    return { ok: ds.every((d) => d.total > 0 && d.done >= d.total), ds };
+  }
+  // 原創的背景：星空、月亮、遠山、雲海、仙鶴、山頂一本發光的書（純 SVG，不用外部圖片；不放神像、符咒、廟宇）
+  const STARS = Array.from({ length: 40 }, (_, k) => `<circle cx="${(k * 97) % 400}" cy="${(k * 53) % 300}" r="${k % 3 ? 0.8 : 1.4}" fill="#fff" opacity="${(0.3 + (k % 5) / 8).toFixed(2)}"/>`).join("");
+  const SCENE = `<svg class="rl-bg" viewBox="0 0 400 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="rlSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151935"/><stop offset=".55" stop-color="#363a6e"/><stop offset="1" stop-color="#d9a796"/></linearGradient>
+    <radialGradient id="rlMoon"><stop offset="0" stop-color="#fffbe8"/><stop offset=".6" stop-color="#ffeeb0" stop-opacity=".6"/><stop offset="1" stop-color="#ffeeb0" stop-opacity="0"/></radialGradient></defs>
+    <rect width="400" height="700" fill="url(#rlSky)"/>${STARS}
+    <circle cx="300" cy="120" r="80" fill="url(#rlMoon)"/><circle cx="300" cy="120" r="36" fill="#fff8dc"/>
+    <path d="M0 420 L60 330 L110 380 L170 250 L230 360 L280 300 L340 380 L400 320 L400 700 L0 700Z" fill="#2c2f57" opacity=".9"/>
+    <path d="M0 500 L50 430 L120 470 L190 380 L250 460 L320 410 L400 470 L400 700 L0 700Z" fill="#212345"/>
+    <circle cx="190" cy="372" r="34" fill="#ffe7a3" opacity=".16"/><circle cx="190" cy="372" r="18" fill="#ffe7a3" opacity=".22"/>
+    <g transform="translate(190 376)"><path d="M0 0 C-8 -6 -18 -6 -24 -3 L-24 7 C-18 4 -8 4 0 10Z" fill="#fff3cf"/><path d="M0 0 C8 -6 18 -6 24 -3 L24 7 C18 4 8 4 0 10Z" fill="#ffe9a8"/>
+      <path d="M-20 0 h14 M-20 3 h14 M6 0 h14 M6 3 h14" stroke="#d6b66a" stroke-width=".8"/></g>
+    <g fill="none" stroke="#f4f1ea" stroke-width="2.2" stroke-linecap="round" opacity=".85">
+      <path d="M70 200 q14 -12 26 0 q12 -12 26 0"/><path d="M96 200 l0 6"/>
+      <path d="M128 236 q9 -8 17 0 q8 -8 17 0"/><path d="M145 236 l0 4"/></g>
+    <g fill="#fff" opacity=".16"><ellipse cx="80" cy="520" rx="120" ry="18"/><ellipse cx="320" cy="560" rx="140" ry="20"/><ellipse cx="200" cy="610" rx="180" ry="22"/></g>
+    <path d="M0 640 Q100 600 200 640 T400 640 L400 700 L0 700Z" fill="#17193a"/>
+  </svg>`;
+  // 一般模式（不用修仙的名稱）：Lv.1–99，照字數換算；存在這台的 localStorage
+  const TOP = REALMS[REALMS.length - 1].hi;
+  const lvOf = (n) => Math.max(1, Math.min(99, 1 + Math.floor(n / (TOP / 98))));
+  const plain = () => { try { return localStorage.getItem("realmMode") === "lv"; } catch (e) { return false; } };
+  function realm(box, R, opts, I) {
+    const c = R.cfg, est = c.base + R.mastered + R.known, G = gateInfo(I), m = realmOf(est, G.ok);
+    const P = plain(), shown = Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est);
+    const lad = REALMS.map((r, i) => {
+      const fill = i < m.i ? 1 : i === m.i ? m.frac : 0;
+      return `<div class="rl-st ${i === m.i ? "cur" : i < m.i ? "done" : ""}" style="--c:${r.c}">
+        <span class="rl-nm">${P ? `Lv.${lvOf(r.lo)}` : r.n}</span><span class="rl-bar"><i style="width:${Math.round(fill * 100)}%"></i></span>
+        <span class="rl-rg">${r.lo.toLocaleString()}${i === REALMS.length - 1 ? "+" : ""}</span></div>`;
+    }).reverse().join("");
+    const capNote = m.capped ? `<div class="rl-gate">⛩️ 字數已經夠了，但要先把<b>托福、雅思字庫</b>每個字都背過或篩成認得，才能突破到化神。${G.ds.map((d) => `${d.k === "toefl" ? "托福" : "雅思"} ${d.done}/${d.total || "?"}`).join("・")}</div>` : "";
+    box.innerHTML = `<div class="rl">${SCENE}
+      <div class="rl-top"><button class="gw-x" title="關閉">✕</button></div>
+      <div class="rl-hero"><div class="rl-k">${P ? "目前等級" : "目前境界"}</div>
+        <div class="rl-big" style="--c:${m.r.c}">${P ? `Lv.${lvOf(shown)}` : `${m.r.n}<small>${m.r.L === 1 ? "" : m.layer === m.r.L ? "圓滿" : `第${CN[m.layer]}層`}</small>`}</div>
+        <div class="rl-say">${m.r.say}</div>
+        <div class="rl-num">估計單字量 <b>${est.toLocaleString()}</b> 字${m.need && !m.capped ? `・再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
+      <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
+      <div class="rl-foot"><button class="rl-go">📊 學習成長（每天新學、複習、執行率）</button>
+        <div><button class="rl-mode">${P ? "換成修仙模式（境界名稱）" : "換成一般模式（Lv.1–99）"}</button></div>
+        <div class="rl-note">估計單字量＝原本單字量 ${c.base.toLocaleString()}（在學習成長頁可以改）＋已掌握的字 ${R.mastered.toLocaleString()}＋字庫篩字按「認得」的 ${R.known.toLocaleString()}。境界和字數之後還可以調。</div></div></div>`;
+    box.querySelector(".gw-x").onclick = close;
+    box.querySelector(".rl-mode").onclick = () => { try { localStorage.setItem("realmMode", P ? "" : "lv"); } catch (e) {} realm(box, R, opts, I); };
+    box.querySelector(".rl-go").onclick = () => {
+      render(box, R, opts);
+      const t = box.querySelector(".gw-top h2");
+      if (t) { const b = document.createElement("button"); b.className = "gw-x rl-back"; b.textContent = "← 境界"; b.onclick = () => realm(box, R, opts, I); t.before(b); }
+    };
+  }
+
   let ov = null;
   function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); } }
   let lastBtn = null;
@@ -316,16 +427,16 @@
     close();
     ov = document.createElement("div");
     ov.className = "gw-ov";
-    ov.innerHTML = `<div class="gw"><div class="gw-top"><h2>📊 學習成長</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;
+    ov.innerHTML = `<div class="gw"><div class="gw-top"><h2>修為境界</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;
     document.body.appendChild(ov);
     ov.querySelector(".gw-x").onclick = close;
     document.addEventListener("keydown", onKey);
     const box = ov.firstElementChild;
     S.anim = true; S.sel = null;
     try {
-      const R = compute(await opts.load());
+      const I = await opts.load(), R = compute(I);
       if (Object.keys(R.freeze).length && opts.saveHist) Promise.resolve(opts.saveHist(R.freeze)).catch(() => {});
-      if (ov && ov.firstElementChild === box) render(box, R, opts);
+      if (ov && ov.firstElementChild === box) realm(box, R, opts, I);
     } catch (e) {
       box.querySelector(".gw-note").textContent = "讀不到學習紀錄：" + (e && e.message || e);
     }
@@ -353,5 +464,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh };
+  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS };
 })();

@@ -384,7 +384,9 @@
     }
     return { today: t, learned, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
              known: Object.values(s.decks || {}).reduce((a, v) => a + Object.keys(v.known || {}).length, 0),
-             hist: s.ghis || {}, cfg: Object.assign({ base: 6000, add: 5000 }, s.gcfg || {}), group: SIZE };
+             hist: s.ghis || {}, cfg: Object.assign({ base: 6000, add: 5000 }, s.gcfg || {}), group: SIZE,
+             // 修為境界的門檻：托福、雅思字庫背過（加進來背）或篩成認得的字數
+             gate: Object.fromEntries(deckInfo().filter(d => d.id === 'toefl' || d.id === 'ielts').map(d => [d.id, { total: d.total, done: d.total - d.left }])) };
   }
   function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）
     const s = load(), h = (s.ghis = s.ghis || {});
