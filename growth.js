@@ -456,7 +456,8 @@
       await opts.saveCfg(Object.assign({ base }, R.cfg.hb == null ? { hb: base, hb_at: hbAt } : {}));
       if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load);
       // 雲端也記下這個代號第一次的起點（只記第一次；不會上榜，要自己按「上榜」才會出現在英雄榜）
-      if (R.cfg.hb == null && opts.hero) Promise.resolve(opts.hero({ act: "start", hb: base, hb_at: hbAt, mastered: R.mastered, known: R.known })).catch(() => {});
+      if (R.cfg.hb == null && opts.hero) Promise.resolve(opts.hero({ act: "start", hb: base, hb_at: hbAt, mastered: R.mastered, known: R.known }))
+        .then(() => { heroSent = 0; return heroAuto(Object.assign({}, R, { cfg: Object.assign({}, R.cfg, { hb: base, hb_at: hbAt }) }), opts); }).catch(() => {});
       open(Object.assign({}, opts, { test: false }));
     } : null, onHero: opts.hero ? () => { Placement.close(); hero(box0(), R, opts, null); } : null });
   }
@@ -467,12 +468,27 @@
      act: top（前 50 名＋自己的名次）、submit（上榜／更新）、leave（退出） */
   const HERO_NICK = "realmHeroNick";
   let heroSent = 0;
-  function heroAuto(R, opts) {
-    let nick = ""; try { nick = localStorage.getItem(HERO_NICK) || ""; } catch (e) {}
-    if (!opts.hero || !nick || R.cfg.hb == null || Date.now() - heroSent < 60000) return;
+  // 做過實力測驗就自動上榜：沒取暱稱的先用「修士＋4 位數」（由第一次測驗的時間算出來，每台裝置都一樣，不會露出代號）
+  const HERO_OFF = "realmHeroOff";
+  const defNick = (c) => "修士" + String(1000 + (Math.floor(+c.hb_at || 0) % 9000));
+  const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
+  async function heroAuto(R, opts) {
+    if (!opts.hero || R.cfg.hb == null || lsGet(HERO_OFF) || Date.now() - heroSent < 60000) return;
     heroSent = Date.now();
-    Promise.resolve(opts.hero({ act: "submit", nick, hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, auto: 1 })).catch(() => {});
+    try {
+      let nick = lsGet(HERO_NICK);
+      if (!nick) {   // 這台還沒記暱稱：先看雲端有沒有（別台取過的），沒有就用預設的
+        const t = await opts.hero({ act: "top" });
+        if (!t || t.status !== 200 || t.noacc) return;
+        nick = (t.me && t.me.nick) || defNick(R.cfg);
+        lsSet(HERO_NICK, nick);
+      }
+      await opts.hero({ act: "submit", nick, hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, auto: 1 });
+    } catch (e) {}
   }
+  // 首頁打開時也同步一次（不用進境界頁）
+  async function heroSync(opts) { try { const I = await opts.load(); await heroAuto(compute(I), opts); } catch (e) {} }
   function hero(box, R, opts, I) {
     if (!box) return;
     const c = R.cfg, est = c.hb == null ? null : startOf(c) + R.mastered + R.known;   // 英雄榜的分數：第一次測驗的起點＋背熟的字
@@ -488,7 +504,7 @@
     box.querySelector(".rl-back").onclick = back;
     box.querySelectorAll(".gw-x")[1].onclick = close;
     const list = box.querySelector(".hr-list"), me = box.querySelector(".hr-me");
-    const nick0 = (() => { try { return localStorage.getItem(HERO_NICK) || ""; } catch (e) { return ""; } })();
+    const nick0 = (() => { try { return localStorage.getItem(HERO_NICK) || (c.hb != null ? defNick(c) : ""); } catch (e) { return ""; } })();
     const esc = (t) => String(t).replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]));
     async function load() {
       let r;
@@ -524,7 +540,7 @@
       if (sb) sb.onclick = async () => {
         const nick = me.querySelector(".hr-nick").value.trim(), msg = me.querySelector(".hr-msg");
         if (nick.length < 2) { msg.textContent = "暱稱至少 2 個字。"; return; }
-        try { localStorage.setItem(HERO_NICK, nick); } catch (e) {}
+        lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
         sb.disabled = true; msg.textContent = "上傳中…";
         let x; try { x = await opts.hero({ act: "submit", nick, hb: +c.hb, hb_at: +c.hb_at || 0, mastered: R.mastered, known: R.known }); } catch (e) { x = { status: 0 }; }
         sb.disabled = false;
@@ -533,7 +549,7 @@
           : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? `資料不對：${x.error || ""}` : "上傳失敗，等一下再試。";
       };
       const lv = me.querySelector(".hr-leave");
-      if (lv) lv.onclick = async () => { if (!confirm("確定要退出英雄榜？（之後還可以再上榜）")) return; try { localStorage.removeItem(HERO_NICK); } catch (e) {} try { await opts.hero({ act: "leave" }); } catch (e) {} load(); };
+      if (lv) lv.onclick = async () => { if (!confirm("確定要退出英雄榜？（之後還可以再上榜）")) return; lsSet(HERO_NICK, ""); lsSet(HERO_OFF, "1"); try { await opts.hero({ act: "leave" }); } catch (e) {} load(); };
     }
     load();
   }
@@ -621,5 +637,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard };
+  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync };
 })();

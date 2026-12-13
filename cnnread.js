@@ -1747,6 +1747,7 @@
     // 還沒測過、或按右邊的「重新測驗」→ 直接開始測驗；否則打開境界頁
     el.onclick = (e) => Growth.open(Object.assign({}, O, !el.dataset.hb || e.target.closest('.pt-retake') ? { test: true } : {}));
     if (Growth.homeCard) Growth.homeCard(el, () => growthData(true));
+    if (Growth.heroSync) Growth.heroSync(Object.assign({}, O, { load: () => growthData(true) }));   // 做過測驗的自動上英雄榜
   }
   window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
 })();
