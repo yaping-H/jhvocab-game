@@ -508,9 +508,9 @@
         <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
         ${est == null ? "" : nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
         <div class="hr-form"><input class="hr-nick" maxlength="12" placeholder="暱稱（2～12 字，不要用真名）" value="${esc(mine ? mine.nick : nick0)}">
-          <button class="rl-go hr-sub">${mine ? "更新成績" : "上榜"}</button></div>
+          <button class="rl-go hr-sub">${mine ? "改暱稱" : "上榜"}</button></div>
         ${mine ? `<button class="rl-mode hr-leave">退出英雄榜</button>` : ""}
-        <div class="rl-note hr-msg">英雄榜只顯示暱稱、境界和字數，不會顯示代號或真名。</div>`}</div>`;
+        <div class="rl-note hr-msg">${mine ? "成績不用自己按：每次打開境界頁會自動更新。" : ""}英雄榜只顯示暱稱、境界和字數，不會顯示代號或真名。</div>`}</div>`;
       const sb = me.querySelector(".hr-sub");
       if (sb) sb.onclick = async () => {
         const nick = me.querySelector(".hr-nick").value.trim(), msg = me.querySelector(".hr-msg");
