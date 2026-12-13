@@ -1665,6 +1665,8 @@
       pool: allW().filter(w => w.added).map(toP),
       speak: x => sayW(x.src),
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
+      // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
+      onAnswer: (x, mode, ok) => { if (ok && window.Game && Game.earn) Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, 500); },
       onFinish: onFinish ? async () => onFinish() : null,
       actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true },
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],

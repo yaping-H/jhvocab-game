@@ -186,6 +186,16 @@ const Game = (() => {
     st.coins += pay;
     floatCoin(pay);
   }
+  // 看影片學單字（cnnread.js）答對也加金幣：同一個 key（字＋題型）每天只付一次
+  function earn(k, n) {
+    if (!G.on || !k || !(n > 0)) return 0;
+    const t = today();
+    if (!G.cv || G.cv.d !== t) G.cv = { d: t, k: {} };   // 只留今天的，不會越存越大
+    if (G.cv.k[k]) return 0;
+    G.cv.k[k] = 1;
+    addCoins(n); floatCoin(n);
+    return n;
+  }
   function addCoins(n) {
     G.coins += n; G.earned += n; save();
     hud(true); dock();
@@ -837,6 +847,6 @@ const Game = (() => {
   const winSound = () => tone([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.5]], 'square', 0.07);
 
   load();
-  return { coins: () => G.coins, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { coins: () => G.coins, earn, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

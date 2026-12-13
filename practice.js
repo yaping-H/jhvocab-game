@@ -413,6 +413,7 @@
           continue;
         }
         got[k] = !!ok;
+        if (P.onAnswer) { try { P.onAnswer(list[k], mode, !!ok); } catch (e) { /* 例如冒險版加金幣 */ } }
       }
       got.forEach((ok, k) => { if (ok == null) return; P.total++; if (ok) P.right++; else P.wrong.add(list[k]); });
     }
