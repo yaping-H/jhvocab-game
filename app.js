@@ -1412,7 +1412,7 @@ async function boot() {
   for (const ev of ['click', 'touchend', 'keydown']) document.addEventListener(ev, () => Speech.unlock(), { capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) Store.save(true); });
   window.addEventListener('pagehide', () => Store.save(true));
-  if (window.CnnRead && CnnRead.bindGrowth) CnnRead.bindGrowth($('#hdGrowth'));
+  if (window.CnnRead && CnnRead.bindGrowth) CnnRead.bindGrowth($('#hdGrowth'), $('#hdRealm'));
   Game.hud();
   showStart();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

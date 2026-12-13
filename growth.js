@@ -121,6 +121,11 @@
   .gw-bd.low { color:#d04a55; border-color:#f2b0b6 !important; background:#fff1f2 !important; }
   .gw-bd:hover { filter:brightness(.97); }
   @media (max-width:520px) { .gw-bd .gw-bd-l { display:none; } .gw-bd { height:32px; padding:0 10px 0 7px !important; font-size:14px; } }
+  .rl-bd { display:inline-flex !important; align-items:center; gap:5px; height:34px; padding:0 12px !important; border-radius:999px !important; border:2px solid #b9a6f0 !important;
+           background:linear-gradient(120deg,#2a2f62,#5b4a8f) !important; color:#fff !important; font:inherit; font-size:15px; white-space:nowrap; cursor:pointer; box-shadow:0 1px 4px rgba(30,40,70,.18); }
+  .rl-bd b { font-weight:800; } .rl-bd .rl-bd-u { font-size:12px; opacity:.85; }
+  .rl-bd .rl-bd-r { font-weight:800; color:#ffd76a; margin-left:3px; text-shadow:0 0 8px var(--c); }
+  @media (max-width:520px) { .rl-bd { height:32px; padding:0 9px !important; font-size:14px; } }
   .gw-ov { position:fixed; inset:0; z-index:9500; background:var(--bg,#f5f7fb); overflow:auto; -webkit-overflow-scrolling:touch; color:var(--text,#1f2430); }
   .gw { max-width:760px; margin:0 auto; padding:12px 14px 40px; }
   .gw-top { display:flex; align-items:center; gap:8px; position:sticky; top:0; background:var(--bg,#f5f7fb); padding:6px 0 8px; z-index:2; }
@@ -525,7 +530,24 @@
   }
 
   let ov = null;
-  function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); } }
+  function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); if (lastRealm) realmBadge(lastRealm.btn, lastRealm.load); } }
+  // 頂端的境界按鈕：直接寫出單字量和境界，例如「14,250 字・元嬰」
+  let lastRealm = null, rbTimer = 0;
+  function realmBadge(btn, load) {
+    if (!btn) return;
+    css(); lastRealm = { btn, load };
+    btn.classList.add("rl-bd");
+    if (!btn.textContent.trim()) btn.innerHTML = "🏔️ 境界";
+    clearTimeout(rbTimer);
+    rbTimer = setTimeout(async () => {
+      try {
+        const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
+        const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
+        btn.innerHTML = `<b>${est.toLocaleString()}</b><span class="rl-bd-u">字</span><span class="rl-bd-r" style="--c:${m.r.c}">${nm}</span>`;
+        btn.title = `修為境界：估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`;
+      } catch (e) {}
+    }, 450);
+  }
   let lastBtn = null;
   function onKey(e) { if (e.key === "Escape") close(); }
 
@@ -544,7 +566,8 @@
     try {
       const I = await opts.load(), R = compute(I);
       if (Object.keys(R.freeze).length && opts.saveHist) Promise.resolve(opts.saveHist(R.freeze)).catch(() => {});
-      if (ov && ov.firstElementChild === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); }
+      if (ov && ov.firstElementChild === box && opts.view === "growth") render(box, R, opts);   // 統計按鈕：直接打開學習成長
+      else if (ov && ov.firstElementChild === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); }
     } catch (e) {
       box.querySelector(".gw-note").textContent = "讀不到學習紀錄：" + (e && e.message || e);
     }
@@ -572,5 +595,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf };
+  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge };
 })();

@@ -447,3 +447,4 @@ table.words .zh-cell { word-break: break-word; }
 
 #hdGrowth { margin-left:auto; flex:none; }
 #topbar #crumb:empty { display:none; }
+#hdRealm { flex:none; }

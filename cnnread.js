@@ -1728,10 +1728,18 @@
   // 首頁的「實力測驗」：打開修為境界，直接開始測驗
   function openTest() { if (window.Growth) Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, test: true }); }
   // 頁面最上方的學習成長按鈕（和看影片學單字右上角的同一個）
-  function bindGrowth(b) {
-    if (!b || !window.Growth) return;
-    b.onclick = () => Growth.open({ btn: b, load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin });
-    if (Growth.refresh) Growth.refresh(b, () => growthData(true));
+  // 頂端兩顆：統計（學習成長，顯示今天 NN%）、境界（直接寫單字量和境界）
+  function bindGrowth(b, rb) {
+    if (!window.Growth) return;
+    const O = { load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin };
+    if (b) {
+      b.onclick = () => Growth.open(Object.assign({ btn: b, view: 'growth' }, O));
+      if (Growth.refresh) Growth.refresh(b, () => growthData(true));
+    }
+    if (rb && Growth.realmBadge) {
+      rb.onclick = () => Growth.open(Object.assign({}, O));
+      Growth.realmBadge(rb, () => growthData(true));
+    }
   }
   window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
 })();
