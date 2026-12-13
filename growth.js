@@ -169,7 +169,7 @@
   .rl-num { margin-top:10px; font-size:14px; opacity:.9; }
   .rl-gate { margin:10px auto 0; max-width:460px; font-size:13px; background:rgba(0,0,0,.35); border:1px solid rgba(255,215,140,.5); border-radius:10px; padding:8px 10px; line-height:1.6; }
   .rl-lad { display:flex; flex-direction:column; gap:6px; max-width:460px; margin:0 auto; background:rgba(10,12,35,.45); border:1px solid rgba(255,255,255,.15); border-radius:16px; padding:12px; }
-  .rl-st { display:grid; grid-template-columns:3.2em 1fr 4.2em; align-items:center; gap:10px; font-size:15px; }
+  .rl-st { display:grid; grid-template-columns:3.2em 1fr 4.6em; align-items:center; gap:10px; font-size:15px; }
   .rl-nm { font-weight:700; letter-spacing:2px; }
   .rl-bar { height:12px; border-radius:7px; border:1.5px solid var(--c,#888); background:rgba(255,255,255,.06); overflow:hidden; }
   .rl-bar i { display:block; height:100%; background:var(--c); box-shadow:0 0 10px var(--c); }
@@ -394,13 +394,13 @@
       const fill = i < m.i ? 1 : i === m.i ? m.frac : 0;
       return `<div class="rl-st ${i === m.i ? "cur" : i < m.i ? "done" : ""}" style="--c:${r.c}">
         <span class="rl-nm">${P ? `Lv.${lvOf(r.lo)}` : r.n}</span><span class="rl-bar"><i style="width:${Math.round(fill * 100)}%"></i></span>
-        <span class="rl-rg">${r.lo.toLocaleString()}${i === REALMS.length - 1 ? "+" : ""}</span></div>`;
+        <span class="rl-rg">${i === REALMS.length - 1 ? "GRE 全破" : r.hi.toLocaleString()}</span></div>`;
     }).reverse().join("");
     const capNote = m.capped ? `<div class="rl-gate">⛩️ 字數已經夠了，但要先把<b>托福、雅思字庫</b>每個字都背過或篩成認得，才能突破到化神。${G.ds.map((d) => `${d.k === "toefl" ? "托福" : "雅思"} ${d.done}/${d.total || "?"}`).join("・")}</div>` : "";
     box.innerHTML = `<div class="rl">${SCENE}
       <div class="rl-top"><button class="gw-x" title="關閉">✕</button></div>
       <div class="rl-hero"><div class="rl-k">${P ? "目前等級" : "目前境界"}</div>
-        <div class="rl-big" style="--c:${m.r.c}">${P ? `Lv.${lvOf(shown)}` : `${m.r.n}<small>${m.r.L === 1 ? "" : m.layer === m.r.L ? "圓滿" : `第${CN[m.layer]}層`}</small>`}</div>
+        <div class="rl-big" style="--c:${m.r.c}">${P ? `Lv.${lvOf(shown)}` : `${m.r.n}<small>${m.r.L === 1 ? "" : `${["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)]}・${m.layer === m.r.L ? "圓滿" : `第${CN[m.layer]}層`}`}</small>`}</div>
         <div class="rl-say">${m.r.say}</div>
         <div class="rl-num">估計單字量 <b>${est.toLocaleString()}</b> 字${m.need && !m.capped ? `・再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
       <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
