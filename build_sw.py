@@ -5,7 +5,7 @@ core = ['./', 'index.html', 'app.js', 'sync.js', 'game.js', 'fish.js', 'pron.js'
         'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
 if os.path.exists(os.path.join(SITE, 'cnn.js')):
     core.append('cnn.js')
-packs = sorted(f for f in os.listdir(os.path.join(SITE, 'audio')) if f.endswith('.bin')) if os.path.isdir(os.path.join(SITE, 'audio')) else []
+packs = sorted(f for f in os.listdir(os.path.join(SITE, 'audio')) if f.endswith('.bin') or (f.startswith('deck_') and f.endswith('.js'))) if os.path.isdir(os.path.join(SITE, 'audio')) else []
 h = hashlib.sha1()
 for c in core[1:]:
     h.update(open(os.path.join(SITE, c), 'rb').read())

@@ -20,15 +20,22 @@ const EXAM_WORDS = {};
 const EXAM_PER = 50;   // 每個範圍 50 字（5 組）
 for (const [m, [did, name, base]] of Object.entries(EXAMS)) {
   const d = window.CNN && window.CNN.decks && window.CNN.decks[did];
-  if (!d || !d.words || !d.words.length) continue;
-  const ws = d.words.filter(w => w.zh && w.a).map(w => {
+  const dws = (window.CNN_DECKS && window.CNN_DECKS[did]) || (d && d.words) || [];   // 大字庫的字在 audio/deck_*.js
+  if (!d || !dws.length) continue;
+  const ws = dws.filter(w => w.zh).map(w => {
     const pm = w.zh.match(/^((?:[a-z]+\.\s*(?:&\s*|\/\s*)?)+)\s*/i);
     return { id: base + w.id, w: w.w, kk: w.kk || '', pos: pm ? pm[1].trim() : '', zh: pm ? w.zh.slice(pm[0].length) : w.zh,
-             ex: w.ex, exzh: w.exzh, form: w.form, au: d.audio + w.a };
+             ex: w.ex, exzh: w.exzh, form: w.form, au: d.audio + (w.a || w.w + '.mp3'), les: w.les || '' };
   });
   EXAM_WORDS[m] = ws;
   const lessons = [];
-  for (let i = 0; i < ws.length; i += EXAM_PER) lessons.push({ n: lessons.length + 1, title: `第 ${i + 1}–${Math.min(i + EXAM_PER, ws.length)} 字`, ids: ws.slice(i, i + EXAM_PER).map(w => w.id) });
+  // 有段名（第 N 包・a–b）就照段名分，沒有就每 50 字一段
+  for (let i = 0; i < ws.length;) {
+    let j = i + 1;
+    if (ws[i].les) while (j < ws.length && ws[j].les === ws[i].les) j++; else j = Math.min(i + EXAM_PER, ws.length);
+    lessons.push({ n: lessons.length + 1, title: ws[i].les || `第 ${i + 1}–${j} 字`, ids: ws.slice(i, j).map(w => w.id) });
+    i = j;
+  }
   TEXTBOOKS[m] = { name, books: [{ b: 1, name, lessons }] };
 }
 const isExam = m => !!EXAMS[m];

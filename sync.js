@@ -389,7 +389,14 @@
   }
 
   /* ---------- 開始：先同步，再載入其他程式 ---------- */
-  function loadScripts(list) {
+  // cnn.js 之後先載入托福、雅思大字庫（cnn.js 的 deckjs，檔名含雜湊），後面的程式才拿得到字
+  async function loadScripts(list) {
+    const i = list.indexOf('cnn.js');
+    if (i < 0) return loadList(list);
+    await loadList(list.slice(0, i + 1));
+    return loadList(Object.values((window.CNN && window.CNN.deckjs) || {}).concat(list.slice(i + 1)));
+  }
+  function loadList(list) {
     return new Promise(res => {
       let n = list.length;
       if (!n) return res();

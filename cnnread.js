@@ -41,6 +41,8 @@
   let _hyd = false;
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};
+    // 大字庫（托福、雅思）的字放在另外的檔案（audio/deck_*.js，loadDecks 載入）
+    if (window.CNN_DECKS) for (const [k, v] of Object.entries(window.CNN_DECKS)) if (D[k] && !(D[k].words || []).length) D[k].words = v;
     if (!_hyd && window.WORDS) {   // 國中的字：音標、中文用單字王本來的資料（words.js），cnn.js 只放編號和課次
       _hyd = true;
       const J = new Map([...(window.WORDS || []), ...(window.EXTRA_WORDS || [])].map(w => [w.id, w]));
@@ -51,11 +53,21 @@
     }
     return D;
   };
+  // 大字庫的檔案：檔名含內容雜湊，放在 audio/（離線快取跨版本保留，內容沒變就不用重新下載）
+  let deckP = null;
+  function loadDecks() {
+    if (deckP) return deckP;
+    const fs = Object.entries((window.CNN && window.CNN.deckjs) || {}).filter(([k]) => !(window.CNN_DECKS || {})[k]).map(([, f]) => f);   // sync.js 通常已經載好了
+    deckP = Promise.all(fs.map(f => new Promise(res => {
+      const sc = document.createElement('script'); sc.src = f; sc.onload = sc.onerror = () => res(); document.head.appendChild(sc);
+    }))).then(() => { _hyd = false; _dw = null; _aw = null; _ap = null; });
+    return deckP;
+  }
   let _aw = null, _awRaw = null, _awBase = null, _dw = null, JCLIP = null, _awJ = null, jclipTry = '';
   function deckWord(lemma) {
     if (!_dw) {
       _dw = new Map();
-      for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) _dw.set(x.w, { did, x, au: x.j ? '' : d.audio + x.a, ax: x.j ? '' : d.audio + x.ax, j: x.j || 0 });
+      for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) _dw.set(x.w, { did, x, au: x.j ? '' : d.audio + (x.a || x.w + '.mp3'), ax: x.j || !x.ex ? '' : d.audio + (x.ax || x.w + '_ex.mp3'), j: x.j || 0 });
     }
     return _dw.get(lemma);
   }
@@ -364,6 +376,7 @@
   }
   /* ---------- 學習成長（growth.js，和電腦版同一個檔）：資料照電腦版同樣的規則 ---------- */
   async function growthData(noPull) {
+    await loadDecks();
     if (!noPull && window.Sync && Sync.pullKey) { try { await Sync.pullKey(KEY); } catch (e) { /* 沒網路就用這台的 */ } }
     const s = load(), t = ymd(), p = plan();
     const batches = s.studio ? studioBatches(s).out : (s.learn || {});
@@ -1682,8 +1695,7 @@
   let depth = 0, pending = null;   // 0＝不在 CNN，1＝列表，2＝字卡
   function enter(msg, tab) {
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
-    showList(msg, tab);
-    homeLabel(true);
+    loadDecks().then(() => { showList(msg, tab); homeLabel(true); });
   }
   function toList(msg, tab) {
     if (depth === 2) { pending = [msg, tab]; history.back(); }   // 交給 popstate 畫列表
@@ -1753,5 +1765,6 @@
     if (Growth.homeCard) Growth.homeCard(el, () => growthData(true));
     if (Growth.heroSync) Growth.heroSync(Object.assign({}, O, { load: () => growthData(true) }));   // 做過測驗的自動上英雄榜
   }
+  loadDecks();   // 一開網站就先在背景載入大字庫
   window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
 })();
