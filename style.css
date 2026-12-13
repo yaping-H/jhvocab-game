@@ -448,3 +448,8 @@ table.words .zh-cell { word-break: break-word; }
 #hdGrowth { margin-left:auto; flex:none; }
 #topbar #crumb:empty { display:none; }
 #hdRealm { flex:none; }
+.action.pt-home.pt-done .pt-num { font-size:1.35em; color:#fff; }
+.action.pt-home.pt-done .pt-realm { color:#ffd76a; text-shadow:0 0 8px var(--c,#ffd76a); font-size:1.1em; margin-right:6px; }
+.action.pt-home .pt-wrap { display:flex; align-items:center; gap:10px; }
+.action.pt-home .pt-main { flex:1; min-width:0; }
+.action.pt-home .pt-retake { flex:none; font-size:13px; font-weight:700; color:#3a2a00; background:#ffd76a; border-radius:999px; padding:7px 11px; white-space:nowrap; }

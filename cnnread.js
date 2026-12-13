@@ -1741,5 +1741,12 @@
       Growth.realmBadge(rb, () => growthData(true));
     }
   }
-  window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
+  function bindHomeCard(el) {
+    if (!el || !window.Growth) return;
+    const O = { load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin };
+    // 還沒測過、或按右邊的「重新測驗」→ 直接開始測驗；否則打開境界頁
+    el.onclick = (e) => Growth.open(Object.assign({}, O, !el.dataset.hb || e.target.closest('.pt-retake') ? { test: true } : {}));
+    if (Growth.homeCard) Growth.homeCard(el, () => growthData(true));
+  }
+  window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
 })();

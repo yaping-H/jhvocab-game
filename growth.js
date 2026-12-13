@@ -454,6 +454,7 @@
       // 英雄榜只採計第一次的測驗：第一次存的起點（hb）永遠不改，之後靠系統裡背熟的字往上加
       const hbAt = Date.now();
       await opts.saveCfg(Object.assign({ base }, R.cfg.hb == null ? { hb: base, hb_at: hbAt } : {}));
+      if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load);
       // 雲端也記下這個代號第一次的起點（只記第一次；不會上榜，要自己按「上榜」才會出現在英雄榜）
       if (R.cfg.hb == null && opts.hero) Promise.resolve(opts.hero({ act: "start", hb: base, hb_at: hbAt, mastered: R.mastered, known: R.known })).catch(() => {});
       open(Object.assign({}, opts, { test: false }));
@@ -538,9 +539,26 @@
   }
 
   let ov = null;
-  function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); if (lastRealm) realmBadge(lastRealm.btn, lastRealm.load); } }
+  function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); if (lastRealm) realmBadge(lastRealm.btn, lastRealm.load); if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load); } }
   // 頂端的境界按鈕：直接寫出單字量和境界，例如「14,250 字・元嬰」
-  let lastRealm = null, rbTimer = 0;
+  let lastRealm = null, rbTimer = 0, lastCard = null;
+  // 首頁最上面那張大卡：還沒做過實力測驗＝測驗入口；做過以後＝我的單字量和境界（點了打開境界頁）
+  async function homeCard(el, load) {
+    if (!el) return;
+    css(); lastCard = { btn: el, load };
+    try {
+      const I = await load(), R = compute(I);
+      if (R.cfg.hb == null) { el.dataset.hb = ""; return; }   // 維持原本的「實力測驗」
+      const est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
+      const ph = m.r.L > 1 ? (m.layer === m.r.L ? "圓滿" : `${["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)]}・第${CN[m.layer]}層`) : "";
+      el.dataset.hb = "1";
+      el.classList.add("pt-done");
+      el.style.setProperty("--c", m.r.c);
+      el.innerHTML = `<div class="pt-wrap"><div class="pt-main"><h3>🏔️ 我的單字量 <b class="pt-num">${est.toLocaleString()}</b> 字</h3>
+        <p><b class="pt-realm">${plain() ? `Lv.${lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))}` : `${m.r.n} ${ph}`}</b>　點開看修為境界、英雄榜</p></div>
+        <span class="pt-retake" role="button" title="重考只看程度，不會改起點和英雄榜">🎯 重新測驗</span></div>`;
+    } catch (e) {}
+  }
   function realmBadge(btn, load) {
     if (!btn) return;
     css(); lastRealm = { btn, load };
@@ -603,5 +621,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge };
+  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard };
 })();

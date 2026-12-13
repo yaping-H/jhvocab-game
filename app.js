@@ -1401,7 +1401,7 @@ function showStart() {
   ${window.CnnRead ? CnnRead.entryHtml() : ''}`, { home: false });
   if (window.Pron) Pron.bindEntry();
   if (window.CnnRead) CnnRead.bindEntry();
-  if ($('#goTest')) $('#goTest').onclick = () => { if (window.CnnRead && CnnRead.openTest) CnnRead.openTest(); };
+  if (window.CnnRead && CnnRead.bindHomeCard) CnnRead.bindHomeCard($('#goTest'));   // 做過實力測驗後變成「我的單字量＋境界」
   $('#startBtn').onclick = () => { Speech.unlock(); if (Game.needIntro()) Game.showIntro(showHome); else showHome(); };
 }
 async function boot() {
@@ -1412,7 +1412,7 @@ async function boot() {
   for (const ev of ['click', 'touchend', 'keydown']) document.addEventListener(ev, () => Speech.unlock(), { capture: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) Store.save(true); });
   window.addEventListener('pagehide', () => Store.save(true));
-  if (window.CnnRead && CnnRead.bindGrowth) CnnRead.bindGrowth($('#hdGrowth'), $('#hdRealm'));
+  if (window.CnnRead && CnnRead.bindGrowth) CnnRead.bindGrowth($('#hdGrowth'));
   Game.hud();
   showStart();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
