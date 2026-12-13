@@ -92,13 +92,17 @@
   }
   // 國中字庫（康軒、翰林）：不用篩字，全部的字都當成選好的生字，照課每 10 個一組
   const isJH = did => /^jh/.test(did || '');
+  // 內建字庫（國中、托福、雅思…）都照字庫順序先分好組，點了就背；國中照課次，其他每 50 字一段
+  const isFix = did => !!did;
+  const EX_PER = 50;
+  const lesOf = (x, i, n) => x.les || `第 ${Math.floor(i / EX_PER) * EX_PER + 1}–${Math.min(n, Math.floor(i / EX_PER) * EX_PER + EX_PER)} 字`;
   let _ap = null, _apW = null;
   function allP() {
     const aw = allW();
     if (_ap && _apW === aw) return _ap;
     const have = new Set(aw.map(w => w.w)), out = aw.slice();
     for (const [did, d] of Object.entries(DECKS())) {
-      if (!isJH(did)) continue;
+      if (!isFix(did)) continue;
       for (const x of d.words || []) {
         if (have.has(x.w)) continue;
         have.add(x.w);
@@ -116,9 +120,10 @@
   function jhGroups(did, p) {
     const d = DECKS()[did]; if (!d) return [];
     const byW = new Map(allP().map(w => [w.w, w])), les = [];
-    for (const x of d.words || []) {
+    const dws = d.words || [];
+    for (const [i, x] of dws.entries()) {
       const w = byW.get(x.w); if (!w) continue;
-      const k = x.les || '其他';
+      const k = lesOf({ les: x.les || (isJH(did) ? '其他' : '') }, i, dws.length);
       if (!les.length || les[les.length - 1][0] !== k) les.push([k, []]);
       les[les.length - 1][1].push(w.id);
     }
@@ -431,14 +436,14 @@
     });
     return ytReady;
   }
-  function makePlayer(el, videoId) {
+  function makePlayer(el, videoId, onEnd) {
     player = null;
     playerReady = loadYT().then(() => new Promise(res => {
       if (!window.YT || !window.YT.Player) return res(null);
       const p = new YT.Player(el, {
         videoId, width: '100%', height: '100%',
         playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 1, fs: 0 },
-        events: { onReady: () => { player = p; res(p); } },
+        events: { onReady: () => { player = p; res(p); }, onStateChange: e => { if (onEnd && e.data === 0) onEnd(); } },
       });
       setTimeout(() => res(player), 15000);
     }));
@@ -928,18 +933,18 @@
       top += `<label class="cnr-goal">每天背新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>${(g - 1) * SIZE + 1}～${g * SIZE} 個（${g} 組）</option>`).join('')}</select></label>`;
     } else {
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
-      const jh = isJH(dk); jhv = jh;
+      const jh = isFix(dk); jhv = jh;
       allF = jh ? jhGroups(dk, p) : p.all.filter(g => g.b.deck === dk);
       pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">🎬 自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(d.tag)} ${esc(d.name)}（內建 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
-        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字照課次排好，每課分成幾組（每組最多 ${SIZE} 個），不用篩字。點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
+        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) ? '照課次排好，每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），不用篩字。點哪一組就開始背，讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
       } else if (di) top += `${(help = `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>`, '')}
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
       const firstNew = allF.findIndex(g => g.isNew);
       if (!jh) html += '<div class="cnr-groups">';
-      else html += `<div class="cnr-pan" id="cnrPanAll" hidden><div class="muted small" style="margin:0 0 6px">${new Set(allF.map(g => g.b)).size} 課・${allF.length} 組</div>`;   // 各課、各組收在「全部生字」裡
+      else html += `<div class="cnr-pan" id="cnrPanAll" hidden><div class="muted small" style="margin:0 0 6px">${new Set(allF.map(g => g.b)).size} ${isJH(dk) ? '課' : '段'}・${allF.length} 組</div>`;   // 各課、各組收在「全部生字」裡
       for (const gr of allF) {
         if (jh && gr.g === 0) {
           const gs = allF.filter(x => x.b === gr.b), nl = gs.filter(x => x.learned).length;
@@ -971,6 +976,7 @@
       <p class="muted small" style="margin:0">${tab === 'today'
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
         : isJH(deckSel()) ? '國中字庫不用篩字：照課次，每課分成幾組，每組最多 10 個字。'
+        : isFix(deckSel()) ? `內建字庫不用篩字：照字庫順序，每 ${EX_PER} 個字一段，每段分成 10 個字一組。點哪一組就開始背，太簡單的字在第一天的劃字清單劃掉。`
         : `全部 ${p.total} 個字照加入的順序，每 ${SIZE} 個一組，新加的字接在最後面。讀完哪一組，那組就從今天開始排進「今日複習任務」。`}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${pre}
@@ -1021,7 +1027,8 @@
       const loadV = (v, vs, n) => {
         lvb.innerHTML = `<div class="cnr-lvf"><div id="cnrLvP"></div></div>
           <div class="cnr-lvb">${vs.length > 1 ? vs.map((x, j) => `<button class="btn small ${j === n ? 'primary' : ''}" data-k="${j}">${KIND[x[0]] || x[0]}</button>`).join('') : ''}<span style="flex:1"></span><a href="https://www.youtube.com/watch?v=${v[1]}" target="_blank" rel="noopener" class="muted small">在 YouTube 開啟 ↗</a></div>`;
-        makePlayer(document.getElementById('cnrLvP'), v[1]);
+        // 影片看完：自動按「開始背單字」
+        makePlayer(document.getElementById('cnrLvP'), v[1], () => { const g = document.getElementById('cnrLesGo'); if (g && me === tok) g.click(); });
         ss = (JCLIP.__ls || {})[v[1]] || [];
         setCap(ss.length ? 0 : -1);
         lvb.onclick = e => { const k = e.target.closest('[data-k]'); if (k) loadV(vs[+k.dataset.k], vs, +k.dataset.k); };
