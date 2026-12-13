@@ -1427,14 +1427,17 @@
     const el = document.getElementById('cnrName'); if (!el) return;
     const gs = r.p.groups.filter(g => !g.b.all).length ? r.p.groups.filter(g => !g.b.all) : r.p.groups;
     const gr = r.p.groups[r.k], n = gs.length || 1, dn = gs.filter(g => g.done).length;
-    const inGr = gr && !gr.done && gs.includes(gr) && gr.ids.length ? Math.min(1, r.i / gr.ids.length) : 0;
-    const f = Math.min(1, (dn + inGr) / n);
+    // 這一組做到哪：第幾個步驟（閃卡步驟再加上讀到第幾個字），每個步驟都看得到烏龜往前爬
+    const ns = r.nseg || 1, sIn = r.segCard && gr && gr.ids.length ? Math.min(1, r.i / gr.ids.length) : 0;
+    const cur = gr && gs.includes(gr), inGr = cur ? Math.min(1, ((r.si || 0) + sIn) / ns) : 0;
+    const f = Math.min(1, (dn - (cur && gr.done ? 1 : 0) + inGr) / n);   // 讀完第一段就算讀過：這一組照步驟算，不要一下跳滿
     el.title = `今天的複習：${dn} / ${gs.length} 組（現在：${gName(gr)}）`;
     el.innerHTML = `<span class="cnr-tl"><span class="cnr-tf" style="width:${(f * 100).toFixed(1)}%"></span><span class="cnr-tt" style="left:${(f * 100).toFixed(1)}%">🐢</span></span>`;
   }
   function steps(r, segs, si) {
     const ng = document.getElementById('cnrNextG');
     if (ng) ng.style.display = si === 0 && r.k < r.p.groups.length - 1 ? '' : 'none';   // 第一步：右上角可以直接換下一組
+    r.si = si; r.nseg = segs.length; r.segCard = !!(segs[si] && segs[si].card); trk(r);
     const el = document.getElementById('cnrSteps'); if (!el) return;
     const S = Practice.SHORT || {}, N = '①②③④⑤⑥⑦⑧⑨';
     const name = sg => sg.card ? (S[sg.card] || sg.card) : sg.quiz.map(m => S[m] || m).join('＋');
