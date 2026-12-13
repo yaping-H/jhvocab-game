@@ -746,7 +746,7 @@
   const fmtDur = s => s ? `${Math.floor(s / 60)} 分 ${String(Math.round(s % 60)).padStart(2, '0')} 秒` : '';
 
   async function showVids(msg, head) {
-    screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p><div class="cnr-groups" id="cvList"></div></div>`, { crumb: '看影片學單字' });
+    screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p><label class="cnr-goal" id="cvCatBox" hidden>分類 <select id="cvCat"></select></label><div class="cnr-groups" id="cvList"></div></div>`, { crumb: '看影片學單字' });
     bindHead('vid');
     const box = document.getElementById('cvMsg');
     let d;
@@ -776,8 +776,17 @@
       return;
     }
     if (!document.getElementById('cvMsg')) return;
-    const vs = d.vids || [], va = load().vadd || {};
-    box.textContent = msg || (vs.length ? `點一部影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。` : '還沒有發佈的影片。');
+    const all = d.vids || [], va = load().vadd || {};
+    // 分類選單：全部／國中英文／高中英文／新聞英文（舊的清單沒有分類就算新聞英文），記住上次選的
+    const CATS = ['國中英文', '高中英文', '新聞英文'], catOf = v => v.cat || '新聞英文';
+    let cat = localStorage.getItem('cvCat') || '';
+    if (cat && !CATS.includes(cat)) cat = '';
+    const sel = document.getElementById('cvCat');
+    sel.innerHTML = `<option value="">全部（${all.length}）</option>` + CATS.map(c => `<option value="${c}" ${c === cat ? 'selected' : ''}>${c}（${all.filter(v => catOf(v) === c).length}）</option>`).join('');
+    document.getElementById('cvCatBox').hidden = !all.length;
+    sel.onchange = () => { localStorage.setItem('cvCat', sel.value); showVids(msg, head); };
+    const vs = cat ? all.filter(v => catOf(v) === cat) : all;
+    box.textContent = msg || (all.length && !vs.length ? `「${cat}」還沒有影片。` : vs.length ? `點一部影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。` : '還沒有發佈的影片。');
     const nAdd = id => Object.values(va).filter(v => v.lid === id).length;
     document.getElementById('cvList').innerHTML = vs.map(v => `<button class="cnr-g cv-card" data-v="${v.id}">
       <img src="https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg" alt="" loading="lazy">
