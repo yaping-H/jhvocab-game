@@ -642,7 +642,19 @@
     .cnr-ctl { position:sticky; bottom:0; flex-wrap:nowrap; gap:6px; margin:10px -14px 0; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:var(--card,#fff); border-top:1px solid var(--line,#dde2ee); z-index:5; }
     .cnr-ctl .btn { flex:1; min-width:0; padding:9px 2px; font-size:14px; white-space:nowrap; }
   }
-  @media (max-width:700px) { .cnr-word { font-size:36px; } .cnr-zh { font-size:20px; } .cnr-entry { padding:14px 16px; } }`;
+  @media (max-width:700px) { .cnr-word { font-size:36px; } .cnr-zh { font-size:20px; } .cnr-entry { padding:14px 16px; } }
+  /* 電腦開：整張卡一個畫面放得下。影片照剩下的高度縮（寬度跟著 16:9），上下間隔縮小 */
+  @media (min-width:760px) {
+    .cnr-play { max-width:860px; }
+    .cnr-play.card { padding-top:10px; padding-bottom:10px; }
+    .cnr-hd { margin-bottom:2px; }
+    .cnr-tl { margin:6px 0; }
+    .cnr-play .cnr-word { line-height:1.15; }
+    .cnr-play .ex { margin-top:6px; }
+    .cnr-play:not(.cv-play) .cnr-vid { width:min(100%, max(320px, calc((100vh - var(--cnr-used, 520px)) * 16 / 9))); margin:8px auto 0; }
+    .cnr-hint:empty { min-height:0; margin:0; }
+    .cnr-ctl { margin-top:8px; }
+  }`;
   function css() {
     if (document.getElementById('cnrCss')) return;
     const st = document.createElement('style'); st.id = 'cnrCss'; st.textContent = CSS; document.head.appendChild(st);
@@ -1193,6 +1205,7 @@
       </div>
     </div>`, { crumb: '看影片學單字' });
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
+    fitVid(document.getElementById('cnrVidBox'));
     const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null, seg0, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
     document.getElementById('cnrStop').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrBack').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
@@ -1271,6 +1284,25 @@
           if (onDone) onDone();
         }
       };
+  }
+
+  // 電腦開：影片用掉的高度＝畫面高度 −（卡片裡影片以外的東西＋卡片上面的標題列），整張卡就放得下
+  let fitObs = null;
+  function fitVid(vb) {
+    if (fitObs) fitObs.disconnect();
+    const card = vb && vb.closest('.cnr-play');
+    if (!card || !window.ResizeObserver) return;
+    const fit = () => {
+      if (!card.isConnected) { fitObs.disconnect(); return; }
+      if (innerWidth < 760) { card.style.removeProperty('--cnr-used'); return; }
+      const top = card.getBoundingClientRect().top + scrollY;
+      const used = Math.round(top + card.offsetHeight - (vb.classList.contains('off') ? 0 : vb.offsetHeight) + 16);
+      if (Math.abs((parseInt(card.style.getPropertyValue('--cnr-used')) || 0) - used) > 4) card.style.setProperty('--cnr-used', used + 'px');
+    };
+    fitObs = new ResizeObserver(fit);
+    fitObs.observe(card);
+    addEventListener('resize', fit);
+    fit();
   }
 
   const alive = r => r === run && r.tok === tok && document.getElementById('cnrWord');
