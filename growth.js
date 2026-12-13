@@ -457,8 +457,8 @@
       if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load);
       // 雲端也記下這個代號第一次的起點（只記第一次；不會上榜，要自己按「上榜」才會出現在英雄榜）
       if (R.cfg.hb == null && opts.hero) Promise.resolve(opts.hero({ act: "start", hb: base, hb_at: hbAt, mastered: R.mastered, known: R.known }))
-        .then(() => { heroSent = 0; return heroAuto(Object.assign({}, R, { cfg: Object.assign({}, R.cfg, { hb: base, hb_at: hbAt }) }), opts); }).catch(() => {});
-      open(Object.assign({}, opts, { test: false }));
+.catch(() => {});
+      open(Object.assign({}, opts, { test: false, heroNow: R.cfg.hb == null && !!opts.hero }));   // 第一次測完：直接到英雄榜「登錄成績，請取暱稱」
     } : null, onHero: opts.hero ? () => { Placement.close(); hero(box0(), R, opts, null); } : null });
   }
   const box0 = () => ov && ov.firstElementChild;
@@ -468,7 +468,8 @@
      act: top（前 50 名＋自己的名次）、submit（上榜／更新）、leave（退出） */
   const HERO_NICK = "realmHeroNick";
   let heroSent = 0;
-  // 做過實力測驗就自動上榜：沒取暱稱的先用「修士＋4 位數」（由第一次測驗的時間算出來，每台裝置都一樣，不會露出代號）
+  // 英雄榜要自己按「確認」登錄才上榜；登錄過的人之後每次打開會自動更新字數。
+  // 預設暱稱「修士＋4 位數」只是輸入框裡的建議（由第一次測驗的時間算出來，不會露出代號）
   const HERO_OFF = "realmHeroOff";
   const defNick = (c) => "修士" + String(1000 + (Math.floor(+c.hb_at || 0) % 9000));
   const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
@@ -481,13 +482,14 @@
       if (!nick) {   // 這台還沒記暱稱：先看雲端有沒有（別台取過的），沒有就用預設的
         const t = await opts.hero({ act: "top" });
         if (!t || t.status !== 200 || t.noacc) return;
-        nick = (t.me && t.me.nick) || defNick(R.cfg);
+        if (!t.me || !t.me.nick) return;   // 還沒自己登錄過：不自動上榜
+        nick = t.me.nick;
         lsSet(HERO_NICK, nick);
       }
       await opts.hero({ act: "submit", nick, hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, auto: 1 });
     } catch (e) {}
   }
-  // 首頁打開時也同步一次（不用進境界頁）
+  // 首頁打開時也同步一次（只更新已經登錄過的人）
   async function heroSync(opts) { try { const I = await opts.load(); await heroAuto(compute(I), opts); } catch (e) {} }
   function hero(box, R, opts, I) {
     if (!box) return;
@@ -609,7 +611,7 @@
       const I = await opts.load(), R = compute(I);
       if (Object.keys(R.freeze).length && opts.saveHist) Promise.resolve(opts.saveHist(R.freeze)).catch(() => {});
       if (ov && ov.firstElementChild === box && opts.view === "growth") render(box, R, opts);   // 統計按鈕：直接打開學習成長
-      else if (ov && ov.firstElementChild === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); }
+      else if (ov && ov.firstElementChild === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); else if (opts.heroNow) hero(box, R, opts, I); }
     } catch (e) {
       box.querySelector(".gw-note").textContent = "讀不到學習紀錄：" + (e && e.message || e);
     }
