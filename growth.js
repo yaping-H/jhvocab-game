@@ -201,7 +201,10 @@
   .hr-r { text-align:center; font-weight:800; } .hr-n { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .hr-l { font-size:13px; opacity:.85; } .hr-e { text-align:right; font-size:13px; opacity:.8; }
   .hr-card { background:rgba(10,12,35,.55); border:1px solid rgba(255,255,255,.2); border-radius:16px; padding:12px 14px; line-height:1.6; }
-  .hr-open { margin-top:10px; } .hr-q { margin-top:10px; font-weight:600; } .hr-form { display:flex; gap:8px; margin-top:8px; } .hr-nick { flex:1; min-width:0; border-radius:10px; border:1px solid rgba(255,255,255,.4); background:rgba(255,255,255,.95); padding:8px 10px; font:inherit; color:#222; }
+  .hr-open { margin-top:10px; } .hr-q { flex:1 0 100%; font-weight:800; font-size:20px; color:#ffd76a; }
+  .hr-form { display:flex; flex-wrap:wrap; align-items:stretch; gap:10px; margin-top:14px; }
+  .hr-form .hr-nick { min-width:8em; font-size:19px; padding:12px 14px; border-radius:12px; }
+  .hr-form .rl-go { padding:12px 24px; font-size:19px; background:#ffd76a; color:#3a2a00; } .hr-nick { flex:1; min-width:0; border-radius:10px; border:1px solid rgba(255,255,255,.4); background:rgba(255,255,255,.95); padding:8px 10px; font:inherit; color:#222; }
   .rl-mode { margin-top:10px; border:1px solid rgba(255,255,255,.35); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; background:rgba(0,0,0,.25); color:#fff; cursor:pointer; }
   @media (max-width:520px) { .rl-big { font-size:48px; } .rl-big small { font-size:22px; } }
 `;
@@ -509,9 +512,9 @@
           : `<div>我的英雄榜成績：<b>${label(est, myOk)}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
         <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
         ${est == null ? "" : nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
-        <div class="hr-open">${mine ? `<button class="rl-mode hr-show">改暱稱</button> <button class="rl-mode hr-leave">退出英雄榜</button>` : `<button class="rl-go hr-show">🏆 登錄成績</button>`}</div>
-        <div class="hr-ask" hidden><div class="hr-q">請取暱稱（2～12 個字，不要用真名，榜上只會顯示暱稱）</div>
-          <div class="hr-form"><input class="hr-nick" maxlength="12" placeholder="暱稱" value="${esc(mine ? mine.nick : nick0)}">
+        ${mine ? `<div class="hr-open"><button class="rl-mode hr-show">改暱稱</button> <button class="rl-mode hr-leave">退出英雄榜</button></div>` : ""}
+        <div class="hr-ask"${mine ? " hidden" : ""}>
+          <div class="hr-form"><span class="hr-q">${mine ? "新的暱稱" : "登錄成績，請取暱稱"}</span><input class="hr-nick" maxlength="12" placeholder="2～12 字，不要用真名" value="${esc(mine ? mine.nick : nick0)}">
           <button class="rl-go hr-sub">確認</button></div></div>
         <div class="rl-note hr-msg">${mine ? "成績不用自己按：每次打開境界頁會自動更新。" : ""}英雄榜只顯示暱稱、境界和字數，不會顯示代號或真名。</div>`}</div>`;
       const sh = me.querySelector(".hr-show");
