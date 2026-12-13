@@ -201,7 +201,7 @@
   .hr-r { text-align:center; font-weight:800; } .hr-n { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .hr-l { font-size:13px; opacity:.85; } .hr-e { text-align:right; font-size:13px; opacity:.8; }
   .hr-card { background:rgba(10,12,35,.55); border:1px solid rgba(255,255,255,.2); border-radius:16px; padding:12px 14px; line-height:1.6; }
-  .hr-form { display:flex; gap:8px; margin-top:10px; } .hr-nick { flex:1; min-width:0; border-radius:10px; border:1px solid rgba(255,255,255,.4); background:rgba(255,255,255,.95); padding:8px 10px; font:inherit; color:#222; }
+  .hr-open { margin-top:10px; } .hr-q { margin-top:10px; font-weight:600; } .hr-form { display:flex; gap:8px; margin-top:8px; } .hr-nick { flex:1; min-width:0; border-radius:10px; border:1px solid rgba(255,255,255,.4); background:rgba(255,255,255,.95); padding:8px 10px; font:inherit; color:#222; }
   .rl-mode { margin-top:10px; border:1px solid rgba(255,255,255,.35); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; background:rgba(0,0,0,.25); color:#fff; cursor:pointer; }
   @media (max-width:520px) { .rl-big { font-size:48px; } .rl-big small { font-size:22px; } }
 `;
@@ -473,7 +473,9 @@
     if (!box) return;
     const c = R.cfg, est = c.hb == null ? null : startOf(c) + R.mastered + R.known;   // 英雄榜的分數：第一次測驗的起點＋背熟的字
     const plainM = plain();
-    const label = (e) => { const m = realmOf(e, true); return plainM ? `Lv.${lvOf(e)}` : `${m.r.n} ${m.r.L > 1 ? ["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)] : ""}`; };
+    // 境界名稱：化神要先收服托福雅思（別人的看不到，一律照沒過門檻算；自己的照自己的門檻）
+    const label = (e, ok) => { const m = realmOf(e, !!ok); return plainM ? `Lv.${lvOf(Math.min(e, m.capped ? REALMS.find((r) => r.gate).lo - 1 : e))}` : `${m.r.n} ${m.r.L > 1 ? (m.layer === m.r.L ? "圓滿" : ["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)]) : ""}`; };
+    const myOk = I ? gateInfo(I).ok : false;
     const back = () => (I ? realm(box, R, opts, I) : close());
     box.innerHTML = `<div class="rl hero">${SCENE}
       <div class="rl-top"><button class="gw-x rl-back" title="回境界">←</button><h2 class="hr-h">🏆 英雄榜</h2><button class="gw-x" title="關閉">✕</button></div>
@@ -495,7 +497,7 @@
       const L = r.list || [];
       list.innerHTML = L.length ? `<ol class="hr-ol">${L.map((x, k) => `<li class="${r.me && r.me.rank === k + 1 ? "me" : ""}">
           <span class="hr-r">${k < 3 ? ["🥇", "🥈", "🥉"][k] : k + 1}</span><span class="hr-n">${esc(x.nick)}</span>
-          <span class="hr-l">${label(x.est)}</span><span class="hr-e">${(+x.est).toLocaleString()}</span></li>`).join("")}</ol>`
+          <span class="hr-l">${label(x.est, r.me && r.me.rank === k + 1 && myOk)}</span><span class="hr-e">${(+x.est).toLocaleString()}</span></li>`).join("")}</ol>`
         : `<div class="hr-soon">還沒有人上榜，第一名就是你！</div>`;
       paintMe(r);
     }
@@ -504,13 +506,16 @@
       const nt = r && r.noacc;
       me.innerHTML = `<div class="hr-card">
         ${est == null ? `<div>還沒做過實力測驗。<b>先做一次實力測驗並按「用這個當我的單字量」</b>，才能上榜。</div>`
-          : `<div>我的英雄榜成績：<b>${label(est)}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
+          : `<div>我的英雄榜成績：<b>${label(est, myOk)}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
         <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
         ${est == null ? "" : nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
-        <div class="hr-form"><input class="hr-nick" maxlength="12" placeholder="暱稱（2～12 字，不要用真名）" value="${esc(mine ? mine.nick : nick0)}">
-          <button class="rl-go hr-sub">${mine ? "改暱稱" : "上榜"}</button></div>
-        ${mine ? `<button class="rl-mode hr-leave">退出英雄榜</button>` : ""}
+        <div class="hr-open">${mine ? `<button class="rl-mode hr-show">改暱稱</button> <button class="rl-mode hr-leave">退出英雄榜</button>` : `<button class="rl-go hr-show">🏆 登錄成績</button>`}</div>
+        <div class="hr-ask" hidden><div class="hr-q">請取暱稱（2～12 個字，不要用真名，榜上只會顯示暱稱）</div>
+          <div class="hr-form"><input class="hr-nick" maxlength="12" placeholder="暱稱" value="${esc(mine ? mine.nick : nick0)}">
+          <button class="rl-go hr-sub">確認</button></div></div>
         <div class="rl-note hr-msg">${mine ? "成績不用自己按：每次打開境界頁會自動更新。" : ""}英雄榜只顯示暱稱、境界和字數，不會顯示代號或真名。</div>`}</div>`;
+      const sh = me.querySelector(".hr-show");
+      if (sh) sh.onclick = () => { me.querySelector(".hr-ask").hidden = false; me.querySelector(".hr-open").hidden = true; const n = me.querySelector(".hr-nick"); n.focus(); n.select(); };
       const sb = me.querySelector(".hr-sub");
       if (sb) sb.onclick = async () => {
         const nick = me.querySelector(".hr-nick").value.trim(), msg = me.querySelector(".hr-msg");
