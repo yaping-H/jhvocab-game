@@ -33,7 +33,7 @@
     const s = load(), t = Date.now(), m = (s.skip = s.skip || {});
     for (const l of lemmas) m[l] = [on ? 1 : 0, t];
     save(s);
-    if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+    if (window.Sync && Sync.on && Sync.push) Sync.push(false).catch(() => {});   // 馬上存上雲端，電腦版也不排
   }
   /* ---------- 內建字庫（雅思…）：和電腦版一樣先篩「認得／不認得」，不認得的才加進來背 ----------
      s.decks = { 代號: { add: {字: 加入日期}, known: {字: 日期} } }（跟著代號同步，電腦版也會加進生字庫）
@@ -1108,7 +1108,7 @@
       <h3 style="margin:6px 0 4px">${esc(gName(gr))}：先看看這 ${ws.length} 個字</h3>
       <p class="muted small" style="margin:0 0 10px">太簡單的字點一下劃掉（變灰色），以後就不會再排進複習。不小心劃錯，再點一下就好；在「今日複習任務」最下面的「已略過的字」也能救回來。</p>
       <div class="picks" id="cnrPk"></div>
-      <div class="row pk-go" style="justify-content:space-between;margin-top:12px"><span class="muted small" id="cnrPkInfo"></span><button class="btn primary" id="cnrPkGo"></button></div>
+      <div class="row pk-go" style="justify-content:space-between;margin-top:12px;gap:8px;flex-wrap:wrap"><span class="muted small" id="cnrPkInfo"></span><span style="flex:1"></span><button class="btn" id="cnrPkDel" style="border-color:#e06c75;color:#c0392b" hidden></button><button class="btn primary" id="cnrPkGo"></button></div>
     </div>`, { crumb: '看影片學單字' });
     const render = () => {
       document.getElementById('cnrPk').innerHTML = ws.map(w => `<button class="pick ${off.has(w.id) ? 'known' : ''}" data-id="${w.id}">
@@ -1117,6 +1117,7 @@
       const left = ws.length - off.size;
       document.getElementById('cnrPkGo').textContent = left ? `開始背這 ${left} 個字 →` : '全部劃掉，回列表';
       document.getElementById('cnrPkInfo').textContent = off.size ? `劃掉 ${off.size} 個太簡單的字` : '';
+      const del = document.getElementById('cnrPkDel'); del.hidden = !off.size; del.textContent = `✓ 確認刪除 ${off.size} 個字`;
     };
     render();
     document.getElementById('cnrBack').onclick = () => toList('', 'today');
@@ -1126,6 +1127,13 @@
       if (off.has(id)) off.delete(id); else off.add(id);
       Speech.stop(); if (w) sayW(w);
       render();
+    };
+    // 確認刪除：存起來（所有天的複習都不再排），回列表
+    document.getElementById('cnrPkDel').onclick = () => {
+      Speech.stop();
+      if (!off.size) return;
+      setSkip(ws.filter(w => off.has(w.id)).map(w => w.w), true);
+      toList(`刪除 ${off.size} 個字，以後每一天的複習都不會再出現`, 'today');
     };
     document.getElementById('cnrPkGo').onclick = () => {
       Speech.stop();
