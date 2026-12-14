@@ -782,10 +782,10 @@
   const SCHOOL_URL = 'https://wordshu.pages.dev/';
   function entryHtml() {
     css();
-    // 右上角「國高中生登入」：在新網站登出這台原本的人，讓小孩登入自己的代號（共用裝置也不會混在一起）
+    // 右上角「國高中生登入」：到新網站，用這台記得的小孩代號直接進去（家長在「我的小孩」設定過）
     const school = OWN ? '' : `<div class="cnr-school"><a class="cnr-entry" id="cnrSchool" href="${SCHOOL_URL}"><span class="ic">🎓</span>
       <span><b>看影片學單字（國高中專用）</b><small>單字術-影音互動：看原創動畫「皮皮與微光城」學課本單字</small></span></a>
-      <a class="cnr-kid" id="cnrKid" href="${SCHOOL_URL}#switch">👦 國高中生登入</a></div>`;
+      <a class="cnr-kid" id="cnrKid" href="${SCHOOL_URL}#kid">👦 國高中生登入</a></div><div id="kidsBox"></div>`;
     if (!words().length) return school;
     return `<button class="cnr-entry" id="cnrEntry"><span class="ic">🎬</span>
       <span><b>看影片學單字</b><small>影片選字＋今日複習任務＋單字庫：每個字念兩次，再播影片原句</small></span></button>` + school;
@@ -793,6 +793,7 @@
   function bindEntry() {
     const b = document.getElementById('cnrEntry');
     if (b) b.onclick = () => { Speech.unlock(); enter(); };
+    if (window.Sync && Sync.mountKids) Sync.mountKids(document.getElementById('kidsBox'));   // 家長的「我的小孩」（只有冒險版會出現）
   }
 
   let run = null;   // 正在播的那一組 { tok, ... }

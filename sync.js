@@ -9,8 +9,8 @@
   const VER = (me && me.dataset.ver) || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab');
   const MAIN = VER;                       // 主要學習紀錄（字、組別、每日次數、設定）
   const LWW = VER === 'jhvocab-game'      // 其他存檔：以「最後改的那台」為準
-    ? ['jhvocab-game:rpg', 'jhvocab-game:tank', 'jhvocab-game:pron', 'jhvocab-game:cnnread', 'jhvocab-game:coinx']
-    : ['jhvocab:pron', 'jhvocab:cnnread', 'jhvocab:coinx'];   // coinx：在其他網站賺的金幣（coins.js），冒險版打開時加進金幣
+    ? ['jhvocab-game:rpg', 'jhvocab-game:tank', 'jhvocab-game:pron', 'jhvocab-game:cnnread', 'jhvocab-game:coinx', 'jhvocab-game:kids']
+    : ['jhvocab:pron', 'jhvocab:cnnread', 'jhvocab:coinx', 'jhvocab:kids'];   // kids：家長帳號底下的小孩（只有冒險版／單字術用）   // coinx：在其他網站賺的金幣（coins.js），冒險版打開時加進金幣
   const KEYS = [MAIN, ...LWW];
   const ACC = 'jhvocab-sync';             // { id, pw } 或 { skip: true }
   const META = 'jhvocab-sync:' + VER;     // { t: {key: 修改時間}, cloudT, dirty, last, err }
@@ -277,6 +277,8 @@
 .sy-in{width:100%;box-sizing:border-box;font-size:20px;padding:12px 14px;border:1px solid var(--line,#dde2ee);border-radius:12px}
 .sy-msg{min-height:1.4em;margin:10px 0;color:var(--bad,#c0392b)}.sy-msg.ok{color:var(--good,#1f9d55)}
 .sy-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.sy-row .btn{flex:1}
+.sy-kids{max-width:560px;margin:14px auto;padding:16px 18px}.sy-kid{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line,#dde2ee)}
+.sy-kid .sy-row{margin-top:0}.sy-kid .sy-row .btn{flex:0 0 auto}
 .sy-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;overflow:auto;padding:12px}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -418,19 +420,149 @@
       }
     });
   }
-  // 網址後面是 #switch（「國高中生登入」「登出／換人」）：先把這台還沒存的存上雲端，再把這台的紀錄清掉，重新登入
+  // 網址後面是 #switch（「登出／換人」）：先把這台還沒存的存上雲端，再把這台的紀錄清掉，重新登入；取消回傳 false
   async function switchUser() {
-    history.replaceState(null, '', location.pathname + location.search);
     if (on() && meta.dirty) await push(false);
-    if (on() && meta.dirty && !confirm('這台還有紀錄沒存上雲端（可能沒網路）。現在換人，這些紀錄會不見。還是要換人嗎？')) return;
+    if (on() && meta.dirty && !confirm('這台還有紀錄沒存上雲端（可能沒網路）。現在換人，這些紀錄會不見。還是要換人嗎？')) return false;
     for (const k of KEYS) { try { ls.removeItem(k); } catch (e) { /* */ } }
     for (const k of [ACC, META, 'coinx-day']) { try { ls.removeItem(k); } catch (e) { /* */ } }
     acc = {}; cloud = null;
     Object.assign(meta, { t: {}, cloudT: 0, dirty: false, last: 0, err: '' });
+    return true;
   }
+
+  /* ---------- 家長帳號底下的小孩 ---------- */
+  // 小孩＝一個完整的代號（自己的進度、金幣、魚缸、英雄榜），密碼由網站隨機產生，存在家長的雲端存檔（<ver>:kids），小孩不用記。
+  // 這台記得的人（PROF，不上傳）：家長按「切換成小孩」才會記；記了兩個人以上，每次打開先問「誰要學？」
+  const KIDS = VER + ':kids', PROF = 'jhvocab-profiles', BAK = 'jhvocab-kids-bak', WHO = 'jhvocab-who';
+  const MAX_KIDS = 1;   // 一個家長最多幾個小孩（以後要開放改這裡）
+  const profs = () => parse(get(PROF)) || [];
+  const saveProfs = a => put(PROF, JSON.stringify(a));
+  const isKid = () => on() && profs().some(p => p.kid && p.id === acc.id);
+  const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+  function kidList() {   // 家長存檔裡的小孩；雲端那份被舊版程式弄丟時，用這台的備份補回去
+    const L = ((parse(get(KIDS)) || {}).list || []).slice();
+    const bak = (parse(get(BAK)) || {})[acc.id] || [];
+    let fix = false;
+    for (const k of bak) if (!L.some(x => x.id === k.id)) { L.push(k); fix = true; }
+    if (fix) put(KIDS, JSON.stringify({ list: L }));
+    return L;
+  }
+  function saveKids(L) {
+    put(KIDS, JSON.stringify({ list: L }));
+    const bak = parse(get(BAK)) || {}; bak[acc.id] = L; put(BAK, JSON.stringify(bak));
+  }
+  function whoCard(host, list) {   // 「誰要學？」；回傳選到的人，或 'other'（其他人登入）
+    return new Promise(res => {
+      host.innerHTML = `<div class="card sy-card center">
+        <h2>誰要學？</h2>
+        <div class="sy-row" style="flex-direction:column">
+          ${list.map((p, i) => `<button class="btn big${p.id === acc.id ? ' primary' : ''}" data-i="${i}">${p.kid ? '🧒' : '🧑'} ${esc(p.name || p.id)}</button>`).join('')}
+        </div>
+        <p style="margin-top:14px"><button class="btn small" id="syOther">其他人登入</button></p></div>`;
+      host.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => res(list[+b.dataset.i]); });
+      host.querySelector('#syOther').onclick = () => res('other');
+    });
+  }
+  function noKidCard(host) {
+    return new Promise(res => {
+      host.innerHTML = `<div class="card sy-card">
+        <h2>🧒 國高中生登入</h2>
+        <p>這台還沒設定小孩。</p>
+        <p class="muted">請家長先用自己的代號登入，在首頁的「👨‍👩‍👧 我的小孩」新增小孩，再按「在這台切換成小孩」。之後小孩按「國高中生登入」就會直接進來。</p>
+        <div class="sy-row"><button class="btn primary big" id="syOk">知道了</button></div></div>`;
+      host.querySelector('#syOk').onclick = () => res();
+    });
+  }
+  // 家長看到的「我的小孩」（冒險版、單字術首頁）
+  async function mountKids(el) {
+    if (!el || VER !== 'jhvocab-game' || !on() || isKid()) return;
+    const L = kidList();
+    const here = profs();
+    el.innerHTML = `<div class="card sy-kids">
+      <h3 style="margin:0 0 6px">👨‍👩‍👧 我的小孩</h3>
+      ${L.map((k, i) => `<div class="sy-kid"><div><b>🧒 ${esc(k.name)}</b><br><span class="muted small" data-st="${i}">讀取中…</span></div>
+        <div class="sy-row"><button class="btn small primary" data-go="${i}">${here.some(p => p.id === k.id) ? '切換成' : '在這台切換成'} ${esc(k.name)}</button>
+        <button class="btn small" data-only="${i}">這台只給 ${esc(k.name)} 用</button>
+        ${here.some(p => p.id === k.id) ? `<button class="btn small" data-rm="${i}">從這台移除</button>` : ''}</div></div>`).join('')}
+      ${L.length < MAX_KIDS ? `<div class="sy-row"><input class="sy-in" id="kdName" maxlength="12" placeholder="小孩的名字或暱稱" style="flex:2;font-size:17px;padding:8px 12px"><button class="btn primary" id="kdAdd">＋ 新增小孩</button></div>` : ''}
+      <p class="muted small" style="margin:8px 0 0">小孩有自己的代號：進度、金幣、魚缸、英雄榜都分開，小孩不用記密碼。切換過的裝置會記住，之後打開會先問「誰要學？」</p>
+      <div class="sy-msg" id="kdMsg"></div></div>`;
+    const $ = s => el.querySelector(s);
+    const msg = (t, ok) => { $('#kdMsg').textContent = t; $('#kdMsg').className = 'sy-msg' + (ok ? ' ok' : ''); };
+    const me = { id: acc.id, pw: acc.pw, name: '大人（' + acc.id + '）' };
+    const goKid = (k, only) => {
+      const a = only ? [] : profs().filter(p => p.id !== me.id && p.id !== k.id);
+      if (!only) a.unshift(me);
+      a.push({ id: k.id, pw: k.pw, name: k.name, kid: true });
+      saveProfs(a);
+      try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ }
+      location.hash = 'kid'; location.reload();
+    };
+    el.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => goKid(L[+b.dataset.go], false); });
+    el.querySelectorAll('[data-only]').forEach(b => { b.onclick = () => {
+      const k = L[+b.dataset.only];
+      if (confirm(`這台之後只給 ${k.name} 用。\n家長要用時，請按「登出／換人」重新輸入你自己的代號和密碼。\n確定嗎？`)) goKid(k, true);
+    }; });
+    el.querySelectorAll('[data-rm]').forEach(b => { b.onclick = () => {
+      const k = L[+b.dataset.rm];
+      if (!confirm(`從這台移除 ${k.name}？（小孩的紀錄還在雲端，之後可以再切換）`)) return;
+      saveProfs(profs().filter(p => p.id !== k.id)); mountKids(el);
+    }; });
+    if ($('#kdAdd')) $('#kdAdd').onclick = async () => {
+      const name = $('#kdName').value.trim();
+      if (!name) return msg('請輸入小孩的名字或暱稱');
+      if (/[<>]/.test(name)) return msg('名字不能有 < >');
+      $('#kdAdd').disabled = true; msg('建立中…', true);
+      for (let t = 0; t < 3; t++) {
+        const k = { id: 'k' + rnd(9), pw: rnd(16), name, at: Date.now() };
+        const r = await call({ act: 'login', id: k.id, pw: k.pw, create: true }, 12000);
+        if (r.status === 200) {
+          saveKids(kidList().concat(k));
+          await push(false);
+          return mountKids(el);
+        }
+        if (r.status !== 401) break;   // 401：代號剛好有人用了 → 換一個再試
+      }
+      $('#kdAdd').disabled = false; msg('連不上雲端，請稍後再試');
+    };
+    // 小孩的進度（用小孩的代號讀雲端，唯讀）
+    L.forEach(async (k, i) => {
+      const s = el.querySelector(`[data-st="${i}"]`);
+      const r = await call({ act: 'get', id: k.id, pw: k.pw, ver: VER }, 10000);
+      if (!s) return;
+      if (r.status !== 200) { s.textContent = '（現在讀不到進度）'; return; }
+      let C = null; try { C = await unpack(r.body); } catch (e) { /* */ }
+      const K = (C && C.keys) || {};
+      const words = Object.keys(((K[MAIN] || {}).v || {}).words || {}).length;
+      const rpg = (K['jhvocab-game:rpg'] || {}).v || {};
+      let x = 0; for (const days of Object.values(((K['jhvocab-game:coinx'] || {}).v || {}).d || {})) for (const n of Object.values(days)) x += +n || 0;
+      const coins = Math.round((rpg.coins || 0) + Math.max(0, x - (rpg.ext || 0)));
+      const when = r.t ? new Date(r.t).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' }) : '';
+      s.textContent = r.t ? `學過 ${words} 個字・💰 ${coins.toLocaleString('en-US')}・最後一次 ${when}` : '還沒開始學';
+    });
+  }
+
   async function start(list) {
     const host = document.getElementById('app');
-    if (location.hash === '#switch') { try { await switchUser(); } catch (e) { console.warn('switch', e); } }
+    const hash = location.hash;
+    let fresh = false;   // 換成這台記得的另一個人 → 要先跟雲端對齊
+    const become = async p => { if (p.id === acc.id && on()) return; if (await switchUser()) { acc = { id: p.id, pw: p.pw }; saveAcc(); fresh = true; } };
+    try {
+      if (hash === '#switch' || hash === '#kid' || hash === '#who') history.replaceState(null, '', location.pathname + location.search);
+      let seen = false; try { seen = !!sessionStorage.getItem(WHO); } catch (e) { /* */ }
+      const P = profs();
+      if (hash === '#switch') await switchUser();
+      else if (hash === '#kid') {
+        const k = P.find(p => p.kid);
+        if (k) await become(k); else await noKidCard(host);
+      } else if (P.length >= 2 && (hash === '#who' || !seen)) {
+        const p = await whoCard(host, P);
+        if (p === 'other') await switchUser(); else await become(p);
+      }
+      try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ }
+      if (fresh) { host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>'; await firstSync(host); }
+    } catch (e) { console.warn('switch', e); }
     try {
       if (!acc.id && !acc.skip) {
         await new Promise(res => loginCard(host, { canSkip: true }, async ok => {
@@ -475,5 +607,6 @@
     if (differs(M, p.C)) { meta.dirty = true; saveMeta(); schedule(); }
     return changed;
   }
-  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, get on() { return on(); }, get id() { return acc.id || ''; } };
+  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, mountKids, get on() { return on(); }, get id() { return acc.id || ''; },
+    get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; } };
 })();
