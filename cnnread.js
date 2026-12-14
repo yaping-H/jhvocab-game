@@ -241,11 +241,12 @@
     };
   }
   // 篩字：一個一個看，認得／不認得。湊到 target 個不認得的（或字庫看完）就存
-  function screenDeck(did, target, onDone) {
+  // pre：只篩這些字（托福、雅思：上面選的那一段）
+  function screenDeck(did, target, onDone, pre) {
     const d = deckInfo().find(x => x.id === did);
-    const list = d ? d.leftW.slice(0, target * 5) : [];
-    const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(d.audio + x.a);   // 國中：單字王的錄音
-    if (!list.length) { toast('這個字庫都篩完了'); return; }
+    const list = pre || (d ? d.leftW.slice(0, target * 5) : []);
+    const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(d.audio + (x.a || x.w + '.mp3'));   // 國中：單字王的錄音
+    if (!list.length) { toast(pre ? '這一段都篩完了' : '這個字庫都篩完了'); return; }
     const unknown = [], known = [], hist = [];
     let i = 0, closed = false;
     const w = document.createElement('div'); w.className = 'cnr-dlg';
@@ -1197,7 +1198,7 @@
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
-        if (di && !isJH(dk)) top += di.left ? `<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button><p class="muted small" style="margin:0">已加入 ${di.added} 個、認得 ${di.known} 個、還有 ${di.left} 個沒篩。認得的字不會排進上面的組。</p>` : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>';
+        if (di && !isJH(dk)) top += '<div class="stack" id="cnrScr" style="gap:6px"></div>';   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
@@ -1233,6 +1234,27 @@
     const dka = document.querySelector('.dk-all');
     if (dka) dka.onclick = e => { const w = e.target.closest('.dk-w'); const x = w && deckWord(w.dataset.w); if (x) { Speech.stop(); sayW({ id: x.x.id, w: x.x.w, j: x.j, au: x.au }); } };
     if (dgo) dgo.onclick = () => screenDeck(deckSel(), SIZE, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'));
+    // 托福、雅思：篩字跟著上面選的那一段（第 N 包・a–b），一次湊一組 10 個不認得的；這段篩完就往下開放下一段（2026-12-14 使用者要的）
+    const scr = document.getElementById('cnrScr'), lsel2 = document.getElementById('cnrLes');
+    if (scr && lsel2) {
+      const dk = deckSel(), di = deckInfo().find(x => x.id === dk) || {};
+      const bs = [...new Set(list.groups.map(g => g.b))], byId = new Map(allP().map(w => [w.id, w]));
+      const dmap = new Map(((DECKS()[dk] || {}).words || []).map(x => [x.w, x]));   // 這個字庫自己的資料（同一個字別的字庫也有，段名不一樣）
+      const secLeft = b => list.groups.filter(g => g.b === b).flatMap(g => g.ids).map(id => byId.get(id))
+        .filter(w => w && w.pend).map(w => dmap.get(w.w)).filter(Boolean);
+      const paintScr = () => {
+        const sel = bs[+lsel2.value];
+        let b = sel, l = sel ? secLeft(sel) : [];
+        if (!l.length) for (const x of bs.slice(bs.indexOf(sel) + 1)) { const y = secLeft(x); if (y.length) { b = x; l = y; break; } }
+        scr.innerHTML = l.length ? `<button class="btn cnr-topup" id="cnrScrGo">＋ 篩${b === sel ? '這一段' : `下一段（${esc(b.les)}）`}的新字（${SIZE} 個不認得的）</button>
+          <p class="muted small" style="margin:0">${b === sel ? '' : '這一段都篩完了。'}${esc(b.les)} 還有 ${l.length} 個沒篩。全部已加入 ${di.added || 0} 個、認得 ${di.known || 0} 個。認得的字不會排進上面的組。</p>`
+          : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
+        const g = document.getElementById('cnrScrGo');
+        if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, SIZE, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
+      };
+      lsel2.addEventListener('change', paintScr);
+      paintScr();
+    }
     // 每天背新字：選一次就記住（有登入代號會跟著雲端存檔，電腦版也用同一個），隨時可以改
     const gs = document.getElementById('cnrGoal');
     if (gs) gs.onchange = () => { const s = load(); s.goal = +gs.value; s.goal_t = Date.now(); (s.ghist = s.ghist || {})[ymd()] = s.goal * SIZE; save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon(); showList('', 'today'); };
