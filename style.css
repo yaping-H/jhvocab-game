@@ -465,3 +465,8 @@ table.words .zh-cell { word-break: break-word; }
   #crumb { font-size: 12px; }
   main { padding-top: 8px; }
 }
+
+/* 上方 🐠 魚缸鈕（金幣旁邊） */
+#topbar .tank-hud { flex:none; display:inline-flex; align-items:center; justify-content:center; width:34px; height:30px; border-radius:999px; border:1.5px solid #9fd3f0; background:#e8f6ff; font-size:17px; line-height:1; text-decoration:none; cursor:pointer; padding:0; }
+#topbar .tank-hud[hidden] { display:none; }
+@media (max-width:480px) { #homeBtn:not([hidden]) + #title { display:none; } }

@@ -524,7 +524,7 @@ function screen(html, { crumb = '', home = true, top = false } = {}) {
   $('#crumb').textContent = crumb;
   // 單字王首頁：左上角改成「← 開始畫面」（回到有 CNN、發音練習的那一頁）
   const hb = $('#homeBtn');
-  if (top) { hb.textContent = '← 開始畫面'; hb.dataset.top = '1'; }
+  if (top) { hb.textContent = '← 返回'; hb.dataset.top = '1'; }
   else if (hb.dataset.top) { hb.textContent = '← 首頁'; delete hb.dataset.top; }
   hb.hidden = !(home || top);
   window.scrollTo(0, 0);
@@ -1419,6 +1419,7 @@ async function boot() {
   Game.hud();
   showStart();
   // 從單字術點 💰 過來（網址後面 #mine）：直接打開「我的角色和魚缸」
+  if (location.hash === '#tank' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname + location.search); Tank.show(() => showStart()); }
   if (location.hash === '#mine' && Game.showMine) { history.replaceState(null, '', location.pathname + location.search); Game.showMine(() => showStart()); }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));

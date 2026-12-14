@@ -443,6 +443,14 @@ const Game = (() => {
       el.onclick = () => showMine(() => (typeof showStart === 'function' ? showStart() : location.reload()));
     }
     if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    let fb = document.getElementById('hdTank');   // 🐠 直接進魚缸（2026-12-14 使用者）
+    if (!fb) {
+      fb = document.createElement('button'); fb.id = 'hdTank'; fb.className = 'tank-hud'; fb.textContent = '🐠';
+      fb.title = '我的魚缸'; fb.setAttribute('aria-label', '我的魚缸');
+      fb.onclick = () => { if (typeof Tank !== 'undefined') Tank.show(() => (typeof showStart === 'function' ? showStart() : location.reload())); };
+      el.after(fb);
+    }
+    fb.hidden = !G.on;
   }
 
   // 點上面的 💰：我的角色（上）＋我的魚缸（下）一頁看完，可以直接去商店（2026-12-14 使用者要的）

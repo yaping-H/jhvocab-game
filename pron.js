@@ -311,7 +311,7 @@
     if (hb) {
       if (!hb.dataset.pron) { origHome = hb.onclick; hb.dataset.pron = '1'; }
       hb.hidden = false;
-      hb.textContent = '← 開始畫面';
+      hb.textContent = '← 返回';
       hb.onclick = () => { leave(); showStart(); };
     }
     const bar = document.getElementById('topbar');

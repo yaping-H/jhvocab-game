@@ -1372,7 +1372,7 @@
     // 右上角：我的單字量（上面那條已經有「今天 NN%」，這裡不再重複；2026-12-14 使用者要的）
     let rb = document.getElementById('hdRealm');
     if (!rb) {   // 我的單字量：放在最上面那條（金幣旁邊）
-      const after = document.getElementById('coinHud') || document.getElementById('title');
+      const after = document.getElementById('hdTank') || document.getElementById('coinHud') || document.getElementById('title');
       if (after) { rb = document.createElement('button'); rb.id = 'hdRealm'; rb.className = 'growth-btn'; rb.title = '我的單字量（點開看境界、實力測驗、英雄榜）'; rb.setAttribute('aria-label', '我的單字量'); after.after(rb); }
     }
     if (rb) rb.hidden = false;
@@ -2134,7 +2134,7 @@
   // 在 CNN 裡，左上角的按鈕寫「← 開始畫面」（從那裡進來的，也回那裡）
   function homeLabel(on) {
     const hb = document.getElementById('homeBtn');
-    if (hb && !hb.dataset.pron) hb.textContent = on ? '← 開始畫面' : '← 首頁';
+    if (hb && !hb.dataset.pron) hb.textContent = on ? '← 返回' : '← 首頁';
     const rb = document.getElementById('hdRealm'); if (rb) rb.hidden = !on;
   }
   // 上方的「← 首頁」：在 CNN 裡時也走瀏覽器的上一頁，歷史紀錄才不會亂
