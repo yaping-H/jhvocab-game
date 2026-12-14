@@ -190,6 +190,9 @@
       <div class="dk-all">${les.map(([k, ws]) => `<details ${les.length < 3 ? 'open' : ''}><summary>${esc(k || '其他')} <small>${ws.length} 字・已加入 ${ws.filter(x => mine.has(x.w)).length}</small></summary>
         <div class="dk-ws">${ws.map(x => `<span class="dk-w ${mine.has(x.w) ? 'in' : kn[x.w] || (x.j && jw[x.j]) ? 'kn' : ''}" data-w="${esc(x.w)}">${x.v ? '🎬' : ''}${esc(x.w)}<small>${esc(String(x.zh || '').split(/[；;,，]/)[0])}</small></span>`).join('')}</div></details>`).join('')}</div>`;
   }
+  // 字庫選單由簡單到難（2026-12-14 使用者）：國中 → 高中 → 多益 → 托福 → 雅思 → GRE
+  const DECK_ORDER = ['jhk', 'jhh', 'hsh', 'toeic', 'toefl', 'ielts', 'gre'];
+  const deckRank = id => { const i = DECK_ORDER.indexOf(id); return i < 0 ? 50 : i; };
   const deckSel = () => { const v = localStorage.getItem('cnnDeck') || ''; return DECKS()[v] ? v : ''; };
   function srcTag(gr) {
     const byId = new Map(allP().map(w => [w.id, w]));
@@ -1319,7 +1322,7 @@
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
       const jh = isFix(dk); jhv = jh;
       allF = jh ? jhGroups(dk, p) : p.all.filter(g => g.b.deck === dk);
-      pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">自選影片單字</option>${deckInfo().map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}</select></label>`;
+      pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">自選影片單字</option>${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
         help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
