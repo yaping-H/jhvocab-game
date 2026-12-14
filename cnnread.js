@@ -2016,11 +2016,11 @@
             const w = byId.get(gr.ids[r.i]);
             const fin = w ? await playWord(r, w) : true;
             if (!alive(r)) return;
-            // 冒險版：閃卡看完一個字 +100 金幣（同一個字每天只算一次；測驗題答對是 +500）
-            if (fin && w && typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:' + w.w + ':card', 100) || 0;
             if (r.jump != null) continue;
             if (fin && !r.paused) r.i++;
           }
+          // 金幣：整組閃卡看完才給，閃卡 +1,500、快速閃卡 +800（同一組同一種每天只算一次）（2026-12-14 使用者）
+          if (typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:grp:' + gr.ids.join(',') + ':' + sg.card, sg.card === 'quick' ? 800 : 1500) || 0;
           finish();
           act = 'card';
         } else {
