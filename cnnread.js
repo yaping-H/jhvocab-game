@@ -17,6 +17,7 @@
   const ymd = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const kkS = (w, k) => (window.kkShow ? window.kkShow(w, k) : (k ? '[' + k + ']' : ''));   // 兩種念法：[A] / [B]（words.js 的 KK_ALT）
 
   /* ---------- 🔧 發音不對：只有管理員看得到（2026-12-14） ----------
      管理員＝雲端 worker 的 ADMIN_IDS 裡的代號（名單不寫在網頁裡）。用 /pron-usage 的 stats 問一次，
@@ -289,7 +290,7 @@
       const x = list[i];
       q('cnt').textContent = `不認得 ${unknown.length} / ${target}・看過 ${hist.length} 個`;
       if (!x) return finish();
-      q('w').textContent = x.w; q('kk').textContent = (x.kk ? `[${x.kk}]` : '') + (x.les ? `　${x.les}` : ''); q('zh').textContent = '';
+      q('w').textContent = x.w; q('kk').textContent = (x.kk ? kkS(x.w, x.kk) : '') + (x.les ? `　${x.les}` : ''); q('zh').textContent = '';
       w.querySelector('[data-a="back"]').disabled = !hist.length;
       sayX(x);
     };
@@ -1312,7 +1313,7 @@
     try { if (player && player.pauseVideo) player.pauseVideo(); } catch (e) { /* */ }
     const el = document.createElement('div');
     el.id = 'cnrPop'; el.className = 'cnr-pop cv-pop'; el._anchor = anchor;
-    el.innerHTML = `<b>${esc(l)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span>
+    el.innerHTML = `<b>${esc(l)}</b> <span class="muted">${w.kk ? esc(kkS(w.w || l, w.kk)) : ''}</span>
       ${g ? `<div class="cv-gl">這句裡：<b>${esc(g[0])}</b> ${esc(g[1])}</div>` : ''}
       <div>${esc(w.zh || '')}${w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : ''}</div>
       <div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>
@@ -1629,7 +1630,7 @@
     const render = () => {
       document.getElementById('cnrPk').innerHTML = ws.map(w => `<button class="pick ${off.has(w.id) ? 'known' : ''}" data-id="${w.id}">
         <span class="pk-mark">${off.has(w.id) ? '✕' : ''}</span>
-        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">[${esc(w.kk)}]</span>` : ''}<br><span class="muted">${esc(String(w.zh || '').split('\n')[0])}</span></span></button>`).join('');
+        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${esc(kkS(w.w, w.kk))}</span>` : ''}<br><span class="muted">${esc(String(w.zh || '').split('\n')[0])}</span></span></button>`).join('');
       const left = ws.length - off.size;
       document.getElementById('cnrPkGo').textContent = left ? `開始背這 ${left} 個字 →` : '全部劃掉，回列表';
       document.getElementById('cnrPkInfo').textContent = off.size ? `劃掉 ${off.size} 個太簡單的字` : '';
@@ -1747,7 +1748,7 @@
       const box = document.createElement('div');
       box.id = 'cnrFixBox'; box.className = 'cnr-dlg';
       box.innerHTML = `<div class="cnr-fix">
-        <div class="cnr-fix-t">「${esc(w.w)}」 <span class="muted">${w.kk ? esc(`[${w.kk}]`) : ''}</span></div>
+        <div class="cnr-fix-t">「${esc(w.w)}」 <span class="muted">${w.kk ? esc(kkS(w.w, w.kk)) : ''}</span></div>
         <div class="cnr-fix-r"><button class="btn" data-p="sys">▶ 系統的聲音</button><button class="btn" data-p="tts">▶ 手機語音</button></div>
         <p class="muted small">哪裡不對？回報之後，電腦版打開這個字的 🔧 會自動檢查音標（對發音字典）和聲音（AI 聽聲音打分數），改好之後手機版跟著更新。</p>
         <div class="cnr-fix-r"><button class="btn" data-r="kk">音標不對</button><button class="btn" data-r="say">聲音不對</button></div>
@@ -1802,7 +1803,7 @@
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
     document.getElementById('cnrWord').innerHTML = Practice.sylHtml ? Practice.sylHtml(w.w) : esc(w.w);   // 音節兩色
     r.cur = w;
-    document.getElementById('cnrKk').innerHTML = (w.kk ? esc(`[${w.kk}]`) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
+    document.getElementById('cnrKk').innerHTML = (w.kk ? esc(kkS(w.w, w.kk)) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
     document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>';
     document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
   }
@@ -1877,8 +1878,8 @@
     el.id = 'cnrPop'; el.className = 'cnr-pop';
     const surf = anchor.textContent;
     el.innerHTML = w
-      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span><div>${zhPos(w)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" disabled>✓ 已在生字裡</button><button class="btn" data-a="x">關閉</button></div>`
-      : info ? `<b>${esc(info.lem)}</b> <span class="muted">${info.kk ? '[' + esc(info.kk) + ']' : ''}</span><div>${esc(info.zh)}</div>
+      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? esc(kkS(w.w || l, w.kk)) : ''}</span><div>${zhPos(w)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" disabled>✓ 已在生字裡</button><button class="btn" data-a="x">關閉</button></div>`
+      : info ? `<b>${esc(info.lem)}</b> <span class="muted">${info.kk ? esc(kkS(info.lem, info.kk)) : ''}</span><div>${esc(info.zh)}</div>
           ${!mine && !info.id ? '<div class="muted small">常用的簡單字，不用加</div>' : ''}
           <div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>${mine ? '<button class="btn" disabled>✓ 已在生字裡</button>' : info.id ? '<button class="btn primary" data-a="add">＋ 加入生字</button>' : ''}<button class="btn" data-a="x">關閉</button></div>`
       : `<b>${esc(lemma)}</b><div class="muted small">${mine ? '已在你的生字庫（這個字沒有放上網站）' : '查不到這個字'}</div><div class="cnr-pop-b"><button class="btn" data-a="x">關閉</button></div>`;
@@ -2057,7 +2058,7 @@
   // 練習模式：在字卡的位置出題，練完回傳 'next'／'redo'／'stop'
   async function practice(r, gr, byId, modes, onFinish, last = true) {
     const card = document.querySelector('.cnr-play'), host = document.getElementById('cnrPrac');
-    const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? `[${w.kk}]` : '', src: w });
+    const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? kkS(w.w, w.kk) : '', src: w });
     const words = gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP);
     if (!words.length || !window.Practice) { if (onFinish) onFinish(); return 'next'; }
     try { player && player.pauseVideo(); } catch (e) { /* */ }

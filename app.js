@@ -640,7 +640,7 @@ function showLesson(m, b, n) {
     </div>` : `<div class="row"><h2 style="margin:0">${isExam(m) ? esc(tb.name) : `${esc(tb.name)} ${esc(book.name)}`} ${esc(les.title)}</h2><button class="btn ghost" id="back" style="margin-left:auto">← 其他課次</button></div>`}
     <p class="muted small">已設為目前進度。這一課共 ${les.ids.length} 個字，分成 ${keys.length} 組；點一組開始學。</p>
     <div class="grid-groups" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${groupsHtml}</div>
-    <div class="card" style="padding:0"><table class="words"><tbody id="lw">${les.ids.map(id => { const w = BY_ID.get(id), s2 = wordStatus(id); return `<tr data-id="${id}" style="cursor:pointer"><td class="wcell"><b>${esc(w.w)}</b> 🔊${w.kk ? `<div class="kk-inline kk-under">[${esc(w.kk)}]</div>` : ''}</td><td class="muted pos-cell">${esc(w.pos)}</td><td class="zh-cell">${esc(w.zh)}</td><td><span class="st ${s2}">${st[s2]}</span></td></tr>`; }).join('')}</tbody></table></div>
+    <div class="card" style="padding:0"><table class="words"><tbody id="lw">${les.ids.map(id => { const w = BY_ID.get(id), s2 = wordStatus(id); return `<tr data-id="${id}" style="cursor:pointer"><td class="wcell"><b>${esc(w.w)}</b> 🔊${w.kk ? `<div class="kk-inline kk-under">${esc(kkS(w.w, w.kk))}</div>` : ''}</td><td class="muted pos-cell">${esc(w.pos)}</td><td class="zh-cell">${esc(w.zh)}</td><td><span class="st ${s2}">${st[s2]}</span></td></tr>`; }).join('')}</tbody></table></div>
   </div>`, { crumb: tbLabel(m) });
   $('#back').onclick = showLessons;
   // 看原片：先確認，避免不小心按到；用新視窗開，看完關掉就回到單字王
@@ -677,7 +677,7 @@ function showList() {
   const render = () => {
     const q = $('#q').value.trim().toLowerCase(), f = $('#f').value;
     const rows = scopeWords(mode()).filter(w => (!q || w.w.toLowerCase().includes(q) || w.zh.includes(q)) && (!f || wordStatus(w.id) === f));
-    $('#tb').innerHTML = rows.map(w => { const st = wordStatus(w.id); return `<tr data-id="${w.id}" style="cursor:pointer"><td class="muted">${w.id}</td><td><b>${esc(w.w)}</b> 🔊</td><td class="kk-inline">${w.kk ? '[' + esc(w.kk) + ']' : ''}</td><td class="muted">${esc(w.pos)}</td><td>${esc(w.zh)}</td><td><span class="st ${st}">${label[st]}</span></td></tr>`; }).join('');
+    $('#tb').innerHTML = rows.map(w => { const st = wordStatus(w.id); return `<tr data-id="${w.id}" style="cursor:pointer"><td class="muted">${w.id}</td><td><b>${esc(w.w)}</b> 🔊</td><td class="kk-inline">${w.kk ? esc(kkS(w.w, w.kk)) : ''}</td><td class="muted">${esc(w.pos)}</td><td>${esc(w.zh)}</td><td><span class="st ${st}">${label[st]}</span></td></tr>`; }).join('');
   };
   $('#q').oninput = render; $('#f').onchange = render;
   $('#tb').onclick = e => { const tr = e.target.closest('tr'); if (tr) { Speech.stop(); Speech.word(BY_ID.get(+tr.dataset.id)); } };
@@ -779,7 +779,7 @@ function showPick() {
       const w = BY_ID.get(id), k = known.has(id), st = wordStatus(id);
       return `<button class="pick ${k ? 'known' : ''}" data-id="${id}">
         <span class="pk-mark">${k ? '✕' : ''}</span>
-        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">[${esc(w.kk)}]</span>` : ''}<br><span class="muted">${esc(w.zh)}</span></span>
+        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${esc(kkS(w.w, w.kk))}</span>` : ''}<br><span class="muted">${esc(w.zh)}</span></span>
         ${st !== 'new' ? `<span class="st ${st}">${label[st]}</span>` : ''}
       </button>`;
     }).join('');
@@ -839,7 +839,7 @@ function startReview() {
       const w = BY_ID.get(id), k = easy.has(id);
       return `<button class="pick ${k ? 'known' : ''}" data-id="${id}">
         <span class="pk-mark">${k ? '✕' : ''}</span>
-        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">[${esc(w.kk)}]</span>` : ''}<br><span class="muted">${esc(w.zh)}</span></span>
+        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${esc(kkS(w.w, w.kk))}</span>` : ''}<br><span class="muted">${esc(w.zh)}</span></span>
       </button>`;
     }).join('');
     $('#pkGo').textContent = left.length ? `開始複習 ${Math.min(left.length, REVIEW_BATCH)} 個字 →` : '全部都很熟，完成 ✓';
@@ -982,7 +982,8 @@ function showItem() {
   else if (item.type === 'cons') showSpell(w, 'cons');
   else showSpell(w);
 }
-const kkHtml = w => (w.kk ? `<div class="kk">[${esc(w.kk)}]</div>` : '');
+const kkS = (w, k) => (window.kkShow ? window.kkShow(w, k) : (k ? '[' + k + ']' : ''));   // 兩種念法：[A] / [B]（words.js 的 KK_ALT）
+const kkHtml = w => (w.kk ? `<div class="kk">${esc(kkS(w.w, w.kk))}</div>` : '');
 // CNN 例句（影片原句＋中文翻譯），單字本身標粗體；只在看得到答案的時候顯示
 function exHtml(w) {
   if (!w.ex) return '';
@@ -1100,7 +1101,7 @@ function showChoice(w, mode) {
       done = true;
       btn.classList.add('right');
       $$('.choice').forEach(b => (b.disabled = true));
-      $('#rv').innerHTML = `${esc(w.w)}　${w.kk ? `<span class="kk-inline">[${esc(w.kk)}]</span>　` : ''}${esc(w.pos)}　${esc(w.zh)}`;
+      $('#rv').innerHTML = `${esc(w.w)}　${w.kk ? `<span class="kk-inline">${esc(kkS(w.w, w.kk))}</span>　` : ''}${esc(w.pos)}　${esc(w.zh)}`;
       Game.answer(session, w.id, mode, !missed);
       if (missed) recordMiss(w.id, mode);
       else chime();
