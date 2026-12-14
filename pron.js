@@ -154,7 +154,7 @@
   const quotaHtml = () => quota && blocked() ? '🎤 ' + esc(quotaMsg(blocked())) : '';
   function showQuota() {
     document.querySelectorAll('.pr-quota').forEach(el => { el.innerHTML = quotaHtml(); el.classList.toggle('out', !!blocked()); });
-    // 發音首頁「基礎發音練習」那一格右上角：這個月自己還剩幾秒
+    // 發音首頁「基礎發音練習」標題同一行右邊：這個月自己還剩幾秒
     const bd = document.getElementById('prBadge');
     if (bd) {
       const l = quota && quota.login ? Math.max(0, Math.min(quota.per - quota.mine, quota.limit - quota.used)) : null;
@@ -430,7 +430,7 @@
   function showSets() {
     const d = St.get();
     screen(`<div class="stack">
-      <div class="card pr-head"><span class="pr-e-badge" id="prBadge" hidden></span><h2 style="margin:0">👄 基礎發音練習</h2>
+      <div class="card pr-head"><div class="pr-title"><h2 style="margin:0">👄 基礎發音練習</h2><span class="pr-e-badge" id="prBadge" hidden></span></div>
         <p class="muted" style="margin:6px 0 0">每一組有三個模式：① 學會辨識（耳朵先聽出差別）→ ② 聽聲選字（測測看聽不聽得出來）→ ③ 錄音校正（自己唸，AI 檢查）。</p></div>
       <div class="pr-sets">${SETS.map((s, i) => {
         const r = d.sets[s.id];
