@@ -1205,15 +1205,16 @@
   }
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
   function headHtml(tab) {
-    return `<h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 看影片學單字<button class="growth-btn" id="cnrGrowth" title="學習成長：每天新學、複習、執行率和累積單字量" aria-label="學習成長"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="12" width="4" height="9" rx="1.2" fill="#36b37e"/><rect x="10" y="7" width="4" height="14" rx="1.2" fill="#2f6fde"/><rect x="17" y="3" width="4" height="18" rx="1.2" fill="#e0a800"/></svg></button></h2>
+    return `<h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 看影片學單字<span style="flex:1"></span><button class="growth-btn" id="cnrRealm" title="我的單字量（點開看境界、實力測驗、英雄榜）" aria-label="我的單字量"></button></h2>
       <div class="cnr-tabs">${[['vid', '影片選字'], ['today', '今日複習任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
   }
   function bindHead() {
     document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
-    const gb = document.getElementById('cnrGrowth');
-    if (gb && window.Growth) {
-      gb.onclick = () => Growth.open({ btn: gb, load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin });
-      if (Growth.refresh) Growth.refresh(gb, () => growthData(true));   // 按鈕顯示「今天 NN%」
+    // 右上角：我的單字量（上面那條已經有「今天 NN%」，這裡不再重複；2026-12-14 使用者要的）
+    const rb = document.getElementById('cnrRealm');
+    if (rb && window.Growth && Growth.realmBadge) {
+      rb.onclick = () => Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin });
+      Growth.realmBadge(rb, () => growthData(true));
     }
   }
   // 登入的代號看得到加密資料時，載入翰林影片的回播句子（一次）
