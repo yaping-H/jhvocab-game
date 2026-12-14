@@ -389,7 +389,11 @@
       try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ }
       location.hash = 'switch'; location.reload();
     };
-    if (q('syOn')) q('syOn').onclick = () => {
+    if (q('syOn')) q('syOn').onclick = () => openLogin();
+  }
+  // 訪客（略過）之後要登入：跳出登入卡，登入後把這台訪客的紀錄併進帳號
+  function openLogin() {
+    {
       const mask = document.createElement('div'); mask.className = 'sy-mask';
       document.body.appendChild(mask);
       loginCard(mask, { canSkip: true, skipText: '取消' }, async ok => {
@@ -482,7 +486,12 @@
   // 大人登入時按「小孩」：還沒有小孩就這時建（只問名字，密碼網站自己產生），然後這台切換成小孩
   // 小孩登入時按「大人」：這台記得大人就直接切回去；不記得（小孩專用的裝置）就出現登入畫面，輸入大人自己的代號密碼
   async function mountKids(el) {
-    if (!el || VER !== 'jhvocab-game' || !on()) { if (el) el.innerHTML = ''; return; }
+    if (!el || VER !== 'jhvocab-game') { if (el) el.innerHTML = ''; return; }
+    if (!on()) {   // 訪客：給一顆登入鈕，不然按過「略過，訪客登入」就回不去了
+      el.innerHTML = `<div class="sy-sw"><div class="sy-sw-b"><button class="btn big primary" id="swLogin">☁️ 登入／建立帳號</button></div><div class="muted small" style="margin-top:6px">目前是訪客，紀錄只存在這台；登入後會一起存上雲端。</div></div>`;
+      el.querySelector('#swLogin').onclick = () => openLogin();
+      return;
+    }
     const kid = isKid();
     el.innerHTML = `<div class="sy-sw">
       <div class="sy-sw-b"><button class="btn big" id="swTog">🔄 切換帳號</button><button class="btn big ${kid ? '' : 'primary'}" id="swAdult">🧑 大人</button><button class="btn big ${kid ? 'primary' : ''}" id="swKid">🧒 小孩</button><button class="btn big" id="swOut">登出</button></div>
