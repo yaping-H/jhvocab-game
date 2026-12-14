@@ -739,6 +739,8 @@
   .cv-w:hover { background:#e8f0ff; }
   .cv-w.hard { border-bottom:2px dotted #e0a800; }
   .cv-w.mine { border-bottom:2px solid #36b37e; }
+  .cv-w.hard, .cv-w.mine, .cv-w.les, .cv-lesw { font-weight:700; }
+  .cv-w.les:not(.mine) { border-bottom:2px solid #6c8ee0; }   /* 列為單字的、選過的生字：粗體，比較明顯（2026-12-14 使用者） */
   .cv-s { flex-wrap:wrap; }
   .cv-s > div { flex:1; min-width:0; }
   .cv-s > .cv-pop { flex:0 0 calc(100% - 38px); margin:6px 0 0 38px; }
@@ -1173,7 +1175,12 @@
     if (!document.getElementById('cvSents')) return;
     const me = ++tok;
     document.getElementById('cvTitle').textContent = d.title;
-    if (OWN) { if (d.mp4) OWNMP4[d.yt] = d.mp4; ownLoad().catch(() => { /* */ }); }
+    if (OWN) { if (d.mp4) OWNMP4[d.yt] = d.mp4; await ownLoad().catch(() => { /* */ }); }
+    // 這一課的生字（單字術：課本那一課的字）一開始就粗體（2026-12-14 使用者）
+    const lesW = (() => {
+      const wh = OWN && ownWhere(id), dk = wh && wh.deck && DECKS()[wh.deck];
+      return new Set(dk ? (dk.words || []).filter(x => x.les === wh.ls.les).map(x => String(x.w).toLowerCase()) : []);
+    })();
     makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => ownEnd(id, me) : undefined);
     const forms = d.forms || {}, dict = d.words || {};
     const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
@@ -1181,8 +1188,8 @@
     let have = mine();
     const wordHtml = c => c.split(/([A-Za-z][A-Za-z'’-]*)/).map((t, i) => {
       if (!(i % 2)) return esc(t);
-      const l = lemOf(t), w = dict[l];
-      return w ? `<span class="cv-w ${have.has(l) ? 'mine' : w.r > 4000 ? 'hard' : ''}" data-l="${esc(l)}">${esc(t)}</span>` : esc(t);
+      const l = lemOf(t), w = dict[l], lw = lesW.has(l) || lesW.has(t.toLowerCase());
+      return w ? `<span class="cv-w ${have.has(l) ? 'mine' : w.r > 4000 ? 'hard' : ''}${lw ? ' les' : ''}" data-l="${esc(l)}">${esc(t)}</span>` : lw ? `<b class="cv-lesw">${esc(t)}</b>` : esc(t);
     }).join('');
     // 照空白切成一段一段（和電腦版逐字時間對應），播到哪段就 highlight
     let k = 0;
@@ -1259,13 +1266,14 @@
 
   // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
   function vidPop(d, si, anchor, redraw) {
-    const old = document.getElementById('cnrPop'); if (old) old.remove();
+    const old = document.getElementById('cnrPop');
+    if (old) { const same = old._anchor === anchor; old.remove(); if (same) return; }   // 再點同一個字：關掉翻譯（2026-12-14 使用者）
     const s = d.sents[si], surf = anchor.textContent, l = anchor.dataset.l, w = d.words[l] || {};
     const g = (s[5] || []).find(x => { const t = x[0].toLowerCase(); return t === l || t === surf.toLowerCase() || t.split(' ').includes(surf.toLowerCase()); });
     const inMine = allW().some(x => x.w === l) || ((window.CNN && window.CNN.known) || []).includes(l);
     try { if (player && player.pauseVideo) player.pauseVideo(); } catch (e) { /* */ }
     const el = document.createElement('div');
-    el.id = 'cnrPop'; el.className = 'cnr-pop cv-pop';
+    el.id = 'cnrPop'; el.className = 'cnr-pop cv-pop'; el._anchor = anchor;
     el.innerHTML = `<b>${esc(l)}</b> <span class="muted">${w.kk ? '[' + esc(w.kk) + ']' : ''}</span>
       ${g ? `<div class="cv-gl">這句裡：<b>${esc(g[0])}</b> ${esc(g[1])}</div>` : ''}
       <div>${esc(w.zh || '')}${w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : ''}</div>
