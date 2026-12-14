@@ -4,7 +4,7 @@
    進度存在瀏覽器（localStorage「<版本>:cnnread」），有登入代號時會跟著雲端存檔同步到其他裝置。
    只用到 CNN 的字，不影響會考／康軒／翰林。需要 app.js 的 screen、Speech、CNN_WORDS 等。 */
 (function () {
-  const VER = location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab';
+  const VER = (window.SITE && window.SITE.ver) || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab');   // 自製影片網站接冒險版的存檔
   const KEY = VER + ':cnnread';
   // 自製影片網站（單字術-影音互動）：index.html 設 window.SITE = { own: true }。影片、字幕、回播句子都是自己的（vid/*.json，不加密、不用登入）；
   // 別的影片（CNN、課本影片）的回播片段在這裡不播（只留字）
