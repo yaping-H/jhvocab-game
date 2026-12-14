@@ -868,6 +868,16 @@
   }
 
   let run = null;   // 正在播的那一組 { tok, ... }
+  // 鍵盤（和電腦版一樣）：← 上一個、→ 下一個、空白鍵 暫停／繼續；在打字或做題目時不管（2026-12-14 使用者）
+  document.addEventListener('keydown', e => {
+    if (!run || e.ctrlKey || e.metaKey || e.altKey || !document.getElementById('cnrPrev')) return;
+    if (window.Practice && Practice.active) return;
+    const t = e.target; if (t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable)) return;
+    if (document.querySelector('.cnr-pop, .cnr-modal')) return;
+    const id = { ArrowLeft: 'cnrPrev', ArrowRight: 'cnrNext', ' ': 'cnrPause' }[e.key];
+    if (!id) return;
+    e.preventDefault(); document.getElementById(id).click();
+  });
   let tok = 0;
   function stopRun() { tok++; run = null; curRate = 1; try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
 
