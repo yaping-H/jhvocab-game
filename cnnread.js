@@ -416,6 +416,9 @@
   const defBase = () => (window.Sync && Sync.isKid ? 0 : 6000);
   // 托福、雅思建議從哪一段開始（2026-12-14 使用者）：單字量 ÷ 20,000（最多 1）＝ 在字庫裡的位置比例
   // 例：14,000 字 → 0.7 → 托福 4,007 字的第 2,805 個字那裡；那個字在哪一包，就從那一包開始。沒測過就第 1 包
+  // 托福、雅思的段名「第 N 包・a–b」畫面上寫成「第N重・a–b」（2026-12-14 使用者：呼應修仙）；存進度還是用原本的段名
+  const ZHN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  const lesTx = l => String(l || '').replace(/^第 (\d+) 包/, (_, n) => `第${ZHN[+n] || n}重`);
   function recPack(dk, les, allF) {
     if (!/^(ielts|toefl)$/.test(dk)) return null;
     const est = (window.Growth && Growth.est && Growth.est()) || 0;
@@ -1463,7 +1466,7 @@
       for (const gr of allF) {
         if (jh && gr.g === 0) {
           const gs = allF.filter(x => x.b === gr.b), nl = gs.filter(x => x.learned).length;
-          html += `<details class="cnr-les" ${allF[firstNew] && allF[firstNew].b === gr.b ? 'open' : ''}><summary><b>${esc(gr.b.les)}</b> <small>${gs.reduce((a, x) => a + x.ids.length, 0)} 字・${gr.b.n} 組${nl ? `・已背 ${nl} 組` : ''}</small></summary><div class="cnr-groups">`;
+          html += `<details class="cnr-les" ${allF[firstNew] && allF[firstNew].b === gr.b ? 'open' : ''}><summary><b>${esc(lesTx(gr.b.les))}</b> <small>${gs.reduce((a, x) => a + x.ids.length, 0)} 字・${gr.b.n} 組${nl ? `・已背 ${nl} 組` : ''}</small></summary><div class="cnr-groups">`;
         }
         const part = !gr.learned && gr.newIds.length < gr.ids.length;
         const tag = gr.learned ? '<span class="cnr-tag ok">✓ 已排進複習</span>'
@@ -1482,10 +1485,10 @@
         const rec = recPack(dk, les, allF), pick = rec ? localStorage.getItem('cnrPackPick:' + dk) : null;
         const cur = rec ? (les.find(b => b.les === pick) || rec) : (les.find(b => b.les === lastL) || (allF[firstNew] || allF[0] || {}).b);
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
-          return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
+          return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
-        if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第 1 包是最常見的字，包數越大越後面、越少見也越難。⭐ 是照你的單字量建議的起點。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
+        if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第一重是最常見的字，重數越高越後面、越少見也越難。⭐ 是照你的單字量建議的起點。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
@@ -1534,8 +1537,8 @@
         const sel = bs[+lsel2.value];
         let b = sel, l = sel ? secLeft(sel) : [];
         if (!l.length) for (const x of bs.slice(bs.indexOf(sel) + 1)) { const y = secLeft(x); if (y.length) { b = x; l = y; break; } }
-        scr.innerHTML = l.length ? `<button class="btn cnr-topup" id="cnrScrGo">＋ 篩${b === sel ? '這一段' : `下一段（${esc(b.les)}）`}的新字（${SIZE} 個不認得的）</button>
-          <p class="muted small" style="margin:0">${b === sel ? '' : '這一段都篩完了。'}${esc(b.les)} 還有 ${l.length} 個沒篩。全部已加入 ${di.added || 0} 個、認得 ${di.known || 0} 個。認得的字不會排進上面的組。</p>`
+        scr.innerHTML = l.length ? `<button class="btn cnr-topup" id="cnrScrGo">＋ 篩${b === sel ? '這一段' : `下一段（${esc(lesTx(b.les))}）`}的新字（${SIZE} 個不認得的）</button>
+          <p class="muted small" style="margin:0">${b === sel ? '' : '這一段都篩完了。'}${esc(lesTx(b.les))} 還有 ${l.length} 個沒篩。全部已加入 ${di.added || 0} 個、認得 ${di.known || 0} 個。認得的字不會排進上面的組。</p>`
           : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
         const g = document.getElementById('cnrScrGo');
         if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, SIZE, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
