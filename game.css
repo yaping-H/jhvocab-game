@@ -333,3 +333,5 @@ main { padding-bottom: 96px; }
 
 /* 學習成長按鈕放在金幣旁邊 */
 #hdGrowth { margin-left:0 !important; }
+/* 開始畫面：冒險版那一格和「看影片學單字」一樣大小 */
+.g-start-entry .start-icon { width: 44px; height: 44px; margin: 0; flex: none; border-radius: 12px; font-size: 20px; box-shadow: inset 0 -5px 0 -2px var(--hi); }
