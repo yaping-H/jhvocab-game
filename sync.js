@@ -9,8 +9,8 @@
   const VER = (me && me.dataset.ver) || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab');
   const MAIN = VER;                       // 主要學習紀錄（字、組別、每日次數、設定）
   const LWW = VER === 'jhvocab-game'      // 其他存檔：以「最後改的那台」為準
-    ? ['jhvocab-game:rpg', 'jhvocab-game:tank', 'jhvocab-game:pron', 'jhvocab-game:cnnread']
-    : ['jhvocab:pron', 'jhvocab:cnnread'];
+    ? ['jhvocab-game:rpg', 'jhvocab-game:tank', 'jhvocab-game:pron', 'jhvocab-game:cnnread', 'jhvocab-game:coinx']
+    : ['jhvocab:pron', 'jhvocab:cnnread', 'jhvocab:coinx'];   // coinx：在其他網站賺的金幣（coins.js），冒險版打開時加進金幣
   const KEYS = [MAIN, ...LWW];
   const ACC = 'jhvocab-sync';             // { id, pw } 或 { skip: true }
   const META = 'jhvocab-sync:' + VER;     // { t: {key: 修改時間}, cloudT, dirty, last, err }
@@ -95,9 +95,19 @@
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
         ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep) }, t: Math.max(a.t, b.t) };
+      else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
     return out;
+  }
+  // 其他網站賺的金幣 {d: {裝置: {日期: 金幣}}}：每台每天只會變多，兩邊取大的（不會因為同時存而少算）
+  function mergeCoinx(x, y) {
+    const d = {};
+    for (const src of [(x || {}).d || {}, (y || {}).d || {}]) for (const [dev, days] of Object.entries(src)) {
+      const o = d[dev] = d[dev] || {};
+      for (const [day, n] of Object.entries(days || {})) if (+n > (o[day] || 0)) o[day] = +n;
+    }
+    return { d };
   }
   // 看影片學生字加的字 {字: {d: 日期, …}}：兩邊聯集，同一個字留比較早的（和電腦版 webpub.merge_vadd 一樣）
   function mergeVadd(x, y) {

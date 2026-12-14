@@ -847,6 +847,18 @@ const Game = (() => {
   const winSound = () => tone([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.5]], 'square', 0.07);
 
   load();
+  // 在其他網站（單字術-影音互動）賺的金幣：同步下來的「jhvocab-game:coinx」總數比上次算過的多，就把差的加進來
+  function credit() {
+    let x = null;
+    try { x = JSON.parse(localStorage.getItem('jhvocab-game:coinx') || 'null'); } catch (e) { x = null; }
+    if (!x || !x.d) return;
+    let tot = 0;
+    for (const days of Object.values(x.d)) for (const n of Object.values(days || {})) tot += +n || 0;
+    const add = tot - (G.ext || 0);
+    if (add <= 0) return;
+    G.ext = tot; G.coins += add; G.earned += add; save(true);
+  }
+  credit();
   return { coins: () => G.coins, earn, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
