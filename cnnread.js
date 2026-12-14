@@ -1087,7 +1087,8 @@
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
   const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell'];
-  const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : ['flash']; };
+  const DEF_MODES = ['flash', 'zh', 'listen', 'vowel'];   // 沒自己改過的人：閃卡 → 看英選中 → 聽音選字 → 母音填空
+  const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : DEF_MODES.slice(); };
   function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
