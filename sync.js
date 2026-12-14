@@ -524,7 +524,7 @@
     const become = async p => { if (p.id === acc.id && on()) return; if (await switchUser()) { acc = { id: p.id, pw: p.pw }; saveAcc(); fresh = true; } };
     try {
       if (hash === '#switch' || hash === '#kid' || hash === '#who' || hash === '#adult') history.replaceState(null, '', location.pathname + location.search);
-      let seen = false; try { seen = !!sessionStorage.getItem(WHO); } catch (e) { /* */ }
+      // 不再每次問「誰要學？」：打開就是這台上次用的帳號；換人用首頁下面的「大人｜小孩」（2026-12-14）
       const P = profs();
       if (hash === '#switch') await switchUser();
       else if (hash === '#adult') {   // 首頁「🧑 大人」：切回這台記得的大人；不記得就重新登入
@@ -535,7 +535,7 @@
         const k = P.find(p => p.kid);
         if (k) { try { sessionStorage.setItem('jhvocab-go', '1'); } catch (e) { /* */ } }   // 「國高中生登入」：進來後直接打開看影片學單字，不用再按「開始」
         if (k) await become(k); else await noKidCard(host);
-      } else if (P.length >= 2 && (hash === '#who' || !seen)) {
+      } else if (P.length >= 2 && hash === '#who') {
         const p = await whoCard(host, P);
         if (p === 'other') await switchUser(); else await become(p);
       }
