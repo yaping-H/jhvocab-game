@@ -280,7 +280,7 @@
 .sy-kids{max-width:560px;margin:14px auto;padding:16px 18px}.sy-kid{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line,#dde2ee)}
 .sy-kid .sy-row{margin-top:0}.sy-kid .sy-row .btn{flex:0 0 auto}
 .sy-sw{max-width:520px;margin:18px auto 6px;text-align:center}.sy-sw-t{font-size:14px;color:var(--muted,#6b7280);margin-bottom:6px}
-.sy-sw-b{display:flex;gap:6px}.sy-sw-b .btn{flex:1;font-size:16px;padding:9px 4px;white-space:nowrap;min-width:0}.sy-sw-b #swTog{flex:1.4}.sy-sw-b #swOut{flex:.8}
+.sy-sw-b{display:flex;gap:6px}.sy-sw-b .btn{flex:1;font-size:16px;padding:9px 4px;white-space:nowrap;min-width:0}.sy-sw-b #swTog{flex:1.4}.sy-sw-b #swOut{flex:.7;font-size:14px;color:#8a909c;background:transparent;border:1px solid #d5dae3;box-shadow:none;font-weight:500}
 .sy-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;overflow:auto;padding:12px}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
