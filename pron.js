@@ -154,6 +154,14 @@
   const quotaHtml = () => quota && blocked() ? '🎤 ' + esc(quotaMsg(blocked())) : '';
   function showQuota() {
     document.querySelectorAll('.pr-quota').forEach(el => { el.innerHTML = quotaHtml(); el.classList.toggle('out', !!blocked()); });
+    // 發音首頁「基礎發音練習」那一格右上角：這個月自己還剩幾秒
+    const bd = document.getElementById('prBadge');
+    if (bd) {
+      const l = quota && quota.login ? Math.max(0, Math.min(quota.per - quota.mine, quota.limit - quota.used)) : null;
+      bd.hidden = l == null;
+      bd.textContent = l > 0 ? `🎤 剩 ${l} 秒` : '🎤 本月已用完';
+      bd.classList.toggle('out', l === 0);
+    }
   }
   function refreshQuota() { checkQuota().then(showQuota, () => {}); }
   let sdkP = null;
@@ -338,19 +346,7 @@
   function bindEntry() {
     const b = document.getElementById('prEntry');
     if (b) b.onclick = () => { Speech.unlock(); open(); };
-    if (b) { adminBtn(b); entryBadge(b); }
-  }
-  // 開始畫面「基礎發音練習」右上角：這個月自己還剩幾秒（有會員密碼、登入代號才顯示）
-  function entryBadge(b) {
-    if (!St.get().pw || !acct().id) return;
-    checkQuota().then(() => {
-      if (!document.body.contains(b) || !quota || !quota.login) return;
-      const l = Math.max(0, Math.min(quota.per - quota.mine, quota.limit - quota.used));
-      let el = b.querySelector('.pr-e-badge');
-      if (!el) { el = document.createElement('span'); el.className = 'pr-e-badge'; b.appendChild(el); }
-      el.textContent = l > 0 ? `🎤 剩 ${l} 秒` : '🎤 本月已用完';
-      el.classList.toggle('out', l <= 0);
-    }, () => {});
+    if (b) adminBtn(b);
   }
 
   /* ---------------- 管理員：只有後端 ADMIN_IDS 裡的代號登入時才出現 ---------------- */
@@ -434,7 +430,7 @@
   function showSets() {
     const d = St.get();
     screen(`<div class="stack">
-      <div class="card pr-head"><h2 style="margin:0">👄 基礎發音練習</h2>
+      <div class="card pr-head"><span class="pr-e-badge" id="prBadge" hidden></span><h2 style="margin:0">👄 基礎發音練習</h2>
         <p class="muted" style="margin:6px 0 0">每一組有三個模式：① 學會辨識（耳朵先聽出差別）→ ② 聽聲選字（測測看聽不聽得出來）→ ③ 錄音校正（自己唸，AI 檢查）。</p></div>
       <div class="pr-sets">${SETS.map((s, i) => {
         const r = d.sets[s.id];

@@ -130,8 +130,9 @@
 .pr-admin .pr-bar { flex: none; }
 .pr-admin .pr-bar i { background: #2b9e5a; }
 
-/* 開始畫面入口右上角：本月剩餘秒數 */
-.pr-entry { position: relative; }
+/* 發音首頁那一格右上角：本月剩餘秒數 */
+.pr-head { position: relative; }
 .pr-e-badge { position: absolute; top: 8px; right: 10px; font-size: 13px; font-weight: 600; color: #2b9e5a; background: #eaf7ef; border: 1px solid #bfe5cc; border-radius: 99px; padding: 2px 9px; }
 .pr-e-badge.out { color: var(--bad); background: #fff3f3; border-color: #f3c4c4; }
-@media (max-width: 600px) { .pr-entry:has(.pr-e-badge) { padding-top: 32px; } }
+.pr-e-badge[hidden] { display: none; }
+@media (max-width: 420px) { .pr-head h2 { padding-right: 96px; } }
