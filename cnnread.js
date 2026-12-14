@@ -553,7 +553,7 @@
     const v = document.createElement('video');
     v.id = el.id; v.src = mp4Of(ytId);
     v.controls = true; v.playsInline = true; v.preload = 'metadata';
-    v.setAttribute('playsinline', ''); v.setAttribute('controlslist', 'nodownload noplaybackrate');
+    v.setAttribute('playsinline', ''); v.setAttribute('controlslist', 'nodownload noplaybackrate' + (FS_OK ? ' nofullscreen' : ''));   // 能用自己的全螢幕（有字幕）就不用影片自己的
     v.style.cssText = 'width:100%;height:100%;background:#000;display:block;object-fit:contain';
     el.replaceWith(v);
     let end = null, cur = ytId, started = false;
@@ -681,6 +681,24 @@
   .cv-card img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:#000; }
   .cv-card b { font-size:16px; line-height:1.35; }
   .cv-play { max-width:820px; }
+  .cv-cap, .cv-fs { display:none; }
+  .cv-fsok .cv-fs { display:block; position:absolute; right:8px; top:8px; z-index:7; border:0; border-radius:10px; background:rgba(0,0,0,.55); color:#fff; font-size:18px; width:38px; height:34px; cursor:pointer; }
+  .cv-vid:fullscreen { border-radius:0; aspect-ratio:auto; width:100vw; height:100vh; }
+  .cv-vid:fullscreen .cv-cap { display:block; position:absolute; left:50%; bottom:56px; transform:translateX(-50%); z-index:6; width:min(92%,900px); background:rgba(10,14,28,.78); color:#fff; border-radius:14px; padding:8px 14px; text-align:center; }
+  .cv-vid:fullscreen .cv-cap .cv-en { font-size:24px; line-height:1.4; } .cv-vid:fullscreen .cv-cap .cv-zh { font-size:17px; color:#dfe6f5; }
+  .cv-vid:fullscreen .cv-cap .cv-pop { color:var(--ink,#1d2433); text-align:left; }
+  @media (orientation:landscape) and (max-height:520px) {
+    body:has(.cv-play) #topbar { display:none; }
+    main:has(.cv-play) { max-width:none; padding:6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); }
+    .card.cv-play { max-width:none; margin:0; padding:8px 10px; display:grid; grid-template-columns:58% 1fr; grid-template-rows:auto auto auto 1fr; column-gap:12px; height:calc(100dvh - 12px); box-sizing:border-box; }
+    .cv-play > .cnr-vid.cv-vid { grid-column:1; grid-row:1 / span 4; position:relative; top:auto; align-self:center; margin:0; }
+    .cv-play > .cnr-back, .cv-play > .cv-top, .cv-play > .cv-bar, .cv-play > .cv-sents { grid-column:2; }
+    .cv-play > .cnr-back { margin:0; justify-self:start; }
+    .cv-play > .cv-top { font-size:15px; margin:2px 0; }
+    .cv-play > .cv-bar { font-size:13px; margin:2px 0 4px; }
+    .cv-play > .cv-sents { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
+    .cnr-lvf { max-width:calc((100dvh - 40px) * 16 / 9); margin:0 auto; }
+  }
   .cv-chips { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0; }
   .cv-lessons { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
   .cv-les { display:flex; flex-direction:column; gap:6px; }
@@ -1077,13 +1095,21 @@
     document.getElementById('cvList').onclick = e => { const b = e.target.closest('[data-v]'); if (b) openVid(b.dataset.v); };
   }
 
+  // 自己的全螢幕：把影片那一格整個放大（上面有可以點的字幕、片尾按鈕）；iPhone 不支援就不顯示按鈕
+  const FS_OK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  function fsToggle(el) {
+    const cur = document.fullscreenElement || document.webkitFullscreenElement;
+    if (cur) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    const f = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (f) { const q = f.call(el); if (q && q.then) q.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* */ } }).catch(() => {}); }
+  }
   async function openVid(id) {
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     screen(`<div class="card cnr-play cv-play">
       <button class="cnr-back" id="cnrBack">← 影片清單</button>
       <div class="cv-top" id="cvTitle">讀取中…</div>
-      <div class="cnr-vid cv-vid"><div id="cnrVid"></div>${OWN ? '<div class="cv-end" id="cvEnd" hidden></div>' : ''}</div>
+      <div class="cnr-vid cv-vid${FS_OK ? ' cv-fsok' : ''}" id="cvBox"><div id="cnrVid"></div>${OWN ? '<div class="cv-end" id="cvEnd" hidden></div>' : ''}<div class="cv-cap" id="cvCapF"></div><button class="cv-fs" id="cvFs" title="全螢幕（字幕也一起放大，字一樣可以點）" aria-label="全螢幕">⛶</button></div>
       <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> 跟著影片捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><span class="muted small" id="cvCnt"></span></div>
       <div class="cv-sents" id="cvSents"></div>
     </div>`, { crumb: '看影片學單字' });
@@ -1116,6 +1142,10 @@
       document.getElementById('cvCnt').textContent = n ? `這部已加 ${n} 個生字` : '';
     };
     draw();
+    const fsb = document.getElementById('cvFs'), capF = document.getElementById('cvCapF');
+    if (fsb) fsb.onclick = () => fsToggle(document.getElementById('cvBox'));
+    if (capF) capF.onclick = e => { const w = e.target.closest('.cv-w'); if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, () => { draw(); capDraw(cur); }); };
+    const capDraw = i => { if (!capF) return; const s = d.sents[i]; k = 0; capF.innerHTML = s ? `<div class="cv-s" data-i="${i}"><div><div class="cv-en">${sentHtml(s)}</div><div class="cv-zh">${esc(s[4])}</div></div></div>` : ''; };
     const zhBox = document.getElementById('cvZh');
     zhBox.onchange = () => document.getElementById('cvSents').classList.toggle('nozh', !zhBox.checked);
     const sents = document.getElementById('cvSents');
@@ -1149,12 +1179,19 @@
         const el = kk >= 0 && t < d.sents[k][2] + 0.3 ? sents.querySelector(`.cv-s[data-i="${k}"] .cv-k[data-k="${kk}"]`) : null;
         if (el !== curK) { if (curK) curK.classList.remove('now'); if (el) el.classList.add('now'); curK = el; }
         if (k === cur) continue;
+        if (!document.getElementById('cnrPop') || !capF || !capF.contains(document.getElementById('cnrPop'))) capDraw(k);   // 全螢幕的字幕跟著換（正在看字的意思時先不換）
         const els = sents.querySelectorAll('.cv-s');
         if (cur >= 0 && els[cur]) els[cur].classList.remove('on');
         cur = k;
         if (k >= 0 && els[k]) {
           els[k].classList.add('on');
-          if (playing && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop')) els[k].scrollIntoView({ block: 'center', behavior: 'smooth' });
+          if (playing && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop')) {
+            // 手機橫拿時字幕在右邊自己捲：捲那一欄就好；平常捲整頁
+            if (sents.scrollHeight > sents.clientHeight + 4 && getComputedStyle(sents).overflowY !== 'visible') {
+              const a = els[k].getBoundingClientRect(), b = sents.getBoundingClientRect();
+              sents.scrollTo({ top: sents.scrollTop + a.top - b.top - sents.clientHeight / 2 + a.height / 2, behavior: 'smooth' });
+            } else els[k].scrollIntoView({ block: 'center', behavior: 'smooth' });
+          }
         }
       }
     })();
