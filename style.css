@@ -453,3 +453,7 @@ table.words .zh-cell { word-break: break-word; }
 .action.pt-home .pt-wrap { display:flex; align-items:center; gap:10px; }
 .action.pt-home .pt-main { flex:1; min-width:0; }
 .action.pt-home .pt-retake { flex:none; font-size:13px; font-weight:700; color:#3a2a00; background:#ffd76a; border-radius:999px; padding:7px 11px; white-space:nowrap; }
+/* 還沒測過的實力測驗卡：和下面的按鈕一樣寬，說明接在「實力測驗」後面同一行；測過的（我的單字量）照舊整排寬（2026-12-14 使用者） */
+.action.pt-home:not(.pt-done) { max-width:520px; margin-left:auto; margin-right:auto; padding-top:10px; padding-bottom:10px; }
+.action.pt-home:not(.pt-done) h3 { display:inline; margin:0 6px 0 0; font-size:1.05em; }
+.action.pt-home:not(.pt-done) p { display:inline; font-size:.9em; }
