@@ -130,7 +130,7 @@ const Game = (() => {
   let _t = null;
   const save = now => {
     clearTimeout(_t);
-    const run = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* ignore */ } };
+    const run = () => { try { G.avs = thumb(); } catch (e) { /* */ } try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* ignore */ } };
     if (now) run(); else _t = setTimeout(run, 300);
   };
   const on = () => G.on;
@@ -682,6 +682,12 @@ const Game = (() => {
   }
   window.addEventListener('gw-est', () => { const el = document.getElementById('gMineAv'); if (el) el.innerHTML = aura(avatar(G.eq, G.look, 6));
     const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `🧍 ${wordLv()}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}`; });
+  // 角色縮圖（頭到腰）：存進存檔 avs，單字術最上面的人物按鈕用（只有方塊，沒有別的標籤）
+  function thumb() {
+    const svg = avatar(G.eq, G.look, 1);
+    const rects = (svg.match(/<rect [^>]*\/>/g) || []).filter(r => !/url\(/.test(r)).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 0 16 20" shape-rendering="crispEdges">${rects}</svg>`;
+  }
   const itemIcon = it => avatar({ [it.s]: it.id }, null, 2, { cls: 'icon-only s-' + it.s });
 
   /* ---------------- 商店 ---------------- */
@@ -770,7 +776,7 @@ const Game = (() => {
         <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${BOSS.name}</button>
         <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
       </div>
-      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToShop" style="margin-left:auto">🛒 去商店</button></div>
+      <div class="row"><button class="btn ghost g-backbig" id="gBack">${back === window.RET_BACK ? window.RET_LABEL : '← 回去'}</button><button class="btn gbtn" id="gToShop" style="margin-left:auto">🛒 去商店</button></div>
     </div>`, { crumb: '角色' });
     $$('select[data-sl]').forEach(sel => (sel.onchange = () => { G.eq[sel.dataset.sl] = sel.value || null; save(true); showChar(back); }));
     $$('[data-lk]').forEach(b => (b.onclick = () => { const k = b.dataset.lk, n = { skin: SKINS, shirt: SHIRTS, hair: HAIRS }[k].length; G.look[k] = ((G.look[k] || 0) + 1) % n; save(true); showChar(back); }));
