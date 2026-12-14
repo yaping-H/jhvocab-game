@@ -159,7 +159,7 @@
     if (bd) {
       const l = quota && quota.login ? Math.max(0, Math.min(quota.per - quota.mine, quota.limit - quota.used)) : null;
       bd.hidden = l == null;
-      bd.textContent = l > 0 ? `🎤 剩 ${l} 秒` : '🎤 本月已用完';
+      bd.textContent = l > 0 ? `🎤 本月剩 ${l} 秒` : '🎤 本月已用完';
       bd.classList.toggle('out', l === 0);
     }
   }
