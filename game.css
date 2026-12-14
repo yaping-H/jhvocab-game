@@ -409,12 +409,7 @@ main { padding-bottom: 96px; }
 .g-aura:not(.r0)::before { opacity: .6; left: -22%; right: -22%; background: radial-gradient(ellipse at 50% 55%, var(--ac) 0, transparent 60%); }
 .g-shop { align-items: start; }
 
-/* 有境界時天空換成境界的淡色（元嬰＝淡紫），草地照舊（2026-12-14 使用者） */
-.g-stage:has(.g-aura.r1) { background: linear-gradient(#d3f9d8 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
-.g-stage:has(.g-aura.r2) { background: linear-gradient(#fff3bf 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
-.g-stage:has(.g-aura.r3) { background: linear-gradient(#e5dbff 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
-.g-stage:has(.g-aura.r4) { background: linear-gradient(#ffdeeb 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
-.g-stage:has(.g-aura.r5) { background: linear-gradient(#ffe3e3 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
-.g-stage:has(.g-aura.r6) { background: linear-gradient(#ffe8cc 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
-.g-stage:has(.g-aura.r7) { background: linear-gradient(#fff3bf 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
-.g-stage:has(.g-aura.r8) { background: linear-gradient(#f1f3f5 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
+/* 有境界時：背景白色，只有人物周圍是境界的淡色光暈（元嬰＝淡紫）（2026-12-14 使用者） */
+.g-stage:has(.g-aura:not(.r0)) { background: #fff; border-color: #d0bfff; }
+.g-stage:has(.g-aura.r1) { border-color: #96f2d7; } .g-stage:has(.g-aura.r2) { border-color: #ffe066; }
+.g-aura:not(.r0)::before { opacity: .45; }
