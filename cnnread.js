@@ -414,6 +414,16 @@
   /* ---------- 學習成長（growth.js，和電腦版同一個檔）：資料照電腦版同樣的規則 ---------- */
   // 還沒做實力測驗時的「原本單字量」：大人先估 6000；小孩帳號（家長開的）從 0 開始（2026-12-14 使用者要的）
   const defBase = () => (window.Sync && Sync.isKid ? 0 : 6000);
+  // 托福、雅思建議從哪一包開始（2026-12-14 使用者）：單字量 ÷ 2，再 ÷ 1,000 ＝ 第幾包（14,000 字 → 第 7 包）；沒測過就第 1 包
+  const PACKS = { ielts: 9, toefl: 7 };
+  function recPack(dk, les, allF) {
+    if (!PACKS[dk]) return null;
+    const est = (window.Growth && Growth.est && Growth.est()) || 0;
+    const P = Math.max(1, Math.min(PACKS[dk], Math.floor(est / 2 / 1000)));
+    const pk = b => +((/^第 (\d+) 包/.exec(b.les) || [])[1] || 0);
+    const open = b => allF.some(g => g.b === b && !g.learned);
+    return les.find(b => pk(b) >= P && open(b)) || les.find(b => pk(b) >= P) || les[0] || null;
+  }
   async function growthData(noPull) {
     await loadDecks();
     if (!noPull && window.Sync && Sync.pullKey) { try { await Sync.pullKey(KEY); } catch (e) { /* 沒網路就用這台的 */ } }
@@ -1464,9 +1474,11 @@
       const nNewF = allF.reduce((a, g) => a + g.newIds.length, 0);
       if (jh) {   // 國中：選年級課次，按開始（從那課第一組還沒背的開始）
         const les = [...new Set(allF.map(g => g.b))], lastL = localStorage.getItem('cnrJhLes:' + dk);
-        const cur = les.find(b => b.les === lastL) || (allF[firstNew] || allF[0] || {}).b;
+        // 托福、雅思：照單字量建議從哪一包開始（2026-12-14 使用者）；自己選過的就照自己選的
+        const rec = recPack(dk, les, allF), pick = rec ? localStorage.getItem('cnrPackPick:' + dk) : null;
+        const cur = rec ? (les.find(b => b.les === pick) || rec) : (les.find(b => b.les === lastL) || (allF[firstNew] || allF[0] || {}).b);
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
-          return `<option value="${i}" ${b === cur ? 'selected' : ''}>${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
+          return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
         if (di && !isJH(dk)) top += '<div class="stack" id="cnrScr" style="gap:6px"></div>';   // 篩字跟著上面選的那一段（下面 paintScr 畫）
@@ -1525,6 +1537,7 @@
         if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, SIZE, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
       };
       lsel2.addEventListener('change', paintScr);
+      lsel2.addEventListener('change', () => { const b = bs[+lsel2.value]; if (b) localStorage.setItem('cnrPackPick:' + dk, b.les); });   // 自己選的包：之後都先開這包
       paintScr();
     }
     // 每天背新字：選一次就記住（有登入代號會跟著雲端存檔，電腦版也用同一個），隨時可以改
