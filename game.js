@@ -436,7 +436,39 @@ const Game = (() => {
     if (!el) return;
     el.hidden = !G.on;
     el.textContent = `💰 ${fmt(G.coins)}`;
+    if (!el.onclick) {   // 點金幣：我的角色和魚缸（回去＝回到開始畫面）
+      el.style.cursor = 'pointer'; el.title = '我的角色和魚缸'; el.setAttribute('role', 'button');
+      el.onclick = () => showMine(() => (typeof showStart === 'function' ? showStart() : location.reload()));
+    }
     if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+  }
+
+  // 點上面的 💰：我的角色（上）＋我的魚缸（下）一頁看完，可以直接去商店（2026-12-14 使用者要的）
+  function showMine(back) {
+    if (!G.on) return;
+    const s = stats(G.eq), h = Tank.hungry(), n = Tank.count();
+    screen(`<div class="stack g-page g-mine">
+      <div class="g-head"><h2>💰 我的角色和魚缸</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+      <div class="g-mine-char">
+        <div class="g-stage" id="gMineAv">${avatar(G.eq, G.look, 6)}</div>
+        <div class="g-char-info">
+          <div class="g-statline">🧍 Lv.<b>${level()}</b></div>
+          <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
+          <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button>${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gMineSpin">🎰 拉霸 ×${G.spins}</button>` : ''}</div>
+        </div>
+      </div>
+      <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的魚缸">
+        ${Tank.preview()}
+        <div class="g-tc-label">🐠 我的魚缸${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去買第一條</span>'}</div>
+      </button>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
+    </div>`, { crumb: '我的角色和魚缸' });
+    const me = () => showMine(back);
+    $('#gBack').onclick = back;
+    $('#gMineAv').onclick = $('#gMineChar').onclick = () => showChar(me);
+    $('#gMineShop').onclick = () => showShop(me);
+    $('#gMineTank').onclick = () => (n ? Tank.show(me) : Tank.showShop(me));
+    const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me);
   }
 
   /* ---------------- 角色像素圖（原創 SVG） ---------------- */
@@ -859,6 +891,6 @@ const Game = (() => {
     G.ext = tot; G.coins += add; G.earned += add; save(true);
   }
   credit();
-  return { coins: () => G.coins, earn, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { showMine, coins: () => G.coins, earn, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

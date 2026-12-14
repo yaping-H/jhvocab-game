@@ -1417,6 +1417,8 @@ async function boot() {
   if (window.CnnRead && CnnRead.bindGrowth) CnnRead.bindGrowth($('#hdGrowth'));
   Game.hud();
   showStart();
+  // 從單字術點 💰 過來（網址後面 #mine）：直接打開「我的角色和魚缸」
+  if (location.hash === '#mine' && Game.showMine) { history.replaceState(null, '', location.pathname + location.search); Game.showMine(() => showStart()); }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
     // 網站更新了：新版接手後，畫面還是舊的程式和舊的資料（例如舊的發音、沒有中文的例句）。
