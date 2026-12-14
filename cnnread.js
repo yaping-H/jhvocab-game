@@ -1595,7 +1595,12 @@
       document.getElementById('cnrPause').textContent = r.paused ? '▶ 繼續' : '❚❚ 暫停';
       if (r.paused) { r.jump = r.i; Speech.stop(); try { player && player.pauseVideo(); } catch (e) { /* */ } }
     };
-    const go = d => { r.jump = Math.max(0, Math.min(r.p.groups[r.k].ids.length - 1, r.i + d)); Speech.stop(); try { player && player.pauseVideo(); } catch (e) { /* */ } };
+    const go = d => {
+      r.jump = Math.max(0, Math.min(r.p.groups[r.k].ids.length - 1, r.i + d)); Speech.stop(); try { player && player.pauseVideo(); } catch (e) { /* */ }
+      if (r.paused) {   // 暫停時按上一個／下一個：直接換字開始念（2026-12-14 使用者）
+        r.paused = false; document.getElementById('cnrPause').textContent = '❚❚ 暫停';
+      }
+    };
     document.getElementById('cnrPrev').onclick = () => go(-1);
     // 關卡列：點關卡直接跳過去；上一組／下一組直接換組
     document.getElementById('cnrSteps').onclick = e => {
