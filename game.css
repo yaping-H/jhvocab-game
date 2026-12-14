@@ -404,6 +404,17 @@ main { padding-bottom: 96px; }
 .g-rf.done { border-style: solid; border-color: #63e6be; }
 .g-rfpic { filter: drop-shadow(0 0 4px #63e6be); }
 /* 有境界光環時，人物後面改成夜空，光才看得清楚 */
-.g-stage:has(.g-aura:not(.r0)) { background: radial-gradient(ellipse at 50% 60%, #26315a 0, #121a33 75%) !important; }
-.g-aura:not(.r0)::before { opacity: .9; left: -30%; right: -30%; background: radial-gradient(ellipse at 50% 55%, var(--ac) 0, transparent 62%); }
+/* 背景維持原本的藍天草地（使用者覺得夜空太暗）；光環、法陣、光點照舊 */
+.g-pt { border: 1px solid rgba(255,255,255,.9); }
+.g-aura:not(.r0)::before { opacity: .6; left: -22%; right: -22%; background: radial-gradient(ellipse at 50% 55%, var(--ac) 0, transparent 60%); }
 .g-shop { align-items: start; }
+
+/* 有境界時天空換成境界的淡色（元嬰＝淡紫），草地照舊（2026-12-14 使用者） */
+.g-stage:has(.g-aura.r1) { background: linear-gradient(#d3f9d8 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
+.g-stage:has(.g-aura.r2) { background: linear-gradient(#fff3bf 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
+.g-stage:has(.g-aura.r3) { background: linear-gradient(#e5dbff 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
+.g-stage:has(.g-aura.r4) { background: linear-gradient(#ffdeeb 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
+.g-stage:has(.g-aura.r5) { background: linear-gradient(#ffe3e3 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
+.g-stage:has(.g-aura.r6) { background: linear-gradient(#ffe8cc 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
+.g-stage:has(.g-aura.r7) { background: linear-gradient(#fff3bf 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
+.g-stage:has(.g-aura.r8) { background: linear-gradient(#f1f3f5 0 78%, #6cbf4e 78% 84%, #8a5f3c 84%); }
