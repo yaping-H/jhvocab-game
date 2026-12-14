@@ -280,7 +280,7 @@
 .sy-kids{max-width:560px;margin:14px auto;padding:16px 18px}.sy-kid{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line,#dde2ee)}
 .sy-kid .sy-row{margin-top:0}.sy-kid .sy-row .btn{flex:0 0 auto}
 .sy-sw{max-width:520px;margin:18px auto 6px;text-align:center}.sy-sw-t{font-size:14px;color:var(--muted,#6b7280);margin-bottom:6px}
-.sy-sw-b{display:flex;gap:8px}.sy-sw-b .btn{flex:1;font-size:17px;padding:9px 6px;white-space:nowrap}.sy-sw-b #swTog{flex:1.25}
+.sy-sw-b{display:flex;gap:6px}.sy-sw-b .btn{flex:1;font-size:16px;padding:9px 4px;white-space:nowrap;min-width:0}.sy-sw-b #swTog{flex:1.4}.sy-sw-b #swOut{flex:.8}
 .sy-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;overflow:auto;padding:12px}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -483,11 +483,12 @@
     if (!el || VER !== 'jhvocab-game' || !on()) { if (el) el.innerHTML = ''; return; }
     const kid = isKid();
     el.innerHTML = `<div class="sy-sw">
-      <div class="sy-sw-b"><button class="btn big" id="swTog">🔄 切換帳號</button><button class="btn big ${kid ? '' : 'primary'}" id="swAdult">🧑 大人</button><button class="btn big ${kid ? 'primary' : ''}" id="swKid">🧒 小孩</button></div>
+      <div class="sy-sw-b"><button class="btn big" id="swTog">🔄 切換帳號</button><button class="btn big ${kid ? '' : 'primary'}" id="swAdult">🧑 大人</button><button class="btn big ${kid ? 'primary' : ''}" id="swKid">🧒 小孩</button><button class="btn big" id="swOut">登出</button></div>
       <div class="sy-msg" id="kdMsg"></div></div>`;
     const $ = s => el.querySelector(s);
     const msg = (t, ok) => { $('#kdMsg').textContent = t; $('#kdMsg').className = 'sy-msg' + (ok ? ' ok' : ''); };
     const go = h => { try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ } location.hash = h; location.reload(); };
+    $('#swOut').onclick = () => { if (confirm('要登出換另一個人登入嗎？（紀錄已經存在雲端，下次用代號登入就會回來）')) go('switch'); };
     $('#swTog').onclick = () => (kid ? $('#swAdult') : $('#swKid')).click();   // 切到另一個（切完那顆會變藍色）
     $('#swAdult').onclick = () => { if (!kid) return msg('現在就是大人的帳號', true); go('adult'); };
     $('#swKid').onclick = async () => {
