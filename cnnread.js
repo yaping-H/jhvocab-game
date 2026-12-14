@@ -629,7 +629,7 @@
   .cnr-entry .ic { font-size:30px; }
   .cnr-entry small { display:block; color:var(--muted,#6b7385); margin-top:2px; }
   .cnr-lvf { position:relative; padding-top:56.25%; background:#000; border-radius:12px; overflow:hidden; }
-  .cnr-lvf iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  .cnr-lvf iframe, .cnr-lvf video { position:absolute; inset:0; width:100%; height:100%; border:0; }
   .cnr-lvb { display:flex; align-items:center; gap:6px; margin-top:6px; }
   .cnr-help > summary { cursor:pointer; color:var(--muted, #6b7385); font-size:14px; display:inline-block; padding:2px 10px; border:1px solid var(--line, #d5dbe8); border-radius:999px; }
   .cnr-help[open] > summary { color:var(--text, #1f2430); }
