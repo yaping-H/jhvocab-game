@@ -672,7 +672,10 @@
     rbTimer = setTimeout(async () => {
       try {
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
-        try { localStorage.setItem(SEEN + ":est", String(est)); } catch (e) { /* */ }   // 單字庫用來挑「建議」的包
+        try {   // 單字庫用來挑「建議」的包；變了（例如登入後雲端存檔進來）就通知單字庫重畫
+          const was = localStorage.getItem(SEEN + ":est"); localStorage.setItem(SEEN + ":est", String(est));
+          if (was !== String(est)) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));
+        } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
         btn.innerHTML = `<b>${est.toLocaleString()}</b><span class="rl-bd-u">字</span>`;   // 只寫字數（手機上方塞不下境界名稱）
         if (R.cfg.hb != null && !m.capped) checkUp(m);

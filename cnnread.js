@@ -1405,6 +1405,12 @@
     jclipTry = acc.id;
     cvGet('vid/jclip.bin').then(d => { JCLIP = d || null; }).catch(() => { jclipTry = ''; });
   }
+  // 單字量變了（登入、雲端存檔進來）：單字庫正開著托福／雅思、又沒自己選過包 → 重畫，讓「⭐ 建議」跟著新的單字量
+  window.addEventListener('gw-est', () => {
+    const l = document.getElementById('cnrLes'), dk = deckSel();
+    if (!l || !/^(ielts|toefl)$/.test(dk) || localStorage.getItem('cnrPackPick2:' + dk)) return;
+    showList('', localStorage.getItem(TABKEY));
+  });
   function showList(msg, tab) {
     loadJclip();
     stopRun();
@@ -1482,7 +1488,7 @@
       if (jh) {   // 國中：選年級課次，按開始（從那課第一組還沒背的開始）
         const les = [...new Set(allF.map(g => g.b))], lastL = localStorage.getItem('cnrJhLes:' + dk);
         // 托福、雅思：照單字量建議從哪一包開始（2026-12-14 使用者）；自己選過的就照自己選的
-        const rec = recPack(dk, les, allF), pick = rec ? localStorage.getItem('cnrPackPick:' + dk) : null;
+        const rec = recPack(dk, les, allF), pick = rec ? localStorage.getItem('cnrPackPick2:' + dk) : null;
         const cur = rec ? (les.find(b => b.les === pick) || rec) : (les.find(b => b.les === lastL) || (allF[firstNew] || allF[0] || {}).b);
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
@@ -1544,7 +1550,7 @@
         if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, SIZE, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
       };
       lsel2.addEventListener('change', paintScr);
-      lsel2.addEventListener('change', () => { const b = bs[+lsel2.value]; if (b) localStorage.setItem('cnrPackPick:' + dk, b.les); });   // 自己選的包：之後都先開這包
+      lsel2.addEventListener('change', () => { const b = bs[+lsel2.value]; if (b) localStorage.setItem('cnrPackPick2:' + dk, b.les); });   // 自己選的包：之後都先開這包
       paintScr();
     }
     // 每天背新字：選一次就記住（有登入代號會跟著雲端存檔，電腦版也用同一個），隨時可以改
