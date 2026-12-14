@@ -396,7 +396,7 @@
         if (P.stopClip) P.stopClip();
         P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${P.onFix ? `<button class="pr-fx" title="念得怪怪的：檢查音標和聲音，可以改">🔧 發音不對</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button><button class="pr-next">下一題 ▶</button></div></div>`;
+          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button><button class="pr-next">下一題 ▶</button></div></div>`;
         P.box.querySelector(".pr-say").onclick = () => { if (P.stopClip) P.stopClip(); (P.replay || (() => P.speak(list[k])))(); };
         const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
         P.box.querySelector(".pr-quit").onclick = () => { const r = P.resolveQuit; stop(); if (r) r(); };
