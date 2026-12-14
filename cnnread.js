@@ -288,9 +288,9 @@
     const q = k => w.querySelector(`[data-q="${k}"]`);
     const show = () => {
       const x = list[i];
-      q('cnt').textContent = `不認得 ${unknown.length} / ${target}・看過 ${hist.length} 個`;
+      q('cnt').textContent = target === Infinity ? `不認得 ${unknown.length} 個・看過 ${hist.length} / ${list.length} 個` : `不認得 ${unknown.length} / ${target}・看過 ${hist.length} 個`;
       if (!x) return finish();
-      q('w').textContent = x.w; q('kk').textContent = (x.kk ? kkS(x.w, x.kk) : '') + (x.les ? `　${x.les}` : ''); q('zh').textContent = '';
+      q('w').textContent = x.w; q('kk').textContent = (x.kk ? kkS(x.w, x.kk) : '') + (x.les ? `　${lesTx(x.les)}` : ''); q('zh').textContent = '';
       w.querySelector('[data-a="back"]').disabled = !hist.length;
       sayX(x);
     };
@@ -1543,11 +1543,15 @@
         const sel = bs[+lsel2.value];
         let b = sel, l = sel ? secLeft(sel) : [];
         if (!l.length) for (const x of bs.slice(bs.indexOf(sel) + 1)) { const y = secLeft(x); if (y.length) { b = x; l = y; break; } }
-        scr.innerHTML = l.length ? `<button class="btn cnr-topup" id="cnrScrGo">＋ 篩${b === sel ? '這一段' : `下一段（${esc(lesTx(b.les))}）`}的新字（${SIZE} 個不認得的）</button>
-          <p class="muted small" style="margin:0">${b === sel ? '' : '這一段都篩完了。'}${esc(lesTx(b.les))} 還有 ${l.length} 個沒篩。全部已加入 ${di.added || 0} 個、認得 ${di.known || 0} 個。認得的字不會排進上面的組。</p>`
+        // 一次篩到這一重結束才停（2026-12-14 使用者）；中途可以按「完成」自己停
+        const pkOf = x => (/^第 \d+ 包/.exec(x.les) || [''])[0], rest = bs.slice(bs.indexOf(b)).filter(x => pkOf(x) === pkOf(b));
+        l = rest.flatMap(secLeft);
+        const chong = lesTx(pkOf(b)) || esc(lesTx(b.les));
+        scr.innerHTML = l.length ? `<button class="btn cnr-topup" id="cnrScrGo">＋ 從${esc(lesTx(b.les))}開始篩新字（篩完${chong}自己停）</button>
+          <p class="muted small" style="margin:0">${b === sel ? '' : '這一段都篩完了。'}${chong}還有 ${l.length} 個沒篩，中途隨時可以按「完成」停下來。全部已加入 ${di.added || 0} 個、認得 ${di.known || 0} 個。認得的字不會排進上面的組。</p>`
           : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
         const g = document.getElementById('cnrScrGo');
-        if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, SIZE, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
+        if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, Infinity, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
       };
       lsel2.addEventListener('change', paintScr);
       lsel2.addEventListener('change', () => { const b = bs[+lsel2.value]; if (b) localStorage.setItem('cnrPackPick2:' + dk, b.les); });   // 自己選的包：之後都先開這包
