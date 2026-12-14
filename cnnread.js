@@ -697,7 +697,7 @@
     .cv-play > .cv-bar { font-size:13px; margin:2px 0 4px; }
     .cv-play > .cv-sents { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
     .cnr-lvf { max-width:calc((100dvh - 40px) * 16 / 9); margin:0 auto; }
-    .cv-play .cv-en { font-size:20px; } .cv-play .cv-zh { font-size:16px; }
+    .cv-play .cv-en { font-size:calc(20px * var(--cvs, 1)); } .cv-play .cv-zh { font-size:calc(16px * var(--cvs, 1)); }
   }
   .cv-chips { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0; }
   .cv-lessons { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
@@ -716,12 +716,14 @@
   @media (max-width:480px) { .cv-end-main { font-size:18px !important; padding:10px 14px; } .cv-end-row button { font-size:15px; padding:8px 6px; } .cv-end small { font-size:12px; } }
   .cv-bar { display:flex; gap:14px; align-items:center; font-size:15px; margin:8px 0 4px; flex-wrap:wrap; }
   .cv-bar label { display:inline-flex; gap:4px; align-items:center; }
+  .cv-fsz { font-size:12px; } .cv-fsz b { font-size:17px; font-weight:600; } .cv-fsz input[type=range] { width:96px; margin:0 2px; }
+  .cv-fsr { font:inherit; font-size:12px; border:1px solid var(--line,#d5dae3); background:transparent; color:var(--muted,#6b7385); border-radius:8px; padding:1px 7px; margin-left:4px; cursor:pointer; }
   .cv-sents { display:flex; flex-direction:column; gap:2px; }
   .cv-s { position:relative; display:flex; gap:8px; align-items:flex-start; padding:8px 6px; border-radius:10px; }
   .cv-s.on { background:#fff6d6; }
   .cv-play-btn { flex:none; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--brand,#2f6fde); border-radius:999px; width:30px; height:30px; font-size:12px; cursor:pointer; margin-top:2px; }
-  .cv-en { font-size:23px; line-height:1.5; }
-  .cv-zh { font-size:18px; color:var(--muted,#6b7385); margin-top:2px; }
+  .cv-en { font-size:calc(23px * var(--cvs, 1)); line-height:1.5; }
+  .cv-zh { font-size:calc(18px * var(--cvs, 1)); color:var(--muted,#6b7385); margin-top:2px; }
   .cv-sents.nozh .cv-zh { display:none; }
   .cv-w { cursor:pointer; border-radius:4px; }
   .cv-k { border-radius:4px; transition:background .08s; }
@@ -1110,7 +1112,7 @@
       <button class="cnr-back" id="cnrBack">← 影片清單</button>
       <div class="cv-top" id="cvTitle">讀取中…</div>
       <div class="cnr-vid cv-vid${FS_OK ? ' cv-fsok' : ''}" id="cvBox"><div id="cnrVid"></div>${OWN ? '<div class="cv-end" id="cvEnd" hidden></div>' : ''}<div class="cv-cap" id="cvCapF"></div><button class="cv-fs" id="cvFs" title="全螢幕（字幕也一起放大，字一樣可以點）" aria-label="全螢幕">⛶</button></div>
-      <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> 跟著影片捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><span class="muted small" id="cvCnt"></span></div>
+      <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> 跟著影片捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><label class="cv-fsz" title="字幕大小">字<input type="range" id="cvFsz" min="0.7" max="1.8" step="0.05"><b>字</b><button class="cv-fsr" id="cvFszR" type="button">還原</button></label><span class="muted small" id="cvCnt"></span></div>
       <div class="cv-sents" id="cvSents"></div>
     </div>`, { crumb: '看影片學單字' });
     document.getElementById('cnrBack').onclick = () => toList('', 'vid');
@@ -1146,6 +1148,12 @@
     if (fsb) fsb.onclick = () => fsToggle(document.getElementById('cvBox'));
     if (capF) capF.onclick = e => { const w = e.target.closest('.cv-w'); if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, () => { draw(); capDraw(cur); }); };
     const capDraw = i => { if (!capF) return; const s = d.sents[i]; k = 0; capF.innerHTML = s ? `<div class="cv-s" data-i="${i}"><div><div class="cv-en">${sentHtml(s)}</div><div class="cv-zh">${esc(s[4])}</div></div></div>` : ''; };
+    // 字幕大小拉桿（每台裝置記住；「還原」回到預設）
+    const fsz = document.getElementById('cvFsz'), FSK = 'cnnSubSize';
+    const fset = v => { v = Math.min(1.8, Math.max(0.7, +v || 1)); fsz.value = v; document.getElementById('cvSents').style.setProperty('--cvs', v); try { v === 1 ? localStorage.removeItem(FSK) : localStorage.setItem(FSK, v); } catch (e) { /* */ } };
+    fset(localStorage.getItem(FSK) || 1);
+    fsz.oninput = () => fset(fsz.value);
+    document.getElementById('cvFszR').onclick = e => { e.preventDefault(); fset(1); };
     const zhBox = document.getElementById('cvZh');
     zhBox.onchange = () => document.getElementById('cvSents').classList.toggle('nozh', !zhBox.checked);
     const sents = document.getElementById('cvSents');
