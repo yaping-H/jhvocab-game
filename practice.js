@@ -426,7 +426,7 @@
       el.appendChild(b);
     });
   }
-  // 一答完就回報（例如冒險版馬上跳 +金幣），不用等念完發音
+  // 一答完就回報（例如冒險版馬上跳 +靈石），不用等念完發音
   function hit(P, ok) {
     if (P.hitDone) return; P.hitDone = true;
     if (P.onAnswer && P.curW) { try { P.onAnswer(P.curW, P.curMode, !!ok); } catch (e) { /* */ } }
@@ -590,7 +590,7 @@
     const wrong = [...P.wrong];
     const acts = (typeof P.actions === "function" ? P.actions() : P.actions || []).slice();
     if (wrong.length) acts.splice(1, 0, { key: "retry", label: `再練一次錯的字（${wrong.length}）` });
-    // 結算（和單字王一樣）：星等、每個字對錯；P.result 可以給整組的統計、今天的字數、金幣和拉霸（冒險版）
+    // 結算（和單字王一樣）：星等、每個字對錯；P.result 可以給整組的統計、今天的字數、靈石和拉霸（冒險版）
     const ext = (P.result && P.result(P)) || {};
     const right = ext.total != null ? ext.right : P.right, total = ext.total != null ? ext.total : P.total;
     const bad = ext.bad || new Set(wrong.map((w) => w.w));
