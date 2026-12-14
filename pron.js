@@ -209,6 +209,24 @@
     return new Blob([buf], { type: 'audio/wav' });
   }
 
+  /* ---------------- 本月用量：每評一次，把錄音秒數記到後端（Azure 免費額度每月 5 小時＝18,000 秒） ---------------- */
+  function reportUse(wav) {
+    const secs = Math.max(1, Math.ceil((wav.size - 44) / 32000));   // 16kHz 16-bit 單聲道
+    try { fetch(API.replace(/\/$/, '') + '/pron-usage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pw: St.get().pw, secs }) }).catch(() => {}); } catch (e) { /* ignore */ }
+  }
+  // 管理者（後端名單裡的代號）才看得到；後端還沒加這個功能（404）或不是管理者（403）就不顯示
+  async function showUse(el) {
+    let a = null; try { a = JSON.parse(localStorage.getItem('jhvocab-sync') || '{}'); } catch (e) { /* ignore */ }
+    if (!el || !a || !a.id || !a.pw) return;
+    try {
+      const r = await fetch(API.replace(/\/$/, '') + '/pron-usage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ act: 'get', id: a.id, pw: a.pw }) });
+      if (!r.ok) return;
+      const j = await r.json(), lim = j.limit || 18000, left = Math.max(0, lim - (j.seconds || 0));
+      el.textContent = `本月發音評分已用 ${(j.seconds || 0).toLocaleString()} 秒 / ${lim.toLocaleString()}（約剩 ${Math.floor(left / 3).toLocaleString()} 次）`;
+      el.hidden = false;
+    } catch (e) { /* ignore */ }
+  }
+
   /* ---------------- Azure 發音評估 ---------------- */
   async function assess(wav, ref) {
     const [sdk, t] = await Promise.all([loadSdk(), getToken()]);
@@ -222,6 +240,7 @@
     pa.applyTo(rec);
     const res = await new Promise((ok, bad) => rec.recognizeOnceAsync(ok, bad));
     rec.close();
+    reportUse(wav);
     if (res.reason !== sdk.ResultReason.RecognizedSpeech) return { nomatch: true };
     return JSON.parse(res.properties.getProperty(sdk.PropertyId.SpeechServiceResponse_JsonResult));
   }
@@ -349,7 +368,9 @@
           <span class="pr-best">${r && r.quiz != null ? `<span>🎧 ${r.quiz}</span>` : ''}${r && r.best != null ? `<span>🎤 ${r.best}</span>` : ''}</span></button>`;
       }).join('')}</div>
       <p class="muted small">建議用耳機或安靜的地方練習。錄音只拿來評分，不會被保存。</p>
+      <p class="muted small" id="prUse" hidden></p>
     </div>`, { crumb: '基礎發音練習' });
+    showUse(document.getElementById('prUse'));
     nav('top');
     $$('.pr-set').forEach(b => (b.onclick = () => showTeach(SETS[+b.dataset.i])));
   }
