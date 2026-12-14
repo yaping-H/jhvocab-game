@@ -135,6 +135,9 @@
     const box = P.box;
     P.locked = false;
     const say = () => P.speak(w);
+    // 念三次（中間停一下）；作答完成、按暫停或換題就不再念（看英選中、母音填空，2026-12-14 使用者）
+    const say3 = () => { const tk = P.qtok = (P.qtok || 0) + 1, live = () => P.qtok === tk && !P.locked && !P.paused && alive(P);
+      (async () => { for (let n = 0; n < 3 && live(); n++) { await say(); if (n < 2 && live()) await sleep(800); } })(); };
     if (mode === "listen" || mode === "zh") {
       const { list, right } = options(P, w, mode);
       box.querySelector(".pr-q").innerHTML = mode === "listen"
@@ -145,10 +148,7 @@
       const opts = document.createElement("div"); opts.className = "pr-opts";
       opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("");
       box.querySelector(".pr-q").appendChild(opts);
-      // 看英選中：英文念三次（中間停一下）；選對了就不再念，直接下一題（2026-12-14 使用者要的）
-      const tk = P.qtok = (P.qtok || 0) + 1, live = () => P.qtok === tk && !P.locked && alive(P);
-      if (mode === "zh") (async () => { for (let n = 0; n < 3 && live(); n++) { await say(); if (n < 2 && live()) await sleep(800); } })();
-      else say();
+      if (mode === "zh") say3(); else say();   // 看英選中：念三次；選對就直接下一題
       return new Promise((res) => {
         let miss = false;
         P.onKey = (k) => { const b = opts.children[+k - 1]; if (b) b.click(); };
@@ -187,7 +187,7 @@
         letters.innerHTML = opts.map((c) => `<button data-v="${c}">${c}</button>`).join("");
       };
       fill();
-      say();
+      if (mode === "vowel") say3(); else say();
       return new Promise((res) => {
         const pick = async (v, btn) => {
           if (P.locked) return;
@@ -202,7 +202,9 @@
           pos++;
           if (pos < blanks.length) return fill();
           P.locked = true; letters.innerHTML = "";
-          hit(P, !miss); await say(); await sleep(500); res(!miss);
+          hit(P, !miss);
+          if (mode !== "vowel") await say();   // 母音填空：填完就停，不再念
+          await sleep(500); res(!miss);
         };
         letters.onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.v, b); };
         P.onKey = (k) => { if (/^[a-z]$/i.test(k)) { const v = k.toLowerCase(); const btn = letters.querySelector(`[data-v="${v}"]`); if (mode === "vowel" ? VOW.includes(v) : btn) pick(v, btn); } };
@@ -396,10 +398,21 @@
         if (P.stopClip) P.stopClip();
         P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">先停在這裡</button><button class="pr-next">下一題 ▶</button></div></div>`;
+          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button><button class="pr-next">下一題 ▶</button></div></div>`;
         P.box.querySelector(".pr-say").onclick = () => { if (P.stopClip) P.stopClip(); (P.replay || (() => P.speak(list[k])))(); };
         const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
-        P.box.querySelector(".pr-quit").onclick = () => { const r = P.resolveQuit; stop(); if (r) r(); };
+        // 暫停／繼續：停在這一題、先不念；按「繼續」再念一次（2026-12-14 使用者：原本的「先停在這裡」會直接離開）
+        P.paused = false;
+        P.box.querySelector(".pr-quit").onclick = (e) => {
+          P.paused = !P.paused; e.currentTarget.textContent = P.paused ? "▶ 繼續" : "❚❚ 暫停";
+          if (P.paused) {
+            P.qtok = (P.qtok || 0) + 1;
+            if (P.stopClip) P.stopClip();
+            if ("speechSynthesis" in window) speechSynthesis.cancel();
+            try { if (typeof Speech !== "undefined" && Speech.stop) Speech.stop(); } catch (er) { /* */ }
+            if (P.hush) P.hush();   // 例如單字庫的 mp3
+          } else (P.replay || (() => P.speak(list[k])))();
+        };
         const quit = new Promise((r) => { P.resolveQuit = r; });
         const nav = new Promise((r) => {
           P.box.querySelector(".pr-prev").onclick = () => r("prev");

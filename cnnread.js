@@ -1943,6 +1943,7 @@
       onWord: (t, el, pw) => { const bare = t.toLowerCase(); wordPop(lemmaOf(bare) || (exInfo(t) || {}).lem || bare, el, pw.src); },
       pool: allW().filter(w => w.added).map(toP),
       speak: x => sayW(x.src),
+      hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
       onAnswer: (x, mode, ok) => { if (ok && typeof Game !== 'undefined' && Game.earn) Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, 500); },
