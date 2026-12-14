@@ -667,6 +667,10 @@
   .cnr-g small { display:block; color:var(--muted,#6b7385); margin-top:4px; line-height:1.45; font-size:15px; }
   .cnr-batch { margin:14px 0 6px; font-weight:600; }
   .cnr-tabs { display:flex; gap:8px; }
+  .cnr-tabs .cnr-ib { flex:none; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); border-radius:10px; padding:0 9px; font-size:16px; cursor:pointer; }
+  .cnr-tabs .cnr-ib.on { background:#eef4ff; border-color:var(--brand,#2f6fde); }
+  .cnr-flash { animation:cnrFlash 1.1s ease-in-out 2; border-radius:8px; }
+  @keyframes cnrFlash { 0%, 100% { background:transparent; } 50% { background:#fff3b0; } }
   .cnr-modes { font-size:17px; }
   .cnr-tag.src { background:#fff6db; color:#8a6400; }
   .dk-all details { border:1px solid var(--line,#dde2ee); border-radius:10px; margin:6px 0; background:var(--card,#fff); }
@@ -1035,6 +1039,7 @@
     sel.onchange = () => { localStorage.setItem('cvCat', sel.value); showVids(msg, head); };
     const vs = cat ? all.filter(v => catOf(v) === cat) : all;
     box.textContent = msg || (all.length && !vs.length ? `「${cat}」還沒有影片。` : vs.length ? `點一部影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。` : '還沒有發佈的影片。');
+    if (!msg && vs.length) introFold('vid', box);
     const nAdd = id => Object.values(va).filter(v => v.lid === id).length;
     document.getElementById('cvList').innerHTML = vs.map(v => `<button class="cnr-g cv-card" data-v="${v.id}">
       <img src="https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg" alt="" loading="lazy">
@@ -1127,6 +1132,7 @@
     let bk = books().find(b => b.id === localStorage.getItem('cvOwnBk')) || books()[0];
     const draw = () => {
       box.textContent = msg || '選一課的影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。';
+      if (!msg) introFold('vid', box);
       document.getElementById('cvPick').innerHTML =
         (levels.length > 1 ? `<div class="cv-chips">${levels.map(l => `<button class="btn small ${l === lv ? 'primary' : ''}" data-lv="${esc(l.id)}">${esc(l.name)}</button>`).join('')}</div>` : '') +
         `<div class="cv-chips">${books().map(b => `<button class="btn small ${b === bk ? 'primary' : ''}" data-bk="${esc(b.id)}">${esc(b.name)}</button>`).join('')}</div>`;
@@ -1319,13 +1325,30 @@
   }
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
   function headHtml(tab) {
-    return `<h2 style="margin:0;display:flex;align-items:center;gap:8px">🎬 看影片學單字<span style="flex:1"></span><button class="growth-btn" id="cnrRealm" title="我的單字量（點開看境界、實力測驗、英雄榜）" aria-label="我的單字量"></button></h2>
-      <div class="cnr-tabs">${[['vid', '影片選字'], ['today', '今日複習任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
+    // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
+    return `<div class="cnr-tabs">${[['vid', '影片選字'], ['today', '今日複習任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
+  }
+  // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
+  function introFold(tab, el) {
+    el = el || document.getElementById('cnrIntro'); const t = document.getElementById('cnrIntroT');
+    if (!el || !t) return;
+    let seen = {}; try { seen = JSON.parse(localStorage.getItem(KEY + ':intro') || '{}'); } catch (e) { /* */ }
+    t.hidden = false;
+    t.onclick = () => { el.hidden = !el.hidden; t.classList.toggle('on', !el.hidden); };
+    if (seen[tab]) { el.hidden = true; return; }
+    seen[tab] = 1; try { localStorage.setItem(KEY + ':intro', JSON.stringify(seen)); } catch (e) { /* */ }
+    el.hidden = false; el.classList.add('cnr-flash'); t.classList.add('on');
+    setTimeout(() => { if (el.isConnected && el.classList.contains('cnr-flash')) { el.hidden = true; el.classList.remove('cnr-flash'); t.classList.remove('on'); } }, 8000);
   }
   function bindHead() {
-    document.querySelectorAll('.cnr-tabs button').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
+    document.querySelectorAll('.cnr-tabs [data-tab]').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
     // 右上角：我的單字量（上面那條已經有「今天 NN%」，這裡不再重複；2026-12-14 使用者要的）
-    const rb = document.getElementById('cnrRealm');
+    let rb = document.getElementById('hdRealm');
+    if (!rb) {   // 我的單字量：放在最上面那條（金幣旁邊）
+      const after = document.getElementById('coinHud') || document.getElementById('title');
+      if (after) { rb = document.createElement('button'); rb.id = 'hdRealm'; rb.className = 'growth-btn'; rb.title = '我的單字量（點開看境界、實力測驗、英雄榜）'; rb.setAttribute('aria-label', '我的單字量'); after.after(rb); }
+    }
+    if (rb) rb.hidden = false;
     if (rb && window.Growth && Growth.realmBadge) {
       rb.onclick = () => Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin });
       Growth.realmBadge(rb, () => growthData(true));
@@ -1426,7 +1449,7 @@
     }
     screen(`<div class="stack" id="cnrList">
       ${headHtml(tab)}
-      <p class="muted small" style="margin:0">${tab === 'today'
+      <p class="muted small" id="cnrIntro" style="margin:0" hidden>${tab === 'today'
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
         : hasLes(deckSel()) ? `選一課，按「▶ 開始背單字」，從那課還沒背的組開始（每組最多 ${SIZE} 個）。有課文影片可以先看，看完會自動開始背。${isJH(deckSel()) ? '' : '也可以先「篩新字」，認得的就不用背。'}`
         : isFix(deckSel()) ? `選一段（每段 ${EX_PER} 個字），按「▶ 開始背單字」，從還沒背的組開始（每組最多 ${SIZE} 個）。也可以先「篩新字」，認得的就不用背。`
@@ -1439,6 +1462,7 @@
       ${jhv ? html + top : top + html}
     </div>`, { crumb: '看影片學單字' });
     bindHead();
+    introFold(tab);
     bindModes(document.getElementById('cnrBar'));
     const bar = document.getElementById('cnrBar');
     if (bar) bar.onclick = e => {
@@ -2084,6 +2108,7 @@
   function homeLabel(on) {
     const hb = document.getElementById('homeBtn');
     if (hb && !hb.dataset.pron) hb.textContent = on ? '← 開始畫面' : '← 首頁';
+    const rb = document.getElementById('hdRealm'); if (rb) rb.hidden = !on;
   }
   // 上方的「← 首頁」：在 CNN 裡時也走瀏覽器的上一頁，歷史紀錄才不會亂
   document.addEventListener('click', e => {
