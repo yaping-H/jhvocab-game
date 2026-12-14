@@ -543,7 +543,42 @@
     }));
   }
 
-  // 同一個位置可以輪流放 YouTube（CNN、翰林）和 Vimeo（康軒）：換種類時把舊的播放器換成新的
+  /* ---------- 自己的影片檔（單字術：放在 R2 的 mp4，沒有 YouTube 廣告和推薦影片） ---------- */
+  // 用 YouTube 編號查：這部有沒有自己的檔案（catalog 裡的 mp4）；播不出來的記起來，改回 YouTube
+  const OWNMP4 = {}, mp4Bad = new Set();
+  const mp4Of = id => (OWN && !mp4Bad.has(id) && OWNMP4[id]) || '';
+  function mp4Make(el, ytId, onEnd, onFail) {
+    const v = document.createElement('video');
+    v.id = el.id; v.src = mp4Of(ytId);
+    v.controls = true; v.playsInline = true; v.preload = 'metadata';
+    v.setAttribute('playsinline', ''); v.setAttribute('controlslist', 'nodownload noplaybackrate');
+    v.style.cssText = 'width:100%;height:100%;background:#000;display:block;object-fit:contain';
+    el.replaceWith(v);
+    let end = null, cur = ytId, started = false;
+    v.addEventListener('timeupdate', () => { if (end != null && v.currentTime >= end - 0.05) { end = null; v.pause(); } });
+    v.addEventListener('playing', () => { started = true; });
+    v.addEventListener('ended', () => { if (onEnd) onEnd(); });
+    v.addEventListener('error', () => { if (!started) { mp4Bad.add(cur); if (onFail) onFail(); } });
+    const A = {
+      iframe: v,
+      getCurrentTime: () => v.currentTime,
+      getPlayerState: () => (v.ended ? 0 : v.paused ? 2 : 1),
+      seekTo: x => { try { v.currentTime = +x || 0; } catch (e) { /* */ } },
+      playVideo: () => { const q = v.play(); if (q && q.catch) q.catch(() => {}); },
+      pauseVideo: () => v.pause(),
+      loadVideoById: o => {
+        const s0 = +o.startSeconds || 0;
+        end = o.endSeconds != null ? +o.endSeconds : null;
+        const go = () => { try { v.currentTime = s0; } catch (e) { /* */ } A.playVideo(); };
+        if (o.videoId !== cur) { cur = o.videoId; v.src = mp4Of(cur); v.addEventListener('loadedmetadata', go, { once: true }); v.load(); } else go();
+      },
+      destroy: () => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* */ } },
+    };
+    return Promise.resolve(A);
+  }
+
+  // 同一個位置可以輪流放 YouTube（CNN、翰林）、Vimeo（康軒）和自己的 mp4：換種類時把舊的播放器換成新的
+  const kindOf = id => (isVm(id) ? 'vm' : mp4Of(id) ? 'mp4' : 'yt');
   function makePlayer(el, videoId, onEnd) {
     player = null;
     const H = { node: el, b: null, kind: '' };
@@ -554,8 +589,10 @@
         H.node.replaceWith(d); H.node = d;
         try { old.destroy && old.destroy(); } catch (e) { /* */ }
       }
-      H.kind = isVm(id) ? 'vm' : 'yt';
-      return (H.kind === 'vm' ? vmMake(H.node, id.slice(3), onEnd) : ytMake(H.node, id, onEnd)).then(b => {
+      H.kind = kindOf(id);
+      // 自己的檔案播不出來（沒網路以外的錯，例如被擋）：同一個位置改放 YouTube
+      const fail = () => { if (H.kind === 'mp4') build(id); };
+      return (H.kind === 'vm' ? vmMake(H.node, id.slice(3), onEnd) : H.kind === 'mp4' ? mp4Make(H.node, id, onEnd, fail) : ytMake(H.node, id, onEnd)).then(b => {
         if (b) { H.b = b; H.node = b.iframe || (b.getIframe && b.getIframe()) || H.node; }
         return b;
       });
@@ -568,7 +605,7 @@
       getCurrentTime: () => (H.b ? H.b.getCurrentTime() : 0),
       getPlayerState: () => (H.b ? H.b.getPlayerState() : -1),
       loadVideoById: o => {
-        if (H.b && H.kind === (isVm(o.videoId) ? 'vm' : 'yt')) return H.b.loadVideoById(o);
+        if (H.b && H.kind === kindOf(o.videoId)) return H.b.loadVideoById(o);
         build(o.videoId).then(b => { if (b) b.loadVideoById(o); });
       },
     };
@@ -936,7 +973,16 @@
     return r.json();
   }
   // 自製影片：這部影片在哪一課、看完要接哪一部（分段影片接下一段，最後一段和完整版接下一課）
-  let ownCat = null;
+  let ownCat = null, ownCatP = null;
+  function ownIndex(c) {
+    ownCat = c;
+    for (const lv of (c && c.levels) || []) for (const b of lv.books || []) for (const ls of b.lessons || []) for (const v of ls.videos || []) if (v.mp4) OWNMP4[v.yt] = v.mp4;
+    return c;
+  }
+  function ownLoad() {
+    if (!ownCatP) ownCatP = ownGet('vid/catalog.json').then(ownIndex).catch(e => { ownCatP = null; throw e; });
+    return ownCatP;
+  }
   function ownWhere(id) {
     const L = [];
     for (const lv of (ownCat && ownCat.levels) || []) for (const b of lv.books || []) for (const ls of b.lessons || []) L.push({ ls, deck: lv.deck || (lv.id === 'jh' ? 'jhh' : '') });
@@ -979,7 +1025,7 @@
     bindHead('vid');
     const box = document.getElementById('cvMsg');
     let cat;
-    try { cat = ownCat = await ownGet('vid/catalog.json'); } catch (e) {
+    try { cat = await ownLoad(); } catch (e) {
       if (box) box.textContent = e.message === 'net' ? '連不上網路，等一下再試。' : '還沒有影片。';
       return;
     }
@@ -1033,7 +1079,7 @@
     if (!document.getElementById('cvSents')) return;
     const me = ++tok;
     document.getElementById('cvTitle').textContent = d.title;
-    if (OWN && !ownCat) ownGet('vid/catalog.json').then(c => { ownCat = c; }).catch(() => { /* */ });
+    if (OWN) { if (d.mp4) OWNMP4[d.yt] = d.mp4; ownLoad().catch(() => { /* */ }); }
     makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => ownEnd(id, me) : undefined);
     const forms = d.forms || {}, dict = d.words || {};
     const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
@@ -1839,6 +1885,7 @@
   /* ---------- 手機的「上一頁」：字卡 → 列表 → 首頁（不會直接離開網站） ---------- */
   let depth = 0, pending = null;   // 0＝不在 CNN，1＝列表，2＝字卡
   function enter(msg, tab) {
+    if (OWN) ownLoad().catch(() => { /* */ });   // 先知道哪些影片有自己的檔案
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
     loadDecks().then(() => { showList(msg, tab); homeLabel(true); });
   }
