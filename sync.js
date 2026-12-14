@@ -299,7 +299,7 @@
       <div class="sy-msg" id="syMsg"></div>
       <div class="sy-row" id="syBtns">
         <button class="btn primary big" id="syGo">${(window.SITE && window.SITE.loginLabel) || '開始同步'}</button>
-        ${canSkip ? `<button class="btn" id="sySkip">${skipText || '👤 訪客登入'}</button>` : ''}
+        ${canSkip ? `<button class="btn" id="sySkip">${skipText || '略過，訪客登入'}</button>` : ''}
       </div>
     </div>`;
     const $ = s => host.querySelector(s);
