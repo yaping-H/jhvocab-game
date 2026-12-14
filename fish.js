@@ -228,7 +228,7 @@ const Tank = (() => {
         ${T.fish.length ? '' : '<div class="fk-empty">魚缸還是空的～<br>去「魚缸商店」買第一條魚吧！</div>'}
       </div>
       <div class="fk-bar">
-        <button class="fk-mini" id="gBack">← 回去</button>
+        <button class="fk-mini fk-back" id="gBack">${window.RET_LABEL || '← 返回'}</button>
         <span class="fk-sp"><span class="fk-gems" id="fkGems">${gemBar()}</span></span>
         <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
         <button class="fk-mini" id="fkShop">🛒 商店</button>

@@ -347,3 +347,9 @@ main { padding-bottom: 96px; }
 .g-mine .g-tc-label { font-size:18px; padding:8px; }
 .g-mine .g-tc-label span { font-size:14px; }
 @media (max-width: 700px) { .g-mine .g-tankcard { width:100%; } .g-mine .g-tc-water { min-height:150px; } .g-mine .g-tc-water svg { width:64px; height:40px; } }
+
+/* 我的角色：單字量／實力測驗；返回鈕大一點（2026-12-14 使用者） */
+.g-mine-test { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.g-mine-test > span { font-weight:700; }
+.g-backbig { font-size:18px; padding:12px 26px; min-width:160px; }
+.fk-mini.fk-back { font-size:17px; padding:10px 18px; }

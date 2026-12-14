@@ -463,6 +463,7 @@ const Game = (() => {
         <div class="g-stage" id="gMineAv">${avatar(G.eq, G.look, 6)}</div>
         <div class="g-char-info">
           <div class="g-statline">🧍 Lv.<b>${level()}</b></div>
+          <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button>${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gMineSpin">🎰 拉霸 ×${G.spins}</button>` : ''}</div>
         </div>
@@ -471,7 +472,7 @@ const Game = (() => {
         ${Tank.preview()}
         <div class="g-tc-label">🐠 我的魚缸${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去看魚缸，按商店買第一條</span>'}</div>
       </button>
-      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
+      <div class="row"><button class="btn g-backbig" id="gBack">${window.RET_LABEL || '← 返回'}</button></div>
     </div>`, { crumb: '我的角色和魚缸' });
     const me = () => showMine(back);
     $('#gBack').onclick = back;
@@ -479,6 +480,9 @@ const Game = (() => {
     $('#gMineShop').onclick = () => showShop(me);
     $('#gMineTank').onclick = () => Tank.show(me);   // 跟首頁「我的魚缸」一樣：全螢幕魚缸
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me);
+    // 角色和單字量連動：境界（實力測驗起點＋背熟的字）和實力測驗都在這裡（2026-12-14 使用者）
+    if (window.CnnRead) { CnnRead.bindGrowth(null, document.getElementById('gMineRealm')); $('#gMineTest').onclick = () => CnnRead.openTest(); }
+    else document.querySelector('.g-mine-test').hidden = true;
   }
 
   /* ---------------- 角色像素圖（原創 SVG） ---------------- */

@@ -1419,8 +1419,20 @@ async function boot() {
   Game.hud();
   showStart();
   // 從單字術點 💰 過來（網址後面 #mine）：直接打開「我的角色和魚缸」
-  if (location.hash === '#tank' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname + location.search); Tank.show(() => showStart()); }
-  if (location.hash === '#mine' && Game.showMine) { history.replaceState(null, '', location.pathname + location.search); Game.showMine(() => showStart()); }
+  // 從單字術過來（?ret=單字術網址）：按「返回」回單字術原本的地方（2026-12-14 使用者）
+  const ret = new URLSearchParams(location.search).get('ret') || '';
+  const okRet = /^(https:\/\/wordshu\.pages\.dev\/|http:\/\/127\.0\.0\.1:\d+\/)/.test(ret);
+  const goBack = okRet ? () => { location.href = ret; } : () => showStart();
+  if (okRet) {
+    window.RET_LABEL = '← 回單字術';
+    // 上方的返回鈕也回單字術（從單字術來的，就回單字術）
+    const hb = $('#homeBtn');
+    hb.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); goBack(); }, true);
+    const lab = () => { if (!hb.hidden && hb.textContent !== '← 單字術') hb.textContent = '← 單字術'; };
+    new MutationObserver(lab).observe(hb, { childList: true, attributes: true }); lab();
+  }
+  if (location.hash === '#tank' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname); Tank.show(goBack); }
+  else if (location.hash === '#mine' && Game.showMine) { history.replaceState(null, '', location.pathname); Game.showMine(goBack); }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
     // 網站更新了：新版接手後，畫面還是舊的程式和舊的資料（例如舊的發音、沒有中文的例句）。
