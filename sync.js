@@ -416,13 +416,27 @@
     await loadList(list.slice(0, i + 1));
     return loadList(Object.values((window.CNN && window.CNN.deckjs) || {}).concat(list.slice(i + 1)));
   }
+  // 卡住保險：15 秒後還是「載入中」，就顯示原因和「重新整理」（不會一直轉）
+  const bootErr = [];
+  window.addEventListener('error', e => { if (bootErr.length < 3) bootErr.push((e.message || 'error') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); });
+  function watchdog(host) {
+    setTimeout(() => {
+      if (!host || !/載入中|同步中/.test(host.textContent) || host.children.length > 1) return;
+      const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
+      host.innerHTML = `<div class="card" style="margin-top:30px;text-align:center"><p><b>載入比平常久…</b></p>
+        <p class="muted small">可能是網路比較慢。按下面的按鈕再試一次。${inApp ? '<br>如果是在 LINE 裡面打開的，請按右上角，選「用預設瀏覽器開啟」（Chrome／Safari）會比較順。' : ''}</p>
+        ${bootErr.length ? `<p class="muted small" style="word-break:break-all">${bootErr.map(x => x.replace(/[<>&]/g, '')).join('<br>')}</p>` : ''}
+        <button class="btn primary" onclick="location.reload()">🔄 重新整理</button></div>`;
+    }, 15000);
+  }
   function loadList(list) {
     return new Promise(res => {
       let n = list.length;
       if (!n) return res();
+      const v = Math.floor(Date.now() / 6e5);   // 每 10 分鐘換一次：剛更新完的時候，不會新舊檔案混在一起
       for (const src of list) {
         const s = document.createElement('script');
-        s.src = src; s.async = false;
+        s.src = /_[0-9a-f]{8}\.js$/.test(src) ? src : src + (src.includes('?') ? '&' : '?') + 'v=' + v; s.async = false;
         s.onload = s.onerror = () => { if (--n === 0) res(); };
         document.body.appendChild(s);
       }
@@ -531,6 +545,7 @@
 
   async function start(list) {
     const host = document.getElementById('app');
+    watchdog(host);
     const hash = location.hash;
     let fresh = false;   // 換成這台記得的另一個人 → 要先跟雲端對齊
     const become = async p => { if (p.id === acc.id && on()) return; if (await switchUser()) { acc = { id: p.id, pw: p.pw }; saveAcc(); fresh = true; } };
