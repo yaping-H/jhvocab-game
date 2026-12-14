@@ -260,6 +260,8 @@ const Game = (() => {
       ${choiceHtml()}
     </div>`;
   }
+  // 看影片學單字（cnnread.js）第一次讀完一組：送 1 次拉霸
+  function giveSpin() { if (!G.on) return false; G.spins = (G.spins || 0) + 1; save(true); return true; }
   const spinBtn = id => G.spins > 0 ? `<button class="btn g-spinbtn big" id="${id}">🎰 拉霸！<span>還有 ${G.spins} 次</span></button>` : '';
   function bindResult(back) {
     const sp = document.getElementById('gSpin');
@@ -891,6 +893,6 @@ const Game = (() => {
     G.ext = tot; G.coins += add; G.earned += add; save(true);
   }
   credit();
-  return { showMine, coins: () => G.coins, earn, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { giveSpin, spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, earn, spend, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

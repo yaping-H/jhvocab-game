@@ -804,6 +804,7 @@
   .cnr-play .ex-en mark { background:#ffe58a; color:inherit; border-radius:4px; padding:0 2px; }
   .cnr-pos { font-size:.65em; color:var(--muted,#8a93a6); margin-left:4px; }
   .cnr-back { align-self:flex-start; background:none; border:0; padding:4px 0; margin:0 0 6px; font-size:15px; color:var(--accent,#2f6fe0); cursor:pointer; }
+  .cnr-t.now { background:#ffe58a; border-radius:4px; box-shadow:0 0 0 2px #ffe58a; }
   .cnr-k { text-decoration:underline dashed #8aa4d6; text-decoration-thickness:1.5px; text-underline-offset:4px; cursor:pointer; }
   .cnr-k.cnr-kb { text-decoration:none; }
   .pr-ex .cnr-pop { font-size:16px; line-height:1.5; }
@@ -1731,15 +1732,29 @@
   function exWords(w) {
     const target = (w.form || w.w).toLowerCase().replace(/[^a-z0-9']/g, '');
     let marked = false;
-    return String(w.ex).split(/(\s+)/).map(t => {
-      if (!t.trim()) return t;
+    return String(w.ex).split(/(\s+)/).map(t => (t.trim() ? `<span class="cnr-t">${exTok(t)}</span>` : t)).join('');
+    function exTok(t) {
       const bare = t.toLowerCase().replace(/[^a-z0-9']/g, '');
       const hit = !marked && target && (bare === target || bare === target + 's' || (bare.startsWith(target) && bare.length - target.length <= 3));
       if (hit) { marked = true; return `<mark>${esc(t)}</mark>`; }
       const mine = bare.length > 2 ? lemmaOf(bare) : '', xi = mine ? null : exInfo(bare), lm = mine || (xi && xi.lem) || '';
       // 虛線＝生字裡的字、可以加入的字；常用的簡單字也能點（看意思），但不畫線
       return lm ? t.replace(/^([^A-Za-z]*)(.*?)([^A-Za-z']*)$/, (_, a, m, b) => `${esc(a)}<span class="cnr-k${mine || xi.id ? '' : ' cnr-kb'}" data-l="${esc(lm)}">${esc(m)}</span>${esc(b)}`) : esc(t);
-    }).join('');
+    }
+  }
+  // 播例句時，念到哪個字就亮哪個字（照字的長短估時間）；回傳停止的函式（2026-12-14 使用者）
+  function karaoke(frac) {
+    const toks = [...document.querySelectorAll('#cnrEx .cnr-t')];
+    if (!toks.length) return () => {};
+    const wt = toks.map(t => t.textContent.length + 2), tot = wt.reduce((a, b) => a + b, 0);
+    let last = -1;
+    const iv = setInterval(() => {
+      const f = frac(); if (f == null || !(f >= 0)) return;
+      const x = Math.min(0.999, f) * tot; let acc = 0, i = 0;
+      while (i < toks.length - 1 && acc + wt[i] <= x) acc += wt[i++];
+      if (i !== last) { if (last >= 0) toks[last].classList.remove('now'); toks[i].classList.add('now'); last = i; }
+    }, 90);
+    return () => { clearInterval(iv); if (last >= 0) toks[last].classList.remove('now'); };
   }
   // 例句的字典（sync_cnn.py 查好的）：字形 → 原形、中文、KK；編號 0＝太簡單（國小程度），只看意思
   function exInfo(tok) {
@@ -1794,8 +1809,9 @@
     try { player.loadVideoById({ videoId: w.yt, startSeconds: w.t0, endSeconds: w.t1 }); } catch (e) { return ok(r); }
     const t0 = Date.now();
     let started = false, limit = (w.t1 - w.t0) * 1000 + 12000;
+    const kst = karaoke(() => { if (!started) return null; try { return (player.getCurrentTime() - w.t0) / (w.t1 - w.t0); } catch (e) { return null; } });
     while (true) {
-      if (!ok(r)) { try { player.pauseVideo(); } catch (e) { /* */ } hint.textContent = ''; return false; }
+      if (!ok(r)) { kst(); try { player.pauseVideo(); } catch (e) { /* */ } hint.textContent = ''; return false; }
       let st = -1, t = 0;
       try { st = player.getPlayerState(); t = player.getCurrentTime(); } catch (e) { /* */ }
       if (st === 1 && t >= w.t0 - 0.5) { started = true; hint.textContent = ''; }
@@ -1805,6 +1821,7 @@
       if (Date.now() - t0 > limit) break;
       await sleep(80);
     }
+    kst();
     try { player.pauseVideo(); } catch (e) { /* */ }
     hint.textContent = '';
     return ok(r);
@@ -1831,7 +1848,8 @@
       if (!(await clip(r, w))) return false;
       if (!(await wait(r, 500))) return false;
     } else if (!r.noClip && w.ax && w.ex) {   // 字庫的字：播 AI 例句的發音
-      await playMp3(w.ax);
+      const kst = karaoke(() => (curAudio && curAudio.duration ? curAudio.currentTime / curAudio.duration : null));
+      await playMp3(w.ax); kst();
       if (!ok(r)) return false;
       if (!(await wait(r, 500))) return false;
     }
@@ -1873,6 +1891,7 @@
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
+      r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、金幣、拉霸）
       let marked = false;   // 第一次讀完一段（閃卡讀完、或測驗做完）就算今天讀過
       const finish = () => { if (marked) return; marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`); };
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
@@ -1894,7 +1913,7 @@
             const fin = w ? await playWord(r, w) : true;
             if (!alive(r)) return;
             // 冒險版：閃卡看完一個字 +100 金幣（同一個字每天只算一次；測驗題答對是 +500）
-            if (fin && w && typeof Game !== 'undefined' && Game.earn) Game.earn('cnr:' + w.w + ':card', 100);
+            if (fin && w && typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:' + w.w + ':card', 100) || 0;
             if (r.jump != null) continue;
             if (fin && !r.paused) r.i++;
           }
@@ -1951,7 +1970,35 @@
       hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
-      onAnswer: (x, mode, ok) => { if (ok && typeof Game !== 'undefined' && Game.earn) Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, 500); },
+      onAnswer: (x, mode, ok) => {
+        const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else g.bad.add(x.w); }
+        if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, 500) || 0; if (g) g.coins += n; }
+      },
+      // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和拉霸（第一次讀完一組、答題數夠就送 1 次）
+      result: () => {
+        const g = r.gst || { q: 0, ok: 0, bad: new Set(), coins: 0 };
+        const out = { right: g.ok, total: g.q, bad: g.bad, words };
+        try {
+          const s = load(), t = ymd(), nNew = ((s.learn || {})[t] || []).length;
+          const nw = new Set((s.learn || {})[t] || []);   // 今天新學的字不算複習
+          const nRev = plan().groups.filter(x => x.done && !x.b.fresh).reduce((a, x) => a + x.ids.filter(id => !nw.has(id)).length, 0);
+          out.today = `今天已新學 ${nNew} 字、複習 ${nRev} 字。${nNew + nRev >= 40 ? '今天份量很夠了，休息一下吧！' : ''}`;
+        } catch (e) { /* */ }
+        if (typeof Game !== 'undefined' && Game.resultHtml) {
+          const need = Math.min(30, 3 * words.length);
+          let spin = false, reason = '';
+          if (!g.wasNew) reason = '這組之前讀過了，再讀一次不會再送拉霸（答對新的題目一樣有金幣）。';
+          else if (g.q < need) reason = `這次只答了 ${g.q} 題，要答到 ${need} 題才有拉霸。`;
+          else if (!g.spun && Game.giveSpin) { g.spun = true; spin = Game.giveSpin(); }
+          out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, spin, reason });
+          out.noAuto = !!(Game.spins && Game.spins() > 0);
+          out.bind = (box, stopAuto) => {
+            box.querySelectorAll('#gSpin, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));
+            Game.bindResult(() => toList('', r.p.mode === 'all' ? 'new' : 'today'));
+          };
+        }
+        return out;
+      },
       onFinish: onFinish ? async () => onFinish() : null,
       actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true },
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],

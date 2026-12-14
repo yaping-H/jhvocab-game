@@ -57,6 +57,11 @@
   .pr-fix:hover { opacity:1; }
   .pr-zh { font-size:20px; margin:8px 0 12px; min-height:1.4em; }
   .pr-bigzh { font-size:26px; font-weight:600; margin:14px 0 4px; }
+  .pr-stars { font-size:34px; letter-spacing:4px; }
+  .pr-res { text-align:left; max-width:480px; margin:12px auto 6px; display:grid; gap:4px; }
+  .pr-res > div { display:flex; gap:8px; align-items:baseline; }
+  .pr-o { color:#2fa86a; font-weight:700; } .pr-x { color:#d9534f; font-weight:700; }
+  .pr-ime { color:#d9534f; font-weight:600; }
   .pr-pos { color:var(--muted,#6b7385); font-size:15px; margin-bottom:4px; }
   .pr-rv { margin:10px auto 0; font-size:19px; display:flex; gap:10px; justify-content:center; align-items:baseline; flex-wrap:wrap; }
   .pr-rv-ph, .pr-rv-pos { color:var(--muted,#6b7385); font-size:16px; }
@@ -272,7 +277,7 @@
       const render = () => {
         const cur = idx[pos];
         boxes.innerHTML = chars.map((c, i) => (!/[a-z]/i.test(c) ? `<span class="pr-box fixed">${esc(c)}</span>`
-          : `<span class="pr-box ${st[i] || ""} ${i === cur && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(c) : ""}</span>`)).join("");
+          : `<span class="pr-box ${st[i] || ""} ${i === cur && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(c) : wrong[i] >= 2 && i === cur ? `<span class="pr-ghost">${esc(c.toLowerCase())}</span>` : ""}</span>`)).join("");
       };
       render();
       say();
@@ -286,7 +291,8 @@
             miss = true; wrong[i] = (wrong[i] || 0) + 1;
             if (wrong[i] >= 3) { st[i] = "hint"; pos++; hint.textContent = "這格錯 3 次了，答案在紅色的格子裡"; }
             else {
-              hint.textContent = `不對喔，再想想看（這格還可以試 ${3 - wrong[i]} 次）`;
+              hint.textContent = wrong[i] >= 2 ? "看一下淡淡的提示字母，再打一次" : `不對喔，再想想看（這格還可以試 ${3 - wrong[i]} 次）`;
+              render();   // 同一格錯兩次：淡淡顯示答案（和單字王一樣）
               const b = boxes.querySelector(`[data-i="${i}"]`); if (b) { b.classList.remove("pr-shake"); void b.offsetWidth; b.classList.add("bad", "pr-shake"); }
               return;
             }
@@ -584,13 +590,23 @@
     const wrong = [...P.wrong];
     const acts = (typeof P.actions === "function" ? P.actions() : P.actions || []).slice();
     if (wrong.length) acts.splice(1, 0, { key: "retry", label: `再練一次錯的字（${wrong.length}）` });
-    P.box.innerHTML = `<div class="pr"><div class="pr-big">${wrong.length ? "練習完成" : "全部答對 🎉"}</div>
-      <div>一次就對 <b>${P.right}</b> / ${P.total} 題</div>
-      ${wrong.length ? `<div class="pr-wrong"><span class="pr-hint" style="width:100%">要再加強的字：</span>${wrong.map((w) => `<span><b>${esc(w.w)}</b> <span class="pr-hint">${esc(zh1(w.zh))}</span></span>`).join("")}</div>` : ""}
-      <div class="pr-actions">${acts.map((a, i) => `<button data-i="${i}" class="${a.primary ? "primary" : ""}" ${a.disabled ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div></div>`;
+    // 結算（和單字王一樣）：星等、每個字對錯；P.result 可以給整組的統計、今天的字數、金幣和拉霸（冒險版）
+    const ext = (P.result && P.result(P)) || {};
+    const right = ext.total != null ? ext.right : P.right, total = ext.total != null ? ext.total : P.total;
+    const bad = ext.bad || new Set(wrong.map((w) => w.w));
+    const stars = !total ? 0 : right === total ? 3 : right >= total * 0.7 ? 2 : 1;
+    const all = (ext.words || P.words || []);
+    if (ext.noAuto) acts.forEach((a) => (a.auto = false));   // 有拉霸可以拉：不要自動跳走
+    P.box.innerHTML = `<div class="pr">${total ? `<div class="pr-stars">${"⭐".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : ""}<div class="pr-big">${bad.size ? "練習完成" : "全部答對 🎉"}</div>
+      <div>一次就對 <b>${right}</b> / ${total} 題${bad.size ? "，有錯的字之後會再出現。" : ""}</div>
+      <div class="pr-actions pr-act1">${acts.map((a, i) => `<button data-i="${i}" class="${a.primary ? "primary" : ""}" ${a.disabled ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div>
+      ${ext.html || ""}
+      <div class="pr-res">${all.map((w) => `<div><span class="${bad.has(w.w) ? "pr-x" : "pr-o"}">${bad.has(w.w) ? "✗" : "✓"}</span><b>${esc(w.w)}</b><span class="pr-hint">${esc(zh1(w.zh))}</span></div>`).join("")}</div>
+      ${ext.today ? `<div class="pr-hint">${esc(ext.today)}</div>` : ""}</div>`;
     return new Promise((res) => {
       let cd = null;
       const btns = [...P.box.querySelectorAll(".pr-actions button")];
+      if (ext.bind) ext.bind(P.box, () => clearInterval(cd));
       const done = async (a) => {
         clearInterval(cd);
         if (a.key === "retry") { const r = await run({ ...P, words: wrong, finished: true }); return res(r); }
@@ -617,6 +633,11 @@
     return false;
   }
   document.addEventListener("keydown", (e) => { key(e); });
+  // 打字時還在中文輸入法：提醒先切換成英文（和單字王一樣）
+  document.addEventListener("keydown", (e) => {
+    if (!cur || !cur.box || !(e.isComposing || e.key === "Process")) return;
+    const h = cur.box.querySelector(".pr-q .pr-hint"); if (h) h.innerHTML = `<span class="pr-ime">請先切換成英文輸入（按 Shift 或 Ctrl+空白鍵）</span>`;
+  }, true);
 
   // 音節：把長單字切成音節（和單字王一樣的規則），字卡上用兩種顏色交替標出，例：im·peach·ment
   const BLENDS = new Set(["bl", "br", "cl", "cr", "dr", "fl", "fr", "gl", "gr", "pl", "pr", "sl", "sw", "tr", "tw", "wr", "ch", "sh", "th", "ph", "wh", "kn"]);
