@@ -145,7 +145,10 @@
       const opts = document.createElement("div"); opts.className = "pr-opts";
       opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("");
       box.querySelector(".pr-q").appendChild(opts);
-      say();
+      // 看英選中：英文念三次（中間停一下）；選對了就不再念，直接下一題（2026-12-14 使用者要的）
+      const tk = P.qtok = (P.qtok || 0) + 1, live = () => P.qtok === tk && !P.locked && alive(P);
+      if (mode === "zh") (async () => { for (let n = 0; n < 3 && live(); n++) { await say(); if (n < 2 && live()) await sleep(800); } })();
+      else say();
       return new Promise((res) => {
         let miss = false;
         P.onKey = (k) => { const b = opts.children[+k - 1]; if (b) b.click(); };
@@ -155,7 +158,9 @@
             P.locked = true; b.classList.add("good");
             if (mode === "listen") box.querySelector(".pr-hint").innerHTML = `<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
             const ez = box.querySelector(".pr-exzh"); if (ez) ez.textContent = ez.dataset.zh || "";
-            hit(P, !miss); await say(); await sleep(400); res(!miss);
+            hit(P, !miss);
+            if (mode === "zh") { await sleep(500); res(!miss); return; }   // 看英選中：選對就直接下一題
+            await say(); await sleep(400); res(!miss);
           } else {   // 選錯：顯示那個選項的意思
             miss = true; b.classList.add("bad");
             const x = P.pool.find((y) => (mode === "zh" ? zh1(y.zh) : y.w) === b.dataset.v);
