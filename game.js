@@ -168,7 +168,9 @@ const Game = (() => {
     return eq;
   }
   // 同級對手：等級 = 已贏的場數。預算約等於「每組答對約 65% 的同學」到這一級存的錢
-  const level = () => G.wins + 1;
+  const level = () => G.wins + 1;   // 對戰等級（只有對戰用；對戰關著）
+  // 角色等級（2026-12-14 使用者）：跟單字量走，兩種都寫：Lv.（1～99）＋修為境界（例：元嬰第五層）
+  const wordLv = () => { try { const lv = Growth.lv(), rn = Growth.rname(); return lv && rn ? `Lv.<b>${lv}</b>・<b>${rn}</b>` : '單字量計算中…'; } catch (e) { return ''; } };   // 數字和修為境界頁一樣（growth.js 算好存的）
   // 對戰前一定要穿好的基本裝備
   const KIT = ['helmet', 'chest', 'legs', 'boots', 'weapon'];
   const missing = () => KIT.filter(sl => !ITEM[G.eq[sl]]);
@@ -570,7 +572,7 @@ const Game = (() => {
       <div class="g-mine-char">
         <div class="g-stage" id="gMineAv">${aura(avatar(G.eq, G.look, 6))}</div>
         <div class="g-char-info">
-          <div class="g-statline">🧍 Lv.<b>${level()}</b>${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
+          <div class="g-statline" id="gWordLv">🧍 ${wordLv()}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button>${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gMineSpin">🎰 拉霸 ×${G.spins}</button>` : ''}</div>
@@ -678,7 +680,8 @@ const Game = (() => {
     save(true);
     setTimeout(() => { try { toast('🏅 謝謝你是最早一起練單字的玩家！送你「開山弟子」稱號和限定披風，到「我的角色」換上吧！', 4500); } catch (e) { /* */ } }, 1500);
   }
-  window.addEventListener('gw-est', () => { const el = document.getElementById('gMineAv'); if (el) el.innerHTML = aura(avatar(G.eq, G.look, 6)); });
+  window.addEventListener('gw-est', () => { const el = document.getElementById('gMineAv'); if (el) el.innerHTML = aura(avatar(G.eq, G.look, 6));
+    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `🧍 ${wordLv()}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}`; });
   const itemIcon = it => avatar({ [it.s]: it.id }, null, 2, { cls: 'icon-only s-' + it.s });
 
   /* ---------------- 商店 ---------------- */
@@ -754,7 +757,7 @@ const Game = (() => {
       <div class="g-char">
         <div class="g-stage">${aura(avatar(G.eq, G.look, 8))}</div>
         <div class="g-char-info">
-          <div class="g-statline">Lv.<b>${level()}</b>　勝 ${G.wins}・敗 ${G.losses}</div>
+          <div class="g-statline">🧍 ${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
           <div class="g-slots">${SLOTS.map(sl => { const it = ITEM[G.eq[sl]]; return `<div class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${eff(ITEM[id]).n}</option>`).join('')}</select></div>`; }).join('')}</div>

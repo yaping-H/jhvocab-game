@@ -663,6 +663,8 @@
     if (G && G.realmReward) reward = G.realmReward(big, m.i) || "";
     celebrate(m, big, reward);
   }
+  // 跟修為境界頁一模一樣的寫法（例：元嬰中期・第五層、元嬰後期・圓滿）；冒險版「我的角色」用
+  const rlabel = (m) => m.r.n + (m.r.L === 1 ? "" : `${["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)]}・${m.layer === m.r.L ? "圓滿" : `第${CN[m.layer]}層`}`);
   function realmBadge(btn, load) {
     if (!btn) return;
     css(); lastRealm = { btn, load };
@@ -673,8 +675,8 @@
       try {
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
         try {   // 單字庫用來挑「建議」的包；變了（例如登入後雲端存檔進來）就通知單字庫重畫
-          const was = localStorage.getItem(SEEN + ":est"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":ri", String(m.i));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
-          if (was !== String(est)) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));
+          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
+          if (was !== String(est) + "|" + rlabel(m)) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
         btn.innerHTML = `<b>${est.toLocaleString()}</b><span class="rl-bd-u">字</span>`;   // 只寫字數（手機上方塞不下境界名稱）
@@ -730,5 +732,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, ri: () => +(localStorage.getItem(SEEN + ":ri") || 0) };
+  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
 })();
