@@ -254,7 +254,7 @@ const Tank = (() => {
 
   /* ---------------- 活動（魚缸右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
   const EVENTS = [
-    { id: 'music', icon: '🎵', n: '魚缸音樂會', d: '在魚缸裡播放 15 秒的音樂，魚會跟著音樂游', p: 20000, run: () => playMusic(15) },
+    { id: 'music', icon: '🎵', n: '魚缸音樂會', d: '20,000 金幣，有驚喜！打開你的喇叭，快來參加！', p: 20000, run: () => playMusic(15) },
   ];
   function showEvents() {
     const old = document.getElementById('fkEvPop'); if (old) { old.remove(); return; }
@@ -299,7 +299,7 @@ const Tank = (() => {
     }
     music = { ac, g };
     const tank = document.getElementById('fkTank'); if (tank) tank.classList.add('fk-party');
-    toast('🎵 魚缸音樂會開始了！');
+    toast('🎉 驚喜來了！');
     const me = music; setTimeout(() => { if (music === me) stopMusic(); }, secs * 1000 + 300);
   }
 
