@@ -382,6 +382,8 @@
              learned: order.filter(id => seen.has(id)).length };
   }
   /* ---------- 學習成長（growth.js，和電腦版同一個檔）：資料照電腦版同樣的規則 ---------- */
+  // 還沒做實力測驗時的「原本單字量」：大人先估 6000；小孩帳號（家長開的）從 0 開始（2026-12-14 使用者要的）
+  const defBase = () => (window.Sync && Sync.isKid ? 0 : 6000);
   async function growthData(noPull) {
     await loadDecks();
     if (!noPull && window.Sync && Sync.pullKey) { try { await Sync.pullKey(KEY); } catch (e) { /* 沒網路就用這台的 */ } }
@@ -404,7 +406,7 @@
     }
     return { today: t, learned, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
              known: Object.values(s.decks || {}).reduce((a, v) => a + Object.keys(v.known || {}).length, 0),
-             hist: s.ghis || {}, cfg: Object.assign({ base: 6000, add: 5000 }, s.gcfg || {}), group: SIZE,
+             hist: s.ghis || {}, cfg: Object.assign({ base: defBase(), add: 5000 }, s.gcfg || {}), group: SIZE,
              // 修為境界的門檻：托福、雅思字庫背過（加進來背）或篩成認得的字數
              gate: Object.fromEntries(deckInfo().filter(d => d.id === 'toefl' || d.id === 'ielts').map(d => [d.id, { total: d.total, done: d.total - d.left }])) };
   }
@@ -417,7 +419,7 @@
     return Promise.resolve({ ok: true });
   }
   function growthCfg(c) {
-    const s = load(), g = Object.assign({ base: 6000, add: 5000 }, s.gcfg || {});
+    const s = load(), g = Object.assign({ base: defBase(), add: 5000 }, s.gcfg || {});
     if (c && c.base != null) g.base = Math.max(0, Math.min(50000, +c.base || 0));
     if (c && c.add != null) g.add = Math.max(100, Math.min(50000, +c.add || 0));
     if (c && c.hb != null && g.hb == null) { g.hb = Math.max(0, Math.min(50000, +c.hb || 0)); g.hb_at = +c.hb_at || Date.now(); }   // 英雄榜起點：只存第一次

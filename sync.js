@@ -608,5 +608,5 @@
     return changed;
   }
   window.Sync = { start, settingsHtml, bindSettings, push, pullKey, mountKids, get on() { return on(); }, get id() { return acc.id || ''; },
-    get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; } };
+    get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; }, get isKid() { return isKid(); } };
 })();
