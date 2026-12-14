@@ -89,6 +89,11 @@ const Tank = (() => {
     T.fish.forEach(f => { if (f.ft == null) f.ft = Date.now() - Math.max(0, td - (f.fed == null ? td : f.fed)) * 864e5; }); }
   T.fish.forEach(f => { if (f.g == null) f.g = 3; if (!f.col) f.col = [SP[f.sp].c, SP[f.sp].c2]; if (f.st == null) f.st = 0; if (f.e == null) f.e = 0; if (f.ad == null) f.ad = 0; });
   T.dpos = T.dpos || {};
+  // 魚的商店：一開始只看得到最便宜的 10 種（魚×顏色），買到看得到的最貴那種，再往後開 2 種（2026-12-14 使用者）
+  const SHOPFISH = SPECIES.flatMap(sp => sp.vs.map((v, vi) => ({ sp, v, vi }))).sort((a, b) => a.sp.p - b.sp.p);
+  const ownTop = () => T.fish.reduce((m, f) => Math.max(m, SHOPFISH.findIndex(x => x.sp.id === f.sp) + 2), 0);   // 有養的最貴那種魚（兩個顏色都算看得到）
+  if (T.unl == null) { const o = ownTop(); T.unl = Math.max(10, o); if (o >= T.unl && o > 0) T.unl += 2; }   // 舊資料：照現在養的魚換算
+  T.unl = Math.min(SHOPFISH.length, Math.max(T.unl, ownTop()));
   T.gems = T.gems || {}; T.gemAll = T.gemAll || {}; T.floor = T.floor || []; T.gseq = T.gseq || 0;
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { /* ignore */ } };
   const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -508,10 +513,12 @@ const Tank = (() => {
     const btn = (key, price, owned, label) => owned ? `<button class="btn ghost small-btn" disabled>${label || '已擁有'}</button>`
       : `<button class="btn primary small-btn" data-buy="${key}" ${Game.coins() < price ? 'disabled' : ''}>${Game.coins() < price ? `差 ${fmt(price - Game.coins())}` : '購買'}</button>`;
     if (tab === 'fish') rows = '<p class="muted small" style="margin:0 0 4px">買來的是「小小魚」，有 3 天餵過、中間沒讓牠餓到躺在缸底，就會長大一級，總共可以長 3 次喔！魚每小時都會餓一點，紅線越短代表越餓。</p>'
-      + SPECIES.map(s => s.vs.map((v, vi) => { const have = T.fish.filter(f => f.sp === s.id && f.col && f.col[0] === v.c).length;
+      + SHOPFISH.map(({ sp: s, v, vi }, i) => { const have = T.fish.filter(f => f.sp === s.id && f.col && f.col[0] === v.c).length;
+        if (i >= T.unl) return `<div class="g-item fk-locked"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, ['#b9bec7', '#d5d9e0'])}<span class="fk-q">？</span></div>
+        <div class="g-item-txt"><b>？？？</b><span class="muted">還沒解鎖：先買到上面最貴的魚，就會再開放兩種</span></div></div>`;
         return `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, [v.c, v.c2])}</div>
         <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
-        ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>魚缸滿了</button>' : btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('')).join('');
+        ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>魚缸滿了</button>' : btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('');
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
         <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>`;
     else if (tab === 'decor') rows = DECOR.map(d => `<div class="g-item"><div class="g-item-pic fk-pic">${decorSvg(d.id, 40)}</div>
@@ -557,14 +564,19 @@ const Tank = (() => {
       const label = v ? `${item.n}（${v.n}）` : item.n;
       if (!confirm(`要花 ${fmt(item.p)} 金幣買「${label}」嗎？`)) return;
       if (!Game.spend(item.p)) { toast('金幣不夠喔！'); return; }
-      if (kind === 'fish') T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
+      let opened = 0;
+      if (kind === 'fish') {
+        T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
+        const topP = SHOPFISH[T.unl - 1].sp.p;   // 買到看得到的最貴那種：再開 2 種
+        if (item.p >= topP && T.unl < SHOPFISH.length) { opened = Math.min(2, SHOPFISH.length - T.unl); T.unl += opened; }
+      }
       else if (kind === 'decor') T.decor.push(id);
       else if (kind === 'color') { T.colors.push(id); T.color = id; }
       else if (kind === 'up') T.up.push(id);
       else T.food += FOOD.portions;
       save();
       tone2([[523, 0, 0.1], [784, 0.1, 0.1], [1047, 0.2, 0.25]]);
-      toast(kind === 'fish' ? `${label}小小魚住進你的魚缸了！` : kind === 'food' ? `買了 ${FOOD.portions} 份飼料` : `買到「${item.n}」！`);
+      toast(kind === 'fish' ? `${label}小小魚住進你的魚缸了！${opened ? `商店解鎖了 ${opened} 種新的魚！` : ''}` : kind === 'food' ? `買了 ${FOOD.portions} 份飼料` : `買到「${item.n}」！`);
       showShop(back, tab);
     }));
   }
