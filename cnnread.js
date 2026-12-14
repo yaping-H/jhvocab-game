@@ -6,6 +6,11 @@
 (function () {
   const VER = location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab';
   const KEY = VER + ':cnnread';
+  // 自製影片網站（單字術-影音互動）：index.html 設 window.SITE = { own: true }。影片、字幕、回播句子都是自己的（vid/*.json，不加密、不用登入）；
+  // 別的影片（CNN、課本影片）的回播片段在這裡不播（只留字）
+  const OWN = !!(window.SITE && window.SITE.own);
+  let _ownYt = null;
+  const ownYt = () => _ownYt || (_ownYt = new Set((window.CNN && window.CNN.ownyt) || []));
   const OFFSETS = [0, 1, 3, 6, 14];   // 第 1、2、4、7、15 個學習日
   const SIZE = 10;
   const pad = n => String(n).padStart(2, '0');
@@ -92,7 +97,8 @@
     for (const [lem, v] of Object.entries(s.vadd || {}).sort((a, b) => (a[1].d || '').localeCompare(b[1].d || ''))) {
       if (have.has(lem) || !v.id) continue;
       have.add(lem);
-      out.push(myZh({ id: v.id, w: lem, kk: v.kk, pos: v.pos || '', zh: v.zh, ex: v.ex, exzh: v.exzh, form: v.form, yt: v.yt, t0: v.t0, t1: v.t1, added: v.d, tts: 1 }));
+      const vo = OWN && v.yt && !ownYt().has(v.yt) ? { ...v, yt: '', t0: 0, t1: 0, ex: '', exzh: '' } : v;   // 自製影片網站：別的影片的片段不播
+      out.push(myZh({ id: vo.id, w: lem, kk: vo.kk, pos: vo.pos || '', zh: vo.zh, ex: vo.ex, exzh: vo.exzh, form: vo.form, yt: vo.yt, t0: vo.t0, t1: vo.t1, added: vo.d, tts: 1 }));
     }
     // 翰林影片的句子（只有自己和朋友名單看得到）：還沒有影片原句的字，複習時回播那一句
     if (JCLIP) for (let i = 0; i < out.length; i++) {
@@ -573,6 +579,7 @@
   const CSS = `
   .cnr-entry { display:flex; align-items:center; gap:14px; width:100%; max-width:520px; margin:12px auto 0; padding:16px 20px;
     background:var(--card,#fff); border:2px solid var(--line,#dde2ee); border-radius:16px; text-align:left; cursor:pointer; font:inherit; color:inherit; }
+  a.cnr-entry { text-decoration:none; color:inherit; box-sizing:border-box; }
   .cnr-entry:hover { border-color: var(--brand,#2f6fde); }
   .cnr-entry .ic { font-size:30px; }
   .cnr-entry small { display:block; color:var(--muted,#6b7385); margin-top:2px; }
@@ -631,6 +638,11 @@
   .cv-card img { width:100%; aspect-ratio:16/9; object-fit:cover; border-radius:8px; background:#000; }
   .cv-card b { font-size:16px; line-height:1.35; }
   .cv-play { max-width:820px; }
+  .cv-chips { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0; }
+  .cv-lessons { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
+  .cv-les { display:flex; flex-direction:column; gap:6px; }
+  .cv-parts { display:flex; flex-wrap:wrap; gap:6px; }
+  .cv-parts .btn { font-size:13px; }
   .cv-top { font-weight:700; font-size:17px; margin:2px 0 6px; line-height:1.35; }
   .cnr-vid.cv-vid { position:sticky; top:56px; z-index:4; margin-top:0; }
   .cv-bar { display:flex; gap:14px; align-items:center; font-size:15px; margin:8px 0 4px; flex-wrap:wrap; }
@@ -763,11 +775,15 @@
     const st = document.createElement('style'); st.id = 'cnrCss'; st.textContent = CSS; document.head.appendChild(st);
   }
 
+  // 單字術-影音互動（國高中專用）：放在 Cloudflare Pages（同一個分頁打開）
+  const SCHOOL_URL = 'https://wordshu.pages.dev/';
   function entryHtml() {
-    if (!words().length) return '';
     css();
+    const school = OWN ? '' : `<a class="cnr-entry" id="cnrSchool" href="${SCHOOL_URL}"><span class="ic">🎓</span>
+      <span><b>看影片學單字（國高中專用）</b><small>單字術-影音互動：看原創動畫「皮皮與微光城」學課本單字</small></span></a>`;
+    if (!words().length) return school;
     return `<button class="cnr-entry" id="cnrEntry"><span class="ic">🎬</span>
-      <span><b>看影片學單字</b><small>影片選字＋今日複習任務＋單字庫：每個字念兩次，再播影片原句</small></span></button>`;
+      <span><b>看影片學單字</b><small>影片選字＋今日複習任務＋單字庫：每個字念兩次，再播影片原句</small></span></button>` + school;
   }
   function bindEntry() {
     const b = document.getElementById('cnrEntry');
@@ -849,6 +865,7 @@
   const fmtDur = s => s ? `${Math.floor(s / 60)} 分 ${String(Math.round(s % 60)).padStart(2, '0')} 秒` : '';
 
   async function showVids(msg, head) {
+    if (OWN) return showOwnVids(msg, head);
     screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p><label class="cnr-goal" id="cvCatBox" hidden>分類 <select id="cvCat"></select></label><div class="cnr-groups" id="cvList"></div></div>`, { crumb: '看影片學單字' });
     bindHead('vid');
     const box = document.getElementById('cvMsg');
@@ -897,6 +914,56 @@
     document.getElementById('cvList').onclick = e => { const b = e.target.closest('[data-v]'); if (b) openVid(+b.dataset.v); };
   }
 
+  /* ---------- 自製影片網站：影片目錄（程度 → 課本 → 課 → 影片），vid/catalog.json ---------- */
+  async function ownGet(path) {
+    const r = await fetch(path, { cache: 'no-cache' });
+    if (!r.ok) throw new Error(r.status === 404 ? 'none' : 'net');
+    return r.json();
+  }
+  async function showOwnVids(msg, head) {
+    screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p>
+      <div class="cv-pick" id="cvPick"></div><div class="cv-lessons" id="cvList"></div></div>`, { crumb: '看影片學單字' });
+    bindHead('vid');
+    const box = document.getElementById('cvMsg');
+    let cat;
+    try { cat = await ownGet('vid/catalog.json'); } catch (e) {
+      if (box) box.textContent = e.message === 'net' ? '連不上網路，等一下再試。' : '還沒有影片。';
+      return;
+    }
+    if (!document.getElementById('cvMsg')) return;
+    const levels = (cat.levels || []).filter(l => (l.books || []).some(b => (b.lessons || []).length));
+    if (!levels.length) { box.textContent = '還沒有影片。'; return; }
+    const va = load().vadd || {};
+    const nAdd = id => Object.values(va).filter(v => v.lid === id).length;
+    let lv = levels.find(l => l.id === localStorage.getItem('cvOwnLv')) || levels[0];
+    const books = () => lv.books.filter(b => (b.lessons || []).length);
+    let bk = books().find(b => b.id === localStorage.getItem('cvOwnBk')) || books()[0];
+    const draw = () => {
+      box.textContent = msg || '選一課的影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。';
+      document.getElementById('cvPick').innerHTML =
+        (levels.length > 1 ? `<div class="cv-chips">${levels.map(l => `<button class="btn small ${l === lv ? 'primary' : ''}" data-lv="${esc(l.id)}">${esc(l.name)}</button>`).join('')}</div>` : '') +
+        `<div class="cv-chips">${books().map(b => `<button class="btn small ${b === bk ? 'primary' : ''}" data-bk="${esc(b.id)}">${esc(b.name)}</button>`).join('')}</div>`;
+      document.getElementById('cvList').innerHTML = (bk.lessons || []).map(ls => {
+        const main = ls.videos[0], rest = ls.videos.slice(1);
+        return `<div class="cv-les">
+          <button class="cnr-g cv-card" data-v="${esc(main.id)}">
+            <img src="https://i.ytimg.com/vi/${esc(main.yt)}/mqdefault.jpg" alt="" loading="lazy">
+            <b>${esc(ls.name)}｜${esc(ls.title)}</b>
+            <small>${esc(ls.note || '')}${ls.n ? `・${ls.n} 個單字` : ''}${main.dur ? '・' + fmtDur(main.dur) : ''}${nAdd(main.id) ? `・已加 ${nAdd(main.id)} 個生字` : ''}</small></button>
+          ${rest.length ? `<div class="cv-parts">${rest.map(v => `<button class="btn small" data-v="${esc(v.id)}">▶ ${esc(v.kind)} ${esc(v.title)}</button>`).join('')}</div>` : ''}
+        </div>`;
+      }).join('');
+    };
+    draw();
+    document.getElementById('cvPick').onclick = e => {
+      const a = e.target.closest('[data-lv]'), b = e.target.closest('[data-bk]');
+      if (a) { lv = levels.find(l => l.id === a.dataset.lv) || lv; bk = books()[0]; localStorage.setItem('cvOwnLv', lv.id); }
+      if (b) { bk = books().find(x => x.id === b.dataset.bk) || bk; }
+      if (a || b) { localStorage.setItem('cvOwnBk', bk.id); draw(); }
+    };
+    document.getElementById('cvList').onclick = e => { const b = e.target.closest('[data-v]'); if (b) openVid(b.dataset.v); };
+  }
+
   async function openVid(id) {
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
@@ -909,7 +976,7 @@
     </div>`, { crumb: '看影片學單字' });
     document.getElementById('cnrBack').onclick = () => toList('', 'vid');
     let d;
-    try { d = await cvGet(`vid/${id}.bin`); } catch (e) { const t = document.getElementById('cvTitle'); if (t) t.textContent = '這部影片讀不出來（可能已經取消發佈）'; return; }
+    try { d = OWN ? await ownGet(`vid/${id}.json`) : await cvGet(`vid/${id}.bin`); } catch (e) { const t = document.getElementById('cvTitle'); if (t) t.textContent = '這部影片讀不出來（可能已經取消發佈）'; return; }
     if (!document.getElementById('cvSents')) return;
     const me = ++tok;
     document.getElementById('cvTitle').textContent = d.title;
@@ -1037,6 +1104,7 @@
   }
   // 登入的代號看得到加密資料時，載入翰林影片的回播句子（一次）
   function loadJclip() {
+    if (OWN) { if (!jclipTry) { jclipTry = 'own'; ownGet('vid/clip.json').then(d => { JCLIP = d || null; }).catch(() => { jclipTry = ''; }); } return; }
     const acc = cvAcc(); if (!acc || jclipTry === acc.id) return;
     jclipTry = acc.id;
     cvGet('vid/jclip.bin').then(d => { JCLIP = d || null; }).catch(() => { jclipTry = ''; });
@@ -1205,7 +1273,7 @@
       };
       lsel.onchange = showV;
       showV();
-      if (!JCLIP && cvAcc()) setTimeout(() => { if (JCLIP && document.getElementById('cnrLv') === lvb) showV(); }, 2500);   // 影片資料還在讀
+      if (!JCLIP && (OWN || cvAcc())) setTimeout(() => { if (JCLIP && document.getElementById('cnrLv') === lvb) showV(); }, 2500);   // 影片資料還在讀
       // 播到哪一句，放大字幕就換到那一句；念到的字標起來
       (async () => {
         while (me === tok && document.getElementById('cnrCap') === cap) {
