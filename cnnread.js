@@ -1002,8 +1002,8 @@
     box.innerHTML = `${w.deck && DECKS()[w.deck] ? `<button class="cv-end-main" data-e="learn">▶ 開始背這課單字<small>${esc(w.ls.les || w.ls.name)}${n}</small><small id="cvEndCd"></small></button>` : ''}
       <div class="cv-end-row">${w.next ? `<button data-e="next">${w.nextLabel}<small>${esc(w.nextSub)}</small></button>` : ''}<button data-e="again">🔁 再看一次<small>從頭播</small></button></div>`;
     box.hidden = false;
-    // 沒選的話：倒數 8 秒自動開始背（點任何按鈕、又開始播、離開這部影片就取消）（2026-12-14 使用者要的）
-    let cd = 8;
+    // 沒選的話：倒數 3 秒自動開始背（點任何按鈕、又開始播、離開這部影片就取消）（2026-12-14 使用者要的）
+    let cd = 3;
     const learn = box.querySelector('[data-e="learn"]');
     const tick = () => {
       const el = document.getElementById('cvEndCd');
