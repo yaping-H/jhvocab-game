@@ -231,6 +231,7 @@ const Tank = (() => {
         <div class="fk-sand"></div>
         <div id="fkFx"></div>
         ${T.fish.length ? '' : '<div class="fk-empty">魚缸還是空的～<br>去「魚缸商店」買第一條魚吧！</div>'}
+        ${EVENTS.length ? '<button class="fk-event" id="fkEvent" aria-label="活動">🎉<span>活動</span></button>' : ''}
       </div>
       <div class="fk-bar">
         <button class="fk-mini fk-back" id="gBack">${window.RET_LABEL || '← 返回'}</button>
@@ -239,8 +240,9 @@ const Tank = (() => {
         <button class="fk-mini" id="fkShop">🛒 商店</button>
       </div>
     </div>`, { crumb: '我的魚缸' });
-    $('#gBack').onclick = () => { stop(); back(); };
-    $('#fkShop').onclick = () => { stop(); showShop(() => show(back)); };
+    $('#gBack').onclick = () => { stop(); stopMusic(); back(); };
+    $('#fkShop').onclick = () => { stop(); stopMusic(); showShop(() => show(back)); };
+    const ev = document.getElementById('fkEvent'); if (ev) ev.onclick = showEvents;
     $('#fkFeed').onclick = () => feed();
     $$('.fk-fish').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); poke(+el.dataset.i, el); }));
     $$('.fk-decor').forEach(el => dragDecor(el));
@@ -249,6 +251,57 @@ const Tank = (() => {
     swim();
   }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
+
+  /* ---------------- 活動（魚缸右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
+  const EVENTS = [
+    { id: 'music', icon: '🎵', n: '魚缸音樂會', d: '在魚缸裡播放 15 秒的音樂，魚會跟著音樂游', p: 20000, run: () => playMusic(15) },
+  ];
+  function showEvents() {
+    const old = document.getElementById('fkEvPop'); if (old) { old.remove(); return; }
+    const el = document.createElement('div'); el.id = 'fkEvPop'; el.className = 'fk-evpop';
+    el.innerHTML = `<div class="fk-evbox"><h3>🎉 現在的活動</h3>${EVENTS.map((e, i) => `<div class="fk-evrow"><span class="fk-evic">${e.icon}</span>
+      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>💰 ${fmt(e.p)}（你有 ${fmt(Game.coins())}）</small></div>
+      <button class="btn primary small-btn" data-ev="${i}" ${Game.coins() < e.p ? 'disabled' : ''}>${Game.coins() < e.p ? `差 ${fmt(e.p - Game.coins())}` : '參加'}</button></div>`).join('')}
+      <div class="row" style="justify-content:center"><button class="btn ghost" id="fkEvClose">關閉</button></div></div>`;
+    document.body.appendChild(el);
+    el.onclick = e => { if (e.target === el) el.remove(); };
+    el.querySelector('#fkEvClose').onclick = () => el.remove();
+    el.querySelectorAll('[data-ev]').forEach(b => (b.onclick = () => {
+      const e = EVENTS[+b.dataset.ev];
+      if (!confirm(`要花 ${fmt(e.p)} 金幣參加「${e.n}」嗎？
+（你現在有 ${fmt(Game.coins())} 金幣）`)) return;
+      if (!Game.spend(e.p)) { toast('金幣不夠喔！'); return; }
+      el.remove(); e.run();
+    }));
+  }
+  // 魚缸音樂：網頁自己用聲音合成（不用音樂檔，沒有版權問題）：慢慢的五聲音階琶音＋柔和的和弦
+  let music = null;
+  function stopMusic() { if (music) { try { music.g.gain.cancelScheduledValues(0); music.g.gain.setTargetAtTime(0, music.ac.currentTime, 0.1); setTimeout(() => music && music.ac.close(), 400); } catch (e) { /* */ } music = null; const t = document.getElementById('fkTank'); if (t) t.classList.remove('fk-party'); } }
+  function playMusic(secs) {
+    stopMusic();
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), t0 = ac.currentTime + 0.1;
+    const g = ac.createGain(); g.gain.value = 0.0001; g.connect(ac.destination);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + 1); g.gain.setValueAtTime(0.5, t0 + secs - 2); g.gain.linearRampToValueAtTime(0.0001, t0 + secs);
+    const dl = ac.createDelay(); dl.delayTime.value = 0.38; const fb = ac.createGain(); fb.gain.value = 0.35;   // 回音，像在水裡
+    dl.connect(fb); fb.connect(dl); dl.connect(g);
+    const note = (f, at, d, type, v) => { const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.value = f;
+      e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(v, at + 0.04); e.gain.exponentialRampToValueAtTime(0.001, at + d);
+      o.connect(e); e.connect(g); e.connect(dl); o.start(at); o.stop(at + d + 0.05); };
+    const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+    const chords = [[60, 64, 67, 72], [57, 60, 64, 69], [53, 57, 60, 65], [55, 59, 62, 67]];   // C Am F G
+    const pent = [72, 74, 76, 79, 81, 84];
+    const beat = 0.5;
+    for (let b = 0, t = t0; t < t0 + secs - 1; b++, t += beat) {
+      const ch = chords[Math.floor(b / 8) % 4];
+      if (b % 8 === 0) ch.forEach(m => note(mf(m - 12), t, beat * 8, 'sine', 0.05));          // 和弦墊底
+      note(mf(ch[b % 4] + 12), t, 0.9, 'triangle', 0.09);                                       // 琶音
+      if (b % 2 === 1 && Math.random() < 0.6) note(mf(pent[Math.floor(Math.random() * pent.length)]), t + beat / 2, 0.7, 'sine', 0.07);   // 泡泡般的高音
+    }
+    music = { ac, g };
+    const tank = document.getElementById('fkTank'); if (tank) tank.classList.add('fk-party');
+    toast('🎵 魚缸音樂會開始了！');
+    const me = music; setTimeout(() => { if (music === me) stopMusic(); }, secs * 1000 + 300);
+  }
 
   // 游泳：每條魚往隨機的目標慢慢游，到了再換下一個目標
   function swim() {
