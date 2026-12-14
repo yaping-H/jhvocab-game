@@ -673,7 +673,7 @@
       try {
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
         try {   // 單字庫用來挑「建議」的包；變了（例如登入後雲端存檔進來）就通知單字庫重畫
-          const was = localStorage.getItem(SEEN + ":est"); localStorage.setItem(SEEN + ":est", String(est));
+          const was = localStorage.getItem(SEEN + ":est"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":ri", String(m.i));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
           if (was !== String(est)) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
@@ -730,5 +730,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null };
+  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, ri: () => +(localStorage.getItem(SEEN + ":ri") || 0) };
 })();

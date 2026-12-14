@@ -331,14 +331,14 @@
     };
   }
 
-  // 冒險版第一次登入：這台和雲端都有金幣／魚缸 → 問要留哪一份
+  // 冒險版第一次登入：這台和雲端都有金幣／靈魚池 → 問要留哪一份
   function askGame(host, L, C) {
     const coins = s => { const g = s.keys['jhvocab-game:rpg']; return g ? Math.round(g.v.coins || 0).toLocaleString('en-US') : '0'; };
     const fish = s => { const t = s.keys['jhvocab-game:tank']; return t ? (t.v.fish || []).length : 0; };
     return new Promise(res => {
       host.innerHTML = `<div class="card sy-card">
         <h2>要保留哪一份遊戲紀錄？</h2>
-        <p class="muted">背過的單字會自動合併，不會不見。<br>但金幣和魚缸只能留一份：</p>
+        <p class="muted">背過的單字會自動合併，不會不見。<br>但金幣和靈魚池只能留一份：</p>
         <div class="sy-row" style="flex-direction:column">
           <button class="btn big" id="syC">☁️ 雲端的（金幣 ${coins(C)}、魚 ${fish(C)} 隻）</button>
           <button class="btn big" id="syL">📱 這台的（金幣 ${coins(L)}、魚 ${fish(L)} 隻）</button>
@@ -454,7 +454,7 @@
   }
 
   /* ---------- 家長帳號底下的小孩 ---------- */
-  // 小孩＝一個完整的代號（自己的進度、金幣、魚缸、英雄榜），密碼由網站隨機產生，存在家長的雲端存檔（<ver>:kids），小孩不用記。
+  // 小孩＝一個完整的代號（自己的進度、金幣、靈魚池、英雄榜），密碼由網站隨機產生，存在家長的雲端存檔（<ver>:kids），小孩不用記。
   // 這台記得的人（PROF，不上傳）：家長按「切換成小孩」才會記；記了兩個人以上，每次打開先問「誰要學？」
   const KIDS = VER + ':kids', PROF = 'jhvocab-profiles', BAK = 'jhvocab-kids-bak', WHO = 'jhvocab-who';
   const MAX_KIDS = 1;   // 一個家長最多幾個小孩（以後要開放改這裡）

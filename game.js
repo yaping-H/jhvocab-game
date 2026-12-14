@@ -44,6 +44,11 @@ const Game = (() => {
     red: { n: '紅', c: '#d8433a', d: '#962a24', l: '#f07a72' },
     sky: { n: '天藍', c: '#3f8fe0', d: '#24609e', l: '#8cc4ff' },
     cloth: { n: '布', c: '#e8e2d0', d: '#b3ab95', l: '#ffffff' },
+    // 淬鍊後的顏色（原創）；g＝光暈
+    xuan: { n: '玄鐵', c: '#55627a', d: '#2f3a4f', l: '#a5d8ff', g: '#74c0fc' },
+    qing: { n: '青冥', c: '#38d9a9', d: '#0c8a6c', l: '#c3fae8', g: '#63e6be' },
+    zixiao: { n: '紫霄', c: '#9775fa', d: '#5f3dc4', l: '#ffe066', g: '#d0bfff' },
+    founder: { n: '開山', c: '#c92a2a', d: '#8f1d1d', l: '#ffd43b' },
   };
   // 裝備表：價格依「一組 10 字 × 5 種題型 = 50 題，首次答對 1000」設計。
   // 對戰前要穿齊基本裝備（頭盔、胸甲、護腿、靴子＋武器）。最便宜一套（皮革＋木劍）10,500。
@@ -93,7 +98,20 @@ const Game = (() => {
 
     { id: 'wg_cloth', s: 'wings', m: 'cloth', n: '滑翔翼', p: 60000, spd: 4 },
     { id: 'wg_star', s: 'wings', m: 'star', n: '星耀飛翼', p: 220000, spd: 8 },
+    // 送的，不賣：更新前就在玩的「開山弟子」限定披風（2026-12-14 使用者）
+    { id: 'cp_founder', s: 'cape', m: 'founder', n: '開山弟子披風', p: 0, def: 2, gift: true },
   ];
+  /* ---------- 淬鍊（2026-12-14 使用者）：鐵、鑽石、星耀的裝備可以花靈石淬鍊，換新名字、新顏色、加光暈 ----------
+     原本的裝備不收走；淬鍊後兩種外觀隨時切換。要到某個境界才能淬鍊（單字量），已經買的裝備都不鎖。
+     cost＝幾顆下品靈石（10＝1 中品）；ri＝要到第幾個大境界（1 築基、2 結丹、3 元嬰） */
+  const RTIER = { iron: { n: '玄鐵', m: 'xuan', ri: 1, cost: 2 }, diamond: { n: '青冥', m: 'qing', ri: 2, cost: 5 }, star: { n: '紫霄', m: 'zixiao', ri: 3, cost: 10 } };
+  const RNOUN = { sword: '靈劍', hammer: '靈錘', helmet: '冠', chest: '法袍', legs: '護腿', boots: '雲靴', shield: '靈盾', cape: '披風', wings: '飛翼' };
+  const REALM_N = ['練氣', '築基', '結丹', '元嬰', '化神', '煉虛', '合體', '大乘', '渡劫'];
+  const myRi = () => { try { return window.Growth && Growth.ri ? Growth.ri() : 0; } catch (e) { return 0; } };
+  const refName = it => RTIER[it.m].n + (it.kind ? RNOUN[it.kind] : RNOUN[it.s]);
+  const refd = it => it && RTIER[it.m] ? { ...it, m: RTIER[it.m].m, n: refName(it), atk: it.atk && it.atk + 2, def: it.def && it.def + 1, spd: it.spd && it.spd + 2, rf: 1 } : it;
+  // 自己身上的裝備：淬鍊過、又沒切回原本外觀 → 用淬鍊後的樣子
+  const eff = it => (it && (G.rf || {})[it.id] && !(G.rfOff || {})[it.id]) ? refd(it) : it;
   const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
   const QBIT = { listen: 1, zh: 2, fill: 4, cons: 8, spell: 16 };
   const PAY = { first: 500, fix: 200, review: 500, reviewFix: 100 };
@@ -103,7 +121,7 @@ const Game = (() => {
   const SHIRTS = ['#3fa7d6', '#59cd90', '#ee6352', '#fac05e', '#7b6cf6', '#f78fb3', '#4ecdc4'];
   const HAIRS = ['#3b2a1a', '#1f1f1f', '#7a4a1f', '#c9a227', '#5a2e0e'];
 
-  const DEF = () => ({ v: 1, on: true, intro: false, coins: 0, ls: 0, earned: 0, owned: [], eq: {}, q: {}, rv: {}, rvf: {}, tickets: [], spins: 0, wins: 0, losses: 0, accHist: [], rvAcc: [], boss: 0, bossDay: -1, notified: 0, look: { skin: 0, shirt: 0, hair: 0 } });
+  const DEF = () => ({ v: 1, on: true, intro: false, coins: 0, ls: 0, rf: {}, rfOff: {}, founder: 0, earned: 0, owned: [], eq: {}, q: {}, rv: {}, rvf: {}, tickets: [], spins: 0, wins: 0, losses: 0, accHist: [], rvAcc: [], boss: 0, bossDay: -1, notified: 0, look: { skin: 0, shirt: 0, hair: 0 } });
   let G = DEF();
 
   const load = () => {
@@ -122,7 +140,7 @@ const Game = (() => {
   /* ---------------- 戰力 ---------------- */
   function stats(eq) {
     let atk = 0, def = 0, spd = 0;
-    for (const s of SLOTS) { const it = ITEM[eq[s]]; if (it) { atk += it.atk || 0; def += it.def || 0; spd += it.spd || 0; } }
+    for (const s of SLOTS) { const it = eq === G.eq ? eff(ITEM[eq[s]]) : ITEM[eq[s]]; if (it) { atk += it.atk || 0; def += it.def || 0; spd += it.spd || 0; } }
     return { atk, def, spd };
   }
   // 戰力 = 裝備（攻擊 × 防禦 × 飛行）× 答題實力（答對率的 1.5 次方，答對率太低就打不贏）
@@ -328,7 +346,7 @@ const Game = (() => {
 
 
   /* ---------------- 拉霸（練完一組送 1 次，不能用金幣買） ---------------- */
-  // 一半機會抽裝備商店、一半抽魚缸商店；同一間店裡「越貴越難抽到」（機率跟價錢成反比）。
+  // 一半機會抽裝備商店、一半抽靈魚池商店；同一間店裡「越貴越難抽到」（機率跟價錢成反比）。
   // 每次都一定中獎；已經有的東西換成一半價錢的金幣。
   function gearPool() {
     return ITEMS.map(it => ({ key: 'gear:' + it.id, n: it.n, p: it.p, pic: w => gearPic(it, w) }));
@@ -361,7 +379,7 @@ const Game = (() => {
     const all = [...gearPool(), ...Tank.prizePool()];
     screen(`<div class="stack g-page g-slot-page">
       <div class="g-head"><h2>🎰 拉霸</h2><div class="g-coins">還有 <b id="gSlLeft">${G.spins}</b> 次</div></div>
-      <p class="muted small" style="margin:0">每練完一組新的單字就送 1 次。裝備商店和魚缸商店的東西都可能抽到，越貴的越難抽到！一定會中獎，抽到已經有的東西會換成金幣。</p>
+      <p class="muted small" style="margin:0">每練完一組新的單字就送 1 次。裝備商店和靈魚池商店的東西都可能抽到，越貴的越難抽到！一定會中獎，抽到已經有的東西會換成金幣。</p>
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn big" id="gSlGo">${G.spins > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
@@ -401,7 +419,7 @@ const Game = (() => {
           const c = Math.max(500, Math.round(prize.p / 2));
           addCoins(c);
           msg = `抽到「${g.n}」！${g.why || '你已經有了'}，換成 <b>💰 ${fmt(c)}</b> 金幣`;
-        } else msg = prize.key.startsWith('gear:') ? `🎉 抽到「${g.n}」！已經放進你的裝備` : prize.key.startsWith('fish:') ? `🎉 抽到「${g.n}」！已經住進魚缸了` : `🎉 抽到「${g.n}」！`;
+        } else msg = prize.key.startsWith('gear:') ? `🎉 抽到「${g.n}」！已經放進你的裝備` : prize.key.startsWith('fish:') ? `🎉 抽到「${g.n}」！已經住進靈魚池了` : `🎉 抽到「${g.n}」！`;
         document.getElementById('gSlRes').innerHTML = `<div class="g-slot-prize ${g.dup ? 'dup' : ''}"><div class="g-slot-pic">${prize.pic(70)}</div><div>${msg}</div></div>`;
         winSound();
         spinning = false;
@@ -427,9 +445,9 @@ const Game = (() => {
           ${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gSpinH">🎰 拉霸 ×${G.spins}</button>` : ''}
         </div>
       </div>
-      <button class="g-tankcard ${h ? 'hungry' : ''}" id="gTankH" aria-label="我的魚缸">
+      <button class="g-tankcard ${h ? 'hungry' : ''}" id="gTankH" aria-label="我的靈魚池">
         ${Tank.preview()}
-        <div class="g-tc-label">🐠 我的魚缸${h ? `<span>🍤 ${h} 條餓了</span>` : ''}</div>
+        <div class="g-tc-label">🐠 我的靈魚池${h ? `<span>🍤 ${h} 條餓了</span>` : ''}</div>
       </button>
     </div>`;
   }
@@ -442,10 +460,10 @@ const Game = (() => {
     const sp = document.getElementById('gSpinH');
     if (sp) sp.onclick = () => showSpin(back);
   }
-  // 商店最上面：「裝備商店｜魚缸商店」兩個按鈕切換
-  // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回魚缸」）
+  // 商店最上面：「裝備商店｜靈魚池商店」兩個按鈕切換
+  // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
-    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 魚缸商店</button></div>${right || ''}</div>`;
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
     $('#swGear').onclick = () => showShop(back);
@@ -511,13 +529,13 @@ const Game = (() => {
       if ((G.ls || 0) < u || !confirm(`要把 1 顆${name(u)}靈石換成 ${fmt(c)} 金幣嗎？（9 折）`)) return;
       G.ls -= u; G.coins += c; save(true); hud(); toast(`💰 換到 ${fmt(c)} 金幣`); me(); }));
   }
-  // 一組練完的兩個選擇：去商店／去魚缸
+  // 一組練完的兩個選擇：去商店／去靈魚池
   function choiceHtml() {
     if (!G.on) return '';
     const h = Tank.hungry(), n = Tank.count();
     return `<div class="g-choice2">
         <button class="btn gbtn big" id="gShop">🛒 去商店</button>
-        <button class="btn gbtn fish big ${h ? 'glow' : ''}" id="gFeed">${h ? '🍤 魚餓了，餵魚去' : n ? '🐠 看我的魚缸' : '🐠 去買第一條魚'}</button>
+        <button class="btn gbtn fish big ${h ? 'glow' : ''}" id="gFeed">${h ? '🍤 魚餓了，餵魚去' : n ? '🐠 看我的靈魚池' : '🐠 去買第一條魚'}</button>
       </div>`;
   }
   // 上方的金幣顯示
@@ -526,48 +544,49 @@ const Game = (() => {
     if (!el) return;
     el.hidden = !G.on;
     el.textContent = `💰 ${fmt(G.coins)}`;
-    if (!el.onclick) {   // 點金幣：我的角色和魚缸（回去＝回到開始畫面）
-      el.style.cursor = 'pointer'; el.title = '我的角色和魚缸'; el.setAttribute('role', 'button');
+    if (!el.onclick) {   // 點金幣：我的角色和靈魚池（回去＝回到開始畫面）
+      el.style.cursor = 'pointer'; el.title = '我的角色和靈魚池'; el.setAttribute('role', 'button');
       el.onclick = () => showMine(() => (typeof showStart === 'function' ? showStart() : location.reload()));
     }
     if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
-    let fb = document.getElementById('hdTank');   // 🐠 直接進魚缸（2026-12-14 使用者）
+    let fb = document.getElementById('hdTank');   // 🐠 直接進靈魚池（2026-12-14 使用者）
     if (!fb) {
       fb = document.createElement('button'); fb.id = 'hdTank'; fb.className = 'tank-hud'; fb.textContent = '🐠';
-      fb.title = '我的魚缸'; fb.setAttribute('aria-label', '我的魚缸');
+      fb.title = '我的靈魚池'; fb.setAttribute('aria-label', '我的靈魚池');
       fb.onclick = () => { if (typeof Tank !== 'undefined') Tank.show(() => (typeof showStart === 'function' ? showStart() : location.reload())); };
       el.after(fb);
     }
     fb.hidden = !G.on;
   }
 
-  // 點上面的 💰：我的角色（上）＋我的魚缸（下）一頁看完，可以直接去商店（2026-12-14 使用者要的）
+  // 點上面的 💰：我的角色（上）＋我的靈魚池（下）一頁看完，可以直接去商店（2026-12-14 使用者要的）
   function showMine(back) {
     if (!G.on) return;
+    founder();
     const s = stats(G.eq), h = Tank.hungry(), n = Tank.count();
     screen(`<div class="stack g-page g-mine">
-      <div class="g-head"><h2>💰 我的角色和魚缸</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+      <div class="g-head"><h2>💰 我的角色和靈魚池</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
       <div class="g-mine-char">
-        <div class="g-stage" id="gMineAv">${avatar(G.eq, G.look, 6)}</div>
+        <div class="g-stage" id="gMineAv">${aura(avatar(G.eq, G.look, 6))}</div>
         <div class="g-char-info">
-          <div class="g-statline">🧍 Lv.<b>${level()}</b></div>
+          <div class="g-statline">🧍 Lv.<b>${level()}</b>${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button>${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gMineSpin">🎰 拉霸 ×${G.spins}</button>` : ''}</div>
         </div>
       </div>
-      <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的魚缸">
+      <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">
         ${Tank.preview()}
-        <div class="g-tc-label">🐠 我的魚缸${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去看魚缸，按商店買第一條</span>'}</div>
+        <div class="g-tc-label">🐠 我的靈魚池${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去看靈魚池，按商店買第一條</span>'}</div>
       </button>
       <div class="row"><button class="btn g-backbig" id="gBack">${window.RET_LABEL || '← 返回'}</button></div>
-    </div>`, { crumb: '我的角色和魚缸' });
+    </div>`, { crumb: '我的角色和靈魚池' });
     const me = () => showMine(back);
     $('#gBack').onclick = back;
     $('#gMineAv').onclick = $('#gMineChar').onclick = () => showChar(me);
     $('#gMineShop').onclick = () => showShop(me);
-    $('#gMineTank').onclick = () => Tank.show(me);   // 跟首頁「我的魚缸」一樣：全螢幕魚缸
+    $('#gMineTank').onclick = () => Tank.show(me);   // 跟首頁「我的靈魚池」一樣：全螢幕靈魚池
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me);
     $('#gMineLs').onclick = () => showExchange(me);
     // 角色和單字量連動：境界（實力測驗起點＋背熟的字）和實力測驗都在這裡（2026-12-14 使用者）
@@ -582,7 +601,7 @@ const Game = (() => {
     const skin = SKINS[look.skin || 0], shirt = SHIRTS[look.shirt || 0], hair = HAIRS[look.hair || 0];
     const R = [];
     const r = (x, y, w, h, c) => R.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`);
-    const it = s => ITEM[eq[s]];
+    const it = s => { const x = ITEM[eq[s]]; return opts.ref ? refd(x) : eq === G.eq ? eff(x) : x; };
     const mt = s => (it(s) ? MAT[it(s).m] : null);
     // 翅膀（在身體後面）
     const wg = it('wings');
@@ -593,7 +612,7 @@ const Game = (() => {
     }
     // 披風
     const cp = mt('cape');
-    if (cp) { r(6, 10, 8, 17, cp.d); r(5, 26, 10, 1, cp.d); }
+    if (cp) { r(6, 10, 8, 17, cp.d); r(5, 26, 10, 1, cp.d); if (cp.l && it('cape').m === 'founder') { r(6, 10, 8, 1, cp.l); r(5, 26, 10, 1, cp.l); } }
     // 頭
     r(6, 2, 8, 8, skin); r(6, 2, 8, 2, hair); r(6, 4, 1, 2, hair); r(13, 4, 1, 2, hair);
     r(8, 6, 1, 1, '#1d2433'); r(11, 6, 1, 1, '#1d2433'); r(9, 8, 2, 1, '#9b5b4b');
@@ -618,30 +637,52 @@ const Game = (() => {
     const wp = it('weapon');
     if (wp) {
       const m = MAT[wp.m];
+      if (wp.rf) R.push(`<rect x="${wp.kind === 'hammer' ? 12 : 15}" y="${wp.kind === 'hammer' ? 2 : 3}" width="${wp.kind === 'hammer' ? 10 : 4}" height="${wp.kind === 'hammer' ? 7 : 14}" fill="${m.g}" opacity=".45"/>`);   // 淬鍊過的武器有光暈
       if (wp.kind === 'hammer') { r(16, 7, 2, 13, '#6e4a27'); r(13, 3, 8, 5, m.c); r(13, 3, 8, 1, m.l); r(13, 7, 8, 1, m.d); }
       else { r(16, 5, 2, 11, m.c); r(16, 5, 1, 11, m.l); r(17, 4, 1, 1, m.c); r(14, 16, 6, 1, m.d); r(16, 17, 2, 3, '#6e4a27'); }
     }
     if (opts.star && (wp && wp.m === 'star')) R.push('<rect x="0" y="0" width="20" height="30" fill="url(#gl)" opacity=".25"/>');
     return `<svg class="px ${opts.cls || ''}" viewBox="0 0 20 30" width="${20 * scale}" height="${30 * scale}" shape-rendering="crispEdges" aria-hidden="true">${opts.star ? '<defs><radialGradient id="gl"><stop offset="0" stop-color="#e2ccff"/><stop offset="1" stop-color="#e2ccff" stop-opacity="0"/></radialGradient></defs>' : ''}${R.join('')}</svg>`;
   }
+  // 修為特效（2026-12-14 使用者）：照單字量的大境界，人物後面有靈氣、腳下有法陣圈、身邊飄光點
+  const AURA = ['', '#63e6be', '#ffd43b', '#b197fc', '#f783ac', '#ff8787', '#ffa94d', '#ffe066', '#ffffff'];
+  function aura(svg, ri) {
+    if (ri == null) ri = myRi();
+    const c = AURA[ri] || '';
+    if (!c) return `<div class="g-aura r0">${svg}</div>`;
+    const n = Math.min(10, 2 + ri * 2);
+    const pts = Array.from({ length: n }, (_, k) => `<i class="g-pt" style="left:${8 + ((k * 37) % 84)}%;animation-delay:${(k * 0.53) % 3}s;animation-duration:${2.4 + (k % 3) * 0.6}s"></i>`).join('');
+    return `<div class="g-aura r${ri}" style="--ac:${c}">${svg}<div class="g-ring"></div>${ri >= 3 ? '<div class="g-ring g-ring2"></div>' : ''}${ri >= 2 ? pts : ''}</div>`;
+  }
+  // 開山弟子：更新前就有在玩（有裝備、金幣或賺過錢）的人，送稱號和限定披風；12/21 前登入同步進來的也算（給一週讓各台裝置同步）
+  function founder() {
+    if (G.founder || Date.now() >= Date.UTC(2026, 11, 21)) return;
+    if (!((G.owned || []).length || G.earned > 0 || G.coins > 0)) return;
+    G.founder = 1;
+    if (!G.owned.includes('cp_founder')) G.owned.push('cp_founder');
+    save(true);
+    setTimeout(() => { try { toast('🏅 謝謝你是最早一起練單字的玩家！送你「開山弟子」稱號和限定披風，到「我的角色」換上吧！', 4500); } catch (e) { /* */ } }, 1500);
+  }
+  window.addEventListener('gw-est', () => { const el = document.getElementById('gMineAv'); if (el) el.innerHTML = aura(avatar(G.eq, G.look, 6)); });
   const itemIcon = it => avatar({ [it.s]: it.id }, null, 2, { cls: 'icon-only s-' + it.s });
 
   /* ---------------- 商店 ---------------- */
   function showShop(back, slot) {
     slot = slot || 'weapon';
-    const list = ITEMS.filter(x => x.s === slot);
+    const list = ITEMS.filter(x => x.s === slot && (!x.gift || G.owned.includes(x.id)));
+    const ri = myRi();
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
         const own = G.owned.includes(it.id), worn = G.eq[it.s] === it.id;
         const stat = it.atk ? `攻擊 +${it.atk}` : it.def ? `防禦 +${it.def}` : `飛行 +${it.spd}`;
-        return `<div class="g-item ${worn ? 'worn' : ''}">
+        return `${RTIER[it.m] ? '<div class="g-pair">' : ''}<div class="g-item ${worn ? 'worn' : ''}">
           <div class="g-item-pic m-${it.m}">${shopPic(it)}</div>
-          <div class="g-item-txt"><b>${it.n}</b><span class="muted">${stat}</span><span class="g-price">${own ? (worn ? '✓ 穿在身上' : '已擁有') : '💰 ' + fmt(it.p)}</span></div>
+          <div class="g-item-txt"><b>${it.n}</b><span class="muted">${stat}</span><span class="g-price">${own ? (worn ? '✓ 穿在身上' : '已擁有') : it.gift ? '🏅 紀念' : '💰 ' + fmt(it.p)}</span></div>
           ${own ? (worn ? '<button class="btn ghost small-btn" disabled>使用中</button>' : `<button class="btn small-btn" data-eq="${it.id}">換上</button>`)
             : `<button class="btn primary small-btn" data-buy="${it.id}" ${canPay(it.p) ? '' : 'disabled'}>${canPay(it.p) ? '購買' : lack(it.p)}</button>`}
-        </div>`;
+        </div>${refRow(it, own, ri)}${RTIER[it.m] ? '</div>' : ''}`;
       }).join('')}</div>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToChar" style="margin-left:auto">🧍 看我的角色</button></div>
     </div>`, { crumb: '商店' });
@@ -657,8 +698,33 @@ const Game = (() => {
       showShop(back, slot);
     }));
     $$('[data-eq]').forEach(b => (b.onclick = () => { const it = ITEM[b.dataset.eq]; G.eq[it.s] = it.id; save(true); toast(`換上「${it.n}」`); showShop(back, slot); }));
+    $$('[data-rf]').forEach(b => (b.onclick = () => {
+      const it = ITEM[b.dataset.rf], t = RTIER[it.m];
+      if (!G.owned.includes(it.id) || myRi() < t.ri || (G.ls || 0) < t.cost) return;
+      if (!confirm(`要花 ${LS.full(t.cost)}靈石，把「${it.n}」淬鍊成「${refName(it)}」嗎？\n原本的樣子不會不見，之後可以隨時切換。`)) return;
+      G.ls -= t.cost; (G.rf = G.rf || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
+      save(true); hud(); buySound(); toast(`✨ 淬鍊成功！「${refName(it)}」`, 2600);
+      showShop(back, slot);
+    }));
+    $$('[data-rft]').forEach(b => (b.onclick = () => {
+      const id = b.dataset.rft; G.rfOff = G.rfOff || {};
+      if (G.rfOff[id]) delete G.rfOff[id]; else G.rfOff[id] = 1;
+      save(true); toast(G.rfOff[id] ? `換回「${ITEM[id].n}」的樣子` : `換成「${refName(ITEM[id])}」的樣子`); showShop(back, slot);
+    }));
     $('#gBack').onclick = back;
     $('#gToChar').onclick = () => showChar(back);
+  }
+  // 淬鍊那一行：已淬鍊（可切換外觀）／境界不足／還沒買／可以淬鍊
+  function refRow(it, own, ri) {
+    const t = RTIER[it.m]; if (!t) return '';
+    const done = (G.rf || {})[it.id], name = refName(it);
+    const pic = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: true })}</div>`;
+    let right, note;
+    if (done) { note = (G.rfOff || {})[it.id] ? '已淬鍊・現在用原本的樣子' : '已淬鍊・現在用淬鍊的樣子'; right = `<button class="btn small-btn" data-rft="${it.id}">切換外觀</button>`; }
+    else if (ri < t.ri) { note = `🔒 境界不足：單字量要到「${REALM_N[t.ri]}」`; right = '<button class="btn ghost small-btn" disabled>境界不足</button>'; }
+    else if (!own) { note = `先買到「${it.n}」才能淬鍊`; right = '<button class="btn ghost small-btn" disabled>還沒擁有</button>'; }
+    else { note = `花 ${LS.full(t.cost)}靈石`; right = `<button class="btn primary small-btn" data-rf="${it.id}" ${(G.ls || 0) >= t.cost ? '' : 'disabled'}>${(G.ls || 0) >= t.cost ? '淬鍊' : '靈石不夠'}</button>`; }
+    return `<div class="g-item g-rf ${done ? 'done' : ri < t.ri ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>`;
   }
   // 商店小圖：只畫這件裝備（穿在灰色人形上）
   const shopPic = it => avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 2.2);
@@ -671,12 +737,12 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>🧍 我的角色</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
       <div class="g-char">
-        <div class="g-stage">${avatar(G.eq, G.look, 8)}</div>
+        <div class="g-stage">${aura(avatar(G.eq, G.look, 8))}</div>
         <div class="g-char-info">
           <div class="g-statline">Lv.<b>${level()}</b>　勝 ${G.wins}・敗 ${G.losses}</div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
-          <div class="g-slots">${SLOTS.map(sl => { const it = ITEM[G.eq[sl]]; return `<div class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${ITEM[id].n}</option>`).join('')}</select></div>`; }).join('')}</div>
+          <div class="g-slots">${SLOTS.map(sl => { const it = ITEM[G.eq[sl]]; return `<div class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${eff(ITEM[id]).n}</option>`).join('')}</select></div>`; }).join('')}</div>
           <div class="g-look"><span>外觀：</span><button class="btn small-btn" data-lk="skin">膚色</button><button class="btn small-btn" data-lk="shirt">衣服</button><button class="btn small-btn" data-lk="hair">頭髮</button></div>
         </div>
       </div>
@@ -889,7 +955,7 @@ const Game = (() => {
             <div>📖 每組 10 個單字，從①閃卡開始，做完⑤就能領獎勵</div>
             <div>💰 第一次就答對：<b>+500</b>；答錯後訂正答對：<b>+200</b></div>
             <div>🛡️ 用金幣在「裝備商店」買裝備，打扮你的角色</div>
-            <div>🐠 在「魚缸商店」買魚、飼料和裝飾，佈置自己的魚缸</div>
+            <div>🐠 在「靈魚池商店」買魚、飼料和裝飾，佈置自己的靈魚池</div>
             <div>🍤 魚每天會餓，記得每天練完單字去餵魚！</div>
           </div>
           <button class="btn primary big" id="gStart">開始冒險 →</button>
@@ -984,6 +1050,7 @@ const Game = (() => {
   const winSound = () => tone([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.5]], 'square', 0.07);
 
   load();
+  founder();
   // 在其他網站（單字術-影音互動）賺的金幣：同步下來的「jhvocab-game:coinx」總數比上次算過的多，就把差的加進來
   function credit() {
     let x = null;

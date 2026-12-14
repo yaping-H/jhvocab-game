@@ -384,3 +384,26 @@ main { padding-bottom: 96px; }
 #gStreak small { font-weight:600; color:#a0764a; }
 #gStreak.drop { background:#e3f6ff; border-color:#4dabf7; color:#1864ab; animation:gStreakPop .6s ease; }
 @keyframes gStreakPop { 0% { transform:scale(.6); } 60% { transform:scale(1.25); } 100% { transform:scale(1); } }
+
+/* 修為特效（境界光環、法陣、光點）與淬鍊（2026-12-14） */
+.g-aura { position: relative; display: inline-block; line-height: 0; }
+.g-aura > svg { position: relative; z-index: 2; }
+.g-aura:not(.r0)::before { content: ''; position: absolute; left: -18%; right: -18%; top: -6%; bottom: 4%; z-index: 0; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 55%, var(--ac) 0, transparent 68%); opacity: .55; animation: gAuraP 2.6s ease-in-out infinite; }
+.g-ring { position: absolute; left: 8%; right: 8%; bottom: -2%; height: 14%; z-index: 1; border-radius: 50%; border: 3px solid var(--ac);
+  box-shadow: 0 0 10px var(--ac), inset 0 0 8px var(--ac); opacity: .85; animation: gRing 3s ease-in-out infinite; }
+.g-ring2 { left: 18%; right: 18%; bottom: 1%; height: 8%; border-width: 2px; animation-delay: -1.5s; }
+.g-pt { position: absolute; bottom: 12%; width: 6px; height: 6px; z-index: 3; background: var(--ac); box-shadow: 0 0 6px var(--ac); opacity: 0; animation: gPt 3s linear infinite; }
+@keyframes gAuraP { 0%, 100% { opacity: .4; transform: scale(.97); } 50% { opacity: .7; transform: scale(1.03); } }
+@keyframes gRing { 0%, 100% { transform: scaleX(1); opacity: .85; } 50% { transform: scaleX(1.06); opacity: .55; } }
+@keyframes gPt { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .95; } 100% { transform: translateY(-160px); opacity: 0; } }
+.g-title { display: inline-block; padding: 1px 8px; border-radius: 10px; background: linear-gradient(90deg, #c92a2a, #f08c00); color: #fff; font-size: 13px; font-weight: 800; }
+.g-pair { display: flex; flex-direction: column; gap: 4px; }
+.g-rf { padding-top: 6px; padding-bottom: 6px; background: linear-gradient(90deg, rgba(99,230,190,.12), rgba(177,151,252,.12)); border-style: dashed; }
+.g-rf.locked { opacity: .6; filter: grayscale(.6); }
+.g-rf.done { border-style: solid; border-color: #63e6be; }
+.g-rfpic { filter: drop-shadow(0 0 4px #63e6be); }
+/* 有境界光環時，人物後面改成夜空，光才看得清楚 */
+.g-stage:has(.g-aura:not(.r0)) { background: radial-gradient(ellipse at 50% 60%, #26315a 0, #121a33 75%) !important; }
+.g-aura:not(.r0)::before { opacity: .9; left: -30%; right: -30%; background: radial-gradient(ellipse at 50% 55%, var(--ac) 0, transparent 62%); }
+.g-shop { align-items: start; }

@@ -1,6 +1,6 @@
 'use strict';
-/* 單字王 冒險版 — 我的魚缸（原創 SVG 圖、CSS 動畫）
-   用練單字賺的金幣買魚、飼料、裝飾、魚缸升級。每條魚有生命條：每過一天少 1/4，沒血了就躺在缸底，餵飽了就會起來游。 */
+/* 單字王 冒險版 — 我的靈魚池（原創 SVG 圖、CSS 動畫）
+   用練單字賺的金幣買魚、飼料、裝飾、靈魚池升級。每條魚有生命條：每過一天少 1/4，沒血了就躺在缸底，餵飽了就會起來游。 */
 
 const Tank = (() => {
   const KEY = 'jhvocab-game:tank';
@@ -48,7 +48,7 @@ const Tank = (() => {
   };
   const ABIL = {
     gold: '吐出小金幣', clown: '叫同伴一起游', angel: '轉圈圈', tang: '忍者瞬間移動',
-    puffer: '突然膨脹', jelly: '在夜光魚缸裡一直發光', shark: '其他魚會趕快讓路', rainbow: '灑出彩虹星星',
+    puffer: '突然膨脹', jelly: '在夜光靈魚池裡一直發光', shark: '其他魚會趕快讓路', rainbow: '灑出彩虹星星',
   };
   // 吐什麼（2026-12-14 使用者）：[種類, 數量, 機率%]；coin＝金幣，ls＝靈石（以下品算：1＝下品、10＝中品）
   // 越貴的魚越可能吐靈石；中品機率很低，免得錢變多太快
@@ -100,12 +100,12 @@ const Tank = (() => {
     { id: 'night', n: '夜光紫', p: 250000, a: '#8a7bff', b: '#241a5e' },
   ];
   const CL = Object.fromEntries(COLORS.map(c => [c.id, c]));
-  const UPGRADES = [{ id: 'bubbles', n: '泡泡機（缸裡一直冒泡泡）', p: 400000 }, { id: 'light', n: '魚缸燈光（會照下光線）', p: 300000 }];
+  const UPGRADES = [{ id: 'bubbles', n: '泡泡機（缸裡一直冒泡泡）', p: 400000 }, { id: 'light', n: '靈魚池燈光（會照下光線）', p: 300000 }];
 
   const DEF = () => ({ v: 1, fish: [], decor: [], food: 0, color: 'sea', colors: ['sea'], up: [], seq: 0 });
   let T = DEF();
   try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && raw.v) T = { ...DEF(), ...raw }; } catch (e) { /* ignore */ }
-  if (!T.decor.includes('weed')) T.decor.unshift('weed'); // 每個魚缸都送一棵水草
+  if (!T.decor.includes('weed')) T.decor.unshift('weed'); // 每個靈魚池都送一棵水草
   // 舊資料：用「上次餵的日子」換算成時間（餓的速度改成每小時一點點）
   { const d = new Date(), td = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);   // 跟 app.js 的 today() 一樣
     T.fish.forEach(f => { if (f.ft == null) f.ft = Date.now() - Math.max(0, td - (f.fed == null ? td : f.fed)) * 864e5; }); }
@@ -197,7 +197,7 @@ const Tank = (() => {
     }
     return `<svg class="fsh" viewBox="0 -4 64 52" width="${w}" height="${h}" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
   }
-  // 魚缸背景：只有光束、亮光和愛心泡泡（石頭、蘑菇、水晶這些要在商店買）
+  // 靈魚池背景：只有光束、亮光和愛心泡泡（石頭、蘑菇、水晶這些要在商店買）
   const SCENE_BG = `<svg class="fk-scene-bg" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="scRay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <radialGradient id="scGlow" cx=".35" cy=".3" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
     <rect width="400" height="300" fill="url(#scGlow)"/>
@@ -228,7 +228,7 @@ const Tank = (() => {
     return `<svg viewBox="0 0 60 62" width="${w}" height="${Math.round(w * 62 / 60)}" aria-hidden="true">${art}</svg>`;
   }
 
-  /* ---------------- 我的魚缸 ---------------- */
+  /* ---------------- 我的靈魚池 ---------------- */
   let raf = 0, curBack = null;
   function show(back) {
     curBack = back;
@@ -253,7 +253,7 @@ const Tank = (() => {
         ${T.up.includes('bubbles') ? '<div class="fk-machine"></div>' : ''}
         <div class="fk-sand"></div>
         <div id="fkFx"></div>
-        ${T.fish.length ? '' : '<div class="fk-empty">魚缸還是空的～<br>去「魚缸商店」買第一條魚吧！</div>'}
+        ${T.fish.length ? '' : '<div class="fk-empty">靈魚池還是空的～<br>去「靈魚池商店」買第一條魚吧！</div>'}
         ${EVENTS.length ? '<button class="fk-event" id="fkEvent" aria-label="活動">🎉<span>活動</span></button>' : ''}
       </div>
       <div class="fk-bar">
@@ -262,7 +262,7 @@ const Tank = (() => {
         <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
         <button class="fk-mini" id="fkShop">🛒 商店</button>
       </div>
-    </div>`, { crumb: '我的魚缸' });
+    </div>`, { crumb: '我的靈魚池' });
     $('#gBack').onclick = () => { stop(); stopMusic(); back(); };
     $('#fkShop').onclick = () => { stop(); stopMusic(); showShop(() => show(back)); };
     const ev = document.getElementById('fkEvent'); if (ev) ev.onclick = showEvents;
@@ -275,9 +275,9 @@ const Tank = (() => {
   }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
 
-  /* ---------------- 活動（魚缸右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
+  /* ---------------- 活動（靈魚池右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
   const EVENTS = [
-    { id: 'music', icon: '🎵', n: '魚缸音樂會', d: '20,000 金幣（金幣不夠也可以用靈石付），有驚喜！打開你的喇叭，快來參加！', p: 20000, run: () => playMusic(15) },
+    { id: 'music', icon: '🎵', n: '靈魚池音樂會', d: '20,000 金幣（金幣不夠也可以用靈石付），有驚喜！打開你的喇叭，快來參加！', p: 20000, run: () => playMusic(15) },
   ];
   function showEvents() {
     const old = document.getElementById('fkEvPop'); if (old) { old.remove(); return; }
@@ -297,7 +297,7 @@ const Tank = (() => {
       el.remove(); e.run();
     }));
   }
-  // 魚缸音樂：網頁自己用聲音合成（不用音樂檔，沒有版權問題）：慢慢的五聲音階琶音＋柔和的和弦
+  // 靈魚池音樂：網頁自己用聲音合成（不用音樂檔，沒有版權問題）：慢慢的五聲音階琶音＋柔和的和弦
   let music = null;
   function stopMusic() { if (music) { try { music.g.gain.cancelScheduledValues(0); music.g.gain.setTargetAtTime(0, music.ac.currentTime, 0.1); setTimeout(() => music && music.ac.close(), 400); } catch (e) { /* */ } music = null; const t = document.getElementById('fkTank'); if (t) t.classList.remove('fk-party'); } }
   function playMusic(secs) {
@@ -341,7 +341,7 @@ const Tank = (() => {
       o.tx = o.x; o.ty = o.y;
       return o;
     });
-    // 障礙物：裝飾品的位置（相對魚缸），每半秒更新一次（玩家可能拖動裝飾）
+    // 障礙物：裝飾品的位置（相對靈魚池），每半秒更新一次（玩家可能拖動裝飾）
     let obs = [], obsT = 0;
     const readObs = () => {
       const tr = tank.getBoundingClientRect();
@@ -471,7 +471,7 @@ const Tank = (() => {
     else if (s.act === 'sparkle') fx(x, y, ['🌈', '⭐', '✨', '🌟'], 'rb');
     blip(500 + Math.random() * 400);
   }
-  // 魚缸上方：撿到的寶石，每一種一個圖案＋數量
+  // 靈魚池上方：撿到的寶石，每一種一個圖案＋數量
   const gemBar = () => SPECIES.filter(sp => T.gems[sp.id]).map(sp => `<span class="fk-gemc" title="${sp.n}">${gemSvg(sp.id, 18)}<b>${T.gems[sp.id]}</b></span>`).join('');
   function pickGem(el) {
     const id = +el.dataset.id, g = T.floor.find(z => z.id === id);
@@ -539,7 +539,7 @@ const Tank = (() => {
   function feed() {
     if (!T.fish.length) return;
     if (T.food <= 0) {
-      if (confirm('飼料吃完了！要去「魚缸商店」買飼料嗎？')) { stop(); const back = $('#gBack').onclick; showShop(() => show(() => back && back())); }
+      if (confirm('飼料吃完了！要去「靈魚池商店」買飼料嗎？')) { stop(); const back = $('#gBack').onclick; showShop(() => show(() => back && back())); }
       return;
     }
     if (!canEat()) { toast('魚都吃得飽飽的，過一陣子再來餵吧！'); return; }
@@ -576,7 +576,7 @@ const Tank = (() => {
       $$('.fk-fish', tank).forEach(el => { const r = el.getBoundingClientRect(), tr = tank.getBoundingClientRect(); fx(r.left - tr.left + 30, r.top - tr.top, ['💗']); });
       const s = document.querySelector('.fk-status');
       if (s) s.innerHTML = `😊 魚都吃飽了！<span>飼料：<b>${T.food}</b> 份</span><span>魚：${T.fish.length} / ${MAX_FISH}</span>`;
-      // 長大了：重畫魚缸並慶祝；沒長大也更新進度點點
+      // 長大了：重畫靈魚池並慶祝；沒長大也更新進度點點
       setTimeout(() => {
         if (!document.body.contains(tank) || !curBack) return;
         show(curBack);
@@ -592,7 +592,7 @@ const Tank = (() => {
     }, 1400);
   }
 
-  /* ---------------- 魚缸商店 ---------------- */
+  /* ---------------- 靈魚池商店 ---------------- */
   function showShop(back, tab) {
     tab = tab || 'fish';
     const TABS = { fish: '🐟 魚', food: '🍤 飼料', decor: '🪸 裝飾', tank: '✨ 升級', gems: '💎 寶石・靈石' };
@@ -605,11 +605,11 @@ const Tank = (() => {
         <div class="g-item-txt"><b>？？？</b><span class="muted">還沒解鎖：先買到上面最貴的魚，就會再開放兩種</span></div></div>`;
         return `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, [v.c, v.c2])}</div>
         <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">吐：${dropText(s.id)} ${dropIcons(s.id, 14)}<br>能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
-        ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>魚缸滿了</button>' : btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('');
+        ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>靈魚池滿了</button>' : btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('');
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
         <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>`;
     else if (tab === 'decor') rows = DECOR.map(d => `<div class="g-item"><div class="g-item-pic fk-pic">${decorSvg(d.id, 40)}</div>
-        <div class="g-item-txt"><b>${d.n}</b><span class="muted">放進魚缸後可以拖到喜歡的位置，點一下會動</span><span class="g-price">💰 ${fmt(d.p)}</span></div>${btn('decor:' + d.id, d.p, T.decor.includes(d.id))}</div>`).join('');
+        <div class="g-item-txt"><b>${d.n}</b><span class="muted">放進靈魚池後可以拖到喜歡的位置，點一下會動</span><span class="g-price">💰 ${fmt(d.p)}</span></div>${btn('decor:' + d.id, d.p, T.decor.includes(d.id))}</div>`).join('');
     else if (tab === 'gems') {
       const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0), tls = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][2], 0);
       rows = '<p class="muted small" style="margin:0 0 4px">大魚每天餵飽後會在缸底留下寶石（進化後掉更多），點一下就能撿起來。一般的魚吐寶石，可以換金幣；鯊魚寶寶和彩虹魚吐下品靈石！</p>'
@@ -621,14 +621,14 @@ const Tank = (() => {
     else rows = UPGRADES.map(u => `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:28px">${u.id === 'bubbles' ? '🫧' : '💡'}</div>
         <div class="g-item-txt"><b>${u.n}</b><span class="g-price">💰 ${fmt(u.p)}</span></div>${btn('up:' + u.id, u.p, T.up.includes(u.id))}</div>`).join('')
       + COLORS.map(c => `<div class="g-item ${T.color === c.id ? 'worn' : ''}"><div class="g-item-pic fk-pic" style="background:linear-gradient(${c.a},${c.b})"></div>
-        <div class="g-item-txt"><b>魚缸顏色：${c.n}</b><span class="g-price">${c.p ? '💰 ' + fmt(c.p) : '免費'}</span></div>
+        <div class="g-item-txt"><b>靈魚池顏色：${c.n}</b><span class="g-price">${c.p ? '💰 ' + fmt(c.p) : '免費'}</span></div>
         ${T.colors.includes(c.id) ? (T.color === c.id ? '<button class="btn ghost small-btn" disabled>使用中</button>' : `<button class="btn small-btn" data-color="${c.id}">換這個</button>`) : btn('color:' + c.id, c.p, false)}</div>`).join('');
     screen(`<div class="stack g-page">
-      ${Game.shopSwitch('tank', '<button class="btn gbtn fk-backtank" id="fkGo">🐠 返回魚缸</button>')}
+      ${Game.shopSwitch('tank', '<button class="btn gbtn fk-backtank" id="fkGo">🐠 返回靈魚池</button>')}
       <div class="g-tabs">${Object.entries(TABS).map(([k, v]) => `<button class="${k === tab ? 'on' : ''}" data-t="${k}">${v}</button>`).join('')}</div>
       <div class="g-shop">${rows}</div>
       <div class="row"><button class="btn ghost" id="fkVocab">📖 回單字</button></div>
-    </div>`, { crumb: '魚缸商店' });
+    </div>`, { crumb: '靈魚池商店' });
     Game.bindShopSwitch(back);
     $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.t)));
     $('#fkGo').onclick = () => show(back);
@@ -663,7 +663,7 @@ const Tank = (() => {
       else T.food += FOOD.portions;
       save();
       tone2([[523, 0, 0.1], [784, 0.1, 0.1], [1047, 0.2, 0.25]]);
-      toast(kind === 'fish' ? `${label}小小魚住進你的魚缸了！${opened ? `商店解鎖了 ${opened} 種新的魚！` : ''}` : kind === 'food' ? `買了 ${FOOD.portions} 份飼料` : `買到「${item.n}」！`);
+      toast(kind === 'fish' ? `${label}小小魚住進你的靈魚池了！${opened ? `商店解鎖了 ${opened} 種新的魚！` : ''}` : kind === 'food' ? `買了 ${FOOD.portions} 份飼料` : `買到「${item.n}」！`);
       showShop(back, tab);
     }));
   }
@@ -672,19 +672,19 @@ const Tank = (() => {
   const tone2 = seq => { try { _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(); const t0 = _ac.currentTime; seq.forEach(([f, at, d]) => { const o = _ac.createOscillator(), g = _ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(0.08, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t0 + at + d); o.connect(g).connect(_ac.destination); o.start(t0 + at); o.stop(t0 + at + d + 0.05); }); } catch (e) { /* ignore */ } };
   const blip = f => tone2([[f, 0, 0.08], [f * 1.5, 0.07, 0.12]]);
 
-  // 首頁綠框右邊的小魚缸（靜態小圖，只有輕輕上下浮動，不吃效能）
+  // 首頁綠框右邊的小靈魚池（靜態小圖，只有輕輕上下浮動，不吃效能）
   function preview() {
     const col = CL[T.color] || COLORS[0];
     const fish = T.fish.slice(0, 5).map(f => fishSvg(f.sp, 34, f.col)).join('');
     return `<div class="g-tc-water" style="--wa:${col.a};--wb:${col.b}">${fish || '<span class="g-tc-empty">還沒有魚</span>'}<div class="g-tc-sand"></div></div>`;
   }
-  // 拉霸用：魚缸商店的獎品清單（越貴 w 越小）＋ 發獎
+  // 拉霸用：靈魚池商店的獎品清單（越貴 w 越小）＋ 發獎
   function prizePool() {
     const L = [];
     SPECIES.forEach(sp => L.push({ key: 'fish:' + sp.id, n: sp.n + '（小小魚）', p: sp.p, pic: w => fishSvg(sp.id, w, [sp.vs[0].c, sp.vs[0].c2]) }));
     DECOR.filter(d => d.id !== 'weed').forEach(d => L.push({ key: 'decor:' + d.id, n: d.n, p: d.p, pic: w => decorSvg(d.id, w) }));
     L.push({ key: 'food', n: FOOD.n, p: FOOD.p, pic: () => '<span class="g-sl-emo">🍤</span>' });
-    COLORS.filter(c => c.p).forEach(c => L.push({ key: 'color:' + c.id, n: '魚缸顏色：' + c.n, p: c.p, pic: () => `<span class="g-sl-col" style="background:linear-gradient(${c.a},${c.b})"></span>` }));
+    COLORS.filter(c => c.p).forEach(c => L.push({ key: 'color:' + c.id, n: '靈魚池顏色：' + c.n, p: c.p, pic: () => `<span class="g-sl-col" style="background:linear-gradient(${c.a},${c.b})"></span>` }));
     UPGRADES.forEach(u => L.push({ key: 'up:' + u.id, n: u.n.replace(/（.*/, ''), p: u.p, pic: () => `<span class="g-sl-emo">${u.id === 'bubbles' ? '🫧' : '💡'}</span>` }));
     return L;
   }
@@ -692,14 +692,14 @@ const Tank = (() => {
   function grantPrize(key) {
     const [kind, id] = key.split(':');
     if (kind === 'fish') {
-      if (T.fish.length >= MAX_FISH) return { dup: true, n: SP[id].n, why: '魚缸滿了' };
+      if (T.fish.length >= MAX_FISH) return { dup: true, n: SP[id].n, why: '靈魚池滿了' };
       const v = SP[id].vs[Math.random() < 0.5 ? 0 : 1];
       T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
       save(); return { dup: false, n: `${SP[id].n}（${v.n}）小小魚` };
     }
     if (kind === 'food') { T.food += FOOD.portions; save(); return { dup: false, n: FOOD.n }; }
     if (kind === 'decor') { if (T.decor.includes(id)) return { dup: true, n: DC[id].n }; T.decor.push(id); save(); return { dup: false, n: DC[id].n }; }
-    if (kind === 'color') { if (T.colors.includes(id)) return { dup: true, n: '魚缸顏色：' + CL[id].n }; T.colors.push(id); T.color = id; save(); return { dup: false, n: '魚缸顏色：' + CL[id].n }; }
+    if (kind === 'color') { if (T.colors.includes(id)) return { dup: true, n: '靈魚池顏色：' + CL[id].n }; T.colors.push(id); T.color = id; save(); return { dup: false, n: '靈魚池顏色：' + CL[id].n }; }
     if (kind === 'up') { const u = UPGRADES.find(x => x.id === id); if (T.up.includes(id)) return { dup: true, n: u.n.replace(/（.*/, '') }; T.up.push(id); save(); return { dup: false, n: u.n.replace(/（.*/, '') }; }
     return { dup: true, n: '' };
   }
