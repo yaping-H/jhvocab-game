@@ -457,3 +457,11 @@ table.words .zh-cell { word-break: break-word; }
 .action.pt-home:not(.pt-done) { max-width:520px; margin-left:auto; margin-right:auto; padding-top:10px; padding-bottom:10px; }
 .action.pt-home:not(.pt-done) h3 { display:inline; margin:0 6px 0 0; font-size:1.05em; }
 .action.pt-home:not(.pt-done) p { display:inline; font-size:.9em; }
+
+/* 手機橫拿：上面的標題列變薄（2026-12-14 使用者） */
+@media (orientation: landscape) and (max-height: 520px) {
+  #topbar { min-height: 34px; padding-top: max(3px, env(safe-area-inset-top)); padding-bottom: 3px; gap: 10px; }
+  #title { font-size: 15px; }
+  #crumb { font-size: 12px; }
+  main { padding-top: 8px; }
+}

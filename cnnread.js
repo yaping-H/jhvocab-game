@@ -686,18 +686,23 @@
   .cv-cap, .cv-fs { display:none; }
   .cv-fsok .cv-fs { display:block; position:absolute; right:8px; top:8px; z-index:7; border:0; border-radius:10px; background:rgba(0,0,0,.55); color:#fff; font-size:18px; width:38px; height:34px; cursor:pointer; }
   .cv-vid:fullscreen { border-radius:0; aspect-ratio:auto; width:100vw; height:100vh; }
-  .cv-vid:fullscreen .cv-cap { display:block; position:absolute; left:50%; bottom:56px; transform:translateX(-50%); z-index:6; width:min(92%,900px); background:rgba(10,14,28,.78); color:#fff; border-radius:14px; padding:8px 14px; text-align:center; }
+  .cv-vid:fullscreen .cv-cap { display:none; position:absolute; left:50%; bottom:56px; transform:translateX(-50%); z-index:6; width:min(92%,900px); background:rgba(10,14,28,.78); color:#fff; border-radius:14px; padding:8px 14px; text-align:center; }
   .cv-vid:fullscreen .cv-cap .cv-en { font-size:24px; line-height:1.4; } .cv-vid:fullscreen .cv-cap .cv-zh { font-size:17px; color:#dfe6f5; }
   .cv-vid:fullscreen .cv-cap .cv-pop { color:var(--ink,#1d2433); text-align:left; }
   @media (orientation:landscape) and (max-height:520px) {
     body:has(.cv-play) #topbar { display:none; }
     main:has(.cv-play) { max-width:none; padding:6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); }
     .card.cv-play { max-width:none; margin:0; padding:8px 10px; display:grid; grid-template-columns:58% 1fr; grid-template-rows:auto auto auto 1fr; column-gap:12px; height:calc(100dvh - 12px); box-sizing:border-box; }
-    .cv-play > .cnr-vid.cv-vid { grid-column:1; grid-row:1 / span 4; position:relative; top:auto; align-self:center; margin:0; }
+    .cv-play > .cnr-vid.cv-vid { grid-column:1; grid-row:1 / span 3; position:relative; top:auto; align-self:center; margin:0; }
     .cv-play > .cnr-back, .cv-play > .cv-top, .cv-play > .cv-bar, .cv-play > .cv-sents { grid-column:2; }
-    .cv-play > .cnr-back { margin:0; justify-self:start; }
-    .cv-play > .cv-top { font-size:15px; margin:2px 0; }
-    .cv-play > .cv-bar { font-size:13px; margin:2px 0 4px; }
+    .card.cv-play { grid-template-rows:auto auto 1fr; }
+    .cv-play > .cnr-back { margin:0; justify-self:start; grid-row:1; align-self:center; }
+    .cv-play > .cv-top { font-size:15px; margin:2px 0; grid-row:2; }
+    .cv-play > .cv-bar { font-size:12px; margin:0; grid-row:1; justify-self:end; gap:8px; flex-wrap:nowrap; }   /* 捲動／中文／字幕大小擠到右上，和「← 清單」同一行 */
+    .cv-play > .cv-bar #cvCnt { display:none; }
+    .cv-play > .cv-bar .cv-fsz input[type=range] { width:64px; }
+    .cv-play > .cv-sents { grid-row:3; }
+    .cv-play .cv-lx { display:none; }
     .cv-play > .cv-sents { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
     .cnr-lvf { max-width:calc((100dvh - 40px) * 16 / 9); margin:0 auto; }
     .cv-play .cv-en { font-size:calc(20px * var(--cvs, 1)); } .cv-play .cv-zh { font-size:calc(16px * var(--cvs, 1)); }
@@ -1123,10 +1128,10 @@
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     screen(`<div class="card cnr-play cv-play">
-      <button class="cnr-back" id="cnrBack">← 影片清單</button>
+      <button class="cnr-back" id="cnrBack">← <span class="cv-lx">影片</span>清單</button>
       <div class="cv-top" id="cvTitle">讀取中…</div>
       <div class="cnr-vid cv-vid${FS_OK ? ' cv-fsok' : ''}" id="cvBox"><div id="cnrVid"></div>${OWN ? '<div class="cv-end" id="cvEnd" hidden></div>' : ''}<div class="cv-cap" id="cvCapF"></div><button class="cv-fs" id="cvFs" title="全螢幕（字幕也一起放大，字一樣可以點）" aria-label="全螢幕">⛶</button></div>
-      <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> 跟著影片捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><label class="cv-fsz" title="字幕大小">字<input type="range" id="cvFsz" min="0.7" max="1.8" step="0.05"><b>字</b><button class="cv-fsr" id="cvFszR" type="button">還原</button></label><span class="muted small" id="cvCnt"></span></div>
+      <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> <span class="cv-lx">跟著影片</span>捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><label class="cv-fsz" title="字幕大小">字<input type="range" id="cvFsz" min="0.7" max="1.8" step="0.05"><b>字</b><button class="cv-fsr" id="cvFszR" type="button">還原</button></label><span class="muted small" id="cvCnt"></span></div>
       <div class="cv-sents" id="cvSents"></div>
     </div>`, { crumb: '看影片學單字' });
     document.getElementById('cnrBack').onclick = () => toList('', 'vid');
