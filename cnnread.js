@@ -849,6 +849,39 @@
     .cnr-play:not(.cv-play) .cnr-vid { width:min(100%, max(320px, calc((100vh - var(--cnr-used, 520px)) * 16 / 9))); margin:8px auto 0; }
     .cnr-hint:empty { min-height:0; margin:0; }
     .cnr-ctl { margin-top:8px; }
+  }
+  /* 手機橫拿：背單字（閃卡、測驗題）一個畫面放得下；直的不變（2026-12-14 使用者） */
+  @media (orientation:landscape) and (max-height:520px) {
+    body:has(.cnr-play:not(.cv-play)) #topbar { display:none; }
+    main:has(.cnr-play:not(.cv-play)) { padding:4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
+    .card.cnr-play:not(.cv-play) { max-width:none; margin:0; padding:6px 14px; }
+    .cnr-play .cnr-hd { margin:0; }
+    .cnr-play .cnr-tl { margin:2px 0; }
+    .cnr-play .cnr-steps { margin:0 0 2px; }
+    .cnr-play .cnr-word { font-size:30px; line-height:1.1; }
+    .cnr-play .cnr-kk { font-size:15px; }
+    .cnr-play .cnr-zh { font-size:18px; margin-top:0; }
+    .cnr-play .ex { margin-top:4px; padding:4px 10px; }
+    .cnr-play .ex-en { font-size:17px; line-height:1.35; }
+    .cnr-play .ex-zh { font-size:13px; }
+    .cnr-play:not(.cv-play) .cnr-vid { width:min(100%, max(200px, calc((100dvh - 210px) * 16 / 9))); margin:4px auto 0; }
+    .cnr-play .cnr-hint:empty { min-height:0; margin:0; }
+    .cnr-play .cnr-ctl { position:static; margin:4px 0 0; padding:0; border-top:0; flex-wrap:nowrap; }
+    .cnr-play .cnr-ctl .btn { flex:0 1 auto; padding:6px 14px; font-size:14px; }
+    .cnr-play .pr-head { margin-bottom:2px; font-size:12px; }
+    .cnr-play .pr-word { font-size:28px; margin:0; }
+    .cnr-play .pr-ph { font-size:14px; }
+    .cnr-play .pr-ex { font-size:15px; line-height:1.35; margin:2px auto 0; }
+    .cnr-play .pr-hint { font-size:12px; margin:2px 0; }
+    .cnr-play .pr-bigzh { font-size:20px; margin:2px 0 0; }
+    .cnr-play .pr-opts { grid-template-columns:repeat(4,minmax(0,1fr)); max-width:none; gap:6px; margin:6px auto 4px; }
+    .cnr-play .pr-opts button { font-size:16px !important; padding:8px 6px !important; }
+    .cnr-play .pr-rv { margin-top:2px; font-size:16px; }
+    .cnr-play .pr-blanks { font-size:30px; margin:2px 0; }
+    .cnr-play .pr-letters { margin:4px 0; }
+    .cnr-play .pr-letters button { padding:6px 14px; }
+    .cnr-play .pr-tools { margin-top:4px; gap:6px; }
+    .cnr-play .pr-tools button { padding:5px 10px; font-size:13px; }
   }`;
   function css() {
     if (document.getElementById('cnrCss')) return;
