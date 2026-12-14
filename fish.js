@@ -50,7 +50,27 @@ const Tank = (() => {
     gold: '吐出小金幣', clown: '叫同伴一起游', angel: '轉圈圈', tang: '忍者瞬間移動',
     puffer: '突然膨脹', jelly: '在夜光魚缸裡一直發光', shark: '其他魚會趕快讓路', rainbow: '灑出彩虹星星',
   };
-  const MAX_GEMS_FLOOR = 20;
+  // 吐什麼（2026-12-14 使用者）：[種類, 數量, 機率%]；coin＝金幣，ls＝靈石（以下品算：1＝下品、10＝中品）
+  // 越貴的魚越可能吐靈石；中品機率很低，免得錢變多太快
+  const DROP = {
+    gold: [['coin', 1000, 100]],
+    clown: [['coin', 2500, 70], ['ls', 1, 30]],
+    angel: [['coin', 4000, 65], ['ls', 1, 35]],
+    tang: [['coin', 5000, 60], ['ls', 1, 40]],
+    puffer: [['coin', 6000, 50], ['ls', 1, 45], ['ls', 10, 5]],
+    jelly: [['coin', 7500, 40], ['ls', 1, 52], ['ls', 10, 8]],
+    shark: [['ls', 1, 90], ['ls', 10, 10]],
+    rainbow: [['ls', 2, 85], ['ls', 10, 15]],
+  };
+  const rollDrop = sp => { const t = DROP[sp] || DROP.gold; let r = Math.random() * 100;
+    for (const [k, a, pc] of t) { if ((r -= pc) < 0) return { k, a }; } const [k, a] = t[0]; return { k, a }; };
+  const COINSVG = (w = 22) => `<svg viewBox="0 0 20 20" width="${w}" height="${w}" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#ffd43b" stroke="#e0a800" stroke-width="1.6"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="#e0a800" stroke-width="1.2"/><path d="M7 6 L9 4" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+  const lsGrade = a => a >= 10 ? '中品' : '下品';
+  const dropIcon = (g, w) => g.k === 'coin' ? COINSVG(w) : (window.LS && LS.icon ? LS.icon(lsGrade(g.a), w) : '💎');
+  const dropName = (k, a) => k === 'coin' ? '金幣' : lsGrade(a);
+  const dropText = sp => [...new Set((DROP[sp] || []).map(([k, a]) => dropName(k, a)))].join('/');
+  const dropIcons = (sp, w = 12) => [...new Set((DROP[sp] || []).map(([k, a]) => k + lsGrade(a)))].map(x => x.startsWith('coin') ? COINSVG(w) : (window.LS && LS.icon ? LS.icon(x.slice(2), w) : '')).join('');
+  const MAX_GEMS_FLOOR = 30;
   function gemSvg(sp, w = 22) {
     if (GEM[sp][2] && window.LS && LS.icon) return LS.icon('下品', w);   // 吐靈石的魚：用靈石的樣子（下品＝白色）
     const c = SP[sp].c;
@@ -216,8 +236,9 @@ const Tank = (() => {
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">
         <div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
         <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${f.ad}/${EVO_DAYS[f.e]}` : `👑 ${EVO[f.sp][1]}`}</div>
+        <div class="fk-drop">吐 ${dropIcons(f.sp)}</div>
         <div class="fk-body">${f.e ? CROWN : ''}${fishSvg(f.sp, Math.round(Math.min(innerWidth * 0.36, (f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * 2 * (innerWidth >= 900 ? 1.35 : 1) * SCALE[f.g] * EVO_SCALE[f.e])), f.col)}</div></div>`).join('');
-    const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${gemSvg(g.sp)}</div>`).join('');
+    const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${g.k ? dropIcon(g, 24) : gemSvg(g.sp)}</div>`).join('');
     // 裝飾的位置：玩家拖過就用存下來的位置（left %、離缸底的高度 %），沒拖過就自動排開
     const decorHtml = T.decor.map((d, i) => { const p = T.dpos[d] || { x: 4 + (i * 13) % 86, y: 0 };
       return `<div class="fk-decor d-${d}" data-d="${d}" style="left:${p.x}%;bottom:calc(22px + ${p.y}%)">${decorSvg(d, d === 'ship' || d === 'castle' ? 92 : 64)}</div>`; }).join('');
@@ -456,6 +477,17 @@ const Tank = (() => {
     const id = +el.dataset.id, g = T.floor.find(z => z.id === id);
     if (!g) return;
     T.floor = T.floor.filter(z => z.id !== id);
+    if (g.k) {   // 新的掉落：按了才收，直接進錢包／靈石，叮噹一聲
+      if (g.k === 'coin') Game.addCoins(g.a); else Game.addLs(g.a);
+      T.gemAll[g.sp] = (T.gemAll[g.sp] || 0) + 1;
+      save();
+      const r = el.getBoundingClientRect(), t = $('#fkTank').getBoundingClientRect();
+      fx(r.left - t.left, r.top - t.top - 10, [g.k === 'coin' ? `+${fmt(g.a)}` : `+1 ${lsGrade(g.a)}`]);
+      el.remove();
+      if (g.k === 'coin') tone2([[1568, 0, 0.07], [2093, 0.07, 0.18]]); else tone2([[1319, 0, 0.1], [1760, 0.1, 0.12], [2637, 0.22, 0.3]]);
+      if (Game.hud) Game.hud();
+      return;
+    }
     T.gems[g.sp] = (T.gems[g.sp] || 0) + 1;
     T.gemAll[g.sp] = (T.gemAll[g.sp] || 0) + 1; // 一輩子收集的數量（之後換神秘魚用）
     save();
@@ -521,7 +553,7 @@ const Tank = (() => {
         if (wasAdult) {
           f.ad = (f.ad || 0) + 1;
           if (f.e < 2 && f.ad >= EVO_DAYS[f.e]) { f.e++; evolved.push(f); }
-          if (alive) for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1 }); gems++; }
+          if (alive) for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); gems++; }
         }
         f.st = alive ? (f.st || 0) + 1 : 1;   // 沒有餓到躺平就算連續
         f.ld = t;
@@ -555,7 +587,7 @@ const Tank = (() => {
             : grown.length === 1 ? `🎉 ${SP[grown[0].sp].n}長大成「${STAGES[grown[0].g]}」了！` : `🎉 有 ${grown.length} 條魚長大了！`, 2500);
           const t2 = $('#fkTank');
           $$('.fk-fish', t2).forEach(el => { if (happy.includes(T.fish[+el.dataset.i])) { const o = (t2._fish || []).find(z => z.el === el); if (o) fx(o.x + 20, o.y, ['🎉', '⭐', '✨']); } });
-        } else if (gems) toast(`💎 魚在缸底留下了 ${gems} 顆寶石，點一下撿起來！`, 2500);
+        } else if (gems) toast(`魚在缸底吐了 ${gems} 個寶物，點一下收起來！`, 2500);
       }, 900);
     }, 1400);
   }
@@ -572,7 +604,7 @@ const Tank = (() => {
         if (i >= T.unl) return `<div class="g-item fk-locked"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, ['#b9bec7', '#d5d9e0'])}<span class="fk-q">？</span></div>
         <div class="g-item-txt"><b>？？？</b><span class="muted">還沒解鎖：先買到上面最貴的魚，就會再開放兩種</span></div></div>`;
         return `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, [v.c, v.c2])}</div>
-        <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
+        <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">吐：${dropText(s.id)} ${dropIcons(s.id, 14)}<br>能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
         ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>魚缸滿了</button>' : btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('');
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
         <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>`;
