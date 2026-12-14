@@ -119,35 +119,41 @@
   };
 
   /* ---------------- 後端：密碼換通行證 ---------------- */
-  // 每次錄音評分都要向後端拿一張新的通行證 = 算一次（全部人合計每月有上限，台灣時間每月 1 號歸零）
-  let quota = null; // { used, limit }
-  function who() { try { const a = JSON.parse(localStorage.getItem('jhvocab-sync')); return (a && a.id) || ''; } catch (e) { return ''; } }
+  // 每次錄音評分都要向後端拿一張新的通行證，並算進這段錄音的秒數。要登入雲端同步的代號，
+  // 每個代號每月有秒數上限、全部人合計也有上限（台灣時間每月 1 號歸零）
+  let quota = null; // { used, limit, per, mine, login }（單位：秒）
+  function acct() { try { const a = JSON.parse(localStorage.getItem('jhvocab-sync')); return a && a.id && a.pw ? { id: a.id, spw: a.pw } : {}; } catch (e) { return {}; } }
   async function callToken(body) {
     if (!API) throw Object.assign(new Error('off'), { code: 'off' });
     let r;
     try {
-      r = await fetch(API.replace(/\/$/, '') + '/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      r = await fetch(API.replace(/\/$/, '') + '/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...acct() }) });
     } catch (e) { throw Object.assign(new Error('net'), { code: 'net' }); }
     if (r.status === 401) throw Object.assign(new Error('pw'), { code: 'pw' });
     let j = {}; try { j = await r.json(); } catch (e) { /* ignore */ }
-    if (j.limit) quota = { used: j.used, limit: j.limit };
-    if (r.status === 429) throw Object.assign(new Error('quota'), { code: 'quota' });
+    if (j.limit) quota = { used: j.used, limit: j.limit, per: j.per, mine: j.mine, login: !!j.login };
+    if (r.status === 403 && j.error === 'login') throw Object.assign(new Error('login'), { code: 'login' });
+    if (r.status === 429) throw Object.assign(new Error('quota'), { code: j.error === 'quota_me' ? 'quota_me' : 'quota' });
     if (!r.ok) throw Object.assign(new Error('srv'), { code: 'srv' });
     return j;
   }
   // 只檢查密碼、查本月還剩幾次（不算次數）
   const checkQuota = pw => callToken({ pw: pw || St.get().pw, act: 'check' });
-  async function getToken() {
-    const j = await callToken({ pw: St.get().pw, who: who() });
+  async function getToken(secs) {
+    const j = await callToken({ pw: St.get().pw, secs });
     return { token: j.token, region: j.region };
   }
-  const leftN = () => quota ? Math.max(0, quota.limit - quota.used) : null;
-  const QUOTA_OUT = n => `這個月的 AI 錄音評分（${n} 次）已經用完了，下個月 1 號會重新開放。① 學會辨識、② 聽聲選字還是可以練喔！`;
-  const quotaHtml = () => quota ? (leftN() > 0
-    ? `🎤 AI 錄音評分：這個月大家一共還剩 <b>${leftN()}</b> / ${quota.limit} 次`
-    : '🎤 ' + QUOTA_OUT(quota.limit)) : '';
+  // 現在不能評分的原因：'login'、'quota'（大家合計用完）、'quota_me'（自己用完）；可以評分 = ''
+  const blocked = () => !quota ? '' : !quota.login ? 'login' : quota.used >= quota.limit ? 'quota' : quota.mine >= quota.per ? 'quota_me' : '';
+  const ALSO = '① 學會辨識、② 聽聲選字還是可以練喔！';
+  const quotaMsg = code => code === 'login'
+    ? `③ 錄音校正要先登入「雲端同步」的代號才能用（每人每月 ${quota ? quota.per : 1000} 秒）。請回開始畫面 →「設定」→ 按「開啟雲端同步」登入後再回來。${ALSO}`
+    : code === 'quota_me' ? `你這個月的 AI 錄音評分時間（${quota ? quota.per : 1000} 秒）已經用完了，下個月 1 號會重新開放。${ALSO}`
+    : `這個月大家的 AI 錄音評分總時間已經用完了，下個月 1 號會重新開放。${ALSO}`;
+  const quotaHtml = () => !quota ? '' : blocked() ? '🎤 ' + esc(quotaMsg(blocked()))
+    : (l => `🎤 AI 錄音評分：這個月你還剩 <b>${l}</b> 秒（大約 ${Math.floor(l / 3)} 次錄音；每人每月 ${quota.per} 秒）`)(Math.max(0, Math.min(quota.per - quota.mine, quota.limit - quota.used)));
   function showQuota() {
-    document.querySelectorAll('.pr-quota').forEach(el => { el.innerHTML = quotaHtml(); el.classList.toggle('out', leftN() === 0); });
+    document.querySelectorAll('.pr-quota').forEach(el => { el.innerHTML = quotaHtml(); el.classList.toggle('out', !!blocked()); });
   }
   function refreshQuota() { checkQuota().then(showQuota, () => {}); }
   let sdkP = null;
@@ -245,7 +251,8 @@
 
   /* ---------------- Azure 發音評估 ---------------- */
   async function assess(wav, ref) {
-    const [sdk, t] = await Promise.all([loadSdk(), getToken()]);
+    const secs = Math.max(1, Math.ceil((wav.size - 44) / 32000));   // 16kHz 16-bit 單聲道
+    const [sdk, t] = await Promise.all([loadSdk(), getToken(secs)]);
     const cfg = sdk.SpeechConfig.fromAuthorizationToken(t.token, t.region);
     cfg.speechRecognitionLanguage = 'en-US';
     const audio = sdk.AudioConfig.fromWavFileInput(new File([wav], 'say.wav', { type: 'audio/wav' }));
@@ -366,7 +373,7 @@
   }
   function errText(e) {
     return e.code === 'pw' ? '密碼不對，請再試一次。'
-      : e.code === 'quota' ? QUOTA_OUT(quota ? quota.limit : 200)
+      : ['login', 'quota', 'quota_me'].includes(e.code) ? quotaMsg(e.code)
       : e.code === 'net' ? '連不上網路。發音評分需要網路，請連網後再試。'
       : e.code === 'off' ? '發音評分還沒開通，請稍後再來。'
       : '評分服務暫時有問題（可能本月免費額度用完了），請稍後再試。';
@@ -613,7 +620,7 @@
     if (busy) return;
     if (Mic.rec) return finishRec(it);
     Speech.stop();
-    if (leftN() === 0) { $('#prOut').innerHTML = `<p class="pr-bad">${esc(errText({ code: 'quota' }))}</p>`; return; }
+    if (blocked()) { $('#prOut').innerHTML = `<p class="pr-bad">${esc(quotaMsg(blocked()))}</p>`; return; }
     try {
       await Mic.start(l => { const el = $('#prLvl'); if (el) el.style.transform = `scale(${1 + l * 0.35})`; }, () => finishRec(it));
     } catch (e) {
