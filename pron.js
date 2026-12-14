@@ -150,8 +150,8 @@
     ? `③ 錄音校正要先登入「雲端同步」的代號才能用（每人每月 ${quota ? quota.per : 1000} 秒）。請回開始畫面 →「設定」→ 按「開啟雲端同步」登入後再回來。${ALSO}`
     : code === 'quota_me' ? `你這個月的 AI 錄音評分時間（${quota ? quota.per : 1000} 秒）已經用完了，下個月 1 號會重新開放。${ALSO}`
     : `這個月大家的 AI 錄音評分總時間已經用完了，下個月 1 號會重新開放。${ALSO}`;
-  const quotaHtml = () => !quota ? '' : blocked() ? '🎤 ' + esc(quotaMsg(blocked()))
-    : (l => `🎤 AI 錄音評分：這個月你還剩 <b>${l}</b> 秒（大約 ${Math.floor(l / 3)} 次錄音；每人每月 ${quota.per} 秒）`)(Math.max(0, Math.min(quota.per - quota.mine, quota.limit - quota.used)));
+  // 剩幾秒只顯示在開始畫面入口右上角；練習頁裡只在「不能評分」時才出現提示
+  const quotaHtml = () => quota && blocked() ? '🎤 ' + esc(quotaMsg(blocked())) : '';
   function showQuota() {
     document.querySelectorAll('.pr-quota').forEach(el => { el.innerHTML = quotaHtml(); el.classList.toggle('out', !!blocked()); });
   }
@@ -338,6 +338,59 @@
   function bindEntry() {
     const b = document.getElementById('prEntry');
     if (b) b.onclick = () => { Speech.unlock(); open(); };
+    if (b) { adminBtn(b); entryBadge(b); }
+  }
+  // 開始畫面「基礎發音練習」右上角：這個月自己還剩幾秒（有會員密碼、登入代號才顯示）
+  function entryBadge(b) {
+    if (!St.get().pw || !acct().id) return;
+    checkQuota().then(() => {
+      if (!document.body.contains(b) || !quota || !quota.login) return;
+      const l = Math.max(0, Math.min(quota.per - quota.mine, quota.limit - quota.used));
+      let el = b.querySelector('.pr-e-badge');
+      if (!el) { el = document.createElement('span'); el.className = 'pr-e-badge'; b.appendChild(el); }
+      el.textContent = l > 0 ? `🎤 剩 ${l} 秒` : '🎤 本月已用完';
+      el.classList.toggle('out', l <= 0);
+    }, () => {});
+  }
+
+  /* ---------------- 管理員：只有後端 ADMIN_IDS 裡的代號登入時才出現 ---------------- */
+  async function adminStats() {
+    const a = acct();
+    if (!a.id || !API) return null;
+    try {
+      const r = await fetch(API.replace(/\/$/, '') + '/pron-usage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ act: 'stats', id: a.id, pw: a.spw }) });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  }
+  async function adminBtn(entry) {
+    const j = await adminStats();
+    if (!j || !document.body.contains(entry) || document.getElementById('prAdmin')) return;
+    const btn = document.createElement('button');
+    btn.id = 'prAdmin'; btn.className = 'pr-admin-btn';
+    btn.textContent = `🔧 管理員：本月發音用量 ${j.used} / ${j.limit} 秒`;
+    btn.onclick = () => showAdmin(j);
+    entry.insertAdjacentElement('afterend', btn);
+  }
+  function showAdmin(j) {
+    const t = x => x ? new Date(x).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const pct = Math.min(100, Math.round(j.used / j.limit * 100));
+    screen(`<div class="card stack pr-admin">
+      <h2 style="margin:0">🔧 管理員・發音評分用量</h2>
+      <p class="muted" style="margin:0">${esc(j.month)}（台灣時間每月 1 號歸零）・Azure 免費額度每月 18000 秒</p>
+      <div class="pr-adm-big">${j.used} / ${j.limit} 秒</div>
+      <div class="pr-bar"><i style="width:${pct}%"></i></div>
+      <p style="margin:0">還剩 <b>${Math.max(0, j.limit - j.used)}</b> 秒・本月共評分 ${j.times} 次・每人每月上限 ${j.per} 秒</p>
+      <h3 style="margin:8px 0 0">每個代號</h3>
+      <table class="pr-adm-t"><tr><th>代號</th><th>秒數</th><th>次數</th><th>最後一次</th></tr>
+      ${j.list.length ? j.list.map(x => `<tr><td>${esc(x.who || '（未登入）')}</td><td>${x.secs} / ${j.per}</td><td>${x.n}</td><td class="muted">${t(x.last)}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">這個月還沒有人用</td></tr>'}
+      </table>
+      <h3 style="margin:8px 0 0">每月合計</h3>
+      <table class="pr-adm-t">${j.hist.map(x => `<tr><td>${esc(x.month)}</td><td>${x.secs} 秒</td><td>${x.n} 次</td></tr>`).join('')}</table>
+      <div class="row" style="justify-content:center"><button class="btn" id="prAdmRe">重新整理</button><button class="btn" id="prAdmBack">← 開始畫面</button></div>
+    </div>`, { crumb: '管理員' });
+    nav('top');
+    $('#prAdmBack').onclick = () => { leave(); showStart(); };
+    $('#prAdmRe').onclick = async () => { const k = await adminStats(); if (k) showAdmin(k); };
   }
   function open() {
     if (St.get().pw) return showSets();

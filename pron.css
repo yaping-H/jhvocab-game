@@ -121,3 +121,17 @@
 .pr-quota:empty { display: none; }
 .pr-quota b { color: #2b9e5a; font-size: 17px; }
 .pr-quota.out { color: var(--bad); background: #fff6f6; border: 1px solid #f3c4c4; border-radius: 12px; padding: 10px 12px; }
+
+/* 管理員按鈕與用量頁 */
+.pr-admin-btn { display: block; width: 100%; max-width: 520px; margin: 10px auto 0; padding: 10px 14px; border: 1px dashed #9aa3b5; border-radius: 12px; background: #f6f7fb; color: #445; font-size: 15px; cursor: pointer; }
+.pr-adm-big { font-size: 34px; font-weight: 700; }
+.pr-adm-t { border-collapse: collapse; width: 100%; font-size: 15px; }
+.pr-adm-t td, .pr-adm-t th { border-bottom: 1px solid var(--line, #e3e6ee); padding: 6px; text-align: left; }
+.pr-admin .pr-bar { flex: none; }
+.pr-admin .pr-bar i { background: #2b9e5a; }
+
+/* 開始畫面入口右上角：本月剩餘秒數 */
+.pr-entry { position: relative; }
+.pr-e-badge { position: absolute; top: 8px; right: 10px; font-size: 13px; font-weight: 600; color: #2b9e5a; background: #eaf7ef; border: 1px solid #bfe5cc; border-radius: 99px; padding: 2px 9px; }
+.pr-e-badge.out { color: var(--bad); background: #fff3f3; border-color: #f3c4c4; }
+@media (max-width: 600px) { .pr-entry:has(.pr-e-badge) { padding-top: 32px; } }
