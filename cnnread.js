@@ -1267,7 +1267,13 @@
   // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
   function vidPop(d, si, anchor, redraw) {
     const old = document.getElementById('cnrPop');
-    if (old) { const same = old._anchor === anchor; old.remove(); if (same) return; }   // 再點同一個字：關掉翻譯（2026-12-14 使用者）
+    if (old) {
+      const same = old._anchor === anchor; old.remove();
+      if (same) {   // 再點同一個字：關掉翻譯，從那一句的開頭繼續播（2026-12-14 使用者）
+        const s0 = d.sents[si]; try { player.seekTo(s0[1], true); player.playVideo(); } catch (e) { /* */ }
+        return;
+      }
+    }
     const s = d.sents[si], surf = anchor.textContent, l = anchor.dataset.l, w = d.words[l] || {};
     const g = (s[5] || []).find(x => { const t = x[0].toLowerCase(); return t === l || t === surf.toLowerCase() || t.split(' ').includes(surf.toLowerCase()); });
     const inMine = allW().some(x => x.w === l) || ((window.CNN && window.CNN.known) || []).includes(l);
@@ -1281,6 +1287,7 @@
       ${inMine ? '<button class="btn" disabled>✓ 已在生字裡</button>' : w.id ? '<button class="btn primary" data-a="add">＋ 加入生字</button>' : ''}
       <button class="btn" data-a="x">關閉</button></div>`;
     anchor.closest('.cv-s').appendChild(el);
+    try { Speech.stop(); Speech.say(l, 0.85); } catch (e) { /* */ }   // 點字：先念一次
     el.onclick = e => {
       const a = e.target.closest('button'); if (!a) return;
       if (a.dataset.a === 'say') { Speech.stop(); Speech.say(l, 0.85); }
