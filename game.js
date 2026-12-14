@@ -88,7 +88,7 @@ const Game = (() => {
   ];
   const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
   const QBIT = { listen: 1, zh: 2, fill: 4, cons: 8, spell: 16 };
-  const PAY = { first: 1000, fix: 200, review: 500, reviewFix: 100 };
+  const PAY = { first: 500, fix: 200, review: 500, reviewFix: 100 };
   const BOSS = { name: '星錘霸主', eq: { weapon: 'hm_star', helmet: 'he_star', chest: 'ch_star', legs: 'lg_star', boots: 'bt_star', shield: null, cape: 'cp_star', wings: 'wg_star' }, skill: 0.92 };
   const OPP_NAMES = ['草原劍士', '礦坑阿土', '紅帽小隊長', '霜雪騎士', '沙漠遊俠', '熔岩戰士', '雲端騎士', '月光劍客', '方塊阿凱', '竹林小俠', '河岸守衛', '峽谷探險家', '黃昏騎士', '晨星劍士', '雷雲小將', '冰原遊俠'];
   const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#ffdbac', '#8d5524'];
@@ -865,7 +865,7 @@ const Game = (() => {
       { a: 'smash', fx: 'smash', lines: [['n', '咚！他只揮了一錘，就把你打飛到十格遠。']] },
       { a: 'taunt', fx: '', lines: [['boss', '哼，就這點本事？']] },
       { a: 'shout', fx: 'jump', lines: [['hero', '我要跟你 PK！等我變強！']] },
-      { a: 'leave', fx: 'fly', lines: [['boss', '哈哈哈，好啊。聽說真正的力量，藏在英文單字裡。答對一題，就能得到一千金幣。存錢買裝備，再來找我吧！']] },
+      { a: 'leave', fx: 'fly', lines: [['boss', '哈哈哈，好啊。聽說真正的力量，藏在英文單字裡。答對一題，就能得到五百金幣。存錢買裝備，再來找我吧！']] },
       { end: true },
     ];
     let k = 0, tok = 0;
@@ -879,7 +879,7 @@ const Game = (() => {
           <h2 style="margin:0">⚔️ 你的冒險開始了！</h2>
           <div class="g-rules">
             <div>📖 每組 10 個單字，從①閃卡開始，做完⑤就能領獎勵</div>
-            <div>💰 第一次就答對：<b>+1,000</b>；答錯後訂正答對：<b>+200</b></div>
+            <div>💰 第一次就答對：<b>+500</b>；答錯後訂正答對：<b>+200</b></div>
             <div>🛡️ 用金幣在「裝備商店」買裝備，打扮你的角色</div>
             <div>🐠 在「魚缸商店」買魚、飼料和裝飾，佈置自己的魚缸</div>
             <div>🍤 魚每天會餓，記得每天練完單字去餵魚！</div>
