@@ -654,10 +654,25 @@ const Game = (() => {
     const pts = Array.from({ length: n }, (_, k) => `<i class="g-pt" style="left:${8 + ((k * 37) % 84)}%;animation-delay:${(k * 0.53) % 3}s;animation-duration:${2.4 + (k % 3) * 0.6}s"></i>`).join('');
     return `<div class="g-aura r${ri}" style="--ac:${c}">${svg}<div class="g-ring"></div>${ri >= 3 ? '<div class="g-ring g-ring2"></div>' : ''}${ri >= 2 ? pts : ''}</div>`;
   }
-  // 開山弟子：更新前就有在玩（有裝備、金幣或賺過錢）的人，送稱號和限定披風；12/21 前登入同步進來的也算（給一週讓各台裝置同步）
+  // 開山弟子（2026-12-14 使用者）：到 12/14 晚上 11:20（台灣）為止有玩過的人才有；之後才開始玩的沒有。
+  // 看存檔裡有日期的紀錄（複習、練完一組、在單字術賺金幣的日期）是不是在截止前；12/21 前同步進來的舊紀錄也算
+  const FOUNDER_CUT = Date.UTC(2026, 11, 14, 15, 20), FOUNDER_DAY = Math.floor((FOUNDER_CUT + 8 * 3600000) / 86400000);
+  function playedBefore() {
+    if (Date.now() < FOUNDER_CUT) return !!((G.owned || []).length || G.earned > 0 || G.coins > 0);
+    const old = d => typeof d === 'number' && d > 0 && d <= FOUNDER_DAY;
+    if ((G.tickets || []).some(t => old(t.d))) return true;
+    if (Object.values(G.rv || {}).some(old) || Object.values(G.rvf || {}).some(old)) return true;
+    if (G.pre) return true;
+    try {
+      const x = JSON.parse(localStorage.getItem('jhvocab-game:coinx') || 'null');
+      for (const days of Object.values((x && x.d) || {})) for (const k of Object.keys(days || {})) if (k <= '2026-12-14') return true;
+    } catch (e) { /* */ }
+    return false;
+  }
   function founder() {
-    if (G.founder || Date.now() >= Date.UTC(2026, 11, 21)) return;
-    if (!((G.owned || []).length || G.earned > 0 || G.coins > 0)) return;
+    if (G.founder) return;
+    if (Date.now() < FOUNDER_CUT && ((G.owned || []).length || G.earned > 0 || G.coins > 0)) G.pre = 1;   // 截止前打開過、有進度：記下來
+    if (Date.now() >= Date.UTC(2026, 11, 21) || !playedBefore()) return;
     G.founder = 1;
     if (!G.owned.includes('cp_founder')) G.owned.push('cp_founder');
     save(true);
