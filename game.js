@@ -459,7 +459,7 @@ const Game = (() => {
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的魚缸">
         ${Tank.preview()}
-        <div class="g-tc-label">🐠 我的魚缸${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去買第一條</span>'}</div>
+        <div class="g-tc-label">🐠 我的魚缸${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去看魚缸，按商店買第一條</span>'}</div>
       </button>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
     </div>`, { crumb: '我的角色和魚缸' });
@@ -467,7 +467,7 @@ const Game = (() => {
     $('#gBack').onclick = back;
     $('#gMineAv').onclick = $('#gMineChar').onclick = () => showChar(me);
     $('#gMineShop').onclick = () => showShop(me);
-    $('#gMineTank').onclick = () => (n ? Tank.show(me) : Tank.showShop(me));
+    $('#gMineTank').onclick = () => Tank.show(me);   // 跟首頁「我的魚缸」一樣：全螢幕魚缸
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me);
   }
 
