@@ -138,7 +138,7 @@
     if (mode === "listen" || mode === "zh") {
       const { list, right } = options(P, w, mode);
       box.querySelector(".pr-q").innerHTML = mode === "listen"
-        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div><div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
+        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${w.ph ? `<div class="pr-ph">${esc(w.ph)}</div>` : ""}<div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
         : `<div class="pr-word">${esc(w.w)}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">選出正確的中文意思</div>`;
       const pex = box.querySelector(".pr-ex");
       if (pex && P.onWord) pex.onclick = (e) => { const t = e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); };
@@ -156,7 +156,7 @@
           const b = e.target.closest("button"); if (!b || P.locked) return;
           if (b.dataset.v === right) {
             P.locked = true; b.classList.add("good");
-            if (mode === "listen") box.querySelector(".pr-hint").innerHTML = `<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
+            if (mode === "listen") box.querySelector(".pr-hint").innerHTML = `<b>${esc(w.w)}</b>`;   // 音標上面已經有（聽音選字音標先給，2026-12-14 使用者）
             const ez = box.querySelector(".pr-exzh"); if (ez) ez.textContent = ez.dataset.zh || "";
             hit(P, !miss);
             if (mode === "zh") { await sleep(500); res(!miss); return; }   // 看英選中：選對就直接下一題
