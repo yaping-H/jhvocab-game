@@ -119,21 +119,37 @@
   };
 
   /* ---------------- 後端：密碼換通行證 ---------------- */
-  let tok = null; // { token, region, t }
-  async function getToken(pw) {
-    if (tok && Date.now() - tok.t < 8 * 60 * 1000) return tok;
-    pw = pw || St.get().pw;
+  // 每次錄音評分都要向後端拿一張新的通行證 = 算一次（全部人合計每月有上限，台灣時間每月 1 號歸零）
+  let quota = null; // { used, limit }
+  function who() { try { const a = JSON.parse(localStorage.getItem('jhvocab-sync')); return (a && a.id) || ''; } catch (e) { return ''; } }
+  async function callToken(body) {
     if (!API) throw Object.assign(new Error('off'), { code: 'off' });
     let r;
     try {
-      r = await fetch(API.replace(/\/$/, '') + '/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pw }) });
+      r = await fetch(API.replace(/\/$/, '') + '/token', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     } catch (e) { throw Object.assign(new Error('net'), { code: 'net' }); }
     if (r.status === 401) throw Object.assign(new Error('pw'), { code: 'pw' });
+    let j = {}; try { j = await r.json(); } catch (e) { /* ignore */ }
+    if (j.limit) quota = { used: j.used, limit: j.limit };
+    if (r.status === 429) throw Object.assign(new Error('quota'), { code: 'quota' });
     if (!r.ok) throw Object.assign(new Error('srv'), { code: 'srv' });
-    const j = await r.json();
-    tok = { token: j.token, region: j.region, t: Date.now() };
-    return tok;
+    return j;
   }
+  // 只檢查密碼、查本月還剩幾次（不算次數）
+  const checkQuota = pw => callToken({ pw: pw || St.get().pw, act: 'check' });
+  async function getToken() {
+    const j = await callToken({ pw: St.get().pw, who: who() });
+    return { token: j.token, region: j.region };
+  }
+  const leftN = () => quota ? Math.max(0, quota.limit - quota.used) : null;
+  const QUOTA_OUT = n => `這個月的 AI 錄音評分（${n} 次）已經用完了，下個月 1 號會重新開放。① 學會辨識、② 聽聲選字還是可以練喔！`;
+  const quotaHtml = () => quota ? (leftN() > 0
+    ? `🎤 AI 錄音評分：這個月大家一共還剩 <b>${leftN()}</b> / ${quota.limit} 次`
+    : '🎤 ' + QUOTA_OUT(quota.limit)) : '';
+  function showQuota() {
+    document.querySelectorAll('.pr-quota').forEach(el => { el.innerHTML = quotaHtml(); el.classList.toggle('out', leftN() === 0); });
+  }
+  function refreshQuota() { checkQuota().then(showQuota, () => {}); }
   let sdkP = null;
   function loadSdk() {
     if (window.SpeechSDK) return Promise.resolve(window.SpeechSDK);
@@ -337,8 +353,7 @@
       if (!pw) { $('#prErr').textContent = '請輸入密碼'; return; }
       go.disabled = true; go.textContent = '檢查中…'; $('#prErr').textContent = '';
       try {
-        tok = null;
-        await getToken(pw);
+        await checkQuota(pw);
         St.get().pw = pw; St.save();
         showSets();
       } catch (e) {
@@ -351,6 +366,7 @@
   }
   function errText(e) {
     return e.code === 'pw' ? '密碼不對，請再試一次。'
+      : e.code === 'quota' ? QUOTA_OUT(quota ? quota.limit : 200)
       : e.code === 'net' ? '連不上網路。發音評分需要網路，請連網後再試。'
       : e.code === 'off' ? '發音評分還沒開通，請稍後再來。'
       : '評分服務暫時有問題（可能本月免費額度用完了），請稍後再試。';
@@ -367,11 +383,13 @@
           <span class="pr-st"><b>${esc(s.title)}</b><small>${esc(s.sub)}</small></span>
           <span class="pr-best">${r && r.quiz != null ? `<span>🎧 ${r.quiz}</span>` : ''}${r && r.best != null ? `<span>🎤 ${r.best}</span>` : ''}</span></button>`;
       }).join('')}</div>
+      <p class="pr-quota">${quotaHtml()}</p>
       <p class="muted small">建議用耳機或安靜的地方練習。錄音只拿來評分，不會被保存。</p>
       <p class="muted small" id="prUse" hidden></p>
     </div>`, { crumb: '基礎發音練習' });
     showUse(document.getElementById('prUse'));
     nav('top');
+    showQuota(); refreshQuota();
     $$('.pr-set').forEach(b => (b.onclick = () => showTeach(SETS[+b.dataset.i])));
   }
   function showTeach(set) {
@@ -388,8 +406,10 @@
         <button class="pr-mode" id="prM2"><span class="pr-mi">🎧</span><b>② 聽聲選字</b><small>隨機播一個字，選出它的中文</small>${r.quiz != null ? `<em>最佳 ${r.quiz}/${QUIZ_N}</em>` : ''}</button>
         <button class="pr-mode" id="prM3"><span class="pr-mi">🎤</span><b>③ 錄音校正</b><small>唸 15 個字，AI 檢查這組的音</small>${r.best != null ? `<em>最佳 ${r.best}/15</em>` : ''}</button>
       </div>
+      <p class="pr-quota">${quotaHtml()}</p>
       <div class="row" style="justify-content:center"><button class="btn" id="prBack">← 選別組</button></div>
     </div>`, { crumb: '基礎發音練習・' + set.title });
+    showQuota();
     nav('sub', showSets);
     $('#prBack').onclick = showSets;
     $('#prM1').onclick = () => showCards(set);
@@ -554,7 +574,9 @@
       <div class="row" style="justify-content:center">
         <button class="btn" id="prSkip">略過</button>
       </div>
+      <p class="pr-quota">${quotaHtml()}</p>
     </div>`, { crumb: run.set.title });
+    showQuota();
     nav('sub', () => showTeach(run.set));
     $('#prPlay').onclick = () => { Speech.stop(); sayWord(it.w); };
     $('#prSkip').onclick = () => { Mic.cancel(); run.i++; showItem(); };
@@ -591,6 +613,7 @@
     if (busy) return;
     if (Mic.rec) return finishRec(it);
     Speech.stop();
+    if (leftN() === 0) { $('#prOut').innerHTML = `<p class="pr-bad">${esc(errText({ code: 'quota' }))}</p>`; return; }
     try {
       await Mic.start(l => { const el = $('#prLvl'); if (el) el.style.transform = `scale(${1 + l * 0.35})`; }, () => finishRec(it));
     } catch (e) {
@@ -615,6 +638,7 @@
       out = { err: errText(e) };
     }
     busy = false;
+    showQuota();
     if (!$('#prMic')) return;
     btn.disabled = false; $('#prMicT').textContent = '再唸一次';
     showResult(it, out, url);

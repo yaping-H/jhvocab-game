@@ -115,3 +115,9 @@
   #topbar:has(#prTopBack:not([hidden])) #title { display: none; }
   #topbar:has(#prTopBack:not([hidden])) { gap: 6px; }
 }
+
+/* 本月 AI 錄音評分剩餘次數 */
+.pr-quota { font-size: 15px; color: var(--muted); text-align: center; margin: 4px 0 0; }
+.pr-quota:empty { display: none; }
+.pr-quota b { color: #2b9e5a; font-size: 17px; }
+.pr-quota.out { color: var(--bad); background: #fff6f6; border: 1px solid #f3c4c4; border-radius: 12px; padding: 10px 12px; }
