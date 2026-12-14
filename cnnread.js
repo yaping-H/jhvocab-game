@@ -619,8 +619,8 @@
     background:var(--card,#fff); border:2px solid var(--line,#dde2ee); border-radius:16px; text-align:left; cursor:pointer; font:inherit; color:inherit; }
   a.cnr-entry { text-decoration:none; color:inherit; box-sizing:border-box; }
   .cnr-school { position:relative; max-width:520px; margin:12px auto 0; }
-  .cnr-school .cnr-entry { margin:0; padding-right:20px; padding-top:30px; }
-  .cnr-kid { position:absolute; top:8px; right:10px; font-size:13px; font-weight:700; text-decoration:none; color:#fff; background:var(--brand,#2f6fde); border-radius:999px; padding:3px 10px; }
+  .cnr-school .cnr-entry { margin:0; }
+  .cnr-kid { display:block; width:fit-content; margin:10px auto 0; font-size:17px; font-weight:700; text-decoration:none; color:#fff; background:var(--brand,#2f6fde); border-radius:999px; padding:9px 26px; box-shadow:0 2px 8px rgba(47,111,222,.25); }
   .cnr-entry:hover { border-color: var(--brand,#2f6fde); }
   .cnr-entry .ic { font-size:30px; }
   .cnr-entry small { display:block; color:var(--muted,#6b7385); margin-top:2px; }
@@ -828,7 +828,7 @@
   const SCHOOL_URL = 'https://wordshu.pages.dev/';
   function entryHtml() {
     css();
-    // 右上角「國高中生登入」：到新網站，用這台記得的小孩代號直接進去（家長在「我的小孩」設定過）
+    // 卡片下面「國高中生登入」：到新網站，用這台記得的小孩代號直接進去（家長在「我的小孩」設定過）
     const school = OWN ? '' : `<div class="cnr-school"><a class="cnr-entry" id="cnrSchool" href="${SCHOOL_URL}"><span class="ic">🎓</span>
       <span><b>看影片學單字（國高中專用）</b><small>單字術-影音互動：看原創動畫「皮皮與微光城」學課本單字</small></span></a>
       <a class="cnr-kid" id="cnrKid" href="${SCHOOL_URL}#kid">👦 國高中生登入</a></div><div id="kidsBox"></div>`;
