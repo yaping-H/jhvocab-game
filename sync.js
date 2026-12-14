@@ -294,7 +294,7 @@
       <p class="muted small" style="margin:4px 0 0">別用和其他重要帳號一樣的密碼。</p>
       <div class="sy-msg" id="syMsg"></div>
       <div class="sy-row" id="syBtns">
-        <button class="btn primary big" id="syGo">開始同步</button>
+        <button class="btn primary big" id="syGo">${(window.SITE && window.SITE.loginLabel) || '開始同步'}</button>
         ${canSkip ? `<button class="btn" id="sySkip">${skipText || '略過，只存在這台'}</button>` : ''}
       </div>
     </div>`;
