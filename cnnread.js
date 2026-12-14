@@ -999,11 +999,23 @@
     const box = document.getElementById('cvEnd'), w = ownWhere(id);
     if (!box || !w) return;
     const n = w.ls.n ? `・${w.ls.n} 個單字` : '';
-    box.innerHTML = `${w.deck && DECKS()[w.deck] ? `<button class="cv-end-main" data-e="learn">▶ 開始背這課單字<small>${esc(w.ls.les || w.ls.name)}${n}</small></button>` : ''}
+    box.innerHTML = `${w.deck && DECKS()[w.deck] ? `<button class="cv-end-main" data-e="learn">▶ 開始背這課單字<small>${esc(w.ls.les || w.ls.name)}${n}</small><small id="cvEndCd"></small></button>` : ''}
       <div class="cv-end-row">${w.next ? `<button data-e="next">${w.nextLabel}<small>${esc(w.nextSub)}</small></button>` : ''}<button data-e="again">🔁 再看一次<small>從頭播</small></button></div>`;
     box.hidden = false;
+    // 沒選的話：倒數 8 秒自動開始背（點任何按鈕、又開始播、離開這部影片就取消）（2026-12-14 使用者要的）
+    let cd = 8;
+    const learn = box.querySelector('[data-e="learn"]');
+    const tick = () => {
+      const el = document.getElementById('cvEndCd');
+      if (!learn || me !== tok || box.hidden || !el || cd == null) return;
+      if (cd <= 0) { learn.click(); return; }
+      el.textContent = `${cd} 秒後自動開始`;
+      cd--; setTimeout(tick, 1000);
+    };
+    tick();
     box.onclick = async e => {
       const b = e.target.closest('[data-e]'); if (!b) return;
+      cd = null; const cdl = document.getElementById('cvEndCd'); if (cdl) cdl.textContent = '';
       const a = b.dataset.e;
       if (a === 'again') { box.hidden = true; try { player.seekTo(0, true); player.playVideo(); } catch (err) { /* */ } return; }
       if (a === 'next') { openVid(w.next.id); return; }
