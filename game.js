@@ -16,7 +16,15 @@ window.LS = window.LS || (() => {
     for (const [k, v] of GR) { const c = Math.floor(r / v); if (c) { o.push([k, c]); r -= c * v; } } return o; };
   const full = u => { const p = parts(u).slice(0, 2); return p.length ? p.map(([k, c]) => `${c.toLocaleString('en-US')} ${k}`).join(' ') : '0'; };
   const all = u => { const p = parts(u); return p.length ? p.map(([k, c]) => `${c.toLocaleString('en-US')} 顆${k}`).join('、') : '還沒有靈石'; };
-  return { GR, full, all, COIN: LS_RATE.coin, SELL: LS_RATE.sell };
+  // 每一級不同顏色（2026-12-14 使用者）：下品 白、中品 綠、上品 藍、極品 紫（金光）
+  const COL = { 下品: ['#eef2f6', '#9aa5b1'], 中品: ['#7bd88f', '#2f9e44'], 上品: ['#74c0fc', '#1c64d9'], 極品: ['#d0a6ff', '#7b2cbf'] };
+  const icon = (k, w = 20) => { const [a, b] = COL[k] || COL['下品'];
+    return `<svg class="ls-ic${k === '極品' ? ' top' : ''}" viewBox="0 0 20 24" width="${w}" height="${Math.round(w * 1.2)}" aria-hidden="true"><path d="M10 0 L18 7 L15 22 L5 22 L2 7Z" fill="${a}" stroke="${b}" stroke-width="1.6"/><path d="M10 0 L10 22 M2 7 L18 7" stroke="${b}" stroke-width=".9" opacity=".6"/><path d="M6 6 L9 3" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".9"/></svg>`; };
+  const html = (u, n = 2) => { const p = parts(u).slice(0, n); return p.length ? p.map(([k, c]) => `<span class="ls-amt">${icon(k, 16)}${c.toLocaleString('en-US')} ${k}</span>`).join(' ') : `<span class="ls-amt">${icon('下品', 16)}0</span>`; };
+  const top = u => { const p = parts(u); return p.length ? p[0][0] : '下品'; };
+  if (!document.getElementById('lsCss')) { const st = document.createElement('style'); st.id = 'lsCss';
+    st.textContent = '.ls-ic{vertical-align:-4px;margin-right:2px}.ls-ic.top{filter:drop-shadow(0 0 4px #ffd43b)}.ls-amt{white-space:nowrap}'; document.head.appendChild(st); }
+  return { GR, full, all, html, icon, top, COL, COIN: LS_RATE.coin, SELL: LS_RATE.sell };
 })();
 /* 單字王 冒險版 — 遊戲層（金幣、裝備、角色、PvP、開場劇情）
    原創方塊像素風格。學習流程（app.js）只在幾個地方呼叫 Game.xxx，關掉遊戲模式就完全不影響學習。 */
@@ -455,7 +463,7 @@ const Game = (() => {
     if (!el) { el = document.createElement('div'); el.id = 'gStreak'; document.body.appendChild(el); }
     if (combo >= LS_RATE.streak) {
       combo = 0; addLs(1);
-      el.innerHTML = '💎 連對 ' + LS_RATE.streak + ' 題！'; el.className = 'drop'; el.hidden = false;
+      el.innerHTML = LS.icon('下品', 18) + ' 連對 ' + LS_RATE.streak + ' 題！'; el.className = 'drop'; el.hidden = false;
       try { toast(`🔥 連對 ${LS_RATE.streak} 題！掉了 1 顆下品靈石`); } catch (e) { /* */ }
       buySound();
       setTimeout(() => { if (!combo) el.hidden = true; }, 2500);
@@ -469,7 +477,7 @@ const Game = (() => {
     if (!G.on) return '';
     const u = (big ? LS_RATE.realmUp[ri] : LS_RATE.layerUp[ri]) || 1;
     addLs(u);
-    return `+${LS.full(u)}靈石`;
+    return `+${LS.html(u)} 靈石`;
   }
   const streakOff = () => { combo = 0; const el = document.getElementById('gStreak'); if (el) el.hidden = true; };
   const canPay = p => G.coins >= p || (G.ls || 0) >= lsOf(p);
@@ -485,10 +493,10 @@ const Game = (() => {
     const me = () => showExchange(back);
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>💎 靈石兌換</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
-      <p style="margin:0">我的靈石：<b>${LS.all(G.ls)}</b></p>
+      <p style="margin:0">我的靈石：<b>${LS.html(G.ls, 4)}</b></p>
       <p class="muted small" style="margin:0">用金幣買靈石照原價；把靈石換回金幣打 9 折。活動和商店，金幣不夠時也可以用靈石付。</p>
       <div class="g-shop">${LS.GR.slice().reverse().map(([k, u]) => { const c = u * LS.COIN;
-        return `<div class="g-item"><div class="g-item-pic" style="font-size:30px">💎</div>
+        return `<div class="g-item"><div class="g-item-pic">${LS.icon(k, 34)}</div>
           <div class="g-item-txt"><b>${k}靈石</b><span class="g-price">買：💰 ${fmt(c)}　賣：💰 ${fmt(c * LS.SELL)}</span></div>
           <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn primary small-btn" data-lsb="${u}" ${G.coins < c ? 'disabled' : ''}>買 1 顆</button>
           <button class="btn small-btn" data-lss="${u}" ${(G.ls || 0) < u ? 'disabled' : ''}>賣 1 顆</button></div></div>`; }).join('')}</div>
@@ -539,7 +547,7 @@ const Game = (() => {
     const s = stats(G.eq), h = Tank.hungry(), n = Tank.count();
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>💰 我的角色和魚缸</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
-      <button class="g-lsbar" id="gMineLs">💎 我的靈石：<b>${LS.all(G.ls)}</b><span>兌換 ›</span></button>
+      <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
       <div class="g-mine-char">
         <div class="g-stage" id="gMineAv">${avatar(G.eq, G.look, 6)}</div>
         <div class="g-char-info">

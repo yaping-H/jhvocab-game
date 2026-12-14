@@ -52,6 +52,7 @@ const Tank = (() => {
   };
   const MAX_GEMS_FLOOR = 20;
   function gemSvg(sp, w = 22) {
+    if (GEM[sp][2] && window.LS && LS.icon) return LS.icon('下品', w);   // 吐靈石的魚：用靈石的樣子（下品＝白色）
     const c = SP[sp].c;
     return `<svg viewBox="0 0 20 18" width="${w}" height="${Math.round(w * 0.9)}" aria-hidden="true"><path d="M4 0h12l4 6-10 12L0 6z" fill="${c}" stroke="#fff" stroke-width="1.2"/><path d="M0 6h20M6 0l4 18M14 0l-4 18" stroke="rgba(255,255,255,.6)" stroke-width=".8" fill="none"/></svg>`;
   }
@@ -261,7 +262,7 @@ const Tank = (() => {
     const old = document.getElementById('fkEvPop'); if (old) { old.remove(); return; }
     const el = document.createElement('div'); el.id = 'fkEvPop'; el.className = 'fk-evpop';
     el.innerHTML = `<div class="fk-evbox"><h3>🎉 現在的活動</h3>${EVENTS.map((e, i) => `<div class="fk-evrow"><span class="fk-evic">${e.icon}</span>
-      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>你有 💰 ${fmt(Game.coins())}、💎 ${LS.full(Game.ls())}</small></div>
+      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>你有 💰 ${fmt(Game.coins())}、${LS.html(Game.ls())}</small></div>
       <button class="btn primary small-btn" data-ev="${i}" ${Game.canPay(e.p) ? '' : 'disabled'}>${Game.canPay(e.p) ? '參加' : Game.lack(e.p)}</button></div>`).join('')}
       <div class="row" style="justify-content:center"><button class="btn ghost" id="fkEvClose">關閉</button></div></div>`;
     document.body.appendChild(el);
@@ -581,9 +582,9 @@ const Tank = (() => {
       const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0), tls = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][2], 0);
       rows = '<p class="muted small" style="margin:0 0 4px">大魚每天餵飽後會在缸底留下寶石（進化後掉更多），點一下就能撿起來。一般的魚吐寶石，可以換金幣；鯊魚寶寶和彩虹魚吐下品靈石！</p>'
         + SPECIES.map(sp => `<div class="g-item"><div class="g-item-pic fk-pic">${gemSvg(sp.id, 34)}</div>
-        <div class="g-item-txt"><b>${GEM[sp.id][0]}</b><span class="muted">${sp.n}吐的</span><span class="g-price">${GEM[sp.id][2] ? `💎 ${GEM[sp.id][2]} 顆下品靈石` : `💰 ${fmt(GEM[sp.id][1])}`} ／顆</span></div>
+        <div class="g-item-txt"><b>${GEM[sp.id][0]}</b><span class="muted">${sp.n}吐的</span><span class="g-price">${GEM[sp.id][2] ? `${LS.icon('下品', 16)} ${GEM[sp.id][2]} 顆下品靈石` : `💰 ${fmt(GEM[sp.id][1])}`} ／顆</span></div>
         <b style="font-size:20px">× ${T.gems[sp.id] || 0}</b></div>`).join('')
-        + `<div class="row" style="justify-content:center"><button class="btn primary" id="fkSell" ${total || tls ? '' : 'disabled'}>全部收起來（${[total ? `+💰 ${fmt(total)}` : '', tls ? `+💎 ${LS.full(tls)}` : ''].filter(Boolean).join('、') || '還沒有'}）</button></div>`;
+        + `<div class="row" style="justify-content:center"><button class="btn primary" id="fkSell" ${total || tls ? '' : 'disabled'}>全部收起來（${[total ? `+💰 ${fmt(total)}` : '', tls ? `+${LS.html(tls)}` : ''].filter(Boolean).join('、') || '還沒有'}）</button></div>`;
     }
     else rows = UPGRADES.map(u => `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:28px">${u.id === 'bubbles' ? '🫧' : '💡'}</div>
         <div class="g-item-txt"><b>${u.n}</b><span class="g-price">💰 ${fmt(u.p)}</span></div>${btn('up:' + u.id, u.p, T.up.includes(u.id))}</div>`).join('')
