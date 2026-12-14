@@ -18,6 +18,32 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+  /* ---------- 🔧 發音不對：只有管理員看得到（2026-12-14） ----------
+     管理員＝雲端 worker 的 ADMIN_IDS 裡的代號（名單不寫在網頁裡）。用 /pron-usage 的 stats 問一次，
+     結果記在 localStorage，沒確認之前一律藏起來；body 加上 cnr-admin 才顯示字卡和測驗題上的 🔧。 */
+  (function adminFix() {
+    const st = document.createElement('style');
+    st.textContent = 'body:not(.cnr-admin) #cnrFix, body:not(.cnr-admin) .pr-fix { display: none !important; }';
+    document.head.appendChild(st);
+    let a = null;
+    try { a = JSON.parse(localStorage.getItem('jhvocab-sync') || 'null'); } catch (e) { a = null; }
+    if (!a || !a.id || !a.pw) return;
+    const CK = 'cnr-admin';
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem(CK) || 'null'); } catch (e) { c = null; }
+    const apply = ok => document.body && document.body.classList.toggle('cnr-admin', !!ok);
+    if (c && c.id === a.id) apply(c.ok);
+    if (c && c.id === a.id && Date.now() - (c.t || 0) < 86400000) return;   // 一天問一次
+    fetch('https://jhvocab-pron.s41335.workers.dev/pron-usage', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ act: 'stats', id: a.id, pw: a.pw }) })
+      .then(r => {
+        if (r.ok || r.status === 401 || r.status === 403) {   // 網路斷線時不改上次的結果
+          localStorage.setItem(CK, JSON.stringify({ id: a.id, ok: r.ok, t: Date.now() }));
+          apply(r.ok);
+        }
+      }).catch(() => {});
+  })();
+
   /* ---------- 進度 ---------- */
   function load() {
     let s = null;
