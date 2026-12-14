@@ -57,6 +57,12 @@
   .pr-fix:hover { opacity:1; }
   .pr-zh { font-size:20px; margin:8px 0 12px; min-height:1.4em; }
   .pr-bigzh { font-size:26px; font-weight:600; margin:14px 0 4px; }
+  .pr-pos { color:var(--muted,#6b7385); font-size:15px; margin-bottom:4px; }
+  .pr-rv { margin:10px auto 0; font-size:19px; display:flex; gap:10px; justify-content:center; align-items:baseline; flex-wrap:wrap; }
+  .pr-rv-ph, .pr-rv-pos { color:var(--muted,#6b7385); font-size:16px; }
+  .pr-letters button.no, .pr-letters button:disabled { opacity:.35; cursor:default; }
+  .pr-ghost { opacity:.3; }
+  .pr-blanks .b.shown { color:#d9534f; }
   .pr-hint { color:var(--muted,#6b7385); font-size:14px; margin:6px 0; }
   .pr-opts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; max-width:560px; margin:12px auto; }
   .pr-opts button { white-space:normal; overflow-wrap:anywhere; min-width:0; }
@@ -131,6 +137,25 @@
     return { list: shuffle(out), right };
   }
 
+  // 答對「叮」一聲（和單字王一樣）
+  let actx = null;
+  function chime() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t = actx.currentTime;
+      [880, 1320].forEach((f, i) => {
+        const o = actx.createOscillator(), g = actx.createGain(), t0 = t + i * 0.09;
+        o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+        o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.4);
+      });
+    } catch (e) { /* */ }
+  }
+  // 詞性：字本身有 pos，或中文開頭寫著（例：n. 蘋果）；中文已經寫著就不再另外放
+  const zhHasPos = (w) => /^\s*[a-z]+\.\s/i.test(String(w.zh || ""));
+  const posOf = (w) => (zhHasPos(w) ? "" : w.pos || (w.src && w.src.pos) || "");
+  // 母音／子音填空最多挖 4 格，平均分散在整個字裡（和單字王一樣）
+  const spread = (b, max = 4) => (b.length > max ? Array.from({ length: max }, (_, k) => b[Math.round(k * (b.length - 1) / (max - 1))]) : b);
   async function ask(P, mode, w) {
     const box = P.box;
     P.locked = false;
@@ -141,7 +166,7 @@
     if (mode === "listen" || mode === "zh") {
       const { list, right } = options(P, w, mode);
       box.querySelector(".pr-q").innerHTML = mode === "listen"
-        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${w.ph ? `<div class="pr-ph">${esc(w.ph)}</div>` : ""}<div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
+        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph">${esc(w.ph)}</div>` : ""}<div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
         : `<div class="pr-word">${esc(w.w)}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">選出正確的中文意思</div>`;
       const pex = box.querySelector(".pr-ex");
       if (pex && P.onWord) pex.onclick = (e) => { const t = e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); };
@@ -156,10 +181,14 @@
           const b = e.target.closest("button"); if (!b || P.locked) return;
           if (b.dataset.v === right) {
             P.locked = true; b.classList.add("good");
-            if (mode === "listen") box.querySelector(".pr-hint").innerHTML = `<b>${esc(w.w)}</b>`;   // 音標上面已經有（聽音選字音標先給，2026-12-14 使用者）
+            // 答對：下面一行「單字 [音標] 詞性 中文」＋第一次就對的叮一聲（和單字王一樣，2026-12-14 使用者）
+            const rv = document.createElement("div"); rv.className = "pr-rv";
+            rv.innerHTML = `<b>${esc(w.w)}</b>${w.ph ? `<span class="pr-rv-ph">${esc(w.ph)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
+            opts.after(rv);
             const ez = box.querySelector(".pr-exzh"); if (ez) ez.textContent = ez.dataset.zh || "";
+            if (!miss) chime();
             hit(P, !miss);
-            if (mode === "zh") { await sleep(500); res(!miss); return; }   // 看英選中：選對就直接下一題
+            if (mode === "zh") { await sleep(900); res(!miss); return; }   // 看英選中：選對就不再念，看一下那一行就下一題
             await say(); await sleep(400); res(!miss);
           } else {   // 選錯：顯示那個選項的意思
             miss = true; b.classList.add("bad");
@@ -171,20 +200,22 @@
     }
     if (mode === "vowel" || mode === "cons") {
       const set = mode === "vowel" ? VOW : CONS;
-      const chars = [...w.w], blanks = chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0);
+      const chars = [...w.w], blanks = spread(chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0));
       const q = box.querySelector(".pr-q");
       q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : esc(c))).join("")}</div>
         <div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="pr-letters"></div>
         <div class="pr-hint">${mode === "vowel" ? "依序填入母音（可以直接按鍵盤 A E I O U）" : "依序填入子音（可以直接按鍵盤字母）"}</div>`;
       const letters = q.querySelector(".pr-letters");
       let pos = 0, miss = false;
+      const wrongs = {};   // 格 → 選錯過的字母
       const mark = () => q.querySelectorAll(".b").forEach((b) => b.classList.toggle("next", +b.dataset.i === blanks[pos]));
       const fill = () => {
         mark();
         const want = chars[blanks[pos]].toLowerCase();
         let opts = mode === "vowel" ? [...VOW] : shuffle([...CONS].filter((c) => c !== want)).slice(0, 3).concat(want);
         if (mode === "cons") opts = shuffle(opts);
-        letters.innerHTML = opts.map((c) => `<button data-v="${c}">${c}</button>`).join("");
+        const tried = wrongs[blanks[pos]] || new Set();   // 這一格選錯過的字母變灰、不能再按
+        letters.innerHTML = opts.map((c) => `<button data-v="${c}" ${tried.has(c) ? 'disabled class="no"' : ""}>${c}</button>`).join("");
       };
       fill();
       if (mode === "vowel") say3(); else say();
@@ -192,13 +223,18 @@
         const pick = async (v, btn) => {
           if (P.locked) return;
           const want = chars[blanks[pos]].toLowerCase();
+          const b = q.querySelector(`.b[data-i="${blanks[pos]}"]`);
           if (v !== want) {
             miss = true;
-            if (btn) btn.classList.add("bad");
-            const b = q.querySelector(`.b[data-i="${blanks[pos]}"]`); b.classList.remove("pr-shake"); void b.offsetWidth; b.classList.add("pr-shake");
+            const tr = (wrongs[blanks[pos]] = wrongs[blanks[pos]] || new Set());
+            if (tr.has(v)) return;
+            tr.add(v);
+            if (btn) { btn.classList.add("bad", "no"); btn.disabled = true; }
+            if (tr.size >= 2) b.innerHTML = `<span class="pr-ghost">${esc(chars[blanks[pos]])}</span>`;   // 同一格錯兩次：淡淡顯示答案
+            b.classList.remove("pr-shake"); void b.offsetWidth; b.classList.add("pr-shake");
             return;
           }
-          const b = q.querySelector(`.b[data-i="${blanks[pos]}"]`); b.textContent = chars[blanks[pos]]; b.classList.remove("next");
+          b.textContent = chars[blanks[pos]]; b.classList.remove("next");
           pos++;
           if (pos < blanks.length) return fill();
           P.locked = true; letters.innerHTML = "";
@@ -208,6 +244,14 @@
         };
         letters.onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.v, b); };
         P.onKey = (k) => { if (/^[a-z]$/i.test(k)) { const v = k.toLowerCase(); const btn = letters.querySelector(`[data-v="${v}"]`); if (mode === "vowel" ? VOW.includes(v) : btn) pick(v, btn); } };
+        P.hint = () => {   // 💡 提示：直接給目前這一格
+          if (P.locked) return; miss = true;
+          const b = q.querySelector(`.b[data-i="${blanks[pos]}"]`); b.textContent = chars[blanks[pos]]; b.classList.remove("next"); b.classList.add("shown");
+          pos++;
+          if (pos < blanks.length) return fill();
+          P.locked = true; letters.innerHTML = "";
+          hit(P, false); sleep(700).then(() => res(false));
+        };
         P.skip = () => {   // 看答案
           if (P.locked) return; P.locked = true; miss = true;
           q.querySelectorAll(".b").forEach((b) => { if (!b.textContent.trim()) { b.textContent = chars[+b.dataset.i]; b.classList.add("shown"); } });
@@ -394,13 +438,14 @@
       const got = [];   // 每一題的結果（上一題回去重做會蓋掉；按「下一題」跳過的不算）
       for (let k = 0; k < list.length; k++) {
         if (!alive(P)) return "stop";
-        P.skip = null; P.onKey = null; P.replay = null;
+        P.skip = null; P.hint = null; P.onKey = null; P.replay = null;
         if (P.stopClip) P.stopClip();
         P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button><button class="pr-next">下一題 ▶</button></div></div>`;
+          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button><button class="pr-next">下一題 ▶</button></div></div>`;
         P.box.querySelector(".pr-say").onclick = () => { if (P.stopClip) P.stopClip(); (P.replay || (() => P.speak(list[k])))(); };
         const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
+        const hn = P.box.querySelector(".pr-hnt"); if (hn) hn.onclick = () => P.hint && P.hint();
         // 暫停／繼續：停在這一題、先不念；按「繼續」再念一次（2026-12-14 使用者：原本的「先停在這裡」會直接離開）
         P.paused = false;
         P.box.querySelector(".pr-quit").onclick = (e) => {
