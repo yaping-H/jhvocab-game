@@ -412,4 +412,5 @@ main { padding-bottom: 96px; }
 /* 有境界時：背景白色，只有人物周圍是境界的淡色光暈（元嬰＝淡紫）（2026-12-14 使用者） */
 .g-stage:has(.g-aura:not(.r0)) { background: #fff; border-color: #d0bfff; }
 .g-stage:has(.g-aura.r1) { border-color: #96f2d7; } .g-stage:has(.g-aura.r2) { border-color: #ffe066; }
-.g-aura:not(.r0)::before { opacity: .45; }
+.g-aura:not(.r0)::before { opacity: .85; left: -45%; right: -45%; top: -18%; bottom: -6%; background: radial-gradient(ellipse at 50% 52%, var(--ac) 0, var(--ac) 18%, transparent 70%); }
+.g-stage:has(.g-aura:not(.r0)) { overflow: hidden; }
