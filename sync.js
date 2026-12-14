@@ -533,6 +533,7 @@
       }
       else if (hash === '#kid') {
         const k = P.find(p => p.kid);
+        if (k) { try { sessionStorage.setItem('jhvocab-go', '1'); } catch (e) { /* */ } }   // 「國高中生登入」：進來後直接打開看影片學單字，不用再按「開始」
         if (k) await become(k); else await noKidCard(host);
       } else if (P.length >= 2 && (hash === '#who' || !seen)) {
         const p = await whoCard(host, P);
