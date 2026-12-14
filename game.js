@@ -681,7 +681,7 @@ const Game = (() => {
     setTimeout(() => { try { toast('🏅 謝謝你是最早一起練單字的玩家！送你「開山弟子」稱號和限定披風，到「我的角色」換上吧！', 4500); } catch (e) { /* */ } }, 1500);
   }
   window.addEventListener('gw-est', () => { const el = document.getElementById('gMineAv'); if (el) el.innerHTML = aura(avatar(G.eq, G.look, 6));
-    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `🧍 ${wordLv()}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}`; });
+    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `🧍 ${wordLv()}${PVP && !document.getElementById('gMineAv') ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}`; });
   // 角色縮圖（頭到腰）：存進存檔 avs，單字術最上面的人物按鈕用（只有方塊，沒有別的標籤）
   function thumb() {
     const svg = avatar(G.eq, G.look, 1);
@@ -754,7 +754,10 @@ const Game = (() => {
   const shopPic = it => avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 2.2);
 
   /* ---------------- 角色 ---------------- */
+  // 單字量（Lv.・境界）要 growth.js 算過才有：這頁也叫它算一次，算好會自己更新上面那行
+  const calcWordLv = () => { try { if (window.CnnRead && CnnRead.bindGrowth) CnnRead.bindGrowth(null, document.createElement('button')); } catch (e) { /* */ } };
   function showChar(back) {
+    setTimeout(calcWordLv, 0);
     const s = stats(G.eq);
     const sk = G.accHist.length ? avg(G.accHist) : null;
     const bp = power(G.eq, bossSkill() || 0.75), bossP = power(BOSS.eq, BOSS.skill);
@@ -763,7 +766,7 @@ const Game = (() => {
       <div class="g-char">
         <div class="g-stage">${aura(avatar(G.eq, G.look, 8))}</div>
         <div class="g-char-info">
-          <div class="g-statline">🧍 ${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
+          <div class="g-statline" id="gWordLv">🧍 ${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
           <div class="g-slots">${SLOTS.map(sl => { const it = ITEM[G.eq[sl]]; return `<div class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${eff(ITEM[id]).n}</option>`).join('')}</select></div>`; }).join('')}</div>
