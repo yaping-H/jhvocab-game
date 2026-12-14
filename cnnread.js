@@ -1352,7 +1352,7 @@
   }
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
   function headHtml(tab) {
-    // 標題那一行拿掉（我的單字量移到最上面那條，和靈石同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
+    // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     return `<div class="cnr-tabs">${[['vid', '影片選字'], ['today', '今日複習任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
@@ -1371,7 +1371,7 @@
     document.querySelectorAll('.cnr-tabs [data-tab]').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
     // 右上角：我的單字量（上面那條已經有「今天 NN%」，這裡不再重複；2026-12-14 使用者要的）
     let rb = document.getElementById('hdRealm');
-    if (!rb) {   // 我的單字量：放在最上面那條（靈石旁邊）
+    if (!rb) {   // 我的單字量：放在最上面那條（金幣旁邊）
       const after = document.getElementById('hdTank') || document.getElementById('coinHud') || document.getElementById('title');
       if (after) { rb = document.createElement('button'); rb.id = 'hdRealm'; rb.className = 'growth-btn'; rb.title = '我的單字量（點開看境界、實力測驗、英雄榜）'; rb.setAttribute('aria-label', '我的單字量'); after.after(rb); }
     }
@@ -1995,7 +1995,7 @@
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
-      r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、靈石、拉霸）
+      r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、金幣、拉霸）
       let marked = false;   // 第一次讀完一段（閃卡讀完、或測驗做完）就算今天讀過
       const finish = () => { if (marked) return; marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`); };
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
@@ -2016,7 +2016,7 @@
             const w = byId.get(gr.ids[r.i]);
             const fin = w ? await playWord(r, w) : true;
             if (!alive(r)) return;
-            // 冒險版：閃卡看完一個字 +1 下品靈石（同一個字每天只算一次；測驗題答對是 +500）
+            // 冒險版：閃卡看完一個字 +100 金幣（同一個字每天只算一次；測驗題答對是 +500）
             if (fin && w && typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:' + w.w + ':card', 100) || 0;
             if (r.jump != null) continue;
             if (fin && !r.paused) r.i++;
@@ -2073,12 +2073,13 @@
       speak: x => sayW(x.src),
       hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
-      // 冒險版：第一次就答對＋500 靈石（和單字王複習一樣；同一個字同一種題目每天只算一次），靈石和單字王是同一個錢包
+      // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
       onAnswer: (x, mode, ok) => {
         const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else g.bad.add(x.w); }
+        if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
         if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, 500) || 0; if (g) g.coins += n; }
       },
-      // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加靈石和拉霸（第一次讀完一組、答題數夠就送 1 次）
+      // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和拉霸（第一次讀完一組、答題數夠就送 1 次）
       result: () => {
         const g = r.gst || { q: 0, ok: 0, bad: new Set(), coins: 0 };
         const out = { right: g.ok, total: g.q, bad: g.bad, words };
@@ -2091,7 +2092,7 @@
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           const need = Math.min(30, 3 * words.length);
           let spin = false, reason = '';
-          if (!g.wasNew) reason = '這組之前讀過了，再讀一次不會再送拉霸（答對新的題目一樣有靈石）。';
+          if (!g.wasNew) reason = '這組之前讀過了，再讀一次不會再送拉霸（答對新的題目一樣有金幣）。';
           else if (g.q < need) reason = `這次只答了 ${g.q} 題，要答到 ${need} 題才有拉霸。`;
           else if (!g.spun && Game.giveSpin) { g.spun = true; spin = Game.giveSpin(); }
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, spin, reason });

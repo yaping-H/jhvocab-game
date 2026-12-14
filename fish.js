@@ -1,6 +1,6 @@
 'use strict';
 /* 單字王 冒險版 — 我的魚缸（原創 SVG 圖、CSS 動畫）
-   用練單字賺的靈石買魚、飼料、裝飾、魚缸升級。每條魚有生命條：每過一天少 1/4，沒血了就躺在缸底，餵飽了就會起來游。 */
+   用練單字賺的金幣買魚、飼料、裝飾、魚缸升級。每條魚有生命條：每過一天少 1/4，沒血了就躺在缸底，餵飽了就會起來游。 */
 
 const Tank = (() => {
   const KEY = 'jhvocab-game:tank';
@@ -40,13 +40,14 @@ const Tank = (() => {
   };
   const EVO_DAYS = [10, 30];
   const EVO_SCALE = [1, 1.15, 1.3];
-  // 靈石：大魚每天餵飽後掉 1 顆（進化後 2、3 顆），可以換靈石
+  // 靈石（以前叫寶石）：大魚每天餵飽後掉 1 顆（進化後 2、3 顆）；數字＝值幾顆下品靈石（1 下品＝100 金幣，和以前的金幣價值一樣）
   const GEM = {
-    gold: ['下品靈石', 1000], clown: ['下品靈石', 2500], angel: ['下品靈石', 4000], tang: ['下品靈石', 5000],
-    puffer: ['下品靈石', 6000], jelly: ['下品靈石', 7500], shark: ['中品靈石', 15000], rainbow: ['中品靈石', 25000],
+    // [名稱, 值幾金幣, 值幾顆下品靈石]：一般的魚照舊吐寶石（換金幣，價值不變）；鯊魚寶寶、彩虹魚吐下品靈石（不會讓錢變多太快）
+    gold: ['金幣石', 1000, 0], clown: ['珊瑚石', 2500, 0], angel: ['月光石', 4000, 0], tang: ['藍寶石', 5000, 0],
+    puffer: ['琥珀', 6000, 0], jelly: ['紫水晶', 7500, 0], shark: ['下品靈石', 0, 1], rainbow: ['下品靈石', 0, 2],
   };
   const ABIL = {
-    gold: '吐出小靈石', clown: '叫同伴一起游', angel: '轉圈圈', tang: '忍者瞬間移動',
+    gold: '吐出小金幣', clown: '叫同伴一起游', angel: '轉圈圈', tang: '忍者瞬間移動',
     puffer: '突然膨脹', jelly: '在夜光魚缸裡一直發光', shark: '其他魚會趕快讓路', rainbow: '灑出彩虹星星',
   };
   const MAX_GEMS_FLOOR = 20;
@@ -254,23 +255,23 @@ const Tank = (() => {
 
   /* ---------------- 活動（魚缸右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
   const EVENTS = [
-    { id: 'music', icon: '🎵', n: '魚缸音樂會', d: '2 中品靈石，有驚喜！打開你的喇叭，快來參加！', p: 20000, run: () => playMusic(15) },
+    { id: 'music', icon: '🎵', n: '魚缸音樂會', d: '20,000 金幣（金幣不夠也可以用靈石付），有驚喜！打開你的喇叭，快來參加！', p: 20000, run: () => playMusic(15) },
   ];
   function showEvents() {
     const old = document.getElementById('fkEvPop'); if (old) { old.remove(); return; }
     const el = document.createElement('div'); el.id = 'fkEvPop'; el.className = 'fk-evpop';
     el.innerHTML = `<div class="fk-evbox"><h3>🎉 現在的活動</h3>${EVENTS.map((e, i) => `<div class="fk-evrow"><span class="fk-evic">${e.icon}</span>
-      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>💎 ${LS.full(e.p)}（你有 ${LS.full(Game.coins())}）</small></div>
-      <button class="btn primary small-btn" data-ev="${i}" ${Game.coins() < e.p ? 'disabled' : ''}>${Game.coins() < e.p ? `差 ${LS.full(e.p - Game.coins())}` : '參加'}</button></div>`).join('')}
+      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>你有 💰 ${fmt(Game.coins())}、💎 ${LS.full(Game.ls())}</small></div>
+      <button class="btn primary small-btn" data-ev="${i}" ${Game.canPay(e.p) ? '' : 'disabled'}>${Game.canPay(e.p) ? '參加' : Game.lack(e.p)}</button></div>`).join('')}
       <div class="row" style="justify-content:center"><button class="btn ghost" id="fkEvClose">關閉</button></div></div>`;
     document.body.appendChild(el);
     el.onclick = e => { if (e.target === el) el.remove(); };
     el.querySelector('#fkEvClose').onclick = () => el.remove();
     el.querySelectorAll('[data-ev]').forEach(b => (b.onclick = () => {
       const e = EVENTS[+b.dataset.ev];
-      if (!confirm(`要花 ${LS.full(e.p)}靈石參加「${e.n}」嗎？
-（你現在有 ${LS.full(Game.coins())}靈石）`)) return;
-      if (!Game.spend(e.p)) { toast('靈石不夠喔！'); return; }
+      if (!confirm(`要花 ${fmt(e.p)} 金幣參加「${e.n}」嗎？
+（你現在有 ${fmt(Game.coins())} 金幣）`)) return;
+      if (!Game.pay(e.p)) return;
       el.remove(); e.run();
     }));
   }
@@ -448,8 +449,8 @@ const Tank = (() => {
     else if (s.act === 'sparkle') fx(x, y, ['🌈', '⭐', '✨', '🌟'], 'rb');
     blip(500 + Math.random() * 400);
   }
-  // 魚缸上方：撿到的靈石，每一種一個圖案＋數量
-  const gemBar = () => SPECIES.filter(sp => T.gems[sp.id]).map(sp => `<span class="fk-gemc" title="${GEM[sp.id][0]}">${gemSvg(sp.id, 18)}<b>${T.gems[sp.id]}</b></span>`).join('');
+  // 魚缸上方：撿到的寶石，每一種一個圖案＋數量
+  const gemBar = () => SPECIES.filter(sp => T.gems[sp.id]).map(sp => `<span class="fk-gemc" title="${sp.n}">${gemSvg(sp.id, 18)}<b>${T.gems[sp.id]}</b></span>`).join('');
   function pickGem(el) {
     const id = +el.dataset.id, g = T.floor.find(z => z.id === id);
     if (!g) return;
@@ -460,7 +461,7 @@ const Tank = (() => {
     const r = el.getBoundingClientRect(), t = $('#fkTank').getBoundingClientRect();
     fx(r.left - t.left, r.top - t.top - 10, ['✨', '💎']);
     el.remove();
-    const gb = $('#fkGems'); if (gb) { gb.innerHTML = gemBar(); const c = gb.querySelector(`[title="${GEM[g.sp][0]}"]`); if (c) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
+    const gb = $('#fkGems'); if (gb) { gb.innerHTML = gemBar(); const c = gb.querySelector(`[title="${SP[g.sp].n}"]`); if (c) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
     tone2([[988, 0, 0.08], [1319, 0.08, 0.15]]);
   }
   // 裝飾可以用手指或滑鼠拖到喜歡的位置；只是點一下（沒拖動）就照舊會動一下
@@ -553,7 +554,7 @@ const Tank = (() => {
             : grown.length === 1 ? `🎉 ${SP[grown[0].sp].n}長大成「${STAGES[grown[0].g]}」了！` : `🎉 有 ${grown.length} 條魚長大了！`, 2500);
           const t2 = $('#fkTank');
           $$('.fk-fish', t2).forEach(el => { if (happy.includes(T.fish[+el.dataset.i])) { const o = (t2._fish || []).find(z => z.el === el); if (o) fx(o.x + 20, o.y, ['🎉', '⭐', '✨']); } });
-        } else if (gems) toast(`💎 魚在缸底留下了 ${gems} 顆靈石，點一下撿起來！`, 2500);
+        } else if (gems) toast(`💎 魚在缸底留下了 ${gems} 顆寶石，點一下撿起來！`, 2500);
       }, 900);
     }, 1400);
   }
@@ -561,33 +562,33 @@ const Tank = (() => {
   /* ---------------- 魚缸商店 ---------------- */
   function showShop(back, tab) {
     tab = tab || 'fish';
-    const TABS = { fish: '🐟 魚', food: '🍤 飼料', decor: '🪸 裝飾', tank: '✨ 升級', gems: '💎 靈石' };
+    const TABS = { fish: '🐟 魚', food: '🍤 飼料', decor: '🪸 裝飾', tank: '✨ 升級', gems: '💎 寶石・靈石' };
     let rows = '';
     const btn = (key, price, owned, label) => owned ? `<button class="btn ghost small-btn" disabled>${label || '已擁有'}</button>`
-      : `<button class="btn primary small-btn" data-buy="${key}" ${Game.coins() < price ? 'disabled' : ''}>${Game.coins() < price ? `差 ${LS.full(price - Game.coins())}` : '購買'}</button>`;
+      : `<button class="btn primary small-btn" data-buy="${key}" ${Game.canPay(price) ? '' : 'disabled'}>${Game.canPay(price) ? '購買' : Game.lack(price)}</button>`;
     if (tab === 'fish') rows = '<p class="muted small" style="margin:0 0 4px">買來的是「小小魚」，有 3 天餵過、中間沒讓牠餓到躺在缸底，就會長大一級，總共可以長 3 次喔！魚每小時都會餓一點，紅線越短代表越餓。</p>'
       + SHOPFISH.map(({ sp: s, v, vi }, i) => { const have = T.fish.filter(f => f.sp === s.id && f.col && f.col[0] === v.c).length;
         if (i >= T.unl) return `<div class="g-item fk-locked"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, ['#b9bec7', '#d5d9e0'])}<span class="fk-q">？</span></div>
         <div class="g-item-txt"><b>？？？</b><span class="muted">還沒解鎖：先買到上面最貴的魚，就會再開放兩種</span></div></div>`;
         return `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, [v.c, v.c2])}</div>
-        <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💎 ${LS.full(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
+        <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
         ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>魚缸滿了</button>' : btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('');
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
-        <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💎 ${LS.full(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>`;
+        <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>`;
     else if (tab === 'decor') rows = DECOR.map(d => `<div class="g-item"><div class="g-item-pic fk-pic">${decorSvg(d.id, 40)}</div>
-        <div class="g-item-txt"><b>${d.n}</b><span class="muted">放進魚缸後可以拖到喜歡的位置，點一下會動</span><span class="g-price">💎 ${LS.full(d.p)}</span></div>${btn('decor:' + d.id, d.p, T.decor.includes(d.id))}</div>`).join('');
+        <div class="g-item-txt"><b>${d.n}</b><span class="muted">放進魚缸後可以拖到喜歡的位置，點一下會動</span><span class="g-price">💰 ${fmt(d.p)}</span></div>${btn('decor:' + d.id, d.p, T.decor.includes(d.id))}</div>`).join('');
     else if (tab === 'gems') {
-      const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0);
-      rows = '<p class="muted small" style="margin:0 0 4px">大魚每天餵飽後會在缸底留下靈石（進化後掉更多），點一下就能撿起來，再收進靈石袋。一般的魚吐下品靈石，鯊魚寶寶和彩虹魚吐中品靈石！</p>'
+      const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0), tls = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][2], 0);
+      rows = '<p class="muted small" style="margin:0 0 4px">大魚每天餵飽後會在缸底留下寶石（進化後掉更多），點一下就能撿起來。一般的魚吐寶石，可以換金幣；鯊魚寶寶和彩虹魚吐下品靈石！</p>'
         + SPECIES.map(sp => `<div class="g-item"><div class="g-item-pic fk-pic">${gemSvg(sp.id, 34)}</div>
-        <div class="g-item-txt"><b>${GEM[sp.id][0]}</b><span class="muted">${sp.n}吐的</span><span class="g-price">💎 ${LS.full(GEM[sp.id][1])}／顆</span></div>
+        <div class="g-item-txt"><b>${GEM[sp.id][0]}</b><span class="muted">${sp.n}吐的</span><span class="g-price">${GEM[sp.id][2] ? `💎 ${GEM[sp.id][2]} 顆下品靈石` : `💰 ${fmt(GEM[sp.id][1])}`} ／顆</span></div>
         <b style="font-size:20px">× ${T.gems[sp.id] || 0}</b></div>`).join('')
-        + `<div class="row" style="justify-content:center"><button class="btn primary" id="fkSell" ${total ? '' : 'disabled'}>全部收進靈石袋（+${LS.full(total)}）</button></div>`;
+        + `<div class="row" style="justify-content:center"><button class="btn primary" id="fkSell" ${total || tls ? '' : 'disabled'}>全部收起來（${[total ? `+💰 ${fmt(total)}` : '', tls ? `+💎 ${LS.full(tls)}` : ''].filter(Boolean).join('、') || '還沒有'}）</button></div>`;
     }
     else rows = UPGRADES.map(u => `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:28px">${u.id === 'bubbles' ? '🫧' : '💡'}</div>
-        <div class="g-item-txt"><b>${u.n}</b><span class="g-price">💎 ${LS.full(u.p)}</span></div>${btn('up:' + u.id, u.p, T.up.includes(u.id))}</div>`).join('')
+        <div class="g-item-txt"><b>${u.n}</b><span class="g-price">💰 ${fmt(u.p)}</span></div>${btn('up:' + u.id, u.p, T.up.includes(u.id))}</div>`).join('')
       + COLORS.map(c => `<div class="g-item ${T.color === c.id ? 'worn' : ''}"><div class="g-item-pic fk-pic" style="background:linear-gradient(${c.a},${c.b})"></div>
-        <div class="g-item-txt"><b>魚缸顏色：${c.n}</b><span class="g-price">${c.p ? '💎 ' + LS.full(c.p) : '免費'}</span></div>
+        <div class="g-item-txt"><b>魚缸顏色：${c.n}</b><span class="g-price">${c.p ? '💰 ' + fmt(c.p) : '免費'}</span></div>
         ${T.colors.includes(c.id) ? (T.color === c.id ? '<button class="btn ghost small-btn" disabled>使用中</button>' : `<button class="btn small-btn" data-color="${c.id}">換這個</button>`) : btn('color:' + c.id, c.p, false)}</div>`).join('');
     screen(`<div class="stack g-page">
       ${Game.shopSwitch('tank', '<button class="btn gbtn fk-backtank" id="fkGo">🐠 返回魚缸</button>')}
@@ -603,11 +604,11 @@ const Tank = (() => {
     $$('[data-color]').forEach(b => (b.onclick = () => { T.color = b.dataset.color; save(); showShop(back, tab); }));
     const sell = $('#fkSell');
     if (sell) sell.onclick = () => {
-      const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0);
-      if (!total || !confirm(`要把撿到的靈石全部收進靈石袋嗎？（共 ${LS.full(total)}）`)) return;
-      Game.spend(-total); T.gems = {}; save();
+      const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0), tls = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][2], 0);
+      if ((!total && !tls) || !confirm('要把撿到的寶石換成金幣、靈石收進靈石袋嗎？')) return;
+      if (total) Game.addCoins(total); if (tls) Game.addLs(tls); T.gems = {}; save();
       tone2([[523, 0, 0.1], [784, 0.1, 0.1], [1047, 0.2, 0.25]]);
-      toast(`💎 靈石袋多了 ${LS.full(total)}！`);
+      toast([total ? `💰 +${fmt(total)}` : '', tls ? `💎 +${LS.full(tls)}` : ''].filter(Boolean).join('　'));
       showShop(back, tab);
     };
     $$('[data-buy]').forEach(b => (b.onclick = () => {
@@ -615,8 +616,8 @@ const Tank = (() => {
       const item = kind === 'fish' ? SP[id] : kind === 'decor' ? DC[id] : kind === 'color' ? CL[id] : kind === 'up' ? UPGRADES.find(u => u.id === id) : FOOD;
       const v = kind === 'fish' ? SP[id].vs[+vi || 0] : null;
       const label = v ? `${item.n}（${v.n}）` : item.n;
-      if (!confirm(`要花 ${LS.full(item.p)}靈石買「${label}」嗎？`)) return;
-      if (!Game.spend(item.p)) { toast('靈石不夠喔！'); return; }
+      if (!confirm(`要花 ${fmt(item.p)} 金幣買「${label}」嗎？`)) return;
+      if (!Game.pay(item.p)) return;
       let opened = 0;
       if (kind === 'fish') {
         T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
@@ -654,7 +655,7 @@ const Tank = (() => {
     UPGRADES.forEach(u => L.push({ key: 'up:' + u.id, n: u.n.replace(/（.*/, ''), p: u.p, pic: () => `<span class="g-sl-emo">${u.id === 'bubbles' ? '🫧' : '💡'}</span>` }));
     return L;
   }
-  // 回傳 { dup: 已經有了（要換靈石）, n: 名稱 }
+  // 回傳 { dup: 已經有了（要換金幣）, n: 名稱 }
   function grantPrize(key) {
     const [kind, id] = key.split(':');
     if (kind === 'fish') {

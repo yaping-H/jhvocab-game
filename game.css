@@ -372,3 +372,13 @@ main { padding-bottom: 96px; }
 .fk-evtx small { color:#5a6478; }
 .fk-tank.fk-party .fk-fish .fk-body { animation:fkDance .5s ease-in-out infinite alternate; }
 @keyframes fkDance { from { transform:translateY(-4px) rotate(-4deg); } to { transform:translateY(4px) rotate(4deg); } }
+
+/* 我的靈石（角色頁）：點了去兌換 */
+.g-lsbar { display:flex; align-items:center; gap:6px; width:100%; text-align:left; padding:10px 14px; border:2px solid #9fd3f0; border-radius:12px; background:#eef8ff; font-size:16px; cursor:pointer; }
+.g-lsbar span { margin-left:auto; color:#2f6fde; font-weight:700; white-space:nowrap; }
+
+/* 連擊（練習時右上角） */
+#gStreak { position:fixed; top:calc(env(safe-area-inset-top) + 58px); right:10px; z-index:55; padding:5px 12px; border-radius:999px; background:#fff3e0; border:2px solid #ffb74d; color:#c25e00; font-weight:800; font-size:16px; box-shadow:0 2px 8px rgba(0,0,0,.12); pointer-events:none; }
+#gStreak small { font-weight:600; color:#a0764a; }
+#gStreak.drop { background:#e3f6ff; border-color:#4dabf7; color:#1864ab; animation:gStreakPop .6s ease; }
+@keyframes gStreakPop { 0% { transform:scale(.6); } 60% { transform:scale(1.25); } 100% { transform:scale(1); } }

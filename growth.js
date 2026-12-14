@@ -207,6 +207,33 @@
   .hr-form .rl-go { padding:12px 24px; font-size:19px; background:#ffd76a; color:#3a2a00; } .hr-nick { flex:1; min-width:0; border-radius:10px; border:1px solid rgba(255,255,255,.4); background:rgba(255,255,255,.95); padding:8px 10px; font:inherit; color:#222; }
   .rl-mode { margin-top:10px; border:1px solid rgba(255,255,255,.35); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; background:rgba(0,0,0,.25); color:#fff; cursor:pointer; }
   @media (max-width:520px) { .rl-big { font-size:48px; } .rl-big small { font-size:22px; } }
+
+  .pt-xp { margin-top:6px; }
+  .pt-xp-bar { height:9px; border-radius:6px; background:rgba(0,0,0,.12); overflow:hidden; }
+  .pt-xp-bar i { display:block; height:100%; border-radius:6px; background:linear-gradient(90deg, var(--c, #7fb77e), #ffe08a); }
+  .pt-xp small { display:block; margin-top:3px; opacity:.85; }
+  .rl-up { position:fixed; inset:0; z-index:9000; display:flex; align-items:center; justify-content:center; pointer-events:none; }
+  .rl-up:not(.big) .rl-up-pill { pointer-events:auto; position:relative; display:flex; flex-direction:column; align-items:center; gap:2px; padding:14px 26px; border-radius:18px; background:rgba(255,252,235,.96); border:2px solid #f5cf4a; box-shadow:0 0 30px 8px rgba(255,214,90,.7); animation:rlPop .45s ease; }
+  .rl-up-pill b { font-size:22px; color:#7a5200; }
+  .rl-up-pill small { color:#1864ab; font-weight:700; }
+  .rl-up-ring { position:absolute; inset:-14px; border-radius:24px; border:3px solid var(--c); opacity:0; animation:rlRing 1.2s ease-out 2; }
+  .rl-up-flash { position:absolute; inset:0; background:radial-gradient(circle, rgba(255,230,140,.75), rgba(255,230,140,0) 60%); animation:rlFlash .9s ease-out forwards; }
+  .rl-up.big { pointer-events:auto; background:rgba(8,10,30,.82); animation:rlDim .4s ease; }
+  .rl-up-sky { position:absolute; inset:0; background:#fff; opacity:0; animation:rlStrike .9s ease-out .25s; }
+  .rl-up-bolt { position:absolute; top:0; left:50%; width:70px; height:46vh; transform:translateX(-50%); fill:#fff6b0; filter:drop-shadow(0 0 14px #ffe36e); opacity:0; animation:rlBolt .9s ease-out .2s; }
+  .rl-up-card { position:relative; max-width:360px; width:88%; text-align:center; color:#fff; padding:22px 18px; border-radius:20px; background:linear-gradient(180deg, rgba(40,44,90,.96), rgba(20,22,50,.96)); border:2px solid var(--c); box-shadow:0 0 40px 6px var(--c); animation:rlPop .5s ease .6s both; }
+  .rl-up-card h2 { margin:10px 0 6px; font-size:26px; color:#ffe9a8; }
+  .rl-up-card p { margin:4px 0; opacity:.9; }
+  .rl-up-gift { color:#9fe0ff; font-weight:800; }
+  .rl-up-aura { width:96px; height:96px; margin:0 auto; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:44px; background:radial-gradient(circle, #fff8d6 0, var(--c) 55%, transparent 72%); animation:rlAura 1.6s ease-in-out infinite; }
+  .rl-up-btns { display:flex; gap:10px; justify-content:center; margin-top:14px; }
+  @keyframes rlPop { 0% { transform:scale(.5); opacity:0; } 70% { transform:scale(1.08); opacity:1; } 100% { transform:scale(1); } }
+  @keyframes rlRing { 0% { transform:scale(.8); opacity:.9; } 100% { transform:scale(1.35); opacity:0; } }
+  @keyframes rlFlash { 0% { opacity:1; } 100% { opacity:0; } }
+  @keyframes rlDim { from { opacity:0; } to { opacity:1; } }
+  @keyframes rlStrike { 0%, 100% { opacity:0; } 10% { opacity:.85; } 25% { opacity:0; } 35% { opacity:.5; } }
+  @keyframes rlBolt { 0%, 100% { opacity:0; } 8%, 40% { opacity:1; } }
+  @keyframes rlAura { 0%, 100% { box-shadow:0 0 20px 6px var(--c); } 50% { box-shadow:0 0 44px 16px var(--c); } }
 `;
   function css() {
     if (document.getElementById("gwCss")) return;
@@ -365,10 +392,10 @@
     { n: "築基", lo: 1000, hi: 2000, L: 9, c: "#4fa3a5", say: "國中會考兩千字築好根基，短文和日常對話難不倒你。" },
     { n: "結丹", lo: 2000, hi: 7000, L: 9, c: "#4a7fd4", say: "高中學測七千字凝成金丹，一般文章、課外讀物讀得順。" },
     { n: "元嬰", lo: 7000, hi: 11600, L: 9, c: "#8a6be0", say: "托福雅思級的字彙孕出元嬰，新聞、學術文章大致看得懂。" },
-    { n: "化神", lo: 11600, hi: 13000, L: 9, c: "#d03fb8", say: "托福雅思全部收服，英文新聞、影片幾乎沒有生字擋路。", gate: true },
-    { n: "煉虛", lo: 13000, hi: 14500, L: 9, c: "#e0567c", say: "踏進 GRE 的世界，艱深的字開始在你眼前現形。" },
-    { n: "合體", lo: 14500, hi: 16000, L: 9, c: "#e9784a", say: "英文書報雜誌暢行無阻，讀原文書像讀中文。" },
-    { n: "大乘", lo: 16000, hi: 17500, L: 9, c: "#f0a92a", say: "罕見字、文學用字也逃不過你的眼睛。" },
+    { n: "化神", lo: 11600, hi: 13000, L: 3, c: "#d03fb8", say: "托福雅思全部收服，英文新聞、影片幾乎沒有生字擋路。", gate: true },
+    { n: "煉虛", lo: 13000, hi: 14500, L: 3, c: "#e0567c", say: "踏進 GRE 的世界，艱深的字開始在你眼前現形。" },
+    { n: "合體", lo: 14500, hi: 16000, L: 3, c: "#e9784a", say: "英文書報雜誌暢行無阻，讀原文書像讀中文。" },
+    { n: "大乘", lo: 16000, hi: 17500, L: 3, c: "#f0a92a", say: "罕見字、文學用字也逃不過你的眼睛。" },
     { n: "渡劫", lo: 17500, hi: 18000, L: 1, c: "#f5cf4a", say: "GRE 全部背完，只差最後一道天劫：最終測驗。" },
   ];
   const CN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三"];
@@ -573,9 +600,68 @@
       el.classList.add("pt-done");
       el.style.setProperty("--c", m.r.c);
       el.innerHTML = `<div class="pt-wrap"><div class="pt-main"><h3>🏔️ 我的單字量 <b class="pt-num">${est.toLocaleString()}</b> 字</h3>
-        <p><b class="pt-realm">${plain() ? `Lv.${lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))}` : `${m.r.n} ${ph}`}</b>　點開看修為境界、英雄榜</p></div>
+        <p><b class="pt-realm">${plain() ? `Lv.${lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))}` : `${m.r.n} ${ph}`}</b>　點開看修為境界、英雄榜</p>
+        ${m.need && !m.capped ? (() => { const per = (m.r.hi - m.r.lo) / m.r.L, f = Math.max(0, Math.min(1, 1 - m.need / per));
+          return `<div class="pt-xp"><div class="pt-xp-bar"><i style="width:${Math.round(f * 100)}%"></i></div><small>修為進度：再背 <b>${m.need.toLocaleString()}</b> 個字，突破到下一層</small></div>`; })() : ""}</div>
         <span class="pt-retake" role="button" title="重考只看程度，不會改起點和英雄榜">🎯 重新測驗</span></div>`;
     } catch (e) {}
+  }
+
+  /* ---------- 突破（2026-12-14 使用者）：單字量升一小層＝短短恭喜；升大境界＝小典禮 ---------- */
+  const SEEN = ((document.querySelector("script[data-ver]") || {}).dataset || {}).ver || "jhvocab";
+  function bell(big) {
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), t0 = ac.currentTime;
+      const notes = big ? [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36], [1319, 0.5]] : [[1319, 0], [1760, 0.09]];
+      for (const [f, at] of notes) {
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(0.12, t0 + at + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + at + (big ? 1.6 : 1.1));
+        o.connect(g); g.connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + 1.8);
+      }
+      if (big) {   // 雷聲：一小段雜音
+        const n = ac.createBuffer(1, ac.sampleRate * 0.9, ac.sampleRate), d = n.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5);
+        const b = ac.createBufferSource(), g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 700; g.gain.value = 0.5;
+        b.buffer = n; b.connect(lp); lp.connect(g); g.connect(ac.destination); b.start(t0);
+      }
+      setTimeout(() => ac.close(), 2500);
+    } catch (e) { /* */ }
+  }
+  const phOf = (m) => m.r.L > 1 ? (m.layer === m.r.L ? "圓滿" : `第${CN[m.layer]}層`) : "";
+  function celebrate(m, big, reward) {
+    css();
+    const old = document.getElementById("rlUp"); if (old) old.remove();
+    const el = document.createElement("div");
+    el.id = "rlUp"; el.className = big ? "rl-up big" : "rl-up";
+    el.style.setProperty("--c", m.r.c);
+    const title = big ? `恭喜突破${m.r.n}期！` : `突破！${m.r.n}${phOf(m)}`;
+    el.innerHTML = big
+      ? `<div class="rl-up-sky"></div><svg class="rl-up-bolt" viewBox="0 0 60 200" aria-hidden="true"><path d="M34 0 L12 92 L30 92 L18 200 L50 72 L32 72 L46 0Z"/></svg>
+         <div class="rl-up-card"><div class="rl-up-aura"><span>✨</span></div><h2>${title}</h2><p>${m.r.say}</p>${reward ? `<p class="rl-up-gift">🎁 ${reward}</p>` : ""}
+         <div class="rl-up-btns"><button class="btn" data-k="share">📸 分享</button><button class="btn primary" data-k="ok">繼續</button></div></div>`
+      : `<div class="rl-up-flash"></div><div class="rl-up-pill"><span class="rl-up-ring"></span><b>${title}</b>${reward ? `<small>${reward}</small>` : ""}</div>`;
+    document.body.appendChild(el);
+    bell(big);
+    const close = () => el.remove();
+    if (!big) { el.onclick = close; setTimeout(close, 2400); return; }
+    el.querySelector('[data-k="ok"]').onclick = close;
+    el.querySelector('[data-k="share"]').onclick = async () => {
+      const text = `我在單字王突破到「${m.r.n}期」了！${m.r.say}`;
+      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); alert("已經複製好了，可以貼給朋友！（也可以直接截圖這個畫面）"); } } catch (e) { /* */ }
+    };
+  }
+  // 比上次看到的境界高 → 恭喜；第一次（這台沒有紀錄）只記下來，不恭喜
+  function checkUp(m) {
+    if (plain()) return;
+    const key = SEEN + ":realmseen", now = m.i * 100 + m.layer;
+    let prev = null; try { prev = JSON.parse(localStorage.getItem(key)); } catch (e) { /* */ }
+    try { localStorage.setItem(key, JSON.stringify(Math.max(now, prev || 0))); } catch (e) { /* */ }
+    if (prev == null || now <= prev) return;
+    const big = m.i > Math.floor(prev / 100);
+    let reward = "";
+    const G = window.Game;
+    if (G && G.realmReward) reward = G.realmReward(big, m.i) || "";
+    celebrate(m, big, reward);
   }
   function realmBadge(btn, load) {
     if (!btn) return;
@@ -588,6 +674,7 @@
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
         btn.innerHTML = `<b>${est.toLocaleString()}</b><span class="rl-bd-u">字</span>`;   // 只寫字數（手機上方塞不下境界名稱）
+        if (R.cfg.hb != null && !m.capped) checkUp(m);
         btn.title = `修為境界：${nm}・估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`;
       } catch (e) {}
     }, 450);
@@ -639,5 +726,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync };
+  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate };
 })();
