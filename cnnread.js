@@ -1485,7 +1485,7 @@
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(b.les)}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
-        if (di && !isJH(dk)) top += '<div class="stack" id="cnrScr" style="gap:6px"></div>';   // 篩字跟著上面選的那一段（下面 paintScr 畫）
+        if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第 1 包是最常見的字，包數越大越後面、越少見也越難。⭐ 是照你的單字量建議的起點。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
