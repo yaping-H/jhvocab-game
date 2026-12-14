@@ -697,6 +697,7 @@
     .cv-play > .cv-bar { font-size:13px; margin:2px 0 4px; }
     .cv-play > .cv-sents { overflow-y:auto; min-height:0; overscroll-behavior:contain; }
     .cnr-lvf { max-width:calc((100dvh - 40px) * 16 / 9); margin:0 auto; }
+    .cv-play .cv-en { font-size:20px; } .cv-play .cv-zh { font-size:16px; }
   }
   .cv-chips { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0; }
   .cv-lessons { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
@@ -719,8 +720,8 @@
   .cv-s { position:relative; display:flex; gap:8px; align-items:flex-start; padding:8px 6px; border-radius:10px; }
   .cv-s.on { background:#fff6d6; }
   .cv-play-btn { flex:none; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--brand,#2f6fde); border-radius:999px; width:30px; height:30px; font-size:12px; cursor:pointer; margin-top:2px; }
-  .cv-en { font-size:19px; line-height:1.55; }
-  .cv-zh { font-size:15px; color:var(--muted,#6b7385); margin-top:2px; }
+  .cv-en { font-size:23px; line-height:1.5; }
+  .cv-zh { font-size:18px; color:var(--muted,#6b7385); margin-top:2px; }
   .cv-sents.nozh .cv-zh { display:none; }
   .cv-w { cursor:pointer; border-radius:4px; }
   .cv-k { border-radius:4px; transition:background .08s; }
