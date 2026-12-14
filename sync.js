@@ -299,7 +299,7 @@
       <div class="sy-msg" id="syMsg"></div>
       <div class="sy-row" id="syBtns">
         <button class="btn primary big" id="syGo">${(window.SITE && window.SITE.loginLabel) || '開始同步'}</button>
-        ${canSkip ? `<button class="btn" id="sySkip">${skipText || '略過，只存在這台'}</button>` : ''}
+        ${canSkip ? `<button class="btn" id="sySkip">${skipText || '👤 訪客登入'}</button>` : ''}
       </div>
     </div>`;
     const $ = s => host.querySelector(s);
@@ -384,8 +384,10 @@
       rerender();
     };
     if (q('syOut')) q('syOut').onclick = () => {
-      if (!confirm('要登出雲端同步嗎？（這台的紀錄會留著，只是不再同步）')) return;
-      acc = { skip: true }; saveAcc(); cloud = null; meta.cloudT = 0; meta.err = ''; saveMeta(); rerender();
+      // 跟首頁「登出」一樣：先存上雲端，再清掉這台的紀錄（不然下一個登入的人會被併進前一個人的進度）
+      if (!confirm('要登出嗎？（紀錄已經存在雲端，下次用代號登入就會回來；這台會清空）')) return;
+      try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ }
+      location.hash = 'switch'; location.reload();
     };
     if (q('syOn')) q('syOn').onclick = () => {
       const mask = document.createElement('div'); mask.className = 'sy-mask';
