@@ -649,6 +649,14 @@
   .cv-parts .btn { font-size:13px; }
   .cv-top { font-weight:700; font-size:17px; margin:2px 0 6px; line-height:1.35; }
   .cnr-vid.cv-vid { position:sticky; top:56px; z-index:4; margin-top:0; }
+  .cv-end { position:absolute; inset:0; z-index:6; background:rgba(12,18,36,.88); display:flex; flex-direction:column; justify-content:center; align-items:center; gap:10px; padding:10px; border-radius:inherit; }
+  .cv-end[hidden] { display:none; }
+  .cv-end button { border:0; border-radius:16px; cursor:pointer; font:inherit; font-weight:700; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .cv-end small { font-weight:400; font-size:13px; opacity:.85; }
+  .cv-end-main { background:#2f6fe4; color:#fff; font-size:22px !important; padding:14px 26px; width:min(92%,420px); box-shadow:0 4px 18px rgba(47,111,228,.5); }
+  .cv-end-row { display:flex; gap:10px; width:min(92%,420px); }
+  .cv-end-row button { flex:1; background:#fff; color:#1d2433; font-size:17px; padding:10px 8px; }
+  @media (max-width:480px) { .cv-end-main { font-size:18px !important; padding:10px 14px; } .cv-end-row button { font-size:15px; padding:8px 6px; } .cv-end small { font-size:12px; } }
   .cv-bar { display:flex; gap:14px; align-items:center; font-size:15px; margin:8px 0 4px; flex-wrap:wrap; }
   .cv-bar label { display:inline-flex; gap:4px; align-items:center; }
   .cv-sents { display:flex; flex-direction:column; gap:2px; }
@@ -927,13 +935,51 @@
     if (!r.ok) throw new Error(r.status === 404 ? 'none' : 'net');
     return r.json();
   }
+  // 自製影片：這部影片在哪一課、看完要接哪一部（分段影片接下一段，最後一段和完整版接下一課）
+  let ownCat = null;
+  function ownWhere(id) {
+    const L = [];
+    for (const lv of (ownCat && ownCat.levels) || []) for (const b of lv.books || []) for (const ls of b.lessons || []) L.push({ ls, deck: lv.deck || (lv.id === 'jh' ? 'jhh' : '') });
+    const i = L.findIndex(x => x.ls.videos.some(v => v.id === id)); if (i < 0) return null;
+    const { ls, deck } = L[i], vs = ls.videos, j = vs.findIndex(v => v.id === id);
+    const part = j > 0 && j < vs.length - 1 ? vs[j + 1] : null;
+    const nx = L[i + 1] && L[i + 1].ls;
+    return { ls, deck, next: part || (nx && nx.videos[0]) || null,
+      nextLabel: part ? '⏭ 下一段' : '⏭ 下一課', nextSub: part ? `${part.kind} ${part.title}` : nx ? `${nx.name}｜${nx.title}` : '' };
+  }
+  // 影片看完：蓋在影片上三個大按鈕（開始背這課單字／下一課／再看一次），不自動跳走（2026-12-14 使用者要的）
+  function ownEnd(id, me) {
+    if (me !== tok) return;
+    const box = document.getElementById('cvEnd'), w = ownWhere(id);
+    if (!box || !w) return;
+    const n = w.ls.n ? `・${w.ls.n} 個單字` : '';
+    box.innerHTML = `${w.deck && DECKS()[w.deck] ? `<button class="cv-end-main" data-e="learn">▶ 開始背這課單字<small>${esc(w.ls.les || w.ls.name)}${n}</small></button>` : ''}
+      <div class="cv-end-row">${w.next ? `<button data-e="next">${w.nextLabel}<small>${esc(w.nextSub)}</small></button>` : ''}<button data-e="again">🔁 再看一次<small>從頭播</small></button></div>`;
+    box.hidden = false;
+    box.onclick = async e => {
+      const b = e.target.closest('[data-e]'); if (!b) return;
+      const a = b.dataset.e;
+      if (a === 'again') { box.hidden = true; try { player.seekTo(0, true); player.playVideo(); } catch (err) { /* */ } return; }
+      if (a === 'next') { openVid(w.next.id); return; }
+      // 開始背：到「單字庫」選好這一課，按「▶ 開始背單字」（從這課還沒背的組開始）
+      Speech.unlock();
+      localStorage.setItem('cnnDeck', w.deck);
+      localStorage.setItem('cnrJhLes:' + w.deck, w.ls.les);
+      toList('', 'new');
+      for (let t = 0; t < 50; t++) {
+        await sleep(100);
+        const g = document.getElementById('cnrLesGo');
+        if (g) { g.click(); return; }
+      }
+    };
+  }
   async function showOwnVids(msg, head) {
     screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p>
       <div class="cv-pick" id="cvPick"></div><div class="cv-lessons" id="cvList"></div></div>`, { crumb: '看影片學單字' });
     bindHead('vid');
     const box = document.getElementById('cvMsg');
     let cat;
-    try { cat = await ownGet('vid/catalog.json'); } catch (e) {
+    try { cat = ownCat = await ownGet('vid/catalog.json'); } catch (e) {
       if (box) box.textContent = e.message === 'net' ? '連不上網路，等一下再試。' : '還沒有影片。';
       return;
     }
@@ -977,7 +1023,7 @@
     screen(`<div class="card cnr-play cv-play">
       <button class="cnr-back" id="cnrBack">← 影片清單</button>
       <div class="cv-top" id="cvTitle">讀取中…</div>
-      <div class="cnr-vid cv-vid"><div id="cnrVid"></div></div>
+      <div class="cnr-vid cv-vid"><div id="cnrVid"></div>${OWN ? '<div class="cv-end" id="cvEnd" hidden></div>' : ''}</div>
       <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> 跟著影片捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><span class="muted small" id="cvCnt"></span></div>
       <div class="cv-sents" id="cvSents"></div>
     </div>`, { crumb: '看影片學單字' });
@@ -987,7 +1033,8 @@
     if (!document.getElementById('cvSents')) return;
     const me = ++tok;
     document.getElementById('cvTitle').textContent = d.title;
-    makePlayer(document.getElementById('cnrVid'), d.yt);
+    if (OWN && !ownCat) ownGet('vid/catalog.json').then(c => { ownCat = c; }).catch(() => { /* */ });
+    makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => ownEnd(id, me) : undefined);
     const forms = d.forms || {}, dict = d.words || {};
     const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
     const mine = () => new Set(allW().map(w => w.w));   // 綠底線＝已經在你的生字裡
@@ -1031,6 +1078,7 @@
         let t = -1;
         let playing = false;
         try { t = player && player.getCurrentTime ? player.getCurrentTime() : -1; playing = player.getPlayerState() === 1; } catch (e) { /* */ }
+        if (playing) { const eb = document.getElementById('cvEnd'); if (eb && !eb.hidden) eb.hidden = true; }   // 又開始播（例如從 YouTube 的控制列）→ 收起片尾按鈕
         if (t < 0) continue;
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
