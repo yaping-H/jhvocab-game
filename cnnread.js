@@ -414,8 +414,8 @@
   /* ---------- 學習成長（growth.js，和電腦版同一個檔）：資料照電腦版同樣的規則 ---------- */
   // 還沒做實力測驗時的「原本單字量」：大人先估 6000；小孩帳號（家長開的）從 0 開始（2026-12-14 使用者要的）
   const defBase = () => (window.Sync && Sync.isKid ? 0 : 6000);
-  // 托福、雅思建議從哪一段開始（2026-12-14 使用者）：單字量 ÷ 20,000（最多 1）＝ 在字庫裡的位置比例
-  // 例：14,000 字 → 0.7 → 托福 4,007 字的第 2,805 個字那裡；那個字在哪一包，就從那一包開始。沒測過就第 1 包
+  // 托福、雅思建議從哪一段開始（2026-12-14 使用者）：單字量 ÷ 18,000（最多 1；18,000 是境界最高）＝ 在字庫裡的位置比例
+  // 例：14,000 字 → 0.78 → 托福 4,007 字的第 3,116 個字那裡；那個字在哪一包，就從那一包開始。沒測過就第 1 包
   // 托福、雅思的段名「第 N 包・a–b」畫面上寫成「第N重・a–b」（2026-12-14 使用者：呼應修仙）；存進度還是用原本的段名
   const ZHN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const lesTx = l => String(l || '').replace(/^第 (\d+) 包/, (_, n) => `第${ZHN[+n] || n}重`);
@@ -424,7 +424,7 @@
     const est = (window.Growth && Growth.est && Growth.est()) || 0;
     const pk = b => +((/^第 (\d+) 包/.exec(b.les) || [])[1] || 0);
     const cnt = b => allF.filter(g => g.b === b).reduce((a, g) => a + g.ids.length, 0);
-    const N = les.reduce((a, b) => a + cnt(b), 0), pos = Math.min(1, est / 20000) * N;
+    const N = les.reduce((a, b) => a + cnt(b), 0), pos = Math.min(1, est / 18000) * N;
     let acc = 0, at = les[0];
     for (const b of les) { at = b; acc += cnt(b); if (acc > pos) break; }
     const P = at ? pk(at) : 1;
