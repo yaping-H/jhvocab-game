@@ -418,8 +418,19 @@
       }
     });
   }
+  // 網址後面是 #switch（「國高中生登入」「登出／換人」）：先把這台還沒存的存上雲端，再把這台的紀錄清掉，重新登入
+  async function switchUser() {
+    history.replaceState(null, '', location.pathname + location.search);
+    if (on() && meta.dirty) await push(false);
+    if (on() && meta.dirty && !confirm('這台還有紀錄沒存上雲端（可能沒網路）。現在換人，這些紀錄會不見。還是要換人嗎？')) return;
+    for (const k of KEYS) { try { ls.removeItem(k); } catch (e) { /* */ } }
+    for (const k of [ACC, META, 'coinx-day']) { try { ls.removeItem(k); } catch (e) { /* */ } }
+    acc = {}; cloud = null;
+    Object.assign(meta, { t: {}, cloudT: 0, dirty: false, last: 0, err: '' });
+  }
   async function start(list) {
     const host = document.getElementById('app');
+    if (location.hash === '#switch') { try { await switchUser(); } catch (e) { console.warn('switch', e); } }
     try {
       if (!acc.id && !acc.skip) {
         await new Promise(res => loginCard(host, { canSkip: true }, async ok => {
@@ -464,5 +475,5 @@
     if (differs(M, p.C)) { meta.dirty = true; saveMeta(); schedule(); }
     return changed;
   }
-  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, get on() { return on(); } };
+  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, get on() { return on(); }, get id() { return acc.id || ''; } };
 })();

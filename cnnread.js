@@ -580,6 +580,9 @@
   .cnr-entry { display:flex; align-items:center; gap:14px; width:100%; max-width:520px; margin:12px auto 0; padding:16px 20px;
     background:var(--card,#fff); border:2px solid var(--line,#dde2ee); border-radius:16px; text-align:left; cursor:pointer; font:inherit; color:inherit; }
   a.cnr-entry { text-decoration:none; color:inherit; box-sizing:border-box; }
+  .cnr-school { position:relative; max-width:520px; margin:12px auto 0; }
+  .cnr-school .cnr-entry { margin:0; padding-right:20px; padding-top:30px; }
+  .cnr-kid { position:absolute; top:8px; right:10px; font-size:13px; font-weight:700; text-decoration:none; color:#fff; background:var(--brand,#2f6fde); border-radius:999px; padding:3px 10px; }
   .cnr-entry:hover { border-color: var(--brand,#2f6fde); }
   .cnr-entry .ic { font-size:30px; }
   .cnr-entry small { display:block; color:var(--muted,#6b7385); margin-top:2px; }
@@ -779,8 +782,10 @@
   const SCHOOL_URL = 'https://wordshu.pages.dev/';
   function entryHtml() {
     css();
-    const school = OWN ? '' : `<a class="cnr-entry" id="cnrSchool" href="${SCHOOL_URL}"><span class="ic">🎓</span>
-      <span><b>看影片學單字（國高中專用）</b><small>單字術-影音互動：看原創動畫「皮皮與微光城」學課本單字</small></span></a>`;
+    // 右上角「國高中生登入」：在新網站登出這台原本的人，讓小孩登入自己的代號（共用裝置也不會混在一起）
+    const school = OWN ? '' : `<div class="cnr-school"><a class="cnr-entry" id="cnrSchool" href="${SCHOOL_URL}"><span class="ic">🎓</span>
+      <span><b>看影片學單字（國高中專用）</b><small>單字術-影音互動：看原創動畫「皮皮與微光城」學課本單字</small></span></a>
+      <a class="cnr-kid" id="cnrKid" href="${SCHOOL_URL}#switch">👦 國高中生登入</a></div>`;
     if (!words().length) return school;
     return `<button class="cnr-entry" id="cnrEntry"><span class="ic">🎬</span>
       <span><b>看影片學單字</b><small>影片選字＋今日複習任務＋單字庫：每個字念兩次，再播影片原句</small></span></button>` + school;
