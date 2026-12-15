@@ -33,7 +33,7 @@ for (const [m, [did, name, base]] of Object.entries(EXAMS)) {
   for (let i = 0; i < ws.length;) {
     let j = i + 1;
     if (ws[i].les) while (j < ws.length && ws[j].les === ws[i].les) j++; else j = Math.min(i + EXAM_PER, ws.length);
-    lessons.push({ n: lessons.length + 1, raw: ws[i].les || '', pk: +((/^第 (\d+) 包/.exec(ws[i].les || '') || [])[1] || 0), title: (ws[i].les || `第 ${i + 1}–${j} 字`).replace(/^第 (\d+) 包/, (_, n) => `第${'〇一二三四五六七八九十'[+n] || n}重`), ids: ws.slice(i, j).map(w => w.id) });
+    lessons.push({ n: lessons.length + 1, raw: ws[i].les || '', pk: +((/^第 (\d+) 包/.exec(ws[i].les || '') || [])[1] || 0), title: (ws[i].les || `第 ${i + 1}–${j} 字`).replace(/^第 (\d+) 包/, (_, n) => `第 ${n} 卷`), ids: ws.slice(i, j).map(w => w.id) });
     i = j;
   }
   TEXTBOOKS[m] = { name, books: [{ b: 1, name, lessons }] };
