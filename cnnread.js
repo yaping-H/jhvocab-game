@@ -1030,7 +1030,7 @@
       </div><div id="kidsBox"></div>`;
     if (!words().length) return school;
     return `<button class="cnr-entry" id="cnrEntry"><span class="ic">🎬</span>
-      <span><b>看影片學單字</b><small>影片選字＋今日複習任務＋單字庫：每個字念兩次，再播影片原句</small></span></button>` + school;
+      <span><b>看影片學單字</b><small>影片選字＋今日任務＋單字庫：每個字念兩次，再播影片原句</small></span></button>` + school;
   }
   function bindEntry() {
     const b = document.getElementById('cnrEntry');
@@ -1453,7 +1453,7 @@
   function headHtml(tab) {
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     return `<div class="cnr-tabs">${[['vid', OWN ? '影片學習' : '影片選字'],   // 單字術叫「影片學習」（2026-12-15 使用者）
- ['today', '今日複習任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
+ ['today', '今日任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -1530,7 +1530,7 @@
       }
       const left = p.groups.filter(g => !g.done).length;
       top = left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
-        : p.groups.length ? '<button class="btn primary big" disabled>今日複習任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
+        : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
       if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
       const short = Math.max(0, p.goal - p.doneNew - nFr);   // 新字不夠今天的目標：可以從內建字庫補
@@ -1545,7 +1545,7 @@
       pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">自選影片單字</option>${DECKS().sup ? '' : '<option value="__sup">🔒 補充包（要密碼）</option>'}${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
-        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
+        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
       } else if (di) top += `${(help = `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>`, '')}
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
@@ -1583,7 +1583,7 @@
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
         if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
-        : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
+        : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
     }
     screen(`<div class="stack" id="cnrList">
@@ -1592,7 +1592,7 @@
         ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
         : hasLes(deckSel()) ? `選一課，按「▶ 開始背單字」，從那課還沒背的組開始（每組最多 ${SIZE} 個）。有課文影片可以先看，看完會自動開始背。${isJH(deckSel()) ? '' : '也可以先「篩新字」，認得的就不用背。'}`
         : isFix(deckSel()) ? `選一段（每段 ${EX_PER} 個字），按「▶ 開始背單字」，從還沒背的組開始（每組最多 ${SIZE} 個）。也可以先「篩新字」，認得的就不用背。`
-        : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日複習任務」。'}</p>
+        : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日任務」。'}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${tab === 'new' ? `<div class="cnr-bar" id="cnrBar">${help ? '<button class="cnr-tg" data-t="cnrPanHelp">ℹ️ 說明</button>' : ''}${jhv ? '<button class="cnr-tg" data-t="cnrPanAll">📖 全部生字</button>' : ''}</div>` : ''}
       ${modesHtml()}
@@ -1736,7 +1736,7 @@
       if (k < 0) k = list.groups.findIndex(g => g.b === b);
       if (k >= 0) play(list, k);
     };
-    // 今日複習任務：每組右上角「✂ 劃字」，點了才先列出單字劃掉太簡單的；點組的其他地方就直接開始
+    // 今日任務：每組右上角「✂ 劃字」，點了才先列出單字劃掉太簡單的；點組的其他地方就直接開始
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = e => { Speech.unlock(); if (e.target.closest('.cnr-cut')) pickNew(list, +b.dataset.i); else if (tab === 'new' && deckSel() === 'sup') pickNew(list, +b.dataset.i, 'new'); else play(list, +b.dataset.i); }));   // 補充包：點組先看字、可以劃掉（2026-12-15 使用者）
     if (tab === 'new') {   // 捲到第一組還沒背的
       const k = allF.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
@@ -1752,7 +1752,7 @@
     screen(`<div class="card">
       <button class="cnr-back" id="cnrBack">← 回列表</button>
       <h3 style="margin:6px 0 4px">${esc(gName(gr))}：先看看這 ${ws.length} 個字</h3>
-      <p class="muted small" style="margin:0 0 10px">太簡單的字點一下劃掉（變灰色），以後就不會再排進複習。不小心劃錯，再點一下就好；在「今日複習任務」最下面的「已略過的字」也能救回來。</p>
+      <p class="muted small" style="margin:0 0 10px">太簡單的字點一下劃掉（變灰色），以後就不會再排進複習。不小心劃錯，再點一下就好；在「今日任務」最下面的「已略過的字」也能救回來。</p>
       <div class="picks" id="cnrPk"></div>
       <div class="row pk-go" style="justify-content:space-between;margin-top:12px;gap:8px;flex-wrap:wrap"><span class="muted small" id="cnrPkInfo"></span><span style="flex:1"></span><button class="btn" id="cnrPkDel" style="border-color:#e06c75;color:#c0392b" hidden></button><button class="btn primary" id="cnrPkGo"></button></div>
     </div>`, { crumb: '看影片學單字' });
@@ -1812,14 +1812,13 @@
         <button class="btn" id="cnrPrev">◀ 上一個</button>
         <button class="btn" id="cnrPause">❚❚ 暫停</button>
         <button class="btn" id="cnrNext">下一個 ▶</button>
-        <button class="btn ghost" id="cnrStop">■ 回列表</button>
+        <button class="btn ghost" id="cnrStop">🔁 重播</button>
       </div>
     </div>`, { crumb: '看影片學單字' });
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
     fitVid(document.getElementById('cnrVidBox'));
     const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null, seg0, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
-    document.getElementById('cnrStop').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
-    document.getElementById('cnrBack').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
+        document.getElementById('cnrBack').onclick = () => toList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrEx').onclick = e => {
       const k = e.target.closest('.cnr-k'); if (!k) return;
       if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
@@ -1837,6 +1836,7 @@
       }
     };
     document.getElementById('cnrPrev').onclick = () => go(-1);
+    document.getElementById('cnrStop').onclick = () => go(0);   // 重播這個字（2026-12-15 使用者：「回列表」在上面左邊）
     // 關卡列：點關卡直接跳過去；上一組／下一組直接換組
     document.getElementById('cnrSteps').onclick = e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -2194,7 +2194,7 @@
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
-        if (k < 0) { toList('今日複習任務都完成了 🎉', 'today'); return; }
+        if (k < 0) { toList('今日任務都完成了 🎉', 'today'); return; }
         if (r.p.groups[k].b.fresh || r.p.groups[k].b.stage === 1) { play(r.p, k); return; }
         r.k = k; r.i = 0; continue;
       }
@@ -2208,7 +2208,7 @@
       for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
       // 今天的都讀過了（重新複習）：照順序接下一組
       if (nx < 0 && r.again && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
-      if (nx < 0) { toList('今日複習任務都完成了 🎉', 'today'); return; }
+      if (nx < 0) { toList('今日任務都完成了 🎉', 'today'); return; }
       r.k = nx; r.i = 0;
     }
   }
