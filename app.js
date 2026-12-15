@@ -18,10 +18,13 @@ if (window.CNN && window.CNN.lessons && window.CNN.lessons.length) TEXTBOOKS.C =
 const EXAMS = { O: ['toeic', '多益', 3000000], T: ['toefl', '托福', 1000000], I: ['ielts', '雅思', 2000000], G: ['gre', 'GRE', 4000000] };   // 多益 O、GRE G：2026-12-15；分頁順序＝由簡單到難
 const EXAM_WORDS = {};
 const EXAM_PER = 50;   // 每個範圍 50 字（5 組）
-for (const [m, [did, name, base]] of Object.entries(EXAMS)) {
+// 大字庫可能晚一點才載好（sync.js 背景載）：載好時（cnn-decks）再補建那個分頁
+function buildExam(m) {
+  const [did, name, base] = EXAMS[m];
+  if (TEXTBOOKS[m]) return null;
   const d = window.CNN && window.CNN.decks && window.CNN.decks[did];
   const dws = (window.CNN_DECKS && window.CNN_DECKS[did]) || (d && d.words) || [];   // 大字庫的字在 audio/deck_*.js
-  if (!d || !dws.length) continue;
+  if (!d || !dws.length) return null;
   const ws = dws.filter(w => w.zh).map(w => {
     const pm = w.zh.match(/^((?:[a-z]+\.\s*(?:&\s*|\/\s*)?)+)\s*/i);
     return { id: base + w.id, w: w.w, kk: w.kk || '', pos: pm ? pm[1].trim() : '', zh: pm ? w.zh.slice(pm[0].length) : w.zh,
@@ -37,13 +40,16 @@ for (const [m, [did, name, base]] of Object.entries(EXAMS)) {
     i = j;
   }
   TEXTBOOKS[m] = { name, books: [{ b: 1, name, lessons }] };
+  return ws;
 }
+for (const m of Object.keys(EXAMS)) buildExam(m);
 const isExam = m => !!EXAMS[m];
 // 每個字屬於哪一個分頁：會考／康軒／翰林共用 X，CNN C，托福 T，雅思 I
 const scopeOf = id => (id >= 4000000 ? 'G' : id >= 3000000 ? 'O' : id >= 2000000 ? 'I' : id >= 1000000 ? 'T' : id >= 10001 ? 'C' : 'X');
 const modeScope = m => (m === 'C' || isExam(m) ? m : 'X');
 const scopeWords = m => (m === 'C' ? CNN_WORDS : isExam(m) ? EXAM_WORDS[m] : WORDS);
 const BY_ID = new Map(WORDS.concat(CNN_WORDS, ...Object.values(EXAM_WORDS)).map(w => [w.id, w]));
+window.addEventListener('cnn-decks', () => { for (const m of Object.keys(EXAMS)) { const ws = buildExam(m); if (ws) for (const w of ws) BY_ID.set(w.id, w); } });
 const tbLabel = m => (m === 'C' ? 'CNN 影片單字' : isExam(m) ? TEXTBOOKS[m].name + '單字' : TEXTBOOKS[m].name + '版課本');
 const GROUP_SIZE = 10;
 const GROUPS = Math.ceil(BASE.length / GROUP_SIZE);

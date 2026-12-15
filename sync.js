@@ -424,7 +424,21 @@
     await loadList(list.slice(0, i + 1));
     // 單字術：大字庫（托福、雅思、多益、GRE 共 6 MB）不要擋住開網站，等打開單字庫時才載入（cnnread loadDecks）（2026-12-15 使用者：單字術比較 lag）
     if (window.SITE && window.SITE.own) return loadList(list.slice(i + 1));
-    return loadList(Object.values((window.CNN && window.CNN.deckjs) || {}).concat(list.slice(i + 1)));
+    // 單字王（一般版、冒險版）：只先載這個人用得到的大字庫（現在的分頁、背過的字、練過的組），其他的等網站開好再在背景載
+    // （2026-12-15：iPhone 4G 第一次開要先下載 6 MB，超過 15 秒就跳「載入比平常久」）
+    const dj = (window.CNN && window.CNN.deckjs) || {};
+    let need = null;
+    try {
+      const d = JSON.parse(ls.getItem(VER) || '{}') || {}, M = { O: 'toeic', T: 'toefl', I: 'ielts', G: 'gre' };
+      need = new Set();
+      if (M[(d.settings || {}).mode]) need.add(M[(d.settings || {}).mode]);
+      for (const id of Object.keys(d.words || {})) { const x = +id; const k = x >= 4e6 ? 'gre' : x >= 3e6 ? 'toeic' : x >= 2e6 ? 'ielts' : x >= 1e6 ? 'toefl' : ''; if (k) need.add(k); }
+      for (const g of Object.keys(d.groups || {})) { const k = M[g.split('-')[0]]; if (k) need.add(k); }
+    } catch (e) { need = null; }
+    if (!need) return loadList(Object.values(dj).concat(list.slice(i + 1)));
+    await loadList(Object.entries(dj).filter(([k]) => need.has(k)).map(([, f]) => f).concat(list.slice(i + 1)));
+    const rest = Object.entries(dj).filter(([k]) => !need.has(k)).map(([, f]) => f);
+    if (rest.length) setTimeout(() => loadList(rest).then(() => window.dispatchEvent(new Event('cnn-decks'))), 300);
   }
   // 卡住保險：15 秒後還是「載入中」，就顯示原因和「重新整理」（不會一直轉）
   const bootErr = [];
