@@ -584,56 +584,69 @@ const Game = (() => {
   const addLs = u => { G.ls = Math.max(0, (G.ls || 0) + Math.floor(u)); save(true); hud(); };
   const lack = p => `差 ${fmt(p - G.coins)}`;
   // 靈石兌換：用金幣買（原價），賣回金幣（9 折）
-  // 每一格（2026-12-15 使用者）：左半邊靈石圖和說明；右半邊上面「買／賣」切換（選到的變藍），下面 −／＋ 選幾顆，再按確定
-  const lsMode = {};   // 每一級現在選「買」還是「賣」
+  // 精簡排版（2026-12-16 使用者：每格太寬）：最上面一個「買／賣」切換，每種靈石一行（圖維持原大小），最下面一個「兌換」按鈕一次換好幾種
+  let lsMode = 'b';
   function showExchange(back, inShop) {
     const me = () => showExchange(back, inShop);
-    const price = (u, m) => m === 'b' ? u * LS.COIN : Math.floor(u * LS.COIN * LS.SELL);
-    const mx = (u, m) => m === 'b' ? Math.floor(G.coins / (u * LS.COIN)) : Math.floor((G.ls || 0) / u);
-    const modeOf = u => lsMode[u] || (mx(u, 'b') ? 'b' : mx(u, 's') ? 's' : 'b');
+    const GR = LS.GR.slice().reverse();   // 下品 → 極品
+    const price = u => lsMode === 'b' ? u * LS.COIN : Math.floor(u * LS.COIN * LS.SELL);
+    const qty = {}; GR.forEach(([, u]) => (qty[u] = 0));
     const name = u => LS.GR.find(g => g[1] === u)[0];
-    const row = ([k, u]) => { const m = modeOf(u), n = mx(u, m);
-      return `<div class="g-lsrow" data-u="${u}">
-        <div class="g-lsl"><div class="g-item-pic">${LS.icon(k, 34)}</div>
-          <div class="g-item-txt"><b>${k}靈石</b><span class="g-price">買：💰 ${fmt(price(u, 'b'))}</span><span class="g-price">賣：💰 ${fmt(price(u, 's'))}</span></div></div>
-        <div class="g-lsr">
-          <div class="g-lsmode"><button class="${m === 'b' ? 'on' : ''}" data-m="b">買</button><button class="${m === 's' ? 'on' : ''}" data-m="s">賣</button></div>
-          <div class="g-lsq"><button class="btn small-btn" data-q="-1" aria-label="少一顆">−</button>
-            <input type="number" inputmode="numeric" min="1" max="${n}" value="1" aria-label="${k}靈石${m === 'b' ? '買' : '賣'}幾顆" ${n ? '' : 'disabled'}>
-            <button class="btn small-btn" data-q="1" aria-label="多一顆">＋</button></div>
-          <button class="btn ghost small-btn g-lsall" ${n ? '' : 'disabled'}>${m === 'b' ? '買' : '賣'}最多 ${fmt(n)} 顆</button>
-          <button class="btn primary small-btn g-lsgo" ${n ? '' : 'disabled'}></button>
-        </div></div>`; };
+    // 最多幾顆：買＝扣掉其他已選的金幣；賣＝扣掉其他已選的靈石（高一級的會自動拆開）
+    const maxOf = u => {
+      let others = 0; for (const [, v] of GR) if (v !== u) others += qty[v] * (lsMode === 'b' ? price(v) : v);
+      return lsMode === 'b' ? Math.max(0, Math.floor((G.coins - others) / price(u))) : Math.max(0, Math.floor(((G.ls || 0) - others) / u));
+    };
     screen(`<div class="stack g-page">
       ${inShop ? shopSwitch('ls') : ''}
       <div class="g-head"><h2>💎 靈石兌換</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
       <p style="margin:0">我的靈石：<b>${LS.html(G.ls, 4)}</b></p>
+      <div class="g-lsmode"><button class="${lsMode === 'b' ? 'on' : ''}" data-m="b">買靈石</button><button class="${lsMode === 's' ? 'on' : ''}" data-m="s">賣靈石</button></div>
+      <div class="g-lslist">${GR.map(([k, u]) => `<div class="g-lsline" data-u="${u}">
+          <div class="g-item-pic">${LS.icon(k, 34)}</div>
+          <div class="g-lsinfo"><b>${k}靈石</b><span class="g-price">${lsMode === 'b' ? '買' : '賣'} 💰 ${fmt(price(u))}</span></div>
+          <div class="g-lsqty"><button class="btn small-btn" data-q="-1" aria-label="少一顆">−</button>
+            <input type="number" inputmode="numeric" min="0" value="0" aria-label="${k}靈石${lsMode === 'b' ? '買' : '賣'}幾顆">
+            <button class="btn small-btn" data-q="1" aria-label="多一顆">＋</button></div>
+          <button class="g-lsmax" type="button">最多</button>
+        </div>`).join('')}</div>
       <p class="muted small" style="margin:0">買 1 顆下品靈石要 10,000 金幣；賣回金幣是 9,000。10 顆下品＝1 顆中品。賣的時候這一級不夠，會自動拆高一級的。活動和商店，金幣不夠時也可以用靈石付。</p>
-      <div class="g-shop">${LS.GR.slice().reverse().map(row).join('')}</div>
+      <div class="g-lsbar2"><button class="btn primary big" id="gLsGo" disabled></button></div>
       <div class="row"><button class="btn g-backbig" id="gBack">← 返回</button></div>
     </div>`, { crumb: '靈石兌換' });
     $('#gBack').onclick = back;
     if (inShop) bindShopSwitch(back);
-    $$('.g-lsrow').forEach(r => {
-      const u = +r.dataset.u, m = modeOf(u), n = mx(u, m), inp = r.querySelector('input'), go = r.querySelector('.g-lsgo');
-      const get = () => Math.max(1, Math.min(n, Math.floor(+inp.value || 1)));
-      const label = () => { const q = get(); go.textContent = n ? `${m === 'b' ? '買' : '賣'} ${fmt(q)} 顆：💰 ${m === 'b' ? '−' : '+'}${fmt(q * price(u, m))}` : (m === 'b' ? '金幣不夠' : '沒有可以賣的'); };
-      const set = q => { inp.value = Math.max(1, Math.min(n, q)); label(); };
-      r.querySelectorAll('[data-m]').forEach(b => (b.onclick = () => { lsMode[u] = b.dataset.m; me(); }));
-      r.querySelectorAll('[data-q]').forEach(b => (b.onclick = () => set(get() + +b.dataset.q)));
-      inp.oninput = label; inp.onchange = () => set(get());
-      r.querySelector('.g-lsall').onclick = () => set(n);
-      go.onclick = () => { const q = get(), c = q * price(u, m);
-        if (m === 'b') {
-          if (!n || !confirm(`要用 ${fmt(c)} 金幣買 ${fmt(q)} 顆${name(u)}靈石嗎？`) || !spend(c)) return;
-          addLs(q * u); buySound(); toast(`💎 買到 ${fmt(q)} 顆${name(u)}靈石！`);
-        } else {
-          if (mx(u, 's') < q || !confirm(`要賣掉 ${fmt(q)} 顆${name(u)}靈石，換 ${fmt(c)} 金幣嗎？`)) return;
-          G.ls -= q * u; G.coins += c; save(true); hud(); buySound(); toast(`💰 換到 ${fmt(c)} 金幣`);
-        }
-        me(); };
-      label();
+    $$('.g-lsmode [data-m]').forEach(b => (b.onclick = () => { lsMode = b.dataset.m; me(); }));
+    const go = $('#gLsGo');
+    const sum = () => {
+      const picks = GR.filter(([, u]) => qty[u] > 0);
+      const coins = picks.reduce((a, [, u]) => a + qty[u] * price(u), 0);
+      go.disabled = !picks.length;
+      go.textContent = picks.length ? `兌換：${lsMode === 'b' ? '買' : '賣'} ${picks.map(([k, u]) => `${fmt(qty[u])} ${k}`).join('、')}　💰 ${lsMode === 'b' ? '−' : '+'}${fmt(coins)}`
+        : (lsMode === 'b' ? '選好要買幾顆，再按這裡兌換' : '選好要賣幾顆，再按這裡兌換');
+      return { picks, coins };
+    };
+    $$('.g-lsline').forEach(r => {
+      const u = +r.dataset.u, inp = r.querySelector('input');
+      const set = n => { qty[u] = Math.max(0, Math.min(maxOf(u), Math.floor(+n || 0))); inp.value = qty[u]; sum(); };
+      r.querySelectorAll('[data-q]').forEach(b => (b.onclick = () => set(qty[u] + +b.dataset.q)));
+      inp.oninput = () => { if (inp.value !== '') set(inp.value); }; inp.onchange = () => set(inp.value);
+      r.querySelector('.g-lsmax').onclick = () => set(maxOf(u));
     });
+    go.onclick = () => {
+      const { picks, coins } = sum(); if (!picks.length) return;
+      const what = picks.map(([k, u]) => `${fmt(qty[u])} 顆${k}`).join('、');
+      if (lsMode === 'b') {
+        if (G.coins < coins || !confirm(`要用 ${fmt(coins)} 金幣買 ${what}靈石嗎？`) || !spend(coins)) return;
+        addLs(picks.reduce((a, [, u]) => a + qty[u] * u, 0)); buySound(); toast(`💎 買到 ${what}靈石！`);
+      } else {
+        const need = picks.reduce((a, [, u]) => a + qty[u] * u, 0);
+        if ((G.ls || 0) < need || !confirm(`要賣掉 ${what}靈石，換 ${fmt(coins)} 金幣嗎？`)) return;
+        G.ls -= need; G.coins += coins; save(true); hud(); buySound(); toast(`💰 換到 ${fmt(coins)} 金幣`);
+      }
+      me();
+    };
+    sum();
   }
   // 一組練完的兩個選擇：去商店／去靈魚池
   function choiceHtml() {

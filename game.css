@@ -465,3 +465,21 @@ main { padding-bottom: 96px; }
 .g-lsr .g-lsq input { width:100%; min-width:0; padding:6px; font:inherit; font-weight:700; text-align:center; border:1px solid var(--line,#dde2ee); border-radius:8px; }
 .g-lsr .g-lsgo, .g-lsr .g-lsall { width:100%; }
 .g-lsl .g-price { white-space:nowrap; font-size:.92em; }
+
+/* 靈石兌換精簡版（2026-12-16 使用者）：每種一行、最上面買／賣、最下面一個兌換 */
+.g-page > .g-lsmode { max-width:320px; }
+.g-lslist { display:flex; flex-direction:column; gap:8px; }
+.g-lsline { display:grid; grid-template-columns:auto 1fr auto auto; align-items:center; gap:8px; padding:6px 8px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); border-radius:14px; }
+.g-lsinfo { display:flex; flex-direction:column; min-width:0; }
+.g-lsinfo .g-price { white-space:nowrap; font-size:.92em; }
+.g-lsqty { display:flex; align-items:center; gap:4px; }
+.g-lsqty .btn { min-width:34px; padding:6px 0; }
+.g-lsqty input { width:46px; padding:6px 2px; font:inherit; font-weight:700; text-align:center; border:1px solid var(--line,#dde2ee); border-radius:8px; }
+.g-lsmax { border:none; background:none; color:#2f6fdd; font:inherit; font-size:.85em; font-weight:700; text-decoration:underline; padding:4px 2px; cursor:pointer; }
+.g-lsbar2 { position:sticky; bottom:8px; z-index:5; }
+.g-lsbar2 .btn { width:100%; box-shadow:0 4px 14px rgba(0,0,0,.18); }
+.g-lsline { gap:6px; }
+.g-lsinfo .g-price { font-size:.8em; }
+.g-lsqty { gap:3px; }
+.g-lsqty .btn { min-width:30px; }
+.g-lsqty input { width:40px; }
