@@ -179,6 +179,8 @@
   .rl-cnt { margin-top:12px; display:flex; align-items:baseline; justify-content:center; gap:8px; }
   .rl-cnt b { font-size:46px; font-weight:800; letter-spacing:1px; color:#ffe9a8; text-shadow:0 0 18px rgba(255,214,90,.55), 0 2px 8px rgba(0,0,0,.5); }
   .rl-cnt small { font-size:15px; opacity:.85; }
+  .rl-sum { margin-top:2px; font-size:14px; font-weight:700; color:#ffe9a8; opacity:.95; }   /* 總字量＝起點＋努力背熟的字（2026-12-15 使用者） */
+  .rl-sum2 { margin-top:2px; font-size:13px; opacity:.8; }
   .rl-top { display:flex; justify-content:space-between; align-items:center; }
   .rl-top .rl-ret { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:999px; padding:7px 14px; font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
   .rl-gate { margin:10px auto 0; max-width:460px; font-size:13px; background:rgba(0,0,0,.35); border:1px solid rgba(255,215,140,.5); border-radius:10px; padding:8px 10px; line-height:1.6; }
@@ -460,6 +462,8 @@
         <div class="rl-big" style="--c:${m.r.c}">${P ? `Lv.${lvOf(shown)}` : `${m.r.n}<small>${m.r.L === 1 ? "" : `${["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)]}・${m.layer === m.r.L ? "圓滿" : `第${CN[m.layer]}層`}`}</small>`}</div>
         <div class="rl-say">${m.r.say}</div>
         <div class="rl-cnt"><small>我的單字量</small><b>${est.toLocaleString()}</b><small>字</small></div>
+        <div class="rl-sum">${c.hb != null ? "第一次測驗" : "原本"} ${startOf(c).toLocaleString()}　＋　背熟 ${R.mastered.toLocaleString()}　＋　篩字認得 ${R.known.toLocaleString()}</div>
+        ${R.totalNew > R.mastered ? `<div class="rl-sum2">正在背的還有 ${(R.totalNew - R.mastered).toLocaleString()} 字，讀完 5 輪就會加進來</div>` : ""}
         <div class="rl-num">${m.need && !m.capped ? `再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
       <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
       <div class="rl-foot">${opts.hero ? `<div><button class="rl-go rl-hb">🏆 英雄榜</button></div>` : ""}
