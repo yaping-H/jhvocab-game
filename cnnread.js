@@ -427,7 +427,8 @@
     const last = Math.max(1, ...pks);
     if (!tested()) return Math.min(4, last);
     const est = (window.Growth && Growth.est && Growth.est()) || 0, pr = (DECKS()[dk] || {}).prank || {};
-    const base = pks.slice().sort((a, b) => a - b).find(p => (pr[p] || 0) > est) || last;
+    // 測驗的單字量對到字庫的字頻要打折（× 0.55）：14,194 字的使用者實際上雅思舊第 6 包還一半不會，舊第 7–8 包開始剛好（2026-12-15 使用者）
+    const base = pks.slice().sort((a, b) => a - b).find(p => (pr[p] || 0) > est * 0.55) || last;
     return Math.min(last, base + 1);
   };
   function recPack(dk, les, allF) {
