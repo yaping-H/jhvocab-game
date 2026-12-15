@@ -2163,11 +2163,11 @@
       const wasNew = !!(gr.newIds && gr.newIds.length);
       r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、金幣、拉霸）
       let marked = false;
-      /* 什麼時候算完成（2026-12-16 使用者）：新單字和複習都一樣，做完任意 2 項練習就算（閃卡也算一項）
+      /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
       const allM = Practice.segments(curModes()).map(x => x.card || x.quiz[0]);
-      const need = Math.min(2, allM.filter(m => !/^spell/.test(m)).length);
+      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^spell/.test(m)).length);
       const finish = sg => {
         if (marked) return;
         const m = sg ? sg.card || sg.quiz[0] : '';
