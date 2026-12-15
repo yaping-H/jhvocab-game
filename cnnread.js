@@ -891,11 +891,12 @@
   .cnr-ctl { display:flex; justify-content:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
   #cnrToNew { font-size:14px; font-weight:400; padding:8px 12px; }
   .cnr-play .cnr-zh { font-size:24px; }
+  @media (max-width:350px) { .cnr-tabs .btn { font-size:16px !important; } }
   /* 手機直式：字卡、例句、按鈕縮到一個畫面放得下，控制鈕固定在下面 */
   @media (max-width:520px) {
     #cnrList { gap:10px; }
-    .cnr-tabs .btn { padding:9px 4px; font-size:17px; white-space:nowrap; letter-spacing:-.5px; }
-    .cnr-tabs { gap:6px; }
+    .cnr-tabs .btn { flex:1 1 auto; padding:10px 4px; font-size:19px; white-space:nowrap; letter-spacing:-.5px; }   /* 字放大一點（2026-12-15 使用者）；按鈕寬度照字數分 */
+    .cnr-tabs { gap:5px; }
     .cnr-groups { grid-template-columns:1fr; gap:8px; }
     .cnr-g { padding:10px 12px; }
     .cnr-play.card { padding:12px 14px 0; }
