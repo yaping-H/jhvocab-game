@@ -848,7 +848,7 @@
   .growth-btn { margin-left:auto; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); border-radius:10px; padding:5px 7px; cursor:pointer; line-height:0; }
   .cnr-play.prac > :not(#cnrPrac):not(.cnr-back):not(.cnr-steps):not(.cnr-hd) { display:none !important; }
   .cnr-play.prac #cnrWord { display:block !important; height:0; overflow:hidden; margin:0; }
-  .cnr-goal { font-size:17px; color:var(--muted,#6b7385); }
+  .cnr-goal { font-size:17px; color:var(--muted,#6b7385); display:inline-flex; align-items:center; white-space:nowrap; }   /* 「每天背新字」不要斷成兩行（2026-12-15） */
   .cnr-goal select { font:inherit; font-size:17px; padding:7px 8px; border-radius:8px; margin-left:4px; }
   .cnr-tabs .btn { flex:1; }
   .cnr-tag { display:inline-block; font-size:12px; font-weight:500; padding:1px 8px; border-radius:99px; margin-left:6px; background:#fff3d6; color:#8a5a00; vertical-align:middle; }
