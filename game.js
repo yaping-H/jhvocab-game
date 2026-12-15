@@ -121,7 +121,7 @@ const Game = (() => {
   const SHIRTS = ['#3fa7d6', '#59cd90', '#ee6352', '#fac05e', '#7b6cf6', '#f78fb3', '#4ecdc4'];
   const HAIRS = ['#3b2a1a', '#1f1f1f', '#7a4a1f', '#c9a227', '#5a2e0e'];
 
-  const DEF = () => ({ v: 1, on: true, intro: false, coins: 0, ls: 0, rf: {}, rfOff: {}, founder: 0, earned: 0, owned: [], eq: {}, q: {}, rv: {}, rvf: {}, tickets: [], spins: 0, wins: 0, losses: 0, accHist: [], rvAcc: [], boss: 0, bossDay: -1, notified: 0, look: { skin: 0, shirt: 0, hair: 0 } });
+  const DEF = () => ({ v: 1, on: true, intro: false, coins: 0, ls: 0, rf: {}, rfOff: {}, founder: 0, earned: 0, owned: [], eq: {}, q: {}, rv: {}, rvf: {}, tickets: [], spins: 0, sspins: 0, spq: 0, stk: { n: 0, t: 0 }, dup: {}, spx: {}, sspx: {}, pzx: {}, wins: 0, losses: 0, accHist: [], rvAcc: [], boss: 0, bossDay: -1, notified: 0, look: { skin: 0, shirt: 0, hair: 0 } });
   let G = DEF();
 
   const load = () => {
@@ -284,15 +284,13 @@ const Game = (() => {
       save(true);
       return res;
     }
-    if (!firstTime) res.reason = '這組之前學過了，重學一次不會再送拉霸（但答對新的題目一樣有金幣）。';
-    else if (st.q < need(session)) res.reason = `這次只答了 ${st.q} 題，要答到 ${need(session)} 題才有拉霸。`;
-    else {
+    if (firstTime && st.q >= need(session)) {   // 對戰券（PvP 先關著，資料照記）
       const t = { g: session.group, title: session.title, acc, spell: st.sq ? st.sok / st.sq : acc, d: today(), id: Date.now().toString(36) };
       G.tickets.push(t);
-      G.spins = (G.spins || 0) + 1; res.spin = true;   // 第一次練完一組：送 1 次拉霸
       G.accHist = [...G.accHist, acc].slice(-5);
       res.ticket = t;
     }
+    Object.assign(res, groupDone(st.q, firstTime));   // 拉霸：題數累計、連續三組
     save(true);
     return res;
   }
@@ -303,17 +301,40 @@ const Game = (() => {
       <div class="g-result-row"><span>💰 這一回合賺到 <b>${fmt(res.coins)}</b> 金幣</span><span>目前共 <b>${fmt(G.coins)}</b></span></div>
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
       ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
-      ${res.spin ? '<p class="g-spin-note">🎉 練完一組，送你 1 次拉霸！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
+      ${res.spin ? '<p class="g-spin-note">🎉 答滿 20 題，送你 1 次拉霸！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
+      ${res.sup ? '<p class="g-spin-note sup">🌟 連續練完 3 組，送你 1 次超高級拉霸！</p>' : res.stk ? `<p class="muted small" style="margin:0">連續練完 ${res.stk} / 3 組新單字，再 ${3 - res.stk} 組送超高級拉霸（30 分鐘內接著練）。</p>` : ''}
       ${spinBtn('gSpin')}
       ${choiceHtml()}
     </div>`;
   }
-  // 看影片學單字（cnnread.js）第一次讀完一組：送 1 次拉霸
+  // 看影片學單字（cnnread.js）舊的呼叫：留著相容
   function giveSpin() { if (!G.on) return false; G.spins = (G.spins || 0) + 1; save(true); return true; }
-  const spinBtn = id => G.spins > 0 ? `<button class="btn g-spinbtn big" id="${id}">🎰 拉霸！<span>還有 ${G.spins} 次</span></button>` : '';
+  /* 拉霸怎麼拿（2026-12-15 使用者）：
+     - 第一次練的新組，答的題目會累計；滿 20 題送 1 次拉霸，送了就從 0 重新算（多的不帶過去）；不到 20 題就帶到下一組繼續算
+     - 連續練完 3 組新的（每組之間不超過 30 分鐘）送 1 次超高級拉霸，送了也從 0 重新算
+     - 不能用金幣買 */
+  const SPIN_Q = 20, STK_N = 3, STK_GAP = 30 * 60 * 1000;
+  function groupDone(q, wasNew) {
+    const r = { spin: 0, sup: 0, reason: '' };
+    if (!G.on) return r;
+    if (!wasNew) { r.reason = '這組之前練過了，再練一次不算拉霸的題數（答對新的題目一樣有金幣）。'; return r; }
+    G.spq = (G.spq || 0) + (q || 0);
+    if (G.spq >= SPIN_Q) { G.spins = (G.spins || 0) + 1; G.spq = 0; r.spin = 1; }
+    else r.reason = `拉霸題數：${G.spq} / ${SPIN_Q}，練下一組新單字會接著算。`;
+    const now = Date.now(), k = G.stk || { n: 0, t: 0 };
+    k.n = now - (k.t || 0) <= STK_GAP ? (k.n || 0) + 1 : 1; k.t = now;
+    if (k.n >= STK_N) { G.sspins = (G.sspins || 0) + 1; k.n = 0; r.sup = 1; }
+    G.stk = k; r.stk = k.n;
+    save(true);
+    return r;
+  }
+  const spinBtn = id => (G.spins > 0 ? `<button class="btn g-spinbtn big" id="${id}">🎰 拉霸！<span>還有 ${G.spins} 次</span></button>` : '')
+    + (G.sspins > 0 ? `<button class="btn g-spinbtn sup big" id="${id}S">🌟 超高級拉霸！<span>還有 ${G.sspins} 次</span></button>` : '');
   function bindResult(back) {
     const sp = document.getElementById('gSpin');
     if (sp) sp.onclick = () => showSpin(back);
+    const ss = document.getElementById('gSpinS');
+    if (ss) ss.onclick = () => showSpin(back, true);
     const a = document.getElementById('gShop'), b = document.getElementById('gFight'), c = document.getElementById('gFeed');
     if (a) a.onclick = () => showShop(back);
     if (b) b.onclick = () => showArena(back);
@@ -360,12 +381,28 @@ const Game = (() => {
     const k = w / Math.max(cw, chh);
     return avatar({ [it.s]: it.id }, null, 2).replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, `viewBox="${x} ${y} ${cw} ${chh}" width="${Math.round(cw * k)}" height="${Math.round(chh * k)}"`);
   }
-  function pickPrize() {
+  // 獎品（2026-12-15 使用者）：一定中獎
+  //   拉霸：30% 1,000 金幣、30% 1 顆下品靈石，其他 40% 一半裝備、一半靈魚池的東西（越貴越難抽）
+  //   超高級拉霸：30% 2,000 金幣、30% 下品、10% 中品、1% 上品，其他 29% 一樣是商品
+  //   抽到已經有的：留著（放進「重複的獎品」），可以到商店賣（半價）
+  const ODDS = { n: [[0.30, 'coin:1000'], [0.60, 'ls:1']], s: [[0.30, 'coin:2000'], [0.60, 'ls:1'], [0.70, 'ls:10'], [0.71, 'ls:100']] };
+  const LSN = { 1: '下品', 10: '中品', 100: '上品' };
+  function special(key) {
+    const [k, v] = key.split(':'), n = +v;
+    if (k === 'coin') return { key, n: `${fmt(n)} 金幣`, p: n, pic: () => `<span class="g-sl-emo">💰</span>` };
+    return { key, n: `1 顆${LSN[n]}靈石`, p: n * LS.COIN, pic: w => LS.icon(LSN[n], Math.round(w * 0.7)) };
+  }
+  function pickItem() {
     const pool = Math.random() < 0.5 ? gearPool() : Tank.prizePool();
     const tot = pool.reduce((a, x) => a + 1 / x.p, 0);
     let r = Math.random() * tot;
     for (const x of pool) { r -= 1 / x.p; if (r <= 0) return x; }
     return pool[0];
+  }
+  function pickPrize(sup) {
+    const r = Math.random();
+    for (const [p, k] of ODDS[sup ? 's' : 'n']) if (r < p) return special(k);
+    return pickItem();
   }
   function grantGear(id) {
     const it = ITEM[id];
@@ -375,32 +412,69 @@ const Game = (() => {
     save(true);
     return { dup: false, n: it.n };
   }
+  const prizeOf = key => /^(coin|ls):/.test(key) ? special(key) : [...gearPool(), ...Tank.prizePool()].find(x => x.key === key);
+  // 發獎：回傳 { n: 名稱, dup: 已經有了（放進重複的獎品）, msg }
+  function grant(key) {
+    const [kind, id] = key.split(':');
+    if (kind === 'coin') { addCoins(+id); return { n: `${fmt(+id)} 金幣`, msg: `🎉 抽到 <b>💰 ${fmt(+id)}</b> 金幣！` }; }
+    if (kind === 'ls') { G.ls = (G.ls || 0) + (+id); save(true); return { n: `1 顆${LSN[+id]}靈石`, msg: `🎉 抽到 <b>1 顆${LSN[+id]}靈石</b>！已經放進靈石袋` }; }
+    const g = kind === 'gear' ? grantGear(id) : Tank.grantPrize(key);
+    if (g.dup) { G.dup = G.dup || {}; G.dup[key] = (G.dup[key] || 0) + 1; save(true);
+      return { n: g.n, dup: true, msg: `抽到「${g.n}」！${g.why || '你已經有了'}，先放進「📦 重複的獎品」，可以到商店賣（半價）` }; }
+    return { n: g.n, msg: kind === 'gear' ? `🎉 抽到「${g.n}」！已經放進你的裝備` : kind === 'fish' ? `🎉 抽到「${g.n}」！已經住進靈魚池了` : `🎉 抽到「${g.n}」！` };
+  }
+  const sellPrice = key => { const x = prizeOf(key); return x ? Math.max(500, Math.round(x.p / 2)) : 500; };
+  const dupCount = () => Object.values(G.dup || {}).reduce((a, n) => a + n, 0);
+  // 重複的獎品：一件一件賣（半價）
+  function showDup(back) {
+    const L = Object.entries(G.dup || {}).filter(([, n]) => n > 0);
+    screen(`<div class="stack g-page">
+      <div class="g-head"><h2>📦 重複的獎品</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+      <p class="muted small" style="margin:0">拉霸抽到已經有的東西會放在這裡，可以賣掉換金幣（半價）。</p>
+      <div class="g-shop">${L.length ? L.map(([k, n]) => { const x = prizeOf(k); if (!x) return '';
+        return `<div class="g-item"><div class="g-item-pic">${x.pic(56)}</div><div class="g-item-txt"><b>${x.n}</b><span class="muted">有 ${n} 個</span><span class="g-price">賣：💰 ${fmt(sellPrice(k))}</span></div>
+          <button class="btn small-btn" data-sell="${k}">賣 1 個</button></div>`; }).join('') : '<p class="muted">目前沒有重複的獎品。</p>'}</div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
+    </div>`, { crumb: '重複的獎品' });
+    $('#gBack').onclick = back;
+    $$('[data-sell]').forEach(b => (b.onclick = () => { const k = b.dataset.sell; if (!(G.dup[k] > 0)) return;
+      G.dup[k]--; if (!G.dup[k]) delete G.dup[k]; addCoins(sellPrice(k)); toast(`賣掉了，+💰 ${fmt(sellPrice(k))}`); showDup(back); }));
+  }
   let spinning = false;
   const NEXT_TXT = '▶ 背下一組單字';
-  function showSpin(back) {
-    const all = [...gearPool(), ...Tank.prizePool()];
-    screen(`<div class="stack g-page g-slot-page">
-      <div class="g-head"><h2>🎰 拉霸</h2><div class="g-coins">還有 <b id="gSlLeft">${G.spins}</b> 次</div></div>
-      <p class="muted small" style="margin:0">每練完一組新的單字就送 1 次。裝備商店和靈魚池商店的東西都可能抽到，越貴的越難抽到！一定會中獎，抽到已經有的東西會換成金幣。</p>
+  function showSpin(back, sup) {
+    sup = !!sup && G.sspins > 0 || (!G.spins && G.sspins > 0);
+    const left = () => (sup ? G.sspins : G.spins) || 0;
+    const all = [...gearPool(), ...Tank.prizePool(), ...(sup ? ODDS.s : ODDS.n).map(([, k]) => special(k))];
+    screen(`<div class="stack g-page g-slot-page ${sup ? 'sup' : ''}">
+      <div class="g-head"><h2>${sup ? '🌟 超高級拉霸' : '🎰 拉霸'}</h2><div class="g-coins">還有 <b id="gSlLeft">${left()}</b> 次</div></div>
+      ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 拉霸 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 超高級 ×${G.sspins}</button></div>` : ''}
+      <p class="muted small" style="margin:0">${sup ? '連續練完 3 組新單字送 1 次。30% 2,000 金幣、30% 下品靈石、10% 中品、1% 上品，其他是商店的東西。'
+        : '新單字答滿 20 題送 1 次。30% 1,000 金幣、30% 下品靈石，其他是裝備和靈魚池的東西（越貴越難抽到）。'}一定會中獎；抽到已經有的會留著，可以到商店賣。</p>
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
-      <div class="row" style="justify-content:center"><button class="btn g-spinbtn big" id="gSlGo">${G.spins > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
-      <div class="row"><button class="btn ghost" id="gBack">← 回單字首頁</button></div>
-    </div>`, { crumb: '拉霸' });
+      <div class="row" style="justify-content:center"><button class="btn g-spinbtn ${sup ? 'sup' : ''} big" id="gSlGo">${left() > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回單字首頁</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+    </div>`, { crumb: sup ? '超高級拉霸' : '拉霸' });
     const reels = [0, 1, 2].map(i => document.getElementById('gR' + i));
     const rnd = () => all[Math.floor(Math.random() * all.length)];
     reels.forEach(r => (r.innerHTML = rnd().pic(56)));
     const goHome = () => (typeof showHome === 'function' ? showHome() : back());
     document.getElementById('gBack').onclick = () => { if (!spinning) goHome(); };
+    const n = document.getElementById('gSlN'), ss = document.getElementById('gSlS'), dp = document.getElementById('gSlDup');
+    if (n) n.onclick = () => { if (!spinning) showSpin(back, false); };
+    if (ss) ss.onclick = () => { if (!spinning) showSpin(back, true); };
+    if (dp) dp.onclick = () => { if (!spinning) showDup(() => showSpin(back, sup)); };
     // 次數用完：按鈕變成「背下一組單字」
     const goNext = () => { const g = typeof nextGroup === 'function' ? nextGroup() : null; if (g !== null && g !== undefined && typeof startLearn === 'function') startLearn(g); else goHome(); };
     const go = document.getElementById('gSlGo');
     go.onclick = () => {
       if (spinning) return;
-      if (G.spins <= 0) { goNext(); return; }
+      if (left() <= 0) { if (!sup && G.sspins > 0) return showSpin(back, true); if (sup && G.spins > 0) return showSpin(back, false); goNext(); return; }
       spinning = true; go.disabled = true;
-      G.spins--; const prize = pickPrize(); save(true);
-      document.getElementById('gSlLeft').textContent = G.spins;
+      if (sup) G.sspins--; else G.spins--;
+      const prize = pickPrize(sup); save(true);
+      document.getElementById('gSlLeft').textContent = left();
       document.getElementById('gSlRes').innerHTML = '';
       const stopAt = [900, 1400, 1900];
       const t0 = Date.now();
@@ -415,18 +489,12 @@ const Game = (() => {
         if (t >= stopAt[2]) { clearInterval(timer); done(); }
       }, 90);
       function done() {
-        const g = prize.key.startsWith('gear:') ? grantGear(prize.key.slice(5)) : Tank.grantPrize(prize.key);
-        let msg;
-        if (g.dup) {
-          const c = Math.max(500, Math.round(prize.p / 2));
-          addCoins(c);
-          msg = `抽到「${g.n}」！${g.why || '你已經有了'}，換成 <b>💰 ${fmt(c)}</b> 金幣`;
-        } else msg = prize.key.startsWith('gear:') ? `🎉 抽到「${g.n}」！已經放進你的裝備` : prize.key.startsWith('fish:') ? `🎉 抽到「${g.n}」！已經住進靈魚池了` : `🎉 抽到「${g.n}」！`;
-        document.getElementById('gSlRes').innerHTML = `<div class="g-slot-prize ${g.dup ? 'dup' : ''}"><div class="g-slot-pic">${prize.pic(70)}</div><div>${msg}</div></div>`;
-        winSound();
+        const g = grant(prize.key);
+        document.getElementById('gSlRes').innerHTML = `<div class="g-slot-prize ${g.dup ? 'dup' : ''}"><div class="g-slot-pic">${prize.pic(70)}</div><div>${g.msg}</div></div>`;
+        winSound(); hud();
         spinning = false;
         go.disabled = false;
-        go.textContent = G.spins > 0 ? '🎰 再拉一次！' : NEXT_TXT;
+        go.textContent = left() > 0 ? '🎰 再拉一次！' : (sup ? G.spins : G.sspins) > 0 ? (sup ? '🎰 去拉一般拉霸' : '🌟 去拉超高級拉霸') : NEXT_TXT;
       }
     };
   }
@@ -445,6 +513,7 @@ const Game = (() => {
           <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店</button>
           <button class="btn gbtn" id="gCharH">🧍 角色</button>
           ${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gSpinH">🎰 拉霸 ×${G.spins}</button>` : ''}
+          ${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gSpinHS">🌟 超高級 ×${G.sspins}</button>` : ''}
         </div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gTankH" aria-label="我的靈魚池">
@@ -461,6 +530,8 @@ const Game = (() => {
     document.getElementById('gTankH').onclick = () => Tank.show(back);
     const sp = document.getElementById('gSpinH');
     if (sp) sp.onclick = () => showSpin(back);
+    const sps = document.getElementById('gSpinHS');
+    if (sps) sps.onclick = () => showSpin(back, true);
   }
   // 商店最上面：「裝備商店｜靈魚池商店」兩個按鈕切換
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
@@ -575,7 +646,7 @@ const Game = (() => {
           <div class="g-statline" id="gWordLv">🧍 ${wordLv()}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
-          <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button>${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gMineSpin">🎰 拉霸 ×${G.spins}</button>` : ''}</div>
+          <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button>${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gMineSpin">🎰 拉霸 ×${G.spins}</button>` : ''}${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gMineSpinS">🌟 超高級 ×${G.sspins}</button>` : ''}${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
         </div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">
@@ -590,6 +661,8 @@ const Game = (() => {
     $('#gMineShop').onclick = () => showShop(me);
     $('#gMineTank').onclick = () => Tank.show(me);   // 跟首頁「我的靈魚池」一樣：全螢幕靈魚池
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me);
+    const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
+    const dp = document.getElementById('gMineDup'); if (dp) dp.onclick = () => showDup(me);
     $('#gMineLs').onclick = () => showExchange(me);
     // 角色和單字量連動：境界（實力測驗起點＋背熟的字）和實力測驗都在這裡（2026-12-14 使用者）
     if (window.CnnRead) { CnnRead.bindGrowth(null, document.getElementById('gMineRealm')); $('#gMineTest').onclick = () => CnnRead.openTest(); }
@@ -708,8 +781,9 @@ const Game = (() => {
             : `<button class="btn primary small-btn" data-buy="${it.id}" ${canPay(it.p) ? '' : 'disabled'}>${canPay(it.p) ? '購買' : lack(it.p)}</button>`}
         </div>${refRow(it, own, ri)}${RTIER[it.m] ? '</div>' : ''}`;
       }).join('')}</div>
-      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToChar" style="margin-left:auto">🧍 看我的角色</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button>${dupCount() ? `<button class="btn gbtn" id="gShopDup" style="margin-left:auto">📦 賣重複的獎品 ×${dupCount()}</button>` : ''}<button class="btn gbtn" id="gToChar" style="${dupCount() ? '' : 'margin-left:auto'}">🧍 看我的角色</button></div>
     </div>`, { crumb: '商店' });
+    { const d = document.getElementById('gShopDup'); if (d) d.onclick = () => showDup(() => showShop(back, slot)); }
     bindShopSwitch(back);
     $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.s)));
     $$('[data-buy]').forEach(b => (b.onclick = () => {
@@ -1086,10 +1160,22 @@ const Game = (() => {
     let tot = 0;
     for (const days of Object.values(x.d)) for (const n of Object.values(days || {})) tot += +n || 0;
     const add = tot - (G.ext || 0);
-    if (add <= 0) return;
-    G.ext = tot; G.coins += add; G.earned += add; save(true);
+    if (add > 0) { G.ext = tot; G.coins += add; G.earned += add; }
+    // 單字術賺的拉霸次數、在單字術拉到的獎品（2026-12-15 使用者）：{ s: { 裝置: { n 送的, u 用掉, ss 超高級送的, su 用掉, pz [獎品] } } }
+    for (const [dev, o] of Object.entries(x.s || {})) {
+      if (!o) continue;
+      G.spx = G.spx || {}; G.sspx = G.sspx || {}; G.pzx = G.pzx || {};
+      const net = (o.n || 0) - (o.u || 0), snet = (o.ss || 0) - (o.su || 0);
+      G.spins = Math.max(0, (G.spins || 0) + net - (G.spx[dev] || 0)); G.spx[dev] = net;
+      G.lsx = G.lsx || {}; const lsa = (o.ls || 0) - (G.lsx[dev] || 0); if (lsa > 0) { G.ls = (G.ls || 0) + lsa; G.lsx[dev] = o.ls; }   // 單字術連對掉的下品靈石
+      G.sspins = Math.max(0, (G.sspins || 0) + snet - (G.sspx[dev] || 0)); G.sspx[dev] = snet;
+      const pz = o.pz || [];
+      for (let i = G.pzx[dev] || 0; i < pz.length; i++) { try { if (!/^coin:/.test(pz[i])) grant(pz[i]); } catch (e) { /* */ } }   // 金幣已經算在上面的 d 裡
+      G.pzx[dev] = Math.max(G.pzx[dev] || 0, pz.length);
+    }
+    save(true);
   }
   credit();
-  return { giveSpin, spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { giveSpin, groupDone, credit, showDup, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

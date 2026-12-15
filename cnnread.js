@@ -2144,15 +2144,12 @@
           out.today = `今天已新學 ${nNew} 字、複習 ${nRev} 字。${nNew + nRev >= 40 ? '今天份量很夠了，休息一下吧！' : ''}`;
         } catch (e) { /* */ }
         if (typeof Game !== 'undefined' && Game.resultHtml) {
-          const need = Math.min(30, 3 * words.length);
-          let spin = false, reason = '';
-          if (!g.wasNew) reason = '這組之前讀過了，再讀一次不會再送拉霸（答對新的題目一樣有金幣）。';
-          else if (g.q < need) reason = `這次只答了 ${g.q} 題，要答到 ${need} 題才有拉霸。`;
-          else if (!g.spun && Game.giveSpin) { g.spun = true; spin = Game.giveSpin(); }
-          out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, spin, reason });
-          out.noAuto = !!(Game.spins && Game.spins() > 0);
+          // 拉霸（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級拉霸（規則在 Game.groupDone）
+          if (!g.gd) g.gd = Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: '' };
+          out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, ...g.gd });
+          out.noAuto = !!((Game.spins && Game.spins() > 0) || (Game.sspins && Game.sspins() > 0));
           out.bind = (box, stopAuto) => {
-            box.querySelectorAll('#gSpin, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));
+            box.querySelectorAll('#gSpin, #gSpinS, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));
             Game.bindResult(() => toList('', r.p.mode === 'all' ? 'new' : 'today'));
           };
         }
