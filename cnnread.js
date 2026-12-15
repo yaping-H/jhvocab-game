@@ -90,16 +90,19 @@
   function loadDecks() {
     if (deckP) return deckP;
     const fs = Object.entries((window.CNN && window.CNN.deckjs) || {}).filter(([k]) => !(window.CNN_DECKS || {})[k]).map(([, f]) => f);   // sync.js 通常已經載好了
-    deckP = Promise.all(fs.map(f => new Promise(res => {
+    deckP = Promise.all([...fs.map(f => new Promise(res => {
       const sc = document.createElement('script'); sc.src = f; sc.onload = sc.onerror = () => res(); document.head.appendChild(sc);
-    }))).then(() => { _hyd = false; _dw = null; _aw = null; _ap = null; });
+    })), supAuto()]).then(() => { _hyd = false; _dw = null; _aw = null; _ap = null; });
     return deckP;
   }
   let _aw = null, _awRaw = null, _awBase = null, _dw = null, JCLIP = null, _awJ = null, jclipTry = '';
   function deckWord(lemma) {
     if (!_dw) {
       _dw = new Map();
-      for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) _dw.set(x.w, { did, x, au: x.j ? '' : d.audio + (x.a || x.w + '.mp3'), ax: x.j || !x.ex ? '' : d.audio + (x.ax || x.w + '_ex.mp3'), j: x.j || 0 });
+      for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) {
+        const u = (f, dflt) => /^https?:/.test(f || '') ? f : d.audio + (f || dflt);   // 補充包：發音直接指到別的字庫的檔
+        _dw.set(x.w, { did, x, au: x.j || x.t ? '' : u(x.a, x.w + '.mp3'), ax: !x.ex || (x.j && !x.ax) || (d.id === 'sup' && !x.ax) ? '' : u(x.ax, x.w + '_ex.mp3'), j: x.j || 0, tts: x.t ? 1 : 0 });
+      }
     }
     return _dw.get(lemma);
   }
@@ -111,13 +114,13 @@
     const s = load(), have = new Set(base.map(w => w.w));
     const zm = s.zhm || {};   // 我的翻譯（手機版或電腦版改的，誰後改用誰的）
     const myZh = w => { const m = zm[w.w]; return m && m[0] ? { ...w, zh: m[0], pos: '' } : w; };
-    const out = base.map(w => { const d = w.deck && deckWord(w.w); return myZh(d ? { ...w, au: d.au, ax: d.ax, j: d.j } : w); });
+    const out = base.map(w => { const d = (w.deck || (SUPD && SUPD.has(w.w))) && deckWord(w.w); return myZh(d ? { ...w, au: d.au || w.au, ax: d.did === 'sup' && !w.deck ? w.ax : d.ax, j: d.j || w.j, ...(d.did === 'sup' ? { ex2: d.x.ex, ex2zh: d.x.exzh } : {}) } : w); });
     for (const [did, v] of Object.entries(s.decks || {})) {
       for (const [lem, date] of Object.entries(v.add || {}).sort((a, b) => (a[1] || '').localeCompare(b[1] || ''))) {
         const d = deckWord(lem);
         if (!d || have.has(lem)) continue;
         have.add(lem);
-        out.push(myZh({ id: d.x.id, w: lem, kk: d.x.kk, pos: d.x.pos || '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax, j: d.j }));
+        out.push(myZh({ id: d.x.id, w: lem, kk: d.x.kk, pos: d.x.pos || '', zh: d.x.zh, ex: d.x.ex, exzh: d.x.exzh, form: d.x.form, added: date, deck: did, au: d.au, ax: d.ax, j: d.j, tts: d.tts, ex2: d.x.ex2 || '', ex2zh: d.x.ex2zh || '' }));
       }
     }
     // 在「看影片學生字」加的字（電腦版還沒同步上來的）：用影片那一句當例句、播那一段
@@ -140,7 +143,7 @@
   // 國中字庫（康軒、翰林）：不用篩字，全部的字都當成選好的生字，照課每 10 個一組
   const isJH = did => /^jh/.test(did || '');
   // 照課次分組的字庫：國中（不用篩字）＋高中翰林（照課次，也可以篩字）
-  const hasLes = did => isJH(did) || did === 'hsh';
+  const hasLes = did => isJH(did) || did === 'hsh' || did === 'sup';
   // 內建字庫（國中、托福、雅思…）都照字庫順序先分好組，點了就背；國中照課次，其他每 50 字一段
   const isFix = did => !!did;
   const EX_PER = 50;
@@ -156,7 +159,7 @@
         if (have.has(x.w)) continue;
         have.add(x.w);
         const dw = deckWord(x.w) || { au: '', ax: '', j: x.j || 0 };
-        let w = { id: x.id, w: x.w, kk: x.kk, pos: x.pos || '', zh: x.zh, ex: x.ex || '', exzh: x.exzh || '', form: x.form || x.w, added: '', deck: did, au: dw.au, ax: dw.ax, j: dw.j, pend: 1 };
+        let w = { id: x.id, w: x.w, kk: x.kk, pos: x.pos || '', zh: x.zh, ex: x.ex || '', exzh: x.exzh || '', form: x.form || x.w, added: '', deck: did, au: dw.au, ax: dw.ax, j: dw.j, pend: 1, tts: dw.tts, ex2: x.ex2 || '', ex2zh: x.ex2zh || '' };
         const c = JCLIP && jclipOf(x.w, did);
         if (c) w = { ...w, yt: c[0], t0: c[1], t1: c[2], ex: c[3], exzh: c[4], form: c[5] || x.w, ax: '' };
         out.push(w);
@@ -218,9 +221,39 @@
         <div class="dk-ws">${ws.map(x => `<span class="dk-w ${mine.has(x.w) ? 'in' : kn[x.w] || (x.j && jw[x.j]) ? 'kn' : ''}" data-w="${esc(x.w)}">${x.v ? '🎬' : ''}${esc(x.w)}<small>${esc(String(x.zh || '').split(/[；;,，]/)[0])}</small></span>`).join('')}</div></details>`).join('')}</div>`;
   }
   // 字庫選單由簡單到難（2026-12-14 使用者）：國中 → 高中 → 多益 → 托福 → 雅思 → GRE
-  const DECK_ORDER = ['jhk', 'jhh', 'hsh', 'toeic', 'toefl', 'ielts', 'gre'];
+  const DECK_ORDER = ['sup', 'jhk', 'jhh', 'hsh', 'toeic', 'toefl', 'ielts', 'gre'];
   const deckRank = id => { const i = DECK_ORDER.indexOf(id); return i < 0 ? 50 : i; };
   const deckSel = () => { const v = localStorage.getItem('cnnDeck') || ''; return DECKS()[v] ? v : ''; };
+  /* ---------- 補充包（2026-12-15 使用者）：sup.bin 加密，輸入密碼才解得開；解開的鑰匙記在這台（cnrSupK） ---------- */
+  let SUPD = null;
+  async function supKey(hex) { return crypto.subtle.importKey('raw', new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16))), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); }
+  async function supLoad(hex) {
+    const r = await fetch('sup.bin?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('net');
+    const d = await cvDec(await supKey(hex), await r.arrayBuffer());
+    d.id = 'sup';
+    if (window.CNN) window.CNN.decks = { sup: d, ...((window.CNN.decks) || {}) };   // 放最前面：補充包的字用補充包的例句
+    SUPD = new Set(d.words.map(x => x.w));
+    _hyd = false; _dw = null; _aw = null; _ap = null; known = null;
+    return d;
+  }
+  async function supUnlock(pw) {
+    try {
+      const base = await crypto.subtle.importKey('raw', enc8(pw), 'PBKDF2', false, ['deriveBits']);
+      const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc8('supdeck:sup'), iterations: 100000 }, base, 256));
+      const hex = [...bits].map(x => x.toString(16).padStart(2, '0')).join('');
+      await supLoad(hex);
+      localStorage.setItem('cnrSupK', hex);
+      return true;
+    } catch (e) { return false; }
+  }
+  let supP = null;
+  function supAuto() {   // 這台解開過：一進來就載入
+    const hex = localStorage.getItem('cnrSupK');
+    if (!hex || supP || (window.CNN && window.CNN.decks && window.CNN.decks.sup)) return supP || Promise.resolve();
+    supP = supLoad(hex).catch(e => { if (String(e.message) === 'key') localStorage.removeItem('cnrSupK'); supP = null; });
+    return supP;
+  }
   function srcTag(gr) {
     const byId = new Map(allP().map(w => [w.id, w]));
     const ds = [...new Set(gr.ids.map(id => (byId.get(id) || {}).deck || ''))];
@@ -1497,7 +1530,7 @@
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
       const jh = isFix(dk); jhv = jh;
       allF = jh ? jhGroups(dk, p) : p.all.filter(g => g.b.deck === dk);
-      pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">自選影片單字</option>${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}</select></label>`;
+      pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">自選影片單字</option>${DECKS().sup ? '' : '<option value="__sup">🔒 補充包（要密碼）</option>'}${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
         help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日複習任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
@@ -1564,7 +1597,14 @@
     const tu = document.getElementById('cnrTopUp');
     if (tu) tu.onclick = () => topUp(Math.max(1, p.goal - p.doneNew - p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0)));
     const dsel = document.getElementById('cnrDeck');
-    if (dsel) dsel.onchange = () => { localStorage.setItem('cnnDeck', dsel.value); showList('', 'new'); };
+    if (dsel) dsel.onchange = async () => {
+      if (dsel.value === '__sup') {   // 補充包：輸入密碼解開（記在這台，下次不用再輸入）
+        const pw = prompt('請輸入補充包的密碼');
+        if (!pw || !(await supUnlock(pw.trim()))) { if (pw) alert('密碼不對，或是網路沒連上'); dsel.value = deckSel(); return; }
+        localStorage.setItem('cnnDeck', 'sup'); showList('', 'new'); return;
+      }
+      localStorage.setItem('cnnDeck', dsel.value); showList('', 'new');
+    };
     const dgo = document.getElementById('cnrDeckGo');
     const dka = document.querySelector('.dk-all');
     if (dka) dka.onclick = e => { const w = e.target.closest('.dk-w'); const x = w && deckWord(w.dataset.w); if (x) { Speech.stop(); sayW({ id: x.x.id, w: x.x.w, j: x.j, au: x.au }); } };
@@ -1878,6 +1918,7 @@
     document.getElementById('cnrKk').innerHTML = (w.kk ? esc(kkS(w.w, w.kk)) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
     document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>';
     document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
+    if (w.ex2) document.getElementById('cnrEx').innerHTML += `<div class="ex ex2"><div class="ex-en">📘 ${exWords({ ...w, ex: w.ex2, form: w.w })}</div>${w.ex2zh ? `<div class="ex-zh">${esc(w.ex2zh)}</div>` : ''}</div>`;   // 補充包：第二個例句（課文／字庫）
   }
 
   /* ---------- 例句：這個字標黃色；已在家裡生字庫的字加淡藍虛線，點一下看意思（和練習 app 一樣） ---------- */
