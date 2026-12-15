@@ -135,6 +135,8 @@ const Game = (() => {
   };
   const on = () => G.on;
   const fmt = n => Math.round(n).toLocaleString('en-US');
+  // 上面一排的金幣用縮寫：120,400 → 120k（2026-12-15 使用者）
+  const kfmt = n => { n = Math.max(0, Math.round(n)); return n >= 1e6 ? (Math.floor(n / 1e5) / 10) + 'M' : n >= 1e4 ? Math.floor(n / 1000) + 'k' : n >= 1000 ? (Math.floor(n / 100) / 10) + 'k' : String(n); };
   const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
 
   /* ---------------- 戰力 ---------------- */
@@ -616,7 +618,7 @@ const Game = (() => {
     const el = document.getElementById('coinHud');
     if (!el) return;
     el.hidden = !G.on;
-    el.textContent = `💰 ${fmt(G.coins)}`;
+    el.textContent = `💰 ${kfmt(G.coins)}`; el.setAttribute('aria-label', `金幣 ${fmt(G.coins)}`);
     if (!el.onclick) {   // 點金幣：我的角色和靈魚池（回去＝回到開始畫面）
       el.style.cursor = 'pointer'; el.title = '我的角色和靈魚池'; el.setAttribute('role', 'button');
       el.onclick = () => showMine(() => (typeof showStart === 'function' ? showStart() : location.reload()));
