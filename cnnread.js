@@ -2260,7 +2260,7 @@
         return out;
       },
       onFinish: onFinish ? async () => onFinish() : null,
-      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.mode === 'all' && deckSel() === 'sup' ? 4 : 1 },
+      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.mode === 'all' && deckSel() === 'sup' ? 5 : 1 },
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
     });
     if (card) card.classList.remove('prac');
