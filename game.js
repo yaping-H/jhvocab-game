@@ -275,6 +275,73 @@ const Game = (() => {
     coinSound(n >= 1000);
   }
 
+  /* ---------------- 寶箱（2026-12-16 使用者：另外做一個寶箱，拉霸保留） ----------------
+     要用鑰匙開：每天完成「今日任務」送 1 片鑰匙拼圖（一天最多 1 片），湊滿 4 片＝1 把鑰匙，開 1 個寶箱
+     鑰匙拼圖只能這樣拿，不能用金幣或靈石買；活動券照原本的用途。存檔：G.kp 手上的拼圖片數、G.kpd 哪天拿過
+     開出什麼：CHEST 這張表（機率加起來 1） */
+  const KP = 4;
+  const CHEST = [[0.20, 'coin:1000'], [0.15, 'coin:2000'], [0.10, 'coin:3000'], [0.30, 'ls:1'], [0.15, 'food'], [0.08, 'ls:3'], [0.02, 'ls:10']];
+  const keys = () => Math.floor((G.kp || 0) / KP);
+  function dailyPiece() {   // cnnread.js：今日任務都完成時呼叫；今天拿過就回 null
+    if (!G.on) return null;
+    const d = today();
+    if (G.kpd === d) return null;
+    G.kpd = d; G.kp = (G.kp || 0) + 1; save(true); hud();
+    return { kp: G.kp % KP || KP, key: G.kp % KP === 0 };
+  }
+  function chestPick() {
+    let r = Math.random();
+    for (const [p, k] of CHEST) { if (r < p) return k; r -= p; }
+    return 'coin:1000';
+  }
+  const CHEST_SVG = `<svg class="g-chest-svg" viewBox="0 0 120 110" width="170" height="156" aria-hidden="true">
+    <ellipse cx="60" cy="104" rx="46" ry="5" fill="rgba(0,0,0,.15)"/>
+    <g class="g-ch-body"><rect x="14" y="50" width="92" height="52" rx="6" fill="#a0522d" stroke="#5c2e10" stroke-width="3"/>
+      <rect x="14" y="62" width="92" height="8" fill="#e0a526" stroke="#8a5a00" stroke-width="2"/>
+      <rect x="50" y="58" width="20" height="22" rx="3" fill="#ffd43b" stroke="#8a5a00" stroke-width="2.5"/><circle cx="60" cy="69" r="3" fill="#5c2e10"/></g>
+    <g class="g-ch-lid"><path d="M14 52 Q14 20 60 20 Q106 20 106 52 Z" fill="#b5652f" stroke="#5c2e10" stroke-width="3"/>
+      <path d="M48 21 L48 52 M72 21 L72 52" stroke="#e0a526" stroke-width="6"/></g>
+  </svg>`;
+  const kpHtml = () => { const n = (G.kp || 0) % KP;
+    return `<div class="g-kp"><span class="g-kp-key">🔑 鑰匙 <b>${keys()}</b> 把</span><span class="g-kp-bits">${Array.from({ length: KP }, (_, i) => `<i class="${i < n ? 'on' : ''}">🧩</i>`).join('')}</span><span class="muted small">拼圖 ${n} / ${KP}</span></div>`; };
+  function showChest(back, inShop) {
+    screen(`<div class="stack g-page g-chest-page">
+      ${inShop ? shopSwitch('chest') : ''}
+      <div class="g-head"><h2>🎁 寶箱</h2></div>
+      <div id="gKp">${kpHtml()}</div>
+      <p class="muted small" style="margin:0">每天完成「今日任務」，送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙，可以開 1 個寶箱。拼圖只能這樣拿，不能用金幣或靈石買。寶箱裡有金幣、靈石或魚飼料。</p>
+      <div class="g-chest-stage" id="gChStage">${CHEST_SVG}<div class="g-ch-glow"></div><div class="g-ch-prize" id="gChPrize"></div></div>
+      <div id="gChRes" class="g-slot-res"></div>
+      <div class="row" style="justify-content:center"><button class="btn g-spinbtn g-chestgo big" id="gChGo" ${keys() ? '' : 'disabled'}>${keys() ? '🔑 用鑰匙打開寶箱！' : '還沒有鑰匙：完成今日任務拿拼圖'}</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 返回</button></div>
+    </div>`, { crumb: '寶箱' });
+    if (inShop) bindShopSwitch(back);
+    let busy = false;
+    $('#gBack').onclick = () => { if (!busy) back(); };
+    const stage = $('#gChStage'), go = $('#gChGo');
+    go.onclick = () => {
+      if (busy || !keys()) return;
+      busy = true; go.disabled = true;
+      G.kp -= KP; const key = chestPick(); save(true);
+      $('#gKp').innerHTML = kpHtml();
+      stage.classList.remove('open'); stage.classList.add('shake');
+      setTimeout(() => {
+        stage.classList.remove('shake'); stage.classList.add('open');
+        const [k, v] = key.split(':');
+        let msg;
+        if (key === 'food') { const g = Tank.grantPrize('food'); msg = `🎉 開到「${g.n}」！已經放進靈魚池`; }
+        else if (k === 'ls' && !LSN[+v]) { G.ls = (G.ls || 0) + (+v); save(true); msg = `🎉 開到 <b>${v} 顆下品靈石</b>！已經放進靈石袋`; }
+        else msg = grant(key).msg.replace('抽到', '開到');
+        $('#gChPrize').innerHTML = k === 'coin' ? '<span class="g-sl-emo">💰</span>' : k === 'ls' ? LS.icon(LSN[+v] || '下品', 44) + (LSN[+v] ? '' : `<b>×${v}</b>`) : '<span class="g-sl-emo">🍤</span>';
+        $('#gChRes').innerHTML = msg;
+        try { buySound(); } catch (e) { /* */ }
+        hud();
+        setTimeout(() => { busy = false; go.disabled = !keys(); go.textContent = keys() ? `🔑 再開一個！（還有 ${keys()} 把鑰匙）` : '鑰匙用完了：完成今日任務拿拼圖';
+          const sw = document.getElementById('swChest'); if (sw) sw.textContent = `🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}`; }, 700);
+      }, 900);
+    };
+  }
+
   /* ---------------- 一組學完（app.js 的 finishSession 呼叫） ---------------- */
   // 回傳結算畫面要顯示的資料
   function finish(session, firstTime) {
@@ -541,13 +608,14 @@ const Game = (() => {
   // 商店最上面：「裝備商店｜靈魚池商店」兩個按鈕切換
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
-    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 拉霸${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 拉霸${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
     $('#swGear').onclick = () => showShop(back);
     $('#swTank').onclick = () => Tank.showShop(back);
     $('#swLs').onclick = () => showExchange(back, true);
-    $('#swSpin').onclick = () => showSpin(back, false, true);   // 商店裡的拉霸分頁（2026-12-16 使用者）；次數一樣只能練單字賺，不能買   // 商店裡的靈石兌換（2026-12-15 使用者）
+    $('#swSpin').onclick = () => showSpin(back, false, true);
+    $('#swChest').onclick = () => showChest(back, true);   // 商店裡的拉霸分頁（2026-12-16 使用者）；次數一樣只能練單字賺，不能買   // 商店裡的靈石兌換（2026-12-15 使用者）
   }
   const spend = n => { if (G.coins < n) return false; G.coins -= n; save(true); hud(); return true; };
   // 付錢：金幣夠就用金幣；金幣不夠、靈石夠，就問要不要改用靈石（1 下品＝100 金幣）
@@ -1267,10 +1335,11 @@ const Game = (() => {
       G.pzx[dev] = Math.max(G.pzx[dev] || 0, pz.length);
       G.tkx = G.tkx || {}; for (let i = G.tkx[dev] || 0; i < (o.tk || 0); i++) G.tickets.push({ g: 'ws', title: '單字術', d: today(), id: 'ws' + dev + '-' + i });   // 單字術給的活動券
       G.tkx[dev] = Math.max(G.tkx[dev] || 0, o.tk || 0);
+      G.kpx = G.kpx || {}; const kpa = (o.kp || 0) - (G.kpx[dev] || 0); if (kpa > 0) { G.kp = (G.kp || 0) + kpa; G.kpx[dev] = o.kp; }   // 單字術完成今日任務送的鑰匙拼圖
     }
     save(true);
   }
   credit();
-  return { giveSpin, groupDone, credit, showDup, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { giveSpin, groupDone, credit, showDup, showChest, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

@@ -1445,6 +1445,7 @@ async function boot() {
   if (location.hash === '#tank' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname); Tank.show(goBack); }
   else if (location.hash === '#char' && Game.showChar) { history.replaceState(null, '', location.pathname); Game.showChar(goBack); }
   else if (location.hash === '#mine' && Game.showMine) { history.replaceState(null, '', location.pathname); Game.showMine(goBack); }
+  else if (location.hash === '#chest' && Game.showChest) { history.replaceState(null, '', location.pathname); Game.showChest(goBack); }   // 單字術「去開寶箱」
   else if (location.hash === '#shop' && Game.showShop) { history.replaceState(null, '', location.pathname); Game.showShop(goBack); }   // 單字術結算畫面的「去商店」（2026-12-15）
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));

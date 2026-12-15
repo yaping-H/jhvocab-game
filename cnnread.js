@@ -2194,7 +2194,7 @@
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
-        if (k < 0) { toList('今日任務都完成了 🎉', 'today'); return; }
+        if (k < 0) { toList(doneMsg(), 'today'); return; }
         if (r.p.groups[k].b.fresh || r.p.groups[k].b.stage === 1) { play(r.p, k); return; }
         r.k = k; r.i = 0; continue;
       }
@@ -2208,7 +2208,7 @@
       for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
       // 今天的都讀過了（重新複習）：照順序接下一組
       if (nx < 0 && r.again && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
-      if (nx < 0) { toList('今日任務都完成了 🎉', 'today'); return; }
+      if (nx < 0) { toList(doneMsg(), 'today'); return; }
       r.k = nx; r.i = 0;
     }
   }
@@ -2275,6 +2275,13 @@
     if (OWN) ownLoad().catch(() => { /* */ });   // 先知道哪些影片有自己的檔案
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
     loadDecks().then(() => { showList(msg, tab); homeLabel(true); });
+  }
+  // 今日任務都完成：送 1 片鑰匙拼圖（冒險版／單字術；一天最多 1 片，4 片換 1 把開寶箱的鑰匙）（2026-12-16 使用者）
+  function doneMsg() {
+    let m = '今日任務都完成了 🎉';
+    try { const k = typeof Game !== 'undefined' && Game.dailyPiece && Game.dailyPiece();
+      if (k) m += k.kp ? (k.key ? '　🧩 得到 1 片鑰匙拼圖，湊成 1 把鑰匙了！去寶箱打開吧' : `　🧩 得到 1 片鑰匙拼圖（${k.kp} / 4）`) : '　🧩 得到 1 片鑰匙拼圖（到冒險版的寶箱看）'; } catch (e) { /* */ }
+    return m;
   }
   function toList(msg, tab) {
     if (depth === 2) { pending = [msg, tab]; history.back(); }   // 交給 popstate 畫列表
