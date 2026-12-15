@@ -419,18 +419,20 @@
   // 托福、雅思的段名「第 N 包・a–b」畫面上寫成「第N重・a–b」（2026-12-14 使用者：呼應修仙）；存進度還是用原本的段名
   const ZHN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const lesTx = l => String(l || '').replace(/^第 (\d+) 包/, (_, n) => `第${ZHN[+n] || n}重`);
-  // 建議起點（2026-12-15 使用者）：第一次打開就跳到「適合你的那一重，再往後一重」（大家喜歡偏難一點）
-  // 做過實力測驗：找第一個字頻中位數（COCA 排名，prank）超過你單字量的那一重，再 +1；沒測過：第四重。都不超過最後一重
   // 很簡單的字（國中 2000、A1–A2）在最後的「基礎字」，不算重數
   const tested = () => { try { return (load().gcfg || {}).hb != null; } catch (e) { return false; } };
+  // 建議起點（2026-12-15 使用者定的兩個點，中間照比例、兩頭往外延伸，最少第一重、最多最後一重）：
+  //   沒做測驗＝當作 7,000 字 → 雅思第五重、托福第四重、GRE 第三重
+  //   14,194 字（站長自己）   → 雅思第七重、托福第六重、GRE 第四重
+  const CAL = { ielts: [5, 7], toefl: [4, 6], gre: [3, 4] };
+  const recFor = (dk, est, last) => {
+    const c = CAL[dk]; if (!c) return 1;
+    return Math.max(1, Math.min(last, Math.round(c[0] + (est - 7000) * (c[1] - c[0]) / (14194 - 7000))));
+  };
   const recNo = (dk, pks) => {
     const last = Math.max(1, ...pks);
-    if (!tested()) return Math.min(4, last);   // 沒做實力測驗：第四重（2026-12-15 使用者）
-    const est = (window.Growth && Growth.est && Growth.est()) || 0, pr = (DECKS()[dk] || {}).prank || {};
-    // 測驗的單字量對到各字庫字頻的比例（2026-12-15 使用者校正：用 14,194 的使用者當量表 → 雅思第七重、托福第六重、GRE 第五重）
-    const f = { ielts: 1, toefl: 0.9, gre: 0.85 }[dk] || 1;
-    const base = pks.slice().sort((a, b) => a - b).find(p => (pr[p] || 0) > est * f) || last;
-    return Math.min(last, base + 1);
+    const est = tested() ? ((window.Growth && Growth.est && Growth.est()) || 7000) : 7000;
+    return recFor(dk, est, last);
   };
   function recPack(dk, les, allF) {
     if (!/^(ielts|toefl|toeic|gre)$/.test(dk)) return null;
@@ -1504,7 +1506,7 @@
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
-        if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第一重是最常見的字，重數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字」。⭐ 是照你的單字量建議的起點（' + (tested() ? '適合你的那一重再往後一重' : '還沒做實力測驗，先從第四重開始') + '）。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
+        if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第一重是最常見的字，重數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
