@@ -286,7 +286,7 @@ const Game = (() => {
       save(true);
       return res;
     }
-    if (firstTime && st.q >= need(session)) {   // 對戰券（PvP 先關著，資料照記）
+    if (firstTime && st.q >= need(session)) {   // 活動券（2026-12-15 對戰券改名；可以換參加靈魚池活動一次。用過的標 u，不刪：開山弟子要看日期）
       const t = { g: session.group, title: session.title, acc, spell: st.sq ? st.sok / st.sq : acc, d: today(), id: Date.now().toString(36) };
       G.tickets.push(t);
       G.accHist = [...G.accHist, acc].slice(-5);
@@ -303,6 +303,7 @@ const Game = (() => {
       <div class="g-result-row"><span>💰 這一回合賺到 <b>${fmt(res.coins)}</b> 金幣</span><span>目前共 <b>${fmt(G.coins)}</b></span></div>
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
       ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
+      ${res.ticket ? `<p class="g-spin-note">🎟️ 學完一組新單字，得到 1 張活動券（可以參加靈魚池活動一次）！現在有 ${G.tickets.filter(t => !t.u).length} 張</p>` : ''}
       ${res.spin ? '<p class="g-spin-note">🎉 答滿 20 題，送你 1 次拉霸！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
       ${res.sup ? '<p class="g-spin-note sup">🌟 連續練完 3 組，送你 1 次超高級拉霸！</p>' : res.stk ? `<p class="muted small" style="margin:0">連續練完 ${res.stk} / 3 組新單字，再 ${3 - res.stk} 組送超高級拉霸（30 分鐘內接著練）。</p>` : ''}
       ${spinBtn('gSpin')}
@@ -879,7 +880,7 @@ const Game = (() => {
     const t = G.tickets[0];
     if (!t) {
       screen(`<div class="stack g-page"><div class="g-head"><h2>⚔️ PvP 競技場</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
-        <div class="card center"><p style="font-size:44px;margin:0">🎟️</p><h3>還沒有對戰券</h3><p class="muted">每學完一組新的 10 個單字，就能得到 1 張對戰券，跟同等級的對手比一場。</p></div>
+        <div class="card center"><p style="font-size:44px;margin:0">🎟️</p><h3>還沒有活動券</h3><p class="muted">每學完一組新的 10 個單字，就能得到 1 張活動券，跟同等級的對手比一場。</p></div>
         <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div></div>`, { crumb: 'PvP' });
       $('#gBack').onclick = back;
       return;
@@ -898,7 +899,7 @@ const Game = (() => {
     const myP = power(G.eq, skill), foeP = power(foe.eq, foe.skill);
     const fs = stats(foe.eq), ms = stats(G.eq);
     screen(`<div class="stack g-page">
-      <div class="g-head"><h2>⚔️ PvP 競技場</h2><div class="g-coins">🎟️ 對戰券 ${G.tickets.length}</div></div>
+      <div class="g-head"><h2>⚔️ PvP 競技場</h2><div class="g-coins">🎟️ 活動券 ${G.tickets.filter(t => !t.u).length}</div></div>
       <p class="muted small" style="margin:0">用「${esc(t.title)}」的成績出戰：第一次就答對 ${Math.round(t.acc * 100)}%。只會配到同等級（Lv.${level()}）的對手。</p>
       <div class="g-vs">
         <div class="g-fighter"><div class="g-name">你 <span>Lv.${level()}</span></div>${avatar(G.eq, G.look, 5)}<div class="g-mini">⚔️${ms.atk} 🛡️${ms.def} 🎯${Math.round(skill * 100)}%</div><div class="g-pow">戰力 ${fmt(myP)}</div></div>
@@ -906,7 +907,7 @@ const Game = (() => {
         <div class="g-fighter"><div class="g-name">${foe.name} <span>Lv.${foe.lv}</span></div><div class="flip">${avatar(foe.eq, foe.look, 5)}</div><div class="g-mini">⚔️${fs.atk} 🛡️${fs.def} 🎯${Math.round(foe.skill * 100)}%</div><div class="g-pow">戰力 ${fmt(foeP)}</div></div>
       </div>
       <div class="row" style="justify-content:center"><button class="btn primary big" id="gGo">⚔️ 開始對戰</button></div>
-      <p class="muted small center">戰力 = 裝備 × 答對率。輸了不會扣金幣或裝備，對戰券也會留著，可以買裝備或做完複習再來。</p>
+      <p class="muted small center">戰力 = 裝備 × 答對率。輸了不會扣金幣或裝備，活動券也會留著，可以買裝備或做完複習再來。</p>
       <div class="row" style="justify-content:center"><button class="btn gbtn" id="gToShop">🛒 先買裝備</button><button class="btn gbtn" id="gToChar">🧍 換裝備</button></div>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
     </div>`, { crumb: 'PvP' });
@@ -919,7 +920,7 @@ const Game = (() => {
         if (win) { G.wins++; G.tickets.shift(); addCoins(2000); }
         else G.losses++;
         save(true);
-        return win ? `你贏了！升到 Lv.${level()}，還得到 2,000 金幣獎勵！` : '這次輸了，但什麼都沒有被扣。對戰券還在，買新裝備或把複習做完，再來挑戰！';
+        return win ? `你贏了！升到 Lv.${level()}，還得到 2,000 金幣獎勵！` : '這次輸了，但什麼都沒有被扣。活動券還在，買新裝備或把複習做完，再來挑戰！';
       }, () => showArena(back));
     };
   }
@@ -1174,10 +1175,12 @@ const Game = (() => {
       const pz = o.pz || [];
       for (let i = G.pzx[dev] || 0; i < pz.length; i++) { try { if (!/^coin:/.test(pz[i])) grant(pz[i]); } catch (e) { /* */ } }   // 金幣已經算在上面的 d 裡
       G.pzx[dev] = Math.max(G.pzx[dev] || 0, pz.length);
+      G.tkx = G.tkx || {}; for (let i = G.tkx[dev] || 0; i < (o.tk || 0); i++) G.tickets.push({ g: 'ws', title: '單字術', d: today(), id: 'ws' + dev + '-' + i });   // 單字術給的活動券
+      G.tkx[dev] = Math.max(G.tkx[dev] || 0, o.tk || 0);
     }
     save(true);
   }
   credit();
-  return { giveSpin, groupDone, credit, showDup, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { giveSpin, groupDone, credit, showDup, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

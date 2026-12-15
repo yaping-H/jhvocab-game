@@ -277,14 +277,26 @@ const Tank = (() => {
 
   /* ---------------- 活動（靈魚池右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
   const EVENTS = [
-    { id: 'music', icon: '🎵', n: '靈魚池音樂會', d: '20,000 金幣（金幣不夠也可以用靈石付），有驚喜！打開你的喇叭，快來參加！', p: 20000, run: () => playMusic(15) },
+    { id: 'music', icon: '🎵', n: '靈魚池音樂會', d: '20,000 金幣（金幣不夠也可以用靈石付）或 1 張活動券。音樂結束，缸裡每條魚都會照自己的機率吐一個寶物！打開你的喇叭，快來參加！', p: 20000, run: () => playMusic(15, partyDrop) },
   ];
+  const tk = () => (Game.tickets ? Game.tickets() : 0);
+  // 音樂會結束：缸裡每條魚（沒有餓到躺平的）照自己的機率吐 1 個寶物到缸底（2026-12-15 使用者）
+  function partyDrop() {
+    let n = 0;
+    T.fish.forEach(f => { if (hp(f) > 0) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); n++; } });
+    if (!n) return;
+    save();
+    if (curBack && document.getElementById('fkTank')) show(curBack);
+    tone2([[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.3]]);
+    toast(`🎁 音樂會結束！魚一起吐了 ${n} 個寶物，點一下收起來！`, 3000);
+  }
   function showEvents() {
     const old = document.getElementById('fkEvPop'); if (old) { old.remove(); return; }
     const el = document.createElement('div'); el.id = 'fkEvPop'; el.className = 'fk-evpop';
     el.innerHTML = `<div class="fk-evbox"><h3>🎉 現在的活動</h3>${EVENTS.map((e, i) => `<div class="fk-evrow"><span class="fk-evic">${e.icon}</span>
-      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>你有 💰 ${fmt(Game.coins())}、${LS.html(Game.ls())}</small></div>
-      <button class="btn primary small-btn" data-ev="${i}" ${Game.canPay(e.p) ? '' : 'disabled'}>${Game.canPay(e.p) ? '參加' : Game.lack(e.p)}</button></div>`).join('')}
+      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>你有 💰 ${fmt(Game.coins())}、${LS.html(Game.ls())}、🎟️ 活動券 ${tk()} 張</small></div>
+      <div class="fk-evbtns"><button class="btn primary small-btn" data-ev="${i}" ${Game.canPay(e.p) ? '' : 'disabled'}>${Game.canPay(e.p) ? '💰 參加' : Game.lack(e.p)}</button>
+      ${tk() ? `<button class="btn small-btn" data-evt="${i}">🎟️ 用活動券</button>` : ''}</div></div>`).join('')}
       <div class="row" style="justify-content:center"><button class="btn ghost" id="fkEvClose">關閉</button></div></div>`;
     document.body.appendChild(el);
     el.onclick = e => { if (e.target === el) el.remove(); };
@@ -296,11 +308,17 @@ const Tank = (() => {
       if (!Game.pay(e.p)) return;
       el.remove(); e.run();
     }));
+    el.querySelectorAll('[data-evt]').forEach(b => (b.onclick = () => {   // 活動券（以前叫對戰券）：一張換參加一次（2026-12-15 使用者）
+      const e = EVENTS[+b.dataset.evt];
+      if (!confirm(`要用 1 張活動券參加「${e.n}」嗎？（你有 ${tk()} 張）`)) return;
+      if (!Game.useTicket || !Game.useTicket()) return;
+      el.remove(); e.run();
+    }));
   }
   // 靈魚池音樂：網頁自己用聲音合成（不用音樂檔，沒有版權問題）：慢慢的五聲音階琶音＋柔和的和弦
   let music = null;
   function stopMusic() { if (music) { try { music.g.gain.cancelScheduledValues(0); music.g.gain.setTargetAtTime(0, music.ac.currentTime, 0.1); setTimeout(() => music && music.ac.close(), 400); } catch (e) { /* */ } music = null; const t = document.getElementById('fkTank'); if (t) t.classList.remove('fk-party'); } }
-  function playMusic(secs) {
+  function playMusic(secs, done) {
     stopMusic();
     const ac = new (window.AudioContext || window.webkitAudioContext)(), t0 = ac.currentTime + 0.1;
     const g = ac.createGain(); g.gain.value = 0.0001; g.connect(ac.destination);
@@ -323,7 +341,7 @@ const Tank = (() => {
     music = { ac, g };
     const tank = document.getElementById('fkTank'); if (tank) tank.classList.add('fk-party');
     toast('🎉 驚喜來了！');
-    const me = music; setTimeout(() => { if (music === me) stopMusic(); }, secs * 1000 + 300);
+    const me = music; setTimeout(() => { if (music === me) stopMusic(); if (done) done(); }, secs * 1000 + 300);
   }
 
   // 游泳：每條魚往隨機的目標慢慢游，到了再換下一個目標

@@ -107,12 +107,12 @@
       const o = d[dev] = d[dev] || {};
       for (const [day, n] of Object.entries(days || {})) if (+n > (o[day] || 0)) o[day] = +n;
     }
-    // 單字術的拉霸、靈石 {s: {裝置: {n, u, ss, su, ls, pz: [...]}}}：每台的數字只會變多（取大的），獎品清單只會往後加（取長的）（2026-12-15）
+    // 單字術的拉霸、靈石 {s: {裝置: {n, u, ss, su, ls, tk 活動券, pz: [...]}}}：每台的數字只會變多（取大的），獎品清單只會往後加（取長的）（2026-12-15）
     const s = {};
     for (const src of [(x || {}).s || {}, (y || {}).s || {}]) for (const [dev, v] of Object.entries(src)) {
       if (!v) continue;
       const o = s[dev] = s[dev] || {};
-      for (const k of ['n', 'u', 'ss', 'su', 'ls']) if ((+v[k] || 0) > (o[k] || 0)) o[k] = +v[k];
+      for (const k of ['n', 'u', 'ss', 'su', 'ls', 'tk']) if ((+v[k] || 0) > (o[k] || 0)) o[k] = +v[k];
       if (Array.isArray(v.pz) && v.pz.length > (o.pz || []).length) o.pz = v.pz.slice();
     }
     return Object.keys(s).length ? { d, s } : { d };

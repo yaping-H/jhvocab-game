@@ -426,3 +426,5 @@ main { padding-bottom: 96px; }
 
 /* 手機：上面一排放不下就換第二行，不要擠在一起或被切掉（2026-12-15 使用者） */
 @media (max-width:600px){ #topbar{flex-wrap:wrap; row-gap:6px; height:auto} #topbar > *, #spinHud > *{flex-shrink:0; white-space:nowrap} }
+
+.fk-evbtns { display:flex; flex-direction:column; gap:6px; flex:none; }
