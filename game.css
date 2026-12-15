@@ -445,3 +445,10 @@ main { padding-bottom: 96px; }
 #topbar .tank-hud.hung, .tank-hud.hung { animation: hungB 1.6s ease-in-out infinite; }
 @keyframes hungB { 50% { box-shadow: 0 0 0 1.5px rgba(116,192,252,.75); } }
 #evtTip { text-align: left; }
+
+/* 靈石換金幣：選要換幾顆（2026-12-15 使用者） */
+.g-lsq { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:-4px 0 8px; padding:8px 10px; background:var(--card,#fff); border:1px dashed var(--line,#dde2ee); border-radius:12px; }
+.g-lsq[hidden] { display:none; }
+.g-lsq input { width:64px; padding:6px; font:inherit; font-weight:700; text-align:center; border:1px solid var(--line,#dde2ee); border-radius:8px; }
+.g-lsq [data-lss] { margin-left:auto; }
+.g-switch { flex-wrap:wrap; }

@@ -1,10 +1,10 @@
 'use strict';
-/* 靈石（2026-12-14 使用者）：金幣和靈石兩種都有，可以互換；買靈石照原價，賣回去打 9 折
+/* 靈石（2026-12-14 使用者）：金幣和靈石兩種都有，可以互換；買靈石照原價，賣回去也照原價（2026-12-15 使用者：1 顆下品＝10,000）
    存檔裡的靈石用「下品幾顆」記（G.ls）。匯率都在下面這張表，要改只改這裡 */
 const LS_RATE = {
   coin: 10000,                                                          // 1 顆下品＝幾金幣
   grades: [['極品', 1000], ['上品', 100], ['中品', 10], ['下品', 1]],   // 每一級＝幾顆下品：10 下品＝1 中品，10 中品＝1 上品（使用者定的）
-  sell: 0.9,                                                            // 換回金幣打 9 折
+  sell: 1,                                                              // 換回金幣不打折（2026-12-15 使用者）
   streak: 10,                                                           // 連對幾題掉 1 顆下品
   // 突破獎勵（單位：下品幾顆；照境界順序：練氣、築基、結丹、元嬰、化神、煉虛、合體、大乘、渡劫）
   layerUp: [1, 1, 10, 10, 10, 10, 10, 10, 10],                         // 升一小層：練氣、築基送 1 下品；結丹起每層約 500 字，送 1 中品
@@ -539,11 +539,12 @@ const Game = (() => {
   // 商店最上面：「裝備商店｜靈魚池商店」兩個按鈕切換
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
-    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button></div>${right || ''}</div>`;
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
     $('#swGear').onclick = () => showShop(back);
     $('#swTank').onclick = () => Tank.showShop(back);
+    $('#swLs').onclick = () => showExchange(back, true);   // 商店裡的靈石兌換（2026-12-15 使用者）
   }
   const spend = n => { if (G.coins < n) return false; G.coins -= n; save(true); hud(); return true; };
   // 付錢：金幣夠就用金幣；金幣不夠、靈石夠，就問要不要改用靈石（1 下品＝100 金幣）
@@ -582,28 +583,44 @@ const Game = (() => {
   }
   const addLs = u => { G.ls = Math.max(0, (G.ls || 0) + Math.floor(u)); save(true); hud(); };
   const lack = p => `差 ${fmt(p - G.coins)}`;
-  // 靈石兌換：用金幣買（原價），賣回金幣（9 折）
-  function showExchange(back) {
-    const me = () => showExchange(back);
+  // 靈石兌換：用金幣買（原價），賣回金幣（原價）
+  // 換回金幣可以選要換幾顆（2026-12-15 使用者：在商店裡選擇兌換幾顆換金幣）；inShop：從商店的分頁進來，上面放商店分頁
+  function showExchange(back, inShop) {
+    const me = () => showExchange(back, inShop);
+    const mx = u => Math.floor((G.ls || 0) / u);
     screen(`<div class="stack g-page">
+      ${inShop ? shopSwitch('ls') : ''}
       <div class="g-head"><h2>💎 靈石兌換</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
       <p style="margin:0">我的靈石：<b>${LS.html(G.ls, 4)}</b></p>
-      <p class="muted small" style="margin:0">用金幣買靈石照原價；把靈石換回金幣打 9 折。活動和商店，金幣不夠時也可以用靈石付。</p>
+      <p class="muted small" style="margin:0">1 顆下品靈石＝10,000 金幣，買和換都一樣；10 顆下品＝1 顆中品。高一級的會自動拆開來換。活動和商店，金幣不夠時也可以用靈石付。</p>
       <div class="g-shop">${LS.GR.slice().reverse().map(([k, u]) => { const c = u * LS.COIN;
         return `<div class="g-item"><div class="g-item-pic">${LS.icon(k, 34)}</div>
           <div class="g-item-txt"><b>${k}靈石</b><span class="g-price">買：💰 ${fmt(c)}　賣：💰 ${fmt(c * LS.SELL)}</span></div>
           <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn primary small-btn" data-lsb="${u}" ${G.coins < c ? 'disabled' : ''}>買 1 顆</button>
-          <button class="btn small-btn" data-lss="${u}" ${(G.ls || 0) < u ? 'disabled' : ''}>賣 1 顆</button></div></div>`; }).join('')}</div>
+          </div></div>
+          <div class="g-lsq" ${mx(u) ? '' : 'hidden'}><span>換幾顆：</span><button class="btn small-btn" data-qm="${u}" aria-label="少一顆">−</button>
+            <input type="number" inputmode="numeric" min="1" max="${mx(u)}" value="1" data-q="${u}" aria-label="${k}靈石換幾顆">
+            <button class="btn small-btn" data-qp="${u}" aria-label="多一顆">＋</button><button class="btn ghost small-btn" data-qa="${u}">全部 ${fmt(mx(u))}</button>
+            <button class="btn primary small-btn" data-lss="${u}">換成 💰 ${fmt(Math.floor(u * LS.COIN * LS.SELL))}</button></div>`; }).join('')}</div>
       <div class="row"><button class="btn g-backbig" id="gBack">← 返回</button></div>
     </div>`, { crumb: '靈石兌換' });
     $('#gBack').onclick = back;
+    if (inShop) bindShopSwitch(back);
     const name = u => LS.GR.find(g => g[1] === u)[0];
+    const qIn = u => $(`[data-q="${u}"]`);
+    const qGet = u => Math.max(1, Math.min(mx(u), Math.floor(+qIn(u).value || 1)));
+    const qSet = (u, n) => { qIn(u).value = Math.max(1, Math.min(mx(u), n)); $(`[data-lss="${u}"]`).textContent = `換成 💰 ${fmt(Math.floor(qGet(u) * u * LS.COIN * LS.SELL))}`; };
+    $$('[data-q]').forEach(i => (i.onchange = () => qSet(+i.dataset.q, qGet(+i.dataset.q))));
+    $$('[data-q]').forEach(i => (i.oninput = () => { $(`[data-lss="${i.dataset.q}"]`).textContent = `換成 💰 ${fmt(Math.floor(qGet(+i.dataset.q) * +i.dataset.q * LS.COIN * LS.SELL))}`; }));
+    $$('[data-qm]').forEach(b => (b.onclick = () => qSet(+b.dataset.qm, qGet(+b.dataset.qm) - 1)));
+    $$('[data-qp]').forEach(b => (b.onclick = () => qSet(+b.dataset.qp, qGet(+b.dataset.qp) + 1)));
+    $$('[data-qa]').forEach(b => (b.onclick = () => qSet(+b.dataset.qa, mx(+b.dataset.qa))));
     $$('[data-lsb]').forEach(b => (b.onclick = () => { const u = +b.dataset.lsb, c = u * LS.COIN;
       if (!confirm(`要用 ${fmt(c)} 金幣買 1 顆${name(u)}靈石嗎？`) || !spend(c)) return;
       addLs(u); buySound(); toast(`💎 買到 1 顆${name(u)}靈石！`); me(); }));
-    $$('[data-lss]').forEach(b => (b.onclick = () => { const u = +b.dataset.lss, c = Math.floor(u * LS.COIN * LS.SELL);
-      if ((G.ls || 0) < u || !confirm(`要把 1 顆${name(u)}靈石換成 ${fmt(c)} 金幣嗎？（9 折）`)) return;
-      G.ls -= u; G.coins += c; save(true); hud(); toast(`💰 換到 ${fmt(c)} 金幣`); me(); }));
+    $$('[data-lss]').forEach(b => (b.onclick = () => { const u = +b.dataset.lss, n = qGet(u), c = Math.floor(n * u * LS.COIN * LS.SELL);
+      if (mx(u) < n || !confirm(`要把 ${fmt(n)} 顆${name(u)}靈石換成 ${fmt(c)} 金幣嗎？`)) return;
+      G.ls -= n * u; G.coins += c; save(true); hud(); buySound(); toast(`💰 換到 ${fmt(c)} 金幣`); me(); }));
   }
   // 一組練完的兩個選擇：去商店／去靈魚池
   function choiceHtml() {
