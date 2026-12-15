@@ -422,6 +422,8 @@
     const i = list.indexOf('cnn.js');
     if (i < 0) return loadList(list);
     await loadList(list.slice(0, i + 1));
+    // 單字術：大字庫（托福、雅思、多益、GRE 共 6 MB）不要擋住開網站，等打開單字庫時才載入（cnnread loadDecks）（2026-12-15 使用者：單字術比較 lag）
+    if (window.SITE && window.SITE.own) return loadList(list.slice(i + 1));
     return loadList(Object.values((window.CNN && window.CNN.deckjs) || {}).concat(list.slice(i + 1)));
   }
   // 卡住保險：15 秒後還是「載入中」，就顯示原因和「重新整理」（不會一直轉）

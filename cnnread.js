@@ -2240,6 +2240,6 @@
     if (Growth.homeCard) Growth.homeCard(el, () => growthData(true));
     if (Growth.heroSync) Growth.heroSync(Object.assign({}, O, { load: () => growthData(true) }));   // 做過測驗的自動上英雄榜
   }
-  loadDecks();   // 一開網站就先在背景載入大字庫
+  if (!OWN) loadDecks();   // 一開網站就先在背景載入大字庫（單字術：等用到才載入）
   window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();

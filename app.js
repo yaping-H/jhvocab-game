@@ -1453,6 +1453,13 @@ async function boot() {
       bar.onclick = () => { Store.save(true); location.reload(); };
       document.body.appendChild(bar);
     });
+    // 手機切回來時檢查有沒有新版；新版已經裝好、而且離開了一段時間，就自動換新版，不用自己重新整理（2026-12-15）
+    let hidAt = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') { hidAt = Date.now(); return; }
+      if (window.__swReload && hidAt && Date.now() - hidAt > 10 * 60 * 1000 && !(session && !session.finished)) { Store.save(true); return location.reload(); }
+      navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { /* */ });
+    });
   }
   setTimeout(() => Offline.prepare(), 1500);
 }
