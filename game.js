@@ -807,7 +807,7 @@ const Game = (() => {
           <div class="g-statline" id="gWordLv">🧍 ${wordLv()}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
-          <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button>${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gMineSpin">🎰 拉霸 ×${G.spins}</button>` : ''}${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gMineSpinS">🌟 超高級 ×${G.sspins}</button>` : ''}${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+          <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button><button class="btn gbtn g-chestbtn" id="gMineChest">🎁 寶箱 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button><button class="btn gbtn g-spinmini" id="gMineSpin">🎰 拉霸 ×${G.spins || 0}</button>${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gMineSpinS">🌟 超高級 ×${G.sspins}</button>` : ''}${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
         </div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">
@@ -821,7 +821,8 @@ const Game = (() => {
     $('#gMineAv').onclick = $('#gMineChar').onclick = () => showChar(me);
     $('#gMineShop').onclick = () => showShop(me);
     $('#gMineTank').onclick = () => Tank.show(me);   // 跟首頁「我的靈魚池」一樣：全螢幕靈魚池
-    const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me);
+    const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false, true);
+    $('#gMineChest').onclick = () => showChest(me, true);   // 寶箱、拉霸在這頁也看得到（2026-12-16 使用者：單字術點 💰 進來看不到）
     const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
     const dp = document.getElementById('gMineDup'); if (dp) dp.onclick = () => showDup(me);
     $('#gMineLs').onclick = () => showExchange(me);
