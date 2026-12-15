@@ -363,30 +363,124 @@
     if (!j || !document.body.contains(entry) || document.getElementById('prAdmin')) return;
     const btn = document.createElement('button');
     btn.id = 'prAdmin'; btn.className = 'pr-admin-btn';
-    btn.textContent = `🔧 管理員：本月發音用量 ${j.used} / ${j.limit} 秒`;
+    btn.textContent = `🔧 後台（會員・使用人數・英雄榜・發音用量 ${j.used} / ${j.limit} 秒）`;
     btn.onclick = () => showAdmin(j);
     entry.insertAdjacentElement('afterend', btn);
   }
+  /* ---------- 後台（2026-12-15）：會員總覽、每天使用人數、每個人的進度、英雄榜管理、發音評分用量 ----------
+     資料來自 worker 的 /admin/*（後台API說明.md）。用這台已經登入雲端同步的代號＋密碼（存在 jhvocab-sync），網頁裡不寫任何帳密 */
+  const admAuth = () => { const a = acct(); return a.id ? 'Basic ' + btoa(unescape(encodeURIComponent(a.id + ':' + a.spw))) : ''; };
+  const admErr = (e) => ({ 'bad password': '代號或密碼不對，請重新登入雲端同步。', 'not admin': '這個代號不是管理員。', forbidden: '這個網站不能用後台。' }[e] || ('讀取失敗：' + e));
+  async function admGet(path) {
+    for (let k = 0; k < 30; k++) {   // pending > 0：存檔還在分析，隔 1 秒再問一次
+      const r = await fetch(API + path, { headers: { Authorization: admAuth() } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(admErr(j.error || r.status));
+      if (!(j.pending > 0)) return j;
+      const st = document.getElementById('admPend'); if (st) st.textContent = `還有 ${j.pending} 份存檔在分析…`;
+      await new Promise(z => setTimeout(z, 1000));
+    }
+    throw new Error('存檔分析太久，請稍後按「重新整理」');
+  }
+  const admDay = x => x ? new Date(x).toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: 'numeric', day: 'numeric' }) : '—';
+  const admTime = x => x ? new Date(x).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  function admCss() {
+    if (document.getElementById('admCss')) return;
+    const st = document.createElement('style'); st.id = 'admCss';
+    st.textContent = `.adm-sec{border-top:1px solid #e3e6ef;padding-top:10px;margin-top:6px}
+      .adm-sec h3{margin:0 0 8px}
+      .adm-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+      .adm-k div{background:#f3f5fb;border-radius:10px;padding:8px 10px;text-align:center}
+      .adm-k b{display:block;font-size:24px}
+      .adm-k small{color:#6b7280}
+      .adm-ch{display:flex;align-items:flex-end;gap:3px;height:150px;padding:6px 0;overflow-x:auto}
+      .adm-ch .c{flex:1 0 22px;max-width:60px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:#6b7280}
+      .adm-ch .b{width:100%;background:#4c6ef5;border-radius:4px 4px 0 0;position:relative;min-height:1px}
+      .adm-ch .b i{position:absolute;left:0;right:0;bottom:0;background:#82c91e;border-radius:4px 4px 0 0}
+      .adm-ch .n{font-weight:700;color:#333}
+      .adm-tw{overflow-x:auto;max-height:420px;overflow-y:auto}
+      .adm-t{border-collapse:collapse;width:100%;font-size:14px}
+      .adm-t th,.adm-t td{border-bottom:1px solid #eceef4;padding:5px 6px;text-align:left;white-space:nowrap}
+      .adm-t th{background:#f3f5fb;position:sticky;top:0}
+      .adm-del{border:1px solid #e03131;color:#e03131;background:#fff;border-radius:8px;padding:2px 10px;cursor:pointer;font:inherit;font-size:13px}
+      .adm-tag{font-size:12px;border-radius:6px;padding:1px 6px;background:#fff3bf}
+      .adm-lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 10px;vertical-align:middle}`;
+    document.head.appendChild(st);
+  }
   function showAdmin(j) {
-    const t = x => x ? new Date(x).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    admCss();
     const pct = Math.min(100, Math.round(j.used / j.limit * 100));
     screen(`<div class="card stack pr-admin">
-      <h2 style="margin:0">🔧 管理員・發音評分用量</h2>
+      <h2 style="margin:0">🔧 後台</h2>
+      <p class="muted small" style="margin:0" id="admPend"></p>
+      <div class="adm-sec"><h3>👥 會員總覽</h3><div id="admStats" class="muted">讀取中…</div></div>
+      <div class="adm-sec"><h3>📈 每天使用人數</h3><div id="admAct" class="muted">讀取中…</div></div>
+      <div class="adm-sec"><h3>📋 每個人的進度</h3><div id="admUsers" class="muted">讀取中…</div></div>
+      <div class="adm-sec"><h3>🏆 英雄榜管理</h3><div id="admHero" class="muted">讀取中…</div></div>
+      <div class="adm-sec"><h3>🎤 發音評分用量</h3>
       <p class="muted" style="margin:0">${esc(j.month)}（台灣時間每月 1 號歸零）・Azure 免費額度每月 18000 秒</p>
       <div class="pr-adm-big">${j.used} / ${j.limit} 秒</div>
       <div class="pr-bar"><i style="width:${pct}%"></i></div>
       <p style="margin:0">還剩 <b>${Math.max(0, j.limit - j.used)}</b> 秒・本月共評分 ${j.times} 次・每人每月上限 ${j.per} 秒</p>
-      <h3 style="margin:8px 0 0">每個代號</h3>
+      <h4 style="margin:8px 0 0">每個代號</h4>
       <table class="pr-adm-t"><tr><th>代號</th><th>秒數</th><th>次數</th><th>最後一次</th></tr>
-      ${j.list.length ? j.list.map(x => `<tr><td>${esc(x.who || '（未登入）')}</td><td>${x.secs} / ${j.per}</td><td>${x.n}</td><td class="muted">${t(x.last)}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">這個月還沒有人用</td></tr>'}
+      ${j.list.length ? j.list.map(x => `<tr><td>${esc(x.who || '（未登入）')}</td><td>${x.secs} / ${j.per}</td><td>${x.n}</td><td class="muted">${admTime(x.last)}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">這個月還沒有人用</td></tr>'}
       </table>
-      <h3 style="margin:8px 0 0">每月合計</h3>
-      <table class="pr-adm-t">${j.hist.map(x => `<tr><td>${esc(x.month)}</td><td>${x.secs} 秒</td><td>${x.n} 次</td></tr>`).join('')}</table>
+      <h4 style="margin:8px 0 0">每月合計</h4>
+      <table class="pr-adm-t">${j.hist.map(x => `<tr><td>${esc(x.month)}</td><td>${x.secs} 秒</td><td>${x.n} 次</td></tr>`).join('')}</table></div>
       <div class="row" style="justify-content:center"><button class="btn" id="prAdmRe">重新整理</button><button class="btn" id="prAdmBack">← 開始畫面</button></div>
-    </div>`, { crumb: '管理員' });
+    </div>`, { crumb: '後台' });
     nav('top');
     $('#prAdmBack').onclick = () => { leave(); showStart(); };
     $('#prAdmRe').onclick = async () => { const k = await adminStats(); if (k) showAdmin(k); };
+    const put = (id, h) => { const el = document.getElementById(id); if (el) { el.classList.remove('muted'); el.innerHTML = h; } };
+    const fail = (id, e) => put(id, `<span style="color:#e03131">${esc(e.message || e)}</span>`);
+    const maxOf = a => a.reduce((m, v) => Math.max(m, v || 0), 0);
+    (async () => {
+      try {
+        const s = await admGet('/admin/stats');
+        put('admStats', `<div class="adm-k">
+          <div><b>${s.total}</b><small>總會員</small></div><div><b>${s.new_today}</b><small>今天新註冊</small></div>
+          <div><b>${s.new_7days}</b><small>7 天內新註冊</small></div><div><b>${s.active_today}</b><small>今天有用</small></div>
+          <div><b>${s.kids}</b><small>小孩帳號</small></div></div><p class="muted small" style="margin:6px 0 0">今天＝台灣時間 ${esc(s.today)}・總數包含小孩和測試帳號</p>`);
+      } catch (e) { fail('admStats', e); }
+      try {
+        const a = await admGet('/admin/activity?days=60');
+        const L = (a.list || []).filter(x => !a.since || x.day >= a.since), mx = Math.max(1, maxOf(L.map(x => x.active)));
+        put('admAct', `<div class="adm-ch">${L.map(x => `<div class="c" title="${esc(x.day)}：${x.active} 人有用、${x.saved} 人存進度"><span class="n">${x.active}</span><div class="b" style="height:${x.active / mx * 100}%"><i style="height:${x.active ? x.saved / x.active * 100 : 0}%"></i></div>${esc(x.day.slice(5))}</div>`).join('')}</div>
+          <p class="muted small adm-lg" style="margin:0"><i style="background:#4c6ef5"></i>當天有用的人<i style="background:#82c91e"></i>其中有存進度的人・${esc(a.since || '')} 才開始記錄，之前沒有資料</p>`);
+      } catch (e) { fail('admAct', e); }
+      try {
+        const u = await admGet('/admin/users');
+        const sv = x => Object.values(x.saves || {});
+        const who = x => x.is_kid ? `<span class="adm-tag">小孩</span> ${esc(x.kid_name || '')}（家長 ${esc(x.parent || '')}）` : (x.kids || []).length ? `家長（${x.kids.length} 個小孩）` : '';
+        put('admUsers', `<p class="muted small" style="margin:0 0 6px">共 ${u.total} 人，新註冊的在上面。最後上線＝最後一次連雲端同步的時間（12/15 起才記），沒有就用最後存檔時間。背過字數、學習天數取一般版和冒險版裡比較多的。</p>
+          <div class="adm-tw"><table class="adm-t"><tr><th>代號</th><th>註冊日</th><th>最後上線</th><th>單字量</th><th>境界</th><th>背過字數</th><th>學習天數</th><th>小孩／家長</th></tr>
+          ${(u.list || []).map(x => `<tr><td>${esc(x.id)}</td><td>${admDay(x.created)}</td><td>${admTime(x.last_sync || x.last_save)}</td><td>${x.est != null ? x.est.toLocaleString() : '—'}</td><td>${esc(x.realm || '—')}</td><td>${maxOf(sv(x).map(v => v.words)) || '—'}</td><td>${maxOf(sv(x).map(v => v.days)) || '—'}</td><td>${who(x)}</td></tr>`).join('')}</table></div>`);
+      } catch (e) { fail('admUsers', e); }
+      const hero = async () => {
+        try {
+          const h = await admGet('/admin/hero');
+          put('admHero', `<p class="muted small" style="margin:0 0 6px">在榜上 ${h.listed} 人／共 ${h.total} 人。刪除暱稱＝從榜上下架、那個暱稱不能再用；他的帳號和進度不受影響，換別的暱稱可以重新上榜。</p>
+            <div class="adm-tw"><table class="adm-t"><tr><th>暱稱</th><th>代號</th><th>單字量</th><th>境界</th><th>測驗起點</th><th>在榜上</th><th>最後更新</th><th></th></tr>
+            ${(h.list || []).map(x => `<tr><td>${x.nick ? esc(x.nick) : `<span class="muted">${x.blocked_nick ? '已刪：' + esc(x.blocked_nick) : '—'}</span>`}</td><td>${esc(x.id)}</td><td>${(x.est || 0).toLocaleString()}</td><td>${esc(x.realm || '')}</td><td>${(x.hb || 0).toLocaleString()}</td><td>${x.listed ? '✅' : ''}</td><td>${admTime(x.updated)}</td>
+              <td>${x.nick ? `<button class="adm-del" data-id="${esc(x.id)}" data-n="${esc(x.nick)}">刪除暱稱</button>` : ''}</td></tr>`).join('')}</table></div>`);
+          document.querySelectorAll('#admHero .adm-del').forEach(b => (b.onclick = async () => {
+            if (!confirm(`確定要刪除暱稱「${b.dataset.n}」嗎？\n\n他會從英雄榜下架，之後不能再用這個暱稱上榜。帳號和學習進度不受影響。`)) return;
+            b.disabled = true; b.textContent = '刪除中…';
+            try {
+              const a = acct();
+              const r = await fetch(API + '/admin/hero/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, pw: a.spw, target: b.dataset.id }) });
+              const k = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(admErr(k.error || r.status));
+              hero();
+            } catch (e) { alert(e.message); b.disabled = false; b.textContent = '刪除暱稱'; }
+          }));
+        } catch (e) { fail('admHero', e); }
+      };
+      await hero();
+      const st = document.getElementById('admPend'); if (st) st.textContent = '';
+    })();
   }
   function open() {
     if (St.get().pw) return showSets();
