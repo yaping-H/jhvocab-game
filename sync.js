@@ -604,7 +604,7 @@
     if (meta.dirty) schedule();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { hiddenAt = Date.now(); if (meta.dirty) schedule(); }
-      else if (Date.now() - hiddenAt > 30000) check();
+      else if (Date.now() - hiddenAt > 30000) { check(); setTimeout(check, 8000); }   // 從別的網站（單字術）回來：那邊可能還在上傳，晚一點再看一次（2026-12-15）
     });
     window.addEventListener('pagehide', () => { if (meta.dirty) push(true); });
     window.addEventListener('online', () => { if (meta.dirty) schedule(); });
