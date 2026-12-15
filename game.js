@@ -604,7 +604,7 @@ const Game = (() => {
       <div class="g-lsmode"><button class="${lsMode === 'b' ? 'on' : ''}" data-m="b">買靈石</button><button class="${lsMode === 's' ? 'on' : ''}" data-m="s">賣靈石</button></div>
       <div class="g-lslist">${GR.map(([k, u]) => `<div class="g-lsline" data-u="${u}">
           <div class="g-item-pic">${LS.icon(k, 34)}</div>
-          <div class="g-lsinfo"><b>${k}靈石</b><span class="g-price">${lsMode === 'b' ? '買' : '賣'} 💰 ${fmt(price(u))}</span></div>
+          <div class="g-lsinfo"><b>${k}靈石</b><span class="g-price">買：💰 ${fmt(u * LS.COIN)}</span><span class="g-price">賣：💰 ${fmt(Math.floor(u * LS.COIN * LS.SELL))}</span></div>
           <div class="g-lsqty"><button class="btn small-btn" data-q="-1" aria-label="少一顆">−</button>
             <input type="number" inputmode="numeric" min="0" value="0" aria-label="${k}靈石${lsMode === 'b' ? '買' : '賣'}幾顆">
             <button class="btn small-btn" data-q="1" aria-label="多一顆">＋</button></div>
