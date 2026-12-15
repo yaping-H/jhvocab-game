@@ -601,7 +601,7 @@ const Game = (() => {
       ${inShop ? shopSwitch('ls') : ''}
       <div class="g-head"><h2>💎 靈石兌換</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
       <p style="margin:0">我的靈石：<b>${LS.html(G.ls, 4)}</b></p>
-      <div class="g-lsmode"><button class="${lsMode === 'b' ? 'on' : ''}" data-m="b">買靈石</button><button class="${lsMode === 's' ? 'on' : ''}" data-m="s">賣靈石</button></div>
+      <div class="g-lsmode"><button class="${lsMode === 'b' ? 'on' : ''}" data-m="b">買</button><button class="${lsMode === 's' ? 'on' : ''}" data-m="s">賣</button></div>
       <div class="g-lslist">${GR.map(([k, u]) => `<div class="g-lsline" data-u="${u}">
           <div class="g-item-pic">${LS.icon(k, 34)}</div>
           <div class="g-lsinfo"><b>${k}靈石</b><span class="g-price">買：💰 ${fmt(u * LS.COIN)}</span><span class="g-price">賣：💰 ${fmt(Math.floor(u * LS.COIN * LS.SELL))}</span></div>
