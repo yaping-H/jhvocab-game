@@ -824,6 +824,7 @@
   .cnr-st { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:5px 5px; font:inherit; font-size:13px; letter-spacing:-0.3px; cursor:pointer; }
   .cnr-st.on { flex:0 0 auto; }
   .cnr-rbox { display:flex; justify-content:flex-end; margin:8px 0 6px; } .cnr-rbox:empty { display:none; }
+  .cnr-rate.cnr-rate-fl { position:absolute; right:0; z-index:2; margin:0; }
   .cnr-rate { flex:0 0 auto; margin-left:auto; font:inherit; font-size:13px; padding:4px 2px; border:1px solid var(--line,#dde2ee); border-radius:999px; background:var(--card,#fff); color:inherit; }
   .cnr-st.done { color:inherit; border-color:#9cc3a0; background:#eef8ef; }
   .cnr-st.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
@@ -2061,10 +2062,33 @@
     // 手機直拿的閃卡：語音速度放在例句格子外面的右上方（2026-12-15 使用者）；測驗題照舊放在步驟那一排
     const rb = document.getElementById('cnrRbox');
     if (rb) { rb.innerHTML = ''; if (PH && r.segCard) rb.appendChild(rs); }
+    // 測驗題（手機直拿）：語音速度放到題目單字的右邊（2026-12-15 使用者「往下移」）；題目換了就跟著重新對齊
+    if (rateObs) { rateObs.disconnect(); rateObs = null; }
+    const pr = document.getElementById('cnrPrac');
+    if (PH && !r.segCard && pr) {
+      pr.style.position = 'relative'; rs.classList.add('cnr-rate-fl');
+      const place = () => {
+        if (rs.parentNode !== pr) pr.appendChild(rs);
+        const t = pr.querySelector('.pr-word') || pr.querySelector('.pr-bigzh') || pr.querySelector('.pr-blanks') || pr.querySelector('.pr-q'); if (!t) return;
+        const P0 = pr.getBoundingClientRect(), h = rs.offsetHeight || 34;
+        const fits = (el) => {   // 這一行的字右邊有沒有空位放速度
+          if (!el) return false;
+          let right; try { const g = document.createRange(); g.selectNodeContents(el); right = g.getBoundingClientRect().right; } catch (e) { right = el.getBoundingClientRect().right; }
+          return P0.right - right > (rs.offsetWidth || 90) + 6;
+        };
+        const ph = t.classList.contains('pr-q') ? null : pr.querySelector('.pr-ph');
+        const L = fits(t) ? t : fits(ph) ? ph : null;   // 單字那一行放不下（例如題目是中文）就放到音標那一行
+        const B = (L || t).getBoundingClientRect();
+        rs.style.top = Math.max(0, (L ? B.top + (B.height - h) / 2 : B.top - h - 2) - P0.top) + 'px';
+      };
+      rateObs = new MutationObserver(place); rateObs.observe(pr, { childList: true, subtree: true });
+      requestAnimationFrame(place);
+    }
     rs.onclick = e => e.stopPropagation();
     rs.onchange = () => { setRate(segs, si, +rs.value); toast(`念的速度：${RATES.find(x => x[0] === +rs.value)[1]}（這一步和後面的步驟）`); };
   }
 
+  let rateObs = null;
   async function loop(r) {
     const byId = new Map(allP().map(w => [w.id, w]));
     while (alive(r)) {
