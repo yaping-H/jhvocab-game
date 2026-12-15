@@ -1,10 +1,10 @@
 'use strict';
-/* 靈石（2026-12-14 使用者）：金幣和靈石兩種都有，可以互換；買靈石照原價，賣回去也照原價（2026-12-15 使用者：1 顆下品＝10,000）
+/* 靈石（2026-12-14 使用者）：金幣和靈石兩種都有，可以互換；買靈石照原價，換回金幣 9 折（2026-12-15 使用者：買 1 下品 10,000、換回 9,000）
    存檔裡的靈石用「下品幾顆」記（G.ls）。匯率都在下面這張表，要改只改這裡 */
 const LS_RATE = {
   coin: 10000,                                                          // 1 顆下品＝幾金幣
   grades: [['極品', 1000], ['上品', 100], ['中品', 10], ['下品', 1]],   // 每一級＝幾顆下品：10 下品＝1 中品，10 中品＝1 上品（使用者定的）
-  sell: 1,                                                              // 換回金幣不打折（2026-12-15 使用者）
+  sell: 0.9,                                                            // 換回金幣打 9 折：1 下品換 9,000（2026-12-15 使用者）
   streak: 10,                                                           // 連對幾題掉 1 顆下品
   // 突破獎勵（單位：下品幾顆；照境界順序：練氣、築基、結丹、元嬰、化神、煉虛、合體、大乘、渡劫）
   layerUp: [1, 1, 10, 10, 10, 10, 10, 10, 10],                         // 升一小層：練氣、築基送 1 下品；結丹起每層約 500 字，送 1 中品
@@ -583,7 +583,7 @@ const Game = (() => {
   }
   const addLs = u => { G.ls = Math.max(0, (G.ls || 0) + Math.floor(u)); save(true); hud(); };
   const lack = p => `差 ${fmt(p - G.coins)}`;
-  // 靈石兌換：用金幣買（原價），賣回金幣（原價）
+  // 靈石兌換：用金幣買（原價），賣回金幣（9 折）
   // 換回金幣可以選要換幾顆（2026-12-15 使用者：在商店裡選擇兌換幾顆換金幣）；inShop：從商店的分頁進來，上面放商店分頁
   function showExchange(back, inShop) {
     const me = () => showExchange(back, inShop);
@@ -592,10 +592,10 @@ const Game = (() => {
       ${inShop ? shopSwitch('ls') : ''}
       <div class="g-head"><h2>💎 靈石兌換</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
       <p style="margin:0">我的靈石：<b>${LS.html(G.ls, 4)}</b></p>
-      <p class="muted small" style="margin:0">1 顆下品靈石＝10,000 金幣，買和換都一樣；10 顆下品＝1 顆中品。高一級的會自動拆開來換。活動和商店，金幣不夠時也可以用靈石付。</p>
+      <p class="muted small" style="margin:0">買 1 顆下品靈石要 10,000 金幣；換回金幣是 9,000。10 顆下品＝1 顆中品。高一級的會自動拆開來換。活動和商店，金幣不夠時也可以用靈石付。</p>
       <div class="g-shop">${LS.GR.slice().reverse().map(([k, u]) => { const c = u * LS.COIN;
         return `<div class="g-item"><div class="g-item-pic">${LS.icon(k, 34)}</div>
-          <div class="g-item-txt"><b>${k}靈石</b><span class="g-price">買：💰 ${fmt(c)}　賣：💰 ${fmt(c * LS.SELL)}</span></div>
+          <div class="g-item-txt"><b>${k}靈石</b><span class="g-price">買：💰 ${fmt(c)}　換：💰 ${fmt(c * LS.SELL)}</span></div>
           <div class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn primary small-btn" data-lsb="${u}" ${G.coins < c ? 'disabled' : ''}>買 1 顆</button>
           </div></div>
           <div class="g-lsq" ${mx(u) ? '' : 'hidden'}><span>換幾顆：</span><button class="btn small-btn" data-qm="${u}" aria-label="少一顆">−</button>
