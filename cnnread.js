@@ -1452,7 +1452,8 @@
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
   function headHtml(tab) {
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
-    return `<div class="cnr-tabs">${[['vid', '影片選字'], ['today', '今日複習任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
+    return `<div class="cnr-tabs">${[['vid', OWN ? '影片學習' : '影片選字'],   // 單字術叫「影片學習」（2026-12-15 使用者）
+ ['today', '今日複習任務'], ['new', '單字庫']].map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
