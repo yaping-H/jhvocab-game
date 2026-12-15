@@ -1968,7 +1968,7 @@
   }
   // 播例句時，念到哪個字就亮哪個字（照字的長短估時間）；回傳停止的函式（2026-12-14 使用者）
   function karaoke(frac) {
-    const toks = [...document.querySelectorAll('#cnrEx .cnr-t')];
+    const toks = [...document.querySelectorAll('#cnrEx .ex:not(.ex2) .cnr-t')];   // 只跟著正在念的那一句（第二個例句不算）
     if (!toks.length) return () => {};
     const wt = toks.map(t => t.textContent.length + 2), tot = wt.reduce((a, b) => a + b, 0);
     let last = -1;
