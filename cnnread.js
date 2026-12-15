@@ -172,7 +172,8 @@
   function jhGroups(did, p) {
     const d = DECKS()[did]; if (!d) return [];
     const byW = new Map(allP().map(w => [w.w, w])), les = [];
-    const dws = d.words || [], kn = isJH(did) ? {} : ((load().decks || {})[did] || {}).known || {};
+    const dws = d.words || [], kn = isJH(did) ? {} : { ...(((load().decks || {})[did] || {}).known || {}) };
+    if (did === 'sup') for (const l of skipSet()) kn[l] = 1;   // 補充包：劃掉（刪除）的字不排進組
     for (const [i, x] of dws.entries()) {
       const w = byW.get(x.w); if (!w || kn[x.w]) continue;   // 篩字時按「認得」的字不排進組
       const k = lesOf({ les: x.les || (isJH(did) ? '其他' : '') }, i, dws.length);
@@ -1725,14 +1726,14 @@
       if (k >= 0) play(list, k);
     };
     // 今日複習任務：每組右上角「✂ 劃字」，點了才先列出單字劃掉太簡單的；點組的其他地方就直接開始
-    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = e => { Speech.unlock(); if (e.target.closest('.cnr-cut')) pickNew(list, +b.dataset.i); else play(list, +b.dataset.i); }));
+    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = e => { Speech.unlock(); if (e.target.closest('.cnr-cut')) pickNew(list, +b.dataset.i); else if (tab === 'new' && deckSel() === 'sup') pickNew(list, +b.dataset.i, 'new'); else play(list, +b.dataset.i); }));   // 補充包：點組先看字、可以劃掉（2026-12-15 使用者）
     if (tab === 'new') {   // 捲到第一組還沒背的
       const k = allF.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
       if (k > 0 && el) el.scrollIntoView({ block: 'center' });
     }
   }
 
-  function pickNew(p, k) {
+  function pickNew(p, k, back = 'today') {
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const gr = p.groups[k], byId = new Map(allP().map(w => [w.id, w]));
@@ -1754,7 +1755,7 @@
       const del = document.getElementById('cnrPkDel'); del.hidden = !off.size; del.textContent = `✓ 確認刪除 ${off.size} 個字`;
     };
     render();
-    document.getElementById('cnrBack').onclick = () => toList('', 'today');
+    document.getElementById('cnrBack').onclick = () => toList('', back);
     document.getElementById('cnrPk').onclick = e => {
       const b = e.target.closest('.pick'); if (!b) return;
       const id = +b.dataset.id, w = byId.get(id);
@@ -1767,13 +1768,13 @@
       Speech.stop();
       if (!off.size) return;
       setSkip(ws.filter(w => off.has(w.id)).map(w => w.w), true);
-      toList(`刪除 ${off.size} 個字，以後每一天的複習都不會再出現`, 'today');
+      toList(`刪除 ${off.size} 個字，以後每一天的複習都不會再出現`, back);
     };
     document.getElementById('cnrPkGo').onclick = () => {
       Speech.stop();
       if (off.size) setSkip(ws.filter(w => off.has(w.id)).map(w => w.w), true);
       const ids = gr.ids.filter(id => !off.has(id));
-      if (!ids.length) { toList(`劃掉 ${off.size} 個字，以後不會再複習`, 'today'); return; }
+      if (!ids.length) { toList(`劃掉 ${off.size} 個字，以後不會再複習`, back); return; }
       gr.ids = ids; if (gr.newIds) gr.newIds = gr.newIds.filter(id => !off.has(id)); gr.picked = true;
       if (off.size) toast(`劃掉 ${off.size} 個字，以後不會再複習`);
       play(p, k);
