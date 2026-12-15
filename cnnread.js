@@ -240,10 +240,20 @@
   }
   async function supUnlock(pw) {
     try {
+      pw = String(pw || '').trim().toLowerCase();   // 手機常自動把第一個字母變大寫：密碼不分大小寫
       const base = await crypto.subtle.importKey('raw', enc8(pw), 'PBKDF2', false, ['deriveBits']);
       const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc8('supdeck:sup'), iterations: 100000 }, base, 256));
-      const hex = [...bits].map(x => x.toString(16).padStart(2, '0')).join('');
-      await supLoad(hex);
+      let hex = [...bits].map(x => x.toString(16).padStart(2, '0')).join('');
+      try { await supLoad(hex); } catch (e) {
+        if (String(e.message) !== 'key') throw e;
+        // 其他密碼：supk.json 裡每個密碼各包了一份內容鑰匙
+        const r = await fetch('supk.json?t=' + Date.now(), { cache: 'no-store' });
+        const ws = r.ok ? ((await r.json()).k || []) : [], dk = await supKey(hex);
+        hex = null;
+        for (const w of ws) { try { hex = (await cvDec(dk, b64(w))).k; break; } catch (e2) { /* 不是這一個 */ } }
+        if (!hex) throw e;
+        await supLoad(hex);
+      }
       localStorage.setItem('cnrSupK', hex);
       return true;
     } catch (e) { return false; }
