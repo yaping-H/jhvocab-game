@@ -452,3 +452,16 @@ main { padding-bottom: 96px; }
 .g-lsq input { width:64px; padding:6px; font:inherit; font-weight:700; text-align:center; border:1px solid var(--line,#dde2ee); border-radius:8px; }
 .g-lsq [data-lss] { margin-left:auto; }
 .g-switch { flex-wrap:wrap; }
+
+/* 靈石兌換新排版（2026-12-15 使用者）：左邊圖和說明，右邊買／賣切換＋數量 */
+.g-lsrow { display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:center; padding:10px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); border-radius:14px; }
+.g-lsl { display:flex; align-items:center; gap:8px; min-width:0; }
+.g-lsl .g-item-txt { display:flex; flex-direction:column; min-width:0; }
+.g-lsr { display:flex; flex-direction:column; gap:6px; }
+.g-lsmode { display:grid; grid-template-columns:1fr 1fr; border:2px solid #2f6fdd; border-radius:10px; overflow:hidden; }
+.g-lsmode button { border:none; background:transparent; color:#2f6fdd; font:inherit; font-weight:800; padding:6px 0; cursor:pointer; }
+.g-lsmode button.on { background:#2f6fdd; color:#fff; }
+.g-lsr .g-lsq { display:grid; grid-template-columns:auto 1fr auto; gap:6px; margin:0; padding:0; border:none; background:none; }
+.g-lsr .g-lsq input { width:100%; min-width:0; padding:6px; font:inherit; font-weight:700; text-align:center; border:1px solid var(--line,#dde2ee); border-radius:8px; }
+.g-lsr .g-lsgo, .g-lsr .g-lsall { width:100%; }
+.g-lsl .g-price { white-space:nowrap; font-size:.92em; }
