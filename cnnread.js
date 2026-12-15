@@ -1537,7 +1537,7 @@
       } else if (di) top += `${(help = `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>`, '')}
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
-      const firstNew = allF.findIndex(g => g.isNew);
+      const firstNew = allF.findIndex(g => g.isNew), grpH = new Map();
       if (!jh) html += '<div class="cnr-groups">';
       else html += `<div class="cnr-pan" id="cnrPanAll" hidden><div class="muted small" style="margin:0 0 6px">${new Set(allF.map(g => g.b)).size} ${hasLes(dk) ? '課' : '段'}・${allF.length} 組</div>`;   // 各課、各組收在「全部生字」裡
       for (const gr of allF) {
@@ -1549,7 +1549,9 @@
         const tag = gr.learned ? '<span class="cnr-tag ok">✓ 已排進複習</span>'
           : part ? `<span class="cnr-tag">${gr.newIds.length} 個還沒背</span>` : '<span class="cnr-tag new">還沒背</span>';
         const wlx = jh ? gr.ids.filter(id => byId.has(id)).map(id => { const w = byId.get(id).w; return (vSet.has(w) ? '🎬' : '') + esc(w); }).join(' · ') : wl(gr);
-        html += `<button class="cnr-g ${gr.learned ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${tag}${gr.dueToday ? '<span class="cnr-tag">今天複習</span>' : ''}</b><small>${wlx}</small></button>`;
+        const gb = `<button class="cnr-g ${gr.learned ? 'done' : ''}" data-i="${idx}"><b>第 ${gr.g + 1} 組 ${tag}${gr.dueToday ? '<span class="cnr-tag">今天複習</span>' : ''}</b><small>${wlx}</small></button>`;
+        html += gb;
+        if (jh) grpH.set(gr.b, (grpH.get(gr.b) || '') + gb);   // 補充包：選了課，下面直接列出那課的組
         idx++;
         if (jh && gr.g === gr.b.n - 1) html += '</div></details>';
       }
@@ -1564,6 +1566,8 @@
         top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
+        // 補充包：選好課，下面每組一個框（列出那組的字），點哪一組就背哪一組（2026-12-15 使用者）
+        if (dk === 'sup') top += les.map((b, i) => `<div class="cnr-groups cnr-lesg" data-li="${i}" ${b === cur ? '' : 'style="display:none"'}>${grpH.get(b) || ''}</div>`).join('');
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
         if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
@@ -1709,6 +1713,8 @@
         }
       })();
     }
+    const lsg = document.getElementById('cnrLes');
+    if (lsg && document.querySelector('.cnr-lesg')) lsg.addEventListener('change', () => document.querySelectorAll('.cnr-lesg').forEach(d => (d.style.display = d.dataset.li === lsg.value ? '' : 'none')));
     const lgo = document.getElementById('cnrLesGo');
     if (lgo) lgo.onclick = () => {
       Speech.unlock();
