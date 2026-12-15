@@ -384,6 +384,7 @@ main { padding-bottom: 96px; }
 #gStreak small { font-weight:600; color:#a0764a; }
 #gStreak.drop { background:#e3f6ff; border-color:#4dabf7; color:#1864ab; animation:gStreakPop .6s ease; }
 @keyframes gStreakPop { 0% { transform:scale(.6); } 60% { transform:scale(1.25); } 100% { transform:scale(1); } }
+@media (max-width: 700px) { #gStreak { left:0; right:0; margin:0 auto; width:max-content; max-width:calc(100vw - 24px); text-align:center; } }   /* 手機：連對訊息放中間（2026-12-15 使用者） */
 
 /* 修為特效（境界光環、法陣、光點）與淬鍊（2026-12-14） */
 .g-aura { position: relative; display: inline-block; line-height: 0; }
