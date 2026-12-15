@@ -2250,7 +2250,8 @@
           // 拉霸（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級拉霸（規則在 Game.groupDone）
           if (!g.gd) g.gd = Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: '' };
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, ...g.gd });
-          out.noAuto = !!((Game.spins && Game.spins() > 0) || (Game.sspins && Game.sspins() > 0));
+          // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；拉霸留在上面，之後再拉
+          out.noAuto = r.p.mode === 'all' && deckSel() === 'sup' ? false : !!((Game.spins && Game.spins() > 0) || (Game.sspins && Game.sspins() > 0));
           out.bind = (box, stopAuto) => {
             box.querySelectorAll('#gSpin, #gSpinS, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));
             Game.bindResult(() => toList('', r.p.mode === 'all' ? 'new' : 'today'));
