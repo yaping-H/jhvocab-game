@@ -175,7 +175,12 @@
   .rl-big { font-size:64px; font-weight:800; letter-spacing:6px; line-height:1.15; color:#fff; text-shadow:0 0 24px var(--c), 0 2px 8px rgba(0,0,0,.5); }
   .rl-big small { font-size:28px; letter-spacing:2px; margin-left:8px; font-weight:700; }
   .rl-say { font-size:15px; opacity:.92; max-width:460px; margin:6px auto 0; line-height:1.6; }
-  .rl-num { margin-top:10px; font-size:14px; opacity:.9; }
+  .rl-num { margin-top:4px; font-size:14px; opacity:.9; }
+  .rl-cnt { margin-top:12px; display:flex; align-items:baseline; justify-content:center; gap:8px; }
+  .rl-cnt b { font-size:46px; font-weight:800; letter-spacing:1px; color:#ffe9a8; text-shadow:0 0 18px rgba(255,214,90,.55), 0 2px 8px rgba(0,0,0,.5); }
+  .rl-cnt small { font-size:15px; opacity:.85; }
+  .rl-top { display:flex; justify-content:space-between; align-items:center; }
+  .rl-top .rl-ret { background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:999px; padding:7px 14px; font:inherit; font-size:15px; font-weight:700; cursor:pointer; }
   .rl-gate { margin:10px auto 0; max-width:460px; font-size:13px; background:rgba(0,0,0,.35); border:1px solid rgba(255,215,140,.5); border-radius:10px; padding:8px 10px; line-height:1.6; }
   .rl-lad { display:flex; flex-direction:column; gap:6px; max-width:460px; margin:0 auto; background:rgba(10,12,35,.45); border:1px solid rgba(255,255,255,.15); border-radius:16px; padding:12px; }
   .rl-st { display:grid; grid-template-columns:3.2em 1fr 4.6em; align-items:center; gap:10px; font-size:15px; }
@@ -450,18 +455,20 @@
     }).reverse().join("");
     const capNote = m.capped ? `<div class="rl-gate">⛩️ 字數已經夠了，但要先把<b>托福、雅思字庫</b>每個字都背過或篩成認得，才能突破到化神。${G.ds.map((d) => `${d.k === "toefl" ? "托福" : "雅思"} ${d.done}/${d.total || "?"}`).join("・")}</div>` : "";
     box.innerHTML = `<div class="rl">${SCENE}
-      <div class="rl-top"><button class="gw-x" title="關閉">✕</button></div>
+      <div class="rl-top"><button class="rl-ret">← 返回</button><button class="gw-x" title="關閉">✕</button></div>
       <div class="rl-hero"><div class="rl-k">${P ? "目前等級" : "目前境界"}</div>
         <div class="rl-big" style="--c:${m.r.c}">${P ? `Lv.${lvOf(shown)}` : `${m.r.n}<small>${m.r.L === 1 ? "" : `${["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)]}・${m.layer === m.r.L ? "圓滿" : `第${CN[m.layer]}層`}`}</small>`}</div>
         <div class="rl-say">${m.r.say}</div>
-        <div class="rl-num">估計單字量 <b>${est.toLocaleString()}</b> 字${m.need && !m.capped ? `・再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
+        <div class="rl-cnt"><small>我的單字量</small><b>${est.toLocaleString()}</b><small>字</small></div>
+        <div class="rl-num">${m.need && !m.capped ? `再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
       <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
-      <div class="rl-foot"><button class="rl-go rl-test">🎯 實力測驗（3～5 分鐘估出單字量）</button>
-        ${opts.hero ? `<div style="margin-top:10px"><button class="rl-go rl-hb">🏆 英雄榜</button></div>` : ""}
+      <div class="rl-foot">${opts.hero ? `<div><button class="rl-go rl-hb">🏆 英雄榜</button></div>` : ""}
+        <div style="margin-top:10px"><button class="rl-go rl-test">${c.hb != null ? "🎯 重新測驗" : "🎯 實力測驗（3～5 分鐘估出單字量）"}</button></div>
         <div style="margin-top:10px"><button class="rl-go">📊 學習成長（每天新學、複習、執行率）</button></div>
         <div><button class="rl-mode">${P ? "換成修仙模式（境界名稱）" : "換成一般模式（Lv.1–99）"}</button></div>
         <div class="rl-note">估計單字量＝${c.hb != null ? `第一次實力測驗的起點 ${startOf(c).toLocaleString()}（之後重考只看程度，不會改）` : `原本單字量 ${c.base.toLocaleString()}（做一次實力測驗就會定下來）`}＋已掌握的字 ${R.mastered.toLocaleString()}＋字庫篩字按「認得」的 ${R.known.toLocaleString()}。境界和字數之後還可以調。</div></div></div>`;
     box.querySelector(".gw-x").onclick = close;
+    box.querySelector(".rl-ret").onclick = close;
     box.querySelector(".rl-mode").onclick = () => { try { localStorage.setItem("realmMode", P ? "" : "lv"); } catch (e) {} realm(box, R, opts, I); };
     box.querySelector(".rl-test").onclick = () => test(R, opts, G);
     const hb = box.querySelector(".rl-hb"); if (hb) hb.onclick = () => hero(box, R, opts, I);
@@ -587,7 +594,20 @@
   }
 
   let ov = null;
-  function close() { if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); if (lastRealm) realmBadge(lastRealm.btn, lastRealm.load); if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load); } }
+  // 手機的「上一頁」：先關掉這一頁（境界／學習成長），回到原本在練習的畫面，不要跳出去（2026-12-15 使用者）
+  let ovHist = false, popEv = null, skipPop = false;
+  function gwPop(e) {
+    if (e && e === popEv) return true;
+    if (skipPop) { skipPop = false; popEv = e; return true; }          // close() 自己按的上一頁
+    if (ovHist) { ovHist = false; popEv = e; close(true); return true; }
+    if (e && e.state && e.state.gwov) { popEv = e; history.back(); return true; }   // 按「下一頁」回到已經關掉的這一頁：不要
+    return false;
+  }
+  window.GrowthPop = gwPop;
+  window.addEventListener("popstate", gwPop);
+  function close(noHist) {
+    if (ov && ovHist && noHist !== true && noHist !== "keep") { ovHist = false; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } }
+    if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); if (lastRealm) realmBadge(lastRealm.btn, lastRealm.load); if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load); } }
   // 頂端的境界按鈕：直接寫出單字量和境界，例如「14,250 字・元嬰」
   let lastRealm = null, rbTimer = 0, lastCard = null;
   // 首頁最上面那張大卡：還沒做過實力測驗＝測驗入口；做過以後＝我的單字量和境界（點了打開境界頁）
@@ -695,7 +715,8 @@
   async function open(opts) {
     css();
     if (opts.btn) lastBtn = { btn: opts.btn, load: opts.load };
-    close();
+    close("keep");
+    if (!ovHist) { try { history.pushState({ gwov: 1 }, ""); ovHist = true; } catch (e) { /* */ } }
     ov = document.createElement("div");
     ov.className = "gw-ov";
     ov.innerHTML = `<div class="gw"><div class="gw-top"><h2>修為境界</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;

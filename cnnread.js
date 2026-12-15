@@ -2196,6 +2196,7 @@
     else showList(msg, tab);
   }
   window.addEventListener('popstate', e => {
+    if (window.GrowthPop && window.GrowthPop(e)) return;   // 境界／學習成長那一頁開著：上一頁只關掉它
     if (!depth) return;
     const st = (e.state && e.state.cnr) || 0;
     if (st === 2) { history.back(); return; }          // 按了「下一頁」回到字卡：不要
