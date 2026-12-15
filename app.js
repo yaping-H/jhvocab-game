@@ -33,7 +33,7 @@ for (const [m, [did, name, base]] of Object.entries(EXAMS)) {
   for (let i = 0; i < ws.length;) {
     let j = i + 1;
     if (ws[i].les) while (j < ws.length && ws[j].les === ws[i].les) j++; else j = Math.min(i + EXAM_PER, ws.length);
-    lessons.push({ n: lessons.length + 1, pk: +((/^第 (\d+) 包/.exec(ws[i].les || '') || [])[1] || 0), title: (ws[i].les || `第 ${i + 1}–${j} 字`).replace(/^第 (\d+) 包/, (_, n) => `第${'〇一二三四五六七八九十'[+n] || n}重`), ids: ws.slice(i, j).map(w => w.id) });
+    lessons.push({ n: lessons.length + 1, raw: ws[i].les || '', pk: +((/^第 (\d+) 包/.exec(ws[i].les || '') || [])[1] || 0), title: (ws[i].les || `第 ${i + 1}–${j} 字`).replace(/^第 (\d+) 包/, (_, n) => `第${'〇一二三四五六七八九十'[+n] || n}重`), ids: ws.slice(i, j).map(w => w.id) });
     i = j;
   }
   TEXTBOOKS[m] = { name, books: [{ b: 1, name, lessons }] };
@@ -167,7 +167,7 @@ function nextGroup() {
   let start = list.findIndex(x => `${x.book.b}-${x.les.n}` === (S().lessons || {})[m]);
   // 托福、雅思…還沒選過範圍：跟看影片學單字一樣，從建議的那一重開始（2026-12-15 使用者）
   if (start < 0 && isExam(m) && window.CnnRead && CnnRead.recNo) {
-    try { const pks = [...new Set(list.map(x => x.les.pk).filter(Boolean))]; const P = CnnRead.recNo(EXAMS[m][0], pks); start = list.findIndex(x => x.les.pk >= P); } catch (e) { /* */ }
+    try { start = CnnRead.recIdx ? CnnRead.recIdx(EXAMS[m][0], list.map(x => x.les.raw || '')) : -1; } catch (e) { /* */ }
   }
   if (start < 0) start = 0;
   for (let i = start; i < list.length; i++) {

@@ -425,23 +425,28 @@
   //   沒做測驗＝當作 7,000 字 → 雅思第五重、托福第四重、GRE 第三重
   //   14,194 字（站長自己）   → 雅思第七重、托福第六重、GRE 第四重
   const CAL = { ielts: [5, 7], toefl: [4, 6], gre: [3, 4] };
-  const recFor = (dk, est, last) => {
-    const c = CAL[dk]; if (!c) return 1;
-    return Math.max(1, Math.min(last, Math.round(c[0] + (est - 7000) * (c[1] - c[0]) / (14194 - 7000))));
+  // 不只到哪一重：照比例算出在那一重裡的位置（例如第六重 70% 的地方），就從那一段開始（2026-12-15 使用者）
+  const recPos = (dk, est, last) => {
+    const c = CAL[dk]; if (!c) return { P: 1, f: 0 };
+    const x = Math.max(1, Math.min(last + 0.999, c[0] + (est - 7000) * (c[1] - c[0]) / (14194 - 7000)));
+    return { P: Math.floor(x), f: x - Math.floor(x) };
   };
-  const recNo = (dk, pks) => {
-    const last = Math.max(1, ...pks);
+  // names：照順序的段名（第 N 包・a–b）；回傳建議從第幾個開始
+  const recIdx = (dk, names) => {
+    const pk = l => +((/^第 (\d+) 包/.exec(l || '') || [])[1] || 0);
+    const pks = names.map(pk), last = Math.max(1, ...pks);
     const est = tested() ? ((window.Growth && Growth.est && Growth.est()) || 7000) : 7000;
-    return recFor(dk, est, last);
+    const { P, f } = recPos(dk, est, last);
+    const inP = pks.map((p, i) => (p === P ? i : -1)).filter(i => i >= 0);
+    if (!inP.length) { const k = pks.findIndex(p => p >= P); return k < 0 ? 0 : k; }
+    return inP[Math.min(inP.length - 1, Math.floor(f * inP.length))];
   };
+  const recNo = (dk, pks) => recPos(dk, tested() ? ((window.Growth && Growth.est && Growth.est()) || 7000) : 7000, Math.max(1, ...pks)).P;
   function recPack(dk, les, allF) {
-    if (!/^(ielts|toefl|toeic|gre)$/.test(dk)) return null;
-    const pk = b => +((/^第 (\d+) 包/.exec(b.les) || [])[1] || 0);
-    const pks = [...new Set(les.map(pk).filter(Boolean))];
-    if (!pks.length) return les[0] || null;
-    const P = recNo(dk, pks);
+    if (!/^(ielts|toefl|toeic|gre)$/.test(dk) || !les.length) return null;
+    const k = recIdx(dk, les.map(b => b.les));
     const open = b => allF.some(g => g.b === b && !g.learned);
-    return les.find(b => pk(b) >= P && open(b)) || les.find(b => pk(b) >= P) || les[0] || null;
+    return les.slice(k).find(open) || les[k] || les[0] || null;
   }
   async function growthData(noPull) {
     await loadDecks();
@@ -2235,5 +2240,5 @@
     if (Growth.heroSync) Growth.heroSync(Object.assign({}, O, { load: () => growthData(true) }));   // 做過測驗的自動上英雄榜
   }
   loadDecks();   // 一開網站就先在背景載入大字庫
-  window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo };
+  window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();
