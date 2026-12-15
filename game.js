@@ -638,6 +638,25 @@ const Game = (() => {
     const h = n ? `🐠<b class="tk-b">${n}</b>` : '🐠';
     if (fb.innerHTML !== h) fb.innerHTML = h;
     fb.title = n ? `我的靈魚池：缸底有 ${n} 個寶物可以撿` : '我的靈魚池';
+    evtHint(fb, G.on && ((G.tickets || []).filter(t => !t.u).length > 0 || G.coins >= 20000));
+  }
+
+  // 上方 🐠：有活動可以參加（有活動券或金幣夠）就閃得明顯一點，第一次進來再出一個提示「魚缸有活動囉！」；
+  // 一開始練習（閃卡、測驗、背單字）提示就收掉，不會蓋到練習（2026-12-15 使用者）
+  let evtGone = false;
+  function evtHint(fb, on) {
+    fb.classList.toggle('evt', !!on);
+    let h = document.getElementById('evtTip');
+    const busy = () => (window.Practice && Practice.active) || document.querySelector('#fc, .gnav, .cnr-play, .pr, #plQ, .rl-ov');
+    if (!on || evtGone || busy()) { if (h) h.remove(); if (on && busy()) evtGone = true; return; }
+    if (!h) {
+      h = document.createElement('button'); h.id = 'evtTip'; h.type = 'button'; h.textContent = '🎉 魚缸有活動囉！';
+      h.onclick = () => { evtGone = true; h.remove(); fb.click(); };
+      document.body.appendChild(h);
+      const watch = setInterval(() => { if (!document.getElementById('evtTip')) return clearInterval(watch); if (busy()) { evtGone = true; h.remove(); clearInterval(watch); } else place(); }, 400);
+    }
+    const place = () => { const r = fb.getBoundingClientRect(); if (!r.width) { h.style.display = 'none'; return; } h.style.display = ''; h.style.top = (r.bottom + 8) + 'px'; h.style.left = Math.max(6, Math.min(innerWidth - h.offsetWidth - 6, r.left + r.width / 2 - h.offsetWidth / 2)) + 'px'; h.style.setProperty('--ax', (r.left + r.width / 2 - parseFloat(h.style.left)) + 'px'); };
+    place();
   }
 
   // 點上面的 💰：我的角色（上）＋我的靈魚池（下）一頁看完，可以直接去商店（2026-12-14 使用者要的）
