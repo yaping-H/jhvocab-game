@@ -428,7 +428,9 @@
   // 不只到哪一重：照比例算出在那一重裡的位置（例如第六重 70% 的地方），就從那一段開始（2026-12-15 使用者）
   const recPos = (dk, est, last) => {
     const c = CAL[dk]; if (!c) return { P: 1, f: 0 };
-    const x = Math.max(1, Math.min(last + 0.999, c[0] + (est - 7000) * (c[1] - c[0]) / (14194 - 7000)));
+    // 6,000–8,000 字都從預設的地方開始；8,000 以上照比例往 14,194 推，6,000 以下用同樣的比例往前（2026-12-15 使用者）
+    const k = (c[1] - c[0]) / (14194 - 8000), d = est > 8000 ? est - 8000 : est < 6000 ? est - 6000 : 0;
+    const x = Math.max(1, Math.min(last + 0.999, c[0] + d * k));
     return { P: Math.floor(x), f: x - Math.floor(x) };
   };
   // names：照順序的段名（第 N 包・a–b）；回傳建議從第幾個開始
