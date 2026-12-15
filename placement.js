@@ -17,6 +17,11 @@
   .pt-opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .pt-o { border:none; border-radius:14px; padding:16px 10px; font:inherit; font-size:18px; font-weight:600; background:rgba(255,255,255,.92); color:#2a2f55; cursor:pointer; min-height:64px; }
   .pt-o:active { transform:scale(.98); }
+  .pt-o.pick { outline:3px solid #ffd76a; outline-offset:2px; }
+  .pt-dk.pick { outline:3px solid #ffd76a; }
+  .pt-nav { display:flex; justify-content:space-between; gap:12px; margin-top:22px; }
+  .pt-nav button { flex:1; border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.14); color:#fff; border-radius:12px; padding:13px 10px; font:inherit; font-size:17px; font-weight:600; cursor:pointer; }
+  .pt-nav button:disabled { opacity:.35; cursor:default; }
   .pt-dk { margin:14px auto 0; display:block; border:1px solid rgba(255,255,255,.4); background:rgba(0,0,0,.2); color:#fff; border-radius:12px; padding:10px 26px; font:inherit; font-size:16px; cursor:pointer; }
   .pt-tip { font-size:13px; opacity:.75; text-align:center; margin-top:14px; line-height:1.6; }
   .pt-intro p { line-height:1.8; font-size:16px; opacity:.95; }
@@ -104,17 +109,23 @@
       box.innerHTML = top("🎯 實力測驗") + `<div class="pt-prog"><i style="width:${(i / qs.length * 100).toFixed(1)}%"></i></div>
         <div class="pt-n">${i + 1} / ${qs.length}</div>
         <div class="pt-w">${esc(q.w)}</div>
-        <div class="pt-opts">${q.opts.map((o, k) => `<button class="pt-o" data-k="${k}">${esc(o)}</button>`).join("")}</div>
-        <button class="pt-dk">不會</button>
-        <div class="pt-tip">鍵盤：1～4 選答案，0 或空白鍵＝不會${i ? "　·　← 上一題" : ""}</div>`;
+        <div class="pt-opts">${q.opts.map((o, k) => `<button class="pt-o${q.pick === k ? " pick" : ""}" data-k="${k}">${esc(o)}</button>`).join("")}</div>
+        <button class="pt-dk${q.pick === -1 ? " pick" : ""}">不會</button>
+        <div class="pt-nav"><button class="pt-pv" ${i ? "" : "disabled"}>◀ 上一題</button><button class="pt-nx" ${q.ans ? "" : "disabled"}>下一題 ▶</button></div>
+        <div class="pt-tip">鍵盤：1～4 選答案，0 或空白鍵＝不會　·　← → 上一題／下一題</div>`;
       bindX();
-      const go = (ans) => { q.ans = ans; document.removeEventListener("keydown", key); run(qs, i + 1); };
-      box.querySelectorAll(".pt-o").forEach((b) => (b.onclick = () => go(q.opts[+b.dataset.k] === q.z ? "ok" : "bad")));
-      box.querySelector(".pt-dk").onclick = () => go("skip");
+      // 上一題／下一題：回去改答案（之前選的會標出來）；下一題只能跳到已經答過的（2026-12-15 使用者）。計分不變，只看最後選的答案
+      const go = (ans, k) => { q.ans = ans; q.pick = k; document.removeEventListener("keydown", key); run(qs, i + 1); };
+      const nav = (d) => { document.removeEventListener("keydown", key); run(qs, i + d); };
+      box.querySelectorAll(".pt-o").forEach((b) => (b.onclick = () => go(q.opts[+b.dataset.k] === q.z ? "ok" : "bad", +b.dataset.k)));
+      box.querySelector(".pt-dk").onclick = () => go("skip", -1);
+      box.querySelector(".pt-pv").onclick = () => { if (i) nav(-1); };
+      box.querySelector(".pt-nx").onclick = () => { if (q.ans) nav(1); };
       function key(e) {
         if (!ov) return document.removeEventListener("keydown", key);
-        if (/^[1-4]$/.test(e.key)) { e.preventDefault(); go(q.opts[+e.key - 1] === q.z ? "ok" : "bad"); }
-        else if (e.key === "0" || e.key === " ") { e.preventDefault(); go("skip"); }
+        if (/^[1-4]$/.test(e.key)) { e.preventDefault(); go(q.opts[+e.key - 1] === q.z ? "ok" : "bad", +e.key - 1); }
+        else if (e.key === "0" || e.key === " ") { e.preventDefault(); go("skip", -1); }
+        else if (e.key === "ArrowRight" && q.ans) { e.preventDefault(); nav(1); }
         else if (e.key === "ArrowLeft" && i) { e.preventDefault(); document.removeEventListener("keydown", key); run(qs, i - 1); }
         else if (e.key === "Escape") { document.removeEventListener("keydown", key); close(); }
       }
