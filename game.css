@@ -441,3 +441,7 @@ main { padding-bottom: 96px; }
 #evtTip { position: fixed; z-index: 9000; background: #ff922b; color: #fff; border: none; border-radius: 12px; padding: 7px 12px; font: 800 15px/1.2 sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; animation: evtT 1.2s ease-in-out infinite; }
 #evtTip::before { content: ""; position: absolute; top: -7px; left: calc(var(--ax, 50%) - 7px); border: 7px solid transparent; border-top: 0; border-bottom-color: #ff922b; }
 @keyframes evtT { 50% { transform: translateY(3px); } }
+
+#topbar .tank-hud.hung, .tank-hud.hung { animation: hungB 1.6s ease-in-out infinite; }
+@keyframes hungB { 50% { box-shadow: 0 0 0 2px #74c0fc, 0 0 8px 2px rgba(80,160,255,.6); } }
+#evtTip { text-align: left; }

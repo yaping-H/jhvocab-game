@@ -638,19 +638,21 @@ const Game = (() => {
     const h = n ? `🐠<b class="tk-b">${n}</b>` : '🐠';
     if (fb.innerHTML !== h) fb.innerHTML = h;
     fb.title = n ? `我的靈魚池：缸底有 ${n} 個寶物可以撿` : '我的靈魚池';
-    evtHint(fb, G.on, (G.tickets || []).filter(t => !t.u).length > 0 || G.coins >= 20000);   // 有活動就閃（沒錢才會去賺，2026-12-15 使用者）
+    let hg = 0; try { hg = (((JSON.parse(localStorage.getItem('jhvocab-game:tank') || 'null') || {}).fish) || []).filter(f => 1 - (Date.now() - (f.ft || 0)) / (48 * 36e5) < 0.5).length; } catch (e) { /* */ }
+    evtHint(fb, G.on, (G.tickets || []).filter(t => !t.u).length > 0 || G.coins >= 20000, G.on ? hg : 0);   // 有活動就閃（沒錢才會去賺，2026-12-15 使用者）
   }
 
   // 上方 🐠：有活動可以參加（有活動券或金幣夠）就閃得明顯一點，第一次進來再出一個提示「魚缸有活動囉！」；
   // 一開始練習（閃卡、測驗、背單字）提示就收掉，不會蓋到練習（2026-12-15 使用者）
   let evtGone = false;
-  function evtHint(fb, on, can) {
-    fb.classList.toggle('evt', !!on);
+  function evtHint(fb, on, can, hung) {   // hung：幾條魚餓了（半飽以下）→ 小閃一下＋提示「魚餓了」
+    fb.classList.toggle('evt', !!on); fb.classList.toggle('hung', !on && !!hung);
+    const show = on || hung;
     let h = document.getElementById('evtTip');
     const busy = () => (window.Practice && Practice.active) || document.querySelector('#fc, .gnav, .cnr-play, .pr, #plQ, .rl-ov');
-    if (!on || evtGone || busy()) { if (h) h.remove(); if (on && busy()) evtGone = true; return; }
+    if (!show || evtGone || busy()) { if (h) h.remove(); if (show && busy()) evtGone = true; return; }
     if (!h) {
-      h = document.createElement('button'); h.id = 'evtTip'; h.type = 'button'; h.textContent = can ? '🎉 魚缸有活動囉！' : '🎉 魚缸有活動囉！快去賺金幣參加';
+      h = document.createElement('button'); h.id = 'evtTip'; h.type = 'button'; h.innerHTML = [hung ? `🍤 ${hung} 條魚餓了，快去餵！` : '', on ? (can ? '🎉 魚缸有活動囉！' : '🎉 魚缸有活動囉！快去賺金幣參加') : ''].filter(Boolean).join('<br>');
       h.onclick = () => { evtGone = true; h.remove(); fb.click(); };
       document.body.appendChild(h);
       const watch = setInterval(() => { if (!document.getElementById('evtTip')) return clearInterval(watch); if (busy()) { evtGone = true; h.remove(); clearInterval(watch); } else place(); }, 400);
