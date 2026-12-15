@@ -15,7 +15,7 @@ const CNN_WORDS = (window.CNN && window.CNN.words) || [];
 const isCnn = id => id >= 10001 && id < 1000000;
 if (window.CNN && window.CNN.lessons && window.CNN.lessons.length) TEXTBOOKS.C = { name: 'CNN', books: [{ b: 1, name: 'CNN', lessons: window.CNN.lessons }] };
 // 托福 T、雅思 I：cnn.js 裡的內建字庫（同一份資料也用在看影片學單字），編號另外加 100 萬／200 萬，進度跟 CNN 分開算
-const EXAMS = { T: ['toefl', '托福', 1000000], I: ['ielts', '雅思', 2000000] };
+const EXAMS = { O: ['toeic', '多益', 3000000], T: ['toefl', '托福', 1000000], I: ['ielts', '雅思', 2000000], G: ['gre', 'GRE', 4000000] };   // 多益 O、GRE G：2026-12-15；分頁順序＝由簡單到難
 const EXAM_WORDS = {};
 const EXAM_PER = 50;   // 每個範圍 50 字（5 組）
 for (const [m, [did, name, base]] of Object.entries(EXAMS)) {
@@ -40,7 +40,7 @@ for (const [m, [did, name, base]] of Object.entries(EXAMS)) {
 }
 const isExam = m => !!EXAMS[m];
 // 每個字屬於哪一個分頁：會考／康軒／翰林共用 X，CNN C，托福 T，雅思 I
-const scopeOf = id => (id >= 2000000 ? 'I' : id >= 1000000 ? 'T' : id >= 10001 ? 'C' : 'X');
+const scopeOf = id => (id >= 4000000 ? 'G' : id >= 3000000 ? 'O' : id >= 2000000 ? 'I' : id >= 1000000 ? 'T' : id >= 10001 ? 'C' : 'X');
 const modeScope = m => (m === 'C' || isExam(m) ? m : 'X');
 const scopeWords = m => (m === 'C' ? CNN_WORDS : isExam(m) ? EXAM_WORDS[m] : WORDS);
 const BY_ID = new Map(WORDS.concat(CNN_WORDS, ...Object.values(EXAM_WORDS)).map(w => [w.id, w]));

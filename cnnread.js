@@ -420,7 +420,7 @@
   const ZHN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const lesTx = l => String(l || '').replace(/^第 (\d+) 包/, (_, n) => `第${ZHN[+n] || n}重`);
   function recPack(dk, les, allF) {
-    if (!/^(ielts|toefl)$/.test(dk)) return null;
+    if (!/^(ielts|toefl|toeic|gre)$/.test(dk)) return null;
     const est = (window.Growth && Growth.est && Growth.est()) || 0;
     const pk = b => +((/^第 (\d+) 包/.exec(b.les) || [])[1] || 0);
     const cnt = b => allF.filter(g => g.b === b).reduce((a, g) => a + g.ids.length, 0);
@@ -1408,7 +1408,7 @@
   // 單字量變了（登入、雲端存檔進來）：單字庫正開著托福／雅思、又沒自己選過包 → 重畫，讓「⭐ 建議」跟著新的單字量
   window.addEventListener('gw-est', () => {
     const l = document.getElementById('cnrLes'), dk = deckSel();
-    if (!l || !/^(ielts|toefl)$/.test(dk) || localStorage.getItem('cnrPackPick2:' + dk)) return;
+    if (!l || !/^(ielts|toefl|toeic|gre)$/.test(dk) || localStorage.getItem('cnrPackPick2:' + dk)) return;
     showList('', localStorage.getItem(TABKEY));
   });
   function showList(msg, tab) {
