@@ -116,9 +116,12 @@
   .gw-bd .gw-bd-l { font-size:12px; font-weight:600; opacity:.8; }
   .gw-bd .gw-bd-ring { width:22px; height:22px; border-radius:50%; flex:none;
            background:conic-gradient(currentColor calc(var(--p,0) * 1%), #e6e9f0 0); -webkit-mask:radial-gradient(circle, transparent 6px, #000 7px); mask:radial-gradient(circle, transparent 6px, #000 7px); }
-  .gw-bd.ok { color:#1f8f57; border-color:#7fd1a5 !important; background:#eefaf3 !important; }
-  .gw-bd.mid { color:#b07a00; border-color:#f0cf73 !important; background:#fff8e1 !important; }
-  .gw-bd.low { color:#d04a55; border-color:#f2b0b6 !important; background:#fff1f2 !important; }
+  .gw-bd.ok { color:#1f8f57; border-color:#7fd1a5 !important; background:#eefaf3 !important; --bg:#eefaf3; }
+  .gw-bd.mid { color:#b07a00; border-color:#f0cf73 !important; background:#fff8e1 !important; --bg:#fff8e1; }
+  .gw-bd.low { color:#d04a55; border-color:#f2b0b6 !important; background:#fff1f2 !important; --bg:#fff1f2; }
+  /* 外框就是進度條（2026-12-15 使用者）：從上面中間順時針填滿，整圈都是顏色＝100% */
+  .gw-bd.gw-pr { border:3px solid transparent !important;
+           background:linear-gradient(var(--bg,#fff), var(--bg,#fff)) padding-box, conic-gradient(currentColor calc(var(--p,0) * 1%), #dde1ea 0) border-box !important; }
   .gw-bd:hover { filter:brightness(.97); }
   @media (max-width:520px) { .gw-bd .gw-bd-l { display:none; } .gw-bd { height:32px; padding:0 10px 0 7px !important; font-size:14px; } }
   .rl-bd { display:inline-flex !important; align-items:center; gap:5px; height:34px; padding:0 12px !important; border-radius:999px !important; border:2px solid #b9a6f0 !important;
@@ -679,7 +682,8 @@
           if (was !== String(est) + "|" + rlabel(m)) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
-        btn.innerHTML = `<b>${est.toLocaleString()}</b><span class="rl-bd-u">字</span>`;   // 只寫字數（手機上方塞不下境界名稱）
+        const kf = est >= 10000 ? Math.floor(est / 1000) + "k" : est >= 1000 ? Math.floor(est / 100) / 10 + "k" : String(est);
+        btn.innerHTML = `<span class="rl-bd-u">字</span><b>${kf}</b>`;   // 只寫字數，例如「字14k」（2026-12-15 使用者；完整數字在 title）
         if (R.cfg.hb != null && !m.capped) checkUp(m);
         btn.title = `修為境界：${nm}・估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`;
       } catch (e) {}
@@ -718,10 +722,11 @@
     const rate = t ? t.rate : null;
     btn.classList.add("gw-bd");
     btn.classList.remove("ok", "mid", "low");
-    if (rate == null) { btn.innerHTML = ICON + '<span class="gw-bd-l">學習成長</span>'; return; }
+    if (rate == null) { btn.classList.remove("gw-pr"); btn.innerHTML = ICON + '<span class="gw-bd-l">學習成長</span>'; return; }
     const p = Math.max(0, Math.min(100, Math.round(rate * 100)));
     btn.classList.add(rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
-    btn.innerHTML = `<span class="gw-bd-ring" style="--p:${p}"></span><span class="gw-bd-l">今天</span><span>${p}%</span>`;
+    btn.classList.add("gw-pr"); btn.style.setProperty("--p", p);
+    btn.innerHTML = `<span class="gw-bd-l">今天</span><span>${p}%</span>`;
     btn.title = `學習成長：今天執行率 ${p}%（點開看每天新學、複習和累積單字量）`;
   }
   let rTimer = 0;
