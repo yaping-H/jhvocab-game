@@ -427,8 +427,8 @@
     const last = Math.max(1, ...pks);
     if (!tested()) return Math.min(5, last);   // 沒做實力測驗：第五重（2026-12-15 使用者）
     const est = (window.Growth && Growth.est && Growth.est()) || 0, pr = (DECKS()[dk] || {}).prank || {};
-    // 測驗的單字量對到各字庫字頻的比例（2026-12-15 使用者校正：14,194 → 雅思第六重、托福第七重、GRE 第五重；托福比較容易）
-    const f = { ielts: 0.7, toefl: 1.2, gre: 0.85 }[dk] || 1;
+    // 測驗的單字量對到各字庫字頻的比例（2026-12-15 使用者校正：14,194 → 雅思第六重、托福第六重、GRE 第五重）
+    const f = { ielts: 0.7, toefl: 0.9, gre: 0.85 }[dk] || 1;
     const base = pks.slice().sort((a, b) => a - b).find(p => (pr[p] || 0) > est * f) || last;
     return Math.min(last, base + 1);
   };
