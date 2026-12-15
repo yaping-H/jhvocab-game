@@ -428,3 +428,6 @@ main { padding-bottom: 96px; }
 @media (max-width:600px){ #topbar{flex-wrap:wrap; row-gap:6px; height:auto} #topbar > *, #spinHud > *{flex-shrink:0; white-space:nowrap} }
 
 .fk-evbtns { display:flex; flex-direction:column; gap:6px; flex:none; }
+
+/* 我的角色：去商店放上面，一進來就看到（2026-12-15 使用者） */
+.g-toshop { display:flex; justify-content:center; margin:2px 0 4px; } .g-toshop .btn { font-size:18px; padding:12px 22px; }

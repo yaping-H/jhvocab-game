@@ -840,6 +840,7 @@ const Game = (() => {
     const bp = power(G.eq, bossSkill() || 0.75), bossP = power(BOSS.eq, BOSS.skill);
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>🧍 我的角色</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
+      <div class="g-toshop"><button class="btn gbtn big" id="gToShop">🛒 去商店買裝備</button></div>
       <div class="g-char">
         <div class="g-stage">${aura(avatar(G.eq, G.look, 8))}</div>
         <div class="g-char-info">
@@ -856,7 +857,7 @@ const Game = (() => {
         <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${BOSS.name}</button>
         <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
       </div>
-      <div class="row"><button class="btn ghost g-backbig" id="gBack">${back === window.RET_BACK ? window.RET_LABEL : '← 回去'}</button><button class="btn gbtn" id="gToShop" style="margin-left:auto">🛒 去商店</button></div>
+      <div class="row"><button class="btn ghost g-backbig" id="gBack">${back === window.RET_BACK ? window.RET_LABEL : '← 回去'}</button></div>
     </div>`, { crumb: '角色' });
     $$('select[data-sl]').forEach(sel => (sel.onchange = () => { G.eq[sel.dataset.sl] = sel.value || null; save(true); showChar(back); }));
     $$('[data-lk]').forEach(b => (b.onclick = () => { const k = b.dataset.lk, n = { skin: SKINS, shirt: SHIRTS, hair: HAIRS }[k].length; G.look[k] = ((G.look[k] || 0) + 1) % n; save(true); showChar(back); }));
