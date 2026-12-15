@@ -1752,10 +1752,10 @@
     document.getElementById('cnrPause').onclick = () => {
       r.paused = !r.paused;
       document.getElementById('cnrPause').textContent = r.paused ? '▶ 繼續' : '❚❚ 暫停';
-      if (r.paused) { r.jump = r.i; Speech.stop(); try { player && player.pauseVideo(); } catch (e) { /* */ } }
+      if (r.paused) { r.jump = r.i; Speech.stop(); try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }   // 字庫例句的 mp3 也要停（2026-12-15 使用者）
     };
     const go = d => {
-      r.jump = Math.max(0, Math.min(r.p.groups[r.k].ids.length - 1, r.i + d)); Speech.stop(); try { player && player.pauseVideo(); } catch (e) { /* */ }
+      r.jump = Math.max(0, Math.min(r.p.groups[r.k].ids.length - 1, r.i + d)); Speech.stop(); try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ }
       if (r.paused) {   // 暫停時按上一個／下一個：直接換字開始念（2026-12-14 使用者）
         r.paused = false; document.getElementById('cnrPause').textContent = '❚❚ 暫停';
       }
