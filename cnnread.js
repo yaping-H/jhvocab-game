@@ -2163,16 +2163,16 @@
       const wasNew = !!(gr.newIds && gr.newIds.length);
       r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、金幣、拉霸）
       let marked = false;
-      /* 什麼時候算完成（2026-12-16 使用者）：
-         - 複習的組：照舊，第一次讀完一段（閃卡讀完、或測驗做完）就算今天讀過
-         - 新單字的組（第一天、背新單字）：要做完 3 項練習才算（不限哪 3 項）；練習模式少於 3 項就全部做完
-           → 選了 4 項以上時，聽寫難、聽寫易可以當加分項，不做也算完成
+      /* 什麼時候算完成（2026-12-16 使用者）：新單字和複習都一樣，做完任意 2 項練習就算（閃卡也算一項）
+         例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
-      const need = wasNew ? Math.min(3, Practice.segments(curModes()).length) : 1;
+      const allM = Practice.segments(curModes()).map(x => x.card || x.quiz[0]);
+      const need = Math.min(2, allM.filter(m => !/^spell/.test(m)).length);
       const finish = sg => {
         if (marked) return;
-        if (need > 1 && sg) {
-          const n = segDone(gr, sg.card || sg.quiz[0]);
+        const m = sg ? sg.card || sg.quiz[0] : '';
+        if (need > 1 && sg && !/^spell/.test(m)) {   // 聽寫做完一項就直接算完成
+          const n = segDone(gr, m);
           if (n < need) { toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }
         }
         marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
