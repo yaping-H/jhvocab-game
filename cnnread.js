@@ -429,8 +429,10 @@
   const recPos = (dk, est, last) => {
     const c = CAL[dk]; if (!c) return { P: 1, f: 0 };
     // 6,000–8,000 字都從預設的地方開始；8,000 以上照比例往 14,194 推，6,000 以下用同樣的比例往前（2026-12-15 使用者）
-    const k = (c[1] - c[0]) / (14194 - 8000), d = est > 8000 ? est - 8000 : est < 6000 ? est - 6000 : 0;
-    const x = Math.max(1, Math.min(last + 0.999, c[0] + d * k));
+    // 2,000 字以下從第 1 卷開頭（國中字已經移到最後）；2,000–6,000 從第 1 卷照比例推到預設（2026-12-15 使用者）
+    const x0 = est >= 8000 ? c[0] + (est - 8000) * (c[1] - c[0]) / (14194 - 8000)
+      : est >= 6000 ? c[0] : 1 + Math.max(0, est - 2000) * (c[0] - 1) / 4000;
+    const x = Math.max(1, Math.min(last + 0.999, x0));
     return { P: Math.floor(x), f: x - Math.floor(x) };
   };
   // names：照順序的段名（第 N 包・a–b）；回傳建議從第幾個開始
