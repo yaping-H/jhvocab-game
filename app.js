@@ -1438,6 +1438,7 @@ async function boot() {
   if (location.hash === '#tank' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname); Tank.show(goBack); }
   else if (location.hash === '#char' && Game.showChar) { history.replaceState(null, '', location.pathname); Game.showChar(goBack); }
   else if (location.hash === '#mine' && Game.showMine) { history.replaceState(null, '', location.pathname); Game.showMine(goBack); }
+  else if (location.hash === '#shop' && Game.showShop) { history.replaceState(null, '', location.pathname); Game.showShop(goBack); }   // 單字術結算畫面的「去商店」（2026-12-15）
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));
     // 網站更新了：新版接手後，畫面還是舊的程式和舊的資料（例如舊的發音、沒有中文的例句）。
