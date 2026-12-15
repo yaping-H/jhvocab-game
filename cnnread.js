@@ -419,15 +419,23 @@
   // 托福、雅思的段名「第 N 包・a–b」畫面上寫成「第N重・a–b」（2026-12-14 使用者：呼應修仙）；存進度還是用原本的段名
   const ZHN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const lesTx = l => String(l || '').replace(/^第 (\d+) 包/, (_, n) => `第${ZHN[+n] || n}重`);
+  // 建議起點（2026-12-15 使用者）：第一次打開就跳到「適合你的那一重，再往後一重」（大家喜歡偏難一點）
+  // 做過實力測驗：找第一個字頻中位數（COCA 排名，prank）超過你單字量的那一重，再 +1；沒測過：第四重。都不超過最後一重
+  // 很簡單的字（國中 2000、A1–A2）在最後的「基礎字」，不算重數
+  const tested = () => { try { return (load().gcfg || {}).hb != null; } catch (e) { return false; } };
+  const recNo = (dk, pks) => {
+    const last = Math.max(1, ...pks);
+    if (!tested()) return Math.min(4, last);
+    const est = (window.Growth && Growth.est && Growth.est()) || 0, pr = (DECKS()[dk] || {}).prank || {};
+    const base = pks.slice().sort((a, b) => a - b).find(p => (pr[p] || 0) > est) || last;
+    return Math.min(last, base + 1);
+  };
   function recPack(dk, les, allF) {
     if (!/^(ielts|toefl|toeic|gre)$/.test(dk)) return null;
-    const est = (window.Growth && Growth.est && Growth.est()) || 0;
     const pk = b => +((/^第 (\d+) 包/.exec(b.les) || [])[1] || 0);
-    const cnt = b => allF.filter(g => g.b === b).reduce((a, g) => a + g.ids.length, 0);
-    const N = les.reduce((a, b) => a + cnt(b), 0), pos = Math.min(1, est / 18000) * N;
-    let acc = 0, at = les[0];
-    for (const b of les) { at = b; acc += cnt(b); if (acc > pos) break; }
-    const P = at ? pk(at) : 1;
+    const pks = [...new Set(les.map(pk).filter(Boolean))];
+    if (!pks.length) return les[0] || null;
+    const P = recNo(dk, pks);
     const open = b => allF.some(g => g.b === b && !g.learned);
     return les.find(b => pk(b) >= P && open(b)) || les.find(b => pk(b) >= P) || les[0] || null;
   }
@@ -1494,7 +1502,7 @@
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
-        if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第一重是最常見的字，重數越高越後面、越少見也越難。⭐ 是照你的單字量建議的起點。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
+        if (di && !isJH(dk)) top += `${rec ? '<p class="muted small" style="margin:0">第一重是最常見的字，重數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字」。⭐ 是照你的單字量建議的起點（' + (tested() ? '適合你的那一重再往後一重' : '還沒做實力測驗，先從第四重開始') + '）。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日複習任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
@@ -1539,6 +1547,8 @@
       const dmap = new Map(((DECKS()[dk] || {}).words || []).map(x => [x.w, x]));   // 這個字庫自己的資料（同一個字別的字庫也有，段名不一樣）
       const secLeft = b => list.groups.filter(g => g.b === b).flatMap(g => g.ids).map(id => byId.get(id))
         .filter(w => w && w.pend).map(w => dmap.get(w.w)).filter(Boolean);
+      const pkN = x => (x && /^第 (\d+) 包/.test(x.les) ? +/^第 (\d+) 包/.exec(x.les)[1] : 999);
+      const recB = recPack(dk, bs, list.groups.filter(g => g.b));
       const paintScr = () => {
         const sel = bs[+lsel2.value];
         let b = sel, l = sel ? secLeft(sel) : [];
@@ -1548,6 +1558,7 @@
         l = rest.flatMap(secLeft);
         const chong = lesTx(pkOf(b)) || esc(lesTx(b.les));
         scr.innerHTML = l.length ? `<button class="btn cnr-topup" id="cnrScrGo">＋ 從${esc(lesTx(b.les))}開始篩新字（篩完${chong}自己停）</button>
+          ${recB && pkN(sel) < pkN(recB) ? `<p class="small" style="margin:0;color:#b07a00">這一重比你建議的起點簡單：先按上面「篩新字」快速看一遍，認得的直接劃掉，不認得的才排進來背。</p>` : ''}
           <p class="muted small" style="margin:0">${b === sel ? '' : '這一段都篩完了。'}${chong}還有 ${l.length} 個沒篩，中途隨時可以按「完成」停下來。全部已加入 ${di.added || 0} 個、認得 ${di.known || 0} 個。認得的字不會排進上面的組。</p>`
           : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
         const g = document.getElementById('cnrScrGo');
@@ -2220,5 +2231,5 @@
     if (Growth.heroSync) Growth.heroSync(Object.assign({}, O, { load: () => growthData(true) }));   // 做過測驗的自動上英雄榜
   }
   loadDecks();   // 一開網站就先在背景載入大字庫
-  window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups };
+  window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo };
 })();
