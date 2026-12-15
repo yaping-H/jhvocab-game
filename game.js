@@ -614,6 +614,23 @@ const Game = (() => {
         <button class="btn gbtn fish big ${h ? 'glow' : ''}" id="gFeed">${h ? '🍤 魚餓了，餵魚去' : n ? '🐠 看我的靈魚池' : '🐠 去買第一條魚'}</button>
       </div>`;
   }
+  // 從上方 💰／🐠 進去，按返回要回到原本的畫面（例如單字卡練到一半）（2026-12-15 使用者）：
+  // 把原畫面整塊先收起來（按鈕、進度都還在），回來時原封不動放回去
+  function keepScreen() {
+    const box = document.getElementById('app');
+    if (!box || typeof setKeys !== 'function') return () => (typeof showStart === 'function' ? showStart() : location.reload());
+    const frag = document.createDocumentFragment(); while (box.firstChild) frag.appendChild(box.firstChild);
+    const keys = typeof keyHandler !== 'undefined' ? keyHandler : null, click = box.onclick, y = scrollY;
+    const cr = document.getElementById('crumb'), hb = document.getElementById('homeBtn');
+    const crumb = cr ? cr.textContent : '', hbT = hb ? hb.textContent : '', hbH = hb ? hb.hidden : true, hbTop = hb ? hb.dataset.top : undefined;
+    return () => {
+      if (typeof Speech !== 'undefined') Speech.stop();
+      box.innerHTML = ''; box.appendChild(frag); box.onclick = click; setKeys(keys);
+      if (cr) cr.textContent = crumb;
+      if (hb) { hb.textContent = hbT; hb.hidden = hbH; if (hbTop) hb.dataset.top = hbTop; else delete hb.dataset.top; }
+      hud(); dock(); scrollTo(0, y);
+    };
+  }
   // 上方的金幣顯示
   function hud(bump) {
     const el = document.getElementById('coinHud');
@@ -622,14 +639,14 @@ const Game = (() => {
     el.textContent = `💰 ${kfmt(G.coins)}`; el.setAttribute('aria-label', `金幣 ${fmt(G.coins)}`);
     if (!el.onclick) {   // 點金幣：我的角色和靈魚池（回去＝回到開始畫面）
       el.style.cursor = 'pointer'; el.title = '我的角色和靈魚池'; el.setAttribute('role', 'button');
-      el.onclick = () => showMine(() => (typeof showStart === 'function' ? showStart() : location.reload()));
+      el.onclick = () => showMine(keepScreen());
     }
     if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
     let fb = document.getElementById('hdTank');   // 🐠 直接進靈魚池（2026-12-14 使用者）
     if (!fb) {
       fb = document.createElement('button'); fb.id = 'hdTank'; fb.className = 'tank-hud'; fb.textContent = '🐠';
       fb.title = '我的靈魚池'; fb.setAttribute('aria-label', '我的靈魚池');
-      fb.onclick = () => { if (typeof Tank !== 'undefined') Tank.show(() => (typeof showStart === 'function' ? showStart() : location.reload())); };
+      fb.onclick = () => { if (typeof Tank !== 'undefined') Tank.show(keepScreen()); };
       el.after(fb);
     }
     fb.hidden = !G.on;
@@ -658,7 +675,7 @@ const Game = (() => {
       setTimeout(() => { evtGone = true; h.remove(); }, 5000);   // 提示字出現 5 秒就收（按鈕繼續閃）（2026-12-15 使用者）
       const watch = setInterval(() => { if (!document.getElementById('evtTip')) return clearInterval(watch); if (busy()) { evtGone = true; h.remove(); clearInterval(watch); } else place(); }, 400);
     }
-    const place = () => { const r = fb.getBoundingClientRect(); if (!r.width) { h.style.display = 'none'; return; } h.style.display = ''; h.style.top = (r.bottom + 8) + 'px'; h.style.left = Math.max(6, Math.min(innerWidth - h.offsetWidth - 6, r.left + r.width / 2 - h.offsetWidth / 2)) + 'px'; h.style.setProperty('--ax', (r.left + r.width / 2 - parseFloat(h.style.left)) + 'px'); };
+    const place = () => { const r = fb.getBoundingClientRect(); if (!r.width || document.getElementById('fkTank')) { h.style.display = 'none'; return; } h.style.display = ''; h.style.top = (r.bottom + 8) + 'px'; h.style.left = Math.max(6, Math.min(innerWidth - h.offsetWidth - 6, r.left + r.width / 2 - h.offsetWidth / 2)) + 'px'; h.style.setProperty('--ax', (r.left + r.width / 2 - parseFloat(h.style.left)) + 'px'); };
     place();
   }
 
