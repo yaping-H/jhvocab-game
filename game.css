@@ -431,3 +431,6 @@ main { padding-bottom: 96px; }
 
 /* 我的角色：去商店放上面，一進來就看到（2026-12-15 使用者） */
 .g-toshop { display:flex; align-items:center; gap:8px; margin-left:auto; } .g-toshop .btn { font-size:16px; padding:8px 14px; white-space:nowrap; }
+
+#hdTank { position:relative; } .tk-b { position:absolute; right:-5px; top:-5px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:#e03131; color:#fff; font:800 11px/16px sans-serif; text-align:center; box-sizing:border-box; box-shadow:0 0 0 2px #fff; animation:tkB 1.4s ease-in-out infinite; }
+@keyframes tkB { 50% { transform:scale(1.15); } }

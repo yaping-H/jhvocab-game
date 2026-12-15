@@ -633,6 +633,11 @@ const Game = (() => {
       el.after(fb);
     }
     fb.hidden = !G.on;
+    // 缸底有還沒撿的寶物：魚上面標數字（2026-12-15 使用者）
+    let n = 0; try { n = ((JSON.parse(localStorage.getItem('jhvocab-game:tank') || 'null') || {}).floor || []).length; } catch (e) { /* */ }
+    const h = n ? `🐠<b class="tk-b">${n}</b>` : '🐠';
+    if (fb.innerHTML !== h) fb.innerHTML = h;
+    fb.title = n ? `我的靈魚池：缸底有 ${n} 個寶物可以撿` : '我的靈魚池';
   }
 
   // 點上面的 💰：我的角色（上）＋我的靈魚池（下）一頁看完，可以直接去商店（2026-12-14 使用者要的）

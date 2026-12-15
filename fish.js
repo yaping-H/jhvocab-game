@@ -117,7 +117,7 @@ const Tank = (() => {
   if (T.unl == null) { const o = ownTop(); T.unl = Math.max(10, o); if (o >= T.unl && o > 0) T.unl += 2; }   // 舊資料：照現在養的魚換算
   T.unl = Math.min(SHOPFISH.length, Math.max(T.unl, ownTop()));
   T.gems = T.gems || {}; T.gemAll = T.gemAll || {}; T.floor = T.floor || []; T.gseq = T.gseq || 0;
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { /* ignore */ } };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { /* ignore */ } try { if (typeof Game !== 'undefined' && Game.hud) Game.hud(); } catch (e) { /* */ } };   // hud：上面 🐠 的寶物數字跟著變
   const fmt = n => Math.round(n).toLocaleString('en-US');
 
   // 飽足度：剛餵飽是 1，每小時少一點，大約 2 天（48 小時）餓到 0
