@@ -445,11 +445,12 @@ const Game = (() => {
   }
   let spinning = false;
   const NEXT_TXT = '▶ 背下一組單字';
-  function showSpin(back, sup) {
+  function showSpin(back, sup, inShop) {
     sup = !!sup && G.sspins > 0 || (!G.spins && G.sspins > 0);
     const left = () => (sup ? G.sspins : G.spins) || 0;
     const all = [...gearPool(), ...Tank.prizePool(), ...(sup ? ODDS.s : ODDS.n).map(([, k]) => special(k))];
     screen(`<div class="stack g-page g-slot-page ${sup ? 'sup' : ''}">
+      ${inShop ? shopSwitch('spin') : ''}
       <div class="g-head"><h2>${sup ? '🌟 超高級拉霸' : '🎰 拉霸'}</h2><div class="g-coins">還有 <b id="gSlLeft">${left()}</b> 次</div></div>
       ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 拉霸 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 超高級 ×${G.sspins}</button></div>` : ''}
       <p class="muted small" style="margin:0">${sup ? '連續練完 3 組新單字送 1 次。30% 2,000 金幣、30% 下品靈石、10% 中品、1% 上品，其他是商店的東西。'
@@ -457,23 +458,24 @@ const Game = (() => {
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn ${sup ? 'sup' : ''} big" id="gSlGo">${left() > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
-      <div class="row"><button class="btn ghost" id="gBack">← 回單字首頁</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+      <div class="row"><button class="btn ghost" id="gBack">${inShop ? '← 返回' : '← 回單字首頁'}</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
     </div>`, { crumb: sup ? '超高級拉霸' : '拉霸' });
     const reels = [0, 1, 2].map(i => document.getElementById('gR' + i));
     const rnd = () => all[Math.floor(Math.random() * all.length)];
     reels.forEach(r => (r.innerHTML = rnd().pic(56)));
     const goHome = () => (typeof showHome === 'function' ? showHome() : back());
-    document.getElementById('gBack').onclick = () => { if (!spinning) goHome(); };
+    document.getElementById('gBack').onclick = () => { if (!spinning) (inShop ? back() : goHome()); };
+    if (inShop) bindShopSwitch(back);
     const n = document.getElementById('gSlN'), ss = document.getElementById('gSlS'), dp = document.getElementById('gSlDup');
-    if (n) n.onclick = () => { if (!spinning) showSpin(back, false); };
-    if (ss) ss.onclick = () => { if (!spinning) showSpin(back, true); };
-    if (dp) dp.onclick = () => { if (!spinning) showDup(() => showSpin(back, sup)); };
+    if (n) n.onclick = () => { if (!spinning) showSpin(back, false, inShop); };
+    if (ss) ss.onclick = () => { if (!spinning) showSpin(back, true, inShop); };
+    if (dp) dp.onclick = () => { if (!spinning) showDup(() => showSpin(back, sup, inShop)); };
     // 次數用完：按鈕變成「背下一組單字」
     const goNext = () => { const g = typeof nextGroup === 'function' ? nextGroup() : null; if (g !== null && g !== undefined && typeof startLearn === 'function') startLearn(g); else goHome(); };
     const go = document.getElementById('gSlGo');
     go.onclick = () => {
       if (spinning) return;
-      if (left() <= 0) { if (!sup && G.sspins > 0) return showSpin(back, true); if (sup && G.spins > 0) return showSpin(back, false); goNext(); return; }
+      if (left() <= 0) { if (!sup && G.sspins > 0) return showSpin(back, true, inShop); if (sup && G.spins > 0) return showSpin(back, false, inShop); goNext(); return; }
       spinning = true; go.disabled = true;
       if (sup) G.sspins--; else G.spins--;
       const prize = pickPrize(sup); save(true);
@@ -539,12 +541,13 @@ const Game = (() => {
   // 商店最上面：「裝備商店｜靈魚池商店」兩個按鈕切換
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
-    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button></div>${right || ''}</div>`;
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 拉霸${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
     $('#swGear').onclick = () => showShop(back);
     $('#swTank').onclick = () => Tank.showShop(back);
-    $('#swLs').onclick = () => showExchange(back, true);   // 商店裡的靈石兌換（2026-12-15 使用者）
+    $('#swLs').onclick = () => showExchange(back, true);
+    $('#swSpin').onclick = () => showSpin(back, false, true);   // 商店裡的拉霸分頁（2026-12-16 使用者）；次數一樣只能練單字賺，不能買   // 商店裡的靈石兌換（2026-12-15 使用者）
   }
   const spend = n => { if (G.coins < n) return false; G.coins -= n; save(true); hud(); return true; };
   // 付錢：金幣夠就用金幣；金幣不夠、靈石夠，就問要不要改用靈石（1 下品＝100 金幣）
