@@ -541,6 +541,14 @@
   }
   // 今天那批（今天讀完的新單字會接在後面）
   const todayBatch = (s, t) => (s.studio ? studioBatches(s).out[t] : (s.learn || {})[t]) || [];
+  function segDone(gr, mode) {   // 這組今天做完的練習項目，回傳做完幾項
+    let o; try { o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); } catch (e) { o = {}; }
+    if (o.d !== ymd()) o = { d: ymd(), g: {} };
+    const k = gr.ids.join(','), L = o.g[k] || (o.g[k] = []);
+    if (mode && !L.includes(mode)) L.push(mode);
+    try { localStorage.setItem('cnr-segdone', JSON.stringify(o)); } catch (e) { /* */ }
+    return L.length;
+  }
   function markDone(gr) {
     const s = load(), t = ymd();
     if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); }   // 今天有讀，才算一個學習日
@@ -1050,7 +1058,7 @@
     e.preventDefault(); document.getElementById(id).click();
   });
   let tok = 0;
-  function stopRun() { tok++; run = null; curRate = 1; try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
+  function stopRun() { try { if (run && run.settle) run.settle(); } catch (e) { /* */ } tok++; run = null; curRate = 1; try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } if (window.Practice) Practice.stop(); try { Speech.stop(); } catch (e) { /* */ } try { player && player.pauseVideo(); } catch (e) { /* */ } }
 
   /* ---------- 看影片學生字：電腦版「🌐 發佈到網站」的影片（字幕、查字資料用代號的密碼加密，只有登入這個代號打得開） ---------- */
   const enc8 = t => new TextEncoder().encode(t);
@@ -2154,8 +2162,23 @@
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
       r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、金幣、拉霸）
-      let marked = false;   // 第一次讀完一段（閃卡讀完、或測驗做完）就算今天讀過
-      const finish = () => { if (marked) return; marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`); };
+      let marked = false;
+      /* 什麼時候算完成（2026-12-16 使用者）：
+         - 複習的組：照舊，第一次讀完一段（閃卡讀完、或測驗做完）就算今天讀過
+         - 新單字的組（第一天、背新單字）：要做完 3 項練習才算（不限哪 3 項）；練習模式少於 3 項就全部做完
+           → 選了 4 項以上時，聽寫難、聽寫易可以當加分項，不做也算完成
+         做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
+      const need = wasNew ? Math.min(3, Practice.segments(curModes()).length) : 1;
+      const finish = sg => {
+        if (marked) return;
+        if (need > 1 && sg) {
+          const n = segDone(gr, sg.card || sg.quiz[0]);
+          if (n < need) { toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }
+        }
+        marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
+      };
+      // 中途離開也要算：答題的拉霸題數、活動券（Game.groupDone 只算一次）
+      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew); };
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
       const segs = Practice.segments(curModes());
       let act = 'next', first = true;
@@ -2179,16 +2202,16 @@
           }
           // 金幣：整組閃卡看完才給，閃卡 +1,500、快速閃卡 +800（同一組同一種每天只算一次）（2026-12-14 使用者）
           if (typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:grp:' + gr.ids.join(',') + ':' + sg.card, sg.card === 'quick' ? 800 : 1500) || 0;
-          finish();
+          finish(sg);
           act = 'card';
         } else {
           first = false;
-          act = await practice(r, gr, byId, sg.quiz, finish, si === segs.length - 1);
+          act = await practice(r, gr, byId, sg.quiz, () => finish(sg), si === segs.length - 1);
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
         }
       }
-      if (act === 'stop') { toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
+      if (act === 'stop') { r.settle(); toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
       if (act === 'redo') { r.i = 0; continue; }
       if (act === 'card' && !(await wait(r, 1000))) return;   // 最後是閃卡：等 1 秒再接下一組
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
@@ -2235,7 +2258,7 @@
       onAnswer: (x, mode, ok) => {
         const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else g.bad.add(x.w); }
         if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
-        if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, 500) || 0; if (g) g.coins += n; }
+        if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, /^spell/.test(mode) ? 1500 : 500) || 0; if (g) g.coins += n; }   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
       },
       // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和拉霸（第一次讀完一組、答題數夠就送 1 次）
       result: () => {
