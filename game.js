@@ -839,8 +839,7 @@ const Game = (() => {
     const sk = G.accHist.length ? avg(G.accHist) : null;
     const bp = power(G.eq, bossSkill() || 0.75), bossP = power(BOSS.eq, BOSS.skill);
     screen(`<div class="stack g-page">
-      <div class="g-head"><h2>🧍 我的角色</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
-      <div class="g-toshop"><button class="btn gbtn big" id="gToShop">🛒 去商店買裝備</button></div>
+      <div class="g-head"><h2>🧍 我的角色</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 去商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <div class="g-char">
         <div class="g-stage">${aura(avatar(G.eq, G.look, 8))}</div>
         <div class="g-char-info">

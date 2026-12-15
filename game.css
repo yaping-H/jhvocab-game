@@ -430,4 +430,4 @@ main { padding-bottom: 96px; }
 .fk-evbtns { display:flex; flex-direction:column; gap:6px; flex:none; }
 
 /* 我的角色：去商店放上面，一進來就看到（2026-12-15 使用者） */
-.g-toshop { display:flex; justify-content:center; margin:2px 0 4px; } .g-toshop .btn { font-size:18px; padding:12px 22px; }
+.g-toshop { display:flex; align-items:center; gap:8px; margin-left:auto; } .g-toshop .btn { font-size:16px; padding:8px 14px; white-space:nowrap; }
