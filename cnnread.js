@@ -922,6 +922,20 @@
     .cnr-ctl { margin-top:8px; }
   }
   /* 手機橫拿：背單字（閃卡、測驗題）一個畫面放得下；直的不變（2026-12-14 使用者） */
+  /* 手機直拿：閃卡下面空間很多，上面的 ①②③ 和例句（中英文）放大（2026-12-15 使用者） */
+  @media (orientation:portrait) and (max-width:600px) {
+    .cnr-steps { margin:2px 0 10px; flex-wrap:wrap; }
+    .cnr-sl { flex-wrap:wrap; justify-content:flex-start; gap:6px; }
+    .cnr-st { font-size:16px; padding:8px 10px; flex:0 0 auto; overflow:visible; }   /* 每一步都寫完整（放不下就換行） */
+    .cnr-play:not(.cv-play) .cnr-word { font-size:44px; }
+    .cnr-play:not(.cv-play) .cnr-kk { font-size:19px; }
+    .cnr-play:not(.cv-play) .cnr-zh { font-size:22px; }
+    .cnr-play .cnr-ctl .btn { font-size:17px; padding:13px 2px; white-space:nowrap; }
+    .cnr-rate { font-size:16px; padding:7px 4px; }
+    .cnr-play .ex { padding:12px 14px; }
+    .cnr-play .ex-en { font-size:22px; line-height:1.5; }
+    .cnr-play .ex-zh { font-size:18px; line-height:1.5; margin-top:4px; }
+  }
   @media (orientation:landscape) and (max-height:520px) {
     body:has(.cnr-play:not(.cv-play)) #topbar { display:none; }
     main:has(.cnr-play:not(.cv-play)) { padding:4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
