@@ -1122,7 +1122,7 @@
     if (!msg && vs.length) introFold('vid', box);
     const nAdd = id => Object.values(va).filter(v => v.lid === id).length;
     document.getElementById('cvList').innerHTML = vs.map(v => `<button class="cnr-g cv-card" data-v="${v.id}">
-      <img src="https://i.ytimg.com/vi/${esc(v.yt)}/mqdefault.jpg" alt="" loading="lazy">
+      <img src="${esc(v.thumb || `https://i.ytimg.com/vi/${v.yt}/mqdefault.jpg`)}" alt="" loading="lazy">
       <b>${esc(v.title)}</b><small>${v.n} 句${v.dur ? '・' + fmtDur(v.dur) : ''}${nAdd(v.id) ? `・已加 ${nAdd(v.id)} 個生字` : ''}</small></button>`).join('');
     document.getElementById('cvList').onclick = e => { const b = e.target.closest('[data-v]'); if (b) openVid(+b.dataset.v); };
   }
@@ -1220,7 +1220,7 @@
         const main = ls.videos[0], rest = ls.videos.slice(1);
         return `<div class="cv-les">
           <button class="cnr-g cv-card" data-v="${esc(main.id)}">
-            <img src="https://i.ytimg.com/vi/${esc(main.yt)}/mqdefault.jpg" alt="" loading="lazy">
+            <img src="${esc(main.thumb || `https://i.ytimg.com/vi/${main.yt}/mqdefault.jpg`)}" alt="" loading="lazy">
             <b>${esc(ls.name)}｜${esc(ls.title)}</b>
             <small>${esc(ls.note || '')}${ls.n ? `・${ls.n} 個單字` : ''}${main.dur ? '・' + fmtDur(main.dur) : ''}${nAdd(main.id) ? `・已加 ${nAdd(main.id)} 個生字` : ''}</small></button>
           ${rest.length ? `<div class="cv-parts">${rest.map(v => `<button class="btn small" data-v="${esc(v.id)}">▶ ${esc(v.kind)} ${esc(v.title)}</button>`).join('')}</div>` : ''}
