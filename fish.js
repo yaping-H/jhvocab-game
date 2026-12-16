@@ -231,6 +231,7 @@ const Tank = (() => {
   /* ---------------- 我的靈魚池 ---------------- */
   let raf = 0, curBack = null;
   function show(back) {
+    try { localStorage.setItem('jhvocab-game:evtseen', 'fish1'); } catch (e) { /* */ }   // 進過魚缸：不再跳「魚缸有活動囉」（2026-12-16 使用者）
     curBack = back;
     const col = CL[T.color] || COLORS[0];
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">

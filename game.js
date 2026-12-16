@@ -793,13 +793,15 @@ const Game = (() => {
   let evtGone = false;
   function evtHint(fb, on, can, hung) {   // hung：幾條魚餓了（半飽以下）→ 小閃一下＋提示「魚餓了」
     fb.classList.toggle('evt', !!on); fb.classList.toggle('hung', !on && !!hung);
+    // 進過魚缸一次，同一個活動就不再跳「魚缸有活動囉」的字（按鈕照樣閃）（2026-12-16 使用者）
+    if (localStorage.getItem('jhvocab-game:evtseen') === 'fish1') on = false;
     const show = on || hung;
     let h = document.getElementById('evtTip');
     const busy = () => (window.Practice && Practice.active) || document.querySelector('#fc, .gnav, .cnr-play, .pr, #plQ, .rl-ov');
     if (!show || evtGone || busy()) { if (h) h.remove(); if (show && busy()) evtGone = true; return; }
     if (!h) {
       h = document.createElement('button'); h.id = 'evtTip'; h.type = 'button'; h.innerHTML = [hung ? `🍤 ${hung} 條魚餓了，快去餵！` : '', on ? (can ? '🎉 魚缸有活動囉！' : '🎉 魚缸有活動囉！快去賺金幣參加') : ''].filter(Boolean).join('<br>');
-      h.onclick = () => { evtGone = true; h.remove(); fb.click(); };
+      h.onclick = () => { evtGone = true; h.remove(); try { localStorage.setItem('jhvocab-game:evtseen', 'fish1'); } catch (e) { /* */ } fb.click(); };
       document.body.appendChild(h);
       setTimeout(() => { evtGone = true; h.remove(); }, 5000);   // 提示字出現 5 秒就收（按鈕繼續閃）（2026-12-15 使用者）
       const watch = setInterval(() => { if (!document.getElementById('evtTip')) return clearInterval(watch); if (busy()) { evtGone = true; h.remove(); clearInterval(watch); } else place(); }, 400);
