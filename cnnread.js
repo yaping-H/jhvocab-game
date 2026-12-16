@@ -101,7 +101,7 @@
       _dw = new Map();
       for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) {
         const u = (f, dflt) => /^https?:/.test(f || '') ? f : d.audio + (f || dflt);   // 補充包：發音直接指到別的字庫的檔
-        _dw.set(x.w, { did, x, au: x.j || x.t ? '' : u(x.a, x.w + '.mp3'), ax: !x.ex || (x.j && !x.ax) || (d.id === 'sup' && !x.ax) ? '' : u(x.ax, x.w + '_ex.mp3'), j: x.j || 0, tts: x.t ? 1 : 0 });
+        _dw.set(x.w, { did, x, au: x.j || x.t ? '' : u(x.a, x.w + '.mp3'), ax: !x.ex || (x.j && !x.ax) || (d.id === 'sup' && !x.ax) || (d.noax && !x.ax) ? '' : u(x.ax, x.w + '_ex.mp3'), j: x.j || 0, tts: x.t ? 1 : 0 });
       }
     }
     return _dw.get(lemma);
@@ -1608,7 +1608,7 @@
       pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">自選影片單字</option>${DECKS().sup ? '' : '<option value="__sup">🔒 補充包（要密碼）</option>'}${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}</select></label>`;
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
-        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日任務」。已背 <b>${nL}</b> / ${allF.length} 組。${dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
+        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) || (hasLes(dk) && window.SITE && SITE.own) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日任務」。已背 <b>${nL}</b> / ${allF.length} 組。${window.SITE && SITE.own ? ((dk === 'jhh' || dk === 'hsh' || dk === 'jhk') ? '課次對應只供參考，本站與出版社無關；例句和發音都是我們自己做的。' : '') : dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
       } else if (di) top += `${(help = `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>`, '')}
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
