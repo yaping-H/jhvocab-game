@@ -287,10 +287,11 @@ const Game = (() => {
   const CH_N = 3;
   const chf = () => { if (G.chf == null) { G.chf = keys() ? 1 : 0; G.chq = 0; } return G.chf; };
   const chLeft = () => Math.max(1, CH_N - (G.chq || 0));
-  const chTease = () => `咦？前方疑似有寶箱……可能再${'一二三四五'[chLeft() - 1] || chLeft()}組`;   // 2026-12-16 使用者的用字
-  function chestFound() {
+  const chTease = () => '咦？前方疑似有寶箱……再繼續往前可能可以找到';   // 2026-12-16 使用者的用字（不寫數字）
+  function chestFound(tease) {   // tease：練完第 2 組先跳「咦？前方疑似有寶箱」（2026-12-16 使用者）
     const el = document.createElement('div'); el.className = 'g-found';
-    el.innerHTML = `<div class="g-found-box">${CHEST_SVG}<h2>🎁 發現寶箱！</h2><p>練完 ${CH_N} 組單字，你找到一個寶箱！<br>完成「今日任務」拿鑰匙拼圖，湊滿 ${KP} 片就能打開。<br><span class="muted small">寶箱放在「我的角色」裡</span></p><button class="btn primary big" type="button">好！</button></div>`;
+    el.innerHTML = tease ? `<div class="g-found-box"><div class="g-chest-stage g-ch-none" style="height:170px"><div class="g-ch-q">？</div>${CHEST_SVG}</div><h2>咦？</h2><p>前方疑似有寶箱……<br>再繼續往前可能可以找到！</p><button class="btn primary big" type="button">繼續前進！</button></div>`
+      : `<div class="g-found-box">${CHEST_SVG}<h2>🎁 發現寶箱！</h2><p>練完 ${CH_N} 組單字，你找到一個寶箱！<br>完成「今日任務」拿鑰匙拼圖，湊滿 ${KP} 片就能打開。<br><span class="muted small">寶箱放在「我的角色」裡</span></p><button class="btn primary big" type="button">好！</button></div>`;
     document.body.appendChild(el);
     try { buySound(); } catch (e) { /* */ }
     el.querySelector('button').onclick = () => el.remove();
@@ -400,7 +401,7 @@ const Game = (() => {
   function groupDone(q, wasNew) {
     const r = { spin: 0, sup: 0, reason: '' };
     if (!G.on) return r;
-    if (wasNew && !chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } save(true); }
+    if (wasNew && !chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } else if (G.chq === CH_N - 1) setTimeout(() => chestFound(true), 1500); save(true); }
     if (!wasNew) { r.reason = '這組之前練過了，再練一次不算拉霸的題數（答對新的題目一樣有金幣）。'; return r; }
     G.spq = (G.spq || 0) + (q || 0);
     if (G.spq >= SPIN_Q) { G.spins = (G.spins || 0) + 1; G.spq = 0; r.spin = 1; }
