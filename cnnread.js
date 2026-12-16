@@ -2389,7 +2389,7 @@
 .sp-card{flex:0 0 42%;scroll-snap-align:start;display:flex;flex-direction:column;gap:2px;text-align:left;background:#fff;border:2px solid #dfe4ee;border-radius:14px;padding:6px;font:inherit;cursor:pointer}
 .sp-card.done{border-color:#4caf50}.sp-card video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#000;pointer-events:none}
 .sp-card small{color:#6b7385;font-size:12px}
-.sp-vbox{background:#000;display:flex;justify-content:center}.sp-vbox video{height:55vh;max-width:100%;background:#000}
+.sp-vbox{position:relative;background:#000;display:flex;justify-content:center}.sp-vbox video{height:55vh;max-width:100%;background:#000}
 .sp-words{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 10px;scroll-snap-type:x mandatory}
 .sp-w{position:relative;flex:0 0 auto;min-width:118px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:#fff;border:2px solid #dfe4ee;border-radius:12px;padding:8px 30px 8px 10px;font:inherit;text-align:left;cursor:pointer;transition:.15s}
 .sp-w b{font-size:18px}.sp-w span{color:#5a6478;font-size:13px}.sp-w small{color:#333;font-size:13px;max-width:150px}
@@ -2474,7 +2474,7 @@
     try { W = await spWords(id); } catch (e) { el.innerHTML = '<p class="muted center">讀不到這一段。</p>'; return; }
     const ws = W.words;
     el.innerHTML = `<div class="sp-top"><button class="btn ghost small" id="spX">← 列表</button><b>第 ${v.no} 段｜${esc(v.title)}</b></div>
-      <div class="sp-vbox"><video id="spV" src="${esc(v.mp4 || '')}" playsinline controls preload="auto"></video></div>
+      <div class="sp-vbox"><video id="spV" src="${esc(v.mp4 || '')}" playsinline controls preload="auto"></video><div class="cv-end" id="spEnd" hidden></div></div>
       <div class="sp-words" id="spW">${ws.map((x, i) => `<button class="sp-w" data-i="${i}"><b>${esc(x.w.w)}</b><span>${esc(kkS(x.w.w, x.w.kk))}</span><small>${esc(x.zh || x.w.zh)}</small><i data-say="${i}">🔊</i></button>`).join('')}</div>
       <div class="sp-acts"><button class="btn primary" id="spGo">看完了，開始練習 ▶</button></div>
       <div id="spPrac"></div>`;
@@ -2491,15 +2491,32 @@
       const t = V.currentTime;
       cards.forEach((c, i) => { const on = t >= ws[i].t0 - 0.1 && t <= ws[i].t1; if (on && !c.classList.contains('on')) c.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); c.classList.toggle('on', on); });
     };
-    const start = () => spPractice(v, ws, nx);
-    V.onended = start;
+    const start = () => { cd = null; el.querySelector('#spEnd').hidden = true; spPractice(v, ws, nx); };
+    // 影片看完：和完整版影片一樣，蓋在影片上的大按鈕（開始練習／下一段／再看一次），3 秒沒選就自動開始練習（2026-12-16 使用者）
+    let cd = null;
+    const endBox = el.querySelector('#spEnd');
+    V.onplay = () => { cd = null; endBox.hidden = true; };
+    V.onended = () => {
+      endBox.innerHTML = `<button class="cv-end-main" data-e="learn">▶ 開始練習這段單字<small>第 ${v.no} 段・${ws.length} 個單字</small><small id="spEndCd"></small></button>
+        <div class="cv-end-row">${nx ? `<button data-e="next">⏭ 下一段<small>第 ${nx.no} 段 ${esc(nx.title)}</small></button>` : ''}<button data-e="again">🔁 再看一次<small>從頭播</small></button></div>`;
+      endBox.hidden = false; cd = 3;
+      const tick = () => { const c = el.querySelector('#spEndCd'); if (cd == null || !c || endBox.hidden || !spEl) return; if (cd <= 0) { start(); return; } c.textContent = `${cd} 秒後自動開始`; cd--; setTimeout(tick, 1000); };
+      tick();
+    };
+    endBox.onclick = e => {
+      const b = e.target.closest('[data-e]'); if (!b) return;
+      cd = null; const a = b.dataset.e;
+      if (a === 'again') { endBox.hidden = true; V.currentTime = 0; V.play().catch(() => { /* */ }); return; }
+      if (a === 'next') return spPlay(nx.id);
+      start();
+    };
     el.querySelector('#spGo').onclick = () => { V.pause(); start(); };
     V.play().catch(() => { /* 要使用者先點才能播 */ });
   }
   // 練習：照練習模式（閃卡不用，影片就是閃卡）；看影片算一項，新單字要做完 3 項才算讀完、做完一項聽寫也算（和今日任務一樣）
   async function spPractice(v, ws, nx) {
     const el = spEl; if (!el) return;
-    el.querySelector('.sp-acts').hidden = true;
+    el.querySelector('.sp-acts').style.display = 'none';
     const host = el.querySelector('#spPrac');
     const modes = curModes().filter(m => m !== 'flash' && m !== 'quick');
     const q = modes.length ? modes : ['zh', 'listen'];
