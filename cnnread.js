@@ -805,6 +805,7 @@
   .cv-card b { font-size:16px; line-height:1.35; }
   .cv-play { max-width:820px; }
   .cv-cap, .cv-fs { display:none; }
+  .cv-rate { position:absolute; left:8px; top:8px; z-index:7; border:0; border-radius:10px; background:rgba(0,0,0,.55); color:#fff; font:inherit; font-size:14px; font-weight:700; height:34px; padding:0 6px; cursor:pointer; -webkit-appearance:none; appearance:none; text-align:center; }
   .cv-fsok .cv-fs { display:block; position:absolute; right:8px; top:8px; z-index:7; border:0; border-radius:10px; background:rgba(0,0,0,.55); color:#fff; font-size:18px; width:38px; height:34px; cursor:pointer; }
   .cv-vid:fullscreen { border-radius:0; aspect-ratio:auto; width:100vw; height:100vh; }
   .cv-vid:fullscreen .cv-cap { display:none; position:absolute; left:50%; bottom:56px; transform:translateX(-50%); z-index:6; width:min(92%,900px); background:rgba(10,14,28,.78); color:#fff; border-radius:14px; padding:8px 14px; text-align:center; }
@@ -1312,7 +1313,7 @@
     screen(`<div class="card cnr-play cv-play">
       <button class="cnr-back" id="cnrBack">← <span class="cv-lx">影片</span>清單</button>
       <div class="cv-top" id="cvTitle">讀取中…</div>
-      <div class="cnr-vid cv-vid${FS_OK ? ' cv-fsok' : ''}" id="cvBox"><div id="cnrVid"></div>${OWN ? '<div class="cv-end" id="cvEnd" hidden></div>' : ''}<div class="cv-cap" id="cvCapF"></div><button class="cv-fs" id="cvFs" title="全螢幕（字幕也一起放大，字一樣可以點）" aria-label="全螢幕">⛶</button></div>${sp ? '<div class="sp-words" id="spW"></div>' : ''}
+      <div class="cnr-vid cv-vid${FS_OK ? ' cv-fsok' : ''}" id="cvBox"><div id="cnrVid"></div>${OWN ? '<div class="cv-end" id="cvEnd" hidden></div>' : ''}<div class="cv-cap" id="cvCapF"></div><button class="cv-fs" id="cvFs" title="全螢幕（字幕也一起放大，字一樣可以點）" aria-label="全螢幕">⛶</button>${OWN ? `<select class="cv-rate" id="cvRate" title="播放速度" aria-label="播放速度">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(x => `<option value="${x}">${x < 1 ? "🐢" : x > 1 ? "🐇" : "▶"} ${x}×</option>`).join('')}</select>` : ''}</div>${sp ? '<div class="sp-words" id="spW"></div>' : ''}
       <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> <span class="cv-lx">跟著影片</span>捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><label class="cv-fsz" title="字幕大小">字<input type="range" id="cvFsz" min="0.7" max="1.8" step="0.05"><b>字</b><button class="cv-fsr" id="cvFszR" type="button">還原</button></label><span class="muted small" id="cvCnt"></span></div>
       <div class="cv-sents" id="cvSents"></div>
     </div>`, { crumb: '看影片學單字' });
@@ -1329,6 +1330,14 @@
       return new Set(dk ? (dk.words || []).filter(x => x.les === wh.ls.les).map(x => String(x.w).toLowerCase()) : []);
     })();
     makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => ownEnd(id, me) : undefined);
+    // 播放速度（自己的影片檔才能調；每台裝置記住，換影片也一樣）（2026-12-16 使用者）
+    const rateSel = document.getElementById('cvRate');
+    if (rateSel) {
+      const RK = 'cvRate', setR = () => { const vEl = document.querySelector('#cvBox video'); if (vEl) { vEl.playbackRate = +rateSel.value; vEl.defaultPlaybackRate = +rateSel.value; } };
+      rateSel.value = localStorage.getItem(RK) || '1'; if (!rateSel.value) rateSel.value = '1';
+      rateSel.onchange = () => { localStorage.setItem(RK, rateSel.value); setR(); };
+      if (!mp4Of(d.yt)) rateSel.hidden = true;   // YouTube 播的：用 YouTube 自己的
+    }
     if (sp && sp.auto) { sp.auto = false; Promise.race([playerReady, sleep(3000)]).then(() => { if (me === tok) try { player.playVideo(); } catch (e) { /* */ } }); }   // 練完上一段：下一段自動播（2026-12-16 使用者）
     const forms = d.forms || {}, dict = d.words || {};
     const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
@@ -1387,6 +1396,7 @@
         if (playing) { const eb = document.getElementById('cvEnd'); if (eb && !eb.hidden) eb.hidden = true; }   // 又開始播（例如從 YouTube 的控制列）→ 收起片尾按鈕
         if (t < 0) continue;
         if (spHi) spHi(t);
+        if (rateSel && !rateSel.hidden) { const vEl = document.querySelector('#cvBox video'); if (vEl && vEl.playbackRate !== +rateSel.value) setR(); }
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
         // 逐字：這一句裡念到哪一段
