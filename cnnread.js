@@ -180,8 +180,18 @@
       if (!les.length || les[les.length - 1][0] !== k) les.push([k, []]);
       les[les.length - 1][1].push(w.id);
     }
-    const out = [];
+    const out = [], VG = did === 'jhh' && window.SITE && SITE.jhGrp;   // 單字術：國中翰林照影片學習的分組（同一批字、同樣順序）（2026-12-16 使用者）
     for (const [k, ids0] of les) {
+      const vg = VG && VG[k];
+      if (vg) {
+        const have = new Set(ids0), idOf = new Map(allP().map(w => [w.w.toLowerCase(), w.id]));
+        const gs = vg.map(g => g.map(x => idOf.get(x)).filter(id => have.has(id))).filter(g => g.length);
+        const used = new Set(gs.flat()), left = ids0.filter(id => !used.has(id));
+        if (left.length) gs.push(left);
+        const b = { all: true, deck: did, jh: true, les: k, n: gs.length };
+        gs.forEach((ids, g) => { const newIds = ids.filter(id => !p.seen.has(id)); out.push({ b, g, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length, dueToday: ids.some(id => p.dueIds.has(id)), done: false }); });
+        continue;
+      }
       // 每組最多 10 個，平均分（21 個 → 7、7、7，不會剩 1 個一組）
       const n = Math.ceil(ids0.length / SIZE), b = { all: true, deck: did, jh: true, les: k, n };
       for (let g = 0, i = 0; g < n; g++) {
@@ -2586,20 +2596,20 @@
       }
     });
     if (!full) { segIds.forEach((sid, n) => { spCache[sid] = { d: ds[n], words: [...outs[n].values()].sort((a, b) => a.t0 - b.t0) }; }); return; }
-    // 完整版：每念到約 10 個字，在那一句（或後面兩句裡停頓最長的地方）講完時停；最後一組太少就併到前一組
+    // 完整版：組數＝字數÷10 無條件進位，每組字數盡量平均，在最接近目標的那一句講完時停（同一句的字不拆開）（2026-12-16 使用者）；和 build_video_site.py 的 les_groups 同一套
     const d = ds[0], S = d.sents || [], all = [...outs[0].values()].sort((a, b) => a.t0 - b.t0);
     const siOf = x => { let k = 0; for (let i = 0; i < S.length; i++) if (S[i][1] <= x.t0 + 0.01) k = i; return k; };
     all.forEach(x => { x.si = siOf(x); });
-    const groups = [];
-    for (let i = 0; i < all.length;) {
-      if (all.length - i <= 12) { groups.push({ ws: all.slice(i), cut: -1 }); break; }
-      const s10 = all[i + 9].si;
-      let best = s10, gap = -1;
-      for (let c = s10; c <= Math.min(s10 + 2, S.length - 2); c++) { const g = S[c + 1][1] - S[c][2]; if (g > gap) { gap = g; best = c; } }
-      let j = i; while (j < all.length && all[j].si <= best) j++;
-      groups.push({ ws: all.slice(i, j), cut: best }); i = j;
+    const N = all.length, nG = Math.ceil(N / 10), cuts = [];
+    for (let j = 1; j < N; j++) if (all[j].si !== all[j - 1].si) cuts.push(j);
+    const groups = []; let i = 0;
+    for (let g = 0; g < nG - 1; g++) {
+      const T = Math.round(N * (g + 1) / nG), c = cuts.filter(j => j > i);
+      if (!c.length) break;
+      const j = c.reduce((b, x) => Math.abs(x - T) < Math.abs(b - T) ? x : b);
+      groups.push({ ws: all.slice(i, j), cut: all[j - 1].si }); i = j;
     }
-    if (groups.length > 1 && groups[groups.length - 1].ws.length < 5) { const l = groups.pop(), p = groups[groups.length - 1]; p.ws = p.ws.concat(l.ws); p.cut = l.cut; }
+    groups.push({ ws: all.slice(i), cut: -1 });
     const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
     let t0 = 0;
     spSegList[ls.id] = groups.map((g, n) => {
