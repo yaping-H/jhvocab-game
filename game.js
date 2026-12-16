@@ -1351,7 +1351,7 @@ const Game = (() => {
       const pz = o.pz || [];
       for (let i = G.pzx[dev] || 0; i < pz.length; i++) { try { if (!/^coin:/.test(pz[i])) grant(pz[i]); } catch (e) { /* */ } }   // 金幣已經算在上面的 d 裡
       G.pzx[dev] = Math.max(G.pzx[dev] || 0, pz.length);
-      G.tkx = G.tkx || {}; for (let i = G.tkx[dev] || 0; i < (o.tk || 0); i++) G.tickets.push({ g: 'ws', title: '單字術', d: today(), id: 'ws' + dev + '-' + i });   // 單字術給的活動券
+      G.tkx = G.tkx || {}; for (let i = G.tkx[dev] || 0; i < (o.tk || 0); i++) G.tickets.push({ g: 'ws', title: '單字術', d: (typeof today === 'function' ? today() : Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)), id: 'ws' + dev + '-' + i });   // 單字術給的活動券
       G.tkx[dev] = Math.max(G.tkx[dev] || 0, o.tk || 0);
       G.kpx = G.kpx || {}; const kpa = (o.kp || 0) - (G.kpx[dev] || 0); if (kpa > 0) { G.kp = (G.kp || 0) + kpa; G.kpx[dev] = o.kp; }   // 單字術完成今日任務送的鑰匙拼圖
       G.cgx = G.cgx || {}; const cga = (o.cg || 0) - (G.cgx[dev] || 0);   // 單字術練完的新組：算「發現寶箱」的組數（規則同 groupDone）
