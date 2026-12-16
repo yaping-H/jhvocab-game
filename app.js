@@ -1447,7 +1447,7 @@ async function boot() {
   if (window.WS_PLAY) {
     document.title = '單字術-影音互動';
     const t = document.getElementById('title'); if (t) t.textContent = '單字術';
-    history.replaceState = (f => function (st, ti, u) { return u === location.pathname ? f.call(history, st, ti, location.pathname + location.search + location.hash) : f.apply(history, arguments); })(history.replaceState);
+    // 網址：history 的 replaceState／pushState 在 play/index.html 一開始就換掉了（<base> 指到冒險版，網址要用這一頁自己的）
     if (!/^#(tank|char|mine|chest|shop)$/.test(location.hash)) location.hash = 'mine';
   }
   if (location.hash === '#tank' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname); Tank.show(goBack); }
