@@ -2233,7 +2233,7 @@
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
-      r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、金幣、拉霸）
+      r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、金幣、天機寶鼎）
       let marked = false;
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
@@ -2249,7 +2249,7 @@
         }
         marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       };
-      // 中途離開也要算：答題的拉霸題數、活動券（Game.groupDone 只算一次）
+      // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
       r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew); };
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
       const segs = Practice.segments(curModes());
@@ -2333,7 +2333,7 @@
         if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
         if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, /^spell/.test(mode) ? 1500 : 500) || 0; if (g) g.coins += n; }   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
       },
-      // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和拉霸（第一次讀完一組、答題數夠就送 1 次）
+      // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和天機寶鼎（第一次讀完一組、答題數夠就送 1 次）
       result: () => {
         const g = r.gst || { q: 0, ok: 0, bad: new Set(), coins: 0 };
         const out = { right: g.ok, total: g.q, bad: g.bad, words };
@@ -2344,10 +2344,10 @@
           out.today = `今天已新學 ${nNew} 字、複習 ${nRev} 字。${nNew + nRev >= 40 ? '今天份量很夠了，休息一下吧！' : ''}`;
         } catch (e) { /* */ }
         if (typeof Game !== 'undefined' && Game.resultHtml) {
-          // 拉霸（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級拉霸（規則在 Game.groupDone）
+          // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
           if (!g.gd) g.gd = Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: '' };
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, ...g.gd });
-          // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；拉霸留在上面，之後再拉
+          // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；天機寶鼎留在上面，之後再拉
           out.noAuto = r.p.mode === 'all' && deckSel() === 'sup' ? false : !!((Game.spins && Game.spins() > 0) || (Game.sspins && Game.sspins() > 0));
           out.bind = (box, stopAuto) => {
             box.querySelectorAll('#gSpin, #gSpinS, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));

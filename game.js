@@ -275,7 +275,7 @@ const Game = (() => {
     coinSound(n >= 1000);
   }
 
-  /* ---------------- 寶箱（2026-12-16 使用者：另外做一個寶箱，拉霸保留） ----------------
+  /* ---------------- 寶箱（2026-12-16 使用者：另外做一個寶箱，天機寶鼎保留） ----------------
      要用鑰匙開：每天完成「今日任務」送 1 片鑰匙拼圖（一天最多 1 片），湊滿 4 片＝1 把鑰匙，開 1 個寶箱
      鑰匙拼圖只能這樣拿，不能用金幣或靈石買；活動券照原本的用途。存檔：G.kp 手上的拼圖片數、G.kpd 哪天拿過
      開出什麼：CHEST 這張表（機率加起來 1） */
@@ -373,7 +373,7 @@ const Game = (() => {
       G.accHist = [...G.accHist, acc].slice(-5);
       res.ticket = t;
     }
-    Object.assign(res, groupDone(st.q, firstTime));   // 拉霸：題數累計、連續三組
+    Object.assign(res, groupDone(st.q, firstTime));   // 天機寶鼎：題數累計、連續三組
     save(true);
     return res;
   }
@@ -385,27 +385,27 @@ const Game = (() => {
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
       ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
       ${res.ticket ? `<p class="g-spin-note">🎟️ 學完一組新單字，得到 1 張活動券（可以參加靈魚池活動一次）！現在有 ${G.tickets.filter(t => !t.u).length} 張</p>` : ''}
-      ${res.spin ? '<p class="g-spin-note">🎉 答滿 20 題，送你 1 次拉霸！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
-      ${res.sup ? '<p class="g-spin-note sup">🌟 連續練完 3 組，送你 1 次超高級拉霸！</p>' : res.stk ? `<p class="muted small" style="margin:0">連續練完 ${res.stk} / 3 組新單字，再 ${3 - res.stk} 組送超高級拉霸（30 分鐘內接著練）。</p>` : ''}
+      ${res.spin ? '<p class="g-spin-note">🎉 答滿 20 題，送你 1 次天機寶鼎！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
+      ${res.sup ? '<p class="g-spin-note sup">🌟 連續練完 3 組，送你 1 次超高級天機寶鼎！</p>' : res.stk ? `<p class="muted small" style="margin:0">連續練完 ${res.stk} / 3 組新單字，再 ${3 - res.stk} 組送超高級天機寶鼎（30 分鐘內接著練）。</p>` : ''}
       ${spinBtn('gSpin')}
       ${choiceHtml()}
     </div>`;
   }
   // 看影片學單字（cnnread.js）舊的呼叫：留著相容
   function giveSpin() { if (!G.on) return false; G.spins = (G.spins || 0) + 1; save(true); return true; }
-  /* 拉霸怎麼拿（2026-12-15 使用者）：
-     - 第一次練的新組，答的題目會累計；滿 20 題送 1 次拉霸，送了就從 0 重新算（多的不帶過去）；不到 20 題就帶到下一組繼續算
-     - 連續練完 3 組新的（每組之間不超過 30 分鐘）送 1 次超高級拉霸，送了也從 0 重新算
+  /* 天機寶鼎怎麼拿（2026-12-15 使用者）：
+     - 第一次練的新組，答的題目會累計；滿 20 題送 1 次天機寶鼎，送了就從 0 重新算（多的不帶過去）；不到 20 題就帶到下一組繼續算
+     - 連續練完 3 組新的（每組之間不超過 30 分鐘）送 1 次超高級天機寶鼎，送了也從 0 重新算
      - 不能用金幣買 */
   const SPIN_Q = 20, STK_N = 3, STK_GAP = 30 * 60 * 1000;
   function groupDone(q, wasNew) {
     const r = { spin: 0, sup: 0, reason: '' };
     if (!G.on) return r;
     if (wasNew && !chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } else if (G.chq === CH_N - 1) setTimeout(() => chestFound(true), 1500); save(true); }
-    if (!wasNew) { r.reason = '這組之前練過了，再練一次不算拉霸的題數（答對新的題目一樣有金幣）。'; return r; }
+    if (!wasNew) { r.reason = '這組之前練過了，再練一次不算天機寶鼎的題數（答對新的題目一樣有金幣）。'; return r; }
     G.spq = (G.spq || 0) + (q || 0);
     if (G.spq >= SPIN_Q) { G.spins = (G.spins || 0) + 1; G.spq = 0; r.spin = 1; }
-    else r.reason = `拉霸題數：${G.spq} / ${SPIN_Q}，練下一組新單字會接著算。`;
+    else r.reason = `天機寶鼎題數：${G.spq} / ${SPIN_Q}，練下一組新單字會接著算。`;
     const now = Date.now(), k = G.stk || { n: 0, t: 0 };
     k.n = now - (k.t || 0) <= STK_GAP ? (k.n || 0) + 1 : 1; k.t = now;
     if (k.n >= STK_N) { G.sspins = (G.sspins || 0) + 1; k.n = 0; r.sup = 1; }
@@ -413,8 +413,8 @@ const Game = (() => {
     save(true);
     return r;
   }
-  const spinBtn = id => (G.spins > 0 ? `<button class="btn g-spinbtn big" id="${id}">🎰 拉霸！<span>還有 ${G.spins} 次</span></button>` : '')
-    + (G.sspins > 0 ? `<button class="btn g-spinbtn sup big" id="${id}S">🌟 超高級拉霸！<span>還有 ${G.sspins} 次</span></button>` : '');
+  const spinBtn = id => (G.spins > 0 ? `<button class="btn g-spinbtn big" id="${id}">🎰 天機寶鼎！<span>還有 ${G.spins} 次</span></button>` : '')
+    + (G.sspins > 0 ? `<button class="btn g-spinbtn sup big" id="${id}S">🌟 超高級天機寶鼎！<span>還有 ${G.sspins} 次</span></button>` : '');
   function bindResult(back) {
     const sp = document.getElementById('gSpin');
     if (sp) sp.onclick = () => showSpin(back);
@@ -453,13 +453,13 @@ const Game = (() => {
   }
 
 
-  /* ---------------- 拉霸（練完一組送 1 次，不能用金幣買） ---------------- */
+  /* ---------------- 天機寶鼎（練完一組送 1 次，不能用金幣買） ---------------- */
   // 一半機會抽裝備商店、一半抽靈魚池商店；同一間店裡「越貴越難抽到」（機率跟價錢成反比）。
   // 每次都一定中獎；已經有的東西換成一半價錢的金幣。
   function gearPool() {
     return ITEMS.map(it => ({ key: 'gear:' + it.id, n: it.n, p: it.p, pic: w => gearPic(it, w) }));
   }
-  // 拉霸格子裡只放大那件裝備的部位（把小人裁切一下）
+  // 天機寶鼎格子裡只放大那件裝備的部位（把小人裁切一下）
   const CROP = { helmet: [4, 0, 12, 10], chest: [3, 9, 14, 11], legs: [4, 17, 12, 10], boots: [4, 23, 12, 6], shield: [0, 11, 7, 10], weapon: [13, 2, 8, 19], cape: [2, 8, 16, 20], wings: [0, 8, 20, 14] };
   function gearPic(it, w) {
     const [x, y, cw, chh] = CROP[it.s] || [0, 0, 20, 30];
@@ -467,8 +467,8 @@ const Game = (() => {
     return avatar({ [it.s]: it.id }, null, 2).replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, `viewBox="${x} ${y} ${cw} ${chh}" width="${Math.round(cw * k)}" height="${Math.round(chh * k)}"`);
   }
   // 獎品（2026-12-15 使用者）：一定中獎
-  //   拉霸：30% 1,000 金幣、30% 1 顆下品靈石，其他 40% 一半裝備、一半靈魚池的東西（越貴越難抽）
-  //   超高級拉霸：30% 2,000 金幣、30% 下品、10% 中品、1% 上品，其他 29% 一樣是商品
+  //   天機寶鼎：30% 1,000 金幣、30% 1 顆下品靈石，其他 40% 一半裝備、一半靈魚池的東西（越貴越難抽）
+  //   超高級天機寶鼎：30% 2,000 金幣、30% 下品、10% 中品、1% 上品，其他 29% 一樣是商品
   //   抽到已經有的：留著（放進「重複的獎品」），可以到商店賣（半價）
   const ODDS = { n: [[0.30, 'coin:1000'], [0.60, 'ls:1']], s: [[0.30, 'coin:2000'], [0.60, 'ls:1'], [0.70, 'ls:10'], [0.71, 'ls:100']] };
   const LSN = { 1: '下品', 10: '中品', 100: '上品' };
@@ -515,7 +515,7 @@ const Game = (() => {
     const L = Object.entries(G.dup || {}).filter(([, n]) => n > 0);
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>📦 重複的獎品</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
-      <p class="muted small" style="margin:0">拉霸抽到已經有的東西會放在這裡，可以賣掉換金幣（半價）。</p>
+      <p class="muted small" style="margin:0">天機寶鼎抽到已經有的東西會放在這裡，可以賣掉換金幣（半價）。</p>
       <div class="g-shop">${L.length ? L.map(([k, n]) => { const x = prizeOf(k); if (!x) return '';
         return `<div class="g-item"><div class="g-item-pic">${x.pic(56)}</div><div class="g-item-txt"><b>${x.n}</b><span class="muted">有 ${n} 個</span><span class="g-price">賣：💰 ${fmt(sellPrice(k))}</span></div>
           <button class="btn small-btn" data-sell="${k}">賣 1 個</button></div>`; }).join('') : '<p class="muted">目前沒有重複的獎品。</p>'}</div>
@@ -533,15 +533,15 @@ const Game = (() => {
     const all = [...gearPool(), ...Tank.prizePool(), ...(sup ? ODDS.s : ODDS.n).map(([, k]) => special(k))];
     screen(`<div class="stack g-page g-slot-page ${sup ? 'sup' : ''}">
       ${inShop ? shopSwitch('spin') : ''}
-      <div class="g-head"><h2>${sup ? '🌟 超高級拉霸' : '🎰 拉霸'}</h2><div class="g-coins">還有 <b id="gSlLeft">${left()}</b> 次</div></div>
-      ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 拉霸 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 超高級 ×${G.sspins}</button></div>` : ''}
+      <div class="g-head"><h2>${sup ? '🌟 超高級天機寶鼎' : '🎰 天機寶鼎'}</h2><div class="g-coins">還有 <b id="gSlLeft">${left()}</b> 次</div></div>
+      ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 天機寶鼎 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 超高級 ×${G.sspins}</button></div>` : ''}
       <p class="muted small" style="margin:0">${sup ? '連續練完 3 組新單字送 1 次。30% 2,000 金幣、30% 下品靈石、10% 中品、1% 上品，其他是商店的東西。'
         : '新單字答滿 20 題送 1 次。30% 1,000 金幣、30% 下品靈石，其他是裝備和靈魚池的東西（越貴越難抽到）。'}一定會中獎；抽到已經有的會留著，可以到商店賣。</p>
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn ${sup ? 'sup' : ''} big" id="gSlGo">${left() > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
       <div class="row"><button class="btn ghost" id="gBack">${inShop ? '← 返回' : '← 回單字首頁'}</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
-    </div>`, { crumb: sup ? '超高級拉霸' : '拉霸' });
+    </div>`, { crumb: sup ? '超高級天機寶鼎' : '天機寶鼎' });
     const reels = [0, 1, 2].map(i => document.getElementById('gR' + i));
     const rnd = () => all[Math.floor(Math.random() * all.length)];
     reels.forEach(r => (r.innerHTML = rnd().pic(56)));
@@ -581,7 +581,7 @@ const Game = (() => {
         winSound(); hud();
         spinning = false;
         go.disabled = false;
-        go.textContent = left() > 0 ? '🎰 再拉一次！' : (sup ? G.spins : G.sspins) > 0 ? (sup ? '🎰 去拉一般拉霸' : '🌟 去拉超高級拉霸') : NEXT_TXT;
+        go.textContent = left() > 0 ? '🎰 再拉一次！' : (sup ? G.spins : G.sspins) > 0 ? (sup ? '🎰 去拉一般天機寶鼎' : '🌟 去拉超高級天機寶鼎') : NEXT_TXT;
       }
     };
   }
@@ -599,7 +599,7 @@ const Game = (() => {
         <div class="g-home-btns">
           <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店</button>
           <button class="btn gbtn" id="gCharH">🧍 角色</button>
-          ${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gSpinH">🎰 拉霸 ×${G.spins}</button>` : ''}
+          ${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gSpinH">🎰 天機寶鼎 ×${G.spins}</button>` : ''}
           ${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gSpinHS">🌟 超高級 ×${G.sspins}</button>` : ''}
         </div>
       </div>
@@ -623,14 +623,14 @@ const Game = (() => {
   // 商店最上面：「裝備商店｜靈魚池商店」兩個按鈕切換
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
-    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 拉霸${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 天機寶鼎${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
     $('#swGear').onclick = () => showShop(back);
     $('#swTank').onclick = () => Tank.showShop(back);
     $('#swLs').onclick = () => showExchange(back, true);
     $('#swSpin').onclick = () => showSpin(back, false, true);
-    $('#swChest').onclick = () => showChest(back, true);   // 商店裡的拉霸分頁（2026-12-16 使用者）；次數一樣只能練單字賺，不能買   // 商店裡的靈石兌換（2026-12-15 使用者）
+    $('#swChest').onclick = () => showChest(back, true);   // 商店裡的天機寶鼎分頁（2026-12-16 使用者）；次數一樣只能練單字賺，不能買   // 商店裡的靈石兌換（2026-12-15 使用者）
   }
   const spend = n => { if (G.coins < n) return false; G.coins -= n; save(true); hud(); return true; };
   // 付錢：金幣夠就用金幣；金幣不夠、靈石夠，就問要不要改用靈石（1 下品＝100 金幣）
@@ -839,7 +839,7 @@ const Game = (() => {
     $('#gMineShop').onclick = () => showShop(me);
     $('#gMineTank').onclick = () => Tank.show(me);   // 跟首頁「我的靈魚池」一樣：全螢幕靈魚池
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false, true);
-    $('#gMineChest').onclick = () => showChest(me, true);   // 寶箱、拉霸在這頁也看得到（2026-12-16 使用者：單字術點 💰 進來看不到）
+    $('#gMineChest').onclick = () => showChest(me, true);   // 寶箱、天機寶鼎在這頁也看得到（2026-12-16 使用者：單字術點 💰 進來看不到）
     const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
     const dp = document.getElementById('gMineDup'); if (dp) dp.onclick = () => showDup(me);
     $('#gMineLs').onclick = () => showExchange(me);
@@ -1340,7 +1340,7 @@ const Game = (() => {
     for (const days of Object.values(x.d)) for (const n of Object.values(days || {})) tot += +n || 0;
     const add = tot - (G.ext || 0);
     if (add > 0) { G.ext = tot; G.coins += add; G.earned += add; }
-    // 單字術賺的拉霸次數、在單字術拉到的獎品（2026-12-15 使用者）：{ s: { 裝置: { n 送的, u 用掉, ss 超高級送的, su 用掉, pz [獎品] } } }
+    // 單字術賺的天機寶鼎次數、在單字術拉到的獎品（2026-12-15 使用者）：{ s: { 裝置: { n 送的, u 用掉, ss 超高級送的, su 用掉, pz [獎品] } } }
     for (const [dev, o] of Object.entries(x.s || {})) {
       if (!o) continue;
       G.spx = G.spx || {}; G.sspx = G.sspx || {}; G.pzx = G.pzx || {};

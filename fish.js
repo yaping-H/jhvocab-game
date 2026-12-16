@@ -741,7 +741,7 @@ const Tank = (() => {
     const fish = T.fish.slice(0, 5).map(f => fishSvg(f.sp, 34, f.col)).join('');
     return `<div class="g-tc-water" style="--wa:${col.a};--wb:${col.b}">${fish || '<span class="g-tc-empty">還沒有魚</span>'}<div class="g-tc-sand"></div></div>`;
   }
-  // 拉霸用：靈魚池商店的獎品清單（越貴 w 越小）＋ 發獎
+  // 天機寶鼎用：靈魚池商店的獎品清單（越貴 w 越小）＋ 發獎
   function prizePool() {
     const L = [];
     SPECIES.forEach(sp => L.push({ key: 'fish:' + sp.id, n: sp.n + '（小小魚）', p: sp.p, pic: w => fishSvg(sp.id, w, [sp.vs[0].c, sp.vs[0].c2]) }));

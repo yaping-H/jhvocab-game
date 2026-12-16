@@ -590,13 +590,13 @@
     const wrong = [...P.wrong];
     const acts = (typeof P.actions === "function" ? P.actions() : P.actions || []).slice();
     if (wrong.length) acts.splice(1, 0, { key: "retry", label: `再練一次錯的字（${wrong.length}）` });
-    // 結算（和單字王一樣）：星等、每個字對錯；P.result 可以給整組的統計、今天的字數、金幣和拉霸（冒險版）
+    // 結算（和單字王一樣）：星等、每個字對錯；P.result 可以給整組的統計、今天的字數、金幣和天機寶鼎（冒險版）
     const ext = (P.result && P.result(P)) || {};
     const right = ext.total != null ? ext.right : P.right, total = ext.total != null ? ext.total : P.total;
     const bad = ext.bad || new Set(wrong.map((w) => w.w));
     const stars = !total ? 0 : right === total ? 3 : right >= total * 0.7 ? 2 : 1;
     const all = (ext.words || P.words || []);
-    if (ext.noAuto) acts.forEach((a) => (a.auto = false));   // 有拉霸可以拉：不要自動跳走
+    if (ext.noAuto) acts.forEach((a) => (a.auto = false));   // 有天機寶鼎可以拉：不要自動跳走
     P.box.innerHTML = `<div class="pr">${total ? `<div class="pr-stars">${"⭐".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : ""}<div class="pr-big">${bad.size ? "練習完成" : "全部答對 🎉"}</div>
       <div>一次就對 <b>${right}</b> / ${total} 題${bad.size ? "，有錯的字之後會再出現。" : ""}</div>
       <div class="pr-actions pr-act1">${acts.map((a, i) => `<button data-i="${i}" class="${a.primary ? "primary" : ""}" ${a.disabled ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div>

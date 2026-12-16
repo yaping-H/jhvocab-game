@@ -107,7 +107,7 @@
       const o = d[dev] = d[dev] || {};
       for (const [day, n] of Object.entries(days || {})) if (+n > (o[day] || 0)) o[day] = +n;
     }
-    // 單字術的拉霸、靈石 {s: {裝置: {n, u, ss, su, ls, tk 活動券, pz: [...]}}}：每台的數字只會變多（取大的），獎品清單只會往後加（取長的）（2026-12-15）
+    // 單字術的天機寶鼎、靈石 {s: {裝置: {n, u, ss, su, ls, tk 活動券, pz: [...]}}}：每台的數字只會變多（取大的），獎品清單只會往後加（取長的）（2026-12-15）
     const s = {};
     for (const src of [(x || {}).s || {}, (y || {}).s || {}]) for (const [dev, v] of Object.entries(src)) {
       if (!v) continue;
