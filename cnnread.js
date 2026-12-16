@@ -2532,7 +2532,7 @@
     if (spEl) { spAfter = go; history.back(); } else go();
   }
   // 「全螢幕」（標題那一行）：收起上面那些，影片放大；字卡和互動字幕留著（不是影片自己的全螢幕）；記住開關（2026-12-16 使用者）
-  const SPFK = 'sp-full';
+  const SPFK = 'sp-full2';   // 預設是全螢幕（沒選過＝開）（2026-12-16 使用者）
   function spFsExit() { try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) { /* */ } }
   function spFsSet(on, gesture) {
     document.body.classList.toggle('sp-full', on);
@@ -2543,13 +2543,13 @@
   function spFsBind() {
     const t = document.getElementById('cvTitle'); if (!t) return;
     t.insertAdjacentHTML('beforeend', '<button class="sp-fsb" id="spFs" type="button">⛶ 全螢幕</button>');
-    document.getElementById('spFs').onclick = () => { const on = !document.body.classList.contains('sp-full'); localStorage.setItem(SPFK, on ? '1' : ''); spFsSet(on, true);
+    document.getElementById('spFs').onclick = () => { const on = !document.body.classList.contains('sp-full'); localStorage.setItem(SPFK, on ? '1' : '0'); spFsSet(on, true);
       const al = () => {   // 換了版面：正在講的那一句重新貼齊字卡下面
         const el = document.querySelector('.cv-s.on'), w = document.getElementById('spW'), bx = document.getElementById('cvBox'), tt = document.getElementById('cvTitle');
         if (el && w && bx) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - ((on ? 0 : tt.offsetHeight) + bx.offsetHeight + w.offsetHeight) - 2, behavior: 'instant' });
       };
       [120, 500, 1000].forEach(ms => setTimeout(al, ms)); };
-    spFsSet(localStorage.getItem(SPFK) === '1', false);
+    spFsSet(localStorage.getItem(SPFK) !== '0', false);
     // 標題這一行（有全螢幕按鈕）黏在最上面，影片播放、字幕捲動時也按得到（2026-12-16 使用者）
     const fit = () => { const tt = document.getElementById('cvTitle'); if (tt) document.body.style.setProperty('--spT', tt.offsetHeight + 'px'); };
     fit(); window.addEventListener('resize', fit);
