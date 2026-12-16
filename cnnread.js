@@ -1043,6 +1043,9 @@
   function bindEntry() {
     const b = document.getElementById('cnrEntry');
     if (b) b.onclick = () => { Speech.unlock(); enter(); };
+    // 到單字術：帶上現在是大人還是小孩（不帶代號密碼），那邊直接打開練習頁（2026-12-16 使用者）
+    const sc = document.getElementById('cnrSchool');
+    if (sc) sc.href = SCHOOL_URL + (window.Sync && Sync.kid ? '#go-kid' : '#go-adult');
     if (window.Sync && Sync.mountKids) Sync.mountKids(document.getElementById('kidsBox'));   // 家長的「我的小孩」（只有冒險版會出現）
   }
 

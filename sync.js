@@ -574,7 +574,7 @@
     let fresh = false;   // 換成這台記得的另一個人 → 要先跟雲端對齊
     const become = async p => { if (p.id === acc.id && on()) return; if (await switchUser()) { acc = { id: p.id, pw: p.pw }; saveAcc(); fresh = true; } };
     try {
-      if (hash === '#switch' || hash === '#kid' || hash === '#who' || hash === '#adult') history.replaceState(null, '', location.pathname + location.search);
+      if (hash === '#switch' || hash === '#kid' || hash === '#who' || hash === '#adult' || /^#go-/.test(hash)) history.replaceState(null, '', location.pathname + location.search);
       // 不再每次問「誰要學？」：打開就是這台上次用的帳號；換人用首頁下面的「大人｜小孩」（2026-12-14）
       const P = profs();
       if (hash === '#switch') await switchUser();
@@ -586,6 +586,10 @@
         const k = P.find(p => p.kid);
         if (k) { try { sessionStorage.setItem('jhvocab-go', '1'); } catch (e) { /* */ } }   // 「國高中生登入」：進來後直接打開看影片學單字，不用再按「開始」
         if (k) await become(k); else await noKidCard(host);
+      } else if (hash === '#go-kid' || hash === '#go-adult') {   // 冒險版按「看影片學單字」過來：用和那邊一樣的人（大人／小孩），直接進練習頁，不再經過入口頁（2026-12-16 使用者）
+        try { sessionStorage.setItem('jhvocab-go', '1'); } catch (e) { /* */ }
+        const kid = hash === '#go-kid', mine = P.find(p => p.id === acc.id);
+        if (!mine || !!mine.kid !== kid) { const p = P.find(x => !!x.kid === kid); if (p) await become(p); }   // 這台不認得就維持現在的帳號
       } else if (P.length >= 2 && hash === '#who') {
         const p = await whoCard(host, P);
         if (p === 'other') await switchUser(); else await become(p);
@@ -637,6 +641,6 @@
     if (differs(M, p.C)) { meta.dirty = true; saveMeta(); schedule(); }
     return changed;
   }
-  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, mountKids, get on() { return on(); }, get id() { return acc.id || ''; },
+  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, mountKids, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
     get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; }, get isKid() { return isKid(); } };
 })();
