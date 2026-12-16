@@ -1409,7 +1409,7 @@
               const a = els[k].getBoundingClientRect(), b = sents.getBoundingClientRect();
               sents.scrollTo({ top: sents.scrollTop + a.top - b.top - sents.clientHeight / 2 + a.height / 2, behavior: 'smooth' });
             } else if (sp && document.getElementById('spW')) {   // 短影片：這一句貼齊在字卡下面（上一句的中文不要露出來）
-              const top = document.getElementById('cvBox').offsetHeight + document.getElementById('spW').offsetHeight;   // 影片和字卡黏在上面時，字卡下緣的位置
+              const top = (document.body.classList.contains('sp-full') ? 0 : document.getElementById('cvTitle').offsetHeight) + document.getElementById('cvBox').offsetHeight + document.getElementById('spW').offsetHeight;   // 影片和字卡黏在上面時，字卡下緣的位置
               window.scrollTo({ top: window.scrollY + els[k].getBoundingClientRect().top - top - 2, behavior: 'smooth' });
             } else els[k].scrollIntoView({ block: 'center', behavior: 'smooth' });
           }
@@ -2414,6 +2414,7 @@
 .sp-full .cv-play{padding-top:0;margin-top:0}.sp-full .cv-fs,.sp-full .cv-play > .cv-bar{display:none!important}
 .sp-vid.sp-full .cv-play #cvBox{height:62vh;border-radius:0}.sp-vid.sp-full .cv-play .sp-words{top:62vh}
 .sp-vid .cv-play #cvBox{aspect-ratio:auto;height:52vh;top:0}
+.sp-vid:not(.sp-full) #cvTitle{position:sticky;top:0;z-index:8;background:var(--card,#fff);margin:0;padding:6px 0}.sp-vid:not(.sp-full) .cv-play #cvBox{top:var(--spT,0px)}.sp-vid:not(.sp-full) .cv-play .sp-words{top:calc(52vh + var(--spT,0px))}
 .sp-vid .cv-play .sp-words{position:sticky;top:52vh;z-index:5;background:var(--card,#fff);margin:0 -4px;padding:8px 4px 8px}`;
   /* ---------- 試做：短影片學單字（2026-12-16 使用者：先試翰林八上第 5 課） ----------
      一段短影片（約 30 秒）＋這段教的字＝一組。上面是直的影片，下面是這段的字卡（左右滑）；
@@ -2542,8 +2543,16 @@
   function spFsBind() {
     const t = document.getElementById('cvTitle'); if (!t) return;
     t.insertAdjacentHTML('beforeend', '<button class="sp-fsb" id="spFs" type="button">⛶ 全螢幕</button>');
-    document.getElementById('spFs').onclick = () => { const on = !document.body.classList.contains('sp-full'); localStorage.setItem(SPFK, on ? '1' : ''); spFsSet(on, true); };
+    document.getElementById('spFs').onclick = () => { const on = !document.body.classList.contains('sp-full'); localStorage.setItem(SPFK, on ? '1' : ''); spFsSet(on, true);
+      const al = () => {   // 換了版面：正在講的那一句重新貼齊字卡下面
+        const el = document.querySelector('.cv-s.on'), w = document.getElementById('spW'), bx = document.getElementById('cvBox'), tt = document.getElementById('cvTitle');
+        if (el && w && bx) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - ((on ? 0 : tt.offsetHeight) + bx.offsetHeight + w.offsetHeight) - 2, behavior: 'instant' });
+      };
+      [120, 500, 1000].forEach(ms => setTimeout(al, ms)); };
     spFsSet(localStorage.getItem(SPFK) === '1', false);
+    // 標題這一行（有全螢幕按鈕）黏在最上面，影片播放、字幕捲動時也按得到（2026-12-16 使用者）
+    const fit = () => { const tt = document.getElementById('cvTitle'); if (tt) document.body.style.setProperty('--spT', tt.offsetHeight + 'px'); };
+    fit(); window.addEventListener('resize', fit);
   }
   // 字卡：點字卡跳到說這個字的地方；說到的時候亮起來（回傳每次播放時間更新要呼叫的函式）
   function spCards(sp) {
