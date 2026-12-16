@@ -1329,6 +1329,7 @@
       return new Set(dk ? (dk.words || []).filter(x => x.les === wh.ls.les).map(x => String(x.w).toLowerCase()) : []);
     })();
     makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => ownEnd(id, me) : undefined);
+    if (sp && sp.auto) { sp.auto = false; Promise.race([playerReady, sleep(3000)]).then(() => { if (me === tok) try { player.playVideo(); } catch (e) { /* */ } }); }   // 練完上一段：下一段自動播（2026-12-16 使用者）
     const forms = d.forms || {}, dict = d.words || {};
     const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
     const mine = () => new Set(allW().map(w => w.w));   // 綠底線＝已經在你的生字裡
@@ -2223,7 +2224,7 @@
         }
       }
       if (act === 'stop') { r.settle(); if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
-      if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
+      if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next, true); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
       if (act === 'redo') { r.i = 0; continue; }
       if (act === 'card' && !(await wait(r, 1000))) return;   // 最後是閃卡：等 1 秒再接下一組
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
@@ -2495,14 +2496,14 @@
   }
   // 點一段：用原本的影片頁播（下面有可以點的導讀字幕、⛶ 全螢幕），影片和字幕中間多一排這段的字卡
   let spMode = null;
-  async function spPlay(id) {
+  async function spPlay(id, auto) {
     const L = await spLessons();
     const segs = L.flatMap(ls => ls.videos.filter(v => v.kind !== '完整版').map((v, i) => ({ ...v, les: ls, no: i + 1 })));
     const k = segs.findIndex(v => v.id === id), v = segs[k], nx = segs[k + 1];
     if (!v) return;
     let W;
     try { W = await spWords(id); } catch (e) { toast('讀不到這一段，等一下再試'); return; }
-    spMode = { v, ws: W.words, nx };
+    spMode = { v, ws: W.words, nx, auto: !!auto };
     const go = () => openVid(id);
     if (spEl) { spAfter = go; history.back(); } else go();
   }
