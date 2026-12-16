@@ -116,7 +116,7 @@ const Tank = (() => {
   const ownTop = () => T.fish.reduce((m, f) => Math.max(m, SHOPFISH.findIndex(x => x.sp.id === f.sp) + 2), 0);   // 有養的最貴那種魚（兩個顏色都算看得到）
   if (T.unl == null) { const o = ownTop(); T.unl = Math.max(10, o); if (o >= T.unl && o > 0) T.unl += 2; }   // 舊資料：照現在養的魚換算
   T.unl = Math.min(SHOPFISH.length, Math.max(T.unl, ownTop()));
-  T.gems = T.gems || {}; T.gemAll = T.gemAll || {}; T.floor = T.floor || []; T.gseq = T.gseq || 0;
+  T.gems = T.gems || {}; T.gemAll = T.gemAll || {}; T.floor = T.floor || []; T.gseq = T.gseq || 0; T.spring = T.spring || 0;   // spring：上古靈泉（滴）
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { /* ignore */ } try { if (typeof Game !== 'undefined' && Game.hud) Game.hud(); } catch (e) { /* */ } };   // hud：上面 🐠 的寶物數字跟著變
   const fmt = n => Math.round(n).toLocaleString('en-US');
 
@@ -260,6 +260,7 @@ const Tank = (() => {
         <button class="fk-mini fk-back" id="gBack">${window.RET_LABEL || '← 返回'}</button>
         <span class="fk-sp"><span class="fk-gems" id="fkGems">${gemBar()}</span></span>
         <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
+        ${T.spring ? `<button class="fk-mini" id="fkSpring" ${T.fish.length ? '' : 'disabled'}>💧 靈泉 ${T.spring}</button>` : ''}
         <button class="fk-mini" id="fkShop">🛒 商店</button>
       </div>
     </div>`, { crumb: '我的靈魚池' });
@@ -267,6 +268,7 @@ const Tank = (() => {
     $('#fkShop').onclick = () => { stop(); stopMusic(); showShop(() => show(back)); };
     const ev = document.getElementById('fkEvent'); if (ev) ev.onclick = showEvents;
     $('#fkFeed').onclick = () => feed();
+    const spb = document.getElementById('fkSpring'); if (spb) spb.onclick = useSpring;
     $$('.fk-fish').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); poke(+el.dataset.i, el); }));
     $$('.fk-decor').forEach(el => dragDecor(el));
     $$('.fk-gem').forEach(el => el.addEventListener('pointerdown', e => { e.stopPropagation(); pickGem(el); }));
@@ -610,6 +612,28 @@ const Tank = (() => {
     }, 1400);
   }
 
+  // 上古靈泉（2026-12-16 使用者）：滴一滴在水裡，全部的魚一起有效：還在長大的魚長大一級，大魚馬上吐一次寶物
+  const SPRING_LS = 10;   // 一滴＝1 顆中品靈石（以下品算 10）
+  function useSpring() {
+    if (!T.spring || !T.fish.length) return;
+    if (!confirm(`要滴一滴「上古靈泉」到水裡嗎？\n還在長大的魚會長大一級，大魚會馬上吐一次寶物。（還有 ${T.spring} 滴）`)) return;
+    T.spring--;
+    const grown = []; let gems = 0;
+    T.fish.forEach(f => {
+      if (f.g < 3) { f.g++; f.st = 0; grown.push(f); }
+      else for (let k = 0; k <= (f.e || 0) && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); gems++; }
+    });
+    save();
+    const tank = $('#fkTank');
+    if (tank) fx(tank.clientWidth / 2, -10, ['💧', '✨', '💧'], 'food');
+    tone2([[784, 0, 0.12], [1047, 0.12, 0.12], [1319, 0.24, 0.3]]);
+    setTimeout(() => {
+      if (!curBack) return;
+      show(curBack);
+      toast([grown.length ? `🎉 ${grown.length} 條魚長大了一級！` : '', gems ? `大魚吐了 ${gems} 個寶物，點一下收起來！` : ''].filter(Boolean).join('　') || '靈泉滴下去了', 2800);
+    }, 1200);
+  }
+
   /* ---------------- 靈魚池商店 ---------------- */
   function showShop(back, tab) {
     tab = tab || 'fish';
@@ -625,7 +649,10 @@ const Tank = (() => {
         <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">吐：${dropText(s.id)} ${dropIcons(s.id, 14)}<br>能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
         ${T.fish.length >= MAX_FISH ? '<button class="btn ghost small-btn" disabled>靈魚池滿了</button>' : btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('');
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
-        <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>`;
+        <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>
+        <div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">💧</div>
+        <div class="g-item-txt"><b>上古靈泉（一滴）</b><span class="muted">滴進水裡，全部的魚一起有效：還在長大的魚直接長大一級，大魚馬上吐一次寶物</span><span class="g-price">${LS.icon('中品', 16)} 1 顆中品靈石　（現在有 ${T.spring} 滴）</span></div>
+        <button class="btn primary small-btn" id="fkBuySpring" ${Game.ls() >= SPRING_LS ? '' : 'disabled'}>${Game.ls() >= SPRING_LS ? '購買' : '靈石不夠'}</button></div>`;
     else if (tab === 'decor') rows = DECOR.map(d => `<div class="g-item"><div class="g-item-pic fk-pic">${decorSvg(d.id, 40)}</div>
         <div class="g-item-txt"><b>${d.n}</b><span class="muted">放進靈魚池後可以拖到喜歡的位置，點一下會動</span><span class="g-price">💰 ${fmt(d.p)}</span></div>${btn('decor:' + d.id, d.p, T.decor.includes(d.id))}</div>`).join('');
     else if (tab === 'gems') {
@@ -652,6 +679,14 @@ const Tank = (() => {
     $('#fkGo').onclick = () => show(back);
     // 回單字：回到開始練習後的單字首頁（綠框那頁）
     $('#fkVocab').onclick = () => (typeof showHome === 'function' ? showHome() : back());
+    const bsp = document.getElementById('fkBuySpring');
+    if (bsp) bsp.onclick = () => {
+      if (Game.ls() < SPRING_LS || !confirm('要花 1 顆中品靈石買一滴「上古靈泉」嗎？')) return;
+      Game.addLs(-SPRING_LS); T.spring = (T.spring || 0) + 1; save();
+      tone2([[523, 0, 0.1], [784, 0.1, 0.1], [1047, 0.2, 0.25]]);
+      toast('買到一滴上古靈泉！到靈魚池按「💧 靈泉」滴進水裡');
+      showShop(back, tab);
+    };
     $$('[data-color]').forEach(b => (b.onclick = () => { T.color = b.dataset.color; save(); showShop(back, tab); }));
     const sell = $('#fkSell');
     if (sell) sell.onclick = () => {
