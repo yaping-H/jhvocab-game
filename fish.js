@@ -407,9 +407,11 @@ const Tank = (() => {
           o.el.style.transform = `translate(${o.x}px, ${o.y}px)`;
           continue;
         }
+        if (o.eat > 0 && !o.cd) { o.tx = o.ftx; o.ty = o.fty; }   // 餵食中：繞完障礙、撞完別的魚，繼續往飼料游
         const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy);
-        if (d < 6) pick(o);
-        const v = o.sp * (o.boost > 0 ? 6 : 1) * (hp(o.f) <= 0.25 ? 0.5 : 1);
+        if (d < 6) { if (o.eat > 0 && o.tx === o.ftx) o.eat = 0; pick(o); }
+        if (o.eat > 0) o.eat--;
+        const v = o.sp * (o.boost > 0 ? 6 : o.eat > 0 ? 2.2 : 1) * (hp(o.f) <= 0.25 && !(o.eat > 0) ? 0.5 : 1);
         if (o.boost > 0) o.boost--;
         if (o.cd) o.cd--;
         let mx = dx / (d || 1) * v, my = dy / (d || 1) * v * 0.7;
@@ -589,7 +591,8 @@ const Tank = (() => {
     const W = tank.clientWidth;
     const cx = W * (0.3 + Math.random() * 0.4);
     fx(cx, -10, ['•', '•', '•', '•', '•', '•', '•', '•'], 'food');
-    (tank._fish || []).forEach(o => { o.tx = cx - 30 + Math.random() * 40; o.ty = 40 + Math.random() * 60; o.boost = 20; });
+    // 每條魚都游到飼料那裡（比平常快一點），到了才再自己亂游（2026-12-16 使用者）
+    (tank._fish || []).forEach(o => { o.ftx = Math.max(10, Math.min(W - o.fw - 10, cx - o.fw / 2 + Math.random() * 40 - 20)); o.fty = 30 + Math.random() * 50; o.tx = o.ftx; o.ty = o.fty; o.eat = 900; o.boost = 0; o.cd = 0; });
     tone2([[660, 0, 0.1], [880, 0.1, 0.1], [1100, 0.2, 0.2]]);
     setTimeout(() => {
       // 重畫生命條，躺著的魚起來游
@@ -598,9 +601,15 @@ const Tank = (() => {
       const s = document.querySelector('.fk-status');
       if (s) s.innerHTML = `😊 魚都吃飽了！<span>飼料：<b>${T.food}</b> 份</span><span>魚：${T.fish.length} / ${MAX_FISH}</span>`;
       // 長大了：重畫靈魚池並慶祝；沒長大也更新進度點點
-      setTimeout(() => {
+      // 等魚游到飼料那邊吃完（最多 7 秒）才重畫，重畫後魚留在原來的位置（2026-12-16 使用者）
+      const t0 = Date.now();
+      const wait = () => { if (document.body.contains(tank) && Date.now() - t0 < 7000 && (tank._fish || []).some(o => o.eat > 0)) return setTimeout(wait, 300); redraw(); };
+      setTimeout(wait, 900);
+      const redraw = () => {
         if (!document.body.contains(tank) || !curBack) return;
+        const pos = {}; (tank._fish || []).forEach(o => { pos[o.el.dataset.i] = [o.x, o.y, o.dir, o.face]; });
         show(curBack);
+        ($('#fkTank')._fish || []).forEach(o => { const p = pos[o.el.dataset.i]; if (p) { [o.x, o.y, o.dir, o.face] = p; o.tx = o.x; o.ty = o.y; } });
         const happy = grown.concat(evolved);
         if (happy.length) {
           tone2([[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.3]]);
@@ -609,7 +618,7 @@ const Tank = (() => {
           const t2 = $('#fkTank');
           $$('.fk-fish', t2).forEach(el => { if (happy.includes(T.fish[+el.dataset.i])) { const o = (t2._fish || []).find(z => z.el === el); if (o) fx(o.x + 20, o.y, ['🎉', '⭐', '✨']); } });
         } else if (gems) toast(`魚在缸底吐了 ${gems} 個寶物，點一下收起來！`, 2500);
-      }, 900);
+      };
     }, 1400);
   }
 
