@@ -1322,6 +1322,7 @@
     if (!document.getElementById('cvSents')) return;
     const me = ++tok;
     document.getElementById('cvTitle').textContent = sp ? `${sp.v.les.name}・第 ${sp.v.no} 段｜${d.title}` : d.title;
+    if (sp) spFsBind();
     if (OWN) { if (d.mp4) OWNMP4[d.yt] = d.mp4; await ownLoad().catch(() => { /* */ }); }
     // 這一課的生字（單字術：課本那一課的字）一開始就粗體（2026-12-14 使用者）
     const lesW = (() => {
@@ -1516,7 +1517,7 @@
     showList('', localStorage.getItem(TABKEY));
   });
   function showList(msg, tab) {
-    document.body.classList.remove('sp-vid');
+    document.body.classList.remove('sp-vid', 'sp-full'); spFsExit();
     loadJclip();
     stopRun();
     tab = tab || localStorage.getItem(TABKEY) || 'today';
@@ -1815,7 +1816,7 @@
   }
 
   function play(p, k, seg0 = 0) {
-    document.body.classList.remove('sp-vid');
+    document.body.classList.remove('sp-vid', 'sp-full');
     const g0 = p.groups[k];
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
@@ -2408,6 +2409,10 @@
 .sp-w i{position:absolute;right:6px;top:6px;font-style:normal}
 .sp-w.on{border-color:#ffb300;background:#fff6d6;transform:scale(1.06);box-shadow:0 0 0 3px rgba(255,179,0,.25)}
 .sp-vid #topbar{display:none}
+.sp-vid #cvTitle{display:flex;align-items:center;gap:8px}.sp-fsb{margin-left:auto;flex:none;border:1px solid #cfd6e4;background:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:14px;cursor:pointer}
+.sp-full .cv-play > .cnr-back{display:none}.sp-full #cvTitle{position:fixed;right:6px;top:6px;z-index:9;margin:0}.sp-full #cvTitle{font-size:0}.sp-full .sp-fsb{font-size:13px;background:rgba(0,0,0,.55);color:#fff;border:0}
+.sp-full .cv-play{padding-top:0;margin-top:0}.sp-full .cv-fs,.sp-full .cv-play > .cv-bar{display:none!important}
+.sp-vid.sp-full .cv-play #cvBox{height:62vh;border-radius:0}.sp-vid.sp-full .cv-play .sp-words{top:62vh}
 .sp-vid .cv-play #cvBox{aspect-ratio:auto;height:52vh;top:0}
 .sp-vid .cv-play .sp-words{position:sticky;top:52vh;z-index:5;background:var(--card,#fff);margin:0 -4px;padding:8px 4px 8px}`;
   /* ---------- 試做：短影片學單字（2026-12-16 使用者：先試翰林八上第 5 課） ----------
@@ -2524,6 +2529,21 @@
     spMode = { v, ws: W.words, nx, auto: !!auto };
     const go = () => openVid(id);
     if (spEl) { spAfter = go; history.back(); } else go();
+  }
+  // 「全螢幕」（標題那一行）：收起上面那些，影片放大；字卡和互動字幕留著（不是影片自己的全螢幕）；記住開關（2026-12-16 使用者）
+  const SPFK = 'sp-full';
+  function spFsExit() { try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) { /* */ } }
+  function spFsSet(on, gesture) {
+    document.body.classList.toggle('sp-full', on);
+    const b = document.getElementById('spFs'); if (b) b.textContent = on ? '✕ 結束全螢幕' : '⛶ 全螢幕';
+    if (on && gesture && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { /* iPhone：只收起上面那些 */ });
+    if (!on) spFsExit();
+  }
+  function spFsBind() {
+    const t = document.getElementById('cvTitle'); if (!t) return;
+    t.insertAdjacentHTML('beforeend', '<button class="sp-fsb" id="spFs" type="button">⛶ 全螢幕</button>');
+    document.getElementById('spFs').onclick = () => { const on = !document.body.classList.contains('sp-full'); localStorage.setItem(SPFK, on ? '1' : ''); spFsSet(on, true); };
+    spFsSet(localStorage.getItem(SPFK) === '1', false);
   }
   // 字卡：點字卡跳到說這個字的地方；說到的時候亮起來（回傳每次播放時間更新要呼叫的函式）
   function spCards(sp) {
