@@ -472,7 +472,7 @@
   // 例：14,000 字 → 0.78 → 托福 4,007 字的第 3,116 個字那裡；那個字在哪一包，就從那一包開始。沒測過就第 1 包
   // 托福、雅思的段名「第 N 包・a–b」畫面上寫成「第 N 卷・a–b」（原本叫「重」，2026-12-15 改「卷」）（2026-12-14 使用者：呼應修仙）；存進度還是用原本的段名
   const ZHN = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-  const lesTx = l => String(l || '').replace(/^第 (\d+) 包/, (_, n) => `第 ${n} 卷`).replace(/^基礎字(?!（)/, '基礎字（國中小）');   // 2026-12-15 使用者：「重」改成「卷」
+  const lesTx = l => String(l || '').replace(/^第 (\d+) 包/, (_, n) => `第 ${n} 卷`).replace(/^基礎字(?!（)/, '基礎字（國中小）').replace('卷（國小）', '卷（國中小）');   // 多益第 3 卷畫面上叫「國中小」（2026-12-16 使用者）   // 2026-12-15 使用者：「重」改成「卷」
   // 很簡單的字（國中 2000、A1–A2）在最後的「基礎字」，不算重數
   const tested = () => { try { return (load().gcfg || {}).hb != null; } catch (e) { return false; } };
   // 建議起點（2026-12-15 使用者定的兩個點，中間照比例、兩頭往外延伸，最少第一重、最多最後一重）：
@@ -1645,7 +1645,7 @@
         // 補充包：選好課，下面每組一個框（列出那組的字），點哪一組就背哪一組（2026-12-15 使用者）
         if (dk === 'sup') top += les.map((b, i) => `<div class="cnr-groups cnr-lesg" data-li="${i}" ${b === cur ? '' : 'style="display:none"'}>${grpH.get(b) || ''}</div>`).join('');
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
-        if (di && !isJH(dk)) top += `${rec && dk === 'toeic' ? '<p class="muted small" style="margin:0">多益分三卷：第 1 卷是國高中課本以外的字（銜接高中畢業後），第 2 卷（高中）是大考 3–6 級的字，第 3 卷（國小）是國中小的基礎字。看自己的程度決定從哪一卷開始。</p>' : ''}${rec && dk !== 'toeic' ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
+        if (di && !isJH(dk)) top += `${rec && dk === 'toeic' ? '<p class="muted small" style="margin:0">多益分三卷：第 1 卷是國高中課本以外的字（銜接高中畢業後），第 2 卷（高中）是大考 3–6 級的字，第 3 卷（國中小）是國中小的基礎字。看自己的程度決定從哪一卷開始。</p>' : ''}${rec && dk !== 'toeic' ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
