@@ -1407,6 +1407,7 @@ function installHint() {
 }
 // iOS 規定聲音要等使用者點一下才能播：先顯示「開始」畫面
 function showStart() {
+  if (window.WS_PLAY && window.RET_BACK) return RET_BACK();   // 單字術裡的遊戲頁（wordshu.pages.dev/play/）：沒有冒險版首頁，回單字術（2026-12-16 使用者）
   screen(`<button class="action pt-home" id="goTest"><h3>🎯 實力測驗</h3><p>3～5 分鐘測出你的單字量，看看自己是什麼修為境界，也告訴你該從哪一包開始背。</p></button>
   <button class="cnr-entry g-start-entry" id="startBtn"><span class="start-icon g-start-icon">Aa</span>
     <span><b>國中英文單字王・冒險版</b><small>會考 2000 字・康軒／翰林課本單字・請打開聲音（iPhone 靜音開關也要關掉）</small></span></button>
@@ -1430,7 +1431,7 @@ async function boot() {
   showStart();
   // 從單字術點 💰 過來（網址後面 #mine）：直接打開「我的角色和魚缸」
   // 從單字術過來（?ret=單字術網址）：按「返回」回單字術原本的地方（2026-12-14 使用者）
-  const ret = new URLSearchParams(location.search).get('ret') || '';
+  const ret = new URLSearchParams(location.search).get('ret') || (window.WS_PLAY ? WS_PLAY.home + '#cnr' : '');
   const okRet = /^(https:\/\/wordshu\.pages\.dev\/|http:\/\/127\.0\.0\.1:\d+\/)/.test(ret);
   // 回單字術：能「上一頁」就用上一頁，瀏覽器會把單字術原本的畫面（練到哪裡）直接還原（2026-12-15 使用者）
   const goBack = okRet ? () => { if (history.length > 1 && document.referrer && document.referrer.startsWith(new URL(ret).origin)) history.back(); else location.href = ret; } : () => showStart();
@@ -1441,6 +1442,13 @@ async function boot() {
     hb.addEventListener('click', e => { e.stopImmediatePropagation(); e.preventDefault(); goBack(); }, true);
     const lab = () => { if (!hb.hidden && hb.textContent !== '← 單字術') hb.textContent = '← 單字術'; };
     new MutationObserver(lab).observe(hb, { childList: true, attributes: true }); lab();
+  }
+  // 單字術裡的遊戲頁（2026-12-16 使用者：單字術的人要一直留在單字術）：網址留著 #mine 這些，重新整理還是同一頁；沒帶就開「我的角色和靈魚池」
+  if (window.WS_PLAY) {
+    document.title = '單字術-影音互動';
+    const t = document.getElementById('title'); if (t) t.textContent = '單字術';
+    history.replaceState = (f => function (st, ti, u) { return u === location.pathname ? f.call(history, st, ti, location.pathname + location.search + location.hash) : f.apply(history, arguments); })(history.replaceState);
+    if (!/^#(tank|char|mine|chest|shop)$/.test(location.hash)) location.hash = 'mine';
   }
   if (location.hash === '#tank' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname); Tank.show(goBack); }
   else if (location.hash === '#char' && Game.showChar) { history.replaceState(null, '', location.pathname); Game.showChar(goBack); }
