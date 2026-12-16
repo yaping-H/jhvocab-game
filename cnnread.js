@@ -829,6 +829,11 @@
     .cv-play .cv-en { font-size:calc(20px * var(--cvs, 1)); } .cv-play .cv-zh { font-size:calc(16px * var(--cvs, 1)); }
   }
   .cv-chips { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0; }
+  .cv-vrow { display:flex; align-items:center; gap:8px; margin:4px 0 8px; }
+  .cv-ver { flex:none; font:inherit; font-size:15px; font-weight:700; padding:8px 6px; border:1px solid #cfd6e4; border-radius:10px; background:#fff; color:inherit; }
+  .cv-grades { display:flex; gap:4px; flex:1; min-width:0; }
+  .cv-gb { flex:1 1 0; min-width:0; font:inherit; font-size:15px; font-weight:700; padding:8px 0; border:1px solid #cfd6e4; border-radius:10px; background:#fff; color:inherit; cursor:pointer; white-space:nowrap; }
+  .cv-gb.on { background:#2f6fe4; border-color:#2f6fe4; color:#fff; }
   .cv-lessons { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
   .cv-les { display:flex; flex-direction:column; gap:6px; }
   .cv-parts { display:flex; flex-wrap:wrap; gap:6px; }
@@ -1274,7 +1279,13 @@
       if (!msg) introFold('vid', box);
       document.getElementById('cvPick').innerHTML =
         (levels.length > 1 ? `<div class="cv-chips">${levels.map(l => `<button class="btn small ${l === lv ? 'primary' : ''}" data-lv="${esc(l.id)}">${esc(l.name)}</button>`).join('')}</div>` : '') +
-        `<div class="cv-chips">${books().map(b => `<button class="btn small ${b === bk ? 'primary' : ''}" data-bk="${esc(b.id)}">${esc(b.name)}</button>`).join('')}</div>`;
+        (() => {   // 一排：左邊版本（下拉，預設翰林），右邊年級按鈕（2026-12-16 使用者）
+          const ver = b => (String(b.name).match(/對應(.+?)版/) || [])[1] || '';
+          const grade = b => String(b.name).replace(/[（(].*$/, '').trim();
+          const vers = [...new Set(books().map(ver))], cv = ver(bk);
+          return `<div class="cv-vrow"><select class="cv-ver" id="cvVer" aria-label="版本">${vers.map(x => `<option value="${esc(x)}" ${x === cv ? 'selected' : ''}>${esc(x || '全部')}版</option>`).join('')}</select>
+            <div class="cv-grades">${books().filter(b => ver(b) === cv).map(b => `<button class="cv-gb ${b === bk ? 'on' : ''}" data-bk="${esc(b.id)}">${esc(grade(b))}</button>`).join('')}</div></div>`;
+        })();
       document.getElementById('cvList').innerHTML = (bk.lessons || []).map(ls => {
         const segs = spSegs(ls);
         // 有短片的課：一課一包，每段短片＋這段的字＝一組（2026-12-16 使用者：取代長影片）
@@ -1293,6 +1304,11 @@
       }).join('');
     };
     draw();
+    document.getElementById('cvPick').onchange = e => {
+      if (e.target.id !== 'cvVer') return;
+      const v = e.target.value, b = books().find(x => ((String(x.name).match(/對應(.+?)版/) || [])[1] || '') === v);
+      if (b) { bk = b; localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
+    };
     document.getElementById('cvPick').onclick = e => {
       const a = e.target.closest('[data-lv]'), b = e.target.closest('[data-bk]');
       if (a) { lv = levels.find(l => l.id === a.dataset.lv) || lv; bk = books()[0]; localStorage.setItem('cvOwnLv', lv.id); }
