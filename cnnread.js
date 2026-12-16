@@ -1407,6 +1407,9 @@
             if (sents.scrollHeight > sents.clientHeight + 4 && getComputedStyle(sents).overflowY !== 'visible') {
               const a = els[k].getBoundingClientRect(), b = sents.getBoundingClientRect();
               sents.scrollTo({ top: sents.scrollTop + a.top - b.top - sents.clientHeight / 2 + a.height / 2, behavior: 'smooth' });
+            } else if (sp && document.getElementById('spW')) {   // 短影片：這一句貼齊在字卡下面（上一句的中文不要露出來）
+              const top = document.getElementById('cvBox').offsetHeight + document.getElementById('spW').offsetHeight;   // 影片和字卡黏在上面時，字卡下緣的位置
+              window.scrollTo({ top: window.scrollY + els[k].getBoundingClientRect().top - top - 2, behavior: 'smooth' });
             } else els[k].scrollIntoView({ block: 'center', behavior: 'smooth' });
           }
         }
@@ -2405,9 +2408,8 @@
 .sp-w i{position:absolute;right:6px;top:6px;font-style:normal}
 .sp-w.on{border-color:#ffb300;background:#fff6d6;transform:scale(1.06);box-shadow:0 0 0 3px rgba(255,179,0,.25)}
 .sp-vid #topbar{display:none}
-.sp-vid .cv-play #cvBox{aspect-ratio:auto;height:44vh;top:0}
-.sp-vid .cv-play .sp-words{position:sticky;top:44vh;z-index:5;background:var(--card,#fff);margin:0 -4px;padding:8px 4px 8px}
-.sp-vid .cv-play .cv-s{scroll-margin-top:calc(44vh + 96px)}`;
+.sp-vid .cv-play #cvBox{aspect-ratio:auto;height:52vh;top:0}
+.sp-vid .cv-play .sp-words{position:sticky;top:52vh;z-index:5;background:var(--card,#fff);margin:0 -4px;padding:8px 4px 8px}`;
   /* ---------- 試做：短影片學單字（2026-12-16 使用者：先試翰林八上第 5 課） ----------
      一段短影片（約 30 秒）＋這段教的字＝一組。上面是直的影片，下面是這段的字卡（左右滑）；
      點字卡跳到影片說這個字的地方，說到的時候字卡會亮。影片看完接著做練習（看影片算一項，完成規則和今日任務一樣），再「下一段」。
