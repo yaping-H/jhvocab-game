@@ -1219,7 +1219,7 @@
   // 影片看完：蓋在影片上三個大按鈕（開始背這課單字／下一課／再看一次），不自動跳走（2026-12-14 使用者要的）
   function ownEnd(id, me) {
     if (me !== tok) return;
-    if (spMode && spMode.v.id === id) return spEnd(spMode, me);
+    if (spMode && spMode.v.vid === id) return spEnd(spMode, me);
     const box = document.getElementById('cvEnd'), w = ownWhere(id);
     if (!box || !w) return;
     const n = w.ls.n ? `・${w.ls.n} 個單字` : '';
@@ -1288,6 +1288,7 @@
         })();
       document.getElementById('cvList').innerHTML = (bk.lessons || []).map(ls => {
         const segs = spSegs(ls);
+        if (!segs.length && spFullOf(ls)) return `<div class="cv-les sp-les" data-full="${esc(ls.id)}"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}</div><div class="sp-row"><p class="muted small">讀取中…</p></div></div>`;
         // 有短片的課：一課一包，每段短片＋這段的字＝一組（2026-12-16 使用者：取代長影片）
         if (segs.length) return `<div class="cv-les sp-les"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}</div>
           <div class="sp-row">${segs.map((v, i) => `<button class="sp-card" data-sp="${esc(v.id)}">
@@ -1329,8 +1330,10 @@
   }
   async function openVid(id) {
     stopRun();
-    const sp = spMode && spMode.v.id === id ? spMode : (spMode = null);   // 短影片試做：下面多一排這段的字卡
-    document.body.classList.toggle('sp-vid', !!sp);   // 短影片：收起最上面那排，影片大一點
+    const sp = spMode && spMode.v.vid === id ? spMode : (spMode = null);   // 短影片試做：下面多一排這段的字卡
+    document.body.classList.toggle('sp-vid', !!sp);
+    document.body.classList.toggle('sp-wide', !!(sp && sp.v.vid !== sp.v.id));   // 完整版是橫的：影片框照 16:9，下面字幕多一點空間
+    if (sp && sp.v.vid !== sp.v.id) document.body.style.setProperty('--spH', Math.min(innerWidth * 9 / 16 + 56, innerHeight * 0.5) + 'px');   // 短影片：收起最上面那排，影片大一點
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     screen(`<div class="card cnr-play cv-play">
       <button class="cnr-back" id="cnrBack">← <span class="cv-lx">影片</span>清單</button>
@@ -1344,7 +1347,7 @@
     try { d = OWN ? await ownGet(`vid/${id}.json`) : await cvGet(`vid/${id}.bin`); } catch (e) { const t = document.getElementById('cvTitle'); if (t) t.textContent = '這部影片讀不出來（可能已經取消發佈）'; return; }
     if (!document.getElementById('cvSents')) return;
     const me = ++tok;
-    document.getElementById('cvTitle').textContent = sp ? `${sp.v.les.name}・第 ${sp.v.no} 段｜${d.title}` : d.title;
+    document.getElementById('cvTitle').textContent = sp ? `${sp.v.les.name}・第 ${sp.v.no} ${sp.v.vid !== sp.v.id ? '組' : '段'}｜${d.title}` : d.title;
     if (sp) spFsBind();
     if (OWN) { if (d.mp4) OWNMP4[d.yt] = d.mp4; await ownLoad().catch(() => { /* */ }); }
     // 這一課的生字（單字術：課本那一課的字）一開始就粗體（2026-12-14 使用者）
@@ -1353,7 +1356,10 @@
       return new Set(dk ? (dk.words || []).filter(x => x.les === wh.ls.les).map(x => String(x.w).toLowerCase()) : []);
     })();
     makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => ownEnd(id, me) : undefined);
-    if (sp && sp.auto) { sp.auto = false; Promise.race([playerReady, sleep(3000)]).then(() => { if (me === tok) try { player.playVideo(); } catch (e) { /* */ } }); }   // 練完上一段：下一段自動播（2026-12-16 使用者）
+    if (sp && (sp.auto || sp.v.t0 > 0)) {   // 完整版分段：從這一組開始的地方播；練完上一組：自動播
+      const au = sp.auto; sp.auto = false;
+      Promise.race([playerReady, sleep(3000)]).then(() => { if (me !== tok) return; try { if (sp.v.t0 > 0) player.seekTo(sp.v.t0, true); if (au) player.playVideo(); } catch (e) { /* */ } });
+    }   // 練完上一段：下一段自動播（2026-12-16 使用者）
     const forms = d.forms || {}, dict = d.words || {};
     const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
     const mine = () => new Set(allW().map(w => w.w));   // 綠底線＝已經在你的生字裡
@@ -1411,6 +1417,7 @@
         if (playing) { const eb = document.getElementById('cvEnd'); if (eb && !eb.hidden) eb.hidden = true; }   // 又開始播（例如從 YouTube 的控制列）→ 收起片尾按鈕
         if (t < 0) continue;
         if (spHi) spHi(t);
+        if (sp && !sp.stopped && t >= sp.v.t1) { sp.stopped = true; try { player.pauseVideo(); } catch (e) { /* */ } spEnd(sp, me); }   // 完整版：念完這一組的字就停，去練習
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
         // 逐字：這一句裡念到哪一段
@@ -1540,7 +1547,7 @@
     showList('', localStorage.getItem(TABKEY));
   });
   function showList(msg, tab) {
-    document.body.classList.remove('sp-vid', 'sp-full'); spFsExit();
+    document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide'); spFsExit();
     loadJclip();
     stopRun();
     tab = tab || localStorage.getItem(TABKEY) || 'today';
@@ -1839,7 +1846,7 @@
   }
 
   function play(p, k, seg0 = 0) {
-    document.body.classList.remove('sp-vid', 'sp-full');
+    document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide');
     const g0 = p.groups[k];
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
@@ -2420,7 +2427,7 @@
   const SP_CSS = `.sp-on{overflow:hidden}
 .sp-wrap{position:fixed;inset:0;z-index:60;background:var(--bg,#f3f5fa);overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:40px}
 .sp-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid #e3e7f0}
-.sp-les{margin:6px 0 16px}.sp-lh{font-weight:800;margin:0 14px 8px}.sp-lh small{font-weight:400;color:#6b7385}.cv-lessons .sp-lh{margin:0 0 8px}.cv-lessons .sp-row{padding:0 0 6px}.cv-lessons .sp-card{flex:0 0 31%}
+.sp-les{margin:6px 0 16px}.sp-lh{font-weight:800;margin:0 14px 8px}.sp-lh small{font-weight:400;color:#6b7385}.cv-lessons .sp-lh{margin:0 0 8px}.cv-lessons .sp-row{padding:0 0 6px}.cv-lessons .sp-card{flex:0 0 31%}.sp-card-w video{object-fit:cover}
 .sp-row{display:flex;gap:10px;overflow-x:auto;padding:0 14px 6px;scroll-snap-type:x mandatory}
 .sp-card{flex:0 0 42%;scroll-snap-align:start;display:flex;flex-direction:column;gap:2px;text-align:left;background:#fff;border:2px solid #dfe4ee;border-radius:14px;padding:6px;font:inherit;cursor:pointer}
 .sp-card.done{border-color:#4caf50}.sp-card video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#000;pointer-events:none}
@@ -2438,7 +2445,8 @@
 .sp-vid.sp-full .cv-play #cvBox{height:62vh;border-radius:0}.sp-vid.sp-full .cv-play .sp-words{top:62vh}
 .sp-vid .cv-play #cvBox{aspect-ratio:auto;height:52vh;top:0}
 .sp-vid:not(.sp-full) #cvTitle{position:sticky;top:0;z-index:8;background:var(--card,#fff);margin:0;padding:6px 0}.sp-vid:not(.sp-full) .cv-play #cvBox{top:var(--spT,0px)}.sp-vid:not(.sp-full) .cv-play .sp-words{top:calc(52vh + var(--spT,0px))}
-.sp-vid .cv-play .sp-words{position:sticky;top:52vh;z-index:5;background:var(--card,#fff);margin:0 -4px;padding:8px 4px 8px}`;
+.sp-vid .cv-play .sp-words{position:sticky;top:52vh;z-index:5;background:var(--card,#fff);margin:0 -4px;padding:8px 4px 8px}
+.sp-vid.sp-wide .cv-play #cvBox{height:var(--spH)}.sp-vid.sp-wide .cv-play .sp-words{top:var(--spH)}.sp-vid.sp-wide:not(.sp-full) .cv-play .sp-words{top:calc(var(--spH) + var(--spT,0px))}`;
   /* ---------- 試做：短影片學單字（2026-12-16 使用者：先試翰林八上第 5 課） ----------
      一段短影片（約 30 秒）＋這段教的字＝一組。上面是直的影片，下面是這段的字卡（左右滑）；
      點字卡跳到影片說這個字的地方，說到的時候字卡會亮。影片看完接著做練習（看影片算一項，完成規則和今日任務一樣），再「下一段」。
@@ -2464,16 +2472,39 @@
   const spBack = () => { if (spEl) history.back(); };
   async function spLessons() {
     const cat = await ownLoad(), out = [];
-    for (const lv of cat.levels || []) for (const bk of lv.books || []) for (const ls of bk.lessons || []) if (spSegs(ls).length) out.push({ ...ls, book: bk.name });
+    for (const lv of cat.levels || []) for (const bk of lv.books || []) for (const ls of bk.lessons || []) if (spSegs(ls).length || spFullOf(ls)) out.push({ ...ls, book: bk.name });
     return out;
   }
   // 從一般背單字的畫面回來：先回影片學習列表，再打開短影片列表
   function spBackTo(msg) { if (run) stopRun(); toList(msg || '', 'vid'); }
+  // 試做：沒有短片的課用完整版，念完約 10 個這課的字就停下來練習，練完接著播（2026-12-16 使用者：先試九下第 1 課）
+  const SP_FULL = ['h9b-01'];
+  const spFullOf = ls => SP_FULL.includes(ls.id) && !spSegs(ls).length ? (ls.videos || []).find(v => v.kind === '完整版' && v.mp4) || null : null;
+  const spSegList = {};
+  // 這一課的每一組（短片：每段一組；完整版：照停的地方分組）；vid＝要播的影片，t0～t1＝這一組在影片裡的時間
+  async function spLesSegs(ls) {
+    const f = spFullOf(ls);
+    if (f) { await spWords(f.id + '~1'); return (spSegList[ls.id] || []).map(v => ({ ...v, les: ls })); }
+    return spSegs(ls).map((v, i) => ({ ...v, vid: v.id, t0: 0, t1: Infinity, no: i + 1, les: ls }));
+  }
   // 這一課的短片（每段都有自己的影片檔才算）
   const spSegs = ls => { const s = (ls.videos || []).filter(v => v.kind !== '完整版'); return s.length && s.every(v => v.mp4) ? s : []; };
   // 課卡：看到才載影片的第一格；每段幾個字、讀完打 ✓
   function spFillCards(box) {
     if (!box) return;
+    // 完整版分組的課：算好停的地方再畫卡片
+    box.querySelectorAll('[data-full]').forEach(async el => {
+      const ls = ownCat && [].concat(...(ownCat.levels || []).map(l => [].concat(...(l.books || []).map(b => b.lessons || [])))).find(x => x.id === el.dataset.full);
+      if (!ls) return;
+      try {
+        const segs = await spLesSegs(ls);
+        el.removeAttribute('data-full');
+        el.querySelector('.sp-row').innerHTML = segs.map(v => `<button class="sp-card sp-card-w" data-sp="${esc(v.id)}">
+          <video data-src="${esc(v.mp4 + '#t=' + (v.t0 + 1).toFixed(1))}" preload="none" muted playsinline></video>
+          <b>第 ${v.no} 組</b><small>${esc(v.title)}</small><small class="sp-n" data-n="${esc(v.id)}"></small></button>`).join('');
+        spFillCards(el);
+      } catch (e) { /* */ }
+    });
     const lr = new Set(Object.values(load().learn || {}).flat());
     const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { const vv = en.target; vv.preload = 'metadata'; vv.src = vv.dataset.src; io.unobserve(vv); } }), { rootMargin: '200px' }) : null;
     box.querySelectorAll('video[data-src]').forEach(vv => io ? io.observe(vv) : (vv.src = vv.dataset.src));
@@ -2515,7 +2546,8 @@
     if (spCache[id]) return spCache[id];
     const cat = await ownLoad();
     let ls = null, deck = 'jhh';
-    for (const lv of cat.levels || []) for (const b of lv.books || []) for (const x of b.lessons || []) if (x.videos.some(v => v.id === id)) { ls = x; deck = lv.deck || (lv.id === 'jh' ? 'jhh' : deck); }
+    const rid = String(id).split('~')[0];
+    for (const lv of cat.levels || []) for (const b of lv.books || []) for (const x of b.lessons || []) if (x.videos.some(v => v.id === rid)) { ls = x; deck = lv.deck || (lv.id === 'jh' ? 'jhh' : deck); }
     if (!ls) throw new Error('none');
     if (!spLP[ls.id]) spLP[ls.id] = spLoadLes(ls, deck).catch(e => { delete spLP[ls.id]; throw e; });   // 同一課只讀一次
     await spLP[ls.id];
@@ -2523,7 +2555,8 @@
   }
   const spLP = {};
   async function spLoadLes(ls, deck) {
-    const segIds = ls.videos.filter(v => v.kind !== '完整版').map(v => v.id);
+    const full = spFullOf(ls);
+    const segIds = full ? [full.id] : ls.videos.filter(v => v.kind !== '完整版').map(v => v.id);
     const ds = await Promise.all(segIds.map(x => ownGet(`vid/${x}.json`)));
     const P = allP(), byW = new Map(P.map(w => [w.w.toLowerCase(), w]));
     const dk = DECKS()[deck], lesW = dk ? (dk.words || []).filter(x => x.les === ls.les).map(x => String(x.w).toLowerCase()) : [];
@@ -2552,14 +2585,36 @@
         for (const lem of lesW) { if (taken.has(lem)) continue; const k = toks.findIndex(t => t === lem || forms[t] === lem || (lem.length > 2 && t.startsWith(lem) && /^(s|es|ed|d|ing)$/.test(t.slice(lem.length)))); if (k >= 0) add(n, lem, s, k, ''); }
       }
     });
-    segIds.forEach((sid, n) => { spCache[sid] = { d: ds[n], words: [...outs[n].values()].sort((a, b) => a.t0 - b.t0) }; });
+    if (!full) { segIds.forEach((sid, n) => { spCache[sid] = { d: ds[n], words: [...outs[n].values()].sort((a, b) => a.t0 - b.t0) }; }); return; }
+    // 完整版：每念到約 10 個字，在那一句（或後面兩句裡停頓最長的地方）講完時停；最後一組太少就併到前一組
+    const d = ds[0], S = d.sents || [], all = [...outs[0].values()].sort((a, b) => a.t0 - b.t0);
+    const siOf = x => { let k = 0; for (let i = 0; i < S.length; i++) if (S[i][1] <= x.t0 + 0.01) k = i; return k; };
+    all.forEach(x => { x.si = siOf(x); });
+    const groups = [];
+    for (let i = 0; i < all.length;) {
+      if (all.length - i <= 12) { groups.push({ ws: all.slice(i), cut: -1 }); break; }
+      const s10 = all[i + 9].si;
+      let best = s10, gap = -1;
+      for (let c = s10; c <= Math.min(s10 + 2, S.length - 2); c++) { const g = S[c + 1][1] - S[c][2]; if (g > gap) { gap = g; best = c; } }
+      let j = i; while (j < all.length && all[j].si <= best) j++;
+      groups.push({ ws: all.slice(i, j), cut: best }); i = j;
+    }
+    if (groups.length > 1 && groups[groups.length - 1].ws.length < 5) { const l = groups.pop(), p = groups[groups.length - 1]; p.ws = p.ws.concat(l.ws); p.cut = l.cut; }
+    const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    let t0 = 0;
+    spSegList[ls.id] = groups.map((g, n) => {
+      const t1 = g.cut >= 0 ? S[g.cut][2] + 0.25 : Infinity, id = `${full.id}~${n + 1}`;
+      spCache[id] = { d, words: g.ws };
+      const seg = { id, vid: full.id, mp4: full.mp4, t0, t1, no: n + 1, title: `${fmt(t0)}–${t1 < 1e9 ? fmt(t1) : '結束'}` };
+      t0 = t1; return seg;
+    });
   }
   // 開始練習：用一般背單字的畫面（閃卡、①②③… 練習、結算都一樣），這一段的字當成一組（2026-12-16 使用者）
   function spLearn(v, ws, nx) {
     const seen = new Set(Object.values(load().learn || {}).flat());
     const ids = ws.map(x => x.w.id), newIds = ids.filter(id => !seen.has(id));
     const deck = (ws[0] && ws[0].w.deck) || 'jhh';
-    const gr = { b: { all: true, jh: true, deck, les: `${v.les.name} 短片第 ${v.no} 段`, n: 1, spName: `${v.les.name}・短片第 ${v.no} 段「${v.title}」` },
+    const gr = { b: { all: true, jh: true, deck, les: `${v.les.name} 第 ${v.no} ${v.vid !== v.id ? '組' : '段'}`, n: 1, spName: v.vid !== v.id ? `${v.les.name}・影片第 ${v.no} 組` : `${v.les.name}・短片第 ${v.no} 段「${v.title}」` },
       g: 0, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length, dueToday: false, done: false };
     const p = { mode: 'all', groups: [gr], sp: { id: v.id, next: nx ? nx.id : '' } };
     const go = () => { try { Speech.unlock(); } catch (e) { /* */ } play(p, 0); };
@@ -2569,13 +2624,14 @@
   let spMode = null;
   async function spPlay(id, auto) {
     const L = await spLessons();
-    const segs = L.flatMap(ls => ls.videos.filter(v => v.kind !== '完整版').map((v, i) => ({ ...v, les: ls, no: i + 1 })));
+    let segs = [];
+    try { for (const ls of L) segs = segs.concat(await spLesSegs(ls)); } catch (e) { toast('讀不到這一段，等一下再試'); return; }
     const k = segs.findIndex(v => v.id === id), v = segs[k], nx = segs[k + 1];
     if (!v) return;
     let W;
     try { W = await spWords(id); } catch (e) { toast('讀不到這一段，等一下再試'); return; }
     spMode = { v, ws: W.words, nx, auto: !!auto };
-    const go = () => openVid(id);
+    const go = () => openVid(v.vid);
     if (spEl) { spAfter = go; history.back(); } else go();
   }
   // 「全螢幕」（標題那一行）：收起上面那些，影片放大；字卡和互動字幕留著（不是影片自己的全螢幕）；記住開關（2026-12-16 使用者）
@@ -2623,8 +2679,9 @@
   function spEnd(sp, me) {
     const box = document.getElementById('cvEnd'); if (!box) return;
     const { v, ws, nx } = sp;
-    box.innerHTML = `<button class="cv-end-main" data-e="learn">▶ 開始練習這段單字<small>第 ${v.no} 段・${ws.length} 個單字</small><small id="cvEndCd"></small></button>
-      <div class="cv-end-row">${nx ? `<button data-e="next">⏭ 下一段<small>第 ${nx.no} 段 ${esc(nx.title)}</small></button>` : ''}<button data-e="again">🔁 再看一次<small>從頭播</small></button></div>`;
+    const U = v.vid !== v.id ? '組' : '段';   // 完整版分組／短片分段
+    box.innerHTML = `<button class="cv-end-main" data-e="learn">▶ 開始練習這${U}單字<small>第 ${v.no} ${U}・${ws.length} 個單字</small><small id="cvEndCd"></small></button>
+      <div class="cv-end-row">${nx ? (U === '段' ? `<button data-e="next">⏭ 下一段<small>第 ${nx.no} 段 ${esc(nx.title)}</small></button>` : nx.les === v.les ? `<button data-e="next">⏭ 先不練，往下看<small>第 ${nx.no} 組</small></button>` : '') : ''}<button data-e="again">🔁 再看一次<small>${v.t0 > 0 ? '這一' + U + '從頭' : '從頭播'}</small></button></div>`;
     box.hidden = false;
     let cd = 3;
     const learn = box.querySelector('[data-e="learn"]');
@@ -2635,7 +2692,7 @@
       cd = null; const a = b.dataset.e;
       const fs = document.fullscreenElement || document.webkitFullscreenElement;
       if (a !== 'again' && fs) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) { /* */ } }
-      if (a === 'again') { box.hidden = true; try { player.seekTo(0, true); player.playVideo(); } catch (err) { /* */ } return; }
+      if (a === 'again') { box.hidden = true; sp.stopped = false; try { player.seekTo(v.t0 || 0, true); player.playVideo(); } catch (err) { /* */ } return; }
       if (a === 'next') return spPlay(nx.id);
       spLearn(v, ws, nx);
     };
