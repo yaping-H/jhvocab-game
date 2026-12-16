@@ -1326,7 +1326,7 @@
       if (b) { bk = books().find(x => x.id === b.dataset.bk) || bk; }
       if (a || b) { localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
     };
-    document.getElementById('cvList').onclick = e => { const s = e.target.closest('[data-sp]'); if (s) { Speech.unlock(); return spPlay(s.dataset.sp); } const b = e.target.closest('[data-v]'); if (b) openVid(b.dataset.v); };
+    document.getElementById('cvList').onclick = e => { const s = e.target.closest('[data-sp]'); if (s) { Speech.unlock(); spFsReq(); return spPlay(s.dataset.sp); } const b = e.target.closest('[data-v]'); if (b) openVid(b.dataset.v); };
     spFillCards(document.getElementById('cvList'));
   }
 
@@ -2646,11 +2646,17 @@
   }
   // 「全螢幕」（標題那一行）：收起上面那些，影片放大；字卡和互動字幕留著（不是影片自己的全螢幕）；記住開關（2026-12-16 使用者）
   const SPFK = 'sp-full2';   // 預設是全螢幕（沒選過＝開）（2026-12-16 使用者）
+  // 真的全螢幕要在「點一下」的那一刻要求（等影片載完再要求會被瀏覽器擋掉）；iPhone Safari 不支援，只收起上面那些（2026-12-16 使用者）
+  function spFsReq() {
+    if (localStorage.getItem(SPFK) === '0' || document.fullscreenElement) return;
+    const de = document.documentElement, f = de.requestFullscreen || de.webkitRequestFullscreen;
+    if (f) try { const r = f.call(de); if (r && r.catch) r.catch(() => { /* */ }); } catch (e) { /* */ }
+  }
   function spFsExit() { try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) { /* */ } }
   function spFsSet(on, gesture) {
     document.body.classList.toggle('sp-full', on);
     const b = document.getElementById('spFs'); if (b) b.textContent = on ? '✕ 結束全螢幕' : '⛶ 全螢幕';
-    if (on && gesture && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { /* iPhone：只收起上面那些 */ });
+    if (on && gesture) spFsReq();
     if (!on) spFsExit();
   }
   function spFsBind() {
@@ -2703,7 +2709,7 @@
       const fs = document.fullscreenElement || document.webkitFullscreenElement;
       if (a !== 'again' && fs) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) { /* */ } }
       if (a === 'again') { box.hidden = true; sp.stopped = false; try { player.seekTo(v.t0 || 0, true); player.playVideo(); } catch (err) { /* */ } return; }
-      if (a === 'next') return spPlay(nx.id);
+      if (a === 'next') { spFsReq(); return spPlay(nx.id); }
       spLearn(v, ws, nx);
     };
   }
