@@ -322,9 +322,9 @@ const Game = (() => {
       <div class="g-head"><h2>🎁 寶箱</h2></div>
       <div id="gKp">${kpHtml()}</div>
       <p class="muted small" style="margin:0">每天完成「今日任務」，送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙，可以開 1 個寶箱。拼圖只能這樣拿，不能用金幣或靈石買。寶箱裡有金幣、靈石或魚飼料。</p>
-      <div class="g-chest-stage ${chf() ? '' : 'g-ch-none'}" id="gChStage">${CHEST_SVG}<div class="g-ch-glow"></div><div class="g-ch-prize" id="gChPrize"></div></div>
+      <div class="g-chest-stage ${chf() ? '' : 'g-ch-none'}" id="gChStage">${chf() ? '' : '<div class="g-ch-q">？</div>'}${CHEST_SVG}<div class="g-ch-glow"></div><div class="g-ch-prize" id="gChPrize"></div></div>
       <div id="gChRes" class="g-slot-res"></div>
-      <div class="row" style="justify-content:center"><button class="btn g-spinbtn g-chestgo big" id="gChGo" ${keys() && chf() ? '' : 'disabled'}>${!chf() ? `還沒發現寶箱：再練 ${chLeft()} 組新單字` : keys() ? '🔑 用鑰匙打開寶箱！' : '寶箱待開：完成今日任務拿拼圖'}</button></div>
+      <div class="row" style="justify-content:center"><button class="btn g-spinbtn g-chestgo big" id="gChGo" ${keys() && chf() ? '' : 'disabled'}>${!chf() ? `✨ 前方有寶箱！再練 ${chLeft()} 組新單字就能發現` : keys() ? '🔑 用鑰匙打開寶箱！' : '寶箱待開：完成今日任務拿拼圖'}</button></div>
       <div class="row"><button class="btn ghost" id="gBack">← 返回</button></div>
     </div>`, { crumb: '寶箱' });
     if (inShop) bindShopSwitch(back);
@@ -820,7 +820,7 @@ const Game = (() => {
           <div class="g-statline" id="gWordLv">🧍 ${wordLv()}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
-          <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? '🎁 寶箱（待開）' : '🎁 寶箱（還沒發現）'} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+          <div class="g-mine-btns"><button class="btn gbtn" id="gMineChar">🧍 換裝備・外觀</button><button class="btn gbtn" id="gMineShop">🛒 商店</button><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? '🎁 寶箱（待開）' : `✨ 前方有寶箱（再練 ${chLeft()} 組）`} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
         </div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">

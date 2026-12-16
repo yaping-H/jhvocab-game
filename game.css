@@ -505,7 +505,9 @@ main { padding-bottom: 96px; }
 .g-kp-bits i { font-style:normal; font-size:22px; filter:grayscale(1); opacity:.3; margin-right:2px; }
 .g-kp-bits i.on { filter:none; opacity:1; }
 /* 發現寶箱（2026-12-16） */
-.g-chest-stage.g-ch-none .g-chest-svg { filter:grayscale(1) opacity(.35); }
+.g-chest-stage.g-ch-none .g-chest-svg { filter:brightness(0) drop-shadow(0 0 10px #ffd43b) drop-shadow(0 0 22px #ffb703); opacity:.85; animation:gChTease 1.8s ease-in-out infinite; }
+.g-chest-stage.g-ch-none .g-ch-q { position:absolute; left:50%; bottom:58px; transform:translateX(-50%); z-index:5; font-size:44px; font-weight:900; color:#ffd43b; text-shadow:0 0 10px #ffb703; }
+@keyframes gChTease { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
 .g-found { position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
 .g-found-box { background:#fff; border-radius:18px; padding:18px 18px 20px; max-width:340px; width:100%; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,.3); animation:gFoundIn .4s ease-out; }
 .g-found-box h2 { margin:6px 0; font-size:24px; }
