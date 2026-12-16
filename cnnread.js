@@ -326,9 +326,23 @@
   }
   // 篩字：一個一個看，認得／不認得。湊到 target 個不認得的（或字庫看完）就存
   // pre：只篩這些字（托福、雅思：上面選的那一段）
+  // 今日任務補字從哪裡開始（2026-12-16 使用者）：這個字庫篩過 → 接著上次最後篩到的字往後；
+  // 沒篩過 → 托福、雅思、多益、GRE 從建議起點（⭐ 那一段），其他字庫從頭。後面篩完了再回頭補前面沒篩的
+  function fillFrom(did, left) {
+    const ws = (DECKS()[did] || {}).words || [], at = new Map(ws.map((x, i) => [x.w, i]));
+    const v = (load().decks || {})[did] || {};
+    let pos = v.last != null && at.has(v.last) ? at.get(v.last) : -1;
+    if (pos < 0) { for (const k of Object.keys(v.add || {}).concat(Object.keys(v.known || {}))) if (at.has(k)) pos = Math.max(pos, at.get(k)); }
+    if (pos < 0 && /^(ielts|toefl|toeic|gre)$/.test(did)) {
+      const names = [...new Set(ws.map(x => x.les).filter(Boolean))];
+      if (names.length) { const n = names[recIdx(did, names)]; pos = ws.findIndex(x => x.les === n) - 1; }
+    }
+    if (pos < 0) return left;
+    return left.filter(x => at.get(x.w) > pos).concat(left.filter(x => !(at.get(x.w) > pos)));
+  }
   function screenDeck(did, target, onDone, pre) {
     const d = deckInfo().find(x => x.id === did);
-    const list = pre || (d ? d.leftW.slice(0, target * 5) : []);
+    const list = pre || (d ? fillFrom(did, d.leftW).slice(0, target * 5) : []);
     const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(d.audio + (x.a || x.w + '.mp3'));   // 國中：單字王的錄音
     if (!list.length) { toast(pre ? '這一段都篩完了' : '這個字庫都篩完了'); return; }
     const unknown = [], known = [], hist = [];
@@ -362,6 +376,7 @@
       v.add = v.add || {}; v.known = v.known || {};
       for (const x of unknown) if (!v.add[x]) v.add[x] = t;
       for (const x of known) if (!v.known[x]) v.known[x] = t;
+      if (i > 0 && list[i - 1]) v.last = list[i - 1].w;   // 上次篩到哪個字：下次補字從這裡往後接（2026-12-16）
       save(s);
       localStorage.setItem('cnnDeckLast', did);
       if (window.Sync && Sync.pushSoon) Sync.pushSoon();
