@@ -2464,24 +2464,40 @@
   }
   const spCache = {};
   // 這一段教的字：字幕裡標出來的字（[字, 中文]），對到字庫；時間＝說這個字的那一刻
+  // 這一段教的字：這一課（字庫）的生字，在這段字幕裡第一次出現的就算這一段的（三段加起來＝整課的字）；
+  // 時間＝說這個字的那一刻（2026-12-16 使用者：一課當一包，分成三組）
   async function spWords(id) {
     if (spCache[id]) return spCache[id];
-    const d = await ownGet(`vid/${id}.json`);
-    const P = allP(), byW = new Map(P.map(w => [w.w.toLowerCase(), w])), seen = new Map();
+    const cat = await ownLoad();
+    let ls = null, deck = 'jhh';
+    for (const lv of cat.levels || []) for (const b of lv.books || []) for (const x of b.lessons || []) if (x.videos.some(v => v.id === id)) { ls = x; deck = lv.deck || (lv.id === 'jh' ? 'jhh' : deck); }
+    if (!ls) throw new Error('none');
+    const segIds = ls.videos.filter(v => v.kind !== '完整版').map(v => v.id);
+    const ds = await Promise.all(segIds.map(x => ownGet(`vid/${x}.json`)));
+    const P = allP(), byW = new Map(P.map(w => [w.w.toLowerCase(), w]));
+    const dk = DECKS()[deck], lesW = dk ? (dk.words || []).filter(x => x.les === ls.les).map(x => String(x.w).toLowerCase()) : [];
     const norm = t => t.toLowerCase().replace(/[^a-z'-]/g, '');
-    for (const s of d.sents || []) {
-      const toks = String(s[3] || '').split(/\s+/), tm = s[6] || [];
-      for (const [form, zh] of s[5] || []) {
-        const f = norm(form), lem = (d.forms || {})[f] || f;
-        if (seen.has(lem)) continue;
-        const w = byW.get(lem) || byW.get(f);
-        if (!w) continue;
-        let k = toks.findIndex(t => norm(t) === f || norm(t).startsWith(f));
-        const t0 = k >= 0 && tm[k] != null ? tm[k] : s[1];
-        seen.set(lem, { w, zh, t0, t1: k >= 0 && tm[k + 1] != null ? tm[k + 1] + 0.3 : t0 + 1, en: s[3], cn: s[4] });
+    const taken = new Set();
+    segIds.forEach((sid, n) => {
+      const d = ds[n], forms = d.forms || {}, out = new Map();
+      const add = (lem, s, k, zh) => {
+        if (taken.has(lem) || out.has(lem)) return;
+        const w = byW.get(lem); if (!w) return;
+        const tm = s[6] || [], t0 = k >= 0 && tm[k] != null ? tm[k] : s[1];
+        out.set(lem, { w, zh, t0, t1: k >= 0 && tm[k + 1] != null ? tm[k + 1] + 0.3 : t0 + 1, en: s[3], cn: s[4] });
+      };
+      for (const s of d.sents || []) {
+        const toks = String(s[3] || '').split(/\s+/).map(norm);
+        // 字幕標出來的字（有這句裡的中文）
+        for (const [form, zh] of s[5] || []) { const f = norm(form), lem = lesW.includes(f) ? f : forms[f] || f; add(byW.has(lem) ? lem : f, s, toks.findIndex(t => t === f || t.startsWith(f)), zh); }
+        // 這課的其他生字：字幕裡有說到
+        for (const lem of lesW) { const k = toks.findIndex(t => t === lem || forms[t] === lem || (lem.length > 2 && t.startsWith(lem) && /^(s|es|ed|d|ing)$/.test(t.slice(lem.length)))); if (k >= 0) add(lem, s, k, ''); }
       }
-    }
-    return (spCache[id] = { d, words: [...seen.values()] });
+      const words = [...out.values()].sort((a, b) => a.t0 - b.t0);
+      words.forEach(x => taken.add(x.w.w.toLowerCase()));
+      spCache[sid] = { d, words };
+    });
+    return spCache[id];
   }
   // 開始練習：用一般背單字的畫面（閃卡、①②③… 練習、結算都一樣），這一段的字當成一組（2026-12-16 使用者）
   function spLearn(v, ws, nx) {
