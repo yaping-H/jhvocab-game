@@ -114,6 +114,7 @@
            border:2px solid #c8cfdd !important; background:#fff !important; font:inherit; font-size:15px; font-weight:700; line-height:1; cursor:pointer;
            color:#4a5468; white-space:nowrap; box-shadow:0 1px 4px rgba(30,40,70,.12); }
   .gw-bd .gw-bd-l { font-size:12px; font-weight:600; opacity:.8; }
+  .gw-bd .gw-bd-g { display:inline-flex; } .gw-bd .gw-bd-g svg { width:15px; height:15px; }
   .gw-bd .gw-bd-ring { width:22px; height:22px; border-radius:50%; flex:none;
            background:conic-gradient(currentColor calc(var(--p,0) * 1%), #e6e9f0 0); -webkit-mask:radial-gradient(circle, transparent 6px, #000 7px); mask:radial-gradient(circle, transparent 6px, #000 7px); }
   .gw-bd.ok { color:#1f8f57; border-color:#7fd1a5 !important; background:#eefaf3 !important; --bg:#eefaf3; }
@@ -123,7 +124,7 @@
   .gw-bd.gw-pr { border:3px solid transparent !important;
            background:linear-gradient(var(--bg,#fff), var(--bg,#fff)) padding-box, conic-gradient(currentColor calc(var(--p,0) * 1%), #dde1ea 0) border-box !important; }
   .gw-bd:hover { filter:brightness(.97); }
-  @media (max-width:520px) { .gw-bd .gw-bd-l { display:none; } .gw-bd { height:32px; padding:0 10px 0 7px !important; font-size:14px; } }
+  @media (max-width:520px) { .gw-bd .gw-bd-l { display:none; } .gw-bd { gap:3px; } .gw-bd .gw-bd-g svg { width:13px; height:13px; } .gw-bd { height:32px; padding:0 10px 0 7px !important; font-size:14px; } }
   .rl-bd { display:inline-flex !important; align-items:center; gap:5px; height:34px; padding:0 12px !important; border-radius:999px !important; border:2px solid #b9a6f0 !important;
            background:linear-gradient(120deg,#2a2f62,#5b4a8f) !important; color:#fff !important; font:inherit; font-size:15px; white-space:nowrap; cursor:pointer; box-shadow:0 1px 4px rgba(30,40,70,.18); }
   .rl-bd b { font-weight:800; } .rl-bd .rl-bd-u { font-size:12px; opacity:.85; }
@@ -751,7 +752,7 @@
     const p = Math.max(0, Math.min(100, Math.round(rate * 100)));
     btn.classList.add(rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
     btn.classList.add("gw-pr"); btn.style.setProperty("--p", p);
-    btn.innerHTML = `<span class="gw-bd-l">今天</span><span>${p}%</span>`;
+    btn.innerHTML = `<span class="gw-bd-g">${ICON}</span><span class="gw-bd-l">今天</span><span>${p}%</span>`;   // 小統計圖：看得出這裡點開是學習成長（2026-12-17 使用者）
     btn.title = `學習成長：今天執行率 ${p}%（點開看每天新學、複習和累積單字量）`;
   }
   let rTimer = 0;
