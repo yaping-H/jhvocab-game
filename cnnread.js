@@ -2168,7 +2168,7 @@
   }
   /* 高中小說(龍騰)（2026-12-17）：小說網站 wordshu-novel 嵌在「影片學習」裡，用 postMessage 通知
      - wordshu-add-word {word, zh, source}：加進生字（跟影片選字加的字一樣，排進新單字）；已經有的不重複加
-     - wordshu-novel-complete {chapter, via}：讀完一章送金幣，每章只送一次；真的聽完 500，按「我讀完了」250 */
+     - wordshu-novel-complete {chapter, via}：讀完一章送金幣，每章只送一次；真的聽完 5,000，按「我讀完了」2,500 */
   const NOVEL_URL = 'https://wordshu-novel.pages.dev';
   function novelMsg(e) {
     if (e.origin !== NOVEL_URL) return;   // 只接受小說網站
@@ -2187,7 +2187,7 @@
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
       const key = 'novelReward:' + d.chapter;
       if (localStorage.getItem(key)) return;
-      const n = d.via === 'audio' ? 500 : 250;
+      const n = d.via === 'audio' ? 5000 : 2500;   // 2026-12-17 使用者：×10
       const got = window.Game && Game.earn ? Game.earn('novel:' + d.chapter, n) : 0;
       if (got || !(window.Game && Game.earn)) localStorage.setItem(key, Date.now());
       if (got) toast(`讀完一章小說，+💰 ${n}`);
