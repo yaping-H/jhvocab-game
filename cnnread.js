@@ -831,7 +831,7 @@
   .cnr-today .pm-row.pm-out.fold > :not(.pm-mtxt) { display:none; }
   .cnr-today .pm-row.pm-out.fold .pm-mtxt { margin:0; }
   .cnr-today .pm-mlab { display:none; }
-  .novel-wrap { max-width:1100px; margin:0 auto; }
+  .novel-wrap { grid-column:1 / -1; width:100%; max-width:1100px; margin:0 auto; }   /* 影片清單是格子排：小說要占滿整排（2026-12-17 電腦上太窄） */
   #novelFrame { width:100%; height:calc(100vh - 120px); min-height:520px; border:0; border-radius:16px; background:#f4f6fb; display:block; }
   @media (max-width:600px) { #novelFrame { height:calc(100vh - 90px); border-radius:0; } }
   .cnr-today .cnr-sumh.has-goal { display:flex; align-items:center; justify-content:space-between; gap:8px; }
