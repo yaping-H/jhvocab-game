@@ -1606,7 +1606,7 @@
   function headHtml(tab) {
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
-    const TB = [['vid', OWN ? '影片學習' : '影片選字'], ['today', '今日任務'], ['new', '單字庫']];   // 單字術叫「影片學習」（2026-12-15 使用者）
+    const TB = [['vid', OWN ? '影片/小說' : '影片選字'], ['today', '今日任務'], ['new', '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
     return `<div class="cnr-tabs">${(OWN ? TB.slice().reverse() : TB).map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
