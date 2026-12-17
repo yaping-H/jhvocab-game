@@ -804,6 +804,16 @@
   .cnr-scrg > div { display:flex; flex-direction:column; } .cnr-scrg small { color:var(--muted,#6b7385); } .cnr-scrg b { font-size:22px; }
   .cnr-scrg .cnr-big { background:#fff6dc; border-radius:12px; padding:8px 4px; flex-direction:row; justify-content:center; align-items:baseline; gap:4px; }
   .cnr-scrg .cnr-big { white-space:nowrap; }
+  /* 字放大、清楚一點（2026-12-17 使用者：參考 ChatGPT 的圖，字比較大） */
+  #cnrList .small { font-size:16px; line-height:1.5; }
+  #cnrList .cnr-scrbtn small, #cnrList .cnr-scrh small { font-size:15px; }
+  #cnrList .cnr-scrbtn { font-size:20px; } #cnrList .cnr-scrg small { font-size:16px; }
+  #cnrList .cnr-sumh, #cnrList .cnr-scrh, #cnrList .cnr-rech { font-size:21px; }
+  #cnrList .cnr-st span { font-size:17px; } #cnrList .cnr-st b { font-size:19px; }
+  #cnrList .cnr-g small { font-size:17px; color:#3d4558; } #cnrList .cnr-g b { font-size:18px; }
+  #cnrList .cnr-batch { font-size:20px; } #cnrList .cnr-batch span { font-size:15px; }
+  #cnrList .cnr-lespick select, #cnrList .cnr-goal select { font-size:18px; }
+  #cnrList .btn.big { font-size:21px; }
   label.cnr-goal.cnr-deck { display:flex; width:100%; box-sizing:border-box; white-space:normal; text-align:left; color:inherit; }
   .cnr-scrg .cnr-big b { font-size:28px; color:#1d3f8f; }
   .cnr-sumh { border-left:5px solid #f0b400; padding-left:8px; }
