@@ -1663,7 +1663,7 @@
         <div class="cnr-st"><div><span>📖 新字</span><b>${nwD} / ${p.goal}</b></div><i><u style="width:${pct(nwD, p.goal)}%"></u></i></div>
         <div class="cnr-st"><div><span>🔁 複習</span><b>${rv.length ? (rv.length - rvD ? `還有 ${rv.length - rvD} 組` : '完成 ✓') : '今天沒有'}</b></div><i><u style="width:${pct(rvD, rv.length)}%"></u></i></div></div></div>`;
       top += left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
-        : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '';
+        : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
       if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
       const short = Math.max(0, p.goal - p.doneNew - nFr);   // 新字不夠今天的目標：可以從內建字庫補
