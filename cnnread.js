@@ -831,6 +831,7 @@
   .cnr-today .pm-row.pm-out.fold > :not(.pm-mtxt) { display:none; }
   .cnr-today .pm-row.pm-out.fold .pm-mtxt { margin:0; }
   .cnr-today .pm-mlab { display:none; }
+  @media (max-width:480px) { .cnr-tabs { gap:5px; } .cnr-tabs .btn { flex:1 1 0; min-width:0; white-space:nowrap; font-size:16px !important; padding-left:2px !important; padding-right:2px !important; } .cnr-tabs .btn[data-tab="today"] { flex-grow:1.4; } .cnr-tabs .cnr-ib { min-width:36px; } }
   .novel-wrap { grid-column:1 / -1; width:100%; max-width:1100px; margin:0 auto; }   /* 影片清單是格子排：小說要占滿整排（2026-12-17 電腦上太窄） */
   #novelFrame { width:100%; height:calc(100vh - 120px); min-height:520px; border:0; border-radius:16px; background:#f4f6fb; display:block; }
   @media (max-width:600px) { #novelFrame { height:calc(100vh - 90px); border-radius:0; } }
@@ -1346,6 +1347,11 @@
       }
     };
   }
+  // 單字術「小說」分頁（2026-12-17 使用者：影片、小說分開，小說自己一頁）：嵌小說網站；加生字、讀完的獎勵在 novelMsg
+  function showNovel(head) {
+    screen(`<div class="stack" id="cnrList">${head}<div class="novel-wrap"><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay"></iframe></div></div>`, { crumb: '小說' });
+    bindHead('novel');
+  }
   async function showOwnVids(msg, head) {
     screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p>
       <div class="cv-pick" id="cvPick"></div><div class="cv-lessons" id="cvList"></div></div>`, { crumb: '看影片學單字' });
@@ -1377,7 +1383,7 @@
           const ver = b => (String(b.name).match(/對應(.+?)版/) || [])[1] || '';
           const grade = b => String(b.name).replace(/[（(].*$/, '').trim();
           const vers = [...new Set(books().map(ver))], cv = ver(bk);
-          return `<div class="cv-vrow"><select class="cv-ver" id="cvVer" aria-label="版本">${vers.map(x => `<option value="${esc(x)}" ${!novel && x === cv ? 'selected' : ''}>${esc(x || '全部')}版</option>`).join('')}${vers.includes(NOVEL) ? '' : `<option value="__novel" ${novel ? 'selected' : ''}>${NOVEL}</option>`}</select>
+          return `<div class="cv-vrow"><select class="cv-ver" id="cvVer" aria-label="版本">${vers.map(x => `<option value="${esc(x)}" ${!novel && x === cv ? 'selected' : ''}>${esc(x || '全部')}版</option>`).join('')}</select>
             <div class="cv-grades">${novel ? '' : books().filter(b => ver(b) === cv).map(b => `<button class="cv-gb ${b === bk ? 'on' : ''}" data-bk="${esc(b.id)}">${esc(grade(b))}</button>`).join('')}</div></div>`;
         })();
       if (novel) {   // 高中小說(龍騰)：小說是另一個網站，嵌進來（2026-12-17 交接說明）；加生字、讀完的獎勵在 novelMsg
@@ -1606,8 +1612,8 @@
   function headHtml(tab) {
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
-    const TB = [['vid', OWN ? '影片/小說' : '影片選字'], ['today', '今日任務'], ['new', '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
-    return `<div class="cnr-tabs">${(OWN ? TB.slice().reverse() : TB).map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
+    const TB = [['vid', OWN ? '影片' : '影片選字'], ['today', '今日任務'], ['new', '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
+    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], TB[0], ['novel', '小說']] : TB).map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -1654,7 +1660,9 @@
     stopRun();
     tab = tab || localStorage.getItem(TABKEY) || 'today';
     localStorage.setItem(TABKEY, tab);
+    if (tab === 'novel' && !OWN) tab = 'today';
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
+    if (tab === 'novel') { css(); return showNovel(headHtml(tab)); }
     // 先畫出來，再去雲端拿最新進度（家裡電腦或另一台讀過的），有變就重畫
     if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg, tab); }).catch(() => {});
     css();
