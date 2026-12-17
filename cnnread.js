@@ -1260,7 +1260,7 @@
     if (!document.getElementById('cvMsg')) return;
     const all = d.vids || [], va = load().vadd || {};
     // 分類選單：全部／國中英文／高中英文／新聞英文（舊的清單沒有分類就算新聞英文），記住上次選的
-    const CATS = ['國中英文', '高中英文', '新聞英文'], catOf = v => v.cat || '新聞英文';
+    const CATS = ['國中英文', '高中英文', '高中小說(龍騰)', '新聞英文'], catOf = v => v.cat || '新聞英文';
     let cat = localStorage.getItem('cvCat') || '';
     if (cat && !CATS.includes(cat)) cat = '';
     const sel = document.getElementById('cvCat');
