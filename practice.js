@@ -178,7 +178,7 @@
       const opts = document.createElement("div"); opts.className = "pr-opts";
       opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("");
       box.querySelector(".pr-q").appendChild(opts);
-      if (mode === "zh") say3(); else say();   // 看英選中：念三次；選對就直接下一題
+      say3();   // 看英選中、聽音選字：念三次（2026-12-17 使用者：聽音選字也要念三次）；選對就不再念
       return new Promise((res) => {
         let miss = false;
         P.onKey = (k) => { const b = opts.children[+k - 1]; if (b) b.click(); };
