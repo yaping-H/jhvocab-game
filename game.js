@@ -289,7 +289,7 @@ const Game = (() => {
   const chLeft = () => Math.max(1, CH_N - (G.chq || 0));
   const chTease = () => '咦？前方疑似有寶箱……再繼續往前可能可以找到';   // 2026-12-16 使用者的用字（不寫數字）
   function chestFound(tease) {   // tease：練完第 2 組先跳「咦？前方疑似有寶箱」（2026-12-16 使用者）
-    const el = document.createElement('div'); el.className = 'g-found';
+    const el = document.createElement('div'); el.className = 'chest-dlg'; el.className = 'g-found';
     el.innerHTML = tease ? `<div class="g-found-box"><div class="g-chest-stage g-ch-none" style="height:170px"><div class="g-ch-q">？</div>${CHEST_SVG}</div><h2>咦？</h2><p>前方疑似有寶箱……<br>再繼續往前可能可以找到！</p><button class="btn primary big" type="button">繼續前進！</button></div>`
       : `<div class="g-found-box">${CHEST_SVG}<h2>🎁 發現寶箱！</h2><p>練完 ${CH_N} 組單字，你找到一個寶箱！<br>完成「今日任務」拿鑰匙拼圖，湊滿 ${KP} 片就能打開。<br><span class="muted small">寶箱放在「我的角色」裡</span></p><button class="btn primary big" type="button">好！</button></div>`;
     document.body.appendChild(el);
@@ -399,6 +399,7 @@ const Game = (() => {
      - 不能用金幣買 */
   const SPIN_Q = 20, STK_N = 3, STK_GAP = 30 * 60 * 1000;
   function groupDone(q, wasNew) {
+    fishNudge();
     const r = { spin: 0, sup: 0, reason: '' };
     if (!G.on) return r;
     if (wasNew && !chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } else if (G.chq === CH_N - 1) setTimeout(() => chestFound(true), 1500); save(true); }
@@ -823,13 +824,32 @@ const Game = (() => {
     if (fb.innerHTML !== h) fb.innerHTML = h;
     fb.title = n ? `我的靈魚池：缸底有 ${n} 個寶物可以撿` : '我的靈魚池';
     let hg = 0; try { hg = (((JSON.parse(localStorage.getItem('jhvocab-game:tank') || 'null') || {}).fish) || []).filter(f => 1 - (Date.now() - (f.ft || 0)) / (48 * 36e5) < 0.5).length; } catch (e) { /* */ }
-    evtHint(fb, G.on, (G.tickets || []).filter(t => !t.u).length > 0 || G.coins >= 20000, G.on ? hg : 0);   // 有活動就閃（沒錢才會去賺，2026-12-15 使用者）
+    evtHint(fb, G.on, (G.tickets || []).filter(t => !t.u).length > 0 || G.coins >= 20000, G.on ? hg : 0, hg);   // 有活動就閃（沒錢才會去賺，2026-12-15 使用者）
   }
 
   // 上方 🐠：有活動可以參加（有活動券或金幣夠）就閃得明顯一點，第一次進來再出一個提示「魚缸有活動囉！」；
   // 一開始練習（閃卡、測驗、背單字）提示就收掉，不會蓋到練習（2026-12-15 使用者）
   let evtGone = false;
-  function evtHint(fb, on, can, hung) {   // hung：幾條魚餓了（半飽以下）→ 小閃一下＋提示「魚餓了」
+  // 練習中魚餓了（2026-12-17 使用者）：練完一組時，在「發現寶箱」同一個位置跳一張卡片提醒；這次打開網站只跳一次。
+  // 寶箱卡片也要跳的話，等寶箱卡片關掉再跳，不會疊在一起
+  function fishNudge() {
+    let hg = 0; try { hg = (((JSON.parse(localStorage.getItem('jhvocab-game:tank') || 'null') || {}).fish) || []).filter(f => 1 - (Date.now() - (f.ft || 0)) / (48 * 36e5) < 0.5).length; } catch (e) { /* */ }
+    if (!hg) return;
+    try { if (sessionStorage.getItem('fishNudge')) return; sessionStorage.setItem('fishNudge', '1'); } catch (e) { return; }
+    const go = () => {
+      if (document.querySelector('.chest-dlg')) return setTimeout(go, 600);
+      const el = document.createElement('div'); el.className = 'chest-dlg';
+      el.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px';
+      el.innerHTML = `<div style="background:#fff;color:#1d2433;border-radius:18px;padding:18px 18px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+        <div style="font-size:84px;line-height:1.1">🐠</div><h2 style="margin:6px 0;font-size:24px">🍤 小魚餓了！</h2>
+        <p style="margin:6px 0 14px;line-height:1.6">${hg > 1 ? `你有 ${hg} 條小魚` : '你的小魚'}快餓扁了，<br>練完單字，記得去魚缸餵牠喔！</p>
+        <button class="btn primary" type="button" style="font-size:18px;padding:10px 28px">好！</button></div>`;
+      document.body.appendChild(el);
+      el.querySelector('button').onclick = () => el.remove();
+    };
+    setTimeout(go, 1700);
+  }
+  function evtHint(fb, on, can, hung, hgAll) {   // hung：幾條魚餓了（半飽以下）→ 小閃一下＋提示「魚餓了」
     fb.classList.toggle('evt', !!on); fb.classList.toggle('hung', !on && !!hung);
     // 進過魚缸一次，同一個活動就不再跳「魚缸有活動囉」的字（按鈕照樣閃）（2026-12-16 使用者）
     if (localStorage.getItem('jhvocab-game:evtseen') === 'fish1') on = false;
