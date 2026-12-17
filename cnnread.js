@@ -1362,6 +1362,9 @@
     let lv = levels.find(l => l.id === localStorage.getItem('cvOwnLv')) || levels[0];
     const books = () => lv.books.filter(b => (b.lessons || []).length);
     let bk = books().find(b => b.id === localStorage.getItem('cvOwnBk')) || books()[0];
+    // 版本選單多一個「高中小說(龍騰)」（2026-12-17 使用者）：目錄裡還沒有這類影片時，選了就說還在做
+    const NOVEL = '高中小說(龍騰)';
+    let novel = false;
     const draw = () => {
       box.textContent = msg || '選一課的影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。';
       if (!msg) introFold('vid', box);
@@ -1371,9 +1374,10 @@
           const ver = b => (String(b.name).match(/對應(.+?)版/) || [])[1] || '';
           const grade = b => String(b.name).replace(/[（(].*$/, '').trim();
           const vers = [...new Set(books().map(ver))], cv = ver(bk);
-          return `<div class="cv-vrow"><select class="cv-ver" id="cvVer" aria-label="版本">${vers.map(x => `<option value="${esc(x)}" ${x === cv ? 'selected' : ''}>${esc(x || '全部')}版</option>`).join('')}</select>
-            <div class="cv-grades">${books().filter(b => ver(b) === cv).map(b => `<button class="cv-gb ${b === bk ? 'on' : ''}" data-bk="${esc(b.id)}">${esc(grade(b))}</button>`).join('')}</div></div>`;
+          return `<div class="cv-vrow"><select class="cv-ver" id="cvVer" aria-label="版本">${vers.map(x => `<option value="${esc(x)}" ${!novel && x === cv ? 'selected' : ''}>${esc(x || '全部')}版</option>`).join('')}${vers.includes(NOVEL) ? '' : `<option value="__novel" ${novel ? 'selected' : ''}>${NOVEL}</option>`}</select>
+            <div class="cv-grades">${novel ? '' : books().filter(b => ver(b) === cv).map(b => `<button class="cv-gb ${b === bk ? 'on' : ''}" data-bk="${esc(b.id)}">${esc(grade(b))}</button>`).join('')}</div></div>`;
         })();
+      if (novel) { document.getElementById('cvList').innerHTML = `<p class="muted" style="margin:8px 0">${NOVEL}的影片還在製作中，做好就會放在這裡。</p>`; return; }
       document.getElementById('cvList').innerHTML = (bk.lessons || []).map(ls => {
         const segs = spSegs(ls);
         if (!segs.length && spFullOf(ls)) return `<div class="cv-les sp-les" data-full="${esc(ls.id)}"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}</div><div class="sp-row"><p class="muted small">讀取中…</p></div></div>`;
@@ -1396,11 +1400,14 @@
     document.getElementById('cvPick').onchange = e => {
       if (e.target.id !== 'cvVer') return;
       const v = e.target.value, b = books().find(x => ((String(x.name).match(/對應(.+?)版/) || [])[1] || '') === v);
+      novel = v === '__novel';
+      if (novel) { draw(); return; }
       if (b) { bk = b; localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
     };
     document.getElementById('cvPick').onclick = e => {
       const a = e.target.closest('[data-lv]'), b = e.target.closest('[data-bk]');
       if (a) { lv = levels.find(l => l.id === a.dataset.lv) || lv; bk = books()[0]; localStorage.setItem('cvOwnLv', lv.id); }
+      if (a) novel = false;
       if (b) { bk = books().find(x => x.id === b.dataset.bk) || bk; }
       if (a || b) { localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
     };
