@@ -1448,12 +1448,13 @@ async function boot() {
     document.title = '單字術-影音互動';
     const t = document.getElementById('title'); if (t) t.textContent = '單字術';
     // 網址：history 的 replaceState／pushState 在 play/index.html 一開始就換掉了（<base> 指到冒險版，網址要用這一頁自己的）
-    if (!/^#(tank|char|mine|chest|shop)$/.test(location.hash)) location.hash = 'mine';
+    if (!/^#(tank|char|mine|chest|shop|spin)$/.test(location.hash)) location.hash = 'mine';
   }
   if (location.hash === '#tank' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname); Tank.show(goBack); }
   else if (location.hash === '#char' && Game.showChar) { history.replaceState(null, '', location.pathname); Game.showChar(goBack); }
   else if (location.hash === '#mine' && Game.showMine) { history.replaceState(null, '', location.pathname); Game.showMine(goBack); }
   else if (location.hash === '#chest' && Game.showChest) { history.replaceState(null, '', location.pathname); Game.showChest(goBack); }   // 單字術「去開寶箱」
+  else if (location.hash === '#spin' && Game.showSpin) { history.replaceState(null, '', location.pathname); Game.showSpin(goBack, false, true); }   // 單字術：用活動券／靈石拉天機寶鼎（2026-12-17）
   else if (location.hash === '#shop' && Game.showShop) { history.replaceState(null, '', location.pathname); Game.showShop(goBack); }   // 單字術結算畫面的「去商店」（2026-12-15）
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));

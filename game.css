@@ -513,3 +513,14 @@ main { padding-bottom: 96px; }
 .g-found-box h2 { margin:6px 0; font-size:24px; }
 .g-found-box p { margin:6px 0 14px; line-height:1.6; }
 @keyframes gFoundIn { from { transform:scale(.6); opacity:0; } to { transform:scale(1); opacity:1; } }
+/* 天機寶鼎：用活動券／靈石拉、中獎機率（2026-12-17） */
+.g-slpay { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.g-slpay:empty { display: none; }
+.g-slpay .btn { flex: 1 1 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px; font-size: 16px; }
+.g-slpay .btn span { font-size: 13px; font-weight: 400; opacity: .8; }
+.g-slpay .btn:disabled { opacity: .45; }
+.g-odds { background: rgba(255,255,255,.7); border: 1px solid var(--line, #dde2ee); border-radius: 12px; padding: 8px 12px; }
+.g-odds summary { cursor: pointer; font-weight: 700; }
+.g-odds ul { list-style: none; margin: 4px 0; padding: 0; }
+.g-odds li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px dashed #e3e7ef; font-size: 15px; }
+.g-odds li b { white-space: nowrap; }

@@ -384,7 +384,7 @@ const Game = (() => {
       <div class="g-result-row"><span>💰 這一回合賺到 <b>${fmt(res.coins)}</b> 金幣</span><span>目前共 <b>${fmt(G.coins)}</b></span></div>
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
       ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
-      ${res.ticket ? `<p class="g-spin-note">🎟️ 學完一組新單字，得到 1 張活動券（可以參加靈魚池活動一次）！現在有 ${G.tickets.filter(t => !t.u).length} 張</p>` : ''}
+      ${res.ticket ? `<p class="g-spin-note">🎟️ 學完一組新單字，得到 1 張活動券（可以參加靈魚池活動或拉天機寶鼎一次）！現在有 ${G.tickets.filter(t => !t.u).length} 張</p>` : ''}
       ${res.spin ? '<p class="g-spin-note">🎉 答滿 20 題，送你 1 次天機寶鼎！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
       ${res.sup ? '<p class="g-spin-note sup">🌟 連續練完 3 組，送你 1 次超高級天機寶鼎！</p>' : res.stk ? `<p class="muted small" style="margin:0">連續練完 ${res.stk} / 3 組新單字，再 ${3 - res.stk} 組送超高級天機寶鼎（30 分鐘內接著練）。</p>` : ''}
       ${spinBtn('gSpin')}
@@ -478,7 +478,7 @@ const Game = (() => {
     return { key, n: `1 顆${LSN[n]}靈石`, p: n * LS.COIN, pic: w => LS.icon(LSN[n], Math.round(w * 0.7)) };
   }
   function pickItem() {
-    const pool = Math.random() < 0.5 ? gearPool() : Tank.prizePool();
+    const pool = (Math.random() < 0.5 ? gearPool() : Tank.prizePool()).filter(x => x.p > 0);   // 送的東西（價錢 0，例如開山弟子披風）不放進獎池（2026-12-17：以前會讓抽裝備永遠抽到同一件）
     const tot = pool.reduce((a, x) => a + 1 / x.p, 0);
     let r = Math.random() * tot;
     for (const x of pool) { r -= 1 / x.p; if (r <= 0) return x; }
@@ -527,6 +527,26 @@ const Game = (() => {
   }
   let spinning = false;
   const NEXT_TXT = '▶ 背下一組單字';
+  /* 天機寶鼎也可以用活動券或靈石拉（2026-12-17 使用者）：
+     - 活動券：拉一次用掉 1 張（和參加靈魚池活動共用，用掉就沒了）
+     - 3 顆下品靈石拉一次（不用活動券；用金幣換來的靈石也可以）
+     只能拉一般的天機寶鼎；超高級的還是只能連續練完 3 組拿 */
+  const SPIN_LS = 3;
+  const tkLeft = () => (G.tickets || []).filter(t => !t.u).length;
+  function useTk() { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); t.us = 'spin'; return true; }
+  // 中獎機率（2026-12-17 使用者：畫面上寫出來）：金幣、靈石照 ODDS；剩下的一半裝備、一半靈魚池，同一間店越貴越難抽（機率跟價錢成反比）
+  function oddsHtml(sup) {
+    const od = ODDS[sup ? 's' : 'n'], rows = []; let prev = 0;
+    for (const [p, k] of od) { rows.push([special(k).n, p - prev]); prev = p; }
+    const rest = 1 - prev, pc = x => (x * 100 >= 1 ? (Math.round(x * 1000) / 10) : (Math.round(x * 10000) / 100)) + '%';
+    const item = pool => { pool = pool.filter(x => x.p > 0); const tot = pool.reduce((a, x) => a + 1 / x.p, 0); return pool.slice().sort((a, b) => a.p - b.p).map(x => `<li><span>${x.n}</span><b>${pc(rest / 2 * (1 / x.p) / tot)}</b></li>`).join(''); };
+    return `<details class="g-odds"><summary>📊 中獎機率</summary>
+      <ul>${rows.map(([n, x]) => `<li><span>${n}</span><b>${pc(x)}</b></li>`).join('')}
+        <li><span>裝備（任一件）</span><b>${pc(rest / 2)}</b></li><li><span>靈魚池的東西（任一樣）</span><b>${pc(rest / 2)}</b></li></ul>
+      <p class="muted small" style="margin:4px 0">每一樣的機率（越貴越難抽到）：</p>
+      <p class="small" style="margin:4px 0 2px"><b>裝備</b></p><ul>${item(gearPool())}</ul>
+      <p class="small" style="margin:4px 0 2px"><b>靈魚池</b></p><ul>${item(Tank.prizePool())}</ul></details>`;
+  }
   function showSpin(back, sup, inShop) {
     sup = !!sup && G.sspins > 0 || (!G.spins && G.sspins > 0);
     const left = () => (sup ? G.sspins : G.spins) || 0;
@@ -540,6 +560,8 @@ const Game = (() => {
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn ${sup ? 'sup' : ''} big" id="gSlGo">${left() > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
+      ${sup ? '' : `<div class="g-slpay" id="gSlPay"></div>`}
+      ${oddsHtml(sup)}
       <div class="row"><button class="btn ghost" id="gBack">${inShop ? '← 返回' : '← 回單字首頁'}</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
     </div>`, { crumb: sup ? '超高級天機寶鼎' : '天機寶鼎' });
     const reels = [0, 1, 2].map(i => document.getElementById('gR' + i));
@@ -555,12 +577,27 @@ const Game = (() => {
     // 次數用完：按鈕變成「背下一組單字」
     const goNext = () => { const g = typeof nextGroup === 'function' ? nextGroup() : null; if (g !== null && g !== undefined && typeof startLearn === 'function') startLearn(g); else goHome(); };
     const go = document.getElementById('gSlGo');
+    const payBox = document.getElementById('gSlPay');
+    const paint = () => {   // 沒有送的次數時：可以用活動券或 3 顆下品靈石拉
+      if (!payBox) return;
+      const tk = tkLeft(), ls = G.ls || 0, show = !spinning && left() <= 0;
+      payBox.innerHTML = !show ? '' : `<button class="btn gbtn" id="gSlTk" ${tk ? '' : 'disabled'}>🎟️ 用 1 張活動券拉<span>你有 ${tk} 張</span></button>`
+        + `<button class="btn gbtn" id="gSlLs" ${ls >= SPIN_LS ? '' : 'disabled'}>${LS.icon('下品', 18)} 用 ${SPIN_LS} 顆下品靈石拉<span>你有 ${LS.full(ls)}</span></button>`
+        + `<p class="muted small" style="margin:0;width:100%">活動券也能參加靈魚池活動，用掉就沒了；靈石用金幣換來的也可以。</p>`;
+      const a = document.getElementById('gSlTk'), b = document.getElementById('gSlLs');
+      if (a) a.onclick = () => { if (spinning || !tkLeft()) return; if (!confirm(`要用 1 張活動券拉一次天機寶鼎嗎？（你有 ${tkLeft()} 張，用掉就不能參加活動）`)) return; if (useTk()) roll(); };
+      if (b) b.onclick = () => { if (spinning || (G.ls || 0) < SPIN_LS) return; if (!confirm(`要用 ${SPIN_LS} 顆下品靈石拉一次天機寶鼎嗎？`)) return; G.ls -= SPIN_LS; roll(); };
+    };
+    paint();
     go.onclick = () => {
       if (spinning) return;
       if (left() <= 0) { if (!sup && G.sspins > 0) return showSpin(back, true, inShop); if (sup && G.spins > 0) return showSpin(back, false, inShop); goNext(); return; }
-      spinning = true; go.disabled = true;
       if (sup) G.sspins--; else G.spins--;
-      const prize = pickPrize(sup); save(true);
+      roll();
+    };
+    function roll() {
+      spinning = true; go.disabled = true; paint();
+      const prize = pickPrize(sup); save(true); hud();
       document.getElementById('gSlLeft').textContent = left();
       document.getElementById('gSlRes').innerHTML = '';
       const stopAt = [900, 1400, 1900];
@@ -582,8 +619,9 @@ const Game = (() => {
         spinning = false;
         go.disabled = false;
         go.textContent = left() > 0 ? '🎰 再拉一次！' : (sup ? G.spins : G.sspins) > 0 ? (sup ? '🎰 去拉一般天機寶鼎' : '🌟 去拉超高級天機寶鼎') : NEXT_TXT;
+        paint();
       }
-    };
+    }
   }
 
   /* ---------------- 首頁的遊戲列 ---------------- */
@@ -1360,6 +1398,6 @@ const Game = (() => {
     save(true);
   }
   credit();
-  return { giveSpin, groupDone, credit, showDup, showChest, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
