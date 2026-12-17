@@ -814,7 +814,26 @@
   #cnrList .cnr-batch { font-size:20px; } #cnrList .cnr-batch span { font-size:15px; }
   #cnrList .cnr-lespick select, #cnrList .cnr-goal select { font-size:18px; }
   #cnrList .btn.big { font-size:21px; }
-  label.cnr-goal.cnr-deck { display:flex; width:100%; box-sizing:border-box; white-space:normal; text-align:left; color:inherit; }
+  /* 照設計圖的排版（2026-12-17 使用者） */
+  .cnr-today { background:var(--card,#fff); border:1px solid var(--line,#dde2ee); border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:12px; box-shadow:0 2px 10px rgba(30,50,100,.06); }
+  .cnr-today .cnr-sum { border:0; padding:0; background:none; }
+  .cnr-today .cnr-goalrow { border-top:1px solid var(--line,#dde2ee); padding-top:12px; display:flex; justify-content:space-between; gap:8px; }
+  .cnr-today .cnr-goalrow select { flex:1; }
+  .cnr-today #cnrGo, .cnr-today #cnrTopUp, .cnr-today #cnrToNew { width:100%; }
+  .cnr-st > div { flex-direction:row; flex-wrap:nowrap; white-space:nowrap; } .cnr-st b { font-size:18px !important; }
+  @media (max-width:420px) { .cnr-st > div { flex-direction:column; align-items:flex-start; gap:2px; } }
+  #cnrBar .cnr-tg { border:0 !important; background:none !important; }
+  .cnr-st { border-radius:12px !important; background:#fafbfe; } .cnr-sumh { font-weight:800 !important; }
+  .cnr-today .cnr-sum { box-shadow:none !important; }
+  .cnr-foot { margin-top:4px; } .cnr-foot p { font-size:15px !important; }
+  #cnrList .cnr-batch { border-left:5px solid #f0b400; padding-left:10px; margin-top:18px; font-weight:800; }
+  #cnrList .cnr-batch span { display:block; margin:2px 0 0; }
+  #cnrList .cnr-g { border-radius:16px; padding:12px 14px; box-shadow:0 2px 8px rgba(30,50,100,.05); }
+  #cnrBar .cnr-tg, #cnrList .cnr-modes .btn { box-shadow:none; }
+  .cnr-sum, .cnr-scrp, label.cnr-goal.cnr-deck, .cnr-rec { box-shadow:0 2px 10px rgba(30,50,100,.06); }
+  #cnrList .btn.big, #cnrList .cnr-gobig { padding:14px 12px; border-radius:14px; }
+  .cnr-scrbtn { border-radius:14px !important; padding:12px !important; }
+  label.cnr-goal.cnr-deck { display:flex; align-items:stretch; width:100%; box-sizing:border-box; white-space:normal; text-align:left; color:inherit; }
   .cnr-scrg .cnr-big b { font-size:28px; color:#1d3f8f; }
   .cnr-sumh { border-left:5px solid #f0b400; padding-left:8px; }
   .cnr-sumg { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -1648,7 +1667,7 @@
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
       if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
       const short = Math.max(0, p.goal - p.doneNew - nFr);   // 新字不夠今天的目標：可以從內建字庫補
-      if (short && deckInfo().some(d => d.left && !isJH(d.id))) top += `<button class="btn cnr-topup" id="cnrTopUp">＋ 從內建字庫補（今天還差 ${short} 個新字）</button>`;
+      if (short && deckInfo().some(d => d.left && !isJH(d.id))) top += `<button class="btn cnr-topup" id="cnrTopUp">＋ 補充新字（今天還差 ${short} 個字）</button>`;
       if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面（想多背可以改「每天背新字」）→ 單字庫</button>`;
       if (p.skipped.length) html += `<details class="cnr-skd"><summary>🚫 已略過的字（${p.skipped.length}）</summary><p class="muted small" style="margin:4px 0">太簡單、不再複習的字。點一下就救回來，重新排進新單字。</p><div class="cnr-skl">${p.skipped.sort().map(l => `<button class="cnr-skw" data-l="${esc(l)}">${esc(l)} ↺</button>`).join('')}</div></details>`;
       top += `<label class="cnr-goal cnr-goalrow">每天背新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>${(g - 1) * SIZE + 1}～${g * SIZE} 個（${g} 組）</option>`).join('')}</select></label>`;
@@ -1696,7 +1715,7 @@
         // 補充包：選好課，下面每組一個框（列出那組的字），點哪一組就背哪一組（2026-12-15 使用者）
         if (dk === 'sup') top += les.map((b, i) => `<div class="cnr-groups cnr-lesg" data-li="${i}" ${b === cur ? '' : 'style="display:none"'}>${grpH.get(b) || ''}</div>`).join('');
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
-        if (di && !isJH(dk)) top += `${rec && dk === 'toeic' ? '<p class="muted small" style="margin:0">多益分三卷：第 1 卷是國高中課本以外的字（銜接高中畢業後），第 2 卷（高中）是大考 3–6 級的字，第 3 卷（國中小）是國中小的基礎字。看自己的程度決定從哪一卷開始。</p>' : ''}${rec && dk !== 'toeic' ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}<div class="stack" id="cnrScr" style="gap:6px"></div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
+        if (di && !isJH(dk)) top += `<div class="stack" id="cnrScr" style="gap:8px"></div><div class="cnr-foot">${rec && dk === 'toeic' ? '<p class="muted small" style="margin:0">多益分三卷：第 1 卷是國高中課本以外的字（銜接高中畢業後），第 2 卷（高中）是大考 3–6 級的字，第 3 卷（國中小）是國中小的基礎字。看自己的程度決定從哪一卷開始。</p>' : ''}${rec && dk !== 'toeic' ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}</div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
@@ -1713,7 +1732,7 @@
       ${tab === 'today' ? '' : modesHtml()}
       ${help ? `<div class="cnr-pan" id="cnrPanHelp" hidden>${help}</div>` : ''}
       ${pre}
-      ${jhv ? html + top : tab === 'today' ? top + modesHtml() + html : top + html}
+      ${jhv ? html + top : tab === 'today' ? `<div class="cnr-today">${top}${modesHtml()}</div>` + html : top + html}
     </div>`, { crumb: '看影片學單字' });
     bindHead();
     introFold(tab);
