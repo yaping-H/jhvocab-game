@@ -1836,13 +1836,15 @@
         const pkOf = x => (/^第 \d+ 包/.exec(x.les) || [''])[0], rest = bs.slice(bs.indexOf(b)).filter(x => pkOf(x) === pkOf(b));
         l = rest.flatMap(secLeft);
         const chong = lesTx(pkOf(b)) || esc(lesTx(b.les));
+        document.querySelectorAll('#cnrScrGo').forEach(x => x.remove());
         scr.innerHTML = l.length ? `<button class="btn cnr-scrbtn" id="cnrScrGo">＋ 篩選要背的字<small>從${esc(lesTx(b.les))}開始，篩完${chong}自己停</small></button>
-          ${recB && pkN(sel) < pkN(recB) ? `<p class="small" style="margin:0;color:#b07a00">這一卷比你建議的起點簡單：先按上面「篩新字」快速看一遍，認得的直接劃掉，不認得的才排進來背。</p>` : ''}
+          ${recB && pkN(sel) < pkN(recB) ? `<p class="small" style="margin:0;color:#b07a00">這一卷比你建議的起點簡單：先按上面「篩選要背的字」快速看一遍，認得的直接劃掉，不認得的才排進來背。</p>` : ''}
           <div class="cnr-scrp"><div class="cnr-scrh">${chong}篩字進度${b === sel ? '' : '<small>（這一段篩完了）</small>'}</div>
             <div class="cnr-scrg"><div class="cnr-big"><b>${l.length}</b>字待篩</div><div><small>已加入</small><b>${di.added || 0}</b></div><div><small>認得</small><b>${di.known || 0}</b></div></div>
             <p class="muted small" style="margin:0">中途隨時可以按「完成」停下來。認得的字不會加入練習。</p></div>`
           : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
-        const g = document.getElementById('cnrScrGo');
+        const g = document.getElementById('cnrScrGo'), lgo = document.getElementById('cnrLesGo');
+        if (g && lgo) lgo.before(g);   // 「篩選要背的字」放在「▶ 開始背單字」上面（2026-12-17 使用者）
         if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, Infinity, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
       };
       lsel2.addEventListener('change', paintScr);
