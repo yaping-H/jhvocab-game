@@ -2303,6 +2303,13 @@
       if (!(await sayW(w)) && !ok(r)) return false;
       if (!(await wait(r, n < times - 1 ? 450 : 300))) return false;
     }
+    // 快速閃卡：英文念完再念一次中文（2026-12-17 使用者）
+    const zt = r.noClip && Speech.sayZh ? String(w.zh || '').split(/\n/)[0].replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|int|art|num|phr)\.\s*/gi, '').trim() : '';   // 不念詞性
+    if (zt) {
+      if (!ok(r)) return false;
+      await Speech.sayZh(zt, curRate);
+      if (!(await wait(r, 300))) return false;
+    }
     if (hasClip) {
       if (!(await clip(r, w))) return false;
       if (!(await wait(r, 500))) return false;
