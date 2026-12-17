@@ -1263,7 +1263,7 @@
     if (!document.getElementById('cvMsg')) return;
     const all = d.vids || [], va = load().vadd || {};
     // 分類選單：全部／國中英文／高中英文／新聞英文（舊的清單沒有分類就算新聞英文），記住上次選的
-    const CATS = ['國中英文', '高中英文', '國高中小說', '新聞英文'], catOf = v => v.cat || '新聞英文';
+    const CATS = ['國中英文', '高中英文', '國高中小說(依課次/版本)', '新聞英文'], catOf = v => v.cat || '新聞英文';
     let cat = localStorage.getItem('cvCat') || '';
     if (cat && !CATS.includes(cat)) cat = '';
     const sel = document.getElementById('cvCat');
@@ -1366,7 +1366,7 @@
     const books = () => lv.books.filter(b => (b.lessons || []).length);
     let bk = books().find(b => b.id === localStorage.getItem('cvOwnBk')) || books()[0];
     // 版本選單多一個「高中小說(龍騰)」（2026-12-17 使用者）：目錄裡還沒有這類影片時，選了就說還在做
-    const NOVEL = '國高中小說';
+    const NOVEL = '國高中小說(依課次/版本)';
     let novel = false;
     const draw = () => {
       box.textContent = msg || '選一課的影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。';
