@@ -315,23 +315,42 @@
       <p class="muted small">今天的目標還差 ${need} 個新字。想從哪個字庫補？先快速看「認得／不認得」，只有不認得的字才加進來，接著就能背。</p>
       ${owe ? `<p class="cnr-warn">今天還有 ${owe} 組複習沒讀，建議先讀完複習再補新字，免得越欠越多。</p>` : ''}
       ${ds.map(d => `<label class="cnr-drow"><input type="radio" name="dk" value="${esc(d.id)}" ${d.id === last ? 'checked' : ''}> <b>${esc(d.tag)} ${esc(d.name)}</b><span class="muted small">還有 ${d.left} 個沒篩</span></label>`).join('')}
+      <label class="cnr-goal cnr-tupack" hidden>從哪一卷開始 <select id="tuPack"></select></label>
       <div class="cnr-dbtn"><button class="btn" data-a="x">今天先不補</button><button class="btn primary" data-a="go">開始篩字 ▶</button></div></div>`;
     document.body.appendChild(w);
+    // 選了字庫之後可以選從哪一卷開始（2026-12-17 使用者）：預設是接著上次篩到的那一卷（沒篩過就是建議的那卷）；還有沒篩的字的卷才列出來
+    const pk = w.querySelector('#tuPack'), pkBox = w.querySelector('.cnr-tupack');
+    const packs = id => {
+      const d = ds.find(x => x.id === id); if (!d) return { names: [], def: '' };
+      const lw = new Set(d.leftW.map(x => x.w)), ws = (DECKS()[id] || {}).words || [];
+      const names = [...new Set(ws.filter(x => x.les && lw.has(x.w)).map(x => x.les))];
+      const first = fillFrom(id, d.leftW)[0];
+      const v = (load().decks || {})[id] || {}, used = v.last != null || Object.keys(v.add || {}).length || Object.keys(v.known || {}).length;
+      return { names, def: (first && first.les) || names[0] || '', tag: used ? '・接著上次' : '・建議', left: n => ws.filter(x => x.les === n && lw.has(x.w)).length };
+    };
+    const fillPk = () => {
+      const id = w.querySelector('input[name=dk]:checked').value, P = packs(id);
+      pkBox.hidden = P.names.length < 2;
+      pk.innerHTML = P.names.map(n => `<option value="${esc(n)}" ${n === P.def ? 'selected' : ''}>${esc(lesTx(n))}（${P.left(n)} 字沒篩）${n === P.def ? P.tag : ''}</option>`).join('');
+    };
+    fillPk();
+    w.querySelectorAll('input[name=dk]').forEach(r => (r.onchange = fillPk));
     w.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'x') return w.remove();
-      const id = w.querySelector('input[name=dk]:checked').value; w.remove();
-      screenDeck(id, need, n => showList(n ? `加進 ${n} 個新字，在「新單字（第一天）」可以開始背` : '', 'today'));
+      const id = w.querySelector('input[name=dk]:checked').value, pack = pkBox.hidden ? '' : pk.value; w.remove();
+      screenDeck(id, need, n => showList(n ? `加進 ${n} 個新字，在「新單字（第一天）」可以開始背` : '', 'today'), null, pack);
     };
   }
   // 篩字：一個一個看，認得／不認得。湊到 target 個不認得的（或字庫看完）就存
   // pre：只篩這些字（托福、雅思：上面選的那一段）
   // 今日任務補字從哪裡開始（2026-12-16 使用者）：這個字庫篩過 → 接著上次最後篩到的字往後；
   // 沒篩過 → 托福、雅思、多益、GRE 從建議起點（⭐ 那一段），其他字庫從頭。後面篩完了再回頭補前面沒篩的
-  function fillFrom(did, left) {
+  function fillFrom(did, left, pack) {
     const ws = (DECKS()[did] || {}).words || [], at = new Map(ws.map((x, i) => [x.w, i]));
     const v = (load().decks || {})[did] || {};
     let pos = v.last != null && at.has(v.last) ? at.get(v.last) : -1;
+    if (pack) { const i = ws.findIndex(x => x.les === pack); if (i >= 0) pos = i - 1; }   // 補新字時自己選了哪一卷：從那一卷開始（2026-12-17 使用者）
     if (pos < 0) { for (const k of Object.keys(v.add || {}).concat(Object.keys(v.known || {}))) if (at.has(k)) pos = Math.max(pos, at.get(k)); }
     if (pos < 0 && /^(ielts|toefl|toeic|gre)$/.test(did)) {
       const names = [...new Set(ws.map(x => x.les).filter(Boolean))];
@@ -340,9 +359,9 @@
     if (pos < 0) return left;
     return left.filter(x => at.get(x.w) > pos).concat(left.filter(x => !(at.get(x.w) > pos)));
   }
-  function screenDeck(did, target, onDone, pre) {
+  function screenDeck(did, target, onDone, pre, pack) {
     const d = deckInfo().find(x => x.id === did);
-    const list = pre || (d ? fillFrom(did, d.leftW).slice(0, target * 5) : []);
+    const list = pre || (d ? fillFrom(did, d.leftW, pack).slice(0, target * 5) : []);
     const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(d.audio + (x.a || x.w + '.mp3'));   // 國中：單字王的錄音
     if (!list.length) { toast(pre ? '這一段都篩完了' : '這個字庫都篩完了'); return; }
     const unknown = [], known = [], hist = [];
@@ -831,6 +850,8 @@
   .cnr-today .pm-row.pm-out.fold > :not(.pm-mtxt) { display:none; }
   .cnr-today .pm-row.pm-out.fold .pm-mtxt { margin:0; }
   .cnr-today .pm-mlab { display:none; }
+  .cnr-tupack { display:flex; flex-direction:column; align-items:stretch; gap:4px; margin:6px 0 10px; }
+  .cnr-tupack[hidden] { display:none; } .cnr-tupack select { width:100%; font-size:17px; }
   @media (max-width:480px) { .cnr-tabs { gap:5px; } .cnr-tabs .btn { flex:1 1 0; min-width:0; white-space:nowrap; font-size:16px !important; padding-left:2px !important; padding-right:2px !important; } .cnr-tabs .btn[data-tab="today"] { flex-grow:1.4; } .cnr-tabs .cnr-ib { min-width:36px; } }
   .novel-wrap { grid-column:1 / -1; width:100%; max-width:1100px; margin:0 auto; }   /* 影片清單是格子排：小說要占滿整排（2026-12-17 電腦上太窄） */
   #novelFrame { width:100%; height:calc(100vh - 120px); min-height:520px; border:0; border-radius:16px; background:#f4f6fb; display:block; }
