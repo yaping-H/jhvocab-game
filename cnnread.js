@@ -1836,7 +1836,7 @@
         const pkOf = x => (/^第 \d+ 包/.exec(x.les) || [''])[0], rest = bs.slice(bs.indexOf(b)).filter(x => pkOf(x) === pkOf(b));
         l = rest.flatMap(secLeft);
         const chong = lesTx(pkOf(b)) || esc(lesTx(b.les));
-        scr.innerHTML = l.length ? `<button class="btn cnr-scrbtn" id="cnrScrGo">＋ 篩選不會的字<small>從${esc(lesTx(b.les))}開始，篩完${chong}自己停</small></button>
+        scr.innerHTML = l.length ? `<button class="btn cnr-scrbtn" id="cnrScrGo">＋ 篩選要背的字<small>從${esc(lesTx(b.les))}開始，篩完${chong}自己停</small></button>
           ${recB && pkN(sel) < pkN(recB) ? `<p class="small" style="margin:0;color:#b07a00">這一卷比你建議的起點簡單：先按上面「篩新字」快速看一遍，認得的直接劃掉，不認得的才排進來背。</p>` : ''}
           <div class="cnr-scrp"><div class="cnr-scrh">${chong}篩字進度${b === sel ? '' : '<small>（這一段篩完了）</small>'}</div>
             <div class="cnr-scrg"><div class="cnr-big"><b>${l.length}</b>字待篩</div><div><small>已加入</small><b>${di.added || 0}</b></div><div><small>認得</small><b>${di.known || 0}</b></div></div>
