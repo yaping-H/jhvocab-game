@@ -830,7 +830,10 @@
   .cnr-today .pm-row.pm-out.fold { display:block; }
   .cnr-today .pm-row.pm-out.fold > :not(.pm-mtxt) { display:none; }
   .cnr-today .pm-row.pm-out.fold .pm-mtxt { margin:0; }
-  .cnr-today .pm-mlab { display:none; }   /* 只留順序，不寫「練習模式：」（2026-12-17 使用者） */
+  .cnr-today .pm-mlab { display:none; }
+  .cnr-today .cnr-sumh.has-goal { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .cnr-today .cnr-sumh .cnr-goal { display:inline-flex; align-items:center; gap:6px; margin:0; white-space:nowrap; font-size:16px; font-weight:400; color:var(--muted,#6b7385); }
+  .cnr-today .cnr-sumh .cnr-goal select { width:auto; min-width:0; padding:6px 4px 6px 8px; font-size:17px; }   /* 只留順序，不寫「練習模式：」（2026-12-17 使用者） */
   .cnr-today #cnrGo, .cnr-today #cnrTopUp, .cnr-today #cnrToNew { width:100%; }
   .cnr-st > div { flex-direction:row; flex-wrap:nowrap; white-space:nowrap; } .cnr-st b { font-size:18px !important; }
   @media (max-width:420px) { .cnr-st > div { flex-direction:column; align-items:flex-start; gap:2px; } }
@@ -1748,6 +1751,8 @@
     </div>`, { crumb: '看影片學單字' });
     bindHead();
     introFold(tab);
+    { const gl = document.querySelector('#cnrGoalRow .cnr-goal'), sh = document.querySelector('.cnr-today .cnr-sumh');   // 「目標新字」放到「今日學習」標題右邊（2026-12-17 使用者）
+      if (gl && sh) { sh.classList.add('has-goal'); sh.appendChild(gl); } }
     bindModes(document.getElementById('cnrBar') || document.getElementById('cnrGoalRow'));   // 今日任務：「設定練習模式」放在目標新字同一行的右邊（2026-12-17 使用者）
     const bar = document.getElementById('cnrBar');
     if (bar) bar.onclick = e => {
