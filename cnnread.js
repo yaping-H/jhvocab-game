@@ -831,6 +831,9 @@
   .cnr-today .pm-row.pm-out.fold > :not(.pm-mtxt) { display:none; }
   .cnr-today .pm-row.pm-out.fold .pm-mtxt { margin:0; }
   .cnr-today .pm-mlab { display:none; }
+  .novel-wrap { max-width:1100px; margin:0 auto; }
+  #novelFrame { width:100%; height:calc(100vh - 120px); min-height:520px; border:0; border-radius:16px; background:#f4f6fb; display:block; }
+  @media (max-width:600px) { #novelFrame { height:calc(100vh - 90px); border-radius:0; } }
   .cnr-today .cnr-sumh.has-goal { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .cnr-today .cnr-sumh .cnr-goal { display:inline-flex; align-items:center; gap:6px; margin:0; white-space:nowrap; font-size:16px; font-weight:400; color:var(--muted,#6b7385); }
   .cnr-today .cnr-sumh .cnr-goal select { width:auto; min-width:0; padding:6px 4px 6px 8px; font-size:17px; }   /* 只留順序，不寫「練習模式：」（2026-12-17 使用者） */
@@ -1260,7 +1263,7 @@
     if (!document.getElementById('cvMsg')) return;
     const all = d.vids || [], va = load().vadd || {};
     // 分類選單：全部／國中英文／高中英文／新聞英文（舊的清單沒有分類就算新聞英文），記住上次選的
-    const CATS = ['國中英文', '高中英文', '高中小說(龍騰)', '新聞英文'], catOf = v => v.cat || '新聞英文';
+    const CATS = ['國中英文', '高中英文', '國高中小說', '新聞英文'], catOf = v => v.cat || '新聞英文';
     let cat = localStorage.getItem('cvCat') || '';
     if (cat && !CATS.includes(cat)) cat = '';
     const sel = document.getElementById('cvCat');
@@ -1363,7 +1366,7 @@
     const books = () => lv.books.filter(b => (b.lessons || []).length);
     let bk = books().find(b => b.id === localStorage.getItem('cvOwnBk')) || books()[0];
     // 版本選單多一個「高中小說(龍騰)」（2026-12-17 使用者）：目錄裡還沒有這類影片時，選了就說還在做
-    const NOVEL = '高中小說(龍騰)';
+    const NOVEL = '國高中小說';
     let novel = false;
     const draw = () => {
       box.textContent = msg || '選一課的影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。';
@@ -1377,7 +1380,10 @@
           return `<div class="cv-vrow"><select class="cv-ver" id="cvVer" aria-label="版本">${vers.map(x => `<option value="${esc(x)}" ${!novel && x === cv ? 'selected' : ''}>${esc(x || '全部')}版</option>`).join('')}${vers.includes(NOVEL) ? '' : `<option value="__novel" ${novel ? 'selected' : ''}>${NOVEL}</option>`}</select>
             <div class="cv-grades">${novel ? '' : books().filter(b => ver(b) === cv).map(b => `<button class="cv-gb ${b === bk ? 'on' : ''}" data-bk="${esc(b.id)}">${esc(grade(b))}</button>`).join('')}</div></div>`;
         })();
-      if (novel) { document.getElementById('cvList').innerHTML = `<p class="muted" style="margin:8px 0">${NOVEL}的影片還在製作中，做好就會放在這裡。</p>`; return; }
+      if (novel) {   // 高中小說(龍騰)：小說是另一個網站，嵌進來（2026-12-17 交接說明）；加生字、讀完的獎勵在 novelMsg
+        document.getElementById('cvList').innerHTML = `<div class="novel-wrap"><iframe id="novelFrame" src="${NOVEL_URL}/" title="${NOVEL}" allow="autoplay" loading="lazy"></iframe></div>`;
+        return;
+      }
       document.getElementById('cvList').innerHTML = (bk.lessons || []).map(ls => {
         const segs = spSegs(ls);
         if (!segs.length && spFullOf(ls)) return `<div class="cv-les sp-les" data-full="${esc(ls.id)}"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}</div><div class="sp-row"><p class="muted small">讀取中…</p></div></div>`;
@@ -2160,6 +2166,34 @@
     const lem = (E.f || {})[bare] || bare, x = (E.w || {})[lem];
     return x ? { lem, id: x[0], kk: x[1], zh: x[2] } : null;
   }
+  /* 高中小說(龍騰)（2026-12-17）：小說網站 wordshu-novel 嵌在「影片學習」裡，用 postMessage 通知
+     - wordshu-add-word {word, zh, source}：加進生字（跟影片選字加的字一樣，排進新單字）；已經有的不重複加
+     - wordshu-novel-complete {chapter, via}：讀完一章送金幣，每章只送一次；真的聽完 500，按「我讀完了」250 */
+  const NOVEL_URL = 'https://wordshu-novel.pages.dev';
+  function novelMsg(e) {
+    if (e.origin !== NOVEL_URL) return;   // 只接受小說網站
+    const d = e.data || {};
+    if (d.type === 'wordshu-add-word' && d.word) {
+      const lem = String(d.word).toLowerCase().trim();
+      knownSet();
+      if (lemmaWord.get(lem) || allW().find(x => x.w === lem)) { toast(`「${lem}」已經在你的生字裡`); return; }
+      const st = load(); st.vadd = st.vadd || {};
+      if (st.vadd[lem]) { toast(`「${lem}」已經加過了`); return; }
+      const info = exInfo(lem);
+      if (!info || !info.id) { toast(`「${lem}」不在單字術的字庫裡，先存在小說的生字本`); return; }
+      st.vadd[lem] = { d: ymd(), id: info.id, t: lem, kk: info.kk, zh: d.zh || info.zh, pos: '', ex: '', exzh: '', form: lem, src: 'novel:' + String(d.source || '') };
+      save(st); known = null;
+      toast(`加入「${lem}」了，會排進新單字（第一天）`);
+    } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
+      const key = 'novelReward:' + d.chapter;
+      if (localStorage.getItem(key)) return;
+      const n = d.via === 'audio' ? 500 : 250;
+      const got = window.Game && Game.earn ? Game.earn('novel:' + d.chapter, n) : 0;
+      if (got || !(window.Game && Game.earn)) localStorage.setItem(key, Date.now());
+      if (got) toast(`讀完一章小說，+💰 ${n}`);
+    }
+  }
+  if (OWN) window.addEventListener('message', novelMsg);
   // 點例句裡的字：意思、音標，還沒在生字裡的可以加入（跟影片選字加的字一樣，排進新單字），例句就用這一句
   function wordPop(lemma, anchor, ctx) {
     knownSet();
