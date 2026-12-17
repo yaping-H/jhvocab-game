@@ -520,7 +520,7 @@
     const chips = () => [...box.querySelectorAll(".pm-chip")];
     const cur = () => chips().filter((c) => c.classList.contains("on")).map((c) => c.dataset.m);
     const sum = () => {
-      const txt = `練習模式：<b>${cur().map((m) => SHORT[m]).join(" → ")}</b>`;
+      const txt = `<span class="pm-mlab">練習模式：</span><b>${cur().map((m) => SHORT[m]).join(" → ")}</b>`;
       if (sumHost) { host.querySelector(".pm-mtxt").innerHTML = txt; }
       sumEl.innerHTML = (sumHost ? "" : `<span>${txt}</span>`) + `<span class="pm-edit"><span class="pm-e1">✎ 設定練習模式 ▾</span><span class="pm-e2">收起 ▴</span></span>`;
     };

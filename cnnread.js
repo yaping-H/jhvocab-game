@@ -818,7 +818,19 @@
   .cnr-today { background:var(--card,#fff); border:1px solid var(--line,#dde2ee); border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:12px; box-shadow:0 2px 10px rgba(30,50,100,.06); }
   .cnr-today .cnr-sum { border:0; padding:0; background:none; }
   .cnr-today .cnr-goalrow { border-top:1px solid var(--line,#dde2ee); padding-top:12px; display:flex; justify-content:space-between; gap:8px; }
-  .cnr-today .cnr-goalrow select { flex:1; }
+  .cnr-today .cnr-goalrow { align-items:center; flex-wrap:wrap; }
+  .cnr-today .cnr-goalrow .cnr-goal { flex:0 0 auto; display:inline-flex; align-items:center; gap:8px; margin:0; }
+  .cnr-today .cnr-goalrow select { flex:0 0 auto; width:auto; min-width:6.5em; }
+  .cnr-today .cnr-goalrow { flex-wrap:nowrap; gap:6px; }
+  .cnr-today .cnr-goalrow .cnr-goal { gap:6px; white-space:nowrap; }
+  .cnr-today .cnr-goalrow select { min-width:0; padding-left:8px; padding-right:4px; }
+  .cnr-today .cnr-goalrow .pm-sum { order:2; margin-left:auto !important; white-space:nowrap; flex:0 0 auto; }
+  .cnr-today .cnr-goalrow .pm-edit { padding:6px 10px; font-size:15px; }
+  /* 收起時也留著「練習模式：…」那一行（原本就有） */
+  .cnr-today .pm-row.pm-out.fold { display:block; }
+  .cnr-today .pm-row.pm-out.fold > :not(.pm-mtxt) { display:none; }
+  .cnr-today .pm-row.pm-out.fold .pm-mtxt { margin:0; }
+  .cnr-today .pm-mlab { display:none; }   /* 只留順序，不寫「練習模式：」（2026-12-17 使用者） */
   .cnr-today #cnrGo, .cnr-today #cnrTopUp, .cnr-today #cnrToNew { width:100%; }
   .cnr-st > div { flex-direction:row; flex-wrap:nowrap; white-space:nowrap; } .cnr-st b { font-size:18px !important; }
   @media (max-width:420px) { .cnr-st > div { flex-direction:column; align-items:flex-start; gap:2px; } }
@@ -1668,9 +1680,9 @@
       if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
       const short = Math.max(0, p.goal - p.doneNew - nFr);   // 新字不夠今天的目標：可以從內建字庫補
       if (short && deckInfo().some(d => d.left && !isJH(d.id))) top += `<button class="btn cnr-topup" id="cnrTopUp">＋ 補充新字（今天還差 ${short} 個字）</button>`;
-      if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面（想多背可以改「目標每日新字」）→ 單字庫</button>`;
+      if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面（想多背可以改「目標新字」）→ 單字庫</button>`;
       if (p.skipped.length) html += `<details class="cnr-skd"><summary>🚫 已略過的字（${p.skipped.length}）</summary><p class="muted small" style="margin:4px 0">太簡單、不再複習的字。點一下就救回來，重新排進新單字。</p><div class="cnr-skl">${p.skipped.sort().map(l => `<button class="cnr-skw" data-l="${esc(l)}">${esc(l)} ↺</button>`).join('')}</div></details>`;
-      top += `<label class="cnr-goal cnr-goalrow">目標每日新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>~${g * SIZE}（${g} 組）</option>`).join('')}</select></label>`;
+      top += `<div class="cnr-goalrow" id="cnrGoalRow"><label class="cnr-goal">目標新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>~${g * SIZE}字</option>`).join('')}</select></label></div>`;
     } else {
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
       const jh = isFix(dk); jhv = jh;
@@ -1736,7 +1748,7 @@
     </div>`, { crumb: '看影片學單字' });
     bindHead();
     introFold(tab);
-    bindModes(document.getElementById('cnrBar'));
+    bindModes(document.getElementById('cnrBar') || document.getElementById('cnrGoalRow'));   // 今日任務：「設定練習模式」放在目標新字同一行的右邊（2026-12-17 使用者）
     const bar = document.getElementById('cnrBar');
     if (bar) bar.onclick = e => {
       const b = e.target.closest('.cnr-tg'); if (!b) return;
