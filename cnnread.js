@@ -790,9 +790,28 @@
   .cnr-cen { font-size:23px; font-weight:600; line-height:1.45; }
   .cnr-cen .cv-k.now { background:#ffe58a; border-radius:5px; box-shadow:0 0 0 2px #ffe58a; }
   .cnr-czh { color:var(--muted, #6b7385); margin-top:4px; font-size:16px; }
-  .cnr-lespick { display:flex; gap:8px; align-items:center; }
-  .cnr-lespick select { flex:1; min-width:0; font-size:17px; padding:10px; border-radius:12px; border:1px solid var(--line, #d5dbe8); background:var(--card, #fff); }
-  .cnr-lespick .btn { white-space:nowrap; padding:10px 12px; font-size:17px; flex:0 0 46%; }
+  .cnr-lespick { display:flex; flex-direction:column; gap:8px; }
+  .cnr-lespick select { width:100%; min-width:0; font-size:17px; padding:10px; border-radius:12px; border:1px solid var(--line, #d5dbe8); background:var(--card, #fff); }
+  .cnr-rec { background:linear-gradient(135deg,#e6efff,#f3f7ff); border:1px solid #cfdcf7; border-radius:16px; padding:12px; }
+  .cnr-rech { font-size:19px; font-weight:800; color:#1d3f8f; }
+  .cnr-gobig { width:100%; }
+  .cnr-scrbtn { width:100%; display:flex; flex-direction:column; align-items:center; gap:2px; background:#fff !important; color:var(--brand,#2f6fde) !important; border:2px solid var(--brand,#2f6fde) !important; font-weight:800; font-size:18px; padding:10px 12px; }
+  .cnr-scrbtn small { font-weight:400; font-size:13px; color:var(--muted,#6b7385); }
+  .cnr-scrp, .cnr-sum { background:var(--card,#fff); border:1px solid var(--line,#dde2ee); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .cnr-scrh, .cnr-sumh { font-size:18px; font-weight:800; }
+  .cnr-scrh small { font-weight:400; font-size:13px; color:var(--muted,#6b7385); }
+  .cnr-scrg { display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:8px; align-items:center; text-align:center; }
+  .cnr-scrg > div { display:flex; flex-direction:column; } .cnr-scrg small { color:var(--muted,#6b7385); } .cnr-scrg b { font-size:22px; }
+  .cnr-scrg .cnr-big { background:#fff6dc; border-radius:12px; padding:8px 4px; flex-direction:row; justify-content:center; align-items:baseline; gap:4px; }
+  .cnr-scrg .cnr-big { white-space:nowrap; }
+  label.cnr-goal.cnr-deck { display:flex; width:100%; box-sizing:border-box; white-space:normal; text-align:left; color:inherit; }
+  .cnr-scrg .cnr-big b { font-size:28px; color:#1d3f8f; }
+  .cnr-sumh { border-left:5px solid #f0b400; padding-left:8px; }
+  .cnr-sumg { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .cnr-st { border:1px solid var(--line,#dde2ee); border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
+  .cnr-st > div { display:flex; justify-content:space-between; align-items:baseline; gap:4px; flex-wrap:wrap; } .cnr-st span { font-weight:700; } .cnr-st b { font-size:16px; }
+  .cnr-st i { display:block; height:8px; border-radius:99px; background:#e6e9f0; overflow:hidden; } .cnr-st u { display:block; height:100%; background:var(--brand,#2f6fde); border-radius:99px; }
+  #cnrTopUp { width:100%; background:#fff !important; color:var(--brand,#2f6fde) !important; border:2px solid var(--brand,#2f6fde) !important; font-weight:800; }
   .cnr-les { border:1px solid var(--line, #e3e6ee); border-radius:12px; padding:6px 10px; margin:0 0 8px; }
   .cnr-les > summary { cursor:pointer; padding:6px 0; }
   .cnr-les > summary small { color:var(--muted, #888); margin-left:6px; }
@@ -898,8 +917,8 @@
   .cv-pop .btn { white-space:nowrap; }
   .cv-pop .cnr-pop-b { flex-wrap:wrap; }
   .cv-gl { background:#eef8ef; border-radius:6px; padding:3px 6px; margin:4px 0; font-size:15px; }
-  .cnr-deck { font-size:19px; font-weight:600; color:inherit; display:flex; align-items:center; gap:6px; }
-  .cnr-deck select { font-size:19px !important; padding:9px 10px !important; flex:1; min-width:0; border-radius:10px !important; }
+  .cnr-deck { font-size:19px; font-weight:800; color:inherit; display:flex; flex-direction:column; align-items:stretch; gap:6px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); border-radius:16px; padding:12px; text-align:left; }
+  .cnr-deck select { font-size:19px !important; padding:9px 10px !important; width:100%; min-width:0; border-radius:10px !important; margin-left:0 !important; font-weight:400; }
   .cnr-steps { display:flex; align-items:center; gap:6px; margin:0 0 6px; }
   .cnr-steps > .btn { padding:6px 9px; font-size:14px; white-space:nowrap; }
   .cnr-sl { display:flex; gap:3px; flex:1; min-width:0; flex-wrap:nowrap; justify-content:center; }
@@ -1608,15 +1627,21 @@
         html += '</div>';
       }
       const left = p.groups.filter(g => !g.done).length;
-      top = left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
-        : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
+      // 今日學習：新字、複習兩格進度（2026-12-17 介面整理）
+      const rv = p.groups.filter(g => !(g.b.fresh || g.b.stage === 1)), rvD = rv.filter(g => g.done).length, nwD = Math.min(p.doneNew, p.goal);
+      const pct = (a, b) => b ? Math.round(a * 100 / b) : 100;
+      top = `<div class="cnr-sum"><div class="cnr-sumh">今日學習</div><div class="cnr-sumg">
+        <div class="cnr-st"><div><span>📖 新字</span><b>${nwD} / ${p.goal}</b></div><i><u style="width:${pct(nwD, p.goal)}%"></u></i></div>
+        <div class="cnr-st"><div><span>🔁 複習</span><b>${rv.length ? (rv.length - rvD ? `還有 ${rv.length - rvD} 組` : '完成 ✓') : '今天沒有'}</b></div><i><u style="width:${pct(rvD, rv.length)}%"></u></i></div></div></div>`;
+      top += left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
+        : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
       if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
       const short = Math.max(0, p.goal - p.doneNew - nFr);   // 新字不夠今天的目標：可以從內建字庫補
       if (short && deckInfo().some(d => d.left && !isJH(d.id))) top += `<button class="btn cnr-topup" id="cnrTopUp">＋ 從內建字庫補（今天還差 ${short} 個新字）</button>`;
       if (nNew > nFr) top += `<button class="btn" id="cnrToNew">還有 ${nNew - nFr} 個新單字排在後面（想多背可以改「每天背新字」）→ 單字庫</button>`;
       if (p.skipped.length) html += `<details class="cnr-skd"><summary>🚫 已略過的字（${p.skipped.length}）</summary><p class="muted small" style="margin:4px 0">太簡單、不再複習的字。點一下就救回來，重新排進新單字。</p><div class="cnr-skl">${p.skipped.sort().map(l => `<button class="cnr-skw" data-l="${esc(l)}">${esc(l)} ↺</button>`).join('')}</div></details>`;
-      top += `<label class="cnr-goal">每天背新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>${(g - 1) * SIZE + 1}～${g * SIZE} 個（${g} 組）</option>`).join('')}</select></label>`;
+      top += `<label class="cnr-goal cnr-goalrow">每天背新字 <select id="cnrGoal">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => `<option value="${g}" ${g * SIZE === p.goal ? 'selected' : ''}>${(g - 1) * SIZE + 1}～${g * SIZE} 個（${g} 組）</option>`).join('')}</select></label>`;
     } else {
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
       const jh = isFix(dk); jhv = jh;
@@ -1654,9 +1679,10 @@
         // 托福、雅思：照單字量建議從哪一包開始（2026-12-14 使用者）；自己選過的就照自己選的
         const rec = recPack(dk, les, allF), pick = rec ? localStorage.getItem('cnrPackPick2:' + dk) : null;
         const cur = rec ? (les.find(b => b.les === pick) || rec) : (les.find(b => b.les === lastL) || (allF[firstNew] || allF[0] || {}).b);
-        top += `<div class="cnr-lespick"><select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
+        top += `<div class="cnr-lespick ${rec ? 'cnr-rec' : ''}">${rec ? '<div class="cnr-rech">⭐ 推薦學習起點</div>' : ''}<select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
-          <button class="btn primary" id="cnrLesGo">▶ 開始背單字</button></div><div id="cnrLv"></div><div id="cnrCap"></div>`;
+          ${rec ? '<p class="muted small" style="margin:0">依你的單字量和字頻推薦，也可以自己選別的卷。</p>' : ''}</div>
+          <button class="btn primary big cnr-gobig" id="cnrLesGo">▶ 開始背單字</button><div id="cnrLv"></div><div id="cnrCap"></div>`;
         // 補充包：選好課，下面每組一個框（列出那組的字），點哪一組就背哪一組（2026-12-15 使用者）
         if (dk === 'sup') top += les.map((b, i) => `<div class="cnr-groups cnr-lesg" data-li="${i}" ${b === cur ? '' : 'style="display:none"'}>${grpH.get(b) || ''}</div>`).join('');
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
@@ -1674,10 +1700,10 @@
         : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日任務」。'}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${tab === 'new' ? `<div class="cnr-bar" id="cnrBar">${help ? '<button class="cnr-tg" data-t="cnrPanHelp">ℹ️ 說明</button>' : ''}${jhv ? '<button class="cnr-tg" data-t="cnrPanAll">📖 全部生字</button>' : ''}</div>` : ''}
-      ${modesHtml()}
+      ${tab === 'today' ? '' : modesHtml()}
       ${help ? `<div class="cnr-pan" id="cnrPanHelp" hidden>${help}</div>` : ''}
       ${pre}
-      ${jhv ? html + top : top + html}
+      ${jhv ? html + top : tab === 'today' ? top + modesHtml() + html : top + html}
     </div>`, { crumb: '看影片學單字' });
     bindHead();
     introFold(tab);
@@ -1722,9 +1748,11 @@
         const pkOf = x => (/^第 \d+ 包/.exec(x.les) || [''])[0], rest = bs.slice(bs.indexOf(b)).filter(x => pkOf(x) === pkOf(b));
         l = rest.flatMap(secLeft);
         const chong = lesTx(pkOf(b)) || esc(lesTx(b.les));
-        scr.innerHTML = l.length ? `<button class="btn cnr-topup" id="cnrScrGo">＋ 從${esc(lesTx(b.les))}開始篩新字（篩完${chong}自己停）</button>
+        scr.innerHTML = l.length ? `<button class="btn cnr-scrbtn" id="cnrScrGo">＋ 篩選不會的字<small>從${esc(lesTx(b.les))}開始，篩完${chong}自己停</small></button>
           ${recB && pkN(sel) < pkN(recB) ? `<p class="small" style="margin:0;color:#b07a00">這一卷比你建議的起點簡單：先按上面「篩新字」快速看一遍，認得的直接劃掉，不認得的才排進來背。</p>` : ''}
-          <p class="muted small" style="margin:0">${b === sel ? '' : '這一段都篩完了。'}${chong}還有 ${l.length} 個沒篩，中途隨時可以按「完成」停下來。全部已加入 ${di.added || 0} 個、認得 ${di.known || 0} 個。認得的字不會排進上面的組。</p>`
+          <div class="cnr-scrp"><div class="cnr-scrh">${chong}篩字進度${b === sel ? '' : '<small>（這一段篩完了）</small>'}</div>
+            <div class="cnr-scrg"><div class="cnr-big"><b>${l.length}</b>字待篩</div><div><small>已加入</small><b>${di.added || 0}</b></div><div><small>認得</small><b>${di.known || 0}</b></div></div>
+            <p class="muted small" style="margin:0">中途隨時可以按「完成」停下來。認得的字不會加入練習。</p></div>`
           : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
         const g = document.getElementById('cnrScrGo');
         if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, Infinity, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
