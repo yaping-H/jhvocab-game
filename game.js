@@ -556,6 +556,7 @@ const Game = (() => {
     screen(`<div class="stack g-page g-slot-page ${sup ? 'sup' : ''}">
       ${inShop ? shopSwitch('spin') : ''}
       <div class="g-head"><h2>${sup ? '🌟 超高級天機寶鼎' : '🎰 天機寶鼎'}</h2><div class="g-coins">還有 <b id="gSlLeft">${left()}</b> 次</div></div>
+      <div class="g-spin-have" id="gSlHave" style="display:flex;gap:14px;flex-wrap:wrap;font-weight:700;margin:-4px 0 2px"></div>
       ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 天機寶鼎 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 超高級 ×${G.sspins}</button></div>` : ''}
       <p class="muted small" style="margin:0">${sup ? '連續練完 3 組新單字送 1 次。30% 2,000 金幣、30% 下品靈石、10% 中品、1% 上品，其他是商店的東西。'
         : '新單字答滿 20 題送 1 次。30% 1,000 金幣、30% 下品靈石，其他是裝備和靈魚池的東西（越貴越難抽到）。'}一定會中獎；抽到已經有的會留著，可以到商店賣。</p>
@@ -583,6 +584,8 @@ const Game = (() => {
     const paint = () => {   // 沒有送的次數時：可以用活動券或 3 顆下品靈石拉
       if (!payBox) return;
       const tk = tkLeft(), ls = G.ls || 0, show = !spinning && left() <= 0;
+      const hv = document.getElementById('gSlHave');   // 我現在有幾張活動券、幾顆下品靈石（2026-12-18 使用者）
+      if (hv) hv.innerHTML = `<span>🎟️ 活動券 <b>${tk}</b> 張</span><span>${LS.icon('下品', 18)} 下品靈石 <b>${fmt(ls)}</b> 顆</span>`;
       payBox.innerHTML = !show ? '' : `<button class="btn gbtn" id="gSlTk" ${tk ? '' : 'disabled'}>🎟️ 用 1 張活動券拉<span>你有 ${tk} 張</span></button>`
         + `<button class="btn gbtn" id="gSlLs" ${ls >= SPIN_LS ? '' : 'disabled'}>${LS.icon('下品', 18)} 用 ${SPIN_LS} 顆下品靈石拉<span>你有 ${LS.full(ls)}</span></button>`
         + `<p class="muted small" style="margin:0;width:100%">活動券也能參加靈魚池活動，用掉就沒了；靈石用金幣換來的也可以。</p>`;
