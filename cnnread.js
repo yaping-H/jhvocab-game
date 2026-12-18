@@ -1657,13 +1657,20 @@
     const s = load(), m = (s.modes || []).filter(x => MODE_KEYS.includes(x)), out = m.length ? m : DEF_MODES.slice();
     // 聽寫遊戲（2026-12-18 使用者）：每個人的練習最後都加上；自己在練習模式拿掉的就不再加
     if (!s.duel0 && !out.includes('duel')) out.push('duel');
-    return out;
+    return window.DUEL_ON ? out : out.filter(x => x !== 'duel');   // 測試中：只有測試帳號有聽寫遊戲
+  };
+  // 聽寫遊戲測試中（2026-12-18 使用者：先只給測試帳號玩，明天測完再開放）；帳號只存雜湊，不放明碼
+  const DUEL_TESTERS = ['dc3e05c0e67f90ff2dcfbfe4a91a5c204f1b063d2d9770d1ecfd685020ef71a3'];
+  window.DUEL_ON = false;
+  (async () => { try { const a = cvAcc(); if (!a) return; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8('duel-tester:' + a.id.trim().toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join(''); window.DUEL_ON = DUEL_TESTERS.includes(h); } catch (e) { /* */ } })();
+  const _noop = () => {
+    return 0;
   };
   function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
-    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.duel0 = 1; s.modes_t = Date.now(); save(s); }, sumHost || null);
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
     // 兩倍積分活動期間：「設定練習模式」一直發光，旁邊寫活動提示（2026-12-18 使用者）
     if (TRI.on()) {
@@ -1672,7 +1679,7 @@
       at.classList.add('tri-glow');
       if (sum && !at.querySelector('.tri-tip')) {
         const tip = document.createElement('div'); tip.className = 'tri-tip';
-        tip.innerHTML = `🔥 <b>兩倍積分</b>到 ${TRI.end()}：練習加入「聽寫遊戲」，或「聽寫易＋錯題重作」，金幣 ×2 <u>說明</u>`;
+        tip.innerHTML = `🔥 <b>兩倍積分</b>到 ${TRI.end()}：練習加入${window.DUEL_ON ? '「聽寫遊戲」，或' : ''}「聽寫易＋錯題重作」，金幣 ×2 <u>說明</u>`;
         tip.onclick = e => { e.stopPropagation(); triInfo(); };
         (sumHost ? sumHost : sum.parentNode).insertBefore(tip, sumHost ? null : sum.nextSibling);
       }
@@ -2701,6 +2708,7 @@
   /* 聽寫遊戲（2026-12-18 使用者）：打字對戰遊戲（duel/，改自 ChatGPT 做的 Astral Duel），題目是這一組的字（含片語），填缺少的字母。
      贏了：新字的組送 1 顆下品靈石；複習的組送 5,000 金幣（一半）。同一組每天只送一次。 */
   function duelSeg(r, gr, byId, last) {
+    if (!window.DUEL_ON) return Promise.resolve('next');   // 測試中
     const ws = gr.ids.map(id => byId.get(id)).filter(Boolean).map(w => [w.w, String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim()]);
     if (!ws.length) return Promise.resolve('next');
     window.DUEL_WORDS = ws;
@@ -2814,8 +2822,8 @@
     triCss();
     const box = document.createElement('div'); box.className = 'cnr-dlg';
     box.innerHTML = `<div class="tri-box"><h3>🔥 限時活動・兩倍積分</h3><div class="tri-x">×2</div>
-      <p>活動到 ${TRI.end()}。一組練完，只要符合下面其中一項，這一組的金幣就變 <b>2 倍</b>：</p>
-      <div class="tri-st"><span>🎮 有玩「聽寫遊戲」</span></div><p style="margin:2px 0">或</p>
+      <p>活動到 ${TRI.end()}。一組練完，只要符合下面${window.DUEL_ON ? '其中一項' : '這一項'}，這一組的金幣就變 <b>2 倍</b>：</p>
+      ${window.DUEL_ON ? '<div class="tri-st"><span>🎮 有玩「聽寫遊戲」</span></div><p style="margin:2px 0">或</p>' : ''}
       <div class="tri-st"><span>聽寫易</span><span>＋</span><span>錯題重作</span></div>
       <p style="font-size:14px">到「✎ 設定練習模式」把這幾項加進去就可以（新字、複習都算）。</p>
       <div class="tri-b"><button class="btn tri-go">知道了</button></div></div>`;

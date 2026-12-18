@@ -509,7 +509,7 @@
   function modesUI(host, list, onChange, sumHost) {
     css();
     list = (list || []).filter((m) => MODES[m]);
-    const all = list.concat(ORDER.filter((m) => !list.includes(m)));
+    const all = list.concat(ORDER.filter((m) => !list.includes(m))).filter((m) => m !== "duel" || window.DUEL_ON);   // 聽寫遊戲測試中：只有測試帳號看得到
     host.classList.add("pm-row");
     host.innerHTML = `<div class="pm-sum" title="點一下展開／收起，改練習模式"></div>
       ${sumHost ? '<div class="pm-mtxt"></div>' : ""}
