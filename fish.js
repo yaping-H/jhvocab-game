@@ -101,10 +101,10 @@ const Tank = (() => {
   ];
   const CL = Object.fromEntries(COLORS.map(c => [c.id, c]));
   const UPGRADES = [{ id: 'bubbles', n: '泡泡機（缸裡一直冒泡泡）', p: 400000 }, { id: 'light', n: '靈魚池燈光（會照下光線）', p: 300000 },
-    // 布置法術：一次買永久有（2026-12-18 使用者：都 5 萬，叫縮放術、點彩術）；拖動位置一樣免費
-    { id: 'resize', n: '縮放術（靈魚池裡的裝飾可以變大變小）', p: 50000, spell: 1 }, { id: 'paint', n: '點彩術（靈魚池裡的裝飾可以換顏色）', p: 50000, spell: 1 }];
+    // 布置法術：一次買永久有（2026-12-18 使用者：都 5 萬，叫縮放液、彩液）；拖動位置一樣免費
+    { id: 'resize', n: '縮放液（靈魚池裡的裝飾可以變大變小）', p: 50000, spell: 1 }, { id: 'paint', n: '彩液（靈魚池裡的裝飾可以換顏色）', p: 50000, spell: 1 }];
   const UP_ICON = { bubbles: '🫧', light: '💡', resize: '🔍', paint: '🎨' };
-  const HUES = [0, 40, 80, 130, 180, 220, 270, 315];   // 點彩術的顏色：整個裝飾換色相
+  const HUES = [0, 40, 80, 130, 180, 220, 270, 315];   // 彩液的顏色：整個裝飾換色相
 
   const DEF = () => ({ v: 1, fish: [], decor: [], food: 0, color: 'sea', colors: ['sea'], up: [], seq: 0 });
   let T = DEF();
@@ -115,7 +115,7 @@ const Tank = (() => {
     T.fish.forEach(f => { if (f.ft == null) f.ft = Date.now() - Math.max(0, td - (f.fed == null ? td : f.fed)) * 864e5; }); }
   T.fish.forEach(f => { if (f.g == null) f.g = 3; if (!f.col) f.col = [SP[f.sp].c, SP[f.sp].c2]; if (f.st == null) f.st = 0; if (f.e == null) f.e = 0; if (f.ad == null) f.ad = 0; });
   T.dpos = T.dpos || {};
-  T.dsz = T.dsz || {}; T.dhue = T.dhue || {};   // 縮放術的大小、點彩術的色相（每個裝飾各自存）
+  T.dsz = T.dsz || {}; T.dhue = T.dhue || {};   // 縮放液的大小、彩液的色相（每個裝飾各自存）
   // 魚的商店：一開始只看得到最便宜的 10 種（魚×顏色），買到看得到的最貴那種，再往後開 2 種（2026-12-14 使用者）
   const SHOPFISH = SPECIES.flatMap(sp => sp.vs.map((v, vi) => ({ sp, v, vi }))).sort((a, b) => a.sp.p - b.sp.p);
   const ownTop = () => T.fish.reduce((m, f) => Math.max(m, SHOPFISH.findIndex(x => x.sp.id === f.sp) + 2), 0);   // 有養的最貴那種魚（兩個顏色都算看得到）
@@ -558,7 +558,7 @@ const Tank = (() => {
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
   }
-  // 布置模式（有買縮放術或點彩術才有）：點裝飾選它，下面出現 －／＋ 和顏色
+  // 布置模式（有買縮放液或彩液才有）：點裝飾選它，下面出現 －／＋ 和顏色
   let editOn = false, editSel = null;
   function dzStyle(d) { const z = T.dsz[d] || 1, h = T.dhue[d] || 0; return `${z !== 1 ? `transform:scale(${z});` : ''}${h ? `filter:hue-rotate(${h}deg);` : ''}`; }
   function paintEdit() {
@@ -570,8 +570,8 @@ const Tank = (() => {
     else {
       const d = editSel, z = T.dsz[d] || 1, h = T.dhue[d] || 0;
       box.innerHTML = `<div class="fk-eh"><b>${DC[d].n}</b></div>
-        ${T.up.includes('resize') ? `<div class="fk-er">🔍 <button class="fk-mini" data-e="z-">－ 縮小</button><span class="fk-ez">${Math.round(z * 100)}%</span><button class="fk-mini" data-e="z+">＋ 放大</button></div>` : '<div class="fk-er muted">🔍 縮放術還沒買</div>'}
-        ${T.up.includes('paint') ? `<div class="fk-er fk-hues">🎨 ${HUES.map(x => `<button class="fk-hue ${x === h ? 'on' : ''}" data-e="h${x}"><span style="display:inline-block;filter:hue-rotate(${x}deg)">${decorSvg(d, 30)}</span></button>`).join('')}</div>` : '<div class="fk-er muted">🎨 點彩術還沒買</div>'}
+        ${T.up.includes('resize') ? `<div class="fk-er">🔍 <button class="fk-mini" data-e="z-">－ 縮小</button><span class="fk-ez">${Math.round(z * 100)}%</span><button class="fk-mini" data-e="z+">＋ 放大</button></div>` : '<div class="fk-er muted">🔍 縮放液還沒買</div>'}
+        ${T.up.includes('paint') ? `<div class="fk-er fk-hues">🎨 ${HUES.map(x => `<button class="fk-hue ${x === h ? 'on' : ''}" data-e="h${x}"><span style="display:inline-block;filter:hue-rotate(${x}deg)">${decorSvg(d, 30)}</span></button>`).join('')}</div>` : '<div class="fk-er muted">🎨 彩液還沒買</div>'}
         <div class="fk-er"><button class="fk-mini" data-e="reset">恢復原樣</button><button class="fk-mini" data-e="done">完成</button></div>`;
     }
     box.querySelectorAll('[data-e]').forEach(b => (b.onclick = () => {
