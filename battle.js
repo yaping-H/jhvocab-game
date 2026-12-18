@@ -4,6 +4,8 @@
    玩法：答對＝出招（連對 3 題 ×1.5、5 題 ×2，3 秒內答對再 ×1.2），答對後 2 秒狂點螢幕連擊；答錯＝被打；隨時可以逃。 */
 const Battle = (() => {
   const ON = true;
+  const ENCOUNTER = false;                   // 練習結算畫面要不要出怪（關掉：改成「我的角色」裡的魔物挑戰）
+  const DAY_MAX = 3;                         // 魔物挑戰一天幾次（按「挑戰」就算一次）
   const REWARD = 2000;                       // 打贏的金幣（一組約可賺 3 萬多，這是小獎勵）
   const COMBO_MS = 2000, COMBO_MAX = 10;     // 連擊時間、最多點幾下
   // 敵人（之後每個境界加幾隻）
@@ -80,6 +82,7 @@ const Battle = (() => {
     if (!ON || (hasGame() && Game.on && !Game.on())) return '';
     const s = pend || cur();
     pend = null; shown = s;
+    if (!ENCOUNTER) return '';   // 2026-12-18 使用者：練習完不要出怪，改到「我的角色」最下面的魔物挑戰
     if (!s || s.mobDone) return '';
     css();
     return `<div class="bt-encounter"><div class="bt-enc-pic">${banditPic(3)}</div>
@@ -95,6 +98,49 @@ const Battle = (() => {
       b.closest('.bt-encounter').remove();
       start(s.ids.slice(), MOBS[0], s.pad || []);
     };
+  }
+
+  /* ---------- 魔物挑戰（「我的角色」最下面；一般版放首頁最下面）2026-12-18 使用者 ---------- */
+  // 題目：最近 3 天學過或複習過的字（單字王的紀錄＋看影片學單字的紀錄），隨機 10 個；錯的選項也從這些字裡挑
+  let onClose = null;
+  const TRY_KEY = 'bt-tries:' + location.pathname;   // 這台的次數（一天 DAY_MAX 次）
+  const ymdNow = () => new Date().toLocaleDateString('sv');
+  function tries() { try { const o = JSON.parse(localStorage.getItem(TRY_KEY) || '{}'); return o.d === ymdNow() ? o.n || 0 : 0; } catch (e) { return 0; } }
+  const triesLeft = () => Math.max(0, DAY_MAX - tries());
+  function useTry() { localStorage.setItem(TRY_KEY, JSON.stringify({ d: ymdNow(), n: tries() + 1 })); }
+  function recentWords(days = 3) {
+    const out = new Map(), add = w => { if (w && w.w && w.zh && !out.has(w.w)) out.set(w.w, { w: w.w, zh: String(w.zh).split('\n')[0] }); };
+    try {   // 單字王（學新字／複習）：r.d 是下次複習日，往回推一個間隔就是最後一次練的日子
+      if (typeof Store !== 'undefined' && Store.data && Store.data.words && typeof today === 'function' && typeof INTERVALS !== 'undefined' && typeof BY_ID !== 'undefined') {
+        const t = today();
+        for (const [id, r] of Object.entries(Store.data.words)) if (r && r.d - (INTERVALS[r.b] || 1) >= t - (days - 1)) add(BY_ID.get(+id) || BY_ID.get(id));
+      }
+    } catch (e) { /* */ }
+    try { if (window.CnnRead && CnnRead.recentWords) CnnRead.recentWords(days).forEach(add); } catch (e) { /* */ }
+    return [...out.values()];
+  }
+  function cardHtml() {
+    if (!ON) return '';
+    css();
+    const left = triesLeft();
+    return `<div class="card bt-sec"><h3 class="bt-sec-h">⚔ 魔物挑戰</h3>
+      ${MOBS.map(m => `<div class="bt-card"><div class="bt-enc-pic">${m.pic(3)}</div>
+        <div class="bt-card-txt"><b>${esc(m.realm)}・${esc(m.name)}</b>
+          <div class="bt-enc-sub">用你最近背的字對戰，答對出招、連對暴擊${coinsOn() ? `；打贏得 💰 ${REWARD.toLocaleString()}` : ''}</div>
+          <div class="bt-enc-sub">今天還能挑戰 <b>${left}</b> / ${DAY_MAX} 次</div></div>
+        <button class="btn bt-go" data-bt="${m.id}" ${left ? '' : 'disabled'}>⚔ 挑戰</button></div>`).join('')}
+    </div>`;
+  }
+  function bindCard(refresh) {
+    document.querySelectorAll('[data-bt]').forEach(b => (b.onclick = () => {
+      const say = m => (typeof toast === 'function' ? toast(m, 2600) : alert(m));
+      if (!triesLeft()) { say('今天的挑戰次數用完了，明天再來！'); return; }
+      const ws = shuf(recentWords()).slice(0, 10);
+      if (ws.length < 4) { say('先去背一組單字再來挑戰'); return; }
+      useTry();
+      onClose = refresh || null;
+      start(ws, MOBS.find(m => m.id === b.dataset.bt) || MOBS[0], []);
+    }));
   }
 
   /* ---------- 對戰 ---------- */
@@ -271,7 +317,7 @@ const Battle = (() => {
   function flee() {
     if (!F || F.over) return close();
     F.over = true;
-    over('🏃 你逃走了', '這次沒有獎勵。下次練完一組再來！', false);
+    over('🏃 你逃走了', '這次沒有獎勵，也沒有任何損失。', false);
   }
   function end(win) {
     if (F.over) return;
@@ -298,6 +344,8 @@ const Battle = (() => {
     document.body.classList.remove('bt-lock');
     try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) { /* */ }
     F = null;
+    const cb = onClose; onClose = null;
+    if (cb) try { cb(); } catch (e) { /* */ }
   }
 
   /* ---------- 音效（簡單的嗶聲，不用音檔） ---------- */
@@ -323,6 +371,10 @@ const Battle = (() => {
 body.bt-lock{overflow:hidden}
 .bt-encounter{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 12px;border:3px solid #1d2433;border-radius:12px;background:linear-gradient(135deg,#2b3350,#1b2238);color:#fff;text-align:left}
 .bt-enc-pic{transform:scaleX(-1);flex:none;line-height:0}
+.bt-sec{margin-top:12px}.bt-sec-h{margin:0 0 8px;font-size:18px}
+.bt-card{display:flex;align-items:center;gap:10px;padding:10px 12px;border:3px solid #1d2433;border-radius:12px;background:linear-gradient(135deg,#2b3350,#1b2238);color:#fff;text-align:left}
+.bt-card-txt{flex:1;min-width:0}.bt-card .bt-enc-sub b{color:#ffd43b}
+.bt-go:disabled{background:#868e96;opacity:.8}
 .bt-encounter>div:nth-child(2){flex:1}
 .bt-enc-sub{font-size:13px;opacity:.8;margin-top:2px}
 .bt-go{background:#e03131;color:#fff;border:2px solid #1d2433;font-weight:800;font-size:18px;padding:10px 16px;border-radius:10px;flex:none}
@@ -375,6 +427,6 @@ body.bt-lock{overflow:hidden}
     document.head.appendChild(s);
   }
 
-  return { btnHtml, bind, start, offer, on: () => ON };
+  return { btnHtml, bind, start, offer, cardHtml, bindCard, recentWords, on: () => ON };
 })();
 window.Battle = Battle;   // const 不會自己掛到 window；各版本用 window.Battle 判斷有沒有裝打小怪

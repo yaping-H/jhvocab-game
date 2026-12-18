@@ -1120,6 +1120,7 @@ const Game = (() => {
         ${Tank.preview()}
         <div class="g-tc-label">🐠 我的靈魚池${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去看靈魚池，按商店買第一條</span>'}</div>
       </button>
+      ${window.Battle && Battle.cardHtml ? Battle.cardHtml() : ''}
       <div class="row"><button class="btn g-backbig" id="gBack">${window.RET_LABEL && back === window.RET_BACK ? window.RET_LABEL : '← 返回'}</button></div>
     </div>`, { crumb: '我的角色' });
     const me = () => showChar(back);
@@ -1133,6 +1134,7 @@ const Game = (() => {
     const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
     const dp = document.getElementById('gMineDup'); if (dp) dp.onclick = () => showDup(me);
     $('#gMineLs').onclick = () => showExchange(me);
+    if (window.Battle && Battle.bindCard) Battle.bindCard(me);   // 魔物挑戰（battle.js，2026-12-18）
     if (window.CnnRead) { CnnRead.bindGrowth(null, document.getElementById('gMineRealm')); $('#gMineTest').onclick = () => CnnRead.openTest(); }
     else document.querySelector('.g-mine-test').hidden = true;
     $('#gBoss').onclick = () => {
