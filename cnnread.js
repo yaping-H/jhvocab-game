@@ -2494,7 +2494,7 @@
     const box = document.getElementById('cnrWord'); if (!box || !Speech.letter) return true;
     const word = String(w.w || ''), chars = [...box.querySelectorAll('.ch[data-i]')];
     if (!/[A-Za-z]/.test(word) || word.replace(/[^A-Za-z]/g, '').length > 16) return true;   // 很長的片語不拼
-    const lr = (((typeof Store !== 'undefined' && Store.data && Store.data.settings) || {}).letterRate || 1.2) * 1.5;
+    const lr = (((typeof Store !== 'undefined' && Store.data && Store.data.settings) || {}).letterRate || 1.2) * 3;   // 2026-12-18 使用者：拼字再快一倍
     const off = () => chars.forEach(c => c.classList.remove('on'));
     for (const sg of box.querySelectorAll('.syl0, .syl1')) {
       for (const el of sg.querySelectorAll('.ch[data-i]')) {
@@ -2502,10 +2502,10 @@
         off(); el.classList.add('on');
         if (!(await Speech.letter(word[+el.dataset.i], lr)) && !ok(r)) { off(); return false; }
       }
-      if (!(await wait(r, 80))) { off(); return false; }
+      if (!(await wait(r, 40))) { off(); return false; }
     }
     off();
-    return wait(r, 300);
+    return wait(r, 200);
   }
   const zhOf = w => String(w.zh || '').split(/\n/)[0].replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|int|art|num|phr)\.\s*/gi, '').trim();   // 不念詞性
   async function playWord(r, w) {
@@ -2875,11 +2875,14 @@
           const nRev = plan().groups.filter(x => x.done && !x.b.fresh).reduce((a, x) => a + x.ids.filter(id => !nw.has(id)).length, 0);
           out.today = `今天已新學 ${nNew} 字、複習 ${nRev} 字。${nNew + nRev >= 40 ? '今天份量很夠了，休息一下吧！' : ''}`;
         } catch (e) { /* */ }
+        // 打小怪（2026-12-18，三個版本都一樣）：只問結算畫面上這幾個字（words），錯的選項可以用同一組的其他字湊；
+        // 一定要交，不然 battle.js 會拿到上一次「學新字／複習」留下的舊字。補充包自動接下一組就不出怪
+        const battleOn = !!(window.Battle && Battle.offer) && !(r.p.mode === 'all' && deckSel() === 'sup');
+        const battleOffer = () => { if (battleOn) Battle.offer(words, gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP)); };
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
           if (!g.gd) g.gd = Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: '' };
-          // 打小怪（2026-12-18，單字術）：影片組沒有 app.js 的 session，把這一組的字交給 battle.js；補充包自動接下一組就不出怪
-          if (window.Battle && Battle.offer && window.SITE && SITE.own && !(r.p.mode === 'all' && deckSel() === 'sup')) Battle.offer(words);
+          battleOffer();
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, ...g.gd });
           // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；天機寶鼎留在上面，之後再拉
           out.noAuto = r.p.mode === 'all' && deckSel() === 'sup' ? false : !!((Game.spins && Game.spins() > 0) || (Game.sspins && Game.sspins() > 0));
@@ -2888,6 +2891,10 @@
             box.querySelectorAll('#gSpin, #gSpinS, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));
             Game.bindResult(() => toList('', r.p.mode === 'all' ? 'new' : 'today'));
           };
+        } else if (battleOn) {   // 一般版：沒有金幣，結算畫面只多小怪
+          battleOffer();
+          out.html = Battle.btnHtml();
+          if (out.html) { out.noAuto = true; out.bind = () => Battle.bind(); }
         }
         return out;
       },
