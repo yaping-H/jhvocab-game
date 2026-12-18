@@ -583,6 +583,9 @@
       if (b.k === "talent" && v == null) return "";
       const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "字（累積背過）" : `字（本週，新字 ${MY.week_new.toLocaleString()}）`;
       // 還沒上榜：直接在這一行取暱稱、按「登榜」（2026-12-18 使用者）
+      // 登榜成功了，但這個榜雲端還沒開放（修為榜、試煉榜等新的 worker）：不要寫「還沒上榜」（2026-12-18 使用者）
+      const subd = !rk && lsGet("realmHeroSub") && (!r || r.status !== 200);
+      if (subd) return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">已登榜</span></div><div class="hr-jt" style="font-size:12px;opacity:.75;margin-top:3px">這個榜開放後就會出現你的名次，數字會自動更新</div></div>`;
       const join = rk ? "" : `<div class="hr-join"><span>取暱稱</span><input class="hr-jn" maxlength="12" placeholder="不要用真名" value="${esc(nick0)}"><button class="rl-go hr-jb">登榜</button></div><div class="hr-jt" style="font-size:12px;opacity:.75;margin-top:3px;text-align:right">數字會自動更新，持續較勁</div><div class="hr-jm"></div>`;
       return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">${rk ? `第 <b>${rk}</b> 名` : "還沒上榜"}</span></div>${join}</div>`;
     };
@@ -621,7 +624,7 @@
           bt.disabled = true; m.textContent = "上傳中…";
           let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
           bt.disabled = false;
-          if (x && x.status === 200) return load();
+          if (x && x.status === 200) { lsSet("realmHeroSub", "1"); return load(); }
           m.textContent = x && x.status === 404 ? "這個榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請重新登入。"
             : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? (c.hb == null ? "雲端還沒開放沒測過的人登榜，等修為榜開放後再按一次。" : `資料不對：${x.error || ""}`) : "上傳失敗，等一下再試。";
         };
