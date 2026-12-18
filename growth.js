@@ -806,8 +806,8 @@
       try {
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
         try {   // 單字庫用來挑「建議」的包；變了（例如登入後雲端存檔進來）就通知單字庫重畫
-          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":hb", R.cfg && R.cfg.hb != null ? "1" : ""); localStorage.setItem(SEEN + ":hbv", R.cfg && R.cfg.hb != null ? String(+R.cfg.hb) : ""); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
-          if (was !== String(est) + "|" + rlabel(m)) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));
+          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"), hbv0 = localStorage.getItem(SEEN + ":hbv"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":hb", R.cfg && R.cfg.hb != null ? "1" : ""); localStorage.setItem(SEEN + ":hbv", R.cfg && R.cfg.hb != null ? String(+R.cfg.hb) : ""); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
+          if (was !== String(est) + "|" + rlabel(m) || hbv0 !== localStorage.getItem(SEEN + ":hbv")) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));   // 靈根變了（第一次算出來）也通知角色頁重畫
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
         const tn = R.totalNew || 0, kf = tn >= 10000 ? Math.floor(tn / 1000) + "k" : tn >= 1000 ? Math.floor(tn / 100) / 10 + "k" : String(tn);   // 上面的「字」＝累積背過的字（和修為榜同一個數字）（2026-12-18 使用者）

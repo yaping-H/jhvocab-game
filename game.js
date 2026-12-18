@@ -1083,7 +1083,9 @@ const Game = (() => {
   const calcWordLv = () => { try { if (window.CnnRead && CnnRead.bindGrowth) CnnRead.bindGrowth(null, document.createElement('button')); } catch (e) { /* */ } };
   // 我的角色（2026-12-18 使用者：原本 💰 那頁的東西都併進來；裝備放到人物右邊）
   // 靈根（實力測驗測出的天資）放在「Lv.」前面（2026-12-18 使用者）；沒測過就照舊 🧍
-  const rootTag = () => { const rt = window.Growth && Growth.root && Growth.root(); return rt ? `<span class="g-title" style="background:${rt.c};margin:0 4px 0 0" title="實力測驗測出的天資（${rt.est.toLocaleString()} 字）">🔮 ${rt.n}</span>` : '🧍 '; };
+  const rootTag = () => { const rt = window.Growth && Growth.root && Growth.root(); if (rt) return `<span class="g-title" style="background:${rt.c};margin:0 4px 0 0" title="實力測驗測出的天資（${rt.est.toLocaleString()} 字）">🔮 ${rt.n}</span>`;
+    const t = window.Growth && Growth.lv && Growth.lv() && Growth.tested && !Growth.tested();   // 算好了、但還沒做過實力測驗
+    return t ? '<span class="g-title" style="background:#868e96;margin:0 4px 0 0" title="做實力測驗就會測出你的靈根">🔮 未測靈根</span>' : '🧍 '; };
   function showChar(back) {
     setTimeout(calcWordLv, 0);
     founder();

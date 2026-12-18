@@ -2847,7 +2847,7 @@
       if (Growth.refresh) Growth.refresh(b, () => growthData(true));
     }
     if (rb && Growth.realmBadge) {
-      rb.onclick = () => Growth.open(Object.assign({ heroNow: true, heroBoard: 'total' }, O));
+      rb.onclick = () => Growth.open(Object.assign({ heroNow: true }, O));   // 到三個榜的總覽（2026-12-18 使用者）
       Growth.realmBadge(rb, () => growthData(true));
     }
   }
