@@ -810,11 +810,14 @@ const Game = (() => {
     let seen = ''; try { seen = localStorage.getItem('jhvocab-game:shopseen') || ''; } catch (e) { /* */ }
     const on = G.on && seen !== SHOP_NEW;
     el.classList.toggle('shopnew', on);
+    // 點過 💰 或提示：算看過了，不再閃，等下一批新商品（2026-12-18 使用者）
+    const seenNow = () => { try { localStorage.setItem('jhvocab-game:shopseen', SHOP_NEW); } catch (e) { /* */ } el.classList.remove('shopnew'); const x = document.getElementById('shopTip'); if (x) x.remove(); shopTipGone = true; };
+    if (!el.dataset.sn) { el.dataset.sn = '1'; el.addEventListener('click', () => { if (el.classList.contains('shopnew')) seenNow(); }, true); }
     let t = document.getElementById('shopTip');
     if (!on || shopTipGone || (window.Practice && Practice.active)) { if (t) t.remove(); return; }
     if (t) return;
     t = document.createElement('button'); t.id = 'shopTip'; t.type = 'button'; t.textContent = `🛒 ${SHOP_NEW_N}上架了，快來體驗！`;
-    t.onclick = e => { e.stopPropagation(); shopTipGone = true; t.remove(); Tank.showShop(keepScreen(), 'tank'); };
+    t.onclick = e => { e.stopPropagation(); seenNow(); Tank.showShop(keepScreen(), 'tank'); };
     document.body.appendChild(t);
     const place = () => { const r = el.getBoundingClientRect(); if (!r.width || document.getElementById('fkTank')) { t.style.display = 'none'; return; } t.style.display = '';
       const ev = document.getElementById('evtTip'), eb = ev && ev.style.display !== 'none' ? ev.getBoundingClientRect() : null;
