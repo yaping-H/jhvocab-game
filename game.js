@@ -542,12 +542,19 @@ const Game = (() => {
     for (const [p, k] of od) { rows.push([special(k).n, p - prev]); prev = p; }
     const rest = 1 - prev, pc = x => (x * 100 >= 1 ? (Math.round(x * 1000) / 10) : (Math.round(x * 10000) / 100)) + '%';
     const item = pool => { pool = pool.filter(x => x.p > 0); const tot = pool.reduce((a, x) => a + 1 / x.p, 0); return pool.slice().sort((a, b) => a.p - b.p).map(x => `<li><span>${x.n}</span><b>${pc(rest / 2 * (1 / x.p) / tot)}</b></li>`).join(''); };
-    return `<details class="g-odds"><summary>📊 中獎機率</summary>
+    // 2026-12-18 使用者：按開後關不起來、太長 → 改成按鈕＋可捲動的視窗；上面的說明（30%、1,000…）全部收進來
+    const how = sup ? '連續練完 3 組新單字送 1 次。' : '新單字答滿 20 題送 1 次。';
+    return `<div class="row" style="justify-content:center"><button class="btn gbtn g-odds-btn" id="gOddsBtn">📊 中獎機率和說明</button></div>
+      <div class="g-odds-ov" id="gOddsOv" hidden><div class="g-odds">
+      <div class="g-odds-top"><b>📊 ${sup ? '超高級天機寶鼎' : '天機寶鼎'}・中獎機率</b><button class="g-odds-x" id="gOddsX" aria-label="關閉">✕</button></div>
+      <div class="g-odds-body">
+      <p class="small" style="margin:2px 0 6px">${how}一定會中獎；抽到已經有的會留著，可以到商店賣。沒有送的次數時，可以用 1 張活動券或 ${SPIN_LS} 顆下品靈石拉一次。</p>
       <ul>${rows.map(([n, x]) => `<li><span>${n}</span><b>${pc(x)}</b></li>`).join('')}
         <li><span>裝備（任一件）</span><b>${pc(rest / 2)}</b></li><li><span>靈魚池的東西（任一樣）</span><b>${pc(rest / 2)}</b></li></ul>
       <p class="muted small" style="margin:4px 0">每一樣的機率（越貴越難抽到）：</p>
       <p class="small" style="margin:4px 0 2px"><b>裝備</b></p><ul>${item(gearPool())}</ul>
-      <p class="small" style="margin:4px 0 2px"><b>靈魚池</b></p><ul>${item(Tank.prizePool())}</ul></details>`;
+      <p class="small" style="margin:4px 0 2px"><b>靈魚池</b></p><ul>${item(Tank.prizePool())}</ul></div>
+      <div class="row" style="justify-content:center;padding-top:8px"><button class="btn gbtn" id="gOddsX2">關閉</button></div></div></div>`;
   }
   function showSpin(back, sup, inShop) {
     sup = !!sup && G.sspins > 0 || (!G.spins && G.sspins > 0);
@@ -558,8 +565,6 @@ const Game = (() => {
       <div class="g-head"><h2>${sup ? '🌟 超高級天機寶鼎' : '🎰 天機寶鼎'}</h2><div class="g-coins">還有 <b id="gSlLeft">${left()}</b> 次</div></div>
       <div class="g-spin-have" id="gSlHave" style="display:flex;gap:14px;flex-wrap:wrap;font-weight:700;margin:-4px 0 2px"></div>
       ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 天機寶鼎 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 超高級 ×${G.sspins}</button></div>` : ''}
-      <p class="muted small" style="margin:0">${sup ? '連續練完 3 組新單字送 1 次。30% 2,000 金幣、30% 下品靈石、10% 中品、1% 上品，其他是商店的東西。'
-        : '新單字答滿 20 題送 1 次。30% 1,000 金幣、30% 下品靈石，其他是裝備和靈魚池的東西（越貴越難抽到）。'}一定會中獎；抽到已經有的會留著，可以到商店賣。</p>
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn ${sup ? 'sup' : ''} big" id="gSlGo">${left() > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
@@ -567,6 +572,10 @@ const Game = (() => {
       ${oddsHtml(sup)}
       <div class="row"><button class="btn ghost" id="gBack">${inShop ? '← 返回' : '← 回單字首頁'}</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
     </div>`, { crumb: sup ? '超高級天機寶鼎' : '天機寶鼎' });
+    { const ov = document.getElementById('gOddsOv'), show = v => { if (ov) ov.hidden = !v; };
+      const b = document.getElementById('gOddsBtn'); if (b) b.onclick = () => show(true);
+      ['gOddsX', 'gOddsX2'].forEach(id => { const x = document.getElementById(id); if (x) x.onclick = () => show(false); });
+      if (ov) ov.onclick = e => { if (e.target === ov) show(false); }; }
     const reels = [0, 1, 2].map(i => document.getElementById('gR' + i));
     const rnd = () => all[Math.floor(Math.random() * all.length)];
     reels.forEach(r => (r.innerHTML = rnd().pic(56)));

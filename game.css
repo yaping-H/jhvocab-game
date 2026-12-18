@@ -531,8 +531,12 @@ main { padding-bottom: 96px; }
 .g-slpay .btn { flex: 1 1 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px; font-size: 16px; }
 .g-slpay .btn span { font-size: 13px; font-weight: 400; opacity: .8; }
 .g-slpay .btn:disabled { opacity: .45; }
-.g-odds { background: rgba(255,255,255,.7); border: 1px solid var(--line, #dde2ee); border-radius: 12px; padding: 8px 12px; }
-.g-odds summary { cursor: pointer; font-weight: 700; }
+.g-odds-ov { position: fixed; inset: 0; z-index: 200; background: rgba(15,20,35,.55); display: flex; align-items: center; justify-content: center; padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+.g-odds-ov[hidden] { display: none; }
+.g-odds { background: #fff; color: #1d2433; border-radius: 14px; padding: 10px 14px 12px; width: min(440px, 100%); max-height: 100%; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+.g-odds-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid #e3e7ef; }
+.g-odds-x { border: 0; background: #eef1f7; border-radius: 50%; width: 34px; height: 34px; font-size: 17px; cursor: pointer; flex: none; }
+.g-odds-body { overflow-y: auto; -webkit-overflow-scrolling: touch; min-height: 0; padding-top: 6px; }
 .g-odds ul { list-style: none; margin: 4px 0; padding: 0; }
 .g-odds li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px dashed #e3e7ef; font-size: 15px; }
 .g-odds li b { white-space: nowrap; }
