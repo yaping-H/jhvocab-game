@@ -1446,14 +1446,25 @@ const Game = (() => {
       G.lsx = G.lsx || {}; const lsa = (o.ls || 0) - (G.lsx[dev] || 0); if (lsa > 0) { G.ls = (G.ls || 0) + lsa; G.lsx[dev] = o.ls; }   // 單字術連對掉的下品靈石
       G.sspins = Math.max(0, (G.sspins || 0) + snet - (G.sspx[dev] || 0)); G.sspx[dev] = snet;
       const pz = o.pz || [];
-      for (let i = G.pzx[dev] || 0; i < pz.length; i++) { try { if (!/^coin:/.test(pz[i])) grant(pz[i]); } catch (e) { /* */ } }   // 金幣已經算在上面的 d 裡
-      G.pzx[dev] = Math.max(G.pzx[dev] || 0, pz.length);
+      // 靈魚池的獎品（飼料、魚、裝飾…）要等 fish.js 載入（Tank）才能發；以前一打開就發，Tank 還沒好 → 飼料、魚都沒進去（2026-12-18 修）
+      const tankOk = typeof Tank !== 'undefined' && Tank.grantPrize;
+      const isTank = k => k === 'food' || /^(fish|food|decor|color|up):/.test(k);
+      if (tankOk && !G.pzfix) {   // 補發：以前因為上面的問題沒進去的靈魚池獎品（每個存檔只補一次）
+        for (let i = 0; i < Math.min(G.pzx[dev] || 0, pz.length); i++) if (isTank(pz[i])) { try { grant(pz[i]); } catch (e) { /* */ } }
+      }
+      let i = G.pzx[dev] || 0;
+      for (; i < pz.length; i++) {
+        if (isTank(pz[i]) && !tankOk) break;   // 先停在這裡，等 Tank 載入後再發
+        try { if (!/^coin:/.test(pz[i])) grant(pz[i]); } catch (e) { /* */ }   // 金幣已經算在上面的 d 裡
+      }
+      G.pzx[dev] = Math.max(G.pzx[dev] || 0, i);
       G.tkx = G.tkx || {}; for (let i = G.tkx[dev] || 0; i < (o.tk || 0); i++) G.tickets.push({ g: 'ws', title: '單字術', d: (typeof today === 'function' ? today() : Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)), id: 'ws' + dev + '-' + i });   // 單字術給的活動券
       G.tkx[dev] = Math.max(G.tkx[dev] || 0, o.tk || 0);
       G.kpx = G.kpx || {}; const kpa = (o.kp || 0) - (G.kpx[dev] || 0); if (kpa > 0) { G.kp = (G.kp || 0) + kpa; G.kpx[dev] = o.kp; }   // 單字術完成今日任務送的鑰匙拼圖
       G.cgx = G.cgx || {}; const cga = (o.cg || 0) - (G.cgx[dev] || 0);   // 單字術練完的新組：算「發現寶箱」的組數（規則同 groupDone）
       if (cga > 0) { G.cgx[dev] = o.cg; for (let i = 0; i < cga; i++) if (!chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; } } }
     }
+    if (typeof Tank !== 'undefined' && Tank.grantPrize) G.pzfix = 1;
     save(true);
   }
   credit();

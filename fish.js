@@ -813,5 +813,6 @@ const Tank = (() => {
     T.fish.push({ sp: id, col: [v.c, v.c2], g, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
     save(); return true;
   }
+  setTimeout(() => { try { if (typeof Game !== 'undefined' && Game.credit) Game.credit(); } catch (e) { /* */ } }, 0);   // 單字術拉到的靈魚池獎品：Tank 好了再發一次
   return { show, showShop, hungry, count, stop, preview, prizePool, grantPrize, giftFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
 })();
