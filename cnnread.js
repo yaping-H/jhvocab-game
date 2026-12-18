@@ -2725,6 +2725,9 @@
       <div class="dv-bar"><span class="dv-msg">🎮 聽寫遊戲：${esc(gName(gr))}（贏了${r.gst && r.gst.wasNew ? '送 1 顆下品靈石' : '送 5,000 金幣'}）</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
       <iframe src="duel/#w=${encodeURIComponent(JSON.stringify(ws))}" allow="fullscreen; autoplay" title="聽寫遊戲"></iframe>`;
     document.body.appendChild(ov);
+    // 上面一排太寬把頁面撐寬時，遊戲照手機實際看得到的範圍擺，不會被切掉（2026-12-18）
+    const fit = () => { const v = window.visualViewport; if (!v) return; Object.assign(ov.style, { left: v.offsetLeft + 'px', top: v.offsetTop + 'px', width: v.width + 'px', height: v.height + 'px', right: 'auto', bottom: 'auto' }); };
+    fit(); try { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); } catch (e) { /* */ }
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     return new Promise(res => {
       const key = 'duel:' + gr.ids.join(',') + ':' + ymd();
