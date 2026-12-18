@@ -147,7 +147,7 @@
   // 國中字庫（康軒、翰林）：不用篩字，全部的字都當成選好的生字，照課每 10 個一組
   const isJH = did => /^jh/.test(did || '');
   // 照課次分組的字庫：國中（不用篩字）＋高中翰林（照課次，也可以篩字）
-  const hasLes = did => isJH(did) || /^hs[a-z]$/.test(did || '') || did === 'sup';   // 高中各版本分課字庫（hsa、hsb…）也照課次（2026-12-18）
+  const hasLes = did => isJH(did) || /^hs[a-z]$/.test(did || '') || did === 'sup' || did === 'ele';   // 國小基礎字：年段＋主題（2026-12-18）   // 高中各版本分課字庫（hsa、hsb…）也照課次（2026-12-18）
   // 內建字庫（國中、托福、雅思…）都照字庫順序先分好組，點了就背；國中照課次，其他每 50 字一段
   const isFix = did => !!did;
   const EX_PER = 50;
@@ -236,7 +236,7 @@
         <div class="dk-ws">${ws.map(x => `<span class="dk-w ${mine.has(x.w) ? 'in' : kn[x.w] || (x.j && jw[x.j]) ? 'kn' : ''}" data-w="${esc(x.w)}">${x.v ? '🎬' : ''}${esc(x.w)}<small>${esc(String(x.zh || '').split(/[；;,，]/)[0])}</small></span>`).join('')}</div></details>`).join('')}</div>`;
   }
   // 字庫選單由簡單到難（2026-12-14 使用者）：國中 → 高中 → 多益 → 托福 → 雅思 → GRE
-  const DECK_ORDER = ['sup', 'cap', 'jhk', 'jhh', 'jhn', 'ceec', 'hsh', 'hsj', 'hsa', 'hsb', 'hsc', 'hsg', 'hst', 'toeic', 'toefl', 'ielts', 'gre'];   // 南一、三民、龍騰、東大：2026-12-18   // 會考（全）、學測（全）：2026-12-18
+  const DECK_ORDER = ['sup', 'cap', 'ele', 'jhk', 'jhh', 'jhn', 'ceec', 'hsh', 'hsj', 'hsa', 'hsb', 'hsc', 'hsg', 'hst', 'toeic', 'toefl', 'ielts', 'gre'];   // 南一、三民、龍騰、東大：2026-12-18   // 會考（全）、學測（全）：2026-12-18
   const deckRank = id => { const i = DECK_ORDER.indexOf(id); return i < 0 ? 50 : i; };
   const deckSel = () => { const v = localStorage.getItem('cnnDeck') || (guideStep() ? 'cap' : ''); return DECKS()[v] ? v : ''; };   // 第一次來的人：預設國中會考（全），不是空的自選影片單字
   /* ---------- 補充包（2026-12-15 使用者）：sup.bin 加密，輸入密碼才解得開；解開的鑰匙記在這台（cnrSupK） ---------- */
