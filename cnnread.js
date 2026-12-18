@@ -1731,7 +1731,7 @@
       if (!tf) {
         tf = document.createElement('div'); tf.id = 'triFloat'; document.body.appendChild(tf);
         tf.innerHTML = `<b>🔥×3</b>三倍積分<br>到 12/21`;
-        tf.onclick = () => toast(`限時活動到 ${TRI.end()}：練完每一組會問你要不要挑戰三倍積分，接受就再練「聽寫易」和「錯題重作」，這組金幣變 3 倍（複習的組 1.5 倍）`);
+        tf.onclick = () => toast(`限時活動到 ${TRI.end()}：練完每一組會問你要不要挑戰三倍積分，接受就再練「聽寫易」和「錯題重作」，這組金幣變 3 倍`);
       }
       tf.style.display = '';
       requestAnimationFrame(() => {
@@ -2584,7 +2584,7 @@
             if (fin && !r.paused) r.i++;
           }
           // 金幣：整組閃卡看完才給，閃卡 +1,500、快速閃卡 +800（同一組同一種每天只算一次）（2026-12-14 使用者）
-          if (typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:grp:' + gr.ids.join(',') + ':' + sg.card, sg.card === 'quick' ? 800 : 1500) || 0;
+          if (typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:grp:' + gr.ids.join(',') + ':' + sg.card, Math.round((sg.card === 'quick' ? 800 : 1500) * (r.gst.wasNew ? 1 : 0.5))) || 0;   // 複習的組：金幣一半（2026-12-18 使用者）
           finish(sg);
           act = 'card';
         } else if (sg.quiz[0] === 'retry') {
@@ -2648,7 +2648,7 @@
   }
 
   /* 限時活動：三倍積分挑戰（2026-12-18 使用者）。冒險版、單字術（有金幣的地方）。
-     練完一組（新字或複習）跳出「要不要挑戰」；接受就再練這組的 ①聽寫易 ②錯題重作，做完這組金幣變 3 倍（複習的組賺一半：1.5 倍）。
+     練完一組（新字或複習）跳出「要不要挑戰」；接受就再練這組的 ①聽寫易 ②錯題重作，做完這組金幣變 3 倍（複習的組平常只賺一半，一樣 3 倍）。
      同一組每天挑戰一次。活動期間改 TRI.from／TRI.to。 */
   const TRI = {
     from: Date.parse('2026-12-18T21:30:00+08:00'), to: Date.parse('2026-12-21T21:30:00+08:00'),   // 從上線起算三天（2026-12-18 使用者）
@@ -2679,10 +2679,10 @@
     triCss();
     return new Promise(res => {
       const box = document.createElement('div'); box.className = 'cnr-dlg';
-      box.innerHTML = `<div class="tri-box"><h3>🔥 限時活動・三倍積分</h3><div class="tri-x">×${wasNew ? 3 : 1.5}</div>
+      box.innerHTML = `<div class="tri-box"><h3>🔥 限時活動・三倍積分</h3><div class="tri-x">×3</div>
         <p>「${esc(gName(gr))}」練完了！要不要挑戰進階版？<br>再練這一組的：</p>
         <div class="tri-st"><span>① 聽寫易</span><span>② 錯題重作</span></div>
-        <p>做完這一組的金幣變 <b>${wasNew ? '3 倍' : '1.5 倍（複習的組賺一半）'}</b>。活動只到 ${TRI.end()}。</p>
+        <p>做完這一組的金幣變 <b>3 倍</b>。活動只到 ${TRI.end()}。</p>
         <div class="tri-b"><button class="btn tri-go" data-a="1">接受挑戰 💪</button><button class="btn" data-a="0">下次再說</button></div></div>`;
       document.body.appendChild(box);
       box.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; box.remove(); res(b.dataset.a === '1'); };
@@ -2704,11 +2704,11 @@
       act = await retrySeg(r, gr, byId, false, '🔥 三倍積分・錯題重作');
       if (!alive(r) || act === 'stop') return 'stop';
     } finally { r.tri = false; }
-    const all = g.coins || 0, bonus = Math.round(all * (wasNew ? 2 : 0.5));
+    const all = g.coins || 0, bonus = Math.round(all * 2);   // 一律 3 倍（複習的組本來就只賺一半）
     const got = bonus > 0 ? (Game.earn('tri:' + gr.ids.join(',') + ':' + ymd(), bonus) || 0) : 0;
     await new Promise(res => {
       const box = document.createElement('div'); box.className = 'cnr-dlg';
-      box.innerHTML = `<div class="tri-box"><h3>🎉 挑戰成功！</h3><div class="tri-x">×${wasNew ? 3 : 1.5}</div>
+      box.innerHTML = `<div class="tri-box"><h3>🎉 挑戰成功！</h3><div class="tri-x">×3</div>
         <p>這一組一共賺了 ${all.toLocaleString()} 金幣${base !== all ? `（含挑戰的 ${(all - base).toLocaleString()}）` : ''}<br>三倍積分加碼 <b>+${got.toLocaleString()}</b> 金幣 💰</p>
         ${got ? '' : '<p style="font-size:13px">（這一組今天的金幣已經領過了，所以沒有加碼）</p>'}
         <div class="tri-b"><button class="btn tri-go">繼續 ▶</button></div></div>`;
@@ -2741,7 +2741,7 @@
       onAnswer: (x, mode, ok) => {
         const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else { g.bad.add(x.w); (g.badM[mode] = g.badM[mode] || new Set()).add(x.w); } }
         if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
-        if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, /^spell/.test(mode) ? 1500 : 500) || 0; if (g) g.coins += n; }   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
+        if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, Math.round((/^spell/.test(mode) ? 1500 : 500) * (g && !g.wasNew ? 0.5 : 1))) || 0; if (g) g.coins += n; }   // 複習的組：一半   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
       },
       // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和天機寶鼎（第一次讀完一組、答題數夠就送 1 次）
       result: () => {
