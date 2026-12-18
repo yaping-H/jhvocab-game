@@ -1672,7 +1672,7 @@
       at.classList.add('tri-glow');
       if (sum && !at.querySelector('.tri-tip')) {
         const tip = document.createElement('div'); tip.className = 'tri-tip';
-        tip.innerHTML = '🔥 <b>兩倍積分</b>到 12/21：練習加入「聽寫遊戲」，或「聽寫易＋錯題重作」，金幣 ×2 <u>說明</u>';
+        tip.innerHTML = `🔥 <b>兩倍積分</b>到 ${TRI.end()}：練習加入「聽寫遊戲」，或「聽寫易＋錯題重作」，金幣 ×2 <u>說明</u>`;
         tip.onclick = e => { e.stopPropagation(); triInfo(); };
         (sumHost ? sumHost : sum.parentNode).insertBefore(tip, sumHost ? null : sum.nextSibling);
       }
@@ -2766,12 +2766,12 @@
      練完一組（新字或複習）跳出「要不要挑戰」；接受就再練這組的 ①聽寫易 ②錯題重作，做完這組金幣變 3 倍（複習的組平常只賺一半，一樣 3 倍）。
      同一組每天挑戰一次。活動期間改 TRI.from／TRI.to。 */
   const TRI = {
-    from: Date.parse('2026-12-18T21:30:00+08:00'), to: Date.parse('2026-12-21T21:30:00+08:00'),   // 從上線起算三天（2026-12-18 使用者）
+    from: Date.parse('2026-12-19T12:00:00+08:00'), to: Date.parse('2026-12-22T12:00:00+08:00'),   // 2026-12-18 使用者：改成明天中午開始，三天
     on() { const t = Date.now(); return typeof Game !== 'undefined' && !!Game.earn && t >= this.from && t < this.to; },
     key: gr => 'tri:' + gr.ids.join(','),
     done(gr) { try { const x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); return x.d === ymd() && !!(x.k || {})[this.key(gr)]; } catch (e) { return false; } },
     mark(gr) { let x = {}; try { x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); } catch (e) { /* */ } if (x.d !== ymd()) x = { d: ymd(), k: {} }; x.k[this.key(gr)] = 1; localStorage.setItem('cnr-tri', JSON.stringify(x)); },
-    end() { return '12/21 晚上 9:30'; },
+    end() { return '12/22 中午 12:00'; },
   };
   function triCss() {
     if (document.getElementById('triCss')) return;
