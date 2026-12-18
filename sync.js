@@ -598,7 +598,8 @@
       if (fresh) { host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>'; await firstSync(host); }
     } catch (e) { console.warn('switch', e); }
     try {
-      if (!acc.id && !acc.skip) {
+      if (!acc.id && !acc.skip && window.SITE && SITE.own) { acc = { skip: true }; saveAcc(); }   // 單字術：沒帳號的直接當訪客進來，不先跳雲端帳號畫面；要登入按首頁或上面的「登入／建立帳號」（2026-12-18 使用者）
+      else if (!acc.id && !acc.skip) {
         await new Promise(res => loginCard(host, { canSkip: true }, async ok => {
           if (!ok) { acc = { skip: true }; saveAcc(); return res(); }
           host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>';
