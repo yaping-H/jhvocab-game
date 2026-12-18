@@ -546,3 +546,60 @@ main { padding-bottom: 96px; }
 @keyframes shopNewB { 0%,100% { box-shadow: 0 0 0 1px rgba(255,196,0,.4); } 50% { box-shadow: 0 0 0 3px rgba(255,196,0,.9), 0 0 10px 2px rgba(255,196,0,.55); transform: scale(1.06); } }
 #shopTip { position: fixed; z-index: 9001; background: #f59f00; color: #fff; border: none; border-radius: 12px; padding: 7px 12px; font: 800 15px/1.2 sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; animation: evtT 1.2s ease-in-out infinite; white-space: nowrap; }
 #shopTip::before { content: ""; position: absolute; top: -7px; left: calc(var(--ax, 50%) - 7px); border: 7px solid transparent; border-top: 0; border-bottom-color: #f59f00; }
+/* 我的角色（2026-12-18 使用者：💰 那頁併進來；裝備放到人物右邊） */
+.g-mine .g-mine-char { flex-direction: column; align-items: stretch; gap: 12px; }
+.g-char-top { display: flex; gap: 12px; align-items: flex-start; }
+.g-char-top .g-stage { flex: none; }
+.g-char-top .g-slots { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; margin: 0; }
+.g-char-top .g-slot { font-size: 12px; color: #2f4a1f; gap: 1px; min-width: 0; }
+.g-char-top .g-slot select { font-size: 14px; padding: 4px 2px; width: 100%; min-width: 0; background: #fff; }
+.g-char-top .g-look { grid-column: 1 / -1; font-size: 13px; gap: 4px; margin-top: 2px; }
+.g-char-top .g-look .btn { padding: 4px 8px; font-size: 13px; }
+.g-mine .g-char-info { min-width: 0; }
+@media (max-width: 460px) {
+  .g-char-top { gap: 8px; }
+  .g-char-top .g-stage { padding: 8px 10px 2px; }
+  .g-char-top .g-stage svg { width: 96px; height: 144px; }
+  .g-char-top .g-slots { grid-template-columns: 1fr; gap: 2px; }
+  .g-char-top .g-slot { flex-direction: row; align-items: center; gap: 4px; }
+  .g-char-top .g-slot span { flex: none; width: 3.6em; }
+  .g-char-top .g-slot select { font-size: 13px; padding: 3px 2px; }
+}
+.char-hud { padding: 0; overflow: hidden; display: inline-flex; align-items: flex-start; justify-content: center; }
+.char-hud svg { width: 34px; height: 51px; margin-top: 2px; }
+.g-mine .g-head h2 { white-space: nowrap; }
+.g-mine .g-head .g-coins { white-space: nowrap; }
+.g-mine .g-mine-test { flex-wrap: nowrap; }
+.g-mine .g-mine-test .btn { padding: 6px 12px; font-size: 16px; white-space: nowrap; }
+@media (max-width: 460px) {
+  .g-mine .g-head { flex-wrap: nowrap; gap: 6px; }
+  .g-mine .g-head h2 { font-size: 24px; }
+  .g-mine .g-toshop .btn { font-size: 14px; padding: 6px 10px; }
+  .g-mine .g-head .g-coins { font-size: 15px; padding: 6px 8px; }
+  .g-char-top .g-slot span { width: 4.4em; white-space: nowrap; font-size: 11.5px; }
+}
+/* 裝備選單不要拉滿：剛好裝得下名稱（2026-12-18 使用者「白白的要那麼長？」） */
+.g-char-top .g-slot select { width: 100%; min-width: 6.5em; }
+.g-char-top .g-slots { grid-template-columns: max-content; }
+.g-char-top .g-look { grid-column: 1; }
+.g-char-top .g-slots { flex: 0 1 auto; }
+.g-char-top { justify-content: center; }
+.g-char-top .g-look { width: 0; min-width: 100%; flex-wrap: wrap; }
+.g-char-left { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.g-char-left .g-look { width: auto; min-width: 0; flex-wrap: nowrap; margin: 0; }
+.g-char-top .g-slots { flex: 1 1 auto; min-width: 0; grid-template-columns: minmax(0, 1fr); max-width: 15em; }
+.g-char-top .g-slot select { min-width: 0; }
+.g-char-left .g-look { gap: 3px; font-size: 12px; }
+.g-char-left .g-look .btn { padding: 3px 7px; font-size: 12.5px; }
+/* 選單再短、人再大（2026-12-18 使用者） */
+@media (max-width: 460px) {
+  .g-char-top .g-stage svg { width: 126px; height: 189px; }
+  .g-char-top .g-stage { padding: 8px 8px 2px; }
+  .g-char-top .g-slots { flex: 0 1 auto; max-width: 9.6em; }
+  .g-char-top .g-slot span { width: 3.9em; font-size: 11px; }
+  .g-char-top .g-slot select { font-size: 12px; padding: 3px 0; }
+}
+/* 不要整塊綠底，跟原本「我的角色」一樣白白的（2026-12-18 使用者） */
+.g-mine .g-mine-char { background: none; border: 0; padding: 0; }
+.g-char-top .g-slot { color: var(--muted, #6b7280); }
+.g-char-top .g-slot select { border: 1px solid var(--line, #dde2ee); }
