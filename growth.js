@@ -204,6 +204,20 @@
   .rl-top .hr-h { flex:1; margin:0; text-align:center; font-size:22px; letter-spacing:3px; color:#ffd76a; text-shadow:0 2px 10px rgba(0,0,0,.5); }
   .rl.hero .rl-top { justify-content:space-between; align-items:center; gap:8px; }
   .hr-list, .hr-me { max-width:480px; margin:14px auto 0; }
+  .hr-3 { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); }
+  .hr-b { background:rgba(10,12,35,.5); border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:10px 10px 8px; cursor:pointer; }
+  .hr-b.hr-full { cursor:default; }
+  .hr-bh { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; padding:0 4px 6px; } .hr-bh b { font-size:18px; color:#ffd76a; } .hr-bh small { opacity:.8; font-size:13px; flex:1; }
+  .hr-more { font-size:13px; color:#ffd76a; } .hr-b .hr-ol { background:none; border:0; padding:0; }
+  .hr-s2 { text-align:center; padding:10px; opacity:.85; } .hr-mine { text-align:right; font-size:13px; padding:4px 6px 0; }
+  .hr-my { display:flex; align-items:baseline; gap:6px; margin:6px 2px 2px; padding:8px 10px; border-radius:10px; background:rgba(255,215,106,.18); outline:1px solid rgba(255,215,106,.6); }
+  .hr-my { flex-direction:column; align-items:stretch; } .hr-my1 { display:flex; align-items:baseline; gap:6px; }
+  .hr-join { display:flex; align-items:center; gap:6px; margin-top:8px; } .hr-join span { white-space:nowrap; font-weight:700; color:#ffd76a; }
+  .hr-jn { flex:1; min-width:0; font-size:16px; padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.4); background:rgba(255,255,255,.95); color:#1d2433; }
+  .hr-jb { padding:8px 14px; font-size:16px; background:#ffd76a; color:#3a2a00; white-space:nowrap; } .hr-jm { font-size:13px; color:#ffe3a0; }
+  .hr-my b { font-size:18px; color:#ffd76a; } .hr-my small { opacity:.85; flex:1; } .hr-myr { white-space:nowrap; font-size:14px; }
+  .hr-last { font-size:13px; padding:0 6px 6px; color:#ffe3a0; }
+  .hr-test { display:block; margin:8px auto 2px; padding:10px 22px; font-size:17px; background:#ffd76a; color:#3a2a00; } .hr-tdesc { text-align:center; font-size:14px; opacity:.9; }
   .hr-soon { text-align:center; background:rgba(10,12,35,.5); border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:28px 14px; font-size:18px; line-height:1.8; }
   .hr-ol { list-style:none; margin:0; padding:8px; background:rgba(10,12,35,.5); border:1px solid rgba(255,255,255,.18); border-radius:16px; }
   .hr-ol li { display:grid; grid-template-columns:2.4em 1fr auto 4.2em; gap:8px; align-items:center; padding:7px 8px; border-radius:10px; font-size:15px; }
@@ -516,6 +530,7 @@
   const defNick = (c) => "修士" + String(1000 + (Math.floor(+c.hb_at || 0) % 9000));
   const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
+  const practiceOf = (R) => (R.rows || []).reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0);   // 試煉榜：新字＋排進今日任務的複習（和「今日學習」那一排同一套）
   async function heroAuto(R, opts) {
     if (!opts.hero || R.cfg.hb == null || lsGet(HERO_OFF) || Date.now() - heroSent < 60000) return;
     heroSent = Date.now();
@@ -528,7 +543,7 @@
         nick = t.me.nick;
         lsSet(HERO_NICK, nick);
       }
-      await opts.hero({ act: "submit", nick, hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, auto: 1 });
+      await opts.hero({ act: "submit", nick, hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
     } catch (e) {}
   }
   // 首頁打開時也同步一次（只更新已經登錄過的人）
@@ -543,38 +558,105 @@
     const back = () => (I ? realm(box, R, opts, I) : close());
     box.innerHTML = `<div class="rl hero">${SCENE}
       <div class="rl-top"><button class="gw-x rl-back" title="回境界">←</button><h2 class="hr-h">🏆 英雄榜</h2><button class="gw-x" title="關閉">✕</button></div>
-      <div class="hr-list"><div class="rl-note">讀取中…</div></div>
+      <div class="hr-list hr-3"><div class="rl-note">讀取中…</div></div>
       <div class="hr-me"></div></div>`;
     box.querySelector(".rl-back").onclick = back;
     box.querySelectorAll(".gw-x")[1].onclick = close;
     const list = box.querySelector(".hr-list"), me = box.querySelector(".hr-me");
     const nick0 = (() => { try { return localStorage.getItem(HERO_NICK) || (c.hb != null ? defNick(c) : ""); } catch (e) { return ""; } })();
     const esc = (t) => String(t).replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]));
+    // 三個榜（2026-12-18 使用者）：天資榜（實力測驗＝原本的英雄榜）、修為榜（累積背過的新字）、試煉榜（本週新字＋排進今日任務的複習）
+    // 手機一頁三格，每格前三名；點一格放大看整份
+    const BOARDS = [
+      { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的天資", v: (x) => +x.est, sub: (x) => label(x.est, false) },
+      { k: "total", n: "修為榜", ic: "📜", d: "累積背過的字", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
+      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週新字＋複習（每週日結算）", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
+    ];
+    const got = {};
+    let first = null;
+    // 我自己在每個榜的數字（2026-12-18 使用者：每個榜都要明顯看到自己的）：本機算，不用等雲端
+    const mon = (() => { const t = new Date(R.today + "T00:00:00"); const k = (t.getDay() + 6) % 7; return addDays(R.today, -k); })();
+    const wk = (R.rows || []).filter((r) => r.d >= mon);
+    const MY = { talent: est, total: R.totalNew || 0, week: wk.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0), week_new: wk.reduce((a, r) => a + (r.n || 0), 0) };
+    const myBar = (b, r) => {
+      const v = MY[b.k], rk = r && r.status === 200 && r.me && r.me.rank;
+      if (b.k === "talent" && v == null) return "";
+      const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "字（累積背過）" : `字（本週，新字 ${MY.week_new.toLocaleString()}）`;
+      // 還沒上榜：直接在這一行取暱稱、按「登榜」（2026-12-18 使用者）
+      const join = rk ? "" : `<div class="hr-join"><span>取暱稱</span><input class="hr-jn" maxlength="12" placeholder="不要用真名" value="${esc(nick0)}"><button class="rl-go hr-jb">登榜</button></div><div class="hr-jm"></div>`;
+      return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">${rk ? `第 <b>${rk}</b> 名` : "還沒上榜"}</span></div>${join}</div>`;
+    };
+    async function fetchB(b) {
+      let r; try { r = await opts.hero(b.k === "talent" ? { act: "top" } : { act: "top", board: b.k }); } catch (e) { r = { status: 0 }; }
+      if (b.k !== "talent" && r && r.status === 200 && r.board !== b.k) r = { status: 404 };   // 雲端還沒改：回的是舊榜
+      if (r && (r.status === 404 || r.status === 400 && r.error === "act")) r = { status: 404 };
+      got[b.k] = r; return r;
+    }
+    const row = (b, r, x, k) => `<li class="${r.me && r.me.rank === k + 1 ? "me" : ""}"><span class="hr-r">${k < 3 ? ["🥇", "🥈", "🥉"][k] : k + 1}</span><span class="hr-n">${esc(x.nick)}</span>
+          <span class="hr-l">${esc(b.sub(x) || "")}</span><span class="hr-e">${b.v(x).toLocaleString()}</span></li>`;
+    function cardHtml(b) {
+      const r = got[b.k];
+      const untested = b.k === "talent" && est == null;
+      let body;
+      if (!r) body = `<div class="rl-note">讀取中…</div>`;
+      else if (r.status === 404) body = `<div class="hr-s2">🏗️ 即將開放</div>`;
+      else if (r.status !== 200) body = `<div class="hr-s2">連不上，等一下再試</div>`;
+      else { const L = (r.list || []).slice(0, 3); body = L.length ? `<ol class="hr-ol">${L.map((x, k) => row(b, r, x, k)).join("")}</ol>` : `<div class="hr-s2">還沒有人上榜，第一名就是你！</div>`; }
+      const meLine = myBar(b, r);
+      const last = b.k === "week" && r && r.last && r.last.length ? `<div class="hr-last">上週：${r.last.map((x, k) => `${["🥇", "🥈", "🥉"][k]} ${esc(x.nick)}`).join("　")}</div>` : "";
+      return `<div class="hr-b" data-b="${b.k}"><div class="hr-bh"><b>${b.ic} ${b.n}</b><small>${b.d}</small><span class="hr-more">${r && r.status === 200 && (r.list || []).length > 3 ? "看全部 ›" : ""}</span></div>
+        ${last}${body}${meLine}
+        ${untested ? `<button class="rl-go hr-test">🔮 進入測靈石</button><div class="hr-tdesc">觸摸測靈石，測出你的天資</div>` : ""}</div>`;
+    }
+    function paint3() { list.innerHTML = BOARDS.map(cardHtml).join(""); bind3(); bindJoin(); }
+    function bindJoin() {
+      list.querySelectorAll(".hr-jb").forEach((bt) => {
+        bt.onclick = async (e) => {
+          e.stopPropagation();
+          const box2 = bt.closest(".hr-my"), nick = box2.querySelector(".hr-jn").value.trim(), m = box2.querySelector(".hr-jm");
+          const a = first || got.total || got.week;
+          if (a && a.noacc) { m.textContent = "要先建立帳號才能登榜。"; if (window.Sync && Sync.openLogin) Sync.openLogin(); else if (opts.login) opts.login(); return; }
+          if (nick.length < 2) { m.textContent = "暱稱至少 2 個字。"; return; }
+          lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
+          bt.disabled = true; m.textContent = "上傳中…";
+          let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
+          bt.disabled = false;
+          if (x && x.status === 200) return load();
+          m.textContent = x && x.status === 404 ? "這個榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請重新登入。"
+            : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? (c.hb == null ? "雲端還沒開放沒測過的人登榜，等修為榜開放後再按一次。" : `資料不對：${x.error || ""}`) : "上傳失敗，等一下再試。";
+        };
+      });
+    }
+    function bind3() {
+      list.querySelectorAll(".hr-b").forEach((el) => {
+        el.onclick = (e) => {
+          if (e.target.closest(".hr-join")) return;
+          if (e.target.closest(".hr-test")) { close(); open(Object.assign({}, opts, { test: true })); return; }
+          const b = BOARDS.find((x) => x.k === el.dataset.b), r = got[b.k];
+          if (!r || r.status !== 200 || !(r.list || []).length) return;
+          list.innerHTML = `<div class="hr-b hr-full"><div class="hr-bh"><button class="rl-mode hr-bk">‹ 三個榜</button><b>${b.ic} ${b.n}</b><small>${b.d}</small></div>
+            ${myBar(b, r)}<ol class="hr-ol">${r.list.map((x, k) => row(b, r, x, k)).join("")}</ol>${r.list.length > 8 ? myBar(b, r) : ""}</div>`;
+          list.querySelector(".hr-bk").onclick = paint3; bindJoin();
+        };
+      });
+    }
     async function load() {
-      let r;
-      try { r = await opts.hero({ act: "top" }); } catch (e) { r = { status: 0 }; }
-      if (!r || r.status === 404 || r.status === 400 && r.error === "act") {
-        list.innerHTML = `<div class="hr-soon">🏗️ 英雄榜即將開放<br><small>雲端排行榜還在準備中，開放後這裡就會出現排名。</small></div>`;
-        return paintMe(null);
-      }
-      if (r.status !== 200) { list.innerHTML = `<div class="hr-soon">連不上英雄榜，等一下再試。<br><small>（${r.status || "沒有網路"}）</small></div>`; return paintMe(null); }
-      const L = r.list || [];
-      list.innerHTML = L.length ? `<ol class="hr-ol">${L.map((x, k) => `<li class="${r.me && r.me.rank === k + 1 ? "me" : ""}">
-          <span class="hr-r">${k < 3 ? ["🥇", "🥈", "🥉"][k] : k + 1}</span><span class="hr-n">${esc(x.nick)}</span>
-          <span class="hr-l">${label(x.est, r.me && r.me.rank === k + 1 && myOk)}</span><span class="hr-e">${(+x.est).toLocaleString()}</span></li>`).join("")}</ol>`
-        : `<div class="hr-soon">還沒有人上榜，第一名就是你！</div>`;
-      paintMe(r);
+      paint3();
+      await Promise.all(BOARDS.map((b) => fetchB(b).then(paint3)));
+      first = got.talent;
+      if (opts.heroBoard) { const el = list.querySelector(`.hr-b[data-b="${opts.heroBoard}"]`); opts = Object.assign({}, opts, { heroBoard: null }); if (el) el.click(); }   // 從上面「字」進來：直接展開修為榜（還沒開放就停在三格）
+      paintMe(first && first.status === 200 ? first : null);
     }
     function paintMe(r) {
       const mine = r && r.me;
       const nt = r && r.noacc;
       me.innerHTML = `<div class="hr-card">
-        ${est == null ? `<div>還沒做過實力測驗。<b>先做一次實力測驗並按「用這個當我的單字量」</b>，才能上榜。</div>`
-          : `<div>我的英雄榜成績：<b>${label(est, myOk)}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
+        ${est == null ? `<div>還沒做過實力測驗，天資榜上不去，但修為榜和試煉榜一樣可以上。</div>`
+          : `<div>我的天資榜成績：<b>${label(est, myOk)}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
         <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
-        ${est == null ? "" : nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
+        ${nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
         ${mine ? `<div class="hr-open"><button class="rl-mode hr-show">改暱稱</button> <button class="rl-mode hr-leave">退出英雄榜</button></div>` : ""}
-        <div class="hr-ask"${mine ? " hidden" : ""}>
+        <div class="hr-ask" hidden>
           <div class="hr-form"><span class="hr-q">${mine ? "新的暱稱" : "登錄成績，請取暱稱"}</span><input class="hr-nick" maxlength="12" placeholder="2～12 字，不要用真名" value="${esc(mine ? mine.nick : nick0)}">
           <button class="rl-go hr-sub">確認</button></div></div>
         <div class="rl-note hr-msg">${mine ? "成績不用自己按：每次打開境界頁會自動更新。" : ""}英雄榜只顯示暱稱、境界和字數，不會顯示代號或真名。</div>`}</div>`;
@@ -586,7 +668,7 @@
         if (nick.length < 2) { msg.textContent = "暱稱至少 2 個字。"; return; }
         lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
         sb.disabled = true; msg.textContent = "上傳中…";
-        let x; try { x = await opts.hero({ act: "submit", nick, hb: +c.hb, hb_at: +c.hb_at || 0, mastered: R.mastered, known: R.known }); } catch (e) { x = { status: 0 }; }
+        let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
         sb.disabled = false;
         if (x && x.status === 200) return load();
         msg.textContent = x && x.status === 404 ? "英雄榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請到「☁ 同步」重新登入。"
@@ -707,10 +789,10 @@
           if (was !== String(est) + "|" + rlabel(m)) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
-        const kf = est >= 10000 ? Math.floor(est / 1000) + "k" : est >= 1000 ? Math.floor(est / 100) / 10 + "k" : String(est);
+        const tn = R.totalNew || 0, kf = tn >= 10000 ? Math.floor(tn / 1000) + "k" : tn >= 1000 ? Math.floor(tn / 100) / 10 + "k" : String(tn);   // 上面的「字」＝累積背過的字（和修為榜同一個數字）（2026-12-18 使用者）
         btn.innerHTML = `<span class="rl-bd-u">字</span><b>${kf}</b>`;   // 只寫字數，例如「字14k」（2026-12-15 使用者；完整數字在 title）
         if (R.cfg.hb != null && !m.capped) checkUp(m);
-        btn.title = `修為境界：${nm}・估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`;
+        btn.title = `累積背過 ${tn.toLocaleString()} 字・修為境界：${nm}・估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`;
       } catch (e) {}
     }, 450);
   }
