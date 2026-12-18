@@ -66,10 +66,16 @@ const Battle = (() => {
   // 三個版本都用這一份（2026-12-18 使用者「不能偏頗」）：冒險版、一般版看 app.js 的 session（學新字、複習）；
   // 單字術的影片組沒有 session，結算前呼叫 Battle.offer(words) 交這一組的字（{w, zh} 或字的 id）
   let pend = null, shown = null;
-  function offer(list) { pend = list && list.length >= 4 ? { ids: list.slice(), mobDone: false } : null; }
+  // list＝結算畫面上列出的那幾個字（只問這些）；pad＝同一組的其他字，只拿來當錯的選項（字太少時湊滿 4 個選項）
+  // 一定留一個標記：就算字不夠也不會退回去用 app.js 舊的 session（2026-12-18 使用者：問的不是剛練完那組的字）
+  function offer(list, pad) {
+    const q = (list || []).slice(), p = (pad || []).slice(), key = x => (x && typeof x === 'object' ? x.w : x);
+    const n = new Set([...q, ...p].map(key)).size;
+    pend = { ids: q, pad: p, mobDone: !q.length || n < 4 };
+  }
   const hasGame = () => typeof Game !== 'undefined';
   const coinsOn = () => hasGame() && !!Game.addCoins;
-  const cur = () => (typeof session !== 'undefined' && session && session.ids && session.ids.length >= 4 && (session.kind === 'learn' || session.kind === 'review') ? session : null);
+  const cur = () => (typeof session !== 'undefined' && session && session.finished && session.ids && session.ids.length >= 4 && (session.kind === 'learn' || session.kind === 'review') ? session : null);
   function btnHtml() {
     if (!ON || (hasGame() && Game.on && !Game.on())) return '';
     const s = pend || cur();
@@ -87,19 +93,20 @@ const Battle = (() => {
       const s = shown; if (!s || s.mobDone) return;
       s.mobDone = true;
       b.closest('.bt-encounter').remove();
-      start(s.ids.slice(), MOBS[0]);
+      start(s.ids.slice(), MOBS[0], s.pad || []);
     };
   }
 
   /* ---------- 對戰 ---------- */
   let F = null;   // 這一場的狀態
-  function start(ids, mob) {
+  function start(ids, mob, pad) {
     css();
-    const words = ids.map(id => (id && typeof id === 'object' ? id : typeof BY_ID !== 'undefined' ? BY_ID.get(id) : null)).filter(w => w && w.w && w.zh);
-    if (words.length < 4) { if (typeof toast === 'function') toast('這組的字太少，不能對戰'); return; }
+    const toW = list => (list || []).map(id => (id && typeof id === 'object' ? id : typeof BY_ID !== 'undefined' ? BY_ID.get(id) : null)).filter(w => w && w.w && w.zh);
+    const words = toW(ids), padW = toW(pad).filter(x => !words.some(w => w.w === x.w));
+    if (!words.length || words.length + padW.length < 4) { if (typeof toast === 'function') toast('這組的字太少，不能對戰'); return; }
     const st = hasGame() && Game.heroStats ? Game.heroStats() : { atk: 0, def: 0 };
     const maxHp = 100 + 2 * st.def;
-    F = { words, pool: [], mob, foeHp: mob.hp, hp: maxHp, maxHp, atk: 10 + st.atk, def: st.def, streak: 0, best: 0, items: TRIAL(), busy: false, over: false, q: null, t0: 0, taps: 0, combo: false };
+    F = { words, pad: padW, pool: [], mob, foeHp: mob.hp, hp: maxHp, maxHp, atk: 10 + st.atk, def: st.def, streak: 0, best: 0, items: TRIAL(), busy: false, over: false, q: null, t0: 0, taps: 0, combo: false };
     const el = document.createElement('div');
     el.id = 'btWrap';
     el.innerHTML = `
@@ -152,7 +159,7 @@ const Battle = (() => {
   function ask() {
     if (F.over) return;
     const w = nextWord();
-    const others = shuf(F.words.filter(x => x.w !== w.w)).slice(0, 3);
+    const others = shuf(F.words.concat(F.pad || []).filter(x => x.w !== w.w)).slice(0, 3);   // 錯的選項：先從這一組的字裡挑
     const opts = shuf([w, ...others]);
     F.q = { w, opts, removed: new Set() };
     F.busy = false; F.t0 = Date.now();
