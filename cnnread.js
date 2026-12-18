@@ -1645,14 +1645,19 @@
 
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
-  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell', 'retry'];
+  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell', 'retry', 'duel'];
   const DEF_MODES = ['flash', 'listen', 'zh', 'vowel'];   // 沒自己改過的人：閃卡 → 聽音選字 → 看英選中 → 母音填空（2026-12-17 使用者）
-  const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : DEF_MODES.slice(); };
+  const curModes = () => {
+    const s = load(), m = (s.modes || []).filter(x => MODE_KEYS.includes(x)), out = m.length ? m : DEF_MODES.slice();
+    // 填空－遊戲版（2026-12-18 使用者）：每個人的練習最後都加上；自己在練習模式拿掉的就不再加
+    if (!s.duel0 && !out.includes('duel')) out.push('duel');
+    return out;
+  };
   function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
-    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.modes_t = Date.now(); save(s); }, sumHost || null);
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.duel0 = 1; s.modes_t = Date.now(); save(s); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
   }
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
@@ -2550,7 +2555,7 @@
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
       const allM = Practice.segments(curModes()).map(x => x.card || x.quiz[0]);
-      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry)/.test(m)).length);   // 錯題重作不算一項
+      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel)/.test(m)).length);   // 錯題重作、遊戲版不算一項
       const finish = sg => {
         if (marked) return;
         const m = sg ? sg.card || sg.quiz[0] : '';
@@ -2587,6 +2592,11 @@
           if (typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:grp:' + gr.ids.join(',') + ':' + sg.card, Math.round((sg.card === 'quick' ? 800 : 1500) * (r.gst.wasNew ? 1 : 0.5))) || 0;   // 複習的組：金幣一半（2026-12-18 使用者）
           finish(sg);
           act = 'card';
+        } else if (sg.quiz[0] === 'duel') {
+          first = false;
+          act = await duelSeg(r, gr, byId, si === segs.length - 1);
+          if (!alive(r)) return;
+          if (act === 'stop' || act === 'redo') break;
         } else if (sg.quiz[0] === 'retry') {
           first = false;
           act = await retrySeg(r, gr, byId, si === segs.length - 1);
@@ -2631,6 +2641,52 @@
   }
 
   // 錯題重作（2026-12-18 使用者加回）：這一組前面答錯的字，照答錯的題型再做一次；沒有錯題就跳過（最後一步的話照樣出結算）
+  /* 填空－遊戲版（2026-12-18 使用者）：打字對戰遊戲（duel/，改自 ChatGPT 做的 Astral Duel），題目是這一組的字（含片語），填缺少的字母。
+     贏了：新字的組送 1 顆下品靈石；複習的組送 5,000 金幣（一半）。同一組每天只送一次。 */
+  function duelSeg(r, gr, byId, last) {
+    const ws = gr.ids.map(id => byId.get(id)).filter(Boolean).map(w => [w.w, String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim()]);
+    if (!ws.length) return Promise.resolve('next');
+    window.DUEL_WORDS = ws;
+    const ov = document.createElement('div');
+    ov.id = 'duelOv';
+    ov.innerHTML = `<style>#duelOv{position:fixed;inset:0;z-index:9000;background:#06101a;display:flex;flex-direction:column}
+      #duelOv iframe{flex:1;border:0;width:100%}
+      #duelOv .dv-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px;background:#0d1b2a;color:#e8eef5;font-size:15px}
+      #duelOv .dv-bar b{color:#ffd27a}
+      #duelOv button{font:inherit;padding:6px 14px;border-radius:999px;border:1px solid #4b6584;background:#16283d;color:#fff;cursor:pointer;white-space:nowrap}
+      #duelOv button.go{background:#e0a526;border-color:#e0a526;color:#111;font-weight:700}</style>
+      <div class="dv-bar"><span class="dv-msg">🎮 填空－遊戲版：${esc(gName(gr))}（贏了${r.gst && r.gst.wasNew ? '送 1 顆下品靈石' : '送 5,000 金幣'}）</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
+      <iframe src="duel/index.html#w=${encodeURIComponent(JSON.stringify(ws))}" allow="fullscreen; autoplay" title="填空－遊戲版"></iframe>`;
+    document.body.appendChild(ov);
+    try { player && player.pauseVideo(); } catch (e) { /* */ }
+    return new Promise(res => {
+      const key = 'duel:' + gr.ids.join(',') + ':' + ymd();
+      const wasNew = !!(r.gst && r.gst.wasNew);
+      const onMsg = e => {
+        const d = e.data; if (!d || d.duel !== 1 || e.source !== ov.querySelector('iframe').contentWindow) return;
+        const msg = ov.querySelector('.dv-msg'), btn = ov.querySelector('.dv-skip');
+        btn.textContent = last ? '完成 ✓' : '繼續 ▶'; btn.className = 'dv-skip go';
+        if (!d.won) { msg.innerHTML = '這次輸了，可以按遊戲裡的「再打一次」'; return; }
+        let got = '';
+        let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-duel') || '{}'); } catch (e2) { /* */ }
+        if (given.d !== ymd()) given = { d: ymd(), k: {} };
+        if (typeof Game !== 'undefined' && !given.k[key]) {
+          if (wasNew && Game.addLs) { Game.addLs(1); got = '獲得 1 顆下品靈石 🎉'; }
+          else if (!wasNew && Game.earn) { const n = Game.earn(key, 5000) || 0; if (r.gst) r.gst.coins += n; if (n) got = `獲得 ${n.toLocaleString()} 金幣 🎉`; }
+          if (got) { given.k[key] = 1; localStorage.setItem('cnr-duel', JSON.stringify(given)); }
+        }
+        msg.innerHTML = `<b>勝利！</b>${got ? ' ' + got : given.k[key] ? '（這一組今天的獎勵已經拿過了）' : ''}`;
+      };
+      window.addEventListener('message', onMsg);
+      const close = () => { window.removeEventListener('message', onMsg); ov.remove(); delete window.DUEL_WORDS; };
+      ov.querySelector('.dv-skip').onclick = async () => {
+        close();
+        res(last ? await practice(r, gr, byId, [], null, true) : 'next');   // 最後一步：照樣出這一組的結算
+      };
+      const chk = setInterval(() => { if (!ov.isConnected) clearInterval(chk); else if (!alive(r)) { clearInterval(chk); close(); res('stop'); } }, 500);
+    });
+  }
+
   async function retrySeg(r, gr, byId, last, title) {
     const parts = Object.entries((r.gst || {}).badM || {}).filter(([, s]) => s.size);
     if (!parts.length) {

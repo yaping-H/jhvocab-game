@@ -10,7 +10,7 @@
    words / pool: [{ w, zh, ph }]; speak(word) → Promise; actions: [{ key, label, primary, auto }]. */
 (function () {
   const MODES = {
-    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "聽寫拼字（難）", retry: "錯題重作",   // 錯題重作：這一組前面答錯的字，用答錯的那種題目再做一次（2026-12-18 使用者加回，放最後）
+    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "聽寫拼字（難）", retry: "錯題重作", duel: "填空－遊戲版",   // 填空－遊戲版：打字對戰遊戲，用這一組的字（2026-12-18 使用者）   // 錯題重作：這一組前面答錯的字，用答錯的那種題目再做一次（2026-12-18 使用者加回，放最後）
   };
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -437,7 +437,7 @@
     css();
     const P = cur = { ...opts, closed: false, wrong: new Set(), right: 0, total: 0, finished: !!opts.finished };
     P.box = opts.host;
-    const modes = (opts.modes || []).filter((m) => MODES[m] && m !== "flash" && m !== "quick" && m !== "retry");   // 錯題重作由呼叫的一方拆成答錯的題型   // 閃卡、快速閃卡在字卡上做
+    const modes = (opts.modes || []).filter((m) => MODES[m] && m !== "flash" && m !== "quick" && m !== "retry" && m !== "duel");   // 錯題重作由呼叫的一方拆成答錯的題型   // 閃卡、快速閃卡在字卡上做
     const usable = (m, w) => (m === "vowel" ? [...w.w].some((c) => VOW.includes(c.toLowerCase()))
       : m === "cons" ? [...w.w].some((c) => CONS.includes(c.toLowerCase())) : true);
     for (const mode of modes) {
@@ -503,7 +503,7 @@
   /* 練習模式：一排字塊。點一下變藍（要練），再點一下取消；按住拖曳換順序（手機要長按）。
      照字塊的順序做藍色的。開始練習後可以收成一行（modesFold）。
      modesUI(host, list, onChange)：list＝藍色的（照順序）；onChange(新的 list) */
-  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "聽音選字", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難", retry: "錯題重作" };
+  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "聽音選字", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難", retry: "錯題重作", duel: "遊戲版" };
   const ORDER = Object.keys(MODES);
   const isCard = (m) => m === "flash" || m === "quick";
   function modesUI(host, list, onChange, sumHost) {
