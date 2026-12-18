@@ -851,7 +851,8 @@
   .cnr-today .cnr-goalrow { flex-wrap:nowrap; gap:6px; }
   .cnr-today .cnr-goalrow .cnr-goal { gap:6px; white-space:nowrap; }
   .cnr-today .cnr-goalrow select { min-width:0; padding-left:8px; padding-right:4px; }
-  .cnr-today .cnr-goalrow .pm-sum { order:2; margin-left:auto !important; white-space:nowrap; flex:0 0 auto; }
+  .cnr-today .cnr-goalrow .pm-sum { order:0; margin-right:auto !important; white-space:nowrap; flex:0 0 auto; }   /* 設定練習模式放左邊（2026-12-18 使用者） */
+  .cnr-today .cnr-goalrow .cnr-goal { order:3; }
   .cnr-today .cnr-goalrow .pm-edit { padding:6px 10px; font-size:15px; }
   /* 收起時也留著「練習模式：…」那一行（原本就有） */
   .cnr-today .pm-row.pm-out.fold { display:block; }
@@ -1659,6 +1660,18 @@
     if (!host || !window.Practice) return;
     Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.duel0 = 1; s.modes_t = Date.now(); save(s); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
+    // 兩倍積分活動期間：「設定練習模式」一直發光，旁邊寫活動提示（2026-12-18 使用者）
+    if (TRI.on()) {
+      triCss();
+      const at = sumHost || host, sum = at.querySelector('.pm-sum');
+      at.classList.add('tri-glow');
+      if (sum && !at.querySelector('.tri-tip')) {
+        const tip = document.createElement('div'); tip.className = 'tri-tip';
+        tip.innerHTML = '🔥 <b>兩倍積分</b>到 12/21：練習加入「填空－遊戲版」，或「聽寫易＋錯題重作」，金幣 ×2 <u>說明</u>';
+        tip.onclick = e => { e.stopPropagation(); triInfo(); };
+        (sumHost ? sumHost : sum.parentNode).insertBefore(tip, sumHost ? null : sum.nextSibling);
+      }
+    }
   }
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
   function headHtml(tab) {
@@ -1735,8 +1748,8 @@
       triCss();
       if (!tf) {
         tf = document.createElement('div'); tf.id = 'triFloat'; document.body.appendChild(tf);
-        tf.innerHTML = `<b>🔥×3</b>三倍積分<br>到 12/21`;
-        tf.onclick = () => toast(`限時活動到 ${TRI.end()}：練完每一組會問你要不要挑戰三倍積分，接受就再練「聽寫易」和「錯題重作」，這組金幣變 3 倍`);
+        tf.innerHTML = `<b>🔥×2</b>兩倍積分<br>到 12/21`;
+        tf.onclick = () => triInfo();
       }
       tf.style.display = '';
       requestAnimationFrame(() => {
@@ -2549,7 +2562,7 @@
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
-      r.gst = { q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
+      r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
       let marked = false;
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
@@ -2600,11 +2613,13 @@
         } else if (sg.quiz[0] === 'retry') {
           first = false;
           act = await retrySeg(r, gr, byId, si === segs.length - 1);
+          if (act !== 'stop') r.gst.did.add('retry');
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
         } else {
           first = false;
           act = await practice(r, gr, byId, sg.quiz, () => finish(sg), si === segs.length - 1);
+          if (act !== 'stop') r.gst.did.add(sg.quiz[0]);   // 兩倍積分活動：這一組做過哪些項目
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
         }
@@ -2612,7 +2627,7 @@
       if (act === 'stop') { r.settle(); if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
       if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next, true); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
       if (act === 'redo') { r.i = 0; continue; }
-      if (TRI.on() && !r.p.sp) {   // 限時活動：要不要挑戰三倍積分
+      if (TRI.on() && !r.p.sp) {   // 限時活動：兩倍積分（這一組有玩遊戲版，或做了聽寫易＋錯題重作）
         const x = await triChallenge(r, gr, byId);
         if (!alive(r)) return;
         if (x === 'stop') { r.settle(); toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
@@ -2666,6 +2681,7 @@
         const d = e.data; if (!d || d.duel !== 1 || e.source !== ov.querySelector('iframe').contentWindow) return;
         const msg = ov.querySelector('.dv-msg'), btn = ov.querySelector('.dv-skip');
         btn.textContent = last ? '完成 ✓' : '繼續 ▶'; btn.className = 'dv-skip go';
+        if (r.gst) r.gst.did.add('duel');   // 有玩過遊戲（兩倍積分活動）
         if (!d.won) { msg.innerHTML = '這次輸了，可以按遊戲裡的「再打一次」'; return; }
         let got = '';
         let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-duel') || '{}'); } catch (e2) { /* */ }
@@ -2675,6 +2691,7 @@
           else if (!wasNew && Game.earn) { const n = Game.earn(key, 5000) || 0; if (r.gst) r.gst.coins += n; if (n) got = `獲得 ${n.toLocaleString()} 金幣 🎉`; }
           if (got) { given.k[key] = 1; localStorage.setItem('cnr-duel', JSON.stringify(given)); }
         }
+        if (r.gst) r.gst.did.add('duel');   // 有玩過遊戲（兩倍積分活動）
         msg.innerHTML = `<b>勝利！</b>${got ? ' ' + got : given.k[key] ? '（這一組今天的獎勵已經拿過了）' : ''}`;
       };
       window.addEventListener('message', onMsg);
@@ -2703,7 +2720,7 @@
     return act;
   }
 
-  /* 限時活動：三倍積分挑戰（2026-12-18 使用者）。冒險版、單字術（有金幣的地方）。
+  /* 限時活動：兩倍積分（2026-12-18 使用者；原本是練完跳出來問的三倍積分挑戰，改成：這一組有玩填空－遊戲版，或練了聽寫易＋錯題重作，就自動兩倍）。冒險版、單字術（有金幣的地方）。
      練完一組（新字或複習）跳出「要不要挑戰」；接受就再練這組的 ①聽寫易 ②錯題重作，做完這組金幣變 3 倍（複習的組平常只賺一半，一樣 3 倍）。
      同一組每天挑戰一次。活動期間改 TRI.from／TRI.to。 */
   const TRI = {
@@ -2728,6 +2745,11 @@
   .tri-box .tri-go { background:#f76707; border-color:#f76707; color:#fff; font-weight:800; }
   #triFloat { position:fixed; z-index:50; background:linear-gradient(160deg,#ff922b,#f76707); color:#fff; border-radius:12px; padding:5px 7px; font:800 12px/1.15 sans-serif; text-align:center; box-shadow:0 3px 10px rgba(0,0,0,.18); cursor:pointer; user-select:none; animation:triPulse 1.6s ease-in-out infinite; }
   #triFloat b { display:block; font-size:16px; }
+  @keyframes triGlow { 0%,100% { box-shadow:0 0 0 0 rgba(247,103,7,.6); background:#fff4e6; } 50% { box-shadow:0 0 0 7px rgba(247,103,7,0); background:#ffd8a8; } }
+  .tri-glow .pm-edit { animation:triGlow 1.3s ease-in-out infinite !important; border-color:#f76707 !important; color:#d9480f !important; }
+  .tri-tip { flex:1 1 100%; order:9; margin-top:6px; font-size:13.5px; line-height:1.4; color:#d9480f; background:#fff4e6; border:1px dashed #ffa94d; border-radius:10px; padding:5px 9px; cursor:pointer; }
+  .tri-tip u { white-space:nowrap; margin-left:4px; }
+  .cnr-goalrow.tri-glow, .cnr-moderow.tri-glow { flex-wrap:wrap !important; }
   @keyframes triPulse { 50% { transform:scale(1.06); } }`;
     document.head.appendChild(st);
   }
@@ -2744,32 +2766,34 @@
       box.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; box.remove(); res(b.dataset.a === '1'); };
     });
   }
+  function triInfo() {
+    triCss();
+    const box = document.createElement('div'); box.className = 'cnr-dlg';
+    box.innerHTML = `<div class="tri-box"><h3>🔥 限時活動・兩倍積分</h3><div class="tri-x">×2</div>
+      <p>活動到 ${TRI.end()}。一組練完，只要符合下面其中一項，這一組的金幣就變 <b>2 倍</b>：</p>
+      <div class="tri-st"><span>🎮 有玩「填空－遊戲版」</span></div><p style="margin:2px 0">或</p>
+      <div class="tri-st"><span>聽寫易</span><span>＋</span><span>錯題重作</span></div>
+      <p style="font-size:14px">到「✎ 設定練習模式」把這幾項加進去就可以（新字、複習都算）。</p>
+      <div class="tri-b"><button class="btn tri-go">知道了</button></div></div>`;
+    document.body.appendChild(box);
+    box.onclick = e => { if (e.target.closest('button') || e.target === box) box.remove(); };
+  }
   async function triChallenge(r, gr, byId) {
-    if (TRI.done(gr)) return 'next';
-    const g = r.gst || {}, wasNew = !!g.wasNew;
-    TRI.mark(gr);   // 問過就算（同一組今天不再問）
-    if (!(await triAsk(gr, wasNew)) || !alive(r)) return 'next';
-    const base = g.coins || 0;
-    r.tri = true;
-    const TS = [{ quiz: ['spelleasy'] }, { quiz: ['retry'] }];
-    try {
-      steps(r, TS, 0);
-      let act = await practice(r, gr, byId, ['spelleasy'], null, false, null, '🔥 三倍積分・聽寫易');
-      if (!alive(r) || act === 'stop') return 'stop';
-      steps(r, TS, 1);
-      act = await retrySeg(r, gr, byId, false, '🔥 三倍積分・錯題重作');
-      if (!alive(r) || act === 'stop') return 'stop';
-    } finally { r.tri = false; }
-    const all = g.coins || 0, bonus = Math.round(all * 2);   // 一律 3 倍（複習的組本來就只賺一半）
+    const g = r.gst || {}, did = g.did || new Set();
+    const ok = did.has('duel') || (did.has('spelleasy') && did.has('retry'));
+    if (!ok || TRI.done(gr)) return 'next';
+    TRI.mark(gr);
+    const all = g.coins || 0, bonus = Math.round(all);   // 兩倍（2026-12-18 使用者：3 倍太多）
     const got = bonus > 0 ? (Game.earn('tri:' + gr.ids.join(',') + ':' + ymd(), bonus) || 0) : 0;
+    if (!got) return 'next';
+    triCss();
     await new Promise(res => {
       const box = document.createElement('div'); box.className = 'cnr-dlg';
-      box.innerHTML = `<div class="tri-box"><h3>🎉 挑戰成功！</h3><div class="tri-x">×3</div>
-        <p>這一組一共賺了 ${all.toLocaleString()} 金幣${base !== all ? `（含挑戰的 ${(all - base).toLocaleString()}）` : ''}<br>三倍積分加碼 <b>+${got.toLocaleString()}</b> 金幣 💰</p>
-        ${got ? '' : '<p style="font-size:13px">（這一組今天的金幣已經領過了，所以沒有加碼）</p>'}
+      box.innerHTML = `<div class="tri-box"><h3>🎉 兩倍積分！</h3><div class="tri-x">×2</div>
+        <p>這一組賺了 ${all.toLocaleString()} 金幣<br>活動加碼 <b>+${got.toLocaleString()}</b> 金幣 💰</p>
         <div class="tri-b"><button class="btn tri-go">繼續 ▶</button></div></div>`;
       document.body.appendChild(box);
-      const t = setTimeout(() => { box.remove(); res(); }, 6000);
+      const t = setTimeout(() => { box.remove(); res(); }, 5000);
       box.onclick = e => { if (e.target.closest('button') || e.target === box) { clearTimeout(t); box.remove(); res(); } };
     });
     return 'next';
