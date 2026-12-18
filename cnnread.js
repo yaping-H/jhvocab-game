@@ -866,7 +866,7 @@
   .novel-fs { display:block; margin:0 0 6px auto; border:1px solid #c9d3e6; border-radius:999px; padding:5px 14px; font-size:15px; font-weight:700; background:#fff; color:#2f62d0; cursor:pointer; }
   .novel-wrap.novel-full { position:fixed; inset:0; z-index:9000; background:#f4f6fb; }
   .novel-wrap.novel-full #novelFrame { height:100%; min-height:0; border-radius:0; }
-  .novel-wrap.novel-full .novel-fs { position:fixed; left:12px; bottom:calc(14px + env(safe-area-inset-bottom)); margin:0; z-index:9001; background:rgba(20,24,40,.78); color:#fff; border:0; padding:8px 14px; box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  .novel-wrap.novel-full .novel-fs { position:fixed; right:12px; top:calc(10px + env(safe-area-inset-top)); left:auto; bottom:auto; margin:0; z-index:9001; background:rgba(20,24,40,.82); color:#fff; border:0; padding:11px 18px; font-size:17px; font-weight:700; border-radius:22px; box-shadow:0 4px 14px rgba(0,0,0,.3); }   /* 右上角、略大（2026-12-18 使用者） */
   body.novel-on { overflow:hidden; }
   #novelFrame { width:100%; height:calc(100vh - 120px); min-height:520px; border:0; border-radius:16px; background:#f4f6fb; display:block; }
   @media (max-width:600px) { #novelFrame { height:calc(100vh - 90px); border-radius:0; } }
