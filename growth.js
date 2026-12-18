@@ -528,9 +528,15 @@
   // 預設暱稱「修士＋4 位數」只是輸入框裡的建議（由第一次測驗的時間算出來，不會露出代號）
   const HERO_OFF = "realmHeroOff";
   const defNick = (c) => "修士" + String(1000 + (Math.floor(+c.hb_at || 0) % 9000));
+  // 本週（台灣時間週一 00:00 起）新字＋複習：週中途才登榜的人，雲端用這個算這週到今天的字數（2026-12-18 使用者）
+  const wkOf = (R) => { try { const t = new Date(R.today + "T00:00:00"), mon = new Date(t - ((t.getDay() + 6) % 7) * 864e5), m = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, "0")}-${String(mon.getDate()).padStart(2, "0")}`;
+    const wk = (R.rows || []).filter((r) => r.d >= m); return { week: wk.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0), week_new: wk.reduce((a, r) => a + (r.n || 0), 0) }; } catch (e) { return {}; } };
   const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
   const practiceOf = (R) => (R.rows || []).reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0);   // 試煉榜：新字＋排進今日任務的複習（和「今日學習」那一排同一套）
+  // 本週（週一開始）新字＋複習：送給雲端當試煉榜的本週起點，第一次登榜前這週背的字也算（2026-12-18 使用者）
+  const weekOf = (R) => { const t = new Date(R.today + "T00:00:00"), mon = addDays(R.today, -((t.getDay() + 6) % 7)); const w = (R.rows || []).filter((r) => r.d >= mon);
+    return { week: w.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
   async function heroAuto(R, opts) {
     if (!opts.hero || R.cfg.hb == null || lsGet(HERO_OFF) || Date.now() - heroSent < 60000) return;
     heroSent = Date.now();
@@ -543,7 +549,7 @@
         nick = t.me.nick;
         lsSet(HERO_NICK, nick);
       }
-      await opts.hero({ act: "submit", nick, hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
+      await opts.hero({ act: "submit", nick, ...wkOf(R), hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
     } catch (e) {}
   }
   // 首頁打開時也同步一次（只更新已經登錄過的人）
@@ -622,7 +628,7 @@
           if (nick.length < 2) { m.textContent = "暱稱至少 2 個字。"; return; }
           lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
           bt.disabled = true; m.textContent = "上傳中…";
-          let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
+          let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
           bt.disabled = false;
           if (x && x.status === 200) { lsSet("realmHeroSub", "1"); return load(); }
           m.textContent = x && x.status === 404 ? "這個榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請重新登入。"
@@ -671,7 +677,7 @@
         if (nick.length < 2) { msg.textContent = "暱稱至少 2 個字。"; return; }
         lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
         sb.disabled = true; msg.textContent = "上傳中…";
-        let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
+        let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
         sb.disabled = false;
         if (x && x.status === 200) return load();
         msg.textContent = x && x.status === 404 ? "英雄榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請到「☁ 同步」重新登入。"
