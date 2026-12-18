@@ -642,6 +642,6 @@
     if (differs(M, p.C)) { meta.dirty = true; saveMeta(); schedule(); }
     return changed;
   }
-  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, mountKids, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
+  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, mountKids, openLogin, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
     get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; }, get isKid() { return isKid(); } };
 })();
