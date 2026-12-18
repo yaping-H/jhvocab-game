@@ -603,3 +603,17 @@ main { padding-bottom: 96px; }
 .g-mine .g-mine-char { background: none; border: 0; padding: 0; }
 .g-char-top .g-slot { color: var(--muted, #6b7280); }
 .g-char-top .g-slot select { border: 1px solid var(--line, #dde2ee); }
+/* 我的角色・電腦版（2026-12-18 使用者：人太小、排版不好；武器那些字略大） */
+@media (min-width: 701px) {
+  .g-char-top { gap: 28px; align-items: center; }
+  .g-char-top .g-stage { padding: 14px 18px 4px; }
+  .g-char-top .g-stage svg { width: 200px; height: 300px; }
+  .g-char-left .g-look { font-size: 14px; gap: 6px; }
+  .g-char-left .g-look .btn { font-size: 15px; padding: 5px 12px; }
+  .g-char-top .g-slots { max-width: 34em; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+  .g-char-top .g-slot { flex-direction: row; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; }
+  .g-char-top .g-slot span { flex: none; width: 4.6em; white-space: nowrap; }
+  .g-char-top .g-slot select { font-size: 16px; padding: 7px 6px; }
+}
+/* 手機：武器那些字略大 */
+@media (max-width: 460px) { .g-char-top .g-slot span { font-size: 12.5px; width: 4.2em; } }
