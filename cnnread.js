@@ -1058,6 +1058,10 @@
   .cnr-hd #cnrProg { color:var(--muted,#6b7385); font-size:14px; justify-self:end; white-space:nowrap; }
   .cnr-top { display:flex; justify-content:space-between; color:var(--muted,#6b7385); font-size:14px; margin-bottom:6px; }
   .cnr-word { font-size:44px; font-weight:700; text-align:center; letter-spacing:.5px; }
+  .cnr-word .ch { display:inline-block; border-radius:6px; transition:transform .08s, color .08s, background .08s; }
+  .cnr-word .ch.sp { width:.35em; }
+  .cnr-word .ch.on { color:#fff !important; background:#ffb020; transform:scale(1.18); }   /* 拼字：亮黃跳動（和冒險版單字王一樣） */
+  .cnr-word.say .ch { color:#e8590c; }
   .cnr-kk { text-align:center; color:var(--muted,#6b7385); font-size:20px; }
   .cnr-zh { text-align:center; font-size:24px; margin-top:4px; }
   .cnr-vid { position:relative; width:100%; aspect-ratio:16/9; margin-top:12px; background:#000; border-radius:12px; overflow:hidden; }
@@ -2305,7 +2309,7 @@
     const gr = r.p.groups[r.k];
     trk(r);
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
-    document.getElementById('cnrWord').innerHTML = Practice.sylHtml ? Practice.sylHtml(w.w) : esc(w.w);   // 音節兩色
+    document.getElementById('cnrWord').innerHTML = chHtml(w.w);   // 音節兩色；每個字母一格（拼字時亮黃跳動，和冒險版單字王一樣）
     r.cur = w;
     document.getElementById('cnrKk').innerHTML = (w.kk ? esc(kkS(w.w, w.kk)) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
     document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>';
@@ -2472,18 +2476,51 @@
     return Speech.word(w, curRate);
   }
 
+  // 單字一個字母一格（音節兩色照舊）：拼字時播到哪個字母就亮哪個（2026-12-18 使用者：學冒險版單字王的閃卡）
+  function chHtml(word) {
+    let k = 0, i = 0;
+    return String(word || '').split(/([^A-Za-z]+)/).map(t => {
+      if (!/[A-Za-z]/.test(t)) { const o = [...t].map(c => `<span class="ch${c === ' ' ? ' sp' : ''}">${esc(c)}</span>`).join(''); i += t.length; return o; }
+      return (Practice.syllabify ? Practice.syllabify(t) : [t]).map(sg => `<span class="syl${k++ % 2}">${[...sg].map(c => `<span class="ch" data-i="${i++}">${esc(c)}</span>`).join('')}</span>`).join('');
+    }).join('');
+  }
+  // 拼一次：一個字母一個字母念，念到的字母亮黃放大；音節之間停一下
+  async function spellW(r, w) {
+    const box = document.getElementById('cnrWord'); if (!box || !Speech.letter) return true;
+    const word = String(w.w || ''), chars = [...box.querySelectorAll('.ch[data-i]')];
+    if (!/[A-Za-z]/.test(word) || word.replace(/[^A-Za-z]/g, '').length > 16) return true;   // 很長的片語不拼
+    const lr = (((typeof Store !== 'undefined' && Store.data && Store.data.settings) || {}).letterRate || 1.2) * 1.5;
+    const off = () => chars.forEach(c => c.classList.remove('on'));
+    for (const sg of box.querySelectorAll('.syl0, .syl1')) {
+      for (const el of sg.querySelectorAll('.ch[data-i]')) {
+        if (!ok(r)) { off(); return false; }
+        off(); el.classList.add('on');
+        if (!(await Speech.letter(word[+el.dataset.i], lr)) && !ok(r)) { off(); return false; }
+      }
+      if (!(await wait(r, 80))) { off(); return false; }
+    }
+    off();
+    return wait(r, 300);
+  }
+  const zhOf = w => String(w.zh || '').split(/\n/)[0].replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|int|art|num|phr)\.\s*/gi, '').trim();   // 不念詞性
   async function playWord(r, w) {
     show(r, w);
     const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !(isVm(w.yt) ? vmFailed : ytFailed));   // 快速閃卡：不播原句
-    const times = hasClip || r.noClip || (w.ax && w.ex) ? 2 : 3;
-    for (let n = 0; n < times; n++) {
+    /* 2026-12-18 使用者：閃卡＝（英文 → 中文 → 拼一次）×2 → 例句；快速閃卡＝（英文 → 中文 → 拼一次）×2 → 中文 */
+    const zt = Speech.sayZh ? zhOf(w) : '';
+    const box = document.getElementById('cnrWord');
+    for (let n = 0; n < 2; n++) {
       if (!ok(r)) return false;
-      if (!(await sayW(w)) && !ok(r)) return false;
-      if (!(await wait(r, n < times - 1 ? 450 : 300))) return false;
+      if (box) box.classList.add('say');
+      const said = await sayW(w);
+      if (box) box.classList.remove('say');
+      if (!said && !ok(r)) return false;
+      if (!(await wait(r, 250))) return false;
+      if (zt) { await Speech.sayZh(zt, curRate); if (!(await wait(r, 250))) return false; }
+      if (!(await spellW(r, w))) return false;
+      if (!(await wait(r, 350))) return false;
     }
-    // 快速閃卡：英文念完再念一次中文（2026-12-17 使用者）
-    const zt = r.noClip && Speech.sayZh ? String(w.zh || '').split(/\n/)[0].replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|int|art|num|phr)\.\s*/gi, '').trim() : '';   // 不念詞性
-    if (zt) {
+    if (r.noClip && zt) {   // 快速閃卡：最後再念一次中文
       if (!ok(r)) return false;
       await Speech.sayZh(zt, curRate);
       if (!(await wait(r, 300))) return false;
@@ -2671,7 +2708,7 @@
       #duelOv button{font:inherit;padding:6px 14px;border-radius:999px;border:1px solid #4b6584;background:#16283d;color:#fff;cursor:pointer;white-space:nowrap}
       #duelOv button.go{background:#e0a526;border-color:#e0a526;color:#111;font-weight:700}</style>
       <div class="dv-bar"><span class="dv-msg">🎮 聽寫遊戲：${esc(gName(gr))}（贏了${r.gst && r.gst.wasNew ? '送 1 顆下品靈石' : '送 5,000 金幣'}）</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
-      <iframe src="duel/index.html#w=${encodeURIComponent(JSON.stringify(ws))}" allow="fullscreen; autoplay" title="聽寫遊戲"></iframe>`;
+      <iframe src="duel/#w=${encodeURIComponent(JSON.stringify(ws))}" allow="fullscreen; autoplay" title="聽寫遊戲"></iframe>`;
     document.body.appendChild(ov);
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     return new Promise(res => {
