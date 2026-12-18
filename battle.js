@@ -107,6 +107,8 @@ const Battle = (() => {
   const ymdNow = () => new Date().toLocaleDateString('sv');
   function tries() { try { const o = JSON.parse(localStorage.getItem(TRY_KEY) || '{}'); return o.d === ymdNow() ? o.n || 0 : 0; } catch (e) { return 0; } }
   const triesLeft = () => Math.max(0, DAY_MAX - tries());
+  // 冒險版、單字術：每次挑戰用 1 張活動券（2026-12-18 使用者「這要用活動券」）；一般版沒有活動券，照樣一天 DAY_MAX 次
+  const ticketMode = () => hasGame() && !!Game.useTicket && !!Game.tickets;
   function useTry() { localStorage.setItem(TRY_KEY, JSON.stringify({ d: ymdNow(), n: tries() + 1 })); }
   function recentWords(days = 3) {
     const out = new Map(), add = w => { if (w && w.w && w.zh && !out.has(w.w)) out.set(w.w, { w: w.w, zh: String(w.zh).split('\n')[0] }); };
@@ -122,24 +124,28 @@ const Battle = (() => {
   function cardHtml() {
     if (!ON) return '';
     css();
-    const left = triesLeft();
+    const left = triesLeft(), tk = ticketMode(), nT = tk ? Game.tickets() : 0;
     return `<div class="card bt-sec"><h3 class="bt-sec-h">⚔ 魔物挑戰</h3>
       ${MOBS.map(m => `<div class="bt-card"><div class="bt-enc-pic">${m.pic(3)}</div>
         <div class="bt-card-txt"><b>${esc(m.realm)}・${esc(m.name)}</b>
           <div class="bt-enc-sub">用你最近背的字對戰，答對出招、連對暴擊${coinsOn() ? `；打贏得 💰 ${REWARD.toLocaleString()}` : ''}</div>
-          <div class="bt-enc-sub">今天還能挑戰 <b>${left}</b> / ${DAY_MAX} 次</div></div>
-        <button class="btn bt-go" data-bt="${m.id}" ${left ? '' : 'disabled'}>⚔ 挑戰</button></div>`).join('')}
+          <div class="bt-enc-sub">${tk ? (nT ? `每次挑戰用 1 張活動券（你有 <b>${nT}</b> 張）` : '沒有活動券：學完一組新單字可得 1 張') : `今天還能挑戰 <b>${left}</b> / ${DAY_MAX} 次`}</div></div>
+        <button class="btn bt-go" data-bt="${m.id}" ${(tk ? nT : left) ? '' : 'disabled'}>⚔ 挑戰</button></div>`).join('')}
     </div>`;
   }
   function bindCard(refresh) {
     document.querySelectorAll('[data-bt]').forEach(b => (b.onclick = () => {
       const say = m => (typeof toast === 'function' ? toast(m, 2600) : alert(m));
-      if (!triesLeft()) { say('今天的挑戰次數用完了，明天再來！'); return; }
+      const tk = ticketMode(), mob = MOBS.find(m => m.id === b.dataset.bt) || MOBS[0];
+      if (tk ? !Game.tickets() : !triesLeft()) { say(tk ? '沒有活動券：學完一組新單字可得 1 張' : '今天的挑戰次數用完了，明天再來！'); return; }
       const ws = shuf(recentWords()).slice(0, 10);
       if (ws.length < 4) { say('先去背一組單字再來挑戰'); return; }
-      useTry();
+      if (tk) {
+        if (!confirm(`用 1 張活動券挑戰${mob.name}？\n（你有 ${Game.tickets()} 張；輸了或逃跑，券一樣會用掉）`)) return;
+        if (!Game.useTicket()) { say('沒有活動券了'); return; }
+      } else useTry();
       onClose = refresh || null;
-      start(ws, MOBS.find(m => m.id === b.dataset.bt) || MOBS[0], []);
+      start(ws, mob, []);
     }));
   }
 
