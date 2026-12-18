@@ -80,7 +80,7 @@
     const last14 = rows.slice(-14);
     const pace = last14.reduce((a, r) => a + r.n, 0) / Math.max(1, last14.length);
     return { today, rows, freeze, mastered, owe, pace, waiting: I.waiting || 0, totalNew: cn, totalTarget: ct,
-             totalRev: rows.reduce((a, r) => a + r.r, 0), known: I.known || 0, cfg: { base: 6000, add: 5000, ...(I.cfg || {}) } };
+             totalRev: rows.reduce((a, r) => a + r.r, 0), known: I.known || 0, cfg: { base: 0, add: 5000, ...(I.cfg || {}) } };
   }
 
   const startOf = (c) => (c.hb != null ? +c.hb : +c.base);   // 做過實力測驗：起點固定是第一次的結果，之後只靠背熟的字往上
@@ -752,7 +752,7 @@
     const p = Math.max(0, Math.min(100, Math.round(rate * 100)));
     btn.classList.add(rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
     btn.classList.add("gw-pr"); btn.style.setProperty("--p", p);
-    btn.innerHTML = `<span class="gw-bd-g">${ICON}</span><span class="gw-bd-l">今天</span><span>${p}%</span>`;   // 小統計圖：看得出這裡點開是學習成長（2026-12-17 使用者）
+    btn.innerHTML = `<span class="gw-bd-g">${ICON}</span><span class="gw-bd-l">今天</span><span>${p}%</span>`;   // 小統計圖：看得出這裡點開是學習成長（2026-12-17 使用者：不要字，太占空間）
     btn.title = `學習成長：今天執行率 ${p}%（點開看每天新學、複習和累積單字量）`;
   }
   let rTimer = 0;

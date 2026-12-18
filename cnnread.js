@@ -501,7 +501,7 @@
   }
   /* ---------- 學習成長（growth.js，和電腦版同一個檔）：資料照電腦版同樣的規則 ---------- */
   // 還沒做實力測驗時的「原本單字量」：大人先估 6000；小孩帳號（家長開的）從 0 開始（2026-12-14 使用者要的）
-  const defBase = () => (window.Sync && Sync.isKid ? 0 : 6000);
+  const defBase = () => 0;   // 2026-12-18 使用者：沒測之前單字量一律 0（原本大人估 6000）
   // 托福、雅思建議從哪一段開始（2026-12-14 使用者）：單字量 ÷ 18,000（最多 1；18,000 是境界最高）＝ 在字庫裡的位置比例
   // 例：14,000 字 → 0.78 → 托福 4,007 字的第 3,116 個字那裡；那個字在哪一包，就從那一包開始。沒測過就第 1 包
   // 托福、雅思的段名「第 N 包・a–b」畫面上寫成「第 N 卷・a–b」（原本叫「重」，2026-12-15 改「卷」）（2026-12-14 使用者：呼應修仙）；存進度還是用原本的段名
@@ -527,13 +527,13 @@
   const recIdx = (dk, names) => {
     const pk = l => +((/^第 (\d+) 包/.exec(l || '') || [])[1] || 0);
     const pks = names.map(pk), last = Math.max(1, ...pks);
-    const est = tested() ? ((window.Growth && Growth.est && Growth.est()) || 7000) : 7000;
+    const est = tested() ? ((window.Growth && Growth.est && Growth.est()) || 7000) : 0;   // 沒測過＝0 字：從第 1 卷開頭（2026-12-18 使用者）
     const { P, f } = recPos(dk, est, last);
     const inP = pks.map((p, i) => (p === P ? i : -1)).filter(i => i >= 0);
     if (!inP.length) { const k = pks.findIndex(p => p >= P); return k < 0 ? 0 : k; }
     return inP[Math.min(inP.length - 1, Math.floor(f * inP.length))];
   };
-  const recNo = (dk, pks) => recPos(dk, tested() ? ((window.Growth && Growth.est && Growth.est()) || 7000) : 7000, Math.max(1, ...pks)).P;
+  const recNo = (dk, pks) => recPos(dk, tested() ? ((window.Growth && Growth.est && Growth.est()) || 7000) : 0, Math.max(1, ...pks)).P;
   function recPack(dk, les, allF) {
     if (!/^(ielts|toefl|toeic|gre|ceec|cap)$/.test(dk) || !les.length) return null;
     const k = recIdx(dk, les.map(b => b.les));
