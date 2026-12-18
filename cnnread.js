@@ -1677,7 +1677,7 @@
   // 單字量變了（登入、雲端存檔進來）：單字庫正開著托福／雅思、又沒自己選過包 → 重畫，讓「⭐ 建議」跟著新的單字量
   window.addEventListener('gw-est', () => {
     const l = document.getElementById('cnrLes'), dk = deckSel();
-    if (!l || !/^(ielts|toefl|toeic|gre|ceec|cap)$/.test(dk) || localStorage.getItem('cnrPackPick2:' + dk)) return;
+    if (!l || !/^(ielts|toefl|toeic|gre|ceec|cap)$/.test(dk) || localStorage.getItem('cnrPackPick2:' + dk) || localStorage.getItem('cnrJhLes:' + dk)) return;
     showList('', localStorage.getItem(TABKEY));
   });
   // 第一次來的人（2026-12-18 使用者）：單字庫一步一步發光：選字庫 → 選學習起點 → 開始背單字（或篩選要背的字）；做完就不再發光
@@ -1801,7 +1801,8 @@
         const les = [...new Set(allF.map(g => g.b))], lastL = localStorage.getItem('cnrJhLes:' + dk);
         // 托福、雅思：照單字量建議從哪一包開始（2026-12-14 使用者）；自己選過的就照自己選的
         const rec = recPack(dk, les, allF), pick = rec ? localStorage.getItem('cnrPackPick2:' + dk) : null;
-        const cur = rec ? (les.find(b => b.les === pick) || rec) : (les.find(b => b.les === lastL) || (allF[firstNew] || allF[0] || {}).b);
+        // 上次最後選的／背的那一課（卷）優先，下次進來直接按開始就接續（2026-12-18 使用者）
+        const cur = les.find(b => b.les === lastL) || (rec ? (les.find(b => b.les === pick) || rec) : (allF[firstNew] || allF[0] || {}).b);
         top += `<div class="cnr-lespick ${rec ? 'cnr-rec' : ''}">${rec ? '<div class="cnr-rech">⭐ 推薦學習起點</div>' : ''}<select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           ${rec ? '<p class="muted small" style="margin:0">依你的單字量和字頻推薦，也可以自己選別的卷。</p>' : ''}</div>
@@ -1963,6 +1964,7 @@
       })();
     }
     const lsg = document.getElementById('cnrLes');
+    if (lsg) lsg.addEventListener('change', () => { const b = [...new Set(list.groups.map(g => g.b))][+lsg.value]; if (b) localStorage.setItem('cnrJhLes:' + deckSel(), b.les); });   // 換了就記住（2026-12-18 使用者）
     if (lsg && document.querySelector('.cnr-lesg')) lsg.addEventListener('change', () => document.querySelectorAll('.cnr-lesg').forEach(d => (d.style.display = d.dataset.li === lsg.value ? '' : 'none')));
     setTimeout(guideRun, 0);
     const lgo = document.getElementById('cnrLesGo');
