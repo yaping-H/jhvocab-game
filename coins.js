@@ -156,9 +156,10 @@
     setTimeout(go, 1700);
   }
   function evtHint(fb, on, can, hung) {   // hung：幾條魚餓了（半飽以下）→ 小閃一下＋提示「魚餓了」
+    // 進過魚缸（點過 🐠 或提示）：活動不再閃也不再跳字（2026-12-18 使用者：點過就不用閃）
+    if (localStorage.getItem('jhvocab-game:evtseen') === 'fish1') on = false;
     fb.classList.toggle('evt', !!on); fb.classList.toggle('hung', !on && !!hung);
     // 進過魚缸一次，同一個活動就不再跳「魚缸有活動囉」的字（按鈕照樣閃）（2026-12-16 使用者）
-    if (localStorage.getItem('jhvocab-game:evtseen') === 'fish1') on = false;
     const show = on || hung;
     let h = document.getElementById('evtTip');
     const busy = () => (window.Practice && Practice.active) || document.querySelector('#fc, .gnav, .cnr-play, .pr, #plQ, .rl-ov');
