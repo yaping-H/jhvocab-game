@@ -2812,9 +2812,12 @@
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
           if (!g.gd) g.gd = Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: '' };
+          // 打小怪（2026-12-18，單字術）：影片組沒有 app.js 的 session，把這一組的字交給 battle.js；補充包自動接下一組就不出怪
+          if (window.Battle && Battle.offer && window.SITE && SITE.own && !(r.p.mode === 'all' && deckSel() === 'sup')) Battle.offer(words);
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, ...g.gd });
           // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；天機寶鼎留在上面，之後再拉
           out.noAuto = r.p.mode === 'all' && deckSel() === 'sup' ? false : !!((Game.spins && Game.spins() > 0) || (Game.sspins && Game.sspins() > 0));
+          if (out.html.includes('id="btGo"')) out.noAuto = true;   // 有小怪：不要自動跳下一組
           out.bind = (box, stopAuto) => {
             box.querySelectorAll('#gSpin, #gSpinS, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));
             Game.bindResult(() => toList('', r.p.mode === 'all' ? 'new' : 'today'));
