@@ -576,7 +576,7 @@
     const BOARDS = [
       { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的天資", v: (x) => +x.est, sub: (x) => label(x.est, false) },
       { k: "total", n: "修為榜", ic: "📜", d: "累積背過的字", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
-      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週新字＋複習（每週日結算）", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
+      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週新字＋複習・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
     ];
     const got = {};
     let first = null;
