@@ -862,6 +862,12 @@
   .cnr-tupack[hidden] { display:none; } .cnr-tupack select { width:100%; font-size:17px; }
   @media (max-width:480px) { .cnr-tabs { gap:5px; } .cnr-tabs .btn { flex:1 1 0; min-width:0; white-space:nowrap; font-size:16px !important; padding-left:2px !important; padding-right:2px !important; } .cnr-tabs .btn[data-tab="today"] { flex-grow:1.4; } .cnr-tabs .cnr-ib { min-width:36px; } }
   .novel-wrap { grid-column:1 / -1; width:100%; max-width:1100px; margin:0 auto; }   /* 影片清單是格子排：小說要占滿整排（2026-12-17 電腦上太窄） */
+  .novel-wrap { position:relative; }
+  .novel-fs { display:block; margin:0 0 6px auto; border:1px solid #c9d3e6; border-radius:999px; padding:5px 14px; font-size:15px; font-weight:700; background:#fff; color:#2f62d0; cursor:pointer; }
+  .novel-wrap.novel-full { position:fixed; inset:0; z-index:9000; background:#f4f6fb; }
+  .novel-wrap.novel-full #novelFrame { height:100%; min-height:0; border-radius:0; }
+  .novel-wrap.novel-full .novel-fs { position:fixed; left:12px; bottom:calc(14px + env(safe-area-inset-bottom)); margin:0; z-index:9001; background:rgba(20,24,40,.78); color:#fff; border:0; padding:8px 14px; box-shadow:0 4px 14px rgba(0,0,0,.3); }
+  body.novel-on { overflow:hidden; }
   #novelFrame { width:100%; height:calc(100vh - 120px); min-height:520px; border:0; border-radius:16px; background:#f4f6fb; display:block; }
   @media (max-width:600px) { #novelFrame { height:calc(100vh - 90px); border-radius:0; } }
   .cnr-today .cnr-sumh.has-goal { display:flex; align-items:center; justify-content:space-between; gap:8px; }
@@ -1378,8 +1384,20 @@
   }
   // 單字術「小說」分頁（2026-12-17 使用者：影片、小說分開，小說自己一頁）：嵌小說網站；加生字、讀完的獎勵在 novelMsg
   function showNovel(head) {
-    screen(`<div class="stack" id="cnrList">${head}<div class="novel-wrap"><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay"></iframe></div></div>`, { crumb: '小說' });
+    screen(`<div class="stack" id="cnrList">${head}<div class="novel-wrap"><button class="novel-fs" id="novelFs" type="button">⛶ 全螢幕</button><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '小說' });
     bindHead('novel');
+    // 全螢幕看小說（2026-12-18 使用者）：小說框蓋滿整個畫面，右上角「✕ 結束全螢幕」；電腦和 Android 另外叫瀏覽器全螢幕，iPhone 只蓋滿畫面
+    const fsB = document.getElementById('novelFs'), wrap = fsB && fsB.parentElement;
+    if (fsB) {
+      const set = on => {
+        wrap.classList.toggle('novel-full', on); document.body.classList.toggle('novel-on', on);
+        fsB.textContent = on ? '✕ 結束全螢幕' : '⛶ 全螢幕';
+        try { if (on && wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* */ }
+      };
+      fsB.onclick = () => set(!wrap.classList.contains('novel-full'));   // 沒自動全螢幕的話（例如重開網頁），左下角小 ⛶ 可以自己按（2026-12-18 使用者）
+      if (!navigator.userActivation || navigator.userActivation.isActive) set(true);   // 只有自己點進來才全螢幕（重開網頁回到小說分頁就不要）。點「小說」就直接全螢幕（2026-12-18 使用者：不要多一顆按鈕）；左下角小 ✕ 結束，再點一次「小說」又會全螢幕
+      document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && wrap.classList.contains('novel-full')) set(false); });
+    }
   }
   async function showOwnVids(msg, head) {
     screen(`<div class="stack" id="cnrList">${head}<p class="muted" id="cvMsg">讀取影片清單…</p>
