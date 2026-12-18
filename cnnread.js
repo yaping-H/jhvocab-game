@@ -845,6 +845,7 @@
   .cnr-today { background:var(--card,#fff); border:1px solid var(--line,#dde2ee); border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:12px; box-shadow:0 2px 10px rgba(30,50,100,.06); }
   .cnr-today .cnr-sum { border:0; padding:0; background:none; }
   .cnr-today .cnr-goalrow { border-top:1px solid var(--line,#dde2ee); padding-top:12px; display:flex; justify-content:space-between; gap:8px; }
+  .cnr-today .cnr-goalrow.cnr-gr-up { border-top:none; padding-top:0; }
   .cnr-today .cnr-goalrow { align-items:center; flex-wrap:wrap; }
   .cnr-today .cnr-goalrow .cnr-goal { flex:0 0 auto; display:inline-flex; align-items:center; gap:8px; margin:0; }
   .cnr-today .cnr-goalrow select { flex:0 0 auto; width:auto; min-width:6.5em; }
@@ -1973,7 +1974,11 @@
     let mrow = null;
     { const lg = document.getElementById('cnrLesGo') || document.getElementById('cnrGo'), mh = document.getElementById('cnrModes');   // 單字庫：練習模式那一列放在「開始背單字」前面（2026-12-18 使用者）
       if (tab === 'new' && lg && mh) { mrow = document.createElement('div'); mrow.className = 'cnr-moderow'; mrow.id = 'cnrModeRow'; lg.before(mrow); mrow.after(mh); } }
-    bindModes(mrow || document.getElementById('cnrBar') || document.getElementById('cnrGoalRow'));   // 今日任務：「設定練習模式」放在目標新字同一行的右邊（2026-12-17 使用者）
+    bindModes(mrow || document.getElementById('cnrBar') || document.getElementById('cnrGoalRow'));
+    if (tab === 'today') {   // 今日任務：「設定練習模式」放在「開始複習」上面（2026-12-18 使用者）
+      const gr0 = document.getElementById('cnrGoalRow'), mh = document.getElementById('cnrModes'), sb = document.querySelector('.cnr-today .cnr-sum');
+      if (gr0 && sb) { sb.after(gr0); if (mh) gr0.after(mh); gr0.classList.add('cnr-gr-up'); }
+    }   // 今日任務：「設定練習模式」放在目標新字同一行的右邊（2026-12-17 使用者）
     const bar = document.getElementById('cnrBar');
     if (bar) bar.onclick = e => {
       const b = e.target.closest('.cnr-tg'); if (!b) return;
