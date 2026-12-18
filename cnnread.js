@@ -2521,13 +2521,13 @@
       if (box) box.classList.remove('say');
       if (!said && !ok(r)) return false;
       if (!(await wait(r, 250))) return false;
-      if (zt) { await Speech.sayZh(zt, curRate); if (!(await wait(r, 250))) return false; }
+      if (zt) { await Speech.sayZh(zt, curRate * 2); if (!(await wait(r, 250))) return false; }
       if (!(await spellW(r, w))) return false;
       if (!(await wait(r, 350))) return false;
     }
-    if (r.noClip && zt) {   // 快速閃卡：最後再念一次中文
+    if (r.noClip && zt) {   // 快速閃卡：最後再念一次中文（中文都念兩倍速，2026-12-18 使用者）
       if (!ok(r)) return false;
-      await Speech.sayZh(zt, curRate);
+      await Speech.sayZh(zt, curRate * 2);
       if (!(await wait(r, 300))) return false;
     }
     if (hasClip) {
