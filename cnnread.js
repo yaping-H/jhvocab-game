@@ -2777,7 +2777,8 @@
      同一組每天挑戰一次。活動期間改 TRI.from／TRI.to。 */
   const TRI = {
     from: Date.parse('2026-12-19T12:00:00+08:00'), to: Date.parse('2026-12-22T12:00:00+08:00'),   // 2026-12-18 使用者：改成明天中午開始，三天
-    on() { const t = Date.now(); return typeof Game !== 'undefined' && !!Game.earn && t >= this.from && t < this.to; },
+    ready: false,   // 2026-12-18 使用者：不要自動開始，使用者說 OK 才改成 true 上線
+    on() { const t = Date.now(); return this.ready && typeof Game !== 'undefined' && !!Game.earn && t >= this.from && t < this.to; },
     key: gr => 'tri:' + gr.ids.join(','),
     done(gr) { try { const x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); return x.d === ymd() && !!(x.k || {})[this.key(gr)]; } catch (e) { return false; } },
     mark(gr) { let x = {}; try { x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); } catch (e) { /* */ } if (x.d !== ymd()) x = { d: ymd(), k: {} }; x.k[this.key(gr)] = 1; localStorage.setItem('cnr-tri', JSON.stringify(x)); },
