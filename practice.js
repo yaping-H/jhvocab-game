@@ -86,6 +86,7 @@
   .pr-letters { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin:12px 0; }
   .pr-letters button { min-width:56px; text-transform:uppercase; }
   .pr-blanks { font-size:40px; font-weight:700; letter-spacing:2px; margin:8px 0; }
+  .pr-gap { display:inline-block; width:.5em; }   /* 片語：字和字中間的空格 */
   .pr-blanks .b { display:inline-block; min-width:.7em; border-bottom:3px solid var(--line,#c8cfdd); color:#2fa86a; }
   .pr-blanks .b.next { border-color:var(--brand,#2f6fde); }
   .pr-blanks .b.shown { color:#e06c75; }
@@ -207,7 +208,7 @@
       const set = mode === "vowel" ? VOW : CONS;
       const chars = [...w.w], blanks = spread(chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0));
       const q = box.querySelector(".pr-q");
-      q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : esc(c))).join("")}</div>
+      q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : c === " " ? `<span class="pr-gap"></span>` : esc(c))).join("")}</div>
         <div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="pr-letters"></div>
         <div class="pr-hint">${mode === "vowel" ? "依序填入母音（可以直接按鍵盤 A E I O U）" : "依序填入子音（可以直接按鍵盤字母）"}</div>`;
       const letters = q.querySelector(".pr-letters");
