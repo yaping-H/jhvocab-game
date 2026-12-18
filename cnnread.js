@@ -1645,7 +1645,7 @@
 
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
-  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell'];
+  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell', 'retry'];
   const DEF_MODES = ['flash', 'listen', 'zh', 'vowel'];   // 沒自己改過的人：閃卡 → 聽音選字 → 看英選中 → 母音填空（2026-12-17 使用者）
   const curModes = () => { const m = (load().modes || []).filter(x => MODE_KEYS.includes(x)); return m.length ? m : DEF_MODES.slice(); };
   function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
@@ -1717,11 +1717,32 @@
         el.title = p.found ? '找到寶箱了：鑰匙拼圖' : '再練幾組會發現寶箱';
       }
       el.style.display = '';
+      triFloat(el);
       const r = play.getBoundingClientRect(), w = el.offsetWidth || 56;
       if (innerWidth - r.right >= w + 16) { el.style.left = (r.right + 12) + 'px'; el.style.right = ''; el.style.top = Math.max(80, Math.min(innerHeight - 140, r.top + 120)) + 'px'; el.style.bottom = ''; }
       else { el.style.left = ''; el.style.right = '6px'; const ch = play.querySelector('.cnr-steps, .pr-head'); const cb = ch ? ch.getBoundingClientRect() : null; el.style.top = Math.max(60, (cb && cb.height > 50 ? cb.bottom - el.offsetHeight : r.top + 96)) + 'px'; el.style.bottom = ''; }   // 手機：放在關卡列第二行右邊的空位，不擋「1 / 9」
     };
     setInterval(tick, 600);
+    // 寶箱下面：限時活動「三倍積分」的提示（2026-12-18 使用者）
+    let tf = null;
+    function triFloat(chest) {
+      if (!TRI.on()) { if (tf) tf.style.display = 'none'; return; }
+      triCss();
+      if (!tf) {
+        tf = document.createElement('div'); tf.id = 'triFloat'; document.body.appendChild(tf);
+        tf.innerHTML = `<b>🔥×3</b>三倍積分<br>到 12/21`;
+        tf.onclick = () => toast(`限時活動到 ${TRI.end()}：練完每一組會問你要不要挑戰三倍積分，接受就再練「聽寫易」和「錯題重作」，這組金幣變 3 倍（複習的組 1.5 倍）`);
+      }
+      tf.style.display = '';
+      requestAnimationFrame(() => {
+        const b = chest.getBoundingClientRect();
+        tf.style.top = (b.bottom + 6) + 'px';
+        tf.style.left = chest.style.left || ''; tf.style.right = chest.style.right || '';
+        if (!chest.style.left) tf.style.right = '6px';
+      });
+    }
+    const hide0 = () => { if (tf && !document.querySelector('.cnr-play')) tf.style.display = 'none'; };
+    setInterval(hide0, 600);
   })();
   // 「字」發亮＋提示：英雄榜更新了，快來登榜（2026-12-18 使用者：按過一次就不再亮）。新的一次更新：改 HERO_NEW
   const HERO_NEW = 'boards3', HERO_NEW_TXT = '📜 英雄榜更新了，快來登榜！';
@@ -2175,7 +2196,7 @@
     // 關卡列：點關卡直接跳過去；上一組／下一組直接換組
     document.getElementById('cnrSteps').onclick = e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.s != null) return play(r.p, r.k, +b.dataset.s);
+      if (b.dataset.s != null) { if (r.tri) return; return play(r.p, r.k, +b.dataset.s); }   // 三倍積分挑戰中：不能跳步驟
       const nk = r.k + (+b.dataset.g);
       if (nk >= 0 && nk < r.p.groups.length) { play(r.p, nk); toast(`換到${gName(r.p.groups[nk])}`); }
     };
@@ -2523,13 +2544,13 @@
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
-      r.gst = { q: 0, ok: 0, bad: new Set(), coins: 0, wasNew, spun: false };   // 這一組的結算（題數、答對、金幣、天機寶鼎）
+      r.gst = { q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
       let marked = false;
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
       const allM = Practice.segments(curModes()).map(x => x.card || x.quiz[0]);
-      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^spell/.test(m)).length);
+      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry)/.test(m)).length);   // 錯題重作不算一項
       const finish = sg => {
         if (marked) return;
         const m = sg ? sg.card || sg.quiz[0] : '';
@@ -2566,6 +2587,11 @@
           if (typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:grp:' + gr.ids.join(',') + ':' + sg.card, sg.card === 'quick' ? 800 : 1500) || 0;
           finish(sg);
           act = 'card';
+        } else if (sg.quiz[0] === 'retry') {
+          first = false;
+          act = await retrySeg(r, gr, byId, si === segs.length - 1);
+          if (!alive(r)) return;
+          if (act === 'stop' || act === 'redo') break;
         } else {
           first = false;
           act = await practice(r, gr, byId, sg.quiz, () => finish(sg), si === segs.length - 1);
@@ -2576,6 +2602,11 @@
       if (act === 'stop') { r.settle(); if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
       if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next, true); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
       if (act === 'redo') { r.i = 0; continue; }
+      if (TRI.on() && !r.p.sp) {   // 限時活動：要不要挑戰三倍積分
+        const x = await triChallenge(r, gr, byId);
+        if (!alive(r)) return;
+        if (x === 'stop') { r.settle(); toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
+      }
       if (act === 'card' && !(await wait(r, 1000))) return;   // 最後是閃卡：等 1 秒再接下一組
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
         r.p = plan();
@@ -2599,16 +2630,105 @@
     }
   }
 
-  // 練習模式：在字卡的位置出題，練完回傳 'next'／'redo'／'stop'
-  async function practice(r, gr, byId, modes, onFinish, last = true) {
+  // 錯題重作（2026-12-18 使用者加回）：這一組前面答錯的字，照答錯的題型再做一次；沒有錯題就跳過（最後一步的話照樣出結算）
+  async function retrySeg(r, gr, byId, last, title) {
+    const parts = Object.entries((r.gst || {}).badM || {}).filter(([, s]) => s.size);
+    if (!parts.length) {
+      toast('這一組沒有錯題 👍');
+      return last ? practice(r, gr, byId, [], null, true) : 'next';
+    }
+    let act = 'next';
+    for (let i = 0; i < parts.length; i++) {
+      const [m, s] = parts[i];
+      r.gst.badM[m] = new Set();   // 重做時又錯的才留著（下一次錯題重作只做還不會的）
+      act = await practice(r, gr, byId, [m], null, last && i === parts.length - 1, new Set(s), title || '錯題重作');
+      if (!alive(r) || act === 'stop' || act === 'redo') return act;
+    }
+    return act;
+  }
+
+  /* 限時活動：三倍積分挑戰（2026-12-18 使用者）。冒險版、單字術（有金幣的地方）。
+     練完一組（新字或複習）跳出「要不要挑戰」；接受就再練這組的 ①聽寫易 ②錯題重作，做完這組金幣變 3 倍（複習的組賺一半：1.5 倍）。
+     同一組每天挑戰一次。活動期間改 TRI.from／TRI.to。 */
+  const TRI = {
+    from: Date.parse('2026-12-18T21:30:00+08:00'), to: Date.parse('2026-12-21T21:30:00+08:00'),   // 從上線起算三天（2026-12-18 使用者）
+    on() { const t = Date.now(); return typeof Game !== 'undefined' && !!Game.earn && t >= this.from && t < this.to; },
+    key: gr => 'tri:' + gr.ids.join(','),
+    done(gr) { try { const x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); return x.d === ymd() && !!(x.k || {})[this.key(gr)]; } catch (e) { return false; } },
+    mark(gr) { let x = {}; try { x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); } catch (e) { /* */ } if (x.d !== ymd()) x = { d: ymd(), k: {} }; x.k[this.key(gr)] = 1; localStorage.setItem('cnr-tri', JSON.stringify(x)); },
+    end() { return '12/21 晚上 9:30'; },
+  };
+  function triCss() {
+    if (document.getElementById('triCss')) return;
+    const st = document.createElement('style'); st.id = 'triCss';
+    st.textContent = `.tri-box { max-width:360px; text-align:center; background:linear-gradient(160deg,#fff7e6,#ffe8cc); border:3px solid #ff922b; border-radius:18px; padding:18px 16px 14px; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  .tri-box h3 { margin:0 0 6px; font-size:22px; color:#d9480f; }
+  .tri-box .tri-x { font-size:44px; font-weight:900; color:#e8590c; line-height:1.1; text-shadow:0 2px 0 #fff; }
+  .tri-box p { margin:8px 0; font-size:15px; color:#5c3b00; line-height:1.45; }
+  .tri-box .tri-st { display:flex; gap:6px; justify-content:center; margin:8px 0; flex-wrap:wrap; }
+  .tri-box .tri-st span { background:#fff; border:1.5px solid #ffa94d; border-radius:999px; padding:4px 10px; font-weight:700; color:#d9480f; }
+  .tri-box .tri-b { display:flex; gap:8px; justify-content:center; margin-top:12px; }
+  .tri-box .tri-b button { font-size:17px; padding:10px 16px; border-radius:12px; }
+  .tri-box .tri-go { background:#f76707; border-color:#f76707; color:#fff; font-weight:800; }
+  #triFloat { position:fixed; z-index:50; background:linear-gradient(160deg,#ff922b,#f76707); color:#fff; border-radius:12px; padding:5px 7px; font:800 12px/1.15 sans-serif; text-align:center; box-shadow:0 3px 10px rgba(0,0,0,.18); cursor:pointer; user-select:none; animation:triPulse 1.6s ease-in-out infinite; }
+  #triFloat b { display:block; font-size:16px; }
+  @keyframes triPulse { 50% { transform:scale(1.06); } }`;
+    document.head.appendChild(st);
+  }
+  function triAsk(gr, wasNew) {
+    triCss();
+    return new Promise(res => {
+      const box = document.createElement('div'); box.className = 'cnr-dlg';
+      box.innerHTML = `<div class="tri-box"><h3>🔥 限時活動・三倍積分</h3><div class="tri-x">×${wasNew ? 3 : 1.5}</div>
+        <p>「${esc(gName(gr))}」練完了！要不要挑戰進階版？<br>再練這一組的：</p>
+        <div class="tri-st"><span>① 聽寫易</span><span>② 錯題重作</span></div>
+        <p>做完這一組的金幣變 <b>${wasNew ? '3 倍' : '1.5 倍（複習的組賺一半）'}</b>。活動只到 ${TRI.end()}。</p>
+        <div class="tri-b"><button class="btn tri-go" data-a="1">接受挑戰 💪</button><button class="btn" data-a="0">下次再說</button></div></div>`;
+      document.body.appendChild(box);
+      box.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; box.remove(); res(b.dataset.a === '1'); };
+    });
+  }
+  async function triChallenge(r, gr, byId) {
+    if (TRI.done(gr)) return 'next';
+    const g = r.gst || {}, wasNew = !!g.wasNew;
+    TRI.mark(gr);   // 問過就算（同一組今天不再問）
+    if (!(await triAsk(gr, wasNew)) || !alive(r)) return 'next';
+    const base = g.coins || 0;
+    r.tri = true;
+    const TS = [{ quiz: ['spelleasy'] }, { quiz: ['retry'] }];
+    try {
+      steps(r, TS, 0);
+      let act = await practice(r, gr, byId, ['spelleasy'], null, false, null, '🔥 三倍積分・聽寫易');
+      if (!alive(r) || act === 'stop') return 'stop';
+      steps(r, TS, 1);
+      act = await retrySeg(r, gr, byId, false, '🔥 三倍積分・錯題重作');
+      if (!alive(r) || act === 'stop') return 'stop';
+    } finally { r.tri = false; }
+    const all = g.coins || 0, bonus = Math.round(all * (wasNew ? 2 : 0.5));
+    const got = bonus > 0 ? (Game.earn('tri:' + gr.ids.join(',') + ':' + ymd(), bonus) || 0) : 0;
+    await new Promise(res => {
+      const box = document.createElement('div'); box.className = 'cnr-dlg';
+      box.innerHTML = `<div class="tri-box"><h3>🎉 挑戰成功！</h3><div class="tri-x">×${wasNew ? 3 : 1.5}</div>
+        <p>這一組一共賺了 ${all.toLocaleString()} 金幣${base !== all ? `（含挑戰的 ${(all - base).toLocaleString()}）` : ''}<br>三倍積分加碼 <b>+${got.toLocaleString()}</b> 金幣 💰</p>
+        ${got ? '' : '<p style="font-size:13px">（這一組今天的金幣已經領過了，所以沒有加碼）</p>'}
+        <div class="tri-b"><button class="btn tri-go">繼續 ▶</button></div></div>`;
+      document.body.appendChild(box);
+      const t = setTimeout(() => { box.remove(); res(); }, 6000);
+      box.onclick = e => { if (e.target.closest('button') || e.target === box) { clearTimeout(t); box.remove(); res(); } };
+    });
+    return 'next';
+  }
+
+  // 練習模式：在字卡的位置出題，練完回傳 'next'／'redo'／'stop'（only：只練這些字；ttl：標題）
+  async function practice(r, gr, byId, modes, onFinish, last = true, only = null, ttl = '') {
     const card = document.querySelector('.cnr-play'), host = document.getElementById('cnrPrac');
     const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? kkS(w.w, w.kk) : '', src: w });
-    const words = gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP);
+    const words = gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP).filter(w => !only || only.has(w.w));
     if (!words.length || !window.Practice) { if (onFinish) onFinish(); return 'next'; }
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     card.classList.add('prac');
     const res = await Practice.run({
-      host, title: gName(gr), modes, words, summary: last,
+      host, title: ttl || gName(gr), modes, words, summary: last,
       // 看英選中：放影片原句（英文、中文）；聽寫難的原句挖空先只在電腦版（cloze:false＝照舊）
       example: pw => { const w = pw.src || {}; return w.ex ? { en: w.ex, zh: w.exzh, form: w.form, clip: null } : null; }, cloze: false,
       canWord: t => { const b = t.toLowerCase(); return !!((b.length > 2 && lemmaOf(b)) || (exInfo(t) || {}).id); },
@@ -2619,7 +2739,7 @@
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
       onAnswer: (x, mode, ok) => {
-        const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else g.bad.add(x.w); }
+        const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else { g.bad.add(x.w); (g.badM[mode] = g.badM[mode] || new Set()).add(x.w); } }
         if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
         if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, /^spell/.test(mode) ? 1500 : 500) || 0; if (g) g.coins += n; }   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
       },
