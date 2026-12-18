@@ -2708,7 +2708,7 @@
     window.DUEL_SAY = t => { const w = wobj.find(x => x.w === t); try { Speech.stop(); if (w) sayW(w); else Speech.say(t, 0.85); } catch (e) { /* */ } };   // 聽寫遊戲：念出這一題的字（網站的單字音檔）
     const ov = document.createElement('div');
     ov.id = 'duelOv';
-    ov.innerHTML = `<style>#duelOv{position:fixed;inset:0;z-index:9000;background:#06101a;display:flex;flex-direction:column}
+    ov.innerHTML = `<style>html:has(#duelOv),html:has(#duelOv) body{overflow:hidden}#duelOv{position:fixed;inset:0;width:100vw;max-width:100%;z-index:9000;background:#06101a;display:flex;flex-direction:column}
       #duelOv iframe{flex:1;border:0;width:100%}
       #duelOv .dv-bar{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 10px;background:#0d1b2a;color:#e8eef5;font-size:15px}
       #duelOv .dv-bar b{color:#ffd27a}
@@ -3274,5 +3274,16 @@
     };
   }
 
-  window.CnnRead = { entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  // 魔物挑戰（battle.js）用：最近幾天看影片學單字讀過的新字＋今天複習過的組（{w, zh}）
+  function recentWords(days = 3) {
+    const out = [];
+    try {
+      const s = load(), by = new Map(allP().map(w => [w.id, w])), seen = new Set();
+      const add = id => { const w = by.get(id); if (w && w.w && w.zh && !seen.has(w.w)) { seen.add(w.w); out.push({ w: w.w, zh: w.zh }); } };
+      for (let i = 0; i < days; i++) { const d = new Date(); d.setDate(d.getDate() - i); ((s.learn || {})[ymd(d)] || []).forEach(add); }
+      try { plan().groups.filter(g => g.done).forEach(g => g.ids.forEach(add)); } catch (e) { /* */ }
+    } catch (e) { /* */ }
+    return out;
+  }
+  window.CnnRead = { recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();
