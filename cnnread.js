@@ -3284,8 +3284,10 @@
   }
 
   // 魔物挑戰（battle.js）用：最近幾天看影片學單字讀過的新字＋今天複習過的組（{w, zh}）
-  function recentWords(days = 3) {
+  // 大字庫（會考、高中…）的字要先載入才查得到（「我的角色」頁平常不會載），所以是 async
+  async function recentWords(days = 3) {
     const out = [];
+    try { await loadDecks(); } catch (e) { /* */ }
     try {
       const s = load(), by = new Map(allP().map(w => [w.id, w])), seen = new Set();
       const add = id => { const w = by.get(id); if (w && w.w && w.zh && !seen.has(w.w)) { seen.add(w.w); out.push({ w: w.w, zh: w.zh }); } };

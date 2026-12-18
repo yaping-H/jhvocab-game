@@ -80,6 +80,7 @@ const Battle = (() => {
   const cur = () => (typeof session !== 'undefined' && session && session.finished && session.ids && session.ids.length >= 4 && (session.kind === 'learn' || session.kind === 'review') ? session : null);
   function btnHtml() {
     if (!ON || (hasGame() && Game.on && !Game.on())) return '';
+    setTimeout(snapSave, 500);   // 單字術：剛練完，更新「最近背的字」
     const s = pend || cur();
     pend = null; shown = s;
     if (!ENCOUNTER) return '';   // 2026-12-18 使用者：練習完不要出怪，改到「我的角色」最下面的魔物挑戰
@@ -110,7 +111,20 @@ const Battle = (() => {
   // 冒險版、單字術：每次挑戰用 1 張活動券（2026-12-18 使用者「這要用活動券」）；一般版沒有活動券，照樣一天 DAY_MAX 次
   const ticketMode = () => hasGame() && !!Game.useTicket && !!Game.tickets;
   function useTry() { localStorage.setItem(TRY_KEY, JSON.stringify({ d: ymdNow(), n: tries() + 1 })); }
-  function recentWords(days = 3) {
+  // 單字術：「我的角色」是開冒險版那一頁（/play/），讀不到單字術自己的字庫編號，
+  // 所以單字術每次出結算畫面、或打開網站時，把「最近背的字」存一份 {w, zh} 在單字術這個網站，/play/ 再讀這份
+  const SNAP = 'bt-recent';
+  const isWS = () => !!(window.SITE && window.SITE.own) && !location.pathname.includes('/play/');
+  const isPlay = () => location.pathname.includes('/play/');
+  async function snapSave() {
+    if (!isWS() || !window.CnnRead || !CnnRead.recentWords) return;
+    try { const list = await CnnRead.recentWords(3); localStorage.setItem(SNAP, JSON.stringify({ d: ymdNow(), list: list.map(w => ({ w: w.w, zh: String(w.zh).split('\n')[0] })) })); } catch (e) { /* */ }
+  }
+  function snapRead() {
+    try { const o = JSON.parse(localStorage.getItem(SNAP) || 'null'); if (!o || !o.list) return []; const ago = (Date.now() - new Date(o.d + 'T00:00:00').getTime()) / 864e5; return ago < 3 ? o.list : []; } catch (e) { return []; }
+  }
+  setTimeout(snapSave, 4000);
+  async function recentWords(days = 3) {
     const out = new Map(), add = w => { if (w && w.w && w.zh && !out.has(w.w)) out.set(w.w, { w: w.w, zh: String(w.zh).split('\n')[0] }); };
     try {   // 單字王（學新字／複習）：r.d 是下次複習日，往回推一個間隔就是最後一次練的日子
       if (typeof Store !== 'undefined' && Store.data && Store.data.words && typeof today === 'function' && typeof INTERVALS !== 'undefined' && typeof BY_ID !== 'undefined') {
@@ -118,7 +132,8 @@ const Battle = (() => {
         for (const [id, r] of Object.entries(Store.data.words)) if (r && r.d - (INTERVALS[r.b] || 1) >= t - (days - 1)) add(BY_ID.get(+id) || BY_ID.get(id));
       }
     } catch (e) { /* */ }
-    try { if (window.CnnRead && CnnRead.recentWords) CnnRead.recentWords(days).forEach(add); } catch (e) { /* */ }
+    if (isPlay()) snapRead().forEach(add);   // 單字術的「我的角色」
+    else try { if (window.CnnRead && CnnRead.recentWords) (await CnnRead.recentWords(days)).forEach(add); } catch (e) { /* */ }   // 看影片學單字（要先載大字庫）
     return [...out.values()];
   }
   function cardHtml() {
@@ -134,11 +149,14 @@ const Battle = (() => {
     </div>`;
   }
   function bindCard(refresh) {
-    document.querySelectorAll('[data-bt]').forEach(b => (b.onclick = () => {
+    document.querySelectorAll('[data-bt]').forEach(b => (b.onclick = async () => {
       const say = m => (typeof toast === 'function' ? toast(m, 2600) : alert(m));
       const tk = ticketMode(), mob = MOBS.find(m => m.id === b.dataset.bt) || MOBS[0];
       if (tk ? !Game.tickets() : !triesLeft()) { say(tk ? '沒有活動券：學完一組新單字可得 1 張' : '今天的挑戰次數用完了，明天再來！'); return; }
-      const ws = shuf(recentWords()).slice(0, 10);
+      if (b.dataset.busy) return;
+      b.dataset.busy = '1'; const lbl = b.textContent; b.textContent = '準備中…';
+      let ws = [];
+      try { ws = shuf(await recentWords()).slice(0, 10); } finally { delete b.dataset.busy; b.textContent = lbl; }
       if (ws.length < 4) { say('先去背一組單字再來挑戰'); return; }
       if (tk) {
         if (!confirm(`用 1 張活動券挑戰${mob.name}？\n（你有 ${Game.tickets()} 張；輸了或逃跑，券一樣會用掉）`)) return;
