@@ -834,3 +834,22 @@ p {
 #battleReward, .gold-balance, #kit { display:none !important; }
 .card-word span { white-space:pre; }
 .card-word { zoom:var(--k,1); }   /* 長的字、片語縮小，不換行 */
+.card-top .rescue { margin-left:auto; font:inherit; font-size:12px; padding:2px 10px; border-radius:999px; border:1px solid #ffd27a88; background:#ffd27a22; color:#ffd27a; cursor:pointer; }
+.card-top { gap:8px; }
+.question-card.hint input::placeholder { color:#ffd27a; opacity:.85; }
+/* 聽寫易玩法（2026-12-18）：一個字母一格；畫面鍵盤 */
+.sp-boxes { display:flex; flex-wrap:nowrap; gap:4px; }
+.sp-b { display:inline-flex; align-items:center; justify-content:center; width:1.15em; height:1.45em; border-radius:6px; border:2px solid #5d7896; background:#0c1a2a; font-style:normal; color:#fff; }
+.sp-b.fx { border-color:transparent; background:none; width:.6em; }
+.sp-b.cur { border-color:#ffd27a; box-shadow:0 0 0 2px #ffd27a55; }
+.sp-b.ok { border-color:#59c48a; color:#bff3d4; }
+.sp-b.hint { border-color:#e05a5a; color:#ff9c9c; }
+.sp-b em { font-style:normal; color:#ffd27a; opacity:.55; }
+.sp-b.bad { animation:spShake .3s; border-color:#e05a5a; }
+@keyframes spShake { 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+.sp-in { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
+.sp-kbd { grid-column:1/-1; width:100%; margin-top:8px; display:flex; flex-direction:column; gap:5px; }
+.sp-kbd div { display:flex; justify-content:center; gap:4px; }
+.sp-kbd button { flex:1 1 0; max-width:36px; height:38px; font:inherit; font-size:17px; border-radius:7px; border:1px solid #3b5573; background:#16283d; color:#e8eef5; cursor:pointer; padding:0; touch-action:manipulation; }
+.sp-kbd button:active { background:#2c4a6b; }
+@media (pointer:fine) { .sp-kbd { display:none; } }

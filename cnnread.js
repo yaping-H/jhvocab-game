@@ -2704,6 +2704,8 @@
     const ws = gr.ids.map(id => byId.get(id)).filter(Boolean).map(w => [w.w, String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim()]);
     if (!ws.length) return Promise.resolve('next');
     window.DUEL_WORDS = ws;
+    const wobj = gr.ids.map(id => byId.get(id)).filter(Boolean);
+    window.DUEL_SAY = t => { const w = wobj.find(x => x.w === t); try { Speech.stop(); if (w) sayW(w); else Speech.say(t, 0.85); } catch (e) { /* */ } };   // 聽寫遊戲：念出這一題的字（網站的單字音檔）
     const ov = document.createElement('div');
     ov.id = 'duelOv';
     ov.innerHTML = `<style>#duelOv{position:fixed;inset:0;z-index:9000;background:#06101a;display:flex;flex-direction:column}
