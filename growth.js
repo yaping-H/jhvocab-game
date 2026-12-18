@@ -583,7 +583,7 @@
       if (b.k === "talent" && v == null) return "";
       const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "字（累積背過）" : `字（本週，新字 ${MY.week_new.toLocaleString()}）`;
       // 還沒上榜：直接在這一行取暱稱、按「登榜」（2026-12-18 使用者）
-      const join = rk ? "" : `<div class="hr-join"><span>取暱稱</span><input class="hr-jn" maxlength="12" placeholder="不要用真名" value="${esc(nick0)}"><button class="rl-go hr-jb">登榜</button></div><div class="hr-jm"></div>`;
+      const join = rk ? "" : `<div class="hr-join"><span>取暱稱</span><input class="hr-jn" maxlength="12" placeholder="不要用真名" value="${esc(nick0)}"><button class="rl-go hr-jb">登榜</button></div><div class="hr-jt" style="font-size:12px;opacity:.75;margin-top:3px;text-align:right">數字會自動更新，持續較勁</div><div class="hr-jm"></div>`;
       return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">${rk ? `第 <b>${rk}</b> 名` : "還沒上榜"}</span></div>${join}</div>`;
     };
     async function fetchB(b) {
