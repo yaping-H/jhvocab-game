@@ -234,7 +234,7 @@
   // 字庫選單由簡單到難（2026-12-14 使用者）：國中 → 高中 → 多益 → 托福 → 雅思 → GRE
   const DECK_ORDER = ['sup', 'cap', 'jhk', 'jhh', 'ceec', 'hsh', 'toeic', 'toefl', 'ielts', 'gre'];   // 會考（全）、學測（全）：2026-12-18
   const deckRank = id => { const i = DECK_ORDER.indexOf(id); return i < 0 ? 50 : i; };
-  const deckSel = () => { const v = localStorage.getItem('cnnDeck') || ''; return DECKS()[v] ? v : ''; };
+  const deckSel = () => { const v = localStorage.getItem('cnnDeck') || (guideStep() ? 'cap' : ''); return DECKS()[v] ? v : ''; };   // 第一次來的人：預設國中會考（全），不是空的自選影片單字
   /* ---------- 補充包（2026-12-15 使用者）：sup.bin 加密，輸入密碼才解得開；解開的鑰匙記在這台（cnrSupK） ---------- */
   let SUPD = null;
   async function supKey(hex) { return crypto.subtle.importKey('raw', new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16))), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); }
@@ -721,6 +721,10 @@
     v.style.cssText = 'width:100%;height:100%;background:#000;display:block;object-fit:contain';
     el.replaceWith(v);
     let end = null, cur = ytId, started = false;
+    // 還沒播放時 0:00 是空白的開頭：先跳到 1.5 秒當封面，按播放再回到 0:00（2026-12-18 使用者）
+    let peek = -1;
+    v.addEventListener('loadedmetadata', () => { if (v.paused && v.currentTime === 0 && !started) { peek = Math.min(1.5, (v.duration || 4) / 4); v.currentTime = peek; } });
+    v.addEventListener('play', () => { if (peek >= 0 && Math.abs(v.currentTime - peek) < 0.1) v.currentTime = 0; peek = -1; });
     v.addEventListener('timeupdate', () => { if (end != null && v.currentTime >= end - 0.05) { end = null; v.pause(); } });
     v.addEventListener('playing', () => { started = true; });
     v.addEventListener('ended', () => { if (onEnd) onEnd(); });
@@ -1633,7 +1637,8 @@
   function headHtml(tab) {
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
-    const TB = [['vid', OWN ? '影片' : '影片選字'], ['today', '今日任務'], ['new', '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
+    const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
+    const TB = [['vid', OWN ? '影片' : '影片選字'], ['today', (nb ? '② ' : '') + '今日任務'], ['new', (nb ? '① ' : '') + '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
     return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], TB[0], ['novel', '小說']] : TB).map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
@@ -1675,11 +1680,43 @@
     if (!l || !/^(ielts|toefl|toeic|gre|ceec|cap)$/.test(dk) || localStorage.getItem('cnrPackPick2:' + dk)) return;
     showList('', localStorage.getItem(TABKEY));
   });
+  // 第一次來的人（2026-12-18 使用者）：單字庫一步一步發光：選字庫 → 選學習起點 → 開始背單字（或篩選要背的字）；做完就不再發光
+  const GUIDE = 'cnrGuide';
+  function guideStep() {
+    const g = localStorage.getItem(GUIDE);
+    if (g === 'done') return '';
+    if (g) return g;
+    try { const s = load(); if (Object.keys(s.learn || {}).length || Object.keys(s.done || {}).length || Object.keys(s.vadd || {}).length) { localStorage.setItem(GUIDE, 'done'); return ''; } } catch (e) { /* */ }
+    return 'deck';
+  }
+  function guideRun() {
+    const step = guideStep();
+    document.querySelectorAll('.cnr-glow').forEach(x => x.classList.remove('cnr-glow'));
+    if (!step) return;
+    if (!document.getElementById('guideCss')) {
+      const st = document.createElement('style'); st.id = 'guideCss';
+      st.textContent = '@keyframes cnrGlow{0%,100%{box-shadow:0 0 0 3px rgba(255,196,0,.95),0 0 12px 4px rgba(255,196,0,.6)}50%{box-shadow:0 0 0 5px rgba(255,196,0,.55),0 0 24px 10px rgba(255,196,0,.35)}}.cnr-glow{animation:cnrGlow 1.4s ease-in-out infinite;border-radius:14px;position:relative;z-index:1}';
+      document.head.appendChild(st);
+    }
+    const set = v => { localStorage.setItem(GUIDE, v); guideRun(); };
+    const deck = document.getElementById('cnrDeck'), les = document.getElementById('cnrLes'), go = document.getElementById('cnrLesGo'), scr = document.getElementById('cnrScrGo');
+    const next = (el, v) => { if (!el || el.dataset.gd) return; el.dataset.gd = 1; let f = false; el.addEventListener('focus', () => (f = true)); el.addEventListener('change', () => set(v)); el.addEventListener('blur', () => { if (f && guideStep() !== v && guideStep() !== 'done') set(v); }); };
+    if (step === 'deck' && deck) { deck.classList.add('cnr-glow'); next(deck, 'les'); }
+    else if (step === 'les' && les) { les.classList.add('cnr-glow'); next(les, 'modes'); }
+    else if (step === 'modes' && document.getElementById('cnrModeRow')) {   // 選完課：練習模式展開、發光；收起來（或改完）就換「開始背單字」
+      const row = document.getElementById('cnrModeRow'), mh = document.getElementById('cnrModes');
+      row.classList.add('cnr-glow'); if (mh) mh.classList.add('cnr-glow'); if (mh && window.Practice) Practice.modesFold(mh, false);
+      if (!row.dataset.gd) { row.dataset.gd = 1; row.addEventListener('click', () => setTimeout(() => { if (mh && mh.classList.contains('fold') && guideStep() === 'modes') set('go'); }, 0)); }
+    }
+    else if (step === 'go' && go) { go.classList.add('cnr-glow'); }
+    else if ((step === 'les' || step === 'modes') && go) { go.classList.add('cnr-glow'); }
+    [go, scr].forEach(b => b && !b.dataset.gd && (b.dataset.gd = 1, b.addEventListener('click', () => localStorage.setItem(GUIDE, 'done'))));
+  }
   function showList(msg, tab) {
     document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide'); spFsExit();
     loadJclip();
     stopRun();
-    tab = tab || localStorage.getItem(TABKEY) || 'today';
+    tab = tab || localStorage.getItem(TABKEY) || (guideStep() ? 'new' : 'today');   // 第一次來的人：先到單字庫（第一步），今日任務是第二步
     localStorage.setItem(TABKEY, tab);
     if (tab === 'novel' && !OWN) tab = 'today';
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
@@ -1732,7 +1769,7 @@
       const dk = deckSel(), di = deckInfo().find(d => d.id === dk);
       const jh = isFix(dk); jhv = jh;
       allF = jh ? jhGroups(dk, p) : p.all.filter(g => g.b.deck === dk);
-      pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck"><option value="">自選影片單字</option>${DECKS().sup ? '' : '<option value="__sup">🔒 補充包（要密碼）</option>'}${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}</select></label>`;
+      pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck">${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}<option value="" ${dk ? '' : 'selected'}>自選影片單字</option>${DECKS().sup ? '' : '<option value="__sup">🔒 補充包（要密碼）</option>'}</select></label>`;   // 自選影片單字、補充包放最後（2026-12-18 使用者）
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
         help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) || (hasLes(dk) && window.SITE && SITE.own) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日任務」。已背 <b>${nL}</b> / ${allF.length} 組。${window.SITE && SITE.own ? ((dk === 'jhh' || dk === 'hsh' || dk === 'jhk') ? '課次對應只供參考，本站與出版社無關；例句和發音都是我們自己做的。' : '') : dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
@@ -1772,7 +1809,7 @@
         // 補充包：選好課，下面每組一個框（列出那組的字），點哪一組就背哪一組（2026-12-15 使用者）
         if (dk === 'sup') top += les.map((b, i) => `<div class="cnr-groups cnr-lesg" data-li="${i}" ${b === cur ? '' : 'style="display:none"'}>${grpH.get(b) || ''}</div>`).join('');
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
-        if (di && !isJH(dk)) top += `<div class="stack" id="cnrScr" style="gap:8px"></div><div class="cnr-foot">${rec && dk === 'toeic' ? '<p class="muted small" style="margin:0">多益分三卷：第 1 卷是國高中課本以外的字（銜接高中畢業後），第 2 卷（高中）是大考 3–6 級的字，第 3 卷（國中小）是國中小的基礎字。看自己的程度決定從哪一卷開始。</p>' : ''}${dk === 'ceec' ? '<p class="muted small" style="margin:0">學測 6,000 字照大考的級數排：第 N 卷就是第 N 級，卷裡照常見度從簡單到難。國中就學過的 2,000 字（和第 1 級的基本字）放在最後的「國中 2000 字」，所以從第 2 卷開始。⭐ 是照你的單字量建議的起點。<br>資料來源：大學入學考試中心《高中英文參考詞彙表（111學年度起適用）》（非營利使用）。</p>' : ''}${dk === 'cap' ? '<p class="muted small" style="margin:0">會考 2,000 字：第 1 卷是基本 1,200 字，第 2 卷是進階 800 字，卷裡照常見度從簡單到難。<br>資料來源：教育部十二年國教課綱英語文「參考字彙表」。</p>' : ''}${rec && !/^(toeic|ceec|cap)$/.test(dk) ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}</div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
+        if (di) top += `<div class="stack" id="cnrScr" style="gap:8px"></div><div class="cnr-foot">${rec && dk === 'toeic' ? '<p class="muted small" style="margin:0">多益分三卷：第 1 卷是國高中課本以外的字（銜接高中畢業後），第 2 卷（高中）是大考 3–6 級的字，第 3 卷（國中小）是國中小的基礎字。看自己的程度決定從哪一卷開始。</p>' : ''}${dk === 'ceec' ? '<p class="muted small" style="margin:0">學測 6,000 字照大考的級數排：第 N 卷就是第 N 級，卷裡照常見度從簡單到難。國中就學過的 2,000 字（和第 1 級的基本字）放在最後的「國中 2000 字」，所以從第 2 卷開始。⭐ 是照你的單字量建議的起點。<br>資料來源：大學入學考試中心《高中英文參考詞彙表（111學年度起適用）》（非營利使用）。</p>' : ''}${dk === 'cap' ? '<p class="muted small" style="margin:0">會考 2,000 字：第 1 卷是基本 1,200 字，第 2 卷是進階 800 字，卷裡照常見度從簡單到難。<br>資料來源：教育部十二年國教課綱英語文「參考字彙表」。</p>' : ''}${rec && !/^(toeic|ceec|cap)$/.test(dk) ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}</div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
         : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日任務。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
@@ -1795,7 +1832,10 @@
     introFold(tab);
     { const gl = document.querySelector('#cnrGoalRow .cnr-goal'), sh = document.querySelector('.cnr-today .cnr-sumh');   // 「目標新字」放到「今日學習」標題右邊（2026-12-17 使用者）
       if (gl && sh) { sh.classList.add('has-goal'); sh.appendChild(gl); } }
-    bindModes(document.getElementById('cnrBar') || document.getElementById('cnrGoalRow'));   // 今日任務：「設定練習模式」放在目標新字同一行的右邊（2026-12-17 使用者）
+    let mrow = null;
+    { const lg = document.getElementById('cnrLesGo') || document.getElementById('cnrGo'), mh = document.getElementById('cnrModes');   // 單字庫：練習模式那一列放在「開始背單字」前面（2026-12-18 使用者）
+      if (tab === 'new' && lg && mh) { mrow = document.createElement('div'); mrow.className = 'cnr-moderow'; mrow.id = 'cnrModeRow'; lg.before(mrow); mrow.after(mh); } }
+    bindModes(mrow || document.getElementById('cnrBar') || document.getElementById('cnrGoalRow'));   // 今日任務：「設定練習模式」放在目標新字同一行的右邊（2026-12-17 使用者）
     const bar = document.getElementById('cnrBar');
     if (bar) bar.onclick = e => {
       const b = e.target.closest('.cnr-tg'); if (!b) return;
@@ -1833,7 +1873,7 @@
         let b = sel, l = sel ? secLeft(sel) : [];
         if (!l.length) for (const x of bs.slice(bs.indexOf(sel) + 1)) { const y = secLeft(x); if (y.length) { b = x; l = y; break; } }
         // 一次篩到這一重結束才停（2026-12-14 使用者）；中途可以按「完成」自己停
-        const pkOf = x => (/^第 \d+ 包/.exec(x.les) || [''])[0], rest = bs.slice(bs.indexOf(b)).filter(x => pkOf(x) === pkOf(b));
+        const pkOf = x => (/^第 \d+ 包/.exec(x.les) || /^[七八九][上下](?= )/.exec(x.les) || [''])[0], rest = bs.slice(bs.indexOf(b)).filter(x => pkOf(x) === pkOf(b));
         l = rest.flatMap(secLeft);
         const chong = lesTx(pkOf(b)) || esc(lesTx(b.les));
         document.querySelectorAll('#cnrScrGo').forEach(x => x.remove());
@@ -1844,7 +1884,7 @@
             <p class="muted small" style="margin:0">中途隨時可以按「完成」停下來。認得的字不會加入練習。</p></div>`
           : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
         const g = document.getElementById('cnrScrGo'), lgo = document.getElementById('cnrLesGo');
-        if (g && lgo) lgo.before(g);   // 「篩選要背的字」放在「▶ 開始背單字」上面（2026-12-17 使用者）
+        if (g && lgo) (document.getElementById('cnrModeRow') || lgo).before(g);   // 「篩選要背的字」放在「▶ 開始背單字」上面（2026-12-17 使用者）
         if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, Infinity, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
       };
       lsel2.addEventListener('change', paintScr);
@@ -1924,6 +1964,7 @@
     }
     const lsg = document.getElementById('cnrLes');
     if (lsg && document.querySelector('.cnr-lesg')) lsg.addEventListener('change', () => document.querySelectorAll('.cnr-lesg').forEach(d => (d.style.display = d.dataset.li === lsg.value ? '' : 'none')));
+    setTimeout(guideRun, 0);
     const lgo = document.getElementById('cnrLesGo');
     if (lgo) lgo.onclick = () => {
       Speech.unlock();
