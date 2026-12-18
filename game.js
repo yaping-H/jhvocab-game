@@ -663,6 +663,7 @@ const Game = (() => {
   // 商店最上面：「裝備商店｜靈魚池商店」兩個按鈕切換
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
+    try { localStorage.setItem('jhvocab-game:shopseen', SHOP_NEW); } catch (e) { /* */ } const ct = document.getElementById('coinHud'); if (ct) ct.classList.remove('shopnew'); const sh = document.getElementById('shopTip'); if (sh) sh.remove();   // 進過商店：新商品看過了
     return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 天機寶鼎${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
@@ -800,6 +801,27 @@ const Game = (() => {
       hud(); dock(); scrollTo(0, y);
     };
   }
+  // 商店有新商品：上面的 💰 一直閃，下面跳「商店有新商品」，按了別的地方提示字就收；進過商店 💰 才停（2026-12-18 使用者）
+  // 以後上新商品，把 SHOP_NEW 改成新的名字就好（單字術那邊 coins.js 也要一起改）
+  const SHOP_NEW = 'spell1';   // 縮放術、點彩術
+  let shopTipGone = false;
+  function shopNewHint(el) {
+    let seen = ''; try { seen = localStorage.getItem('jhvocab-game:shopseen') || ''; } catch (e) { /* */ }
+    const on = G.on && seen !== SHOP_NEW;
+    el.classList.toggle('shopnew', on);
+    let t = document.getElementById('shopTip');
+    if (!on || shopTipGone || (window.Practice && Practice.active)) { if (t) t.remove(); return; }
+    if (t) return;
+    t = document.createElement('button'); t.id = 'shopTip'; t.type = 'button'; t.textContent = '🛒 商店有新商品';
+    t.onclick = e => { e.stopPropagation(); shopTipGone = true; t.remove(); Tank.showShop(keepScreen(), 'tank'); };
+    document.body.appendChild(t);
+    const place = () => { const r = el.getBoundingClientRect(); if (!r.width || document.getElementById('fkTank')) { t.style.display = 'none'; return; } t.style.display = '';
+      const ev = document.getElementById('evtTip'), eb = ev && ev.style.display !== 'none' ? ev.getBoundingClientRect() : null;
+      t.style.top = ((eb && eb.bottom > r.bottom ? eb.bottom : r.bottom) + 8) + 'px'; t.style.left = Math.max(6, r.left + r.width / 2 - t.offsetWidth / 2) + 'px'; t.style.setProperty('--ax', (r.left + r.width / 2 - parseFloat(t.style.left)) + 'px'); };
+    place();
+    const watch = setInterval(() => { if (!document.getElementById('shopTip')) return clearInterval(watch); place(); }, 400);
+    setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (e.target === t) return; shopTipGone = true; t.remove(); document.removeEventListener('pointerdown', off, true); }, true), 300);
+  }
   // 上方的金幣顯示
   function hud(bump) {
     const el = document.getElementById('coinHud');
@@ -811,6 +833,7 @@ const Game = (() => {
       el.onclick = () => showMine(keepScreen());
     }
     if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    shopNewHint(el);
     let fb = document.getElementById('hdTank');   // 🐠 直接進靈魚池（2026-12-14 使用者）
     if (!fb) {
       fb = document.createElement('button'); fb.id = 'hdTank'; fb.className = 'tank-hud'; fb.textContent = '🐠';

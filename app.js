@@ -1455,6 +1455,7 @@ async function boot() {
   else if (location.hash === '#mine' && Game.showMine) { history.replaceState(null, '', location.pathname); Game.showMine(goBack); }
   else if (location.hash === '#chest' && Game.showChest) { history.replaceState(null, '', location.pathname); Game.showChest(goBack); }   // 單字術「去開寶箱」
   else if (location.hash === '#spin' && Game.showSpin) { history.replaceState(null, '', location.pathname); Game.showSpin(goBack, false, true); }   // 單字術：用活動券／靈石拉天機寶鼎（2026-12-17）
+  else if (location.hash === '#shopnew' && typeof Tank !== 'undefined') { history.replaceState(null, '', location.pathname); Tank.showShop(goBack, 'tank'); }   // 「商店有新商品」（2026-12-18）
   else if (location.hash === '#shop' && Game.showShop) { history.replaceState(null, '', location.pathname); Game.showShop(goBack); }   // 單字術結算畫面的「去商店」（2026-12-15）
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('SW', e));

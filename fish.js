@@ -100,7 +100,11 @@ const Tank = (() => {
     { id: 'night', n: '夜光紫', p: 250000, a: '#8a7bff', b: '#241a5e' },
   ];
   const CL = Object.fromEntries(COLORS.map(c => [c.id, c]));
-  const UPGRADES = [{ id: 'bubbles', n: '泡泡機（缸裡一直冒泡泡）', p: 400000 }, { id: 'light', n: '靈魚池燈光（會照下光線）', p: 300000 }];
+  const UPGRADES = [{ id: 'bubbles', n: '泡泡機（缸裡一直冒泡泡）', p: 400000 }, { id: 'light', n: '靈魚池燈光（會照下光線）', p: 300000 },
+    // 布置法術：一次買永久有（2026-12-18 使用者：都 5 萬，叫縮放術、點彩術）；拖動位置一樣免費
+    { id: 'resize', n: '縮放術（靈魚池裡的裝飾可以變大變小）', p: 50000, spell: 1 }, { id: 'paint', n: '點彩術（靈魚池裡的裝飾可以換顏色）', p: 50000, spell: 1 }];
+  const UP_ICON = { bubbles: '🫧', light: '💡', resize: '🔍', paint: '🎨' };
+  const HUES = [0, 40, 80, 130, 180, 220, 270, 315];   // 點彩術的顏色：整個裝飾換色相
 
   const DEF = () => ({ v: 1, fish: [], decor: [], food: 0, color: 'sea', colors: ['sea'], up: [], seq: 0 });
   let T = DEF();
@@ -111,6 +115,7 @@ const Tank = (() => {
     T.fish.forEach(f => { if (f.ft == null) f.ft = Date.now() - Math.max(0, td - (f.fed == null ? td : f.fed)) * 864e5; }); }
   T.fish.forEach(f => { if (f.g == null) f.g = 3; if (!f.col) f.col = [SP[f.sp].c, SP[f.sp].c2]; if (f.st == null) f.st = 0; if (f.e == null) f.e = 0; if (f.ad == null) f.ad = 0; });
   T.dpos = T.dpos || {};
+  T.dsz = T.dsz || {}; T.dhue = T.dhue || {};   // 縮放術的大小、點彩術的色相（每個裝飾各自存）
   // 魚的商店：一開始只看得到最便宜的 10 種（魚×顏色），買到看得到的最貴那種，再往後開 2 種（2026-12-14 使用者）
   const SHOPFISH = SPECIES.flatMap(sp => sp.vs.map((v, vi) => ({ sp, v, vi }))).sort((a, b) => a.sp.p - b.sp.p);
   const ownTop = () => T.fish.reduce((m, f) => Math.max(m, SHOPFISH.findIndex(x => x.sp.id === f.sp) + 2), 0);   // 有養的最貴那種魚（兩個顏色都算看得到）
@@ -242,7 +247,8 @@ const Tank = (() => {
     const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${g.k ? dropIcon(g, 24) : gemSvg(g.sp)}</div>`).join('');
     // 裝飾的位置：玩家拖過就用存下來的位置（left %、離缸底的高度 %），沒拖過就自動排開
     const decorHtml = T.decor.map((d, i) => { const p = T.dpos[d] || { x: 4 + (i * 13) % 86, y: 0 };
-      return `<div class="fk-decor d-${d}" data-d="${d}" style="left:${p.x}%;bottom:calc(22px + ${p.y}%)">${decorSvg(d, d === 'ship' || d === 'castle' ? 92 : 64)}</div>`; }).join('');
+      return `<div class="fk-decor d-${d}" data-d="${d}" style="left:${p.x}%;bottom:calc(22px + ${p.y}%)"><span class="fk-dz" style="${dzStyle(d)}">${decorSvg(d, d === 'ship' || d === 'castle' ? 92 : 64)}</span></div>`; }).join('');
+    const canEdit = T.up.includes('resize') || T.up.includes('paint');
     const h = hungry();
     screen(`<div class="fk-full">
       <div class="fk-tank ${T.up.includes('light') ? 'light' : ''}" id="fkTank" style="--wa:${col.a};--wb:${col.b}">
@@ -262,8 +268,10 @@ const Tank = (() => {
         <span class="fk-sp"><span class="fk-gems" id="fkGems">${gemBar()}</span></span>
         <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
         ${T.spring ? `<button class="fk-mini" id="fkSpring" ${T.fish.length ? '' : 'disabled'}>💧 靈泉 ${T.spring}</button>` : ''}
+        ${canEdit ? '<button class="fk-mini" id="fkEdit">🛠️ 布置</button>' : ''}
         <button class="fk-mini" id="fkShop">🛒 商店</button>
       </div>
+      <div class="fk-edit" id="fkEditBox" hidden></div>
     </div>`, { crumb: '我的靈魚池' });
     $('#gBack').onclick = () => { stop(); stopMusic(); back(); };
     $('#fkShop').onclick = () => { stop(); stopMusic(); showShop(() => show(back)); };
@@ -272,6 +280,9 @@ const Tank = (() => {
     const spb = document.getElementById('fkSpring'); if (spb) spb.onclick = useSpring;
     $$('.fk-fish').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); poke(+el.dataset.i, el); }));
     $$('.fk-decor').forEach(el => dragDecor(el));
+    const eb = document.getElementById('fkEdit');
+    if (eb) eb.onclick = () => { editOn = !editOn; editSel = null; $('#fkTank').classList.toggle('editing', editOn); eb.classList.toggle('glow', editOn); paintEdit(); };
+    editOn = false; editSel = null;
     $$('.fk-gem').forEach(el => el.addEventListener('pointerdown', e => { e.stopPropagation(); pickGem(el); }));
     if (T.floor.some(g => g.n)) { T.floor.forEach(g => delete g.n); save(); }
     swim();
@@ -541,10 +552,38 @@ const Tank = (() => {
         el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
         el.classList.remove('dragging');
         if (moved) { T.dpos[d] = { x: Math.round(nx * 10) / 10, y: Math.round(ny * 10) / 10 }; save(); }
+        else if (editOn) { editSel = d; paintEdit(); }
         else pokeDecor(el);
       };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
+  }
+  // 布置模式（有買縮放術或點彩術才有）：點裝飾選它，下面出現 －／＋ 和顏色
+  let editOn = false, editSel = null;
+  function dzStyle(d) { const z = T.dsz[d] || 1, h = T.dhue[d] || 0; return `${z !== 1 ? `transform:scale(${z});` : ''}${h ? `filter:hue-rotate(${h}deg);` : ''}`; }
+  function paintEdit() {
+    const box = document.getElementById('fkEditBox'); if (!box) return;
+    $$('.fk-decor').forEach(el => el.classList.toggle('sel', editOn && el.dataset.d === editSel));
+    if (!editOn) { box.hidden = true; return; }
+    box.hidden = false;
+    if (!editSel) { box.innerHTML = '<div class="fk-eh">點一下想調整的裝飾（拖動可以換位置）</div><button class="fk-mini" data-e="done">完成</button>'; }
+    else {
+      const d = editSel, z = T.dsz[d] || 1, h = T.dhue[d] || 0;
+      box.innerHTML = `<div class="fk-eh"><b>${DC[d].n}</b></div>
+        ${T.up.includes('resize') ? `<div class="fk-er">🔍 <button class="fk-mini" data-e="z-">－ 縮小</button><span class="fk-ez">${Math.round(z * 100)}%</span><button class="fk-mini" data-e="z+">＋ 放大</button></div>` : '<div class="fk-er muted">🔍 縮放術還沒買</div>'}
+        ${T.up.includes('paint') ? `<div class="fk-er fk-hues">🎨 ${HUES.map(x => `<button class="fk-hue ${x === h ? 'on' : ''}" data-e="h${x}"><span style="display:inline-block;filter:hue-rotate(${x}deg)">${decorSvg(d, 30)}</span></button>`).join('')}</div>` : '<div class="fk-er muted">🎨 點彩術還沒買</div>'}
+        <div class="fk-er"><button class="fk-mini" data-e="reset">恢復原樣</button><button class="fk-mini" data-e="done">完成</button></div>`;
+    }
+    box.querySelectorAll('[data-e]').forEach(b => (b.onclick = () => {
+      const a = b.dataset.e, d = editSel;
+      if (a === 'done') { editOn = false; editSel = null; $('#fkTank').classList.remove('editing'); const eb = document.getElementById('fkEdit'); if (eb) eb.classList.remove('glow'); paintEdit(); return; }
+      if (a === 'reset') { delete T.dsz[d]; delete T.dhue[d]; }
+      else if (a === 'z-' || a === 'z+') { const z = Math.round(((T.dsz[d] || 1) + (a === 'z+' ? 0.15 : -0.15)) * 100) / 100; T.dsz[d] = Math.max(0.4, Math.min(2.2, z)); if (T.dsz[d] === 1) delete T.dsz[d]; }
+      else if (a[0] === 'h') { const x = +a.slice(1); if (x) T.dhue[d] = x; else delete T.dhue[d]; }
+      save();
+      const el = document.querySelector(`.fk-decor[data-d="${d}"] .fk-dz`); if (el) el.setAttribute('style', dzStyle(d));
+      paintEdit();
+    }));
   }
   function pokeDecor(el) {
     const d = el.dataset.d;
@@ -673,8 +712,8 @@ const Tank = (() => {
         <b style="font-size:20px">× ${T.gems[sp.id] || 0}</b></div>`).join('')
         + `<div class="row" style="justify-content:center"><button class="btn primary" id="fkSell" ${total || tls ? '' : 'disabled'}>全部收起來（${[total ? `+💰 ${fmt(total)}` : '', tls ? `+${LS.html(tls)}` : ''].filter(Boolean).join('、') || '還沒有'}）</button></div>`;
     }
-    else rows = UPGRADES.map(u => `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:28px">${u.id === 'bubbles' ? '🫧' : '💡'}</div>
-        <div class="g-item-txt"><b>${u.n}</b><span class="g-price">💰 ${fmt(u.p)}</span></div>${btn('up:' + u.id, u.p, T.up.includes(u.id))}</div>`).join('')
+    else rows = UPGRADES.map(u => `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:28px">${UP_ICON[u.id]}</div>
+        <div class="g-item-txt"><b>${u.n}</b>${u.spell ? '<span class="muted">買一次永久有效；到靈魚池按「🛠️ 布置」，點裝飾就能調整</span>' : ''}<span class="g-price">💰 ${fmt(u.p)}</span></div>${btn('up:' + u.id, u.p, T.up.includes(u.id))}</div>`).join('')
       + COLORS.map(c => `<div class="g-item ${T.color === c.id ? 'worn' : ''}"><div class="g-item-pic fk-pic" style="background:linear-gradient(${c.a},${c.b})"></div>
         <div class="g-item-txt"><b>靈魚池顏色：${c.n}</b><span class="g-price">${c.p ? '💰 ' + fmt(c.p) : '免費'}</span></div>
         ${T.colors.includes(c.id) ? (T.color === c.id ? '<button class="btn ghost small-btn" disabled>使用中</button>' : `<button class="btn small-btn" data-color="${c.id}">換這個</button>`) : btn('color:' + c.id, c.p, false)}</div>`).join('');
@@ -748,7 +787,7 @@ const Tank = (() => {
     DECOR.filter(d => d.id !== 'weed').forEach(d => L.push({ key: 'decor:' + d.id, n: d.n, p: d.p, pic: w => decorSvg(d.id, w) }));
     L.push({ key: 'food', n: FOOD.n, p: FOOD.p, pic: () => '<span class="g-sl-emo">🍤</span>' });
     COLORS.filter(c => c.p).forEach(c => L.push({ key: 'color:' + c.id, n: '靈魚池顏色：' + c.n, p: c.p, pic: () => `<span class="g-sl-col" style="background:linear-gradient(${c.a},${c.b})"></span>` }));
-    UPGRADES.forEach(u => L.push({ key: 'up:' + u.id, n: u.n.replace(/（.*/, ''), p: u.p, pic: () => `<span class="g-sl-emo">${u.id === 'bubbles' ? '🫧' : '💡'}</span>` }));
+    UPGRADES.filter(u => !u.spell).forEach(u => L.push({ key: 'up:' + u.id, n: u.n.replace(/（.*/, ''), p: u.p, pic: () => `<span class="g-sl-emo">${u.id === 'bubbles' ? '🫧' : '💡'}</span>` }));
     return L;
   }
   // 回傳 { dup: 已經有了（要換金幣）, n: 名稱 }
