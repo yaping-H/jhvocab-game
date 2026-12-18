@@ -1685,7 +1685,7 @@
     }
     if (rb) rb.hidden = false;
     if (rb && window.Growth && Growth.realmBadge) {
-      rb.onclick = () => Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, heroNow: true, heroBoard: 'total' });   // 點「字」直接看修為榜（2026-12-18 使用者）
+      rb.onclick = () => Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, heroNow: true });   // 點「字」到三個榜的總覽（2026-12-18 使用者：不要直接進修為榜）
       Growth.realmBadge(rb, () => growthData(true));
       heroHint(rb);
     }
