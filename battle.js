@@ -48,22 +48,43 @@ const Battle = (() => {
     return `<svg viewBox="0 0 21 30" width="${21 * scale}" height="${30 * scale}" shape-rendering="crispEdges" aria-hidden="true">${R.join('')}</svg>`;
   }
 
+  /* ---------- 沒有冒險版小人時（一般版、沒裝備）用的布衣村民 ---------- */
+  function villagerPic(scale) {
+    const R = [], r = (x, y, w, h, c) => R.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`);
+    const skin = '#f1c27d', hair = '#2b1d12', dk = '#1d2433', shirt = '#d8c8a8', shirtD = '#bfae8c', pants = '#6b4f30';
+    r(16, 5, 2, 14, '#a8743f'); r(16, 5, 1, 14, '#c08a52');                       // 木棍（右手）
+    r(6, 2, 8, 8, skin); r(6, 1, 8, 2, hair); r(6, 3, 1, 2, hair); r(13, 3, 1, 2, hair);   // 頭、頭髮
+    r(8, 5, 1, 1, dk); r(11, 5, 1, 1, dk); r(9, 8, 2, 1, '#c98a6a');               // 眼睛、嘴
+    r(6, 10, 8, 8, shirt); r(9, 10, 2, 3, shirtD); r(6, 15, 8, 1, '#8a6a45');       // 布衣、腰帶
+    r(4, 10, 2, 6, shirt); r(14, 10, 2, 6, shirt); r(4, 16, 2, 2, skin); r(14, 16, 3, 2, skin);   // 手
+    r(6, 18, 4, 8, pants); r(10, 18, 4, 8, '#5a4128');                             // 褲子
+    r(5, 26, 5, 2, '#2e1f12'); r(10, 26, 5, 2, '#2e1f12');                           // 鞋
+    return `<svg viewBox="0 0 20 30" width="${20 * scale}" height="${30 * scale}" shape-rendering="crispEdges" aria-hidden="true">${R.join('')}</svg>`;
+  }
+
   /* ---------- 結算畫面的按鈕 ---------- */
+  // 三個版本都用這一份（2026-12-18 使用者「不能偏頗」）：冒險版、一般版看 app.js 的 session（學新字、複習）；
+  // 單字術的影片組沒有 session，結算前呼叫 Battle.offer(words) 交這一組的字（{w, zh} 或字的 id）
+  let pend = null, shown = null;
+  function offer(list) { pend = list && list.length >= 4 ? { ids: list.slice(), mobDone: false } : null; }
+  const hasGame = () => typeof Game !== 'undefined';
+  const coinsOn = () => hasGame() && !!Game.addCoins;
   const cur = () => (typeof session !== 'undefined' && session && session.ids && session.ids.length >= 4 && (session.kind === 'learn' || session.kind === 'review') ? session : null);
   function btnHtml() {
-    if (!ON || !Game.on()) return '';
-    const s = cur();
+    if (!ON || (hasGame() && Game.on && !Game.on())) return '';
+    const s = pend || cur();
+    pend = null; shown = s;
     if (!s || s.mobDone) return '';
     css();
     return `<div class="bt-encounter"><div class="bt-enc-pic">${banditPic(3)}</div>
-      <div><b>前方出現一隻山賊嘍囉！</b><div class="bt-enc-sub">打贏可得 💰 ${REWARD.toLocaleString()}，打不過可以逃</div></div>
+      <div><b>前方出現一隻山賊嘍囉！</b><div class="bt-enc-sub">${coinsOn() ? `打贏可得 💰 ${REWARD.toLocaleString()}，打不過可以逃` : '答對出招、連對暴擊，打不過可以逃'}</div></div>
       <button class="btn bt-go" id="btGo">⚔️ 迎戰</button></div>`;
   }
   function bind() {
     const b = document.getElementById('btGo');
     if (!b) return;
     b.onclick = () => {
-      const s = cur(); if (!s) return;
+      const s = shown; if (!s || s.mobDone) return;
       s.mobDone = true;
       b.closest('.bt-encounter').remove();
       start(s.ids.slice(), MOBS[0]);
@@ -74,9 +95,9 @@ const Battle = (() => {
   let F = null;   // 這一場的狀態
   function start(ids, mob) {
     css();
-    const words = ids.map(id => (typeof BY_ID !== 'undefined' ? BY_ID.get(id) : null)).filter(w => w && w.w && w.zh);
+    const words = ids.map(id => (id && typeof id === 'object' ? id : typeof BY_ID !== 'undefined' ? BY_ID.get(id) : null)).filter(w => w && w.w && w.zh);
     if (words.length < 4) { if (typeof toast === 'function') toast('這組的字太少，不能對戰'); return; }
-    const st = Game.heroStats ? Game.heroStats() : { atk: 0, def: 0 };
+    const st = hasGame() && Game.heroStats ? Game.heroStats() : { atk: 0, def: 0 };
     const maxHp = 100 + 2 * st.def;
     F = { words, pool: [], mob, foeHp: mob.hp, hp: maxHp, maxHp, atk: 10 + st.atk, def: st.def, streak: 0, best: 0, items: TRIAL(), busy: false, over: false, q: null, t0: 0, taps: 0, combo: false };
     const el = document.createElement('div');
@@ -91,7 +112,7 @@ const Battle = (() => {
         <div class="bt-moon"></div>
         <div class="bt-foebar"><span>${esc(mob.name)}</span><div class="bt-bar"><i id="btFoeHp"></i></div><b id="btFoeN"></b></div>
         <div class="bt-foe" id="btFoe"><div class="bt-flip">${mob.pic(6)}</div></div>
-        <div class="bt-hero" id="btHero">${Game.heroPic ? Game.heroPic(5) : ''}</div>
+        <div class="bt-hero" id="btHero">${hasGame() && Game.heroPic ? Game.heroPic(5) : villagerPic(5)}</div>
         <div class="bt-items" id="btItems"></div>
         <div class="bt-herobar"><span>你</span><div class="bt-bar me"><i id="btHp"></i></div><b id="btHpN"></b></div>
         <div id="btFx"></div>
@@ -250,8 +271,8 @@ const Battle = (() => {
     F.over = true; F.combo = false; $('#btCombo').hidden = true;
     (win ? $('#btFoe') : $('#btHero')).classList.add('down');
     if (win) {
-      Game.addCoins(REWARD); sfx('win');
-      over('🏆 勝利！', `你打倒了${F.mob.name}！得到 💰 ${REWARD.toLocaleString()} 金幣。最高連對 ${F.best} 題。`, true);
+      const pay = coinsOn(); if (pay) Game.addCoins(REWARD); sfx('win');
+      over('🏆 勝利！', `你打倒了${F.mob.name}！${pay ? `得到 💰 ${REWARD.toLocaleString()} 金幣。` : ''}最高連對 ${F.best} 題。`, true);
     } else {
       over('💫 被打倒了', `${F.mob.name}：「哼，回去多背幾個字再來！」\n（沒有任何損失，下次可以帶道具、多連對試試）`, false);
     }
@@ -347,5 +368,6 @@ body.bt-lock{overflow:hidden}
     document.head.appendChild(s);
   }
 
-  return { btnHtml, bind, start, on: () => ON };
+  return { btnHtml, bind, start, offer, on: () => ON };
 })();
+window.Battle = Battle;   // const 不會自己掛到 window；各版本用 window.Battle 判斷有沒有裝打小怪
