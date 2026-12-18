@@ -803,7 +803,8 @@ const Game = (() => {
   }
   // 商店有新商品：上面的 💰 一直閃，下面跳「商店有新商品」，按了別的地方提示字就收；進過商店 💰 才停（2026-12-18 使用者）
   // 以後上新商品，把 SHOP_NEW 改成新的名字就好（單字術那邊 coins.js 也要一起改）
-  const SHOP_NEW = 'spell1';   // 縮放術、點彩術
+  const SHOP_NEW = 'spell1';
+  const SHOP_NEW_N = '縮放術、點彩術';   // 提示寫出新商品名稱（2026-12-18 使用者：「xxx 上架了，快來體驗」）   // 縮放術、點彩術
   let shopTipGone = false;
   function shopNewHint(el) {
     let seen = ''; try { seen = localStorage.getItem('jhvocab-game:shopseen') || ''; } catch (e) { /* */ }
@@ -812,7 +813,7 @@ const Game = (() => {
     let t = document.getElementById('shopTip');
     if (!on || shopTipGone || (window.Practice && Practice.active)) { if (t) t.remove(); return; }
     if (t) return;
-    t = document.createElement('button'); t.id = 'shopTip'; t.type = 'button'; t.textContent = '🛒 商店有新商品';
+    t = document.createElement('button'); t.id = 'shopTip'; t.type = 'button'; t.textContent = `🛒 ${SHOP_NEW_N}上架了，快來體驗！`;
     t.onclick = e => { e.stopPropagation(); shopTipGone = true; t.remove(); Tank.showShop(keepScreen(), 'tank'); };
     document.body.appendChild(t);
     const place = () => { const r = el.getBoundingClientRect(); if (!r.width || document.getElementById('fkTank')) { t.style.display = 'none'; return; } t.style.display = '';

@@ -65,6 +65,7 @@
   // 商店有新商品：💰 一直閃＋「商店有新商品」，按了別的地方提示字就收；進過商店 💰 才停（2026-12-18 使用者）
   // 以後上新商品，SHOP_NEW 改成新名字（冒險版 game.js 的 SHOP_NEW 也要一起改）
   const SHOP_NEW = 'spell1';
+  const SHOP_NEW_N = '縮放術、點彩術';   // 提示寫出新商品名稱（2026-12-18 使用者：「xxx 上架了，快來體驗」）
   let shopTipGone = false;
   function shopNewHint(el) {
     let seen = ''; try { seen = localStorage.getItem('jhvocab-game:shopseen') || ''; } catch (e) { /* */ }
@@ -74,7 +75,7 @@
     const busy = () => document.querySelector('#fc, .cnr-play, .pr, #plQ, .rl-ov, .novel-full');
     if (!on || shopTipGone || busy()) { if (t) t.remove(); return; }
     if (t) return;
-    t = document.createElement('a'); t.id = 'shopTip'; t.textContent = '🛒 商店有新商品';
+    t = document.createElement('a'); t.id = 'shopTip'; t.textContent = `🛒 ${SHOP_NEW_N}上架了，快來體驗！`;
     t.href = SHOP + '?ret=' + encodeURIComponent(location.origin + location.pathname + '#cnr') + '#shopnew';
     t.onclick = () => { shopTipGone = true; };
     document.body.appendChild(t);
