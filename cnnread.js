@@ -1687,7 +1687,46 @@
     if (rb && window.Growth && Growth.realmBadge) {
       rb.onclick = () => Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, heroNow: true, heroBoard: 'total' });   // 點「字」直接看修為榜（2026-12-18 使用者）
       Growth.realmBadge(rb, () => growthData(true));
+      heroHint(rb);
     }
+  }
+  // 「字」發亮＋提示：英雄榜更新了，快來登榜（2026-12-18 使用者：按過一次就不再亮）。新的一次更新：改 HERO_NEW
+  const HERO_NEW = 'boards3', HERO_NEW_TXT = '📜 英雄榜更新了，快來登榜！';
+  let heroTipGone = false;
+  function heroHint(rb) {
+    if (!document.getElementById('heroHintCss')) {
+      const st = document.createElement('style'); st.id = 'heroHintCss';
+      st.textContent = `@keyframes heroGlow { 0%,100% { box-shadow:0 0 0 0 rgba(255,193,7,0); } 50% { box-shadow:0 0 0 5px rgba(255,193,7,.75), 0 0 16px 4px rgba(255,193,7,.6); } }
+  #hdRealm.heronew { animation: heroGlow 1.1s ease-in-out infinite; }
+  #heroTip { position:fixed; z-index:9001; background:#7048e8; color:#fff; border:0; border-radius:12px; padding:7px 12px; font:800 15px/1.25 sans-serif; box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:calc(100vw - 16px); white-space:normal; text-align:left; cursor:pointer; animation: heroTipT 1.2s ease-in-out infinite; }
+  #heroTip::before { content:""; position:absolute; top:-7px; left:calc(var(--ax, 50%) - 7px); border:7px solid transparent; border-top:0; border-bottom-color:#7048e8; }
+  @keyframes heroTipT { 50% { transform:translateY(3px); } }`;
+      document.head.appendChild(st);
+    }
+    let seen = ''; try { seen = localStorage.getItem('jhvocab:heroseen') || ''; } catch (e) { /* */ }
+    const on = seen !== HERO_NEW;
+    rb.classList.toggle('heronew', on);
+    const seenNow = () => { try { localStorage.setItem('jhvocab:heroseen', HERO_NEW); } catch (e) { /* */ } rb.classList.remove('heronew'); const x = document.getElementById('heroTip'); if (x) x.remove(); heroTipGone = true; };
+    if (!rb.dataset.hn) { rb.dataset.hn = '1'; rb.addEventListener('click', () => { if (rb.classList.contains('heronew')) seenNow(); }, true); }
+    const busy = () => document.querySelector('#fc, .cnr-play, .pr, #plQ, .rl-ov, .novel-full');
+    let t = document.getElementById('heroTip');
+    if (!on || heroTipGone || busy()) { if (t) t.remove(); return; }
+    if (t) return;
+    t = document.createElement('button'); t.type = 'button'; t.id = 'heroTip'; t.textContent = HERO_NEW_TXT;
+    t.onclick = e => { e.stopPropagation(); seenNow(); rb.click(); };
+    document.body.appendChild(t);
+    const place = () => {
+      if (busy()) { heroTipGone = true; t.remove(); return; }
+      const r = rb.getBoundingClientRect(); if (!r.width) { t.style.display = 'none'; return; } t.style.display = '';
+      let top = r.bottom + 8;
+      ['shopTip', 'evtTip'].forEach(id => { const o = document.getElementById(id); if (o && o.style.display !== 'none') { const b = o.getBoundingClientRect(); if (b.bottom > r.bottom && b.top < top + 40) top = Math.max(top, b.bottom + 8); } });
+      t.style.top = top + 'px';
+      const left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left + r.width / 2 - t.offsetWidth / 2));
+      t.style.left = left + 'px'; t.style.setProperty('--ax', (r.left + r.width / 2 - left) + 'px');
+    };
+    place();
+    const watch = setInterval(() => { if (!document.getElementById('heroTip')) return clearInterval(watch); place(); }, 400);
+    setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (e.target === t || e.target === rb || rb.contains(e.target)) return; heroTipGone = true; t.remove(); document.removeEventListener('pointerdown', off, true); }, true), 300);
   }
   // 登入的代號看得到加密資料時，載入翰林影片的回播句子（一次）
   function loadJclip() {
