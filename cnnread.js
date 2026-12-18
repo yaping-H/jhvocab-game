@@ -1749,7 +1749,7 @@
     // 寶箱下面：限時活動「三倍積分」的提示（2026-12-18 使用者）
     let tf = null;
     function triFloat(chest) {
-      if (!TRI.on()) { if (tf) tf.style.display = 'none'; return; }
+      if (true || !TRI.on()) { if (tf) tf.style.display = 'none'; return; }   // 2026-12-18 使用者：練習時的活動提示拿掉（提示放在「設定練習模式」那裡）
       triCss();
       if (!tf) {
         tf = document.createElement('div'); tf.id = 'triFloat'; document.body.appendChild(tf);
