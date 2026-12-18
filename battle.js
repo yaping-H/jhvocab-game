@@ -1,0 +1,351 @@
+/* 單字王 冒險版 — 打小怪（2026-12-18 第一隻試玩：練氣・山賊嘍囉）
+   獨立的模組：只在結算畫面多一個「⚔️ 迎戰」按鈕，其他學習流程完全不碰。
+   有問題時把 index.html 裡的 battle.js 拿掉（或把 ON 改成 false），就回到原樣。
+   玩法：答對＝出招（連對 3 題 ×1.5、5 題 ×2，3 秒內答對再 ×1.2），答對後 2 秒狂點螢幕連擊；答錯＝被打；隨時可以逃。 */
+const Battle = (() => {
+  const ON = true;
+  const REWARD = 2000;                       // 打贏的金幣（一組約可賺 3 萬多，這是小獎勵）
+  const COMBO_MS = 2000, COMBO_MAX = 10;     // 連擊時間、最多點幾下
+  // 敵人（之後每個境界加幾隻）
+  const MOBS = [
+    { id: 'bandit', name: '山賊嘍囉', realm: '練氣', hp: 60, atk: 12, def: 2, pic: banditPic,
+      lines: ['山賊嘍囉揮刀砍過來！', '山賊嘍囉：「把金幣交出來！」', '山賊嘍囉一腳踹過來！'] },
+  ];
+  // 試用道具（之後改成商店買的）
+  const TRIAL = () => [
+    { id: 'heal', icon: '💊', n: '回春丹', d: '回復 40% 血', q: 1 },
+    { id: 'thunder', icon: '⚡', n: '掌心雷符', d: '直接打 25 點', q: 1 },
+    { id: 'eye', icon: '👁️', n: '慧眼符', d: '刪掉 2 個錯的選項', q: 2 },
+  ];
+
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  /* ---------- 山賊嘍囉像素圖（原創，跟小人同一種方塊風） ---------- */
+  function banditPic(scale) {
+    const R = [], r = (x, y, w, h, c) => R.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`);
+    const skin = '#e0ac69', hair = '#3b2a1a', dk = '#1d2433', fur = '#8a6a45', furD = '#6b4f30', cloth = '#7a4b2a', pants = '#5a3a22';
+    // 毛皮披肩（在身體後面）
+    r(3, 10, 14, 3, fur); r(3, 13, 3, 7, furD); r(14, 13, 3, 5, furD); r(3, 20, 1, 1, furD); r(5, 20, 1, 1, furD);
+    // 頭：髮髻、頭巾、刀疤、鬍渣
+    r(8, 0, 4, 2, hair); r(6, 2, 8, 8, skin); r(6, 2, 8, 1, hair); r(6, 3, 1, 2, hair); r(13, 3, 1, 2, hair);
+    r(6, 3, 8, 1, '#a02a2a'); r(4, 3, 2, 1, '#a02a2a'); r(3, 4, 2, 1, '#a02a2a');
+    r(7, 5, 2, 1, dk); r(11, 5, 2, 1, dk); r(8, 6, 1, 1, dk); r(11, 6, 1, 1, dk);
+    r(12, 7, 1, 1, '#c0392b'); r(13, 8, 1, 1, '#c0392b'); r(13, 6, 1, 1, '#c0392b');
+    r(8, 9, 4, 1, '#b07a48'); r(9, 8, 2, 1, '#7a3b2b');
+    // 身體、腰帶
+    r(6, 13, 8, 6, cloth); r(7, 13, 6, 1, '#94603a'); r(6, 17, 8, 1, '#3a2a1a'); r(9, 17, 2, 1, '#c9a227');
+    // 手
+    r(4, 13, 2, 5, cloth); r(14, 12, 2, 6, skin); r(4, 18, 2, 2, skin); r(14, 18, 2, 2, skin);
+    // 褲子（破邊）＋綁腿＋鞋
+    r(6, 19, 4, 7, pants); r(10, 19, 4, 7, '#4d3220'); r(6, 25, 1, 1, '#2e1f12'); r(13, 25, 1, 1, '#2e1f12');
+    r(6, 23, 4, 1, '#c8b48a'); r(10, 23, 4, 1, '#b8a47a');
+    r(5, 26, 5, 2, '#2e1f12'); r(10, 26, 5, 2, '#2e1f12');
+    // 大砍刀（右手）
+    r(16, 15, 2, 5, '#5b3a1e'); r(15, 5, 5, 10, '#c8cdd3'); r(19, 5, 1, 10, '#ffffff'); r(15, 5, 1, 10, '#8a9099');
+    r(19, 8, 1, 1, '#8a9099'); r(19, 12, 1, 1, '#8a9099'); r(15, 15, 5, 1, '#3a2a1a');
+    return `<svg viewBox="0 0 21 30" width="${21 * scale}" height="${30 * scale}" shape-rendering="crispEdges" aria-hidden="true">${R.join('')}</svg>`;
+  }
+
+  /* ---------- 結算畫面的按鈕 ---------- */
+  const cur = () => (typeof session !== 'undefined' && session && session.ids && session.ids.length >= 4 && (session.kind === 'learn' || session.kind === 'review') ? session : null);
+  function btnHtml() {
+    if (!ON || !Game.on()) return '';
+    const s = cur();
+    if (!s || s.mobDone) return '';
+    css();
+    return `<div class="bt-encounter"><div class="bt-enc-pic">${banditPic(3)}</div>
+      <div><b>前方出現一隻山賊嘍囉！</b><div class="bt-enc-sub">打贏可得 💰 ${REWARD.toLocaleString()}，打不過可以逃</div></div>
+      <button class="btn bt-go" id="btGo">⚔️ 迎戰</button></div>`;
+  }
+  function bind() {
+    const b = document.getElementById('btGo');
+    if (!b) return;
+    b.onclick = () => {
+      const s = cur(); if (!s) return;
+      s.mobDone = true;
+      b.closest('.bt-encounter').remove();
+      start(s.ids.slice(), MOBS[0]);
+    };
+  }
+
+  /* ---------- 對戰 ---------- */
+  let F = null;   // 這一場的狀態
+  function start(ids, mob) {
+    css();
+    const words = ids.map(id => (typeof BY_ID !== 'undefined' ? BY_ID.get(id) : null)).filter(w => w && w.w && w.zh);
+    if (words.length < 4) { if (typeof toast === 'function') toast('這組的字太少，不能對戰'); return; }
+    const st = Game.heroStats ? Game.heroStats() : { atk: 0, def: 0 };
+    const maxHp = 100 + 2 * st.def;
+    F = { words, pool: [], mob, foeHp: mob.hp, hp: maxHp, maxHp, atk: 10 + st.atk, def: st.def, streak: 0, best: 0, items: TRIAL(), busy: false, over: false, q: null, t0: 0, taps: 0, combo: false };
+    const el = document.createElement('div');
+    el.id = 'btWrap';
+    el.innerHTML = `
+      <div class="bt-top">
+        <button class="bt-flee" id="btFlee">🏃 逃</button>
+        <div class="bt-title">${esc(mob.realm)}・${esc(mob.name)}</div>
+        <div class="bt-streak" id="btStreak"></div>
+      </div>
+      <div class="bt-arena" id="btArena">
+        <div class="bt-moon"></div>
+        <div class="bt-foebar"><span>${esc(mob.name)}</span><div class="bt-bar"><i id="btFoeHp"></i></div><b id="btFoeN"></b></div>
+        <div class="bt-foe" id="btFoe"><div class="bt-flip">${mob.pic(6)}</div></div>
+        <div class="bt-hero" id="btHero">${Game.heroPic ? Game.heroPic(5) : ''}</div>
+        <div class="bt-items" id="btItems"></div>
+        <div class="bt-herobar"><span>你</span><div class="bt-bar me"><i id="btHp"></i></div><b id="btHpN"></b></div>
+        <div id="btFx"></div>
+        <div class="bt-combo" id="btCombo" hidden>👆 狂點！<span id="btComboN"></span></div>
+      </div>
+      <div class="bt-q" id="btQ"></div>`;
+    document.body.appendChild(el);
+    document.body.classList.add('bt-lock');
+    try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) { /* */ }
+    $('#btFlee').onclick = flee;
+    $('#btArena').addEventListener('pointerdown', tap);
+    bars(); items();
+    say(`${mob.name}擋住了你的去路！答對單字就能出招。`);
+    setTimeout(ask, 900);
+  }
+
+  function bars() {
+    $('#btFoeHp').style.width = Math.max(0, F.foeHp / F.mob.hp * 100) + '%';
+    $('#btFoeN').textContent = Math.max(0, F.foeHp) + '/' + F.mob.hp;
+    $('#btHp').style.width = Math.max(0, F.hp / F.maxHp * 100) + '%';
+    $('#btHpN').textContent = Math.max(0, F.hp) + '/' + F.maxHp;
+    const s = F.streak;
+    $('#btStreak').innerHTML = s >= 2 ? `🔥 連對 ${s}${s >= 5 ? '・×2' : s >= 3 ? '・×1.5' : ''}` : '';
+  }
+  function items() {
+    $('#btItems').innerHTML = F.items.map(it => `<button class="bt-item" data-id="${it.id}" ${it.q ? '' : 'disabled'} title="${esc(it.d)}">
+      <span class="bt-ic">${it.icon}</span><span class="bt-in">${esc(it.n)}</span><span class="bt-iq">×${it.q}</span></button>`).join('') +
+      '<div class="bt-trial">試用品</div>';
+    for (const b of document.querySelectorAll('.bt-item')) b.onclick = e => { e.stopPropagation(); use(b.dataset.id); };
+  }
+  function say(t) { const q = $('#btQ'); if (q && !F.q) q.innerHTML = `<div class="bt-say">${esc(t)}</div>`; }
+
+  function nextWord() {
+    if (!F.pool.length) F.pool = shuf(F.words);
+    return F.pool.pop();
+  }
+  function ask() {
+    if (F.over) return;
+    const w = nextWord();
+    const others = shuf(F.words.filter(x => x.w !== w.w)).slice(0, 3);
+    const opts = shuf([w, ...others]);
+    F.q = { w, opts, removed: new Set() };
+    F.busy = false; F.t0 = Date.now();
+    $('#btQ').innerHTML = `<div class="bt-prompt">「<b>${esc(w.zh)}</b>」是哪一個？</div>
+      <div class="bt-opts">${opts.map((o, i) => `<button class="bt-opt" data-i="${i}">${esc(o.w)}</button>`).join('')}</div>`;
+    for (const b of document.querySelectorAll('.bt-opt')) b.onclick = () => pick(+b.dataset.i, b);
+  }
+
+  function pick(i, btn) {
+    if (F.busy || F.over || !F.q) return;
+    F.busy = true;
+    const { w, opts } = F.q;
+    const ok = opts[i] === w;
+    const fast = Date.now() - F.t0 < 3000;
+    for (const b of document.querySelectorAll('.bt-opt')) { b.disabled = true; if (opts[+b.dataset.i] === w) b.classList.add('ok'); }
+    if (ok) {
+      F.streak++; F.best = Math.max(F.best, F.streak);
+      try { Speech.stop(); Speech.word(w); } catch (e) { /* */ }
+      const mult = (F.streak >= 5 ? 2 : F.streak >= 3 ? 1.5 : 1) * (fast ? 1.2 : 1);
+      const d = Math.max(1, Math.round(F.atk * mult - F.mob.def / 2));
+      const tag = F.streak >= 5 ? '會心一擊！' : F.streak >= 3 ? '暴擊！' : fast ? '快攻！' : '';
+      hit('hero', d, tag);
+      setTimeout(() => (F.foeHp <= 0 ? end(true) : combo()), 650);
+    } else {
+      btn.classList.add('bad');
+      F.streak = 0;
+      setTimeout(() => {
+        const d = Math.max(2, Math.round(F.mob.atk - F.def / 2));
+        hit('foe', d, '', F.mob.lines[Math.floor(Math.random() * F.mob.lines.length)]);
+        setTimeout(() => (F.hp <= 0 ? end(false) : ask()), 1100);
+      }, 700);
+    }
+    bars();
+  }
+
+  // 出招動畫＋扣血；by = 'hero'（你打牠）或 'foe'（牠打你）
+  function hit(by, d, tag, line) {
+    const a = by === 'hero' ? $('#btHero') : $('#btFoe'), b = by === 'hero' ? $('#btFoe') : $('#btHero');
+    a.classList.remove('lunge'); b.classList.remove('hurt'); void a.offsetWidth;
+    a.classList.add('lunge');
+    setTimeout(() => {
+      if (!F) return;
+      b.classList.add('hurt');
+      if (by === 'hero') F.foeHp -= d; else F.hp -= d;
+      bars();
+      pop(by === 'hero' ? 'onfoe' : 'onhero', '-' + d, tag);
+      sfx('hit');
+      if (navigator.vibrate && by === 'foe') try { navigator.vibrate(80); } catch (e) { /* */ }
+      if (line) { const q = $('#btQ'); const s = document.createElement('div'); s.className = 'bt-say small'; s.textContent = line + `（-${d}）`; q.appendChild(s); }
+    }, 220);
+  }
+  function pop(cls, txt, tag, x, y) {
+    const fx = document.createElement('div');
+    fx.className = 'bt-dmg ' + cls + (tag ? ' big' : '');
+    fx.innerHTML = (tag ? `<small>${esc(tag)}</small>` : '') + esc(txt);
+    if (x != null) { fx.style.left = x + 'px'; fx.style.top = y + 'px'; }
+    $('#btFx').appendChild(fx);
+    setTimeout(() => fx.remove(), 900);
+  }
+
+  // 答對後 2 秒：狂點螢幕，每點一下多打攻擊力 10%（最多 10 下）
+  function combo() {
+    if (F.over) return;
+    F.combo = true; F.taps = 0;
+    $('#btCombo').hidden = false; $('#btComboN').textContent = '';
+    $('#btQ').innerHTML = '<div class="bt-say">👆 快點上面的畫面連擊！</div>';
+    setTimeout(() => {
+      if (!F || F.over) return;
+      F.combo = false; $('#btCombo').hidden = true;
+      if (F.taps) pop('onfoe', `${F.taps} 連擊！`, '');
+      F.foeHp <= 0 ? end(true) : ask();
+    }, COMBO_MS);
+  }
+  function tap(e) {
+    if (!F || !F.combo || F.over || F.taps >= COMBO_MAX) return;
+    if (e.target.closest('.bt-item, .bt-flee')) return;
+    F.taps++;
+    const d = Math.max(1, Math.round(F.atk * 0.1));
+    F.foeHp -= d; bars();
+    const box = $('#btArena').getBoundingClientRect();
+    pop('tapfx', '-' + d, '', e.clientX - box.left, e.clientY - box.top);
+    $('#btComboN').textContent = ` ${F.taps}`;
+    const f = $('#btFoe'); f.classList.remove('hurt'); void f.offsetWidth; f.classList.add('hurt');
+    sfx('tap');
+  }
+
+  function use(id) {
+    const it = F.items.find(x => x.id === id);
+    if (!it || !it.q || F.over || F.busy && id !== 'heal') return;
+    if (id === 'eye') {
+      if (!F.q) return;
+      const wrong = [...document.querySelectorAll('.bt-opt')].filter(b => F.q.opts[+b.dataset.i] !== F.q.w && !b.disabled);
+      if (wrong.length < 2) return;
+      shuf(wrong).slice(0, 2).forEach(b => { b.disabled = true; b.classList.add('gone'); });
+    } else if (id === 'heal') {
+      if (F.hp >= F.maxHp) return;
+      const h = Math.round(F.maxHp * 0.4);
+      F.hp = Math.min(F.maxHp, F.hp + h);
+      pop('onhero heal', '+' + h, '回春丹');
+    } else if (id === 'thunder') {
+      F.foeHp -= 25;
+      const a = $('#btArena'); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash');
+      pop('onfoe', '-25', '掌心雷！'); sfx('hit');
+      if (F.foeHp <= 0) { F.busy = true; setTimeout(() => end(true), 600); }
+    }
+    it.q--; bars(); items();
+  }
+
+  function flee() {
+    if (!F || F.over) return close();
+    F.over = true;
+    over('🏃 你逃走了', '這次沒有獎勵。下次練完一組再來！', false);
+  }
+  function end(win) {
+    if (F.over) return;
+    F.over = true; F.combo = false; $('#btCombo').hidden = true;
+    (win ? $('#btFoe') : $('#btHero')).classList.add('down');
+    if (win) {
+      Game.addCoins(REWARD); sfx('win');
+      over('🏆 勝利！', `你打倒了${F.mob.name}！得到 💰 ${REWARD.toLocaleString()} 金幣。最高連對 ${F.best} 題。`, true);
+    } else {
+      over('💫 被打倒了', `${F.mob.name}：「哼，回去多背幾個字再來！」\n（沒有任何損失，下次可以帶道具、多連對試試）`, false);
+    }
+  }
+  function over(h, msg, win) {
+    setTimeout(() => {
+      const box = document.createElement('div');
+      box.className = 'bt-over ' + (win ? 'win' : '');
+      box.innerHTML = `<h2>${h}</h2><p>${esc(msg).replace(/\n/g, '<br>')}</p><button class="btn primary big" id="btOk">好</button>`;
+      $('#btWrap').appendChild(box);
+      $('#btOk').onclick = close;
+    }, 500);
+  }
+  function close() {
+    const w = $('#btWrap'); if (w) w.remove();
+    document.body.classList.remove('bt-lock');
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) { /* */ }
+    F = null;
+  }
+
+  /* ---------- 音效（簡單的嗶聲，不用音檔） ---------- */
+  let ac = null;
+  function sfx(k) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      const notes = k === 'win' ? [[523, 0, .15], [659, .15, .15], [784, .3, .15], [1047, .45, .4]] : k === 'tap' ? [[600 + Math.random() * 300, 0, .05]] : [[140, 0, .12], [90, .04, .15]];
+      for (const [f, t, d] of notes) {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = k === 'hit' ? 'sawtooth' : 'square'; o.frequency.value = f;
+        g.gain.setValueAtTime(.07, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + t + d);
+        o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + d + .02);
+      }
+    } catch (e) { /* */ }
+  }
+
+  /* ---------- 樣式（放在這個檔案裡，不動原本的 css） ---------- */
+  function css() {
+    if (document.getElementById('btCss')) return;
+    const s = document.createElement('style'); s.id = 'btCss';
+    s.textContent = `
+body.bt-lock{overflow:hidden}
+.bt-encounter{display:flex;align-items:center;gap:10px;margin:10px 0;padding:10px 12px;border:3px solid #1d2433;border-radius:12px;background:linear-gradient(135deg,#2b3350,#1b2238);color:#fff;text-align:left}
+.bt-enc-pic{transform:scaleX(-1);flex:none;line-height:0}
+.bt-encounter>div:nth-child(2){flex:1}
+.bt-enc-sub{font-size:13px;opacity:.8;margin-top:2px}
+.bt-go{background:#e03131;color:#fff;border:2px solid #1d2433;font-weight:800;font-size:18px;padding:10px 16px;border-radius:10px;flex:none}
+#btWrap{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;background:#11162a;color:#fff;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.bt-top{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top))}
+.bt-flee{background:#495057;color:#fff;border:2px solid #000;border-radius:8px;font-size:16px;font-weight:700;padding:6px 12px}
+.bt-title{flex:1;text-align:center;font-weight:800;font-size:17px;color:#ffd43b}
+.bt-streak{min-width:70px;text-align:right;font-weight:800;color:#ff922b}
+.bt-arena{position:relative;flex:1;min-height:300px;overflow:hidden;background:linear-gradient(#1b2238 0%,#2b3350 62%,#3d4a2f 62%,#2f3a24 100%)}
+.bt-arena.flash{animation:btFlash .4s}
+@keyframes btFlash{0%,100%{filter:none}30%{filter:brightness(2.5) saturate(0)}}
+.bt-moon{position:absolute;right:8%;top:6%;width:44px;height:44px;border-radius:50%;background:#c9cde0;opacity:.8}
+.bt-foebar,.bt-herobar{position:absolute;display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:8px}
+.bt-foebar{left:10px;top:10px}.bt-herobar{left:10px;bottom:10px}
+.bt-bar{width:120px;height:12px;background:#333;border:2px solid #000;border-radius:6px;overflow:hidden}
+.bt-bar i{display:block;height:100%;background:#fa5252;transition:width .3s}.bt-bar.me i{background:#51cf66}
+.bt-foebar b,.bt-herobar b{font-size:12px;opacity:.85;min-width:54px}
+.bt-foe{position:absolute;right:12%;top:16%;line-height:0}
+.bt-flip{transform:scaleX(-1)}
+.bt-hero{position:absolute;left:10%;bottom:52px;line-height:0}
+.bt-foe svg,.bt-hero svg{filter:drop-shadow(0 6px 0 rgba(0,0,0,.35))}
+.bt-hero svg{width:min(100px,24vw);height:auto}.bt-foe svg{width:min(126px,30vw);height:auto}
+.bt-hero.lunge{animation:btLungeR .45s}.bt-foe.lunge{animation:btLungeL .45s}
+@keyframes btLungeR{50%{transform:translate(40%,-25%)}}@keyframes btLungeL{50%{transform:translate(-40%,25%)}}
+.hurt{animation:btHurt .35s}
+@keyframes btHurt{0%,100%{filter:none;transform:none}25%{filter:brightness(3);transform:translateX(-6px)}60%{transform:translateX(6px)}}
+.down{opacity:.35;transform:rotate(80deg) translateY(20%);transition:all .6s}
+.bt-items{position:absolute;right:8px;bottom:10px;display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.bt-item{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.95);color:#1d2433;border:2px solid #000;border-radius:10px;padding:5px 8px;font-size:14px;font-weight:700}
+.bt-item:disabled{opacity:.35}.bt-ic{font-size:20px}.bt-iq{margin-left:auto;padding-left:6px;color:#e8590c}
+.bt-trial{font-size:11px;text-align:center;opacity:.7}
+.bt-combo{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:34px;font-weight:900;color:#ffd43b;text-shadow:0 3px 0 #000;animation:btPulse .5s infinite alternate;pointer-events:none}
+@keyframes btPulse{to{transform:translate(-50%,-50%) scale(1.15)}}
+#btFx{position:absolute;inset:0;pointer-events:none}
+.bt-dmg{position:absolute;font-weight:900;font-size:28px;color:#fff;text-shadow:0 2px 0 #000,0 0 6px #000;animation:btUp .9s forwards;text-align:center}
+.bt-dmg small{display:block;font-size:16px;color:#ffd43b}
+.bt-dmg.big{font-size:38px;color:#ffe066}
+.bt-dmg.onfoe{right:18%;top:14%}.bt-dmg.onhero{left:14%;bottom:42%;color:#ff8787}.bt-dmg.heal{color:#8ce99a}
+.bt-dmg.tapfx{font-size:20px;color:#ffd43b;transform:translate(-50%,-50%)}
+@keyframes btUp{to{opacity:0;margin-top:-50px}}
+.bt-q{background:#f8f9fa;color:#1d2433;padding:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));min-height:170px;border-top:4px solid #000}
+.bt-prompt{font-size:20px;text-align:center;margin-bottom:10px}.bt-prompt b{font-size:24px}
+.bt-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:560px;margin:0 auto}
+.bt-opt{font-size:22px;font-weight:700;padding:14px 6px;border:3px solid #1d2433;border-radius:12px;background:#fff;color:#1d2433}
+.bt-opt.ok{background:#b2f2bb;border-color:#2b8a3e}.bt-opt.bad{background:#ffc9c9;border-color:#c92a2a}.bt-opt.gone{visibility:hidden}
+.bt-say{text-align:center;font-size:18px;padding:16px 0 4px;font-weight:700}.bt-say.small{font-size:15px;color:#c92a2a;padding:6px 0 0}
+.bt-over{position:absolute;left:6%;right:6%;top:22%;background:#fff;color:#1d2433;border:4px solid #1d2433;border-radius:14px;padding:18px;text-align:center;z-index:5;box-shadow:0 8px 0 rgba(0,0,0,.3)}
+.bt-over.win{background:#fff9e6;border-color:#c98a00}.bt-over h2{margin:0 0 8px}
+@media (min-width:900px){.bt-hero svg{width:130px}.bt-foe svg{width:160px}.bt-bar{width:200px}}`;
+    document.head.appendChild(s);
+  }
+
+  return { btnHtml, bind, start, on: () => ON };
+})();

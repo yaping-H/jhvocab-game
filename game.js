@@ -425,6 +425,7 @@ const Game = (() => {
     if (a) a.onclick = () => showShop(back);
     if (b) b.onclick = () => showArena(back);
     if (c) c.onclick = () => (Tank.count() ? Tank.show(back) : Tank.showShop(back));
+    if (window.Battle) Battle.bind();   // 打小怪（battle.js，2026-12-18）
   }
 
   // 一組要答幾題才能闖關：30 題（字比較少的組，就是每個字 3 題）
@@ -777,7 +778,7 @@ const Game = (() => {
   function choiceHtml() {
     if (!G.on) return '';
     const h = Tank.hungry(), n = Tank.count();
-    return `<div class="g-choice2">
+    return `${window.Battle ? Battle.btnHtml() : ''}<div class="g-choice2">
         <button class="btn gbtn big" id="gShop">🛒 去商店</button>
         <button class="btn gbtn fish big ${h ? 'glow' : ''}" id="gFeed">${h ? '🍤 魚餓了，餵魚去' : n ? '🐠 看我的靈魚池' : '🐠 去買第一條魚'}</button>
       </div>`;
@@ -1418,6 +1419,6 @@ const Game = (() => {
     save(true);
   }
   credit();
-  return { giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
