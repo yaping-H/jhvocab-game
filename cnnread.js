@@ -1650,7 +1650,7 @@
   const DEF_MODES = ['flash', 'listen', 'zh', 'vowel'];   // 沒自己改過的人：閃卡 → 聽音選字 → 看英選中 → 母音填空（2026-12-17 使用者）
   const curModes = () => {
     const s = load(), m = (s.modes || []).filter(x => MODE_KEYS.includes(x)), out = m.length ? m : DEF_MODES.slice();
-    // 填空－遊戲版（2026-12-18 使用者）：每個人的練習最後都加上；自己在練習模式拿掉的就不再加
+    // 聽寫遊戲（2026-12-18 使用者）：每個人的練習最後都加上；自己在練習模式拿掉的就不再加
     if (!s.duel0 && !out.includes('duel')) out.push('duel');
     return out;
   };
@@ -1667,7 +1667,7 @@
       at.classList.add('tri-glow');
       if (sum && !at.querySelector('.tri-tip')) {
         const tip = document.createElement('div'); tip.className = 'tri-tip';
-        tip.innerHTML = '🔥 <b>兩倍積分</b>到 12/21：練習加入「填空－遊戲版」，或「聽寫易＋錯題重作」，金幣 ×2 <u>說明</u>';
+        tip.innerHTML = '🔥 <b>兩倍積分</b>到 12/21：練習加入「聽寫遊戲」，或「聽寫易＋錯題重作」，金幣 ×2 <u>說明</u>';
         tip.onclick = e => { e.stopPropagation(); triInfo(); };
         (sumHost ? sumHost : sum.parentNode).insertBefore(tip, sumHost ? null : sum.nextSibling);
       }
@@ -2656,7 +2656,7 @@
   }
 
   // 錯題重作（2026-12-18 使用者加回）：這一組前面答錯的字，照答錯的題型再做一次；沒有錯題就跳過（最後一步的話照樣出結算）
-  /* 填空－遊戲版（2026-12-18 使用者）：打字對戰遊戲（duel/，改自 ChatGPT 做的 Astral Duel），題目是這一組的字（含片語），填缺少的字母。
+  /* 聽寫遊戲（2026-12-18 使用者）：打字對戰遊戲（duel/，改自 ChatGPT 做的 Astral Duel），題目是這一組的字（含片語），填缺少的字母。
      贏了：新字的組送 1 顆下品靈石；複習的組送 5,000 金幣（一半）。同一組每天只送一次。 */
   function duelSeg(r, gr, byId, last) {
     const ws = gr.ids.map(id => byId.get(id)).filter(Boolean).map(w => [w.w, String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim()]);
@@ -2670,8 +2670,8 @@
       #duelOv .dv-bar b{color:#ffd27a}
       #duelOv button{font:inherit;padding:6px 14px;border-radius:999px;border:1px solid #4b6584;background:#16283d;color:#fff;cursor:pointer;white-space:nowrap}
       #duelOv button.go{background:#e0a526;border-color:#e0a526;color:#111;font-weight:700}</style>
-      <div class="dv-bar"><span class="dv-msg">🎮 填空－遊戲版：${esc(gName(gr))}（贏了${r.gst && r.gst.wasNew ? '送 1 顆下品靈石' : '送 5,000 金幣'}）</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
-      <iframe src="duel/index.html#w=${encodeURIComponent(JSON.stringify(ws))}" allow="fullscreen; autoplay" title="填空－遊戲版"></iframe>`;
+      <div class="dv-bar"><span class="dv-msg">🎮 聽寫遊戲：${esc(gName(gr))}（贏了${r.gst && r.gst.wasNew ? '送 1 顆下品靈石' : '送 5,000 金幣'}）</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
+      <iframe src="duel/index.html#w=${encodeURIComponent(JSON.stringify(ws))}" allow="fullscreen; autoplay" title="聽寫遊戲"></iframe>`;
     document.body.appendChild(ov);
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     return new Promise(res => {
@@ -2720,7 +2720,7 @@
     return act;
   }
 
-  /* 限時活動：兩倍積分（2026-12-18 使用者；原本是練完跳出來問的三倍積分挑戰，改成：這一組有玩填空－遊戲版，或練了聽寫易＋錯題重作，就自動兩倍）。冒險版、單字術（有金幣的地方）。
+  /* 限時活動：兩倍積分（2026-12-18 使用者；原本是練完跳出來問的三倍積分挑戰，改成：這一組有玩聽寫遊戲，或練了聽寫易＋錯題重作，就自動兩倍）。冒險版、單字術（有金幣的地方）。
      練完一組（新字或複習）跳出「要不要挑戰」；接受就再練這組的 ①聽寫易 ②錯題重作，做完這組金幣變 3 倍（複習的組平常只賺一半，一樣 3 倍）。
      同一組每天挑戰一次。活動期間改 TRI.from／TRI.to。 */
   const TRI = {
@@ -2771,7 +2771,7 @@
     const box = document.createElement('div'); box.className = 'cnr-dlg';
     box.innerHTML = `<div class="tri-box"><h3>🔥 限時活動・兩倍積分</h3><div class="tri-x">×2</div>
       <p>活動到 ${TRI.end()}。一組練完，只要符合下面其中一項，這一組的金幣就變 <b>2 倍</b>：</p>
-      <div class="tri-st"><span>🎮 有玩「填空－遊戲版」</span></div><p style="margin:2px 0">或</p>
+      <div class="tri-st"><span>🎮 有玩「聽寫遊戲」</span></div><p style="margin:2px 0">或</p>
       <div class="tri-st"><span>聽寫易</span><span>＋</span><span>錯題重作</span></div>
       <p style="font-size:14px">到「✎ 設定練習模式」把這幾項加進去就可以（新字、複習都算）。</p>
       <div class="tri-b"><button class="btn tri-go">知道了</button></div></div>`;
