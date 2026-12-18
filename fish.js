@@ -806,5 +806,12 @@ const Tank = (() => {
     return { dup: true, n: '' };
   }
 
-  return { show, showShop, hungry, count, stop, preview, prizePool, grantPrize, _dbg: { T: () => T, set: x => { T = x; save(); } } };
+  // 補送的魚（2026-12-18 使用者：補送給弄丟的人）：vi＝第幾個顏色，g＝大小（3＝大魚）
+  function giftFish(id, vi = 0, g = 3) {
+    if (!SP[id]) return false;
+    const v = SP[id].vs[vi] || SP[id].vs[0];
+    T.fish.push({ sp: id, col: [v.c, v.c2], g, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
+    save(); return true;
+  }
+  return { show, showShop, hungry, count, stop, preview, prizePool, grantPrize, giftFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
 })();

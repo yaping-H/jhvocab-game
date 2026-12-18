@@ -1456,6 +1456,25 @@ const Game = (() => {
   }
   credit();
   // 練習畫面右邊的寶箱進度（2026-12-18 使用者）：還沒發現＝練了幾組／3；發現了＝鑰匙拼圖幾片／4
+  // 補送（2026-12-18 使用者）：帳號代號的雜湊對上就送一次（不放代號本身）；記在 G.gifts，同一份只送一次
+  const GIFTS = [{ h: 'f7db048806ae9540eb2b', k: 'g1218a', fish: ['jelly', 1, 3], ls: 20, msg: '補送給你：藍色水母（大魚）和 2 顆中品靈石' }];
+  async function claimGifts() {
+    let id = ''; try { id = (JSON.parse(localStorage.getItem('jhvocab-sync') || '{}') || {}).id || ''; } catch (e) { /* */ }
+    if (!id || !(window.crypto && crypto.subtle)) return;
+    const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gift:' + id)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20);
+    for (const g of GIFTS) {
+      if (g.h !== h) continue;
+      G.gifts = G.gifts || [];
+      if (G.gifts.includes(g.k)) continue;
+      G.gifts.push(g.k);
+      if (g.ls) G.ls = (G.ls || 0) + g.ls;
+      save(true);
+      if (g.fish && typeof Tank !== 'undefined' && Tank.giftFish) Tank.giftFish(...g.fish);
+      try { alert('🎁 ' + g.msg + '！已經放進你的靈魚池和靈石袋。'); } catch (e) { /* */ }
+    }
+  }
+  setTimeout(() => claimGifts().catch(() => {}), 6000);
+  setInterval(() => claimGifts().catch(() => {}), 60000);   // 剛登入、雲端存檔剛載入完也會送到
   const chestProg = () => (G.on ? { found: !!chf(), n: G.chq || 0, need: CH_N, kp: (G.kp || 0) % KP, kpn: KP, keys: keys() } : null);
   return { chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
