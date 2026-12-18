@@ -549,7 +549,8 @@
   const weekOf = (R) => { const t = new Date(R.today + "T00:00:00"), mon = addDays(R.today, -((t.getDay() + 6) % 7)); const w = (R.rows || []).filter((r) => r.d >= mon);
     return { week: w.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
   async function heroAuto(R, opts) {
-    if (!opts.hero || R.cfg.hb == null || lsGet(HERO_OFF) || Date.now() - heroSent < 60000) return;
+    // 沒做過實力測驗的人：自己按過「登榜」（這台記得暱稱）就照樣自動更新修為榜、試煉榜（2026-12-18：以前只更新測過的人，數字會停在登榜那天）
+    if (!opts.hero || (R.cfg.hb == null && !lsGet(HERO_NICK)) || lsGet(HERO_OFF) || Date.now() - heroSent < 60000) return;
     heroSent = Date.now();
     try {
       let nick = lsGet(HERO_NICK);
@@ -560,7 +561,7 @@
         nick = t.me.nick;
         lsSet(HERO_NICK, nick);
       }
-      await opts.hero({ act: "submit", nick, ...wkOf(R), hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0, mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
+      await opts.hero({ act: "submit", nick, ...wkOf(R), ...(R.cfg.hb != null ? { hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0 } : {}), mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
     } catch (e) {}
   }
   // 首頁打開時也同步一次（只更新已經登錄過的人）
