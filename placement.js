@@ -94,7 +94,7 @@
     box.innerHTML = top("🎯 實力測驗") + `<div class="pt-intro">
       <p>從最常用的字一路考到很少見的字，共 <b>${N}</b> 題，大約 3～5 分鐘。</p>
       <p>每題選出英文字的中文意思。<b>不認得就按「不會」</b>，不要用猜的：亂猜答錯會扣分，按「不會」不扣分。</p>
-      <p>做完會估出你的單字量，換算成修為境界，也會建議你從哪一包開始背。</p>
+      <p>做完會估出你的單字量，測出你的靈根（天資），也會建議你從哪一包開始背。</p>
       ${opts.noAcc ? `<div class="pt-rec">🔐 <b>要先用自己的代號登入才能測驗。</b>第一次測驗的成績會記在你的代號上，當作修為境界和英雄榜的起點，之後只能靠自己背熟的字往上加。</div>
         <div style="text-align:center;margin-top:16px"><button class="pt-go pt-login">🔐 用代號登入</button></div>`
         : `<div style="text-align:center;margin-top:24px"><button class="pt-go">開始測驗</button></div>`}</div>`;
@@ -141,8 +141,8 @@
       const right = qs.filter((q) => q.ans === "ok").length;
       box.innerHTML = top("🎯 測驗結果") + `<div class="pt-res">
         <div class="k">估計單字量</div><div class="v">${est.toLocaleString()} <small style="font-size:20px">字</small></div>
-        ${m ? `<div class="pt-rl" style="--c:${m.r.c}">你目前是 ${plain && G.lvOf ? `Lv.${G.lvOf(est)}` : `${m.r.n} ${ph}`}</div><div class="say">${m.r.say}</div>` : ""}
-        ${m && m.capped ? `<div class="pt-tip">字數已經到化神了，但要先把托福、雅思字庫背完或篩成認得，才能正式突破。</div>` : ""}
+        ${G && G.rootOf ? (() => { const rt = G.rootOf(est); return `<div class="pt-rl" style="--c:${rt.c}">測靈石顯示：你是 ${rt.n}</div><div class="say">${rt.say}</div>`; })()
+          : m ? `<div class="pt-rl" style="--c:${m.r.c}">你目前是 ${plain && G.lvOf ? `Lv.${G.lvOf(est)}` : `${m.r.n} ${ph}`}</div><div class="say">${m.r.say}</div>` : ""}
         <div class="pt-bands" title="每個頻率帶答對的比例（越亮越會）">${B.map((b, k) => `<span style="--p:${ps[k].toFixed(2)}">${b.hi >= 1000 ? Math.round(b.hi / 1000) + "k" : b.hi}</span>`).join("")}</div>
         <div class="pt-tip">答對 ${right} / ${qs.length} 題・上面每一格是一個頻率帶（1k＝最常用的 1000 字），越亮表示那一帶越熟</div>
         <div class="pt-rec">📚 建議：${recommend(est)}</div>

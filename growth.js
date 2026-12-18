@@ -412,6 +412,17 @@
 
   /* ---------- 修為境界：估計單字量對應到修仙的境界（由下往上），右上角按鈕先打開這一頁 ----------
      境界和字數可以再調。化神有門檻：托福、雅思字庫每個字都背過或篩成認得，才能突破。 */
+  // 靈根（2026-12-18 使用者）：實力測驗測出的「天資」用靈根分；境界改由背過的字決定，兩套不打架
+  const ROOTS = [
+    { n: "凡根", lo: 0, c: "#8d99ae", say: "根基平凡，但只要一個字一個字修，一樣能走得很遠。" },
+    { n: "雜靈根", lo: 2000, c: "#7fb77e", say: "已有靈氣入體，國中的字大致都認得，往高中邁進吧。" },
+    { n: "真靈根", lo: 5000, c: "#4fa3a5", say: "靈根純正，高中課本的字難不倒你，學測近在眼前。" },
+    { n: "地靈根", lo: 8000, c: "#4a7fd4", say: "根扎大地，學測字彙已在掌握，可以往多益、托福修煉。" },
+    { n: "玄靈根", lo: 11000, c: "#7048e8", say: "玄妙之資，英文文章讀來順暢，托福雅思是你的試煉場。" },
+    { n: "天靈根", lo: 14000, c: "#e8590c", say: "萬中選一的天資，原文書、外電新聞都能直接讀。" },
+    { n: "混沌靈根", lo: 18000, c: "#c2255c", say: "傳說中的混沌之資，英文字海任你遨遊。" },
+  ];
+  const rootOf = (e) => { let r = ROOTS[0]; for (const x of ROOTS) if ((+e || 0) >= x.lo) r = x; return r; };
   const REALMS = [
     { n: "練氣", lo: 0, hi: 1000, L: 13, c: "#7fb77e", say: "認得課本裡最常見的字，簡單的句子讀得懂，靈氣剛入體。" },
     { n: "築基", lo: 1000, hi: 2000, L: 9, c: "#4fa3a5", say: "國中會考兩千字築好根基，短文和日常對話難不倒你。" },
@@ -574,7 +585,7 @@
     // 三個榜（2026-12-18 使用者）：天資榜（實力測驗＝原本的英雄榜）、修為榜（累積背過的新字）、試煉榜（本週新字＋排進今日任務的複習）
     // 手機一頁三格，每格前三名；點一格放大看整份
     const BOARDS = [
-      { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的天資", v: (x) => +x.est, sub: (x) => label(x.est, false) },
+      { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的靈根", v: (x) => +x.est, sub: (x) => rootOf(x.est).n },
       { k: "total", n: "修為榜", ic: "📜", d: "累積背過的字", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
       { k: "week", n: "試煉榜", ic: "⚔️", d: "本週新字＋複習・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
     ];
@@ -661,7 +672,7 @@
       const nt = r && r.noacc;
       me.innerHTML = `<div class="hr-card">
         ${est == null ? `<div>還沒做過實力測驗，天資榜上不去，但修為榜和試煉榜一樣可以上。</div>`
-          : `<div>我的天資榜成績：<b>${label(est, myOk)}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
+          : `<div>我的天資榜成績：<b>${rootOf(est).n}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
         <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
         ${nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
         ${mine ? `<div class="hr-open"><button class="rl-mode hr-show">改暱稱</button> <button class="rl-mode hr-leave">退出英雄榜</button></div>` : ""}
@@ -794,7 +805,7 @@
       try {
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
         try {   // 單字庫用來挑「建議」的包；變了（例如登入後雲端存檔進來）就通知單字庫重畫
-          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":hb", R.cfg && R.cfg.hb != null ? "1" : ""); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
+          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":hb", R.cfg && R.cfg.hb != null ? "1" : ""); localStorage.setItem(SEEN + ":hbv", R.cfg && R.cfg.hb != null ? String(+R.cfg.hb) : ""); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
           if (was !== String(est) + "|" + rlabel(m)) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
@@ -854,5 +865,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
+  window.Growth = { rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
 })();

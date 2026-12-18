@@ -1408,7 +1408,7 @@ function installHint() {
 // iOS 規定聲音要等使用者點一下才能播：先顯示「開始」畫面
 function showStart() {
   if (window.WS_PLAY && window.RET_BACK) return RET_BACK();   // 單字術裡的遊戲頁（wordshu.pages.dev/play/）：沒有冒險版首頁，回單字術（2026-12-16 使用者）
-  screen(`<button class="action pt-home" id="goTest"><h3>🎯 實力測驗</h3><p>3～5 分鐘測出你的單字量，看看自己是什麼修為境界，也告訴你該從哪一包開始背。</p></button>
+  screen(`<button class="action pt-home" id="goTest"><h3>🎯 實力測驗</h3><p>3～5 分鐘測出你的單字量，測出你是什麼靈根，也告訴你該從哪一包開始背。</p></button>
   <button class="cnr-entry g-start-entry" id="startBtn"><span class="start-icon g-start-icon">Aa</span>
     <span><b>國中英文單字王・冒險版</b><small>會考 2000 字・康軒／翰林課本單字・請打開聲音（iPhone 靜音開關也要關掉）</small></span></button>
   ${window.Pron ? Pron.entryHtml() : ''}
