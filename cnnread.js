@@ -1690,6 +1690,39 @@
       heroHint(rb);
     }
   }
+  // 練習畫面右邊浮一個寶箱進度（2026-12-18 使用者）：還沒發現寶箱＝🎁 練了幾組 / 3；找到寶箱了＝🧩 鑰匙拼圖幾片 / 4
+  (function chestFloat() {
+    const st = document.createElement('style');
+    st.textContent = `#chestFloat { position:fixed; z-index:50; display:flex; flex-direction:column; align-items:center; gap:2px; background:rgba(255,255,255,.92); border:2px solid #f0c14b; border-radius:14px; padding:6px 8px 5px; box-shadow:0 4px 12px rgba(0,0,0,.12); font:800 14px/1 sans-serif; color:#7a4b00; cursor:pointer; user-select:none; }
+  #chestFloat .cf-i { font-size:30px; line-height:1; }
+  #chestFloat .cf-t { font-size:11px; font-weight:700; color:#8a6d3b; }
+  #chestFloat.found { border-color:#ffb703; box-shadow:0 0 12px rgba(255,183,3,.6); }
+  @media (max-width: 700px) { #chestFloat { padding:4px 6px 3px; border-radius:12px; } #chestFloat .cf-i { font-size:22px; } #chestFloat .cf-t { display:none; } }`;
+    document.head.appendChild(st);
+    let el = null, last = '';
+    const tick = () => {
+      const play = document.querySelector('.cnr-play');
+      const p = play && typeof Game !== 'undefined' && Game.chestProg ? Game.chestProg() : null;
+      if (!p) { if (el) el.style.display = 'none'; return; }
+      if (!el) {
+        el = document.createElement('div'); el.id = 'chestFloat'; document.body.appendChild(el);
+        el.onclick = () => { const q = Game.chestProg(); if (!q) return; toast(q.found ? `已經找到寶箱了！完成「今日任務」拿鑰匙拼圖，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組單字（新字或複習都算）就會發現寶箱`, 3200); };
+      }
+      const k = JSON.stringify(p);
+      if (k !== last) {
+        last = k;
+        el.classList.toggle('found', p.found);
+        el.innerHTML = p.found ? `<span class="cf-i">🎁</span><span>🧩 ${p.kp}/${p.kpn}</span><span class="cf-t">鑰匙拼圖</span>`
+          : `<span class="cf-i">🎁</span><span>${p.n}/${p.need}</span><span class="cf-t">寶箱進度</span>`;
+        el.title = p.found ? '找到寶箱了：鑰匙拼圖' : '再練幾組會發現寶箱';
+      }
+      el.style.display = '';
+      const r = play.getBoundingClientRect(), w = el.offsetWidth || 56;
+      if (innerWidth - r.right >= w + 16) { el.style.left = (r.right + 12) + 'px'; el.style.right = ''; el.style.top = Math.max(80, Math.min(innerHeight - 140, r.top + 120)) + 'px'; el.style.bottom = ''; }
+      else { el.style.left = ''; el.style.right = '6px'; const ch = play.querySelector('.cnr-steps, .pr-head'); const cb = ch ? ch.getBoundingClientRect() : null; el.style.top = Math.max(60, (cb && cb.height > 50 ? cb.bottom - el.offsetHeight : r.top + 96)) + 'px'; el.style.bottom = ''; }   // 手機：放在關卡列第二行右邊的空位，不擋「1 / 9」
+    };
+    setInterval(tick, 600);
+  })();
   // 「字」發亮＋提示：英雄榜更新了，快來登榜（2026-12-18 使用者：按過一次就不再亮）。新的一次更新：改 HERO_NEW
   const HERO_NEW = 'boards3', HERO_NEW_TXT = '📜 英雄榜更新了，快來登榜！';
   let heroTipGone = false;

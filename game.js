@@ -402,7 +402,7 @@ const Game = (() => {
     fishNudge();
     const r = { spin: 0, sup: 0, reason: '' };
     if (!G.on) return r;
-    if (wasNew && !chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } else if (G.chq === CH_N - 1) setTimeout(() => chestFound(true), 1500); save(true); }
+    if (!chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } else if (G.chq === CH_N - 1) setTimeout(() => chestFound(true), 1500); save(true); }
     if (!wasNew) { r.reason = '這組之前練過了，再練一次不算天機寶鼎的題數（答對新的題目一樣有金幣）。'; return r; }
     G.spq = (G.spq || 0) + (q || 0);
     if (G.spq >= SPIN_Q) { G.spins = (G.spins || 0) + 1; G.spq = 0; r.spin = 1; }
@@ -1453,6 +1453,8 @@ const Game = (() => {
     save(true);
   }
   credit();
-  return { heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  // 練習畫面右邊的寶箱進度（2026-12-18 使用者）：還沒發現＝練了幾組／3；發現了＝鑰匙拼圖幾片／4
+  const chestProg = () => (G.on ? { found: !!chf(), n: G.chq || 0, need: CH_N, kp: (G.kp || 0) % KP, kpn: KP, keys: keys() } : null);
+  return { chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
