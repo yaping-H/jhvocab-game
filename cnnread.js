@@ -96,10 +96,14 @@
     return deckP;
   }
   let _aw = null, _awRaw = null, _awBase = null, _dw = null, JCLIP = null, _awJ = null, jclipTry = '';
+  // 同一個字好幾個字庫都有：先用「現在選的字庫」那一份（分課字庫的例句配合那一課的主題，2026-12-18）
+  const deckList = () => { const e = Object.entries(DECKS()), k = localStorage.getItem('cnnDeck') || ''; return e.sort((a, b) => (b[0] === k) - (a[0] === k)); };
+  let _dwK = null;
   function deckWord(lemma) {
+    if (_dw && _dwK !== (localStorage.getItem('cnnDeck') || '')) _dw = null;
     if (!_dw) {
-      _dw = new Map();
-      for (const [did, d] of Object.entries(DECKS())) for (const x of d.words || []) if (!_dw.has(x.w)) {
+      _dw = new Map(); _dwK = localStorage.getItem('cnnDeck') || '';
+      for (const [did, d] of deckList()) for (const x of d.words || []) if (!_dw.has(x.w)) {
         const u = (f, dflt) => /^https?:/.test(f || '') ? f : d.audio + (f || dflt);   // 補充包：發音直接指到別的字庫的檔
         _dw.set(x.w, { did, x, au: x.j || x.t ? '' : u(x.a, x.w + '.mp3'), ax: !x.ex || (x.j && !x.ax) || (d.id === 'sup' && !x.ax) || (d.noax && !x.ax) ? '' : u(x.ax, x.w + '_ex.mp3'), j: x.j || 0, tts: x.t ? 1 : 0 });
       }
@@ -143,17 +147,17 @@
   // 國中字庫（康軒、翰林）：不用篩字，全部的字都當成選好的生字，照課每 10 個一組
   const isJH = did => /^jh/.test(did || '');
   // 照課次分組的字庫：國中（不用篩字）＋高中翰林（照課次，也可以篩字）
-  const hasLes = did => isJH(did) || did === 'hsh' || did === 'sup';
+  const hasLes = did => isJH(did) || /^hs[a-z]$/.test(did || '') || did === 'sup';   // 高中各版本分課字庫（hsa、hsb…）也照課次（2026-12-18）
   // 內建字庫（國中、托福、雅思…）都照字庫順序先分好組，點了就背；國中照課次，其他每 50 字一段
   const isFix = did => !!did;
   const EX_PER = 50;
   const lesOf = (x, i, n) => x.les || `第 ${Math.floor(i / EX_PER) * EX_PER + 1}–${Math.min(n, Math.floor(i / EX_PER) * EX_PER + EX_PER)} 字`;
-  let _ap = null, _apW = null;
+  let _ap = null, _apW = null, _apK = null;
   function allP() {
-    const aw = allW();
-    if (_ap && _apW === aw) return _ap;
+    const aw = allW(), dk = localStorage.getItem('cnnDeck') || '';
+    if (_ap && _apW === aw && _apK === dk) return _ap;
     const have = new Set(aw.map(w => w.w)), out = aw.slice();
-    for (const [did, d] of Object.entries(DECKS())) {
+    for (const [did, d] of deckList()) {
       if (!isFix(did)) continue;
       for (const x of d.words || []) {
         if (have.has(x.w)) continue;
@@ -165,7 +169,7 @@
         out.push(w);
       }
     }
-    _ap = out; _apW = aw;
+    _ap = out; _apW = aw; _apK = dk;
     return out;
   }
   // 國中字庫的組：課次 → 每 10 個一組（翰林課內照影片順序）
@@ -232,7 +236,7 @@
         <div class="dk-ws">${ws.map(x => `<span class="dk-w ${mine.has(x.w) ? 'in' : kn[x.w] || (x.j && jw[x.j]) ? 'kn' : ''}" data-w="${esc(x.w)}">${x.v ? '🎬' : ''}${esc(x.w)}<small>${esc(String(x.zh || '').split(/[；;,，]/)[0])}</small></span>`).join('')}</div></details>`).join('')}</div>`;
   }
   // 字庫選單由簡單到難（2026-12-14 使用者）：國中 → 高中 → 多益 → 托福 → 雅思 → GRE
-  const DECK_ORDER = ['sup', 'cap', 'jhk', 'jhh', 'ceec', 'hsh', 'toeic', 'toefl', 'ielts', 'gre'];   // 會考（全）、學測（全）：2026-12-18
+  const DECK_ORDER = ['sup', 'cap', 'jhk', 'jhh', 'jhn', 'ceec', 'hsh', 'hsj', 'hsa', 'hsb', 'hsc', 'hsg', 'hst', 'toeic', 'toefl', 'ielts', 'gre'];   // 南一、三民、龍騰、東大：2026-12-18   // 會考（全）、學測（全）：2026-12-18
   const deckRank = id => { const i = DECK_ORDER.indexOf(id); return i < 0 ? 50 : i; };
   const deckSel = () => { const v = localStorage.getItem('cnnDeck') || (guideStep() ? 'cap' : ''); return DECKS()[v] ? v : ''; };   // 第一次來的人：預設國中會考（全），不是空的自選影片單字
   /* ---------- 補充包（2026-12-15 使用者）：sup.bin 加密，輸入密碼才解得開；解開的鑰匙記在這台（cnrSupK） ---------- */
@@ -362,7 +366,7 @@
   function screenDeck(did, target, onDone, pre, pack) {
     const d = deckInfo().find(x => x.id === did);
     const list = pre || (d ? fillFrom(did, d.leftW, pack).slice(0, target * 5) : []);
-    const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(d.audio + (x.a || x.w + '.mp3'));   // 國中：單字王的錄音
+    const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(/^https?:/.test(x.a || '') ? x.a : d.audio + (x.a || x.w + '.mp3'));   // 國中：單字王的錄音
     if (!list.length) { toast(pre ? '這一段都篩完了' : '這個字庫都篩完了'); return; }
     const unknown = [], known = [], hist = [];
     let i = 0, closed = false;

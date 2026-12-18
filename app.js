@@ -28,7 +28,7 @@ function buildExam(m) {
   const ws = dws.filter(w => w.zh).map(w => {
     const pm = w.zh.match(/^((?:[a-z]+\.\s*(?:&\s*|\/\s*)?)+)\s*/i);
     return { id: base + w.id, w: w.w, kk: w.kk || '', pos: pm ? pm[1].trim() : '', zh: pm ? w.zh.slice(pm[0].length) : w.zh,
-             ex: w.ex, exzh: w.exzh, form: w.form, au: d.audio + (w.a || w.w + '.mp3'), les: w.les || '' };
+             ex: w.ex, exzh: w.exzh, form: w.form, au: /^https?:/.test(w.a || '') ? w.a : d.audio + (w.a || w.w + '.mp3'), les: w.les || '' };
   });
   EXAM_WORDS[m] = ws;
   const lessons = [];
