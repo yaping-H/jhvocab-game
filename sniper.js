@@ -156,7 +156,7 @@
       if (!st || st.over) return;
       st.over = true; clearInterval(timer); tone(won ? 'win' : 'lose');
       field.querySelectorAll('.sp-tg').forEach(e => e.remove());
-      const bonus = won ? st.left * 500 : 0; st.score += bonus; hud();
+      const bonus = won ? st.left * 200 : 0;   // 2026-12-19 使用者：剩一秒 200 st.score += bonus; hud();
       const res = { won, score: st.score, hits: st.cleared, misses: st.misses, wrong: st.wrong.slice(), left: st.left };
       const wrongList = st.wrong.map(en => words.find(w => w.en === en)).filter(Boolean);
       const end = document.createElement('div'); end.className = 'sp-end';
