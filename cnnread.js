@@ -866,6 +866,7 @@
   @media (max-width:480px) { .cnr-tabs { gap:5px; } .cnr-tabs .btn { flex:1 1 0; min-width:0; white-space:nowrap; font-size:16px !important; padding-left:2px !important; padding-right:2px !important; } .cnr-tabs .btn[data-tab="today"] { flex-grow:1.4; } .cnr-tabs .cnr-ib { min-width:36px; } }
   .novel-wrap { grid-column:1 / -1; width:100%; max-width:1100px; margin:0 auto; }   /* 影片清單是格子排：小說要占滿整排（2026-12-17 電腦上太窄） */
   .novel-wrap { position:relative; }
+  .novel-wrap:not(.novel-full) .novel-fs { display:none !important; }   /* 2026-12-19 使用者：小說下面那顆全螢幕不要了，用小說裡面自己的全螢幕；蓋滿畫面時右上角「✕ 結束全螢幕」還在 */
   .novel-fs { display:block; margin:0 0 6px auto; border:1px solid #c9d3e6; border-radius:999px; padding:5px 14px; font-size:15px; font-weight:700; background:#fff; color:#2f62d0; cursor:pointer; }
   .novel-wrap.novel-full { position:fixed; inset:0; z-index:9000; background:#f4f6fb; }
   .novel-wrap.novel-full #novelFrame { height:100%; min-height:0; border-radius:0; }
@@ -2464,16 +2465,18 @@
     } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：隨機送 1～3 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
       let xf = 0;
-      let kind = 'xf', tk = 0, dup = false;
+      let kind = 'xf', tk = 0, dup = false, rb = 0;
       // 國中三個版本（康軒、南一、翰林）同一課的故事差不多：別的版本這一課已經答完過，碎片只有 1/3 機會（2026-12-19 使用者）；活動券照送
       const sk = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
       if (!st.novelqd[d.chapter] && window.Game && Game.addXf) {
         dup = !!sk(d.chapter) && Object.keys(st.novelqd).some(k => k !== d.chapter && sk(k) === sk(d.chapter));
-        if (!dup || Math.random() < 1 / 3) { const r = Math.random(); xf = r < 0.6 ? 1 : r < 0.9 ? 2 : 3; kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); }
+        // 故事裡出現紅豆丹（茶婆婆送的）那一課：送 1 顆紅豆丹，不送碎片；三個版本只送一次（2026-12-19 使用者）
+        if (!dup && sk(d.chapter) === '7a_l02' && Game.addRb) { Game.addRb(); rb = 1; }
+        else if (!dup || Math.random() < 1 / 3) { const r = Math.random(); xf = r < 0.6 ? 1 : r < 0.9 ? 2 : 3; kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); }
         if (Game.addTk) { Game.addTk(); tk = 1; }
         st.novelqd[d.chapter] = ymd(); save(st);
       }   // 2026-12-19 使用者：每課答完也送 1 張活動券
-      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, rb, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {

@@ -119,6 +119,7 @@ const Game = (() => {
   // 第二階淬鍊（2026-12-19 使用者「要蒐集仙界碎片才能第二階淬鍊」「都可以 但需要的仙界碎片不一樣」）：先淬鍊過一階；
   // 要 XF_NEED[部位] 片仙界碎片＋1 顆星辰石；名字前加「仙・」、金色光暈、能力再升一級
   // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完隨機 1～3 片，以後加文法）：記在 G.xf
+  const RBP_LS = 10000, RBP_X = 1.5;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；回滿一次血≈戰力 1.5 倍（2026-12-19 使用者）
   const XF_NEED = {}, XF_LS = 10000;   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
   const xfNeed = it => XF_NEED[it.s] || 10;
   const refd2 = it => { const r = refd(it); return r && r.rf ? { ...r, m: r.m + '2', n: '仙・' + r.n, atk: r.atk && r.atk + 2, def: r.def && r.def + 1, spd: r.spd && r.spd + 2, rf: 2 } : r; };
@@ -827,8 +828,8 @@ const Game = (() => {
   }
   // 商店有新商品：上面的 💰 一直閃，下面跳「商店有新商品」，按了別的地方提示字就收；進過商店 💰 才停（2026-12-18 使用者）
   // 以後上新商品，把 SHOP_NEW 改成新的名字就好（單字術那邊 coins.js 也要一起改）
-  const SHOP_NEW = 'spell1';
-  const SHOP_NEW_N = '縮放液、彩液';   // 提示寫出新商品名稱（2026-12-18 使用者：「xxx 上架了，快來體驗」）   // 縮放液、彩液
+  const SHOP_NEW = 'rbp1';
+  const SHOP_NEW_N = '紅豆丹';   // 提示寫出新商品名稱（2026-12-18 使用者：「xxx 上架了，快來體驗」）   // 縮放液、彩液
   let shopTipGone = false;
   function shopNewHint(el) {
     let seen = ''; try { seen = localStorage.getItem('jhvocab-game:shopseen') || ''; } catch (e) { /* */ }
@@ -1027,12 +1028,14 @@ const Game = (() => {
   const itemIcon = it => avatar({ [it.s]: it.id }, null, 2, { cls: 'icon-only s-' + it.s });
 
   /* ---------------- 商店 ---------------- */
+  const RBP_PIC = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="22" r="12" fill="#e03131" stroke="#8a1c1c" stroke-width="2"/><ellipse cx="15" cy="17" rx="4" ry="2.6" fill="#fff" opacity=".7"/><path d="M20 10 q4 -6 9 -5" stroke="#2f9e44" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
   function showShop(back, slot) {
     slot = slot || 'weapon';
     const list = ITEMS.filter(x => x.s === slot && (!x.gift || G.owned.includes(x.id)));
     const ri = myRi();
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
+      <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回滿一次（用一顆少一顆）。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn primary small-btn" id="gBuyRbp" ${(G.ls || 0) >= RBP_LS ? '' : 'disabled'}>${(G.ls || 0) >= RBP_LS ? '購買' : '星辰石不夠'}</button></div>
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
         const own = G.owned.includes(it.id), worn = G.eq[it.s] === it.id;
@@ -1049,6 +1052,11 @@ const Game = (() => {
     { const d = document.getElementById('gShopDup'); if (d) d.onclick = () => showDup(() => showShop(back, slot)); }
     bindShopSwitch(back);
     $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.s)));
+    $('#gBuyRbp').onclick = () => {
+      if ((G.ls || 0) < RBP_LS || !confirm('要用 1 顆星辰石買 1 顆紅豆丹嗎？')) return;
+      G.ls -= RBP_LS; G.rbp = (G.rbp || 0) + 1; save(true); hud(); buySound(); toast(`🔴 買到紅豆丹！現在有 ${G.rbp} 顆`, 2400);
+      showShop(back, slot);
+    };
     $$('[data-buy]').forEach(b => (b.onclick = () => {
       const it = ITEM[b.dataset.buy];
       if (!canPay(it.p)) return;
@@ -1233,10 +1241,17 @@ const Game = (() => {
     const r = rng(seed);
     const pa = power(me.eq, me.skill), pb = power(foe.eq, foe.skill);
     // 結果：戰力比 × 一點點運氣（±6%）
-    const win = pa * (0.94 + r() * 0.12) > pb * (0.94 + r() * 0.12);
+    const la = 0.94 + r() * 0.12, lb = 0.94 + r() * 0.12;
+    let win = pa * la > pb * lb;
+    const left = q => Math.max(8, Math.min(85, Math.round((1 - q) * 120 + 12)));
+    // 紅豆丹（2026-12-19 使用者）：帶在身上，打鬥中血量低於 50% 自動回滿一次，用掉就沒了。
+    // 本來就贏得輕鬆（血沒掉到一半）就不會用掉；回滿血＝多大約一半的血，所以戰力算 1.5 倍
+    const pot = me.eq === G.eq && (G.rbp || 0) > 0 && !(win && left(pb / pa) >= 50);
+    if (pot) { win = pa * RBP_X * la > pb * lb; G.rbp--; save(true); }   // 一開打就扣（跳過動畫或關掉頁面也算用掉）
+    const pe = pot ? pa * RBP_X : pa;
     // 劇本：輸的一方 HP 歸零，贏的一方剩下的 HP 跟戰力差有關
-    const ratio = win ? pb / pa : pa / pb;
-    const winnerLeft = Math.max(8, Math.min(85, Math.round((1 - ratio) * 120 + 12)));
+    const ratio = win ? pb / pe : pe / pb;
+    const winnerLeft = left(ratio);
     const rounds = 8;
     const lossW = 100 - winnerLeft; // 贏家總共被扣的血
     const dmgFor = (total, n) => {
@@ -1249,7 +1264,15 @@ const Game = (() => {
     const W = win ? 'a' : 'b', L = win ? 'b' : 'a';
     const toLoser = dmgFor(100, rounds / 2), toWinner = dmgFor(lossW, rounds / 2);
     // 輸家先攻、贏家後攻，所以最後一擊一定是贏家
-    const hits = Array.from({ length: rounds }, (_, i) => (i % 2 === 0 ? { by: L, d: toWinner[i >> 1] } : { by: W, d: toLoser[i >> 1] }));
+    let hits = Array.from({ length: rounds }, (_, i) => (i % 2 === 0 ? { by: L, d: toWinner[i >> 1] } : { by: W, d: toLoser[i >> 1] }));
+    if (pot) {   // 有用紅豆丹：你先被打到一半以下 → 回滿 → 再打完
+      const pre = 52 + Math.floor(r() * 8), toMe = [...dmgFor(pre, 3), ...dmgFor(win ? 100 - winnerLeft : 100, 3)], toFoe = dmgFor(win ? 100 : 100 - winnerLeft, 6);
+      const first = win ? 'b' : 'a'; let na = 0, nb = 0; hits = [];
+      for (let k = 0; k < 12; k++) {
+        const by = (k % 2 === 0) === (first === 'a') ? 'a' : 'b';
+        if (by === 'a') hits.push({ by, d: toFoe[na++] }); else { hits.push({ by, d: toMe[nb++] }); if (nb === 3) hits.push({ heal: true }); }
+      }
+    }
     let hpA = 100, hpB = 100;
 
     screen(`<div class="g-battle">
@@ -1277,6 +1300,12 @@ const Game = (() => {
       if (ended) return;
       if (i >= hits.length) return end();
       const h = hits[i++];
+      if (h.heal) {   // 紅豆丹生效
+        hpA = 100; show(); $('#fA').classList.add('g-heal'); setTimeout(() => $('#fA') && $('#fA').classList.remove('g-heal'), 1100);
+        const fx = document.createElement('div'); fx.className = 'g-dmg ona g-dmg-heal'; fx.textContent = '回滿！'; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900);
+        buySound(); $('#gLog').textContent = '🔴 紅豆丹生效！血量回滿！';
+        timer = setTimeout(step, 1300); return;
+      }
       const atk = h.by === 'a' ? $('#fA') : $('#fB'), def = h.by === 'a' ? $('#fB') : $('#fA');
       atk.classList.remove('hit', 'lunge'); def.classList.remove('hurt'); void atk.offsetWidth;
       atk.classList.add('lunge');
@@ -1306,7 +1335,7 @@ const Game = (() => {
         const box = document.createElement('div');
         box.className = 'g-over ' + (win ? 'win' : 'lose');
         box.innerHTML = `<h2>${win ? '🏆 勝利！' : '💫 這次輸了'}</h2><p>${esc(msg)}</p>
-          <p class="muted small">你的戰力 ${fmt(pa)}　對手戰力 ${fmt(pb)}</p>
+          <p class="muted small">你的戰力 ${fmt(pa)}　對手戰力 ${fmt(pb)}</p>${pot ? `<p class="muted small">🔴 這場用掉 1 顆紅豆丹（還有 ${G.rbp || 0} 顆）</p>` : ''}
           <div class="row" style="justify-content:center"><button class="btn primary" id="gOk">好</button></div>`;
         $('.g-battle').appendChild(box);
         hud();
@@ -1474,6 +1503,7 @@ const Game = (() => {
       const net = (o.n || 0) - (o.u || 0), snet = (o.ss || 0) - (o.su || 0);
       G.spins = Math.max(0, (G.spins || 0) + net - (G.spx[dev] || 0)); G.spx[dev] = net;
       G.lsx = G.lsx || {}; const lsa = (o.ls || 0) - (G.lsx[dev] || 0); if (lsa > 0) { G.ls = (G.ls || 0) + lsa; G.lsx[dev] = o.ls; }   // 單字術連對掉的下品靈石
+      G.rbx = G.rbx || {}; const rba = (o.rb || 0) - (G.rbx[dev] || 0); if (rba > 0) { G.rbp = (G.rbp || 0) + rba; G.rbx[dev] = o.rb; }   // 單字術小說送的紅豆丹
       G.xfx = G.xfx || {}; const xfa = (o.xf || 0) - (G.xfx[dev] || 0); if (xfa > 0) { G.xf = (G.xf || 0) + xfa; G.xfx[dev] = o.xf; }   // 單字術小說閱讀測驗拿到的仙界碎片
       G.zfx = G.zfx || {}; const zfa = (o.zf || 0) - (G.zfx[dev] || 0); if (zfa > 0) { G.zf = (G.zf || 0) + zfa; G.zfx[dev] = o.zf; }   // 字訣碎片（2026-12-19，用途之後再定）
       G.sspins = Math.max(0, (G.sspins || 0) + snet - (G.sspx[dev] || 0)); G.sspx[dev] = snet;

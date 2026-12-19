@@ -624,3 +624,7 @@ main { padding-bottom: 96px; }
 .fk-bxrow { display:flex; align-items:center; gap:8px; background:#f1f7ff; border-radius:12px; padding:4px 8px; }
 .fk-bxpic { flex:none; width:48px; display:flex; justify-content:center; }
 .fk-bxn { flex:1; font-weight:700; font-size:14px; }
+/* 紅豆丹（2026-12-19） */
+.g-f.g-heal { filter: drop-shadow(0 0 14px #ff6b6b) brightness(1.15); transition: filter .3s; }
+.g-dmg.g-dmg-heal { color: #fff; text-shadow: 2px 2px 0 #2f9e44, -2px -2px 0 #2f9e44; font-size: 26px; }
+.g-item.g-rbp { border-color: #e03131; background: #fff5f5; margin-bottom: 8px; }
