@@ -121,6 +121,7 @@ const Game = (() => {
   // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完固定 1 片，以後加文法）：記在 G.xf
   // 熔爐（2026-12-19 使用者「熔爐讓他先去買好了」「1個星辰石」）：放 10 片字訣碎片煉出字訣術第一層＝攻擊時 10% 機會連擊兩次（戰力×1.1）
   // 玄鐵爐（2026-12-19 使用者）：開寶箱有機會掉玄鐵碎片（G.xt）；集滿 10 片後再練 20 組單字（新學、複習都算，G.xtq）就能淬鍊成玄鐵爐＝自己做的熔爐（G.lu=2）
+  const RBD_NEED = 10;   // 紅豆丹碎片：10 片放進玄鐵爐煉成 1 顆紅豆丹
   const XT_NEED = 10, XT_Q = 20, luName = () => '玄鐵爐'   /* 2026-12-19 使用者：爐子只有玄鐵爐 */, xtTick = n => { if (!G.lu && (G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
   const LU_LS = 1000 /* 2026-12-19 使用者：星辰石太貴，改 1 顆極品靈石 */, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.1 * G.zj : 0);   // 2026-12-19 使用者：改成 10%
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
@@ -319,7 +320,8 @@ const Game = (() => {
      鑰匙拼圖只能這樣拿，不能用金幣或靈石買；活動券照原本的用途。存檔：G.kp 手上的拼圖片數、G.kpd 哪天拿過
      開出什麼：CHEST 這張表（機率加起來 1） */
   const KP = 4;
-  const CHEST = [[0.20, 'coin:1000'], [0.15, 'coin:2000'], [0.10, 'coin:3000'], [0.30, 'ls:1'], [0.15, 'food'], [0.08, 'ls:3'], [0.02, 'ls:10']];
+  // 2026-12-19 使用者：寶箱難開，給高級物機率高一點（金幣、魚飼料少一點）
+  const CHEST = [[0.10, 'coin:1000'], [0.10, 'coin:2000'], [0.05, 'coin:3000'], [0.25, 'ls:1'], [0.10, 'food'], [0.25, 'ls:3'], [0.15, 'ls:10']];
   const keys = () => Math.floor((G.kp || 0) / KP);
   // 發現寶箱（2026-12-16 使用者）：練完 3 組新單字才「發現」一個寶箱（跳出來一次），角色畫面才有待開的寶箱；開掉之後再練 3 組才會發現下一個
   //   存檔：G.chf＝有沒有待開的寶箱（1／0），G.chq＝這次已經練了幾組。舊資料：手上已經有鑰匙的，直接算有一個待開
@@ -385,12 +387,12 @@ const Game = (() => {
         if (key === 'food') { const g = Tank.grantPrize('food'); msg = `🎉 開到「${g.n}」！已經放進靈魚池`; }
         else if (k === 'ls' && !LSN[+v]) { G.ls = (G.ls || 0) + (+v); save(true); msg = `🎉 開到 <b>${v} 顆下品靈石</b>！已經放進靈石袋`; }
         else msg = grant(key).msg.replace('抽到', '開到');
-        if (!G.lu) { const n = 1;   // 2026-12-19 使用者：寶箱先固定送 1 片；說明不寫（「寶箱不要說，這是驚喜」）
+        if (!G.lu && Math.random() < 0.5) { const n = 1;   /* 2026-12-19 使用者：玄鐵碎片不固定給，50% 掉 1 片 */ // 2026-12-19 使用者：寶箱先固定送 1 片；說明不寫（「寶箱不要說，這是驚喜」）
           G.xt = (G.xt || 0) + n; save(true); msg += `<br>⛏️ 還掉出 <b>${n} 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
         // 2026-12-19 使用者：寶箱還有 20% 掉 1 片仙界碎片、5% 掉 1 顆紅豆丹（驚喜，不寫在說明）
-        if (Math.random() < 0.2) { G.xf = (G.xf || 0) + 1; save(true); msg += `<br>✨ 還掉出 <b>1 片仙界碎片</b>！（你有 ${G.xf} 片）`; }
-        if (Math.random() < 0.2) { G.zf = (G.zf || 0) + 1; save(true); msg += `<br>📜 還掉出 <b>1 片字訣碎片</b>！（你有 ${G.zf} 片）`; }   // 2026-12-19 使用者：寶箱也掉字訣碎片，跟仙界碎片同機率
-        if (Math.random() < 0.05) { G.rbp = (G.rbp || 0) + 1; save(true); msg += `<br>🔴 還掉出 <b>1 顆紅豆丹</b>！（你有 ${G.rbp} 顆）`; }
+        if (Math.random() < 0.4) { G.xf = (G.xf || 0) + 1; save(true); msg += `<br>✨ 還掉出 <b>1 片仙界碎片</b>！（你有 ${G.xf} 片）`; }
+        if (Math.random() < 0.4) { G.zf = (G.zf || 0) + 1; save(true); msg += `<br>📜 還掉出 <b>1 片字訣碎片</b>！（你有 ${G.zf} 片）`; }   // 2026-12-19 使用者：寶箱也掉字訣碎片，跟仙界碎片同機率
+        if (Math.random() < 0.3) { G.rbd = (G.rbd || 0) + 1; save(true); msg += `<br>🔴 還掉出 <b>1 片紅豆丹碎片</b>！（${G.rbd} / ${RBD_NEED}）`; }   // 2026-12-19 使用者：寶箱不給整顆紅豆丹，改給碎片，10 片進玄鐵爐煉 1 顆
         $('#gChPrize').innerHTML = k === 'coin' ? '<span class="g-sl-emo">💰</span>' : k === 'ls' ? LS.icon(LSN[+v] || '下品', 44) + (LSN[+v] ? '' : `<b>×${v}</b>`) : '<span class="g-sl-emo">🍤</span>';
         $('#gChRes').innerHTML = msg;
         try { buySound(); } catch (e) { /* */ }
@@ -1206,6 +1208,7 @@ const Game = (() => {
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
+          ${G.rbd ? `<div class="g-statline">🔴 紅豆丹碎片 <b>${G.rbd}</b> / ${RBD_NEED}${G.rbd >= RBD_NEED ? (G.lu ? `　<button class="btn primary small-btn" id="gRbdMake">放進玄鐵爐煉 1 顆紅豆丹</button>` : '　要有玄鐵爐才能煉成紅豆丹') : ''}${G.rbp ? `　（紅豆丹 ${G.rbp} 顆）` : ''}</div>` : ''}
           ${!G.lu && G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">淬鍊成玄鐵爐</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能淬鍊成玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : '　集滿就能開始淬鍊玄鐵爐'}</div>` : ''}
           ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：攻擊時 ${Math.round(zjRate() * 100)}% 機會連擊兩次</div>` : G.lu ? `<div class="g-statline">🔥 ${luName()}：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……要有「玄鐵爐」才能把它們煉成字訣術' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
@@ -1234,6 +1237,11 @@ const Game = (() => {
     $('#gMineTank').onclick = () => Tank.show(me);
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false, true);
     $('#gMineChest').onclick = () => showChest(me, true);
+    { const rm = document.getElementById('gRbdMake'); if (rm) rm.onclick = () => {
+      if (!G.lu || (G.rbd || 0) < RBD_NEED) return;
+      G.rbd -= RBD_NEED; G.rbp = (G.rbp || 0) + 1; save(true); buySound(); toast(`🔴 紅豆丹碎片在玄鐵爐裡凝成一顆紅豆丹！（你有 ${G.rbp} 顆）`, 3200);
+      showChar(back);
+    }; }
     { const xm = document.getElementById('gXtMake'); if (xm) xm.onclick = () => {
       if (G.lu || (G.xt || 0) < XT_NEED || (G.xtq || 0) < XT_Q) return;
       G.xt -= XT_NEED; G.xtq = 0; G.lu = 2; save(true); buySound(); toast('🔥 玄鐵碎片在火裡熔成一體……淬鍊出「玄鐵爐」！', 3400);

@@ -3084,6 +3084,8 @@
   // 今日任務都完成：送 1 片鑰匙拼圖（冒險版／單字術；一天最多 1 片，4 片換 1 把開寶箱的鑰匙）（2026-12-16 使用者）
   function doneMsg() {
     let m = '今日任務都完成了 🎉';
+    // 2026-12-19 使用者：今日任務至少做 2 組（新學＋複習）才給鑰匙拼圖
+    try { if (plan().groups.length < 2) return m + '　🧩 今日任務要做滿 2 組才有鑰匙拼圖，再背 1 組新單字吧（可以把「每日目標新字」調多一點）'; } catch (e) { /* */ }
     try { const k = typeof Game !== 'undefined' && Game.dailyPiece && Game.dailyPiece();
       if (k) m += k.kp ? (k.key ? '　🧩 得到 1 片鑰匙拼圖，湊成 1 把鑰匙了！去寶箱打開吧' : `　🧩 得到 1 片鑰匙拼圖（${k.kp} / 4）`) : '　🧩 得到 1 片鑰匙拼圖（到冒險版的寶箱看）'; } catch (e) { /* */ }
     return m;
