@@ -119,8 +119,8 @@ const Game = (() => {
   // 第二階淬鍊（2026-12-19 使用者「要蒐集仙界碎片才能第二階淬鍊」「都可以 但需要的仙界碎片不一樣」）：先淬鍊過一階；
   // 要 XF_NEED[部位] 片仙界碎片＋1 顆星辰石；名字前加「仙・」、金色光暈、能力再升一級
   // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完固定 1 片，以後加文法）：記在 G.xf
-  // 熔爐（2026-12-19 使用者「熔爐讓他先去買好了」「1個星辰石」）：放 10 片字訣碎片煉出字訣術第一層＝攻擊時 20% 機會連擊兩次（戰力×1.2）
-  const LU_LS = 10000, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.2 * G.zj : 0);
+  // 熔爐（2026-12-19 使用者「熔爐讓他先去買好了」「1個星辰石」）：放 10 片字訣碎片煉出字訣術第一層＝攻擊時 10% 機會連擊兩次（戰力×1.1）
+  const LU_LS = 10000, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.1 * G.zj : 0);   // 2026-12-19 使用者：改成 10%
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
   const XF_NEED = {}, XF_LS = 10000;   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
   const xfNeed = it => XF_NEED[it.s] || 10;
@@ -1062,7 +1062,7 @@ const Game = (() => {
     const ri = myRi();
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
-      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 熔爐</b><span class="muted">${G.lu ? '你已經有熔爐了。' : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 20% 機會連擊兩次。煉好去「我的角色」看。</span>${G.lu ? '' : `<span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span>`}</div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : `<button class="btn primary small-btn" id="gBuyLu" ${(G.ls || 0) >= LU_LS ? '' : 'disabled'}>${(G.ls || 0) >= LU_LS ? '購買' : '星辰石不夠'}</button>`}</div>
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 熔爐</b><span class="muted">${G.lu ? '你已經有熔爐了。' : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。煉好去「我的角色」看。</span>${G.lu ? '' : `<span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span>`}</div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : `<button class="btn primary small-btn" id="gBuyLu" ${(G.ls || 0) >= LU_LS ? '' : 'disabled'}>${(G.ls || 0) >= LU_LS ? '購買' : '星辰石不夠'}</button>`}</div>
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn primary small-btn" id="gBuyRbp" ${(G.ls || 0) >= RBP_LS ? '' : 'disabled'}>${(G.ls || 0) >= RBP_LS ? '購買' : '星辰石不夠'}</button></div>
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
@@ -1202,7 +1202,7 @@ const Game = (() => {
     $('#gMineChest').onclick = () => showChest(me, true);
     { const mk = document.getElementById('gLuMake'); if (mk) mk.onclick = () => {
       if (!G.lu || G.zj || (G.zf || 0) < ZJ_NEED) return;
-      G.zf -= ZJ_NEED; G.zj = 1; save(true); buySound(); toast('📜 熔爐裡金光一閃……煉成「字訣術」第一層！攻擊時有 20% 機會連擊兩次', 3600);
+      G.zf -= ZJ_NEED; G.zj = 1; save(true); buySound(); toast('📜 熔爐裡金光一閃……煉成「字訣術」第一層！攻擊時有 10% 機會連擊兩次', 3600);
       showChar(back);
     }; }
     const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
