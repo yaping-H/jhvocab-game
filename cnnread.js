@@ -2398,7 +2398,7 @@
   const NOVEL_URL = 'https://wordshu-novel.pages.dev';
   // 閱讀活動（2026-12-19 使用者「高倍積分活動 限時一周，每課答題完有高級拉霸」）：只有單字術（小說分頁）。
   //   活動期間：閱讀測驗答對 ×3（3,000 → 9,000）；一章的題目全部答完（對錯都算）送 1 次超高級天機寶鼎，每章只送一次
-  const NQE = { from: Date.parse('2026-12-19T19:00:00+08:00'), to: Date.parse('2026-12-27T00:00:00+08:00'), x: 3,
+  const NQE = { from: Date.parse('2026-12-19T18:00:00+08:00'), to: Date.parse('2026-12-27T00:00:00+08:00'), x: 3,
     on() { const t = Date.now(); return OWN && t >= this.from && t < this.to; }, end: '12/26（六）晚上 12 點' };
   window.NQE = NQE;
   function novelMsg(e) {
@@ -2821,17 +2821,17 @@
   function nqeTab(cur) {
     if (!document.getElementById('nqeCss')) {
       const st = document.createElement('style'); st.id = 'nqeCss';
-      st.textContent = `.cnr-tabs { overflow:visible !important; }
+      st.textContent = `.cnr-tabs { overflow:visible !important; } .cnr-tabs:has(.nqe-b) { margin-top:18px !important; }
   .nqe-b { position:relative; overflow:visible !important; animation:nqeGlow 1.3s ease-in-out infinite; border-color:#f76707 !important; }
   .nqe-b:not(.primary) { color:#d9480f !important; }
-  .nqe-tag { position:absolute; left:50%; bottom:calc(100% + 4px); transform:translateX(-50%); white-space:nowrap; background:linear-gradient(160deg,#ff922b,#f76707); color:#fff; border-radius:10px; padding:3px 8px; font:800 11.5px/1.25 sans-serif; text-align:center; box-shadow:0 3px 10px rgba(0,0,0,.18); pointer-events:none; animation:nqeBob 1.6s ease-in-out infinite; z-index:5; }
-  .nqe-tag:after { content:''; position:absolute; left:50%; top:100%; margin-left:-5px; border:5px solid transparent; border-top-color:#f76707; }
+  .nqe-tag { position:absolute; right:-6px; bottom:calc(100% + 3px); white-space:nowrap; background:linear-gradient(160deg,#ff922b,#f76707); color:#fff; border-radius:10px; padding:3px 8px; font:800 11.5px/1.25 sans-serif; text-align:center; box-shadow:0 3px 10px rgba(0,0,0,.18); pointer-events:none; animation:nqeBob 1.6s ease-in-out infinite; z-index:5; }
+  .nqe-tag:after { content:''; position:absolute; right:22px; top:100%; border:5px solid transparent; border-top-color:#f76707; }
   .nqe-tag b { font-size:12.5px; }
   @keyframes nqeGlow { 0%,100% { box-shadow:0 0 0 0 rgba(247,103,7,.65); } 50% { box-shadow:0 0 0 8px rgba(247,103,7,0); } }
-  @keyframes nqeBob { 50% { transform:translate(-50%,-3px); } }`;
+  @keyframes nqeBob { 50% { transform:translateY(-3px); } }`;
       document.head.appendChild(st);
     }
-    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b> 限時一週<br>每課答完送🌟高級拉霸</span>小說</button>`;
+    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b><br>答完送🌟高級拉霸</span>小說</button>`;
   }
   function triCss() {
     if (document.getElementById('triCss')) return;
