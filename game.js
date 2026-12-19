@@ -1123,7 +1123,7 @@ const Game = (() => {
     }));
     $$('[data-rf2]').forEach(b => (b.onclick = () => {
       const it = ITEM[b.dataset.rf2], need = xfNeed(it);
-      if (!(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || (G.xf || 0) < need || (G.ls || 0) < XF_LS) return;
+      if (!G.lu || !(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || (G.xf || 0) < need || (G.ls || 0) < XF_LS) return;   // 2026-12-19 使用者：碎片都要丟進玄鐵爐
       if (!confirm(`要用 ${need} 片仙界碎片和 1 顆星辰石，把「${refName(it)}」第二階淬鍊成「仙・${refName(it)}」嗎？`)) return;
       G.xf -= need; G.ls -= XF_LS; (G.rf2 = G.rf2 || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
       save(true); hud(); buySound(); toast(`🌟 第二階淬鍊成功！「仙・${refName(it)}」`, 2600);
@@ -1144,9 +1144,9 @@ const Game = (() => {
     else { note = `花 ${LS.full(t.cost)}靈石`; right = `<button class="btn primary small-btn" data-rf="${it.id}" ${(G.ls || 0) >= t.cost ? '' : 'disabled'}>${(G.ls || 0) >= t.cost ? '淬鍊' : '靈石不夠'}</button>`; }
     let row2 = '';
     if (done) {   // 第二階淬鍊（仙界碎片）
-      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), ok = xf >= need && (G.ls || 0) >= XF_LS;
+      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), ok = G.lu && xf >= need && (G.ls || 0) >= XF_LS;
       const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
-      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `要 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石。仙界碎片：在單字術讀小說，每章閱讀測驗答完送 1 片（仙界碎片或字訣碎片）`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
+      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `把 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石放進玄鐵爐淬鍊。${G.lu ? '' : '<b>要先有玄鐵爐</b>（商店可以買）。'}仙界碎片：在單字術讀小說，每章閱讀測驗答完送 1 片（仙界碎片或字訣碎片）`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
     }
     return `<div class="g-item g-rf ${done ? 'done' : ri < t.ri ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
   }
