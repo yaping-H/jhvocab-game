@@ -125,9 +125,31 @@ const Game = (() => {
   const refd2 = it => { const r = refd(it); return r && r.rf ? { ...r, m: r.m + '2', n: '仙・' + r.n, atk: r.atk && r.atk + 2, def: r.def && r.def + 1, spd: r.spd && r.spd + 2, rf: 2 } : r; };
   const eff = it => (it && (G.rf || {})[it.id] && !(G.rfOff || {})[it.id]) ? ((G.rf2 || {})[it.id] ? refd2(it) : refd(it)) : it;
   const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
+  /* 後面的魔王（2026-12-19 使用者：「C 當二階，有野獸的當三階」）：打贏前一隻才會出現，卡片自動換
+     第二隻 幽冥鬼王：約 2,150＝全部道具（第二階淬鍊、紅豆丹、字訣術）帶齊也要答對率接近 100% 才每次都贏
+     第三隻 血煞魔尊＋妖獸「噬月魘狼」：兩個一起出手，約 3,225（第二隻的 1.5 倍）＝魔王 2,150＋妖獸 1,075
+     魔王的裝（幽冥、魔焰）只有魔王穿，商店沒有 */
+  MAT.mo = { n: '魔焰', c: '#8a1c2c', d: '#3d0b14', l: '#ff8a5c', g: '#ff4d4d' };
+  MAT.yin = { n: '幽冥', c: '#2b2f3a', d: '#0f1117', l: '#7cf7d4', g: '#38d9a9' };
+  for (const x of ITEMS) if (x.m === 'star') { ITEM['mo_' + x.id] = { ...x, id: 'mo_' + x.id, m: 'mo', n: '魔焰' + x.n.replace('星耀', ''), p: 0 }; ITEM['yin_' + x.id] = { ...x, id: 'yin_' + x.id, m: 'yin', n: '幽冥' + x.n.replace('星耀', ''), p: 0 }; }
+  const bEq = (k, w, sh) => ({ weapon: k + w, helmet: k + 'he_star', chest: k + 'ch_star', legs: k + 'lg_star', boots: k + 'bt_star', shield: sh ? k + 'sh_star' : null, cape: k + 'cp_star', wings: k + 'wg_star' });
+  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.554, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。' };
+  const BOSS3 = { id: 'b3', name: '血煞魔尊', beast: '噬月魘狼', eq: bEq('mo_', 'hm_star', 0), skill: 1.56, beastP: 1075, look: { skin: 4, shirt: 2, hair: 1 }, glow: '#ff4d4d', desc: '背後跟著妖獸「噬月魘狼」，打起來是兩個一起出手。' };
+  const BOSSES = () => [BOSS, BOSS2, BOSS3];
+  const bossTop = () => ((G.boss || 0) > 0 ? ((G.boss2 || 0) > 0 ? 2 : 1) : 0);   // 打贏到第幾隻（0＝只能打星錘霸主）
+  const curBoss = () => BOSSES()[G.bSel != null && G.bSel <= bossTop() ? G.bSel : bossTop()];   // G.bSel：回頭打以前的魔王
+  const bossWins = b => (b === BOSS ? G.boss : b === BOSS2 ? G.boss2 : G.boss3) || 0;
+  const bossPow = b => power(b.eq, b.skill) + (b.beastP || 0);
+  const bossPic = (b, sc) => b.beast
+    ? `<div class="g-b2pic" style="--s:${sc}">${beastSvg(sc * 1.45)}<div class="g-b2man">${avatar(b.eq, b.look, sc, { star: true })}</div></div>`
+    : avatar(b.eq, b.look, sc, { star: true, ref: b === BOSS ? 2 : 0 });   // 星錘霸主穿的是仙・星耀
+  // 妖獸「噬月魘狼」（原創像素圖）：雙角、紅眼、一排白牙
+  const BEAST_PX = ['....H.......................H...', '....HH....................HH....', '.....HH..................HH.....', '.....HHH................HHH.....', '......HHH..............HHH......', '......HKKK............KKKH......', '.......KKKK..........KKKK.......', '......KKKKKKKKKKKKKKKKKKKKK.....', '.....KKKDDDDDDDDDDDDDDDDDKKK....', '....KKDDDDDDDDDDDDDDDDDDDDDKK...', '...KKDDDEEEDDDDDDDDDDEEEDDDDKK..', '...KDDDEEYEEDDDDDDDDEEYEEDDDDK..', '..KKDDDDEEEDDDDDDDDDDEEEDDDDDKK.', '..KDDDDDDDDDDDDDDDDDDDDDDDDDDDK.', '..KDDDDDDDDDDKKKKKKDDDDDDDDDDDK.', '..KKDDDDDDDDKKDDDDKKDDDDDDDDDKK.', '...KDDDDDDDDKDDNNDDKDDDDDDDDDK..', '...KKDDDDDDDKDDDDDDKDDDDDDDDKK..', '....KDDTDTDTDTDTDTDTDTDTDDDDK...', '....KKDDDDDDDDDDDDDDDDDDDDDKK...', '.....KKDTDTDTDTDTDTDTDTDTDKK....', '......KKDDDDDDDDDDDDDDDDDKK.....', '....SSSKKKKKKKKKKKKKKKKKKSSS....', '..SSSSSSSSSSSSSSSSSSSSSSSSSSSS..', '.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.', 'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS'];
+  const BEAST_C = { H: '#d9c7a3', K: '#1a1026', D: '#3b2350', E: '#ff3355', Y: '#ffe066', N: '#140b1d', T: '#f1e7d0', S: '#3b235066' };
+  const beastSvg = sc => `<svg class="px g-beastsvg" viewBox="0 0 32 26" width="${Math.round(32 * sc)}" height="${Math.round(26 * sc)}" shape-rendering="crispEdges" aria-hidden="true">${BEAST_PX.map((row, y) => [...row].map((ch, x) => (BEAST_C[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${BEAST_C[ch]}"/>` : '')).join('')).join('')}</svg>`;
   const QBIT = { listen: 1, zh: 2, fill: 4, cons: 8, spell: 16 };
   const PAY = { first: 500, fix: 200, review: 500, reviewFix: 100 };
-  const BOSS = { name: '星錘霸主', eq: { weapon: 'hm_star', helmet: 'he_star', chest: 'ch_star', legs: 'lg_star', boots: 'bt_star', shield: null, cape: 'cp_star', wings: 'wg_star' }, skill: 0.92 };
+  const BOSS = { name: '星錘霸主', eq: { weapon: 'hm_star', helmet: 'he_star', chest: 'ch_star', legs: 'lg_star', boots: 'bt_star', shield: null, cape: 'cp_star', wings: 'wg_star' }, skill: 0.92, look: { skin: 1, shirt: 4, hair: 1 } };
   const OPP_NAMES = ['草原劍士', '礦坑阿土', '紅帽小隊長', '霜雪騎士', '沙漠遊俠', '熔岩戰士', '雲端騎士', '月光劍客', '方塊阿凱', '竹林小俠', '河岸守衛', '峽谷探險家', '黃昏騎士', '晨星劍士', '雷雲小將', '冰原遊俠'];
   const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#ffdbac', '#8d5524'];
   const SHIRTS = ['#3fa7d6', '#59cd90', '#ee6352', '#fac05e', '#7b6cf6', '#f78fb3', '#4ecdc4'];
@@ -1126,7 +1148,7 @@ const Game = (() => {
     founder();
     const s = stats(G.eq);
     const sk = G.accHist.length ? avg(G.accHist) : null;
-    const bp = power(G.eq, bossSkill() || 0.75), bossP = power(BOSS.eq, BOSS.skill);
+    const bp = power(G.eq, bossSkill() || 0.75), CB = curBoss(), bossP = bossPow(CB);
     const h = Tank.hungry(), n = Tank.count();
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
@@ -1148,9 +1170,9 @@ const Game = (() => {
         </div>
       </div>
       <div class="card g-boss">
-        <div class="g-boss-pic">${avatar(BOSS.eq, { skin: 1, shirt: 4, hair: 1 }, 3, { star: true })}</div>
-        <div><b>最終目標：${BOSS.name}</b><p class="muted small" style="margin:4px 0">開場把你打飛的神秘高手。你的戰力 <b>${fmt(bp)}</b>／他的戰力 <b>${fmt(bossP)}</b></p>
-        <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${BOSS.name}</button>
+        <div class="g-boss-pic" ${CB.glow ? `style="background:radial-gradient(${CB.glow}66, transparent 70%)"` : ''}>${bossPic(CB, 3)}</div>
+        <div><b>${CB === BOSS ? '最終目標' : CB === BOSSES()[bossTop()] ? '新的魔王' : '以前的魔王'}：${CB.name}</b>${bossWins(CB) ? ' <span class="g-title" style="background:#2b8a3e;margin-left:4px">已擊敗</span>' : ''}<p class="muted small" style="margin:4px 0">${CB.desc || '開場把你打飛的神秘高手。'}你的戰力 <b>${fmt(bp)}</b>／${CB.beast ? '他們' : '他'}的戰力 <b>${fmt(bossP)}</b></p>
+        <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${CB.name}</button>${BOSSES().slice(0, bossTop() + 1).filter(b => b !== CB).map(b => `<button class="btn ghost small-btn g-bosssw" data-bi="${BOSSES().indexOf(b)}">${BOSSES().indexOf(b) === bossTop() ? '→ 回去挑戰' : '↺ 改打'}${b.name}</button>`).join('')}
         <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">
@@ -1178,13 +1200,18 @@ const Game = (() => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
       G.bossDay = today(); save(true);
+      const B = curBoss(), bi = BOSSES().indexOf(B), first = !bossWins(B), next = BOSSES()[bi + 1];
       const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill() };
-      const foe = { name: BOSS.name, eq: BOSS.eq, look: { skin: 1, shirt: 4, hair: 1 }, skill: BOSS.skill, boss: true };
+      const foe = { name: B.name, eq: B.eq, look: B.look, skill: B.skill, boss: true, beast: B.beast, beastP: B.beastP || 0, ref: B === BOSS ? 2 : 0 };
       battle(me, foe, `boss-${today()}`, win => {
-        if (win) { G.boss++; save(true); }
-        return win ? `你打敗了${BOSS.name}！你是真正的單字王！` : `${BOSS.name}：「還差得遠呢！繼續學單字吧。」`;
+        if (win) { if (B === BOSS3) G.boss3 = (G.boss3 || 0) + 1; else if (B === BOSS2) G.boss2 = (G.boss2 || 0) + 1; else G.boss = (G.boss || 0) + 1; if (first && next) G.bSel = null; save(true); }
+        const more = win && first && next ? `……遠方傳來一陣怪聲，更強的${next.name}出現了。` : '';
+        if (B === BOSS3) return win ? `你打敗了${B.name}和${B.beast}！傳說中的單字王就是你！` : `${B.name}：「連我的${B.beast}都打不過，還想挑戰我？」`;
+        if (B === BOSS2) return win ? `你打敗了${B.name}！${more}` : `${B.name}：「幽冥的鬼火，你還擋不住。」`;
+        return win ? `你打敗了${BOSS.name}！你是真正的單字王！${more}` : `${BOSS.name}：「還差得遠呢！繼續學單字吧。」`;
       }, me);
     };
+    document.querySelectorAll('.g-bosssw').forEach(b => { b.onclick = () => { const i = +b.dataset.bi; G.bSel = i === bossTop() ? null : i; save(true); showChar(back); }; });
   }
 
   /* ---------------- PvP 競技場 ---------------- */
@@ -1240,7 +1267,7 @@ const Game = (() => {
   /* ---------------- 自動戰鬥動畫（約 12 秒，可跳過） ---------------- */
   function battle(me, foe, seed, onEnd, after) {
     const r = rng(seed);
-    const pa = power(me.eq, me.skill), pb = power(foe.eq, foe.skill);
+    const pa = power(me.eq, me.skill), pb = power(foe.eq, foe.skill) + (foe.beastP || 0);
     // 結果：戰力比 × 一點點運氣（±6%）
     const la = 0.94 + r() * 0.12, lb = 0.94 + r() * 0.12;
     let win = pa * la > pb * lb;
@@ -1252,7 +1279,7 @@ const Game = (() => {
     const pe = pot ? pa * RBP_X : pa;
     // 劇本：輸的一方 HP 歸零，贏的一方剩下的 HP 跟戰力差有關
     const ratio = win ? pb / pe : pe / pb;
-    const winnerLeft = left(ratio);
+    const winnerLeft = left(ratio); let finLeft = winnerLeft;
     const rounds = 8;
     const lossW = 100 - winnerLeft; // 贏家總共被扣的血
     const dmgFor = (total, n) => {
@@ -1267,7 +1294,8 @@ const Game = (() => {
     // 輸家先攻、贏家後攻，所以最後一擊一定是贏家
     let hits = Array.from({ length: rounds }, (_, i) => (i % 2 === 0 ? { by: L, d: toWinner[i >> 1] } : { by: W, d: toLoser[i >> 1] }));
     if (pot) {   // 有用紅豆丹：你先被打到一半以下 → 回滿 → 再打完
-      const pre = 52 + Math.floor(r() * 8), aft = 100 - pre + RBP_H, wl = Math.min(winnerLeft, aft - 4), toMe = [...dmgFor(pre, 3), ...dmgFor(win ? aft - wl : aft, 3)], toFoe = dmgFor(win ? 100 : 100 - winnerLeft, 6);
+      const pre = 52 + Math.floor(r() * 8), aft = 100 - pre + RBP_H, wl = Math.min(winnerLeft, aft - 4); if (win) finLeft = wl;
+      const toMe = [...dmgFor(pre, 3), ...dmgFor(win ? aft - wl : aft, 3)], toFoe = dmgFor(win ? 100 : 100 - winnerLeft, 6);
       const first = win ? 'b' : 'a'; let na = 0, nb = 0; hits = [];
       for (let k = 0; k < 12; k++) {
         const by = (k % 2 === 0) === (first === 'a') ? 'a' : 'b';
@@ -1284,7 +1312,7 @@ const Game = (() => {
       <div class="g-arena ${foe.boss ? 'boss' : ''}">
         <div class="g-sky"></div>
         <div class="g-f a" id="fA">${avatar(me.eq, me.look, 5)}</div>
-        <div class="g-f b" id="fB"><div class="flip">${avatar(foe.eq, foe.look, 5, { star: !!foe.boss })}</div></div>
+        ${foe.beast ? `<div class="g-beast" id="fBeast">${beastSvg(6.2)}</div>` : ''}<div class="g-f b" id="fB"><div class="flip">${avatar(foe.eq, foe.look, 5, { star: !!foe.boss, ref: foe.ref || 0 })}</div></div>
         <div class="g-ground"></div>
         <div id="gFx"></div>
       </div>
@@ -1307,6 +1335,17 @@ const Game = (() => {
         buySound(); $('#gLog').textContent = `🔴 紅豆丹生效！回了 ${RBP_H}% 的血！`;
         timer = setTimeout(step, 1300); return;
       }
+      if (h.by === 'b' && foe.beast && $('#fBeast')) {
+        const roll = r(), bz = $('#fBeast'), boss = $('#fB'), me2 = $('#fA');
+        const one = (el, d, txt, cls) => { el.classList.remove('lunge', 'bite'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => { if (ended) return; me2.classList.remove('hurt'); void me2.offsetWidth; me2.classList.add('hurt'); hpA -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg ona'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = txt + `（-${d}）`; }, 260); };
+        if (roll < 0.34 && h.d >= 2) {   // 兩個連著打
+          const d1 = Math.ceil(h.d * 0.55), d2 = h.d - d1;
+          one(boss, d1, `${foe.name}和${foe.beast}一起出手！`, 'lunge');
+          setTimeout(() => { if (!ended) one(bz, d2, `${foe.name}和${foe.beast}一起出手！`, 'bite'); }, 560);
+          timer = setTimeout(step, 1750); return;
+        }
+        if (roll < 0.67) { one(bz, h.d, `${foe.beast}撲了上來！`, 'bite'); timer = setTimeout(step, 1300); return; }
+      }
       const atk = h.by === 'a' ? $('#fA') : $('#fB'), def = h.by === 'a' ? $('#fB') : $('#fA');
       atk.classList.remove('hit', 'lunge'); def.classList.remove('hurt'); void atk.offsetWidth;
       atk.classList.add('lunge');
@@ -1328,8 +1367,8 @@ const Game = (() => {
     const end = () => {
       if (ended) return;
       ended = true; clearTimeout(timer);
-      hpA = win ? winnerLeft : 0; hpB = win ? 0 : winnerLeft; show();
-      (win ? $('#fB') : $('#fA')).classList.add('down');
+      hpA = win ? finLeft : 0; hpB = win ? 0 : winnerLeft; show();
+      (win ? $('#fB') : $('#fA')).classList.add('down'); if (win && $('#fBeast')) $('#fBeast').classList.add('down');
       const msg = onEnd(win);
       win ? winSound() : null;
       setTimeout(() => {

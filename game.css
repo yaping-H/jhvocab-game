@@ -628,3 +628,14 @@ main { padding-bottom: 96px; }
 .g-f.g-heal { filter: drop-shadow(0 0 14px #ff6b6b) brightness(1.15); transition: filter .3s; }
 .g-dmg.g-dmg-heal { color: #fff; text-shadow: 2px 2px 0 #2f9e44, -2px -2px 0 #2f9e44; font-size: 26px; }
 .g-item.g-rbp { border-color: #e03131; background: #fff5f5; margin-bottom: 8px; }
+
+/* 第二隻魔王：血煞魔尊＋妖獸「噬月魘狼」（2026-12-19） */
+.g-b2pic { position: relative; width: calc(var(--s) * 32 * 1.45px); height: calc(var(--s) * 30px + var(--s) * 20px); }
+.g-boss .g-bosssw { background: transparent; color: #f1e8ff; border: 1px solid #c9b8ec; margin: 6px 0 0 6px; }
+.g-b2pic .g-beastsvg { position: absolute; left: 0; top: 0; filter: drop-shadow(0 0 8px #ff4d4d); }
+.g-b2man { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); }
+.g-beast { position: absolute; right: calc(16% - 49px); bottom: 105px; filter: drop-shadow(0 0 10px #ff4d4d); transition: transform .25s, opacity .6s; }
+.g-beast.bite { animation: g-bite .55s ease-out; }
+@keyframes g-bite { 40% { transform: translateX(-110px) scale(1.12); } }
+.g-beast.down { opacity: .25; transform: translateY(30px); }
+@media (max-width: 560px) { .g-beast { right: calc(8% - 27px); bottom: 110px; } .g-beast svg { width: 130px; height: 106px; } }
