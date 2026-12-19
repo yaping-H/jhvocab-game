@@ -96,9 +96,20 @@
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
         ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
+      else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
     return out;
+  }
+  // 靈魚池：以後改的那份為準，但另一份有、這份沒有的魚要留下（魚不會被賣掉或刪掉）。
+  // 以前整份蓋掉：另一個分頁／網站還開著舊的靈魚池、晚一點存檔，就把剛買的魚蓋掉了（2026-12-19 使用者：買了粉色河豚不見）
+  function mergeTank(x, y, xNewer) {
+    const N = xNewer ? x : y, O = xNewer ? y : x;
+    const id = f => f.u || `${f.sp}|${(f.col || [])[0]}|${f.n}`;
+    const have = new Set((N.fish || []).map(id));
+    const add = (O.fish || []).filter(f => !have.has(id(f)));
+    if (!add.length) return N;
+    return { ...N, fish: [...(N.fish || []), ...add], seq: Math.max(N.seq || 0, O.seq || 0) };
   }
   // 其他網站賺的金幣 {d: {裝置: {日期: 金幣}}}：每台每天只會變多，兩邊取大的（不會因為同時存而少算）
   function mergeCoinx(x, y) {

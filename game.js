@@ -1472,7 +1472,8 @@ const Game = (() => {
   credit();
   // 練習畫面右邊的寶箱進度（2026-12-18 使用者）：還沒發現＝練了幾組／3；發現了＝鑰匙拼圖幾片／4
   // 補送（2026-12-18 使用者）：帳號代號的雜湊對上就送一次（不放代號本身）；記在 G.gifts，同一份只送一次
-  const GIFTS = [{ h: 'f7db048806ae9540eb2b', k: 'g1218a', fish: ['jelly', 1, 3], ls: 20, msg: '補送給你：藍色水母（大魚）和 2 顆中品靈石' }];
+  const GIFTS = [{ h: 'f7db048806ae9540eb2b', k: 'g1218a', fish: ['jelly', 1, 3], ls: 20, msg: '補送給你：藍色水母（大魚）和 2 顆中品靈石' },
+    { h: 'ae0b4c7eaa795722ff5e', k: 'g1219puf', fish: ['puffer', 1, 0], msg: '補送給你：粉紅河豚（小小魚），之前買了卻沒進靈魚池' }];   // 2026-12-19 使用者
   async function claimGifts() {
     let id = ''; try { id = (JSON.parse(localStorage.getItem('jhvocab-sync') || '{}') || {}).id || ''; } catch (e) { /* */ }
     if (!id || !(window.crypto && crypto.subtle)) return;

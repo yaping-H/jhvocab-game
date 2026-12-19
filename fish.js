@@ -124,6 +124,10 @@ const Tank = (() => {
   T.gems = T.gems || {}; T.gemAll = T.gemAll || {}; T.floor = T.floor || []; T.gseq = T.gseq || 0; T.spring = T.spring || 0;   // spring：上古靈泉（滴）
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(T)); } catch (e) { /* ignore */ } try { if (typeof Game !== 'undefined' && Game.hud) Game.hud(); } catch (e) { /* */ } };   // hud：上面 🐠 的寶物數字跟著變
   const fmt = n => Math.round(n).toLocaleString('en-US');
+  // 商店裡寫出現在是哪個帳號（2026-12-19 使用者：買東西前看得到買在哪個帳號）
+  const acctLine = () => { const S = window.Sync, nm = S && S.on ? String(S.name || '').replace(/[<>&"]/g, '') : '';
+    return nm ? `👤 目前帳號：<b>${nm}</b>（買的東西存在這個帳號）` : '👤 目前是訪客：買的東西只存在這台，沒有存上雲端'; };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);   // 每條魚自己的編號：同步合併時用（2026-12-19）
 
   // 飽足度：剛餵飽是 1，每小時少一點，大約 2 天（48 小時）餓到 0
   const EMPTY_H = 48;
@@ -720,6 +724,7 @@ const Tank = (() => {
     screen(`<div class="stack g-page">
       ${Game.shopSwitch('tank', '<button class="btn gbtn fk-backtank" id="fkGo">🐠 返回靈魚池</button>')}
       <div class="g-tabs">${Object.entries(TABS).map(([k, v]) => `<button class="${k === tab ? 'on' : ''}" data-t="${k}">${v}</button>`).join('')}</div>
+      <p class="muted small" style="margin:0">${acctLine()}</p>
       <div class="g-shop">${rows}</div>
       <div class="row"><button class="btn ghost" id="fkVocab">📖 回單字</button></div>
     </div>`, { crumb: '靈魚池商店' });
@@ -755,7 +760,7 @@ const Tank = (() => {
       if (!Game.pay(item.p)) return;
       let opened = 0;
       if (kind === 'fish') {
-        T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
+        T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq, u: uid() });
         const topP = SHOPFISH[T.unl - 1].sp.p;   // 買到看得到的最貴那種：再開 2 種
         if (item.p >= topP && T.unl < SHOPFISH.length) { opened = Math.min(2, SHOPFISH.length - T.unl); T.unl += opened; }
       }
@@ -796,7 +801,7 @@ const Tank = (() => {
     if (kind === 'fish') {
       if (T.fish.length >= MAX_FISH) return { dup: true, n: SP[id].n, why: '靈魚池滿了' };
       const v = SP[id].vs[Math.random() < 0.5 ? 0 : 1];
-      T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
+      T.fish.push({ sp: id, col: [v.c, v.c2], g: 0, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq, u: uid() });
       save(); return { dup: false, n: `${SP[id].n}（${v.n}）小小魚` };
     }
     if (kind === 'food') { T.food += FOOD.portions; save(); return { dup: false, n: FOOD.n }; }
@@ -810,7 +815,7 @@ const Tank = (() => {
   function giftFish(id, vi = 0, g = 3) {
     if (!SP[id]) return false;
     const v = SP[id].vs[vi] || SP[id].vs[0];
-    T.fish.push({ sp: id, col: [v.c, v.c2], g, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq });
+    T.fish.push({ sp: id, col: [v.c, v.c2], g, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq, u: uid() });
     save(); return true;
   }
   setTimeout(() => { try { if (typeof Game !== 'undefined' && Game.credit) Game.credit(); } catch (e) { /* */ } }, 0);   // 單字術拉到的靈魚池獎品：Tank 好了再發一次
