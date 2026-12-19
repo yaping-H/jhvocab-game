@@ -362,7 +362,7 @@ const Game = (() => {
       ${inShop ? shopSwitch('chest') : ''}
       <div class="g-head"><h2>🎁 寶箱</h2></div>
       <div id="gKp">${kpHtml()}</div>
-      <p class="muted small" style="margin:0">每天完成「今日任務」，送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙，可以開 1 個寶箱。拼圖只能這樣拿，不能用金幣或靈石買。寶箱裡有金幣、靈石或魚飼料，還有機會掉出玄鐵碎片。</p>
+      <p class="muted small" style="margin:0">每天完成「今日任務」，送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙，可以開 1 個寶箱。拼圖只能這樣拿，不能用金幣或靈石買。寶箱裡有金幣、靈石或魚飼料，還會送 1 片玄鐵碎片。</p>
       <div class="g-chest-stage ${chf() ? '' : 'g-ch-none'}" id="gChStage">${chf() ? '' : '<div class="g-ch-q">？</div>'}${CHEST_SVG}<div class="g-ch-glow"></div><div class="g-ch-prize" id="gChPrize"></div></div>
       <div id="gChRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn g-chestgo big" id="gChGo" ${keys() && chf() ? '' : 'disabled'}>${!chf() ? chTease() : keys() ? '🔑 用鑰匙打開寶箱！' : '寶箱待開：完成今日任務拿拼圖'}</button></div>
@@ -385,7 +385,8 @@ const Game = (() => {
         if (key === 'food') { const g = Tank.grantPrize('food'); msg = `🎉 開到「${g.n}」！已經放進靈魚池`; }
         else if (k === 'ls' && !LSN[+v]) { G.ls = (G.ls || 0) + (+v); save(true); msg = `🎉 開到 <b>${v} 顆下品靈石</b>！已經放進靈石袋`; }
         else msg = grant(key).msg.replace('抽到', '開到');
-        if (!G.lu && Math.random() < 0.7) { const n = Math.random() < 0.3 ? 2 : 1; G.xt = (G.xt || 0) + n; save(true); msg += `<br>⛏️ 還掉出 <b>${n} 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
+        if (!G.lu) { const n = 1;   // 2026-12-19 使用者：寶箱先固定送 1 片
+          G.xt = (G.xt || 0) + n; save(true); msg += `<br>⛏️ 還掉出 <b>${n} 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
         $('#gChPrize').innerHTML = k === 'coin' ? '<span class="g-sl-emo">💰</span>' : k === 'ls' ? LS.icon(LSN[+v] || '下品', 44) + (LSN[+v] ? '' : `<b>×${v}</b>`) : '<span class="g-sl-emo">🍤</span>';
         $('#gChRes').innerHTML = msg;
         try { buySound(); } catch (e) { /* */ }
