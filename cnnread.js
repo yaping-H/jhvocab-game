@@ -3058,7 +3058,7 @@
         }
         if (duelBtn && !(typeof Game !== 'undefined' && Game.resultHtml)) { out.html = duelBtn + (out.html || ''); out.noAuto = true; const b0 = out.bind; out.bind = (...a) => { duelBind(); if (b0) b0(...a); }; }
         // 這一組有玩遊戲（聽寫遊戲、單字狙擊手）：結算畫面停住，不要 1 秒就跳下一組又開一個遊戲（2026-12-19）
-        if (r.gst && (r.gst.did.has('snipe') || r.gst.did.has('duel'))) out.noAuto = true;
+        if (curModes().some(m => m === 'snipe' || m === 'duel')) out.noAuto = true;
         return out;
       },
       onFinish: onFinish ? async () => onFinish() : null,
