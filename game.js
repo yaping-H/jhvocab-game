@@ -3,7 +3,7 @@
    存檔裡的靈石用「下品幾顆」記（G.ls）。匯率都在下面這張表，要改只改這裡 */
 const LS_RATE = {
   coin: 10000,                                                          // 1 顆下品＝幾金幣
-  grades: [['上品仙晶', 1000000], ['中品仙晶', 100000], ['下品仙晶', 10000], ['極品', 1000], ['上品', 100], ['中品', 10], ['下品', 1]],   // 仙晶（2026-12-19 使用者）：從極品開始每級 10 倍：下品 1 億、中品 10 億、上品 100 億金幣   // 每一級＝幾顆下品：10 下品＝1 中品，10 中品＝1 上品（使用者定的）
+  grades: [['星辰石', 10000], ['極品', 1000], ['上品', 100], ['中品', 10], ['下品', 1]],   // 星辰石（2026-12-19 使用者）：極品靈石的 10 倍＝1 億金幣，不分上中下品   // 每一級＝幾顆下品：10 下品＝1 中品，10 中品＝1 上品（使用者定的）
   sell: 0.9,                                                            // 換回金幣打 9 折：1 下品換 9,000（2026-12-15 使用者）
   streak: 10,                                                           // 連對幾題掉 1 顆下品
   // 突破獎勵（單位：下品幾顆；照境界順序：練氣、築基、結丹、元嬰、化神、煉虛、合體、大乘、渡劫）
@@ -17,10 +17,10 @@ window.LS = window.LS || (() => {
   const full = u => { const p = parts(u).slice(0, 2); return p.length ? p.map(([k, c]) => `${c.toLocaleString('en-US')} ${k}`).join(' ') : '0'; };
   const all = u => { const p = parts(u); return p.length ? p.map(([k, c]) => `${c.toLocaleString('en-US')} 顆${k}`).join('、') : '還沒有靈石'; };
   // 每一級不同顏色（2026-12-14 使用者）：下品 白、中品 綠、上品 藍、極品 紫（金光）
-  const COL = { 下品: ['#eef2f6', '#9aa5b1'], 中品: ['#7bd88f', '#2f9e44'], 上品: ['#74c0fc', '#1c64d9'], 極品: ['#d0a6ff', '#7b2cbf'], 下品仙晶: ['#ffe8a3', '#d4a017'], 中品仙晶: ['#ffb37a', '#e8590c'], 上品仙晶: ['#ff8fa3', '#c2255c'] };
-  const nm = k => /仙晶$/.test(k) ? k : k + '靈石';   // 名字：下品靈石、下品仙晶
+  const COL = { 下品: ['#eef2f6', '#9aa5b1'], 中品: ['#7bd88f', '#2f9e44'], 上品: ['#74c0fc', '#1c64d9'], 極品: ['#d0a6ff', '#7b2cbf'], 星辰石: ['#ffe8a3', '#d4a017'] };
+  const nm = k => k === '星辰石' ? k : k + '靈石';   // 名字：下品靈石、星辰石
   const icon = (k, w = 20) => { const [a, b] = COL[k] || COL['下品'];
-    return `<svg class="ls-ic${k === '極品' || /仙晶$/.test(k) ? ' top' : ''}" viewBox="0 0 20 24" width="${w}" height="${Math.round(w * 1.2)}" aria-hidden="true"><path d="M10 0 L18 7 L15 22 L5 22 L2 7Z" fill="${a}" stroke="${b}" stroke-width="1.6"/><path d="M10 0 L10 22 M2 7 L18 7" stroke="${b}" stroke-width=".9" opacity=".6"/><path d="M6 6 L9 3" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".9"/></svg>`; };
+    return `<svg class="ls-ic${k === '極品' || k === '星辰石' ? ' top' : ''}" viewBox="0 0 20 24" width="${w}" height="${Math.round(w * 1.2)}" aria-hidden="true"><path d="M10 0 L18 7 L15 22 L5 22 L2 7Z" fill="${a}" stroke="${b}" stroke-width="1.6"/><path d="M10 0 L10 22 M2 7 L18 7" stroke="${b}" stroke-width=".9" opacity=".6"/><path d="M6 6 L9 3" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".9"/></svg>`; };
   const html = (u, n = 2) => { const p = parts(u).slice(0, n); return p.length ? p.map(([k, c]) => `<span class="ls-amt">${icon(k, 16)}${c.toLocaleString('en-US')} ${k}</span>`).join(' ') : `<span class="ls-amt">${icon('下品', 16)}0</span>`; };
   const top = u => { const p = parts(u); return p.length ? p[0][0] : '下品'; };
   if (!document.getElementById('lsCss')) { const st = document.createElement('style'); st.id = 'lsCss';
@@ -733,7 +733,7 @@ const Game = (() => {
     const qty = {}; GR.forEach(([, u]) => (qty[u] = 0));
     const name = u => LS.GR.find(g => g[1] === u)[0];
     // 最多幾顆：買＝扣掉其他已選的金幣；賣＝扣掉其他已選的靈石（高一級的會自動拆開）
-    const yi = n => n >= 1e8 ? `${(n / 1e8).toLocaleString('en-US')} 億` : fmt(n);   // 仙晶的價錢太長：寫成「1 億」（手機才放得下）
+    const yi = n => n >= 1e8 ? `${(n / 1e8).toLocaleString('en-US')} 億` : fmt(n);   // 星辰石的價錢太長：寫成「1 億」（手機才放得下）
     const maxOf = u => {
       let others = 0; for (const [, v] of GR) if (v !== u) others += qty[v] * (lsMode === 'b' ? price(v) : v);
       return lsMode === 'b' ? Math.max(0, Math.floor((G.coins - others) / price(u))) : Math.max(0, Math.floor(((G.ls || 0) - others) / u));
@@ -751,7 +751,7 @@ const Game = (() => {
             <button class="btn small-btn" data-q="1" aria-label="多一顆">＋</button></div>
           <button class="g-lsmax" type="button">最多</button>
         </div>`).join('')}</div>
-      <p class="muted small" style="margin:0">買 1 顆下品靈石要 10,000 金幣；賣回金幣是 9,000。10 顆下品＝1 顆中品，每一級都是 10 倍；極品靈石再上去是仙晶（下品仙晶 1 億金幣）。賣的時候這一級不夠，會自動拆高一級的。活動和商店，金幣不夠時也可以用靈石付。</p>
+      <p class="muted small" style="margin:0">買 1 顆下品靈石要 10,000 金幣；賣回金幣是 9,000。10 顆下品＝1 顆中品，每一級都是 10 倍；10 顆極品靈石＝1 顆星辰石（1 億金幣）。賣的時候這一級不夠，會自動拆高一級的。活動和商店，金幣不夠時也可以用靈石付。</p>
       <div class="g-lsbar2"><button class="btn primary big" id="gLsGo" disabled></button></div>
       <div class="row"><button class="btn g-backbig" id="gBack">← 返回</button></div>
     </div>`, { crumb: '靈石兌換' });
