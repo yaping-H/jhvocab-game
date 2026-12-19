@@ -2695,17 +2695,19 @@
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
       const allM = Practice.segments(curModes()).map(x => x.card || x.quiz[0]);
       const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel|snipe)/.test(m)).length);   // 錯題重作、遊戲版不算一項
-      const finish = sg => {
+      const finish = (sg, all) => {
         if (marked) return;
         const m = sg ? sg.card || sg.quiz[0] : '';
+        // 2026-12-19 使用者：聽寫要從頭練到尾，每一題都要答（打錯沒關係）才算；有跳過的題目不算這一項
+        if (/^spell/.test(m) && all === false) { toast(`${gName(gr)}：${m === 'spell' ? '聽寫難' : '聽寫易'}有題目跳過沒答，要每一題都答完才算`); return; }
         if (need > 1 && sg && !/^spell/.test(m)) {   // 聽寫做完一項就直接算完成
           const n = segDone(gr, m);
           if (n < need) { toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }
         }
-        marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
+        marked = true; r.gst.marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       };
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
-      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew); };
+      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew); };
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
       const segs = Practice.segments(curModes());
       let act = 'next', first = true;
@@ -2749,7 +2751,7 @@
           if (act === 'stop' || act === 'redo') break;
         } else {
           first = false;
-          act = await practice(r, gr, byId, sg.quiz, () => finish(sg), si === segs.length - 1);
+          act = await practice(r, gr, byId, sg.quiz, all => finish(sg, all), si === segs.length - 1);
           if (act !== 'stop') r.gst.did.add(sg.quiz[0]);   // 兩倍積分活動：這一組做過哪些項目
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
@@ -3040,7 +3042,8 @@
         const duelBind = () => { const b = document.getElementById('duelGo'); if (b) b.onclick = () => duelSeg(r, gr, byId, 'result'); };
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
-          if (!g.gd) g.gd = Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: '' };
+          // 2026-12-19 使用者「遊戲只練了一題怎麼送拉霸」：這一組的練習真的做完（算讀完）才算天機寶鼎、連續三組、活動券；只玩遊戲不算
+          if (!g.gd) g.gd = g.marked && Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: g.marked ? '' : '這一組還沒練完（只玩遊戲不算），天機寶鼎和活動券要練完練習題才算。' };
           battleOffer();
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, ...g.gd });
           // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；天機寶鼎留在上面，之後再拉

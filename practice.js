@@ -501,9 +501,10 @@
         hit(P, ok);   // 萬一題目沒有先回報
       }
       got.forEach((ok, k) => { if (ok == null) return; P.total++; if (ok) P.right++; else P.wrong.add(list[k]); });
+      for (let k = 0; k < list.length; k++) if (got[k] == null) P.skipped = true;   // 有題目按「下一個」跳過沒答（2026-12-19 使用者：聽寫要每一題都答才算）
     }
     if (!alive(P)) return "stop";
-    if (P.onFinish && !P.finished) { P.finished = true; await P.onFinish(); }   // 例如：記成今天讀過
+    if (P.onFinish && !P.finished) { P.finished = true; await P.onFinish(!P.skipped); }   // 例如：記成今天讀過
     if (!alive(P)) return "stop";
     if (P.summary === false) { stop(); return "done"; }   // 後面還有閃卡：先不出總結
     return summary(P);
