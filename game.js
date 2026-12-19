@@ -1165,6 +1165,26 @@ const Game = (() => {
   const rootTag = () => { const rt = window.Growth && Growth.root && Growth.root(); if (rt) return `<span class="g-title" style="background:${rt.c};margin:0 4px 0 0" title="實力測驗測出的天資（${rt.est.toLocaleString()} 字）">🔮 ${rt.n}</span>`;
     const t = window.Growth && Growth.lv && Growth.lv() && Growth.tested && !Growth.tested();   // 算好了、但還沒做過實力測驗
     return t ? '<span class="g-title" style="background:#868e96;margin:0 4px 0 0" title="做實力測驗就會測出你的靈根">🔮 未測靈根</span>' : '🧍 '; };
+  // 💪 怎麼變強（2026-12-19 使用者：魔王挑戰前面放進度清單，讓小朋友每天看到自己在前進；寶箱、天機寶鼎掉碎片是驚喜，不寫來源）
+  function growHtml(CB, bossP) {
+    const L = [], ok = (d, t) => L.push(`<li class="${d ? 'ok' : ''}">${d ? '✓' : '○'} ${t}</li>`);
+    const eqd = SLOTS.filter(sl => G.eq[sl]), rf1 = eqd.filter(sl => (G.rf || {})[G.eq[sl]]).length, rf2 = eqd.filter(sl => (G.rf2 || {})[G.eq[sl]]).length;
+    ok(eqd.length >= SLOTS.length, `裝備：穿了 ${eqd.length} / ${SLOTS.length} 個部位（商店買更好的）`);
+    if (eqd.length) ok(rf1 >= eqd.length, `一階淬鍊：身上裝備 ${rf1} / ${eqd.length} 件`);
+    if (G.lu) ok(true, '玄鐵爐');
+    else if ((G.xt || 0) >= XT_NEED) ok(false, `玄鐵爐：碎片集滿了，再練 ${Math.max(0, XT_Q - (G.xtq || 0))} 組單字（${G.xtq || 0} / ${XT_Q}）`);
+    else ok(false, `玄鐵碎片 ${G.xt || 0} / ${XT_NEED}（集滿可以做玄鐵爐）`);
+    if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} / 10（讀小說拿）`);
+    ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（讀小說拿）`);
+    if (G.rbp) ok(true, `紅豆丹 ${G.rbp} 顆（血少一半時自動回血）`);
+    if (G.accHist.length) {
+      const cur = bossSkill(), gp = gearPower(G.eq) * (1 + zjRate());
+      const need = gp > 0 ? Math.pow(bossP * 2 / gp, 2 / 3) : 9;
+      const c = Math.round(cur * 100), n = Math.ceil(need * 100);
+      ok(cur >= need, need > 1 ? `答對率 ${c}%：就算 100% 也還差一點，先把上面的變強，或帶紅豆丹` : cur >= need ? `答對率 ${c}%，已經夠打${CB.name}（要 ${n}%）` : `答對率 ${c}%，要 ${n}% 才打得過${CB.name}`);
+    }
+    return `<div class="g-grow"><b>💪 怎麼變強</b><ul>${L.join('')}</ul></div>`;
+  }
   function showChar(back) {
     setTimeout(calcWordLv, 0);
     founder();
@@ -1195,6 +1215,7 @@ const Game = (() => {
       <div class="card g-boss">
         <div class="g-boss-pic" ${CB.glow ? `style="background:radial-gradient(${CB.glow}66, transparent 70%)"` : ''}>${bossPic(CB, 3)}</div>
         <div><b>${CB === BOSS ? '最終目標' : CB === BOSSES()[bossTop()] ? '新的魔王' : '以前的魔王'}：${CB.name}</b>${bossWins(CB) ? ' <span class="g-title" style="background:#2b8a3e;margin-left:4px">已擊敗</span>' : ''}<p class="muted small" style="margin:4px 0">${CB.desc || '開場把你打飛的神秘高手。'}你的戰力 <b>${fmt(bp)}</b>／${CB.beast ? '他們' : '他'}的戰力 <b>${fmt(bossP)}</b></p>
+        ${growHtml(CB, bossP)}
         <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${CB.name}</button>${BOSSES().slice(0, bossTop() + 1).filter(b => b !== CB).map(b => `<button class="btn ghost small-btn g-bosssw" data-bi="${BOSSES().indexOf(b)}">${BOSSES().indexOf(b) === bossTop() ? '→ 回去挑戰' : '↺ 改打'}${b.name}</button>`).join('')}
         <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
       </div>
