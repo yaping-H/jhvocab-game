@@ -671,7 +671,7 @@ const Game = (() => {
       function done() {
         const g = grant(prize.key);
         let xtMsg = '';   // 2026-12-19 使用者：拉霸也有 5% 拿到玄鐵碎片
-        if (!G.lu && Math.random() < 0.05) { G.xt = (G.xt || 0) + 1; save(true); xtMsg = `<br>⛏️ 還掉出 <b>1 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
+        if (!G.lu && Math.random() < (sup ? 0.1 : 0.05)) { G.xt = (G.xt || 0) + 1;   /* 超高級 10% */ save(true); xtMsg = `<br>⛏️ 還掉出 <b>1 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
         document.getElementById('gSlRes').innerHTML = `<div class="g-slot-prize ${g.dup ? 'dup' : ''}"><div class="g-slot-pic">${prize.pic(70)}</div><div>${g.msg}${xtMsg}</div></div>`;
         winSound(); hud();
         spinning = false;
