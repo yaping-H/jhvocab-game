@@ -121,7 +121,7 @@ const Game = (() => {
   // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完固定 1 片，以後加文法）：記在 G.xf
   // 熔爐（2026-12-19 使用者「熔爐讓他先去買好了」「1個星辰石」）：放 10 片字訣碎片煉出字訣術第一層＝攻擊時 10% 機會連擊兩次（戰力×1.1）
   // 玄鐵爐（2026-12-19 使用者）：開寶箱有機會掉玄鐵碎片（G.xt）；集滿 10 片後再練 20 組單字（新學、複習都算，G.xtq）就能淬鍊成玄鐵爐＝自己做的熔爐（G.lu=2）
-  const XT_NEED = 10, XT_Q = 20, luName = () => (G.lu === 2 ? '玄鐵爐' : '熔爐'), xtTick = n => { if (!G.lu && (G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
+  const XT_NEED = 10, XT_Q = 20, luName = () => '玄鐵爐'   /* 2026-12-19 使用者：爐子只有玄鐵爐 */, xtTick = n => { if (!G.lu && (G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
   const LU_LS = 10000, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.1 * G.zj : 0);   // 2026-12-19 使用者：改成 10%
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
   const XF_NEED = {}, XF_LS = 10000;   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
@@ -1087,8 +1087,8 @@ const Game = (() => {
     bindShopSwitch(back);
     $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.s)));
     { const lb = document.getElementById('gBuyLu'); if (lb) lb.onclick = () => {
-      if (G.lu || (G.ls || 0) < LU_LS || !confirm('要用 1 顆星辰石買熔爐嗎？')) return;
-      G.ls -= LU_LS; G.lu = 1; save(true); hud(); buySound(); toast('🔥 買到熔爐了！集滿 10 片字訣碎片，就能在「我的角色」煉出字訣術', 3200);
+      if (G.lu || (G.ls || 0) < LU_LS || !confirm('要用 1 顆星辰石買玄鐵爐嗎？')) return;
+      G.ls -= LU_LS; G.lu = 1; save(true); hud(); buySound(); toast('🔥 買到玄鐵爐了！集滿 10 片字訣碎片，就能在「我的角色」煉出字訣術', 3200);
       showShop(back, slot);
     }; }
     if (document.getElementById('gBuyRbp')) $('#gBuyRbp').onclick = () => {
