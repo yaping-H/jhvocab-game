@@ -1692,7 +1692,7 @@
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
     const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
     const TB = [['vid', OWN ? '影片' : '影片選字'], ['today', (nb ? '② ' : '') + '今日任務'], ['new', (nb ? '① ' : '') + '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
-    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], TB[0], ['novel', '小說']] : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0]] : TB)   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
+    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], TB[0], ['novel', '小說']] : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0]] : TB)   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && window.NQE && NQE.on() ? nqeTab(tab === k) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -2396,6 +2396,11 @@
      - wordshu-add-word {word, zh, source}：加進生字（跟影片選字加的字一樣，排進新單字）；已經有的不重複加
      - wordshu-novel-complete {chapter, via}：讀完一章送金幣，每章只送一次；真的聽完 5,000，按「我讀完了」2,500 */
   const NOVEL_URL = 'https://wordshu-novel.pages.dev';
+  // 閱讀活動（2026-12-19 使用者「高倍積分活動 限時一周，每課答題完有高級拉霸」）：只有單字術（小說分頁）。
+  //   活動期間：閱讀測驗答對 ×3（3,000 → 9,000）；一章的題目全部答完（對錯都算）送 1 次超高級天機寶鼎，每章只送一次
+  const NQE = { from: Date.parse('2026-12-19T19:00:00+08:00'), to: Date.parse('2026-12-27T00:00:00+08:00'), x: 3,
+    on() { const t = Date.now(); return OWN && t >= this.from && t < this.to; }, end: '12/26（六）晚上 12 點' };
+  window.NQE = NQE;
   function novelMsg(e) {
     if (e.origin !== NOVEL_URL) return;   // 只接受小說網站
     const d = e.data || {};
@@ -2412,18 +2417,25 @@
       toast(`加入「${lem}」了，會排進新單字（第一天）`);
     } else if (d.type === 'wordshu-quiz-hello') {   // 小說閱讀測驗（2026-12-19 使用者；測試中，只給測試帳號）
       const src = e.source;
-      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true }, NOVEL_URL); } catch (e2) { /* */ } });   // 2026-12-19 使用者：開放給所有人
+      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, ev: NQE.on() ? { x: NQE.x, end: NQE.end } : null }, NOVEL_URL); } catch (e2) { /* */ } });   // 2026-12-19 使用者：開放給所有人
     } else if (d.type === 'wordshu-novel-quiz' && d.chapter && d.ok) {   // 第一次就答對一題 3,000（使用者定），每題只給一次
       const key = 'novelq:' + d.chapter + ':' + (+d.q || 0), src = e.source;
       let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-novelq') || '{}'); } catch (e2) { /* */ }
       const st = load(); st.novelq = st.novelq || {};   // 記在存檔裡（跟著帳號同步），換裝置也不會重拿
       let got = 0;
       if (!given[key] && !st.novelq[key]) {
-        got = window.Game && Game.earn ? Game.earn(key, 3000) || 0 : 0;
+        got = window.Game && Game.earn ? Game.earn(key, NQE.on() ? 3000 * NQE.x : 3000) || 0 : 0;   // 活動期間 ×3
         if (got) { given[key] = 1; localStorage.setItem('cnr-novelq', JSON.stringify(given)); st.novelq[key] = { d: ymd(), n: got }; save(st); }
       }
       // 告訴小說那一頁：真的加了多少（小說那邊在按鈕上跳「+3,000」、放金幣聲；0＝這題拿過了）（2026-12-19 使用者）
       try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got }, NOVEL_URL); } catch (e2) { /* */ }
+    } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：活動期間送 1 次超高級天機寶鼎（每章一次，記在存檔）
+      const src = e.source, st = load(); st.novelqd = st.novelqd || {};
+      let sup = 0;
+      if (NQE.on() && !st.novelqd[d.chapter] && window.Game && Game.addSup) { Game.addSup(); sup = 1; st.novelqd[d.chapter] = ymd(); save(st); }
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, sup }, NOVEL_URL); } catch (e2) { /* */ }
+    } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
+      Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
       const key = 'novelReward:' + d.chapter;
       if (localStorage.getItem(key)) return;
@@ -2805,6 +2817,22 @@
     mark(gr) { let x = {}; try { x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); } catch (e) { /* */ } if (x.d !== ymd()) x = { d: ymd(), k: {} }; x.k[this.key(gr)] = 1; localStorage.setItem('cnr-tri', JSON.stringify(x)); },
     end() { return '12/22 中午 12:00'; },
   };
+  // 閱讀活動：小說分頁的按鈕發亮，上面浮一個小牌子（2026-12-19 使用者）
+  function nqeTab(cur) {
+    if (!document.getElementById('nqeCss')) {
+      const st = document.createElement('style'); st.id = 'nqeCss';
+      st.textContent = `.cnr-tabs { overflow:visible !important; }
+  .nqe-b { position:relative; overflow:visible !important; animation:nqeGlow 1.3s ease-in-out infinite; border-color:#f76707 !important; }
+  .nqe-b:not(.primary) { color:#d9480f !important; }
+  .nqe-tag { position:absolute; left:50%; bottom:calc(100% + 4px); transform:translateX(-50%); white-space:nowrap; background:linear-gradient(160deg,#ff922b,#f76707); color:#fff; border-radius:10px; padding:3px 8px; font:800 11.5px/1.25 sans-serif; text-align:center; box-shadow:0 3px 10px rgba(0,0,0,.18); pointer-events:none; animation:nqeBob 1.6s ease-in-out infinite; z-index:5; }
+  .nqe-tag:after { content:''; position:absolute; left:50%; top:100%; margin-left:-5px; border:5px solid transparent; border-top-color:#f76707; }
+  .nqe-tag b { font-size:12.5px; }
+  @keyframes nqeGlow { 0%,100% { box-shadow:0 0 0 0 rgba(247,103,7,.65); } 50% { box-shadow:0 0 0 8px rgba(247,103,7,0); } }
+  @keyframes nqeBob { 50% { transform:translate(-50%,-3px); } }`;
+      document.head.appendChild(st);
+    }
+    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b> 限時一週<br>每課答完送🌟高級拉霸</span>小說</button>`;
+  }
   function triCss() {
     if (document.getElementById('triCss')) return;
     const st = document.createElement('style'); st.id = 'triCss';
