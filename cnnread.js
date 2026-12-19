@@ -1684,13 +1684,14 @@
 
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
-  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell', 'retry', 'duel'];
+  const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell', 'retry', 'duel', 'snipe'];
   const DEF_MODES = ['flash', 'listen', 'zh', 'vowel'];   // 沒自己改過的人：閃卡 → 聽音選字 → 看英選中 → 母音填空（2026-12-17 使用者）
   const curModes = () => {
     const s = load(), m = (s.modes || []).filter(x => MODE_KEYS.includes(x)), out = m.length ? m : DEF_MODES.slice();
     // 聽寫遊戲（2026-12-18 使用者）：每個人的練習最後都加上；自己在練習模式拿掉的就不再加
     // 2026-12-19 使用者：聽寫遊戲先從練習步驟拿掉，改成結算畫面的「🎮 聽寫遊戲挑戰」按鈕（想玩再按）
-    return out.filter(x => x !== 'duel');
+    // 2026-12-19 使用者：遊戲（聽寫遊戲、單字狙擊手）放回練習模式，預設不勾。以前自動加進去的聽寫遊戲先拿掉，之後自己勾的才算（g2）
+    return s.g2 ? out : out.filter(x => x !== 'duel');
   };
   // 聽寫遊戲測試中（2026-12-18 使用者：先只給測試帳號玩，明天測完再開放）；帳號只存雜湊，不放明碼
   const DUEL_TESTERS = ['dc3e05c0e67f90ff2dcfbfe4a91a5c204f1b063d2d9770d1ecfd685020ef71a3'];
@@ -1703,7 +1704,7 @@
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
-    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); }, sumHost || null);
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
     // 兩倍積分活動期間：「設定練習模式」一直發光，旁邊寫活動提示（2026-12-18 使用者）
     if (TRI.on()) {
@@ -1712,7 +1713,7 @@
       at.classList.add('tri-glow');
       if (sum && !at.querySelector('.tri-tip')) {
         const tip = document.createElement('div'); tip.className = 'tri-tip';
-        tip.innerHTML = `🔥 <b>三倍積分</b>到 ${TRI.end()}：${window.DUEL_ON ? '結算時玩「聽寫遊戲挑戰」，或' : ''}練習加入「聽寫易＋錯題重作」，金幣 ×3 <u>說明</u>`;
+        tip.innerHTML = `🔥 <b>三倍積分</b>到 ${TRI.end()}：練習模式勾「聽寫遊戲」，或練習加入「聽寫易＋錯題重作」，金幣 ×3 <u>說明</u>`;
         tip.onclick = e => { e.stopPropagation(); triInfo(); };
         (sumHost ? sumHost : sum.parentNode).insertBefore(tip, sumHost ? null : sum.nextSibling);
       }
@@ -2693,7 +2694,7 @@
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
       const allM = Practice.segments(curModes()).map(x => x.card || x.quiz[0]);
-      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel)/.test(m)).length);   // 錯題重作、遊戲版不算一項
+      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel|snipe)/.test(m)).length);   // 錯題重作、遊戲版不算一項
       const finish = sg => {
         if (marked) return;
         const m = sg ? sg.card || sg.quiz[0] : '';
@@ -2733,6 +2734,11 @@
         } else if (sg.quiz[0] === 'duel') {
           first = false;
           act = await duelSeg(r, gr, byId, si === segs.length - 1);
+          if (!alive(r)) return;
+          if (act === 'stop' || act === 'redo') break;
+        } else if (sg.quiz[0] === 'snipe') {
+          first = false;
+          act = await snipeSeg(r, gr, byId, si === segs.length - 1);
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
         } else if (sg.quiz[0] === 'retry') {
@@ -2834,6 +2840,47 @@
       };
       const chk = setInterval(() => { if (!ov.isConnected) clearInterval(chk); else if (!alive(r)) { clearInterval(chk); close(); res('stop'); } }, 500);
     });
+  }
+
+  /* 單字狙擊手（2026-12-19 使用者，Willy 原創，sniper.js 第一次用到才載入）：上面出中文，射中對的英文；用這一組的字
+     贏了：新字的組 5,000 金幣、複習的組 3,000 金幣，同一組每天只送一次；一般版沒有金幣，只能玩 */
+  function loadSniper() {
+    if (window.Sniper) return Promise.resolve(true);
+    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261219'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
+  }
+  async function snipeSeg(r, gr, byId, last) {
+    const fin = async () => (last ? practice(r, gr, byId, [], null, true) : 'next');   // 最後一步：照樣出這一組的結算
+    const wobj = gr.ids.map(id => byId.get(id)).filter(Boolean);
+    if (!wobj.length || !(await loadSniper())) { if (!wobj.length) return 'next'; toast('單字狙擊手載入失敗，先跳過'); return fin(); }
+    if (!alive(r)) return 'stop';
+    const z1 = w => String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim();
+    const hasG = typeof Game !== 'undefined' && Game.earn;
+    const wasNew = !!(r.gst && r.gst.wasNew), amt = wasNew ? 5000 : 3000;
+    const key = 'snp:' + gr.ids.join(',') + ':' + ymd();
+    try { player && player.pauseVideo(); } catch (e) { /* */ }
+    try { Speech.stop(); } catch (e) { /* */ }
+    const game = Sniper.open({
+      title: gName(gr), closeLabel: last ? '完成 ✓' : '繼續 ▶',
+      words: wobj.map(w => ({ en: w.w, zh: z1(w) })),
+      pool: allW().filter(w => w.added).slice(0, 200).map(w => ({ en: w.w, zh: z1(w) })),
+      say: en => { const w = wobj.find(x => x.w === en); try { Speech.stop(); if (w) sayW(w); else Speech.say(en, 0.85); } catch (e) { /* */ } },
+      reward: hasG ? `${amt.toLocaleString()} 金幣（每組每天一次）` : '',
+      onEnd: res => {
+        if (r.gst) r.gst.did.add('snipe');
+        if (!res.won || !hasG) return '';
+        let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-snp') || '{}'); } catch (e) { /* */ }
+        if (given.d !== ymd()) given = { d: ymd(), k: {} };
+        if (given.k[key]) return '（這一組今天的獎勵已經拿過了）';
+        const n = Game.earn(key, amt) || 0; if (r.gst) r.gst.coins += n;
+        given.k[key] = 1; localStorage.setItem('cnr-snp', JSON.stringify(given));
+        return n ? `<b style="color:#ffd98a">獲得 ${n.toLocaleString()} 金幣 🎉</b>` : '';
+      },
+    });
+    // 練習被關掉（回列表、上一頁）：遊戲畫面也一起關，不會卡住
+    const gone = new Promise(res => { const chk = setInterval(() => { const ov = document.getElementById('snpOv'); if (!ov) clearInterval(chk); else if (!alive(r)) { clearInterval(chk); ov.remove(); res('stop'); } }, 500); });
+    const x = await Promise.race([game.then(() => 'done'), gone]);
+    if (x === 'stop' || !alive(r)) return 'stop';
+    return fin();
   }
 
   async function retrySeg(r, gr, byId, last, title) {
@@ -2988,7 +3035,7 @@
         // 一定要交，不然 battle.js 會拿到上一次「學新字／複習」留下的舊字。補充包自動接下一組就不出怪
         const battleOn = !!(window.Battle && Battle.offer) && !(r.p.mode === 'all' && deckSel() === 'sup');
         const battleOffer = () => { if (battleOn) Battle.offer(words, gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP)); };
-        const duelBtn = window.DUEL_ON ? '<div style="text-align:center;margin:8px 0"><button class="btn" id="duelGo" style="font-size:17px;padding:10px 18px;border-color:#e0a526;background:#fff4d6;font-weight:700">🎮 聽寫遊戲挑戰</button></div>' : '';
+        const duelBtn = false ? '<div style="text-align:center;margin:8px 0"><button class="btn" id="duelGo" style="font-size:17px;padding:10px 18px;border-color:#e0a526;background:#fff4d6;font-weight:700">🎮 聽寫遊戲挑戰</button></div>' : '';
         const duelBind = () => { const b = document.getElementById('duelGo'); if (b) b.onclick = () => duelSeg(r, gr, byId, 'result'); };
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
@@ -3010,6 +3057,8 @@
           if (out.html) { out.noAuto = true; out.bind = () => Battle.bind(); }
         }
         if (duelBtn && !(typeof Game !== 'undefined' && Game.resultHtml)) { out.html = duelBtn + (out.html || ''); out.noAuto = true; const b0 = out.bind; out.bind = (...a) => { duelBind(); if (b0) b0(...a); }; }
+        // 這一組有玩遊戲（聽寫遊戲、單字狙擊手）：結算畫面停住，不要 1 秒就跳下一組又開一個遊戲（2026-12-19）
+        if (r.gst && (r.gst.did.has('snipe') || r.gst.did.has('duel'))) out.noAuto = true;
         return out;
       },
       onFinish: onFinish ? async () => onFinish() : null,
