@@ -1133,6 +1133,7 @@ const Game = (() => {
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
+          ${G.zf ? `<div class="g-statline muted small">${G.zf >= 10 ? '📜 字訣碎片微微發光……好像能煉出什麼「字訣術」，但還缺了一件寶物' : `📜 集滿 10 片字訣碎片，似乎能感應到什麼……（${G.zf} / 10）`}</div>` : ''}
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
           <div class="g-mine-btns"><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? '🎁 寶箱（待開）' : '🎁 ' + chTease()} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
         </div>
