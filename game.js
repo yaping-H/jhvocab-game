@@ -122,7 +122,7 @@ const Game = (() => {
   // 熔爐（2026-12-19 使用者「熔爐讓他先去買好了」「1個星辰石」）：放 10 片字訣碎片煉出字訣術第一層＝攻擊時 10% 機會連擊兩次（戰力×1.1）
   // 玄鐵爐（2026-12-19 使用者）：開寶箱有機會掉玄鐵碎片（G.xt）；集滿 10 片後再練 20 組單字（新學、複習都算，G.xtq）就能淬鍊成玄鐵爐＝自己做的熔爐（G.lu=2）
   const XT_NEED = 10, XT_Q = 20, luName = () => '玄鐵爐'   /* 2026-12-19 使用者：爐子只有玄鐵爐 */, xtTick = n => { if (!G.lu && (G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
-  const LU_LS = 10000, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.1 * G.zj : 0);   // 2026-12-19 使用者：改成 10%
+  const LU_LS = 1000 /* 2026-12-19 使用者：星辰石太貴，改 1 顆極品靈石 */, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.1 * G.zj : 0);   // 2026-12-19 使用者：改成 10%
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
   const XF_NEED = {}, XF_LS = 10000;   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
   const xfNeed = it => XF_NEED[it.s] || 10;
@@ -1070,7 +1070,7 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
       <!-- 2026-12-19 使用者：玄鐵爐和紅豆丹都標 1 顆星辰石，但永遠「缺貨」買不到（有錢也買不到）；拿到了也不能賣 -->
-      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>背整組單字有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : `<button class="btn primary small-btn" id="gBuyLu" ${(G.ls || 0) >= LU_LS ? '' : 'disabled'}>${(G.ls || 0) >= LU_LS ? '購買' : '星辰石不夠'}</button>`}</div>   <!-- 2026-12-19 使用者：玄鐵爐售價 1 顆星辰石，可以買（紅豆丹仍缺貨） -->
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>背整組單字有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : `<button class="btn primary small-btn" id="gBuyLu" ${(G.ls || 0) >= LU_LS ? '' : 'disabled'}>${(G.ls || 0) >= LU_LS ? '購買' : '靈石不夠'}</button>`}</div>   <!-- 2026-12-19 使用者：玄鐵爐售價 1 顆星辰石，可以買（紅豆丹仍缺貨） -->
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
@@ -1089,7 +1089,7 @@ const Game = (() => {
     bindShopSwitch(back);
     $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.s)));
     { const lb = document.getElementById('gBuyLu'); if (lb) lb.onclick = () => {
-      if (G.lu || (G.ls || 0) < LU_LS || !confirm('要用 1 顆星辰石買玄鐵爐嗎？')) return;
+      if (G.lu || (G.ls || 0) < LU_LS || !confirm('要用 1 顆極品靈石買玄鐵爐嗎？')) return;
       G.ls -= LU_LS; G.lu = 1; save(true); hud(); buySound(); toast('🔥 買到玄鐵爐了！集滿 10 片字訣碎片，就能在「我的角色」煉出字訣術', 3200);
       showShop(back, slot);
     }; }
