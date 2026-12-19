@@ -655,7 +655,7 @@
     await loadScripts(list);
     if (meta.dirty) schedule();
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { hiddenAt = Date.now(); if (meta.dirty) schedule(); }
+      if (document.hidden) { hiddenAt = Date.now(); if (meta.dirty) push(true); }   // 離開／切到別的 app：馬上存上雲端（手機切走後計時器會停，2026-12-19 使用者）
       else if (Date.now() - hiddenAt > 30000) { check(); setTimeout(check, 8000); }   // 從別的網站（單字術）回來：那邊可能還在上傳，晚一點再看一次（2026-12-15）
     });
     window.addEventListener('pagehide', () => { if (meta.dirty) push(true); });
