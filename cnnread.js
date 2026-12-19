@@ -2412,11 +2412,16 @@
       const src = e.source;
       Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: !!window.DUEL_ON }, NOVEL_URL); } catch (e2) { /* */ } });
     } else if (d.type === 'wordshu-novel-quiz' && d.chapter && d.ok && window.DUEL_ON) {   // 第一次就答對一題 3,000（使用者定），每題只給一次
-      const key = 'novelq:' + d.chapter + ':' + (+d.q || 0);
+      const key = 'novelq:' + d.chapter + ':' + (+d.q || 0), src = e.source;
       let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-novelq') || '{}'); } catch (e2) { /* */ }
-      if (given[key]) return;
-      const got = window.Game && Game.earn ? Game.earn(key, 3000) || 0 : 0;
-      if (got) { given[key] = 1; localStorage.setItem('cnr-novelq', JSON.stringify(given)); toast(`閱讀測驗答對了，+💰 ${got.toLocaleString()}`); }
+      const st = load(); st.novelq = st.novelq || {};   // 記在存檔裡（跟著帳號同步），換裝置也不會重拿
+      let got = 0;
+      if (!given[key] && !st.novelq[key]) {
+        got = window.Game && Game.earn ? Game.earn(key, 3000) || 0 : 0;
+        if (got) { given[key] = 1; localStorage.setItem('cnr-novelq', JSON.stringify(given)); st.novelq[key] = { d: ymd(), n: got }; save(st); }
+      }
+      // 告訴小說那一頁：真的加了多少（小說那邊在按鈕上跳「+3,000」、放金幣聲；0＝這題拿過了）（2026-12-19 使用者）
+      try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
       const key = 'novelReward:' + d.chapter;
       if (localStorage.getItem(key)) return;
