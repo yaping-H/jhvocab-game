@@ -617,3 +617,10 @@ main { padding-bottom: 96px; }
 }
 /* 手機：武器那些字略大 */
 @media (max-width: 460px) { .g-char-top .g-slot span { font-size: 12.5px; width: 4.2em; } }
+
+/* 收納箱（2026-12-19） */
+.fk-bxbox { max-height:86vh; overflow:auto; gap:8px; }
+.fk-bxlist { display:flex; flex-direction:column; gap:6px; }
+.fk-bxrow { display:flex; align-items:center; gap:8px; background:#f1f7ff; border-radius:12px; padding:4px 8px; }
+.fk-bxpic { flex:none; width:48px; display:flex; justify-content:center; }
+.fk-bxn { flex:1; font-weight:700; font-size:14px; }

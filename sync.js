@@ -106,10 +106,10 @@
   function mergeTank(x, y, xNewer) {
     const N = xNewer ? x : y, O = xNewer ? y : x;
     const id = f => f.u || `${f.sp}|${(f.col || [])[0]}|${f.n}`;
-    const have = new Set((N.fish || []).map(id));
-    const add = (O.fish || []).filter(f => !have.has(id(f)));
-    if (!add.length) return N;
-    return { ...N, fish: [...(N.fish || []), ...add], seq: Math.max(N.seq || 0, O.seq || 0) };
+    const have = new Set([...(N.fish || []), ...(N.box || [])].map(id));   // 收納箱（2026-12-19）：收起來／拿出來的魚不會因為合併又多一條
+    const add = (O.fish || []).filter(f => !have.has(id(f))), addB = (O.box || []).filter(f => !have.has(id(f)));
+    if (!add.length && !addB.length) return N;
+    return { ...N, fish: [...(N.fish || []), ...add], box: [...(N.box || []), ...addB], seq: Math.max(N.seq || 0, O.seq || 0) };
   }
   // 其他網站賺的金幣 {d: {裝置: {日期: 金幣}}}：每台每天只會變多，兩邊取大的（不會因為同時存而少算）
   function mergeCoinx(x, y) {
