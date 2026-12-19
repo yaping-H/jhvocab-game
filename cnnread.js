@@ -2397,7 +2397,8 @@
      - wordshu-novel-complete {chapter, via}：讀完一章送金幣，每章只送一次；真的聽完 5,000，按「我讀完了」2,500 */
   const NOVEL_URL = 'https://wordshu-novel.pages.dev';
   // 閱讀活動（2026-12-19 使用者「高倍積分活動 限時一周，每課答題完有高級拉霸」）：只有單字術（小說分頁）。
-  //   活動期間：閱讀測驗答對 ×3（3,000 → 9,000）；一章的題目全部答完（對錯都算）送 1 次超高級天機寶鼎，每章只送一次
+  //   活動期間：閱讀測驗答對 ×3（3,000 → 9,000）
+  //   一章的題目全部答完（對錯都算）：隨機送 1～3 片仙界碎片（第二階淬鍊用），每章只送一次，不限活動期間（2026-12-19 使用者：拉霸改成仙界碎片、隨機給）
   const NQE = { from: Date.parse('2026-12-19T18:00:00+08:00'), to: Date.parse('2026-12-27T00:00:00+08:00'), x: 3,
     on() { const t = Date.now(); return OWN && t >= this.from && t < this.to; }, end: '12/26（六）晚上 12 點' };
   window.NQE = NQE;
@@ -2429,11 +2430,11 @@
       }
       // 告訴小說那一頁：真的加了多少（小說那邊在按鈕上跳「+3,000」、放金幣聲；0＝這題拿過了）（2026-12-19 使用者）
       try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got }, NOVEL_URL); } catch (e2) { /* */ }
-    } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：活動期間送 1 次超高級天機寶鼎（每章一次，記在存檔）
+    } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：隨機送 1～3 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
-      let sup = 0;
-      if (NQE.on() && !st.novelqd[d.chapter] && window.Game && Game.addSup) { Game.addSup(); sup = 1; st.novelqd[d.chapter] = ymd(); save(st); }
-      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, sup }, NOVEL_URL); } catch (e2) { /* */ }
+      let xf = 0;
+      if (!st.novelqd[d.chapter] && window.Game && Game.addXf) { const r = Math.random(); xf = r < 0.6 ? 1 : r < 0.9 ? 2 : 3; Game.addXf(xf); st.novelqd[d.chapter] = ymd(); save(st); }
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
@@ -2831,7 +2832,7 @@
   @keyframes nqeBob { 50% { transform:translateY(-3px); } }`;
       document.head.appendChild(st);
     }
-    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b><br>答完送🌟高級拉霸</span>小說</button>`;
+    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b><br>答完送✨仙界碎片</span>小說</button>`;
   }
   function triCss() {
     if (document.getElementById('triCss')) return;

@@ -49,6 +49,10 @@ const Game = (() => {
     xuan: { n: '玄鐵', c: '#55627a', d: '#2f3a4f', l: '#a5d8ff', g: '#74c0fc' },
     qing: { n: '青冥', c: '#38d9a9', d: '#0c8a6c', l: '#c3fae8', g: '#63e6be' },
     zixiao: { n: '紫霄', c: '#9775fa', d: '#5f3dc4', l: '#ffe066', g: '#d0bfff' },
+    // 第二階淬鍊（仙界碎片，2026-12-19 使用者）：原本的顏色，亮的地方和光暈變金色
+    xuan2: { n: '仙・玄鐵', c: '#55627a', d: '#2f3a4f', l: '#ffe066', g: '#ffd43b' },
+    qing2: { n: '仙・青冥', c: '#38d9a9', d: '#0c8a6c', l: '#ffe066', g: '#ffd43b' },
+    zixiao2: { n: '仙・紫霄', c: '#9775fa', d: '#5f3dc4', l: '#fff3bf', g: '#ffd43b' },
     founder: { n: '開山', c: '#c92a2a', d: '#8f1d1d', l: '#ffd43b' },
   };
   // 裝備表：價格依「一組 10 字 × 5 種題型 = 50 題，首次答對 1000」設計。
@@ -112,7 +116,13 @@ const Game = (() => {
   const refName = it => RTIER[it.m].n + (it.kind ? RNOUN[it.kind] : RNOUN[it.s]);
   const refd = it => it && RTIER[it.m] ? { ...it, m: RTIER[it.m].m, n: refName(it), atk: it.atk && it.atk + 2, def: it.def && it.def + 1, spd: it.spd && it.spd + 2, rf: 1 } : it;
   // 自己身上的裝備：淬鍊過、又沒切回原本外觀 → 用淬鍊後的樣子
-  const eff = it => (it && (G.rf || {})[it.id] && !(G.rfOff || {})[it.id]) ? refd(it) : it;
+  // 第二階淬鍊（2026-12-19 使用者「要蒐集仙界碎片才能第二階淬鍊」「都可以 但需要的仙界碎片不一樣」）：先淬鍊過一階；
+  // 要 XF_NEED[部位] 片仙界碎片＋1 顆星辰石；名字前加「仙・」、金色光暈、能力再升一級
+  // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完隨機 1～3 片，以後加文法）：記在 G.xf
+  const XF_NEED = { weapon: 10, wings: 8, chest: 6, shield: 6, cape: 6, helmet: 4, legs: 4, boots: 4 }, XF_LS = 10000;
+  const xfNeed = it => XF_NEED[it.s] || 6;
+  const refd2 = it => { const r = refd(it); return r && r.rf ? { ...r, m: r.m + '2', n: '仙・' + r.n, atk: r.atk && r.atk + 2, def: r.def && r.def + 1, spd: r.spd && r.spd + 2, rf: 2 } : r; };
+  const eff = it => (it && (G.rf || {})[it.id] && !(G.rfOff || {})[it.id]) ? ((G.rf2 || {})[it.id] ? refd2(it) : refd(it)) : it;
   const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
   const QBIT = { listen: 1, zh: 2, fill: 4, cons: 8, spell: 16 };
   const PAY = { first: 500, fix: 200, review: 500, reviewFix: 100 };
@@ -929,7 +939,7 @@ const Game = (() => {
     const skin = SKINS[look.skin || 0], shirt = SHIRTS[look.shirt || 0], hair = HAIRS[look.hair || 0];
     const R = [];
     const r = (x, y, w, h, c) => R.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`);
-    const it = s => { const x = ITEM[eq[s]]; return opts.ref ? refd(x) : eq === G.eq ? eff(x) : x; };
+    const it = s => { const x = ITEM[eq[s]]; return opts.ref === 2 ? refd2(x) : opts.ref ? refd(x) : eq === G.eq ? eff(x) : x; };
     const mt = s => (it(s) ? MAT[it(s).m] : null);
     // 翅膀（在身體後面）
     const wg = it('wings');
@@ -1060,7 +1070,15 @@ const Game = (() => {
     $$('[data-rft]').forEach(b => (b.onclick = () => {
       const id = b.dataset.rft; G.rfOff = G.rfOff || {};
       if (G.rfOff[id]) delete G.rfOff[id]; else G.rfOff[id] = 1;
-      save(true); toast(G.rfOff[id] ? `換回「${ITEM[id].n}」的樣子` : `換成「${refName(ITEM[id])}」的樣子`); showShop(back, slot);
+      save(true); toast(G.rfOff[id] ? `換回「${ITEM[id].n}」的樣子` : `換成「${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}」的樣子`); showShop(back, slot);
+    }));
+    $$('[data-rf2]').forEach(b => (b.onclick = () => {
+      const it = ITEM[b.dataset.rf2], need = xfNeed(it);
+      if (!(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || (G.xf || 0) < need || (G.ls || 0) < XF_LS) return;
+      if (!confirm(`要用 ${need} 片仙界碎片和 1 顆星辰石，把「${refName(it)}」第二階淬鍊成「仙・${refName(it)}」嗎？`)) return;
+      G.xf -= need; G.ls -= XF_LS; (G.rf2 = G.rf2 || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
+      save(true); hud(); buySound(); toast(`🌟 第二階淬鍊成功！「仙・${refName(it)}」`, 2600);
+      showShop(back, slot);
     }));
     $('#gBack').onclick = back;
     $('#gToChar').onclick = () => showChar(back);
@@ -1075,7 +1093,13 @@ const Game = (() => {
     else if (ri < t.ri) { note = `🔒 境界不足：單字量要到「${REALM_N[t.ri]}」`; right = '<button class="btn ghost small-btn" disabled>境界不足</button>'; }
     else if (!own) { note = `先買到「${it.n}」才能淬鍊`; right = '<button class="btn ghost small-btn" disabled>還沒擁有</button>'; }
     else { note = `花 ${LS.full(t.cost)}靈石`; right = `<button class="btn primary small-btn" data-rf="${it.id}" ${(G.ls || 0) >= t.cost ? '' : 'disabled'}>${(G.ls || 0) >= t.cost ? '淬鍊' : '靈石不夠'}</button>`; }
-    return `<div class="g-item g-rf ${done ? 'done' : ri < t.ri ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>`;
+    let row2 = '';
+    if (done) {   // 第二階淬鍊（仙界碎片）
+      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), ok = xf >= need && (G.ls || 0) >= XF_LS;
+      const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
+      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `要 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石。仙界碎片：在單字術讀小說，每章閱讀測驗答完隨機送 1～3 片`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
+    }
+    return `<div class="g-item g-rf ${done ? 'done' : ri < t.ri ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
   }
   // 商店小圖：只畫這件裝備（穿在灰色人形上）
   const shopPic = it => avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 2.2);
@@ -1448,6 +1472,7 @@ const Game = (() => {
       const net = (o.n || 0) - (o.u || 0), snet = (o.ss || 0) - (o.su || 0);
       G.spins = Math.max(0, (G.spins || 0) + net - (G.spx[dev] || 0)); G.spx[dev] = net;
       G.lsx = G.lsx || {}; const lsa = (o.ls || 0) - (G.lsx[dev] || 0); if (lsa > 0) { G.ls = (G.ls || 0) + lsa; G.lsx[dev] = o.ls; }   // 單字術連對掉的下品靈石
+      G.xfx = G.xfx || {}; const xfa = (o.xf || 0) - (G.xfx[dev] || 0); if (xfa > 0) { G.xf = (G.xf || 0) + xfa; G.xfx[dev] = o.xf; }   // 單字術小說閱讀測驗拿到的仙界碎片
       G.sspins = Math.max(0, (G.sspins || 0) + snet - (G.sspx[dev] || 0)); G.sspx[dev] = snet;
       const pz = o.pz || [];
       // 靈魚池的獎品（飼料、魚、裝飾…）要等 fish.js 載入（Tank）才能發；以前一打開就發，Tank 還沒好 → 飼料、魚都沒進去（2026-12-18 修）
