@@ -2849,12 +2849,12 @@
      贏了：新字的組 5,000 金幣、複習的組 3,000 金幣，同一組每天只送一次；一般版沒有金幣，只能玩 */
   function loadSniper() {
     if (window.Sniper) return Promise.resolve(true);
-    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261219d'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
+    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261219e'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
   }
   async function snipeSeg(r, gr, byId, last) {
     const fin = async () => (last ? practice(r, gr, byId, [], null, true) : 'next');   // 最後一步：照樣出這一組的結算
     const wobj = gr.ids.map(id => byId.get(id)).filter(Boolean);
-    if (!wobj.length || !(await loadSniper())) { if (!wobj.length) return 'next'; toast('單字狙擊手載入失敗，先跳過'); return fin(); }
+    if (!wobj.length || !(await loadSniper())) { if (!wobj.length) return 'next'; toast('中翻英遊戲載入失敗，先跳過'); return fin(); }
     if (!alive(r)) return 'stop';
     const z1 = w => String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim();
     const hasG = typeof Game !== 'undefined' && Game.earn;

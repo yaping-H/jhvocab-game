@@ -88,7 +88,7 @@
     const old = document.getElementById('snpOv'); if (old) old.remove();
     const ov = document.createElement('div'); ov.id = 'snpOv';
     ov.innerHTML = `<style>${CSS}</style>
-      <div class="sp-top"><span class="t">🎯 單字狙擊手${opts.title ? '：' + esc(opts.title) : ''}</span><button class="sp-x">✕ 關閉</button></div>
+      <div class="sp-top"><span class="t">🎯 中翻英遊戲${opts.title ? '：' + esc(opts.title) : ''}</span><button class="sp-x">✕ 關閉</button></div>
       <div class="snp-hud"><span>⏱ <b class="h-t">${TIME}</b> 秒</span><span>✔ <b class="h-n">0</b>／${words.length}</span><span>🔥 連擊 <b class="h-c">0</b></span><span>分數 <b class="h-s">0</b></span></div>
       <div class="sp-bar"><i style="width:100%"></i></div>
       <div class="sp-ask"><small>射中這個意思的英文</small><div class="zh">—</div></div>
@@ -194,7 +194,7 @@
 
     // 開場說明（第一次看到）
     const intro = document.createElement('div'); intro.className = 'sp-end sp-start';
-    intro.innerHTML = `<div class="sp-card"><h2>🎯 單字狙擊手</h2>
+    intro.innerHTML = `<div class="sp-card"><h2>🎯 中翻英遊戲</h2>
       <p>上面會出現<b>中文</b>，在 4 張符靶裡射中<b>對的英文</b>。</p>
       <p>這一組 ${words.length} 個字<b>每個都要射中</b>才算過關，射錯的字等一下會再出來。</p>
       <p>${TIME} 秒內清完就勝利，連續射中分數更高。</p>

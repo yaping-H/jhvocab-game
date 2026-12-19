@@ -10,7 +10,7 @@
    words / pool: [{ w, zh, ph }]; speak(word) → Promise; actions: [{ key, label, primary, auto }]. */
 (function () {
   const MODES = {
-    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "聽寫拼字（難）", retry: "錯題重作", duel: "聽寫遊戲", snipe: "單字狙擊手",   // 單字狙擊手（2026-12-19 使用者，Willy 原創）
+    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "聽寫拼字（難）", retry: "錯題重作", duel: "聽寫遊戲", snipe: "中翻英遊戲",   // 單字狙擊手（2026-12-19 使用者，Willy 原創）
       // 聽寫遊戲：打字對戰遊戲，用這一組的字（2026-12-18 使用者）   // 錯題重作：這一組前面答錯的字，用答錯的那種題目再做一次（2026-12-18 使用者加回，放最後）
   };
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
@@ -513,7 +513,7 @@
   /* 練習模式：一排字塊。點一下變藍（要練），再點一下取消；按住拖曳換順序（手機要長按）。
      照字塊的順序做藍色的。開始練習後可以收成一行（modesFold）。
      modesUI(host, list, onChange)：list＝藍色的（照順序）；onChange(新的 list) */
-  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "聽音選字", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難", retry: "錯題重作", duel: "聽寫遊戲", snipe: "狙擊手" };
+  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "聽音選字", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難", retry: "錯題重作", duel: "聽寫遊戲", snipe: "中翻英" };
   const ORDER = Object.keys(MODES);
   const isCard = (m) => m === "flash" || m === "quick";
   function modesUI(host, list, onChange, sumHost) {
