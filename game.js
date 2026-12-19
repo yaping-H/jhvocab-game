@@ -1097,7 +1097,7 @@ const Game = (() => {
     if (done) {   // 第二階淬鍊（仙界碎片）
       const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), ok = xf >= need && (G.ls || 0) >= XF_LS;
       const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
-      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `要 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石。仙界碎片：在單字術讀小說，每章閱讀測驗答完隨機送 1～3 片`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
+      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `要 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石。仙界碎片：在單字術讀小說，每章閱讀測驗答完隨機送 1～3 片（仙界碎片或字訣碎片）`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
     }
     return `<div class="g-item g-rf ${done ? 'done' : ri < t.ri ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
   }
@@ -1132,6 +1132,7 @@ const Game = (() => {
           <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
+          ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
           <div class="g-mine-btns"><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? '🎁 寶箱（待開）' : '🎁 ' + chTease()} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
         </div>
@@ -1473,6 +1474,7 @@ const Game = (() => {
       G.spins = Math.max(0, (G.spins || 0) + net - (G.spx[dev] || 0)); G.spx[dev] = net;
       G.lsx = G.lsx || {}; const lsa = (o.ls || 0) - (G.lsx[dev] || 0); if (lsa > 0) { G.ls = (G.ls || 0) + lsa; G.lsx[dev] = o.ls; }   // 單字術連對掉的下品靈石
       G.xfx = G.xfx || {}; const xfa = (o.xf || 0) - (G.xfx[dev] || 0); if (xfa > 0) { G.xf = (G.xf || 0) + xfa; G.xfx[dev] = o.xf; }   // 單字術小說閱讀測驗拿到的仙界碎片
+      G.zfx = G.zfx || {}; const zfa = (o.zf || 0) - (G.zfx[dev] || 0); if (zfa > 0) { G.zf = (G.zf || 0) + zfa; G.zfx[dev] = o.zf; }   // 字訣碎片（2026-12-19，用途之後再定）
       G.sspins = Math.max(0, (G.sspins || 0) + snet - (G.sspx[dev] || 0)); G.sspx[dev] = snet;
       const pz = o.pz || [];
       // 靈魚池的獎品（飼料、魚、裝飾…）要等 fish.js 載入（Tank）才能發；以前一打開就發，Tank 還沒好 → 飼料、魚都沒進去（2026-12-18 修）
