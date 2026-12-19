@@ -2412,7 +2412,7 @@
       toast(`加入「${lem}」了，會排進新單字（第一天）`);
     } else if (d.type === 'wordshu-quiz-hello') {   // 小說閱讀測驗（2026-12-19 使用者；測試中，只給測試帳號）
       const src = e.source;
-      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true }, NOVEL_URL);   // 2026-12-19 使用者：開放給所有人 } catch (e2) { /* */ } });
+      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true }, NOVEL_URL); } catch (e2) { /* */ } });   // 2026-12-19 使用者：開放給所有人
     } else if (d.type === 'wordshu-novel-quiz' && d.chapter && d.ok) {   // 第一次就答對一題 3,000（使用者定），每題只給一次
       const key = 'novelq:' + d.chapter + ':' + (+d.q || 0), src = e.source;
       let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-novelq') || '{}'); } catch (e2) { /* */ }
