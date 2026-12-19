@@ -1657,8 +1657,8 @@
   const curModes = () => {
     const s = load(), m = (s.modes || []).filter(x => MODE_KEYS.includes(x)), out = m.length ? m : DEF_MODES.slice();
     // 聽寫遊戲（2026-12-18 使用者）：每個人的練習最後都加上；自己在練習模式拿掉的就不再加
-    if (!s.duel0 && !out.includes('duel')) out.push('duel');
-    return window.DUEL_ON ? out : out.filter(x => x !== 'duel');   // 測試中：只有測試帳號有聽寫遊戲
+    // 2026-12-19 使用者：聽寫遊戲先從練習步驟拿掉，改成結算畫面的「🎮 聽寫遊戲挑戰」按鈕（想玩再按）
+    return out.filter(x => x !== 'duel');
   };
   // 聽寫遊戲測試中（2026-12-18 使用者：先只給測試帳號玩，明天測完再開放）；帳號只存雜湊，不放明碼
   const DUEL_TESTERS = ['dc3e05c0e67f90ff2dcfbfe4a91a5c204f1b063d2d9770d1ecfd685020ef71a3'];
@@ -1680,7 +1680,7 @@
       at.classList.add('tri-glow');
       if (sum && !at.querySelector('.tri-tip')) {
         const tip = document.createElement('div'); tip.className = 'tri-tip';
-        tip.innerHTML = `🔥 <b>三倍積分</b>到 ${TRI.end()}：練習加入${window.DUEL_ON ? '「聽寫遊戲」，或' : ''}「聽寫易＋錯題重作」，金幣 ×3 <u>說明</u>`;
+        tip.innerHTML = `🔥 <b>三倍積分</b>到 ${TRI.end()}：${window.DUEL_ON ? '結算時玩「聽寫遊戲挑戰」，或' : ''}練習加入「聽寫易＋錯題重作」，金幣 ×3 <u>說明</u>`;
         tip.onclick = e => { e.stopPropagation(); triInfo(); };
         (sumHost ? sumHost : sum.parentNode).insertBefore(tip, sumHost ? null : sum.nextSibling);
       }
@@ -2724,7 +2724,7 @@
       #duelOv button{font:inherit;padding:6px 14px;border-radius:999px;border:1px solid #4b6584;background:#16283d;color:#fff;cursor:pointer;white-space:nowrap}
       #duelOv button.go{background:#e0a526;border-color:#e0a526;color:#111;font-weight:700}</style>
       <div class="dv-bar"><span class="dv-msg">🎮 聽寫遊戲：${esc(gName(gr))}（贏了${r.gst && r.gst.wasNew ? '送 1 顆下品靈石' : '送 5,000 金幣'}）</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
-      <iframe src="duel/#w=${encodeURIComponent(JSON.stringify(ws))}" allow="fullscreen; autoplay" title="聽寫遊戲"></iframe>`;
+      <iframe src="duel/#w=${encodeURIComponent(JSON.stringify(ws))}" allow="autoplay" title="聽寫遊戲"></iframe>`;
     document.body.appendChild(ov);
     // 上面一排太寬把頁面撐寬時，遊戲照手機實際看得到的範圍擺，不會被切掉（2026-12-18）
     const fit = () => { const v = window.visualViewport; if (!v) return; Object.assign(ov.style, { left: v.offsetLeft + 'px', top: v.offsetTop + 'px', width: v.width + 'px', height: v.height + 'px', right: 'auto', bottom: 'auto' }); };
@@ -2754,6 +2754,7 @@
       const close = () => { window.removeEventListener('message', onMsg); ov.remove(); delete window.DUEL_WORDS; };
       ov.querySelector('.dv-skip').onclick = async () => {
         close();
+        if (last === 'result') return res('closed');   // 結算畫面按的：關掉就回到結算畫面
         res(last ? await practice(r, gr, byId, [], null, true) : 'next');   // 最後一步：照樣出這一組的結算
       };
       const chk = setInterval(() => { if (!ov.isConnected) clearInterval(chk); else if (!alive(r)) { clearInterval(chk); close(); res('stop'); } }, 500);
@@ -2896,6 +2897,8 @@
         // 一定要交，不然 battle.js 會拿到上一次「學新字／複習」留下的舊字。補充包自動接下一組就不出怪
         const battleOn = !!(window.Battle && Battle.offer) && !(r.p.mode === 'all' && deckSel() === 'sup');
         const battleOffer = () => { if (battleOn) Battle.offer(words, gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP)); };
+        const duelBtn = window.DUEL_ON ? '<div style="text-align:center;margin:8px 0"><button class="btn" id="duelGo" style="font-size:17px;padding:10px 18px;border-color:#e0a526;background:#fff4d6;font-weight:700">🎮 聽寫遊戲挑戰</button></div>' : '';
+        const duelBind = () => { const b = document.getElementById('duelGo'); if (b) b.onclick = () => duelSeg(r, gr, byId, 'result'); };
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
           if (!g.gd) g.gd = Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: '' };
@@ -2904,7 +2907,9 @@
           // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；天機寶鼎留在上面，之後再拉
           out.noAuto = r.p.mode === 'all' && deckSel() === 'sup' ? false : !!((Game.spins && Game.spins() > 0) || (Game.sspins && Game.sspins() > 0));
           if (out.html.includes('id="btGo"')) out.noAuto = true;   // 有小怪：不要自動跳下一組
+          if (duelBtn) { out.html = duelBtn + out.html; out.noAuto = true; }   // 有聽寫遊戲按鈕：不要自動跳下一組
           out.bind = (box, stopAuto) => {
+            duelBind();
             box.querySelectorAll('#gSpin, #gSpinS, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));
             Game.bindResult(() => toList('', r.p.mode === 'all' ? 'new' : 'today'));
           };
@@ -2913,6 +2918,7 @@
           out.html = Battle.btnHtml();
           if (out.html) { out.noAuto = true; out.bind = () => Battle.bind(); }
         }
+        if (duelBtn && !(typeof Game !== 'undefined' && Game.resultHtml)) { out.html = duelBtn + (out.html || ''); out.noAuto = true; const b0 = out.bind; out.bind = (...a) => { duelBind(); if (b0) b0(...a); }; }
         return out;
       },
       onFinish: onFinish ? async () => onFinish() : null,
