@@ -32,8 +32,8 @@
   #snpOv .sp-top{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(0,0,0,.35);font-size:15px}
   #snpOv .sp-top .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:#ffd98a}
   #snpOv .sp-x{font:inherit;padding:5px 12px;border-radius:999px;border:1px solid #5a6a99;background:#1a2346;color:#fff;cursor:pointer}
-  #snpOv .sp-hud{display:flex;justify-content:space-around;padding:6px 8px;font-size:15px}
-  #snpOv .sp-hud b{color:#ffd98a;font-size:18px}
+  #snpOv .snp-hud{display:flex;justify-content:space-around;padding:6px 8px;font-size:15px}
+  #snpOv .snp-hud b{color:#ffd98a;font-size:18px}
   #snpOv .sp-bar{height:6px;margin:0 12px;border-radius:3px;background:#2a3158;overflow:hidden}
   #snpOv .sp-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff7a59,#ffd36b);transition:width 1s linear}
   #snpOv .sp-ask{margin:12px 14px 4px;padding:12px 14px;border-radius:14px;text-align:center;background:rgba(255,236,190,.08);border:1px solid rgba(255,217,138,.45)}
@@ -89,7 +89,7 @@
     const ov = document.createElement('div'); ov.id = 'snpOv';
     ov.innerHTML = `<style>${CSS}</style>
       <div class="sp-top"><span class="t">🎯 單字狙擊手${opts.title ? '：' + esc(opts.title) : ''}</span><button class="sp-x">✕ 關閉</button></div>
-      <div class="sp-hud"><span>⏱ <b class="h-t">${TIME}</b> 秒</span><span>✔ <b class="h-n">0</b>／${words.length}</span><span>🔥 連擊 <b class="h-c">0</b></span><span>分數 <b class="h-s">0</b></span></div>
+      <div class="snp-hud"><span>⏱ <b class="h-t">${TIME}</b> 秒</span><span>✔ <b class="h-n">0</b>／${words.length}</span><span>🔥 連擊 <b class="h-c">0</b></span><span>分數 <b class="h-s">0</b></span></div>
       <div class="sp-bar"><i style="width:100%"></i></div>
       <div class="sp-ask"><small>射中這個意思的英文</small><div class="zh">—</div></div>
       <div class="sp-field"><div class="sp-moon"></div></div>
