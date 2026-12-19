@@ -1952,7 +1952,7 @@
         top += `<div class="cnr-lespick ${rec ? 'cnr-rec' : ''}">${rec ? '<div class="cnr-rech">⭐ 推薦學習起點</div>' : ''}<select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           ${rec ? '<p class="muted small" style="margin:0">依你的單字量和字頻推薦，也可以自己選別的卷。</p>' : ''}</div>
-          <button class="btn primary big cnr-gobig" id="cnrLesGo">▶ 開始背單字</button><div id="cnrLv"></div><div id="cnrCap"></div>`;
+          <button class="btn primary big cnr-gobig" id="cnrLesGo">▶ 開始背單字</button><div id="cnrLv"></div><div id="cnrCap"></div><div id="cnrZj"></div>`;
         // 補充包：選好課，下面每組一個框（列出那組的字），點哪一組就背哪一組（2026-12-15 使用者）
         if (dk === 'sup') top += les.map((b, i) => `<div class="cnr-groups cnr-lesg" data-li="${i}" ${b === cur ? '' : 'style="display:none"'}>${grpH.get(b) || ''}</div>`).join('');
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
@@ -2076,6 +2076,8 @@
       const showV = () => {
         const bs = [...new Set(list.groups.map(g => g.b))], b = bs[+lsel.value];
         if (b) localStorage.setItem('cnrJhLes:' + deckSel(), b.les);
+        { const zj = document.getElementById('cnrZj'), zk = b ? deckSel() + '|' + b.les : '';   // 字訣少年故事影片（YouTube，點了才載入；設定在 app.js 的 STORY_VIDS）（2026-12-19）
+          if (zj && window.storyVidHtml) { zj.innerHTML = storyVidHtml(zk); bindStoryVid(zk); } }
         const vs = (b && JCLIP && JCLIP.__les && JCLIP.__les[(deckSel() === 'jhk' ? 'jhk|' : '') + b.les]) || [];   // 康軒的課前面有 'jhk|'
         if (!vs.length) { lvb.innerHTML = ''; ss = []; setCap(-1); return; }
         loadV(vs[0], vs, 0);
@@ -2410,8 +2412,8 @@
       toast(`加入「${lem}」了，會排進新單字（第一天）`);
     } else if (d.type === 'wordshu-quiz-hello') {   // 小說閱讀測驗（2026-12-19 使用者；測試中，只給測試帳號）
       const src = e.source;
-      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: !!window.DUEL_ON }, NOVEL_URL); } catch (e2) { /* */ } });
-    } else if (d.type === 'wordshu-novel-quiz' && d.chapter && d.ok && window.DUEL_ON) {   // 第一次就答對一題 3,000（使用者定），每題只給一次
+      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true }, NOVEL_URL);   // 2026-12-19 使用者：開放給所有人 } catch (e2) { /* */ } });
+    } else if (d.type === 'wordshu-novel-quiz' && d.chapter && d.ok) {   // 第一次就答對一題 3,000（使用者定），每題只給一次
       const key = 'novelq:' + d.chapter + ':' + (+d.q || 0), src = e.source;
       let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-novelq') || '{}'); } catch (e2) { /* */ }
       const st = load(); st.novelq = st.novelq || {};   // 記在存檔裡（跟著帳號同步），換裝置也不會重拿
