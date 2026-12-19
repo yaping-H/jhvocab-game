@@ -362,7 +362,7 @@ const Game = (() => {
       ${inShop ? shopSwitch('chest') : ''}
       <div class="g-head"><h2>🎁 寶箱</h2></div>
       <div id="gKp">${kpHtml()}</div>
-      <p class="muted small" style="margin:0">每天完成「今日任務」，送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙，可以開 1 個寶箱。拼圖只能這樣拿，不能用金幣或靈石買。寶箱裡有金幣、靈石或魚飼料。</p>
+      <p class="muted small" style="margin:0">每天完成「今日任務」，送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙，可以開 1 個寶箱。拼圖只能這樣拿，不能用金幣或靈石買。寶箱內可能有金幣、靈石、魚飼料、各式碎片（集滿可做玄鐵爐）或紅豆丹。</p>
       <div class="g-chest-stage ${chf() ? '' : 'g-ch-none'}" id="gChStage">${chf() ? '' : '<div class="g-ch-q">？</div>'}${CHEST_SVG}<div class="g-ch-glow"></div><div class="g-ch-prize" id="gChPrize"></div></div>
       <div id="gChRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn g-chestgo big" id="gChGo" ${keys() && chf() ? '' : 'disabled'}>${!chf() ? chTease() : keys() ? '🔑 用鑰匙打開寶箱！' : '寶箱待開：完成今日任務拿拼圖'}</button></div>
