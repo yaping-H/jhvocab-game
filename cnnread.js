@@ -1680,7 +1680,7 @@
       at.classList.add('tri-glow');
       if (sum && !at.querySelector('.tri-tip')) {
         const tip = document.createElement('div'); tip.className = 'tri-tip';
-        tip.innerHTML = `🔥 <b>兩倍積分</b>到 ${TRI.end()}：練習加入${window.DUEL_ON ? '「聽寫遊戲」，或' : ''}「聽寫易＋錯題重作」，金幣 ×2 <u>說明</u>`;
+        tip.innerHTML = `🔥 <b>三倍積分</b>到 ${TRI.end()}：練習加入${window.DUEL_ON ? '「聽寫遊戲」，或' : ''}「聽寫易＋錯題重作」，金幣 ×3 <u>說明</u>`;
         tip.onclick = e => { e.stopPropagation(); triInfo(); };
         (sumHost ? sumHost : sum.parentNode).insertBefore(tip, sumHost ? null : sum.nextSibling);
       }
@@ -2781,7 +2781,7 @@
      同一組每天挑戰一次。活動期間改 TRI.from／TRI.to。 */
   const TRI = {
     from: Date.parse('2026-12-19T12:00:00+08:00'), to: Date.parse('2026-12-22T12:00:00+08:00'),   // 2026-12-18 使用者：改成明天中午開始，三天
-    ready: false,   // 2026-12-18 使用者：不要自動開始，使用者說 OK 才改成 true 上線
+    ready: true,   // 2026-12-19 使用者說可以上線（改成三倍）
     on() { const t = Date.now(); return this.ready && typeof Game !== 'undefined' && !!Game.earn && t >= this.from && t < this.to; },
     key: gr => 'tri:' + gr.ids.join(','),
     done(gr) { try { const x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); return x.d === ymd() && !!(x.k || {})[this.key(gr)]; } catch (e) { return false; } },
@@ -2826,8 +2826,8 @@
   function triInfo() {
     triCss();
     const box = document.createElement('div'); box.className = 'cnr-dlg';
-    box.innerHTML = `<div class="tri-box"><h3>🔥 限時活動・兩倍積分</h3><div class="tri-x">×2</div>
-      <p>活動到 ${TRI.end()}。一組練完，只要符合下面${window.DUEL_ON ? '其中一項' : '這一項'}，這一組的金幣就變 <b>2 倍</b>：</p>
+    box.innerHTML = `<div class="tri-box"><h3>🔥 限時活動・三倍積分</h3><div class="tri-x">×3</div>
+      <p>活動到 ${TRI.end()}。一組練完，只要符合下面${window.DUEL_ON ? '其中一項' : '這一項'}，這一組的金幣就變 <b>3 倍</b>：</p>
       ${window.DUEL_ON ? '<div class="tri-st"><span>🎮 有玩「聽寫遊戲」</span></div><p style="margin:2px 0">或</p>' : ''}
       <div class="tri-st"><span>聽寫易</span><span>＋</span><span>錯題重作</span></div>
       <p style="font-size:14px">到「✎ 設定練習模式」把這幾項加進去就可以（新字、複習都算）。</p>
@@ -2840,13 +2840,13 @@
     const ok = did.has('duel') || (did.has('spelleasy') && did.has('retry'));
     if (!ok || TRI.done(gr)) return 'next';
     TRI.mark(gr);
-    const all = g.coins || 0, bonus = Math.round(all);   // 兩倍（2026-12-18 使用者：3 倍太多）
+    const all = g.coins || 0, bonus = Math.round(all * 2);   // 三倍：原本賺的再加 2 倍（2026-12-19 使用者「三倍好了」；12-18 曾改兩倍）
     const got = bonus > 0 ? (Game.earn('tri:' + gr.ids.join(',') + ':' + ymd(), bonus) || 0) : 0;
     if (!got) return 'next';
     triCss();
     await new Promise(res => {
       const box = document.createElement('div'); box.className = 'cnr-dlg';
-      box.innerHTML = `<div class="tri-box"><h3>🎉 兩倍積分！</h3><div class="tri-x">×2</div>
+      box.innerHTML = `<div class="tri-box"><h3>🎉 三倍積分！</h3><div class="tri-x">×3</div>
         <p>這一組賺了 ${all.toLocaleString()} 金幣<br>活動加碼 <b>+${got.toLocaleString()}</b> 金幣 💰</p>
         <div class="tri-b"><button class="btn tri-go">繼續 ▶</button></div></div>`;
       document.body.appendChild(box);
