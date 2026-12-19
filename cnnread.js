@@ -2433,9 +2433,9 @@
     } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：隨機送 1～3 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
       let xf = 0;
-      let kind = 'xf';
-      if (!st.novelqd[d.chapter] && window.Game && Game.addXf) { const r = Math.random(); xf = r < 0.6 ? 1 : r < 0.9 ? 2 : 3; kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); st.novelqd[d.chapter] = ymd(); save(st); }
-      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
+      let kind = 'xf', tk = 0;
+      if (!st.novelqd[d.chapter] && window.Game && Game.addXf) { const r = Math.random(); xf = r < 0.6 ? 1 : r < 0.9 ? 2 : 3; kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); if (Game.addTk) { Game.addTk(); tk = 1; } st.novelqd[d.chapter] = ymd(); save(st); }   // 2026-12-19 使用者：每課答完也送 1 張活動券
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
