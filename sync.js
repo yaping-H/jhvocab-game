@@ -236,7 +236,25 @@
     meta.err = '';
     let C = null;
     try { C = await unpack(r.body); } catch (e) { C = null; }
+    if (C && C.sess && C.sess.sid !== SID && C.sess.dev !== DEV && (C.sess.at || 0) > BORN) kicked();
     return { C: C || { keys: {} }, t: r.t || 0 };
+  }
+  /* ---------- 一個帳號不能兩邊玩（2026-12-19 使用者；大人、小孩各是自己的代號，分開算） ----------
+     每次存上雲端都記下是哪一頁、哪台（sess：sid＝這一頁，dev＝這台這個網站，at＝存的時間）。
+     這頁打開以後，別台／別的網站（單字術 ↔ 冒險版）又存過 → 這頁的資料已經舊了：停止存檔，請使用者重新載入拿最新的。
+     只是登入著、沒在玩的那台不會去蓋別人；同一台同一個網站的兩個分頁照舊靠合併＋回首頁重新整理。 */
+  const SID = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const DEV = (() => { try { let d = rawGet.call(ls, 'jhvocab-sync:dev'); if (!d) { d = Math.random().toString(36).slice(2); rawSet.call(ls, 'jhvocab-sync:dev', d); } return d; } catch (e) { return SID; } })();
+  const BORN = Date.now();
+  let kickedOn = false;
+  function kicked() {
+    if (kickedOn) return;
+    kickedOn = true; frozen = true; clearTimeout(timer); timer = null;
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(20,24,40,.6);padding:20px';
+    d.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px 20px;max-width:360px;text-align:center;line-height:1.6;color:#222"><b style="font-size:19px">這個帳號剛剛在別的地方玩過</b><p style="margin:10px 0 16px">（另一台裝置，或單字術／冒險版另一邊）一個帳號不能兩邊同時玩，這一頁先停止存檔，免得把新的進度蓋掉。</p><button class="btn primary" style="font-size:18px;padding:10px 18px">載入最新的進度</button></div>';
+    d.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(d);
   }
 
   async function push(keepalive) {
@@ -247,8 +265,9 @@
       const L = snap();
       if (!cloud) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; }
       for (let i = 0; i < 2; i++) {
+        if (frozen) throw 0;   // 剛發現別的地方打開了：不要再存
         const M = merge(L, cloud);
-        const r = await call({ act: 'put', id: acc.id, pw: acc.pw, ver: VER, base: meta.cloudT, body: await pack(M) }, 15000, keepalive);
+        const r = await call({ act: 'put', id: acc.id, pw: acc.pw, ver: VER, base: meta.cloudT, body: await pack({ ...M, sess: { sid: SID, dev: DEV, at: Date.now() } }) }, 15000, keepalive);
         if (r.status === 200) { cloud = M; meta.cloudT = r.t; meta.last = Date.now(); meta.err = ''; saveMeta(); return; }
         if (r.status === 409) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; continue; }
         meta.err = r.status === 401 ? 'pw' : 'net';
@@ -262,7 +281,7 @@
   function schedule() {
     if (!on() || frozen) return;
     if (document.hidden) { clearTimeout(timer); timer = setTimeout(() => push(true), 100); return; }
-    if (!timer) timer = setTimeout(() => push(false), 20000);
+    if (!timer) timer = setTimeout(() => push(false), 5000);   // 平常就常存（2026-12-19 使用者：時時同步，離開時才不會等很久）；原本 20 秒
   }
 
   /* ---------- 別台裝置更新過 → 回到首頁時換成最新的 ---------- */
@@ -271,7 +290,7 @@
   async function check() {
     if (!on() || busy || frozen) return;
     const p = await pull(8000);
-    if (!p || p.t === meta.cloudT) return;
+    if (!p || kickedOn || p.t === meta.cloudT) return;
     cloud = p.C; meta.cloudT = p.t; saveMeta();
     const L = snap(), M = merge(L, p.C);
     if (differs(L, M)) waitHomeThenReload(); else if (differs(M, p.C)) schedule();
@@ -619,7 +638,10 @@
         }));
         host.innerHTML = '<p class="muted center" style="margin-top:40px">載入中…</p>';
       } else if (on() && navigator.onLine !== false) {
-        const p = await pull(3500);
+        // 從另一個網站（單字術 ↔ 冒險版）按按鈕過來：多等一下雲端，進來就是同一份身家（2026-12-19 使用者）
+        let cross = /^#go-(kid|adult)$/.test(location.hash);
+        try { if (document.referrer && new URL(document.referrer).origin !== location.origin) cross = true; } catch (e) { /* */ }
+        const p = await pull(cross ? 10000 : 3500);
         if (p) {
           cloud = p.C;
           const L = snap(), M = merge(L, p.C);
@@ -637,6 +659,8 @@
       else if (Date.now() - hiddenAt > 30000) { check(); setTimeout(check, 8000); }   // 從別的網站（單字術）回來：那邊可能還在上傳，晚一點再看一次（2026-12-15）
     });
     window.addEventListener('pagehide', () => { if (meta.dirty) push(true); });
+    window.addEventListener('pageshow', e => { if (e.persisted && on() && !frozen) check(); });   // 按「上一頁」回來（瀏覽器留著的舊頁面）：看雲端有沒有更新
+    setInterval(() => { if (!document.hidden && on() && !frozen) check(); }, 60000);   // 開著的時候每分鐘看一次：別的地方打開了就停
     window.addEventListener('online', () => { if (meta.dirty) schedule(); });
   }
 
@@ -644,7 +668,7 @@
   async function pullKey(k) {
     if (!on() || busy || frozen || !KEYS.includes(k)) return false;
     const p = await pull(5000);
-    if (!p) return false;
+    if (!p || kickedOn) return false;
     cloud = p.C; meta.cloudT = p.t;
     const L = snap(), M = merge(L, p.C), e = M.keys[k];
     const changed = !!e && JSON.stringify(e.v) !== JSON.stringify((L.keys[k] || {}).v || null);
@@ -653,6 +677,26 @@
     if (differs(M, p.C)) { meta.dirty = true; saveMeta(); schedule(); }
     return changed;
   }
+  // 按連結去另一個網站（單字術 ↔ 冒險版）：先把這邊的進度存上雲端再走（最多等 6 秒，沒網路就直接走）（2026-12-19 使用者）
+  const OTHER = ['https://yaping-h.github.io/jhvocab-game', 'https://wordshu.pages.dev'];
+  let leaving = false;
+  document.addEventListener('click', e => {
+    const a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!a || leaving || !on() || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target === '_blank') return;
+    let u; try { u = new URL(a.href, location.href); } catch (err) { return; }
+    if (u.origin === location.origin || !OTHER.some(o => u.href.startsWith(o))) return;
+    e.preventDefault(); leaving = true;
+    const go = () => { location.href = u.href; };
+    const tip = document.createElement('div');
+    tip.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.75);font-size:18px';
+    tip.textContent = '☁️ 存上雲端中…'; document.body.appendChild(tip);
+    (async () => {
+      const t0 = Date.now();
+      while (busy && Date.now() - t0 < 6000) await new Promise(r => setTimeout(r, 150));
+      try { await Promise.race([push(false), new Promise(r => setTimeout(r, Math.max(500, 6000 - (Date.now() - t0))))]); } catch (err) { /* */ }
+      go();
+    })();
+  }, true);
   window.Sync = { start, settingsHtml, bindSettings, push, pullKey, mountKids, openLogin, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
     get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; }, get isKid() { return isKid(); } };
 })();
