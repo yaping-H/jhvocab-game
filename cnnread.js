@@ -869,7 +869,7 @@
   .novel-fs { display:block; margin:0 0 6px auto; border:1px solid #c9d3e6; border-radius:999px; padding:5px 14px; font-size:15px; font-weight:700; background:#fff; color:#2f62d0; cursor:pointer; }
   .novel-wrap.novel-full { position:fixed; inset:0; z-index:9000; background:#f4f6fb; }
   .novel-wrap.novel-full #novelFrame { height:100%; min-height:0; border-radius:0; }
-  .novel-wrap.novel-full .novel-fs { position:fixed; right:12px; top:calc(10px + env(safe-area-inset-top)); left:auto; bottom:auto; margin:0; z-index:9001; background:rgba(20,24,40,.82); color:#fff; border:0; padding:11px 18px; font-size:17px; font-weight:700; border-radius:22px; box-shadow:0 4px 14px rgba(0,0,0,.3); }   /* 右上角、略大（2026-12-18 使用者） */
+  .novel-wrap.novel-full .novel-fs { position:fixed; right:12px; top:calc(10px + env(safe-area-inset-top)); left:auto; bottom:auto; margin:0; z-index:9001; background:rgba(20,24,40,.82); color:#fff; border:0; padding:11px 18px; font-size:17px; font-weight:700; border-radius:22px; box-shadow:0 4px 14px rgba(0,0,0,.3); touch-action:none; user-select:none; -webkit-user-select:none; }   /* 右上角、略大（2026-12-18 使用者）；可以拖（2026-12-19） */
   body.novel-on { overflow:hidden; }
   #novelFrame { width:100%; height:calc(100vh - 120px); min-height:520px; border:0; border-radius:16px; background:#f4f6fb; display:block; }
   @media (max-width:600px) { #novelFrame { height:calc(100vh - 90px); border-radius:0; } }
@@ -1399,9 +1399,40 @@
       const set = on => {
         wrap.classList.toggle('novel-full', on); document.body.classList.toggle('novel-on', on);
         fsB.textContent = on ? '✕ 結束全螢幕' : '⛶ 全螢幕';
+        place();
         try { if (on && wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) { /* */ }
       };
-      fsB.onclick = () => set(!wrap.classList.contains('novel-full'));   // 沒自動全螢幕的話（例如重開網頁），左下角小 ⛶ 可以自己按（2026-12-18 使用者）
+      // 全螢幕時按鈕可以拖到別的地方，不要擋到字；記住位置（2026-12-19 使用者）
+      const PK = 'novelFsPos';
+      const place = () => {
+        let p = null; try { p = JSON.parse(localStorage.getItem(PK)); } catch (e) { /* */ }
+        if (!wrap.classList.contains('novel-full') || !p) { fsB.style.left = fsB.style.top = fsB.style.right = ''; return; }
+        const w = fsB.offsetWidth || 150, h = fsB.offsetHeight || 44;
+        fsB.style.left = Math.max(4, Math.min(innerWidth - w - 4, p.x * innerWidth)) + 'px';
+        fsB.style.top = Math.max(4, Math.min(innerHeight - h - 4, p.y * innerHeight)) + 'px';
+        fsB.style.right = 'auto';
+      };
+      let drag = null, moved = false;
+      fsB.addEventListener('pointerdown', e => {
+        if (!wrap.classList.contains('novel-full')) return;
+        const r = fsB.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY }; moved = false;
+        try { fsB.setPointerCapture(e.pointerId); } catch (e2) { /* */ }
+      });
+      fsB.addEventListener('pointermove', e => {
+        if (!drag) return;
+        if (!moved && Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) < 8) return;
+        moved = true; e.preventDefault();
+        const w = fsB.offsetWidth, h = fsB.offsetHeight;
+        const x = Math.max(4, Math.min(innerWidth - w - 4, e.clientX - drag.dx)), y = Math.max(4, Math.min(innerHeight - h - 4, e.clientY - drag.dy));
+        fsB.style.left = x + 'px'; fsB.style.top = y + 'px'; fsB.style.right = 'auto';
+      });
+      const up = () => {
+        if (!drag) return; drag = null;
+        if (moved) try { localStorage.setItem(PK, JSON.stringify({ x: parseFloat(fsB.style.left) / innerWidth, y: parseFloat(fsB.style.top) / innerHeight })); } catch (e) { /* */ }
+      };
+      fsB.addEventListener('pointerup', up); fsB.addEventListener('pointercancel', up);
+      addEventListener('resize', place);
+      fsB.onclick = () => { if (moved) { moved = false; return; } set(!wrap.classList.contains('novel-full')); };   // 沒自動全螢幕的話（例如重開網頁），左下角小 ⛶ 可以自己按（2026-12-18 使用者）
       if (!navigator.userActivation || navigator.userActivation.isActive) set(true);   // 只有自己點進來才全螢幕（重開網頁回到小說分頁就不要）。點「小說」就直接全螢幕（2026-12-18 使用者：不要多一顆按鈕）；左下角小 ✕ 結束，再點一次「小說」又會全螢幕
       document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && wrap.classList.contains('novel-full')) set(false); });
     }
