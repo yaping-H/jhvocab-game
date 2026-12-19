@@ -134,7 +134,7 @@
       const r = field.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
       scope(x, y); tone('shot');
       if (w.en === tgt.en) {
-        st.combo++; const pts = 1000 + Math.min((st.combo - 1) * 250, 2000); st.score += pts; st.cleared++;   // 2026-12-19 使用者：射中 1000，連擊每次多 250（最多加 2000）
+        st.combo++; const pts = 700 + Math.min((st.combo - 1) * 175, 1400); st.score += pts; st.cleared++;   // 2026-12-19 使用者：射中 1000，連擊每次多 250（最多加 2000）
         st.queue.shift();
         if (!st.firstTry) st.queue.splice(Math.min(2, st.queue.length), 0, tgt), st.cleared--;   // 這題有射錯：過兩題再考一次（不算清掉）
         b.classList.add('hit'); tone('hit'); pop(x, y, st.combo > 1 ? `+${pts} 連擊×${st.combo}` : `+${pts}`);
@@ -144,9 +144,9 @@
         let p = null; try { p = say(tgt.en); } catch (e) { /* */ }
         Promise.race([Promise.resolve(p), new Promise(r => setTimeout(r, 2500))]).then(() => setTimeout(go, Math.max(0, 600 - (Date.now() - t0))));
       } else {
-        st.combo = 0; st.score = Math.max(0, st.score - 1000); st.misses++;
+        st.combo = 0; st.score = Math.max(0, st.score - 700); st.misses++;
         if (st.firstTry) { st.firstTry = false; if (!st.wrong.includes(tgt.en)) st.wrong.push(tgt.en); }
-        b.classList.add('bad'); tone('bad'); pop(x, y, '-1000', true);
+        b.classList.add('bad'); tone('bad'); pop(x, y, '-700', true);
         try { navigator.vibrate && navigator.vibrate(60); } catch (e) { /* */ }
         hud();
       }
@@ -156,7 +156,7 @@
       if (!st || st.over) return;
       st.over = true; clearInterval(timer); tone(won ? 'win' : 'lose');
       field.querySelectorAll('.sp-tg').forEach(e => e.remove());
-      const bonus = won ? st.left * 200 : 0;   // 2026-12-19 使用者：剩一秒 200 st.score += bonus; hud();
+      const bonus = won ? st.left * 140 : 0;   // 2026-12-19 使用者：剩一秒 200，再打七折 st.score += bonus; hud();
       const res = { won, score: st.score, hits: st.cleared, misses: st.misses, wrong: st.wrong.slice(), left: st.left };
       const wrongList = st.wrong.map(en => words.find(w => w.en === en)).filter(Boolean);
       const end = document.createElement('div'); end.className = 'sp-end';

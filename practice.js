@@ -25,7 +25,11 @@
   .pm-chips { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .pm-chip { border:1px solid var(--line,#d5dbe8); border-radius:999px; padding:8px 16px; font-size:17px; background:var(--card,#fff); color:var(--muted,#6b7385); cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:pan-y; -webkit-touch-callout:none; line-height:1.2; }
   .pm-chip.on { background:var(--brand,#2f6fde); border-color:var(--brand,#2f6fde); color:#fff; font-weight:600; }
-  .pm-chip.drag { opacity:.45; outline:2px dashed var(--brand,#2f6fde); }
+  .pm-sub { font-style:normal; font-size:14px; margin-left:6px; padding:2px 8px; border-radius:999px; border:1px solid var(--line,#d5dbe8); background:transparent; }
+.pm-chip.on .pm-sub { border-color:rgba(255,255,255,.55); color:rgba(255,255,255,.8); font-weight:400; }
+.pm-sub.sel { background:#e8f0ff; color:#2f6fde; border-color:#2f6fde; font-weight:700; }
+.pm-chip.on .pm-sub.sel { background:#fff; color:var(--brand,#2f6fde); border-color:#fff; font-weight:700; }
+.pm-chip.drag { opacity:.45; outline:2px dashed var(--brand,#2f6fde); }
   .pm-sum { display:flex; align-items:center; gap:8px; flex-wrap:wrap; cursor:pointer; color:var(--muted,#6b7385); margin-bottom:8px; }
   .pm-sum b { color:var(--text,#1f2430); font-weight:600; }
   .pm-edit { display:inline-block; border:1.5px solid var(--brand,#2f6fde); color:var(--brand,#2f6fde); background:#eef4ff; border-radius:999px; padding:3px 12px; font-weight:600; white-space:nowrap; }
@@ -513,17 +517,21 @@
   /* 練習模式：一排字塊。點一下變藍（要練），再點一下取消；按住拖曳換順序（手機要長按）。
      照字塊的順序做藍色的。開始練習後可以收成一行（modesFold）。
      modesUI(host, list, onChange)：list＝藍色的（照順序）；onChange(新的 list) */
-  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "聽音選字", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難", retry: "錯題重作", duel: "聽寫遊戲", snipe: "中翻英遊戲" };
+  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "中翻英（一般）", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難", retry: "錯題重作", duel: "聽寫遊戲", snipe: "中翻英遊戲" };
   const ORDER = Object.keys(MODES);
   const isCard = (m) => m === "flash" || m === "quick";
   function modesUI(host, list, onChange, sumHost) {
     css();
     list = (list || []).filter((m) => MODES[m]);
-    const all = list.concat(ORDER.filter((m) => !list.includes(m)));   // 2026-12-19 使用者：聽寫遊戲、單字狙擊手放在練習模式，預設不勾，想玩自己點
+    // 2026-12-19 使用者：「聽音選字」和「中翻英遊戲」合成一顆「中翻英｜遊戲｜一般」，只能二選一；勾中翻英預設是遊戲，點「一般」才是原本的聽音選字
+    const ZF = (m) => m === "listen" || m === "snipe";
+    if (list.includes("listen") && list.includes("snipe")) list = list.filter((m) => m !== (list.indexOf("listen") < list.indexOf("snipe") ? "snipe" : "listen"));
+    const all = list.concat(ORDER.filter((m) => !list.includes(m) && !(ZF(m) && list.some(ZF))).filter((m, i, a) => !(m === "snipe" && a.includes("listen"))));   // 都沒勾：只留一顆（預設遊戲）
+    const zfIn = (m) => `中翻英<i class="pm-sub ${m === "snipe" ? "sel" : ""}" data-s="snipe">遊戲</i><i class="pm-sub ${m === "listen" ? "sel" : ""}" data-s="listen">一般</i>`;
     host.classList.add("pm-row");
     host.innerHTML = `<div class="pm-sum" title="點一下展開／收起，改練習模式"></div>
       ${sumHost ? '<div class="pm-mtxt"></div>' : ""}
-      <div class="pm-chips">${all.map((m) => `<span class="pm-chip ${list.includes(m) ? "on" : ""}" data-m="${m}" title="${MODES[m]}">${SHORT[m]}</span>`).join("")}</div>
+      <div class="pm-chips">${all.map((m) => `<span class="pm-chip ${list.includes(m) ? "on" : ""}" data-m="${ZF(m) && !list.includes(m) ? "snipe" : m}" title="${ZF(m) ? "中翻英：遊戲＝中翻英遊戲，一般＝聽音選字" : MODES[m]}">${ZF(m) ? zfIn(list.includes(m) ? m : "snipe") : SHORT[m]}</span>`).join("")}</div>
       <div class="pm-tip">點一下變藍＝要練，照排的順序做；按住拖曳可以換順序</div>`;
     const box = host.querySelector(".pm-chips"), sumEl = host.querySelector(".pm-sum");
     if (sumHost) { sumHost.querySelectorAll(":scope > .pm-sum").forEach((x) => x.remove()); sumHost.classList.add("pm-sumhost"); sumHost.prepend(sumEl); host.classList.add("pm-out"); }
@@ -578,6 +586,12 @@
       const s0 = st; st = null;
       if (s0.drag) { s0.c.classList.remove("drag"); emit(); return; }
       if (e.type === "pointercancel") return;
+      const sub = e.target && e.target.closest && e.target.closest(".pm-sub");
+      if (ZF(s0.c.dataset.m)) {
+        const pickS = (v) => { s0.c.dataset.m = v; s0.c.querySelectorAll(".pm-sub").forEach((x) => x.classList.toggle("sel", x.dataset.s === v)); };
+        if (sub && s0.c.contains(sub)) { pickS(sub.dataset.s); s0.c.classList.add("on"); emit(); return; }   // 點「遊戲」或「一般」：切過去（會順便打勾）
+        if (!s0.c.classList.contains("on")) pickS("snipe");   // 重新勾：預設遊戲
+      }
       s0.c.classList.toggle("on");
       if (!cur().length) s0.c.classList.add("on");   // 至少要選一個
       emit();
