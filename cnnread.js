@@ -1663,7 +1663,7 @@
   // 聽寫遊戲測試中（2026-12-18 使用者：先只給測試帳號玩，明天測完再開放）；帳號只存雜湊，不放明碼
   const DUEL_TESTERS = ['dc3e05c0e67f90ff2dcfbfe4a91a5c204f1b063d2d9770d1ecfd685020ef71a3'];
   window.DUEL_ON = false;
-  (async () => { try { const a = cvAcc(); if (!a) return; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8('duel-tester:' + a.id.trim().toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join(''); window.DUEL_ON = DUEL_TESTERS.includes(h); } catch (e) { /* */ } })();
+  window.DUEL_READY = (async () => { try { const a = cvAcc(); if (!a) return; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8('duel-tester:' + a.id.trim().toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join(''); window.DUEL_ON = DUEL_TESTERS.includes(h); } catch (e) { /* */ } })();   // DUEL_READY：小說閱讀測驗要等這個算完再回答
   const _noop = () => {
     return 0;
   };
@@ -2408,6 +2408,15 @@
       st.vadd[lem] = { d: ymd(), id: info.id, t: lem, kk: info.kk, zh: d.zh || info.zh, pos: '', ex: '', exzh: '', form: lem, src: 'novel:' + String(d.source || '') };
       save(st); known = null;
       toast(`加入「${lem}」了，會排進新單字（第一天）`);
+    } else if (d.type === 'wordshu-quiz-hello') {   // 小說閱讀測驗（2026-12-19 使用者；測試中，只給測試帳號）
+      const src = e.source;
+      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: !!window.DUEL_ON }, NOVEL_URL); } catch (e2) { /* */ } });
+    } else if (d.type === 'wordshu-novel-quiz' && d.chapter && d.ok && window.DUEL_ON) {   // 第一次就答對一題 3,000（使用者定），每題只給一次
+      const key = 'novelq:' + d.chapter + ':' + (+d.q || 0);
+      let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-novelq') || '{}'); } catch (e2) { /* */ }
+      if (given[key]) return;
+      const got = window.Game && Game.earn ? Game.earn(key, 3000) || 0 : 0;
+      if (got) { given[key] = 1; localStorage.setItem('cnr-novelq', JSON.stringify(given)); toast(`閱讀測驗答對了，+💰 ${got.toLocaleString()}`); }
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
       const key = 'novelReward:' + d.chapter;
       if (localStorage.getItem(key)) return;
