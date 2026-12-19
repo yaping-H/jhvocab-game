@@ -134,7 +134,7 @@
       const r = field.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
       scope(x, y); tone('shot');
       if (w.en === tgt.en) {
-        st.combo++; const pts = 20 + Math.min(st.combo, 10) * 5; st.score += pts; st.cleared++;
+        st.combo++; const pts = 1000 + Math.min((st.combo - 1) * 250, 2000); st.score += pts; st.cleared++;   // 2026-12-19 使用者：射中 1000，連擊每次多 250（最多加 2000）
         st.queue.shift();
         if (!st.firstTry) st.queue.splice(Math.min(2, st.queue.length), 0, tgt), st.cleared--;   // 這題有射錯：過兩題再考一次（不算清掉）
         b.classList.add('hit'); tone('hit'); pop(x, y, st.combo > 1 ? `+${pts} 連擊×${st.combo}` : `+${pts}`);
@@ -144,9 +144,9 @@
         let p = null; try { p = say(tgt.en); } catch (e) { /* */ }
         Promise.race([Promise.resolve(p), new Promise(r => setTimeout(r, 2500))]).then(() => setTimeout(go, Math.max(0, 600 - (Date.now() - t0))));
       } else {
-        st.combo = 0; st.score = Math.max(0, st.score - 10); st.misses++;
+        st.combo = 0; st.score = Math.max(0, st.score - 1000); st.misses++;
         if (st.firstTry) { st.firstTry = false; if (!st.wrong.includes(tgt.en)) st.wrong.push(tgt.en); }
-        b.classList.add('bad'); tone('bad'); pop(x, y, '-10', true);
+        b.classList.add('bad'); tone('bad'); pop(x, y, '-1000', true);
         try { navigator.vibrate && navigator.vibrate(60); } catch (e) { /* */ }
         hud();
       }
@@ -156,14 +156,14 @@
       if (!st || st.over) return;
       st.over = true; clearInterval(timer); tone(won ? 'win' : 'lose');
       field.querySelectorAll('.sp-tg').forEach(e => e.remove());
-      const bonus = won ? st.left * 5 : 0; st.score += bonus; hud();
+      const bonus = won ? st.left * 500 : 0; st.score += bonus; hud();
       const res = { won, score: st.score, hits: st.cleared, misses: st.misses, wrong: st.wrong.slice(), left: st.left };
       const wrongList = st.wrong.map(en => words.find(w => w.en === en)).filter(Boolean);
       const end = document.createElement('div'); end.className = 'sp-end';
       end.innerHTML = `<div class="sp-card">
         <h2>${won ? '🎉 全部射中！' : '⏱ 時間到'}</h2>
         <p>分數 <b style="color:#ffd98a;font-size:20px">${st.score}</b>${bonus ? `（剩 ${st.left} 秒，加 ${bonus}）` : ''}</p>
-        <p>${won ? (opts.reward ? '勝利！' + esc(opts.reward) : '勝利！') : `清掉 ${st.cleared}／${words.length} 個字，再試一次吧`}</p>
+        <p>${won ? '勝利！' : `清掉 ${st.cleared}／${words.length} 個字，再試一次吧`}</p>
         <div class="sp-msg"></div>
         ${wrongList.length ? `<p style="margin-top:10px">射錯過的字（點一下聽）：</p><ul>${wrongList.map(w => `<li data-en="${esc(w.en)}"><b>${esc(w.en)}</b>${esc(w.zh)}</li>`).join('')}</ul>` : '<p>一次都沒射錯 👍</p>'}
         <div class="sp-btns"><button class="again">↺ 再玩一次</button><button class="go close">${esc(opts.closeLabel || '完成 ✓')}</button></div></div>`;
@@ -198,7 +198,7 @@
       <p>上面會出現<b>中文</b>，在 4 張符靶裡射中<b>對的英文</b>。</p>
       <p>這一組 ${words.length} 個字<b>每個都要射中</b>才算過關，射錯的字等一下會再出來。</p>
       <p>${TIME} 秒內清完就勝利，連續射中分數更高。</p>
-      ${opts.reward ? `<p style="color:#ffd98a">勝利獎勵：${esc(opts.reward)}</p>` : ''}
+      ${opts.reward ? `<p style="color:#ffd98a">${/^分數/.test(opts.reward) ? '' : '勝利獎勵：'}${esc(opts.reward)}</p>` : ''}
       <div class="sp-btns"><button class="go">開始 ▶</button></div></div>`;
     field.appendChild(intro);
     intro.querySelector('.go').onclick = () => { intro.remove(); try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { /* */ } start(); };

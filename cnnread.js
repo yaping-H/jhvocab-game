@@ -2849,7 +2849,7 @@
      贏了：新字的組 5,000 金幣、複習的組 3,000 金幣，同一組每天只送一次；一般版沒有金幣，只能玩 */
   function loadSniper() {
     if (window.Sniper) return Promise.resolve(true);
-    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261219c'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
+    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261219d'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
   }
   async function snipeSeg(r, gr, byId, last) {
     const fin = async () => (last ? practice(r, gr, byId, [], null, true) : 'next');   // 最後一步：照樣出這一組的結算
@@ -2858,7 +2858,7 @@
     if (!alive(r)) return 'stop';
     const z1 = w => String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim();
     const hasG = typeof Game !== 'undefined' && Game.earn;
-    const wasNew = !!(r.gst && r.gst.wasNew), amt = wasNew ? 5000 : 3000;
+    
     const key = 'snp:' + gr.ids.join(',') + ':' + ymd();
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     try { Speech.stop(); } catch (e) { /* */ }
@@ -2867,14 +2867,14 @@
       words: wobj.map(w => ({ en: w.w, zh: z1(w) })),
       pool: allW().filter(w => w.added).slice(0, 200).map(w => ({ en: w.w, zh: z1(w) })),
       say: en => { const w = wobj.find(x => x.w === en); try { Speech.stop(); return w ? sayW(w) : Speech.say(en, 0.85); } catch (e) { return null; } },
-      reward: hasG ? `${amt.toLocaleString()} 金幣（每組每天一次）` : '',
+      reward: hasG ? '分數就是金幣：射中 1,000，連擊每次多 250，射錯扣 1,000，提早射完每秒加 500（打贏才拿，每組每天一次）' : '',
       onEnd: res => {
         if (r.gst) r.gst.did.add('snipe');
         if (!res.won || !hasG) return '';
         let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-snp') || '{}'); } catch (e) { /* */ }
         if (given.d !== ymd()) given = { d: ymd(), k: {} };
         if (given.k[key]) return '（這一組今天的獎勵已經拿過了）';
-        const n = Game.earn(key, amt) || 0; if (r.gst) r.gst.coins += n;
+        const n = Game.earn(key, res.score) || 0;   // 2026-12-19 使用者：總分就是給的金幣 if (r.gst) r.gst.coins += n;
         given.k[key] = 1; localStorage.setItem('cnr-snp', JSON.stringify(given));
         return n ? `<b style="color:#ffd98a">獲得 ${n.toLocaleString()} 金幣 🎉</b>` : '';
       },
