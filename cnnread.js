@@ -2480,9 +2480,12 @@
       try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, rb, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
+    } else if (d.type === 'wordshu-novel-has-quiz' && d.chapter) {   // 這章有閱讀測驗：不給讀完金幣（2026-12-19 使用者：已經送碎片和每題答對的金幣了）
+      try { localStorage.setItem('novelHasQuiz:' + d.chapter, '1'); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
       const key = 'novelReward:' + d.chapter;
       if (localStorage.getItem(key)) return;
+      if (localStorage.getItem('novelHasQuiz:' + d.chapter)) return;
       const n = d.via === 'audio' ? 5000 : 2500;   // 2026-12-17 使用者：×10
       const got = window.Game && Game.earn ? Game.earn('novel:' + d.chapter, n) : 0;
       if (got || !(window.Game && Game.earn)) localStorage.setItem(key, Date.now());
