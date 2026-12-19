@@ -853,8 +853,8 @@ const Game = (() => {
   }
   // 商店有新商品：上面的 💰 一直閃，下面跳「商店有新商品」，按了別的地方提示字就收；進過商店 💰 才停（2026-12-18 使用者）
   // 以後上新商品，把 SHOP_NEW 改成新的名字就好（單字術那邊 coins.js 也要一起改）
-  const SHOP_NEW = 'rbp1';
-  const SHOP_NEW_N = '紅豆丹';   // 提示寫出新商品名稱（2026-12-18 使用者：「xxx 上架了，快來體驗」）   // 縮放液、彩液
+  const SHOP_NEW = 'lu1';
+  const SHOP_NEW_N = '熔爐';   // 提示寫出新商品名稱（2026-12-18 使用者：「xxx 上架了，快來體驗」）   // 縮放液、彩液
   let shopTipGone = false;
   function shopNewHint(el) {
     let seen = ''; try { seen = localStorage.getItem('jhvocab-game:shopseen') || ''; } catch (e) { /* */ }
@@ -1063,7 +1063,7 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
       <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 熔爐</b><span class="muted">${G.lu ? '你已經有熔爐了。' : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。煉好去「我的角色」看。</span>${G.lu ? '' : `<span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span>`}</div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : `<button class="btn primary small-btn" id="gBuyLu" ${(G.ls || 0) >= LU_LS ? '' : 'disabled'}>${(G.ls || 0) >= LU_LS ? '購買' : '星辰石不夠'}</button>`}</div>
-      <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn primary small-btn" id="gBuyRbp" ${(G.ls || 0) >= RBP_LS ? '' : 'disabled'}>${(G.ls || 0) >= RBP_LS ? '購買' : '星辰石不夠'}</button></div>
+      ${false ? `<div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn primary small-btn" id="gBuyRbp" ${(G.ls || 0) >= RBP_LS ? '' : 'disabled'}>${(G.ls || 0) >= RBP_LS ? '購買' : '星辰石不夠'}</button></div>` : ''}   <!-- 2026-12-19 使用者：紅豆丹是非賣品，可以贈、不能賣（只能讀小說拿） -->
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
         const own = G.owned.includes(it.id), worn = G.eq[it.s] === it.id;
@@ -1085,7 +1085,7 @@ const Game = (() => {
       G.ls -= LU_LS; G.lu = 1; save(true); hud(); buySound(); toast('🔥 買到熔爐了！集滿 10 片字訣碎片，就能在「我的角色」煉出字訣術', 3200);
       showShop(back, slot);
     }; }
-    $('#gBuyRbp').onclick = () => {
+    if (document.getElementById('gBuyRbp')) $('#gBuyRbp').onclick = () => {
       if ((G.ls || 0) < RBP_LS || !confirm('要用 1 顆星辰石買 1 顆紅豆丹嗎？')) return;
       G.ls -= RBP_LS; G.rbp = (G.rbp || 0) + 1; save(true); hud(); buySound(); toast(`🔴 買到紅豆丹！現在有 ${G.rbp} 顆`, 2400);
       showShop(back, slot);
