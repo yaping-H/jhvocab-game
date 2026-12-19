@@ -362,7 +362,7 @@ const Game = (() => {
       ${inShop ? shopSwitch('chest') : ''}
       <div class="g-head"><h2>🎁 寶箱</h2></div>
       <div id="gKp">${kpHtml()}</div>
-      <p class="muted small" style="margin:0">每天完成「今日任務」，送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙，可以開 1 個寶箱。拼圖只能這樣拿，不能用金幣或靈石買。寶箱裡有金幣、靈石或魚飼料，還會送 1 片玄鐵碎片。</p>
+      <p class="muted small" style="margin:0">每天完成「今日任務」，送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙，可以開 1 個寶箱。拼圖只能這樣拿，不能用金幣或靈石買。寶箱裡有金幣、靈石或魚飼料。</p>
       <div class="g-chest-stage ${chf() ? '' : 'g-ch-none'}" id="gChStage">${chf() ? '' : '<div class="g-ch-q">？</div>'}${CHEST_SVG}<div class="g-ch-glow"></div><div class="g-ch-prize" id="gChPrize"></div></div>
       <div id="gChRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn g-chestgo big" id="gChGo" ${keys() && chf() ? '' : 'disabled'}>${!chf() ? chTease() : keys() ? '🔑 用鑰匙打開寶箱！' : '寶箱待開：完成今日任務拿拼圖'}</button></div>
@@ -385,7 +385,7 @@ const Game = (() => {
         if (key === 'food') { const g = Tank.grantPrize('food'); msg = `🎉 開到「${g.n}」！已經放進靈魚池`; }
         else if (k === 'ls' && !LSN[+v]) { G.ls = (G.ls || 0) + (+v); save(true); msg = `🎉 開到 <b>${v} 顆下品靈石</b>！已經放進靈石袋`; }
         else msg = grant(key).msg.replace('抽到', '開到');
-        if (!G.lu) { const n = 1;   // 2026-12-19 使用者：寶箱先固定送 1 片
+        if (!G.lu) { const n = 1;   // 2026-12-19 使用者：寶箱先固定送 1 片；說明不寫（「寶箱不要說，這是驚喜」）
           G.xt = (G.xt || 0) + n; save(true); msg += `<br>⛏️ 還掉出 <b>${n} 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
         $('#gChPrize').innerHTML = k === 'coin' ? '<span class="g-sl-emo">💰</span>' : k === 'ls' ? LS.icon(LSN[+v] || '下品', 44) + (LSN[+v] ? '' : `<b>×${v}</b>`) : '<span class="g-sl-emo">🍤</span>';
         $('#gChRes').innerHTML = msg;
@@ -1068,7 +1068,7 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
       <!-- 2026-12-19 使用者：玄鐵爐和紅豆丹都標 1 顆星辰石，但永遠「缺貨」買不到（有錢也買不到）；拿到了也不能賣 -->
-      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>商店缺貨中，可以自己做：開寶箱收集 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字，就能淬鍊出玄鐵爐。`}</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>商店缺貨中，可以自己做：收集 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字，就能淬鍊出玄鐵爐。`}</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中，讀小說有機會拿到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
@@ -1181,7 +1181,7 @@ const Game = (() => {
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
           ${!G.lu && G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">淬鍊成玄鐵爐</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能淬鍊成玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : '　集滿就能開始淬鍊玄鐵爐'}</div>` : ''}
-          ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：攻擊時 ${Math.round(zjRate() * 100)}% 機會連擊兩次</div>` : G.lu ? `<div class="g-statline">🔥 ${luName()}：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……要有「玄鐵爐」才能把它們煉成字訣術（開寶箱收集玄鐵碎片自己做）' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
+          ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：攻擊時 ${Math.round(zjRate() * 100)}% 機會連擊兩次</div>` : G.lu ? `<div class="g-statline">🔥 ${luName()}：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……要有「玄鐵爐」才能把它們煉成字訣術' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
           <div class="g-mine-btns"><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? '🎁 寶箱（待開）' : '🎁 ' + chTease()} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
         </div>
