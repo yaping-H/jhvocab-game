@@ -389,6 +389,7 @@ const Game = (() => {
           G.xt = (G.xt || 0) + n; save(true); msg += `<br>⛏️ 還掉出 <b>${n} 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
         // 2026-12-19 使用者：寶箱還有 20% 掉 1 片仙界碎片、5% 掉 1 顆紅豆丹（驚喜，不寫在說明）
         if (Math.random() < 0.2) { G.xf = (G.xf || 0) + 1; save(true); msg += `<br>✨ 還掉出 <b>1 片仙界碎片</b>！（你有 ${G.xf} 片）`; }
+        if (Math.random() < 0.2) { G.zf = (G.zf || 0) + 1; save(true); msg += `<br>📜 還掉出 <b>1 片字訣碎片</b>！（你有 ${G.zf} 片）`; }   // 2026-12-19 使用者：寶箱也掉字訣碎片，跟仙界碎片同機率
         if (Math.random() < 0.05) { G.rbp = (G.rbp || 0) + 1; save(true); msg += `<br>🔴 還掉出 <b>1 顆紅豆丹</b>！（你有 ${G.rbp} 顆）`; }
         $('#gChPrize').innerHTML = k === 'coin' ? '<span class="g-sl-emo">💰</span>' : k === 'ls' ? LS.icon(LSN[+v] || '下品', 44) + (LSN[+v] ? '' : `<b>×${v}</b>`) : '<span class="g-sl-emo">🍤</span>';
         $('#gChRes').innerHTML = msg;
