@@ -2833,7 +2833,7 @@
   @keyframes nqeBob { 50% { transform:translateY(-3px); } }`;
       document.head.appendChild(st);
     }
-    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b><br>答完送✨碎片</span>小說</button>`;
+    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b><br>進入探險尋找✨碎片</span>小說</button>`;
   }
   function triCss() {
     if (document.getElementById('triCss')) return;
