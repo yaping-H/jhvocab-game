@@ -639,3 +639,5 @@ main { padding-bottom: 96px; }
 @keyframes g-bite { 40% { transform: translateX(-110px) scale(1.12); } }
 .g-beast.down { opacity: .25; transform: translateY(30px); }
 @media (max-width: 560px) { .g-beast { right: calc(8% - 27px); bottom: 110px; } .g-beast svg { width: 130px; height: 106px; } }
+
+.g-item.g-lu { border-color: #e8590c; background: #fff4e6; margin-bottom: 8px; }

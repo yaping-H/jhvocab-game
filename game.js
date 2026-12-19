@@ -119,6 +119,8 @@ const Game = (() => {
   // 第二階淬鍊（2026-12-19 使用者「要蒐集仙界碎片才能第二階淬鍊」「都可以 但需要的仙界碎片不一樣」）：先淬鍊過一階；
   // 要 XF_NEED[部位] 片仙界碎片＋1 顆星辰石；名字前加「仙・」、金色光暈、能力再升一級
   // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完固定 1 片，以後加文法）：記在 G.xf
+  // 熔爐（2026-12-19 使用者「熔爐讓他先去買好了」「1個星辰石」）：放 10 片字訣碎片煉出字訣術第一層＝攻擊時 20% 機會連擊兩次（戰力×1.2）
+  const LU_LS = 10000, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.2 * G.zj : 0);
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
   const XF_NEED = {}, XF_LS = 10000;   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
   const xfNeed = it => XF_NEED[it.s] || 10;
@@ -1052,12 +1054,15 @@ const Game = (() => {
 
   /* ---------------- 商店 ---------------- */
   const RBP_PIC = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="22" r="12" fill="#e03131" stroke="#8a1c1c" stroke-width="2"/><ellipse cx="15" cy="17" rx="4" ry="2.6" fill="#fff" opacity=".7"/><path d="M20 10 q4 -6 9 -5" stroke="#2f9e44" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
+  // 熔爐的圖（原創）：三腳銅爐＋火焰
+  const LU_PIC = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M14 8 q3 -5 6 0 q3 -5 6 0 q-2 4 -6 4 q-4 0 -6 -4z" fill="#ff922b"/><path d="M17 9 q3 -3 6 0 q-3 2 -6 0z" fill="#ffd43b"/><rect x="8" y="12" width="24" height="4" rx="2" fill="#a0522d"/><path d="M9 16 h22 l-2 14 q-9 4 -18 0z" fill="#c26a2b" stroke="#6b3410" stroke-width="1.5"/><rect x="15" y="20" width="10" height="5" rx="1" fill="#ffd43b" opacity=".85"/><rect x="11" y="30" width="3" height="6" fill="#6b3410"/><rect x="26" y="30" width="3" height="6" fill="#6b3410"/><rect x="18.5" y="31" width="3" height="5" fill="#6b3410"/></svg>';
   function showShop(back, slot) {
     slot = slot || 'weapon';
     const list = ITEMS.filter(x => x.s === slot && (!x.gift || G.owned.includes(x.id)));
     const ri = myRi();
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 熔爐</b><span class="muted">${G.lu ? '你已經有熔爐了。' : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 20% 機會連擊兩次。煉好去「我的角色」看。</span>${G.lu ? '' : `<span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span>`}</div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : `<button class="btn primary small-btn" id="gBuyLu" ${(G.ls || 0) >= LU_LS ? '' : 'disabled'}>${(G.ls || 0) >= LU_LS ? '購買' : '星辰石不夠'}</button>`}</div>
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn primary small-btn" id="gBuyRbp" ${(G.ls || 0) >= RBP_LS ? '' : 'disabled'}>${(G.ls || 0) >= RBP_LS ? '購買' : '星辰石不夠'}</button></div>
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
@@ -1075,6 +1080,11 @@ const Game = (() => {
     { const d = document.getElementById('gShopDup'); if (d) d.onclick = () => showDup(() => showShop(back, slot)); }
     bindShopSwitch(back);
     $$('.g-tabs button').forEach(b => (b.onclick = () => showShop(back, b.dataset.s)));
+    { const lb = document.getElementById('gBuyLu'); if (lb) lb.onclick = () => {
+      if (G.lu || (G.ls || 0) < LU_LS || !confirm('要用 1 顆星辰石買熔爐嗎？')) return;
+      G.ls -= LU_LS; G.lu = 1; save(true); hud(); buySound(); toast('🔥 買到熔爐了！集滿 10 片字訣碎片，就能在「我的角色」煉出字訣術', 3200);
+      showShop(back, slot);
+    }; }
     $('#gBuyRbp').onclick = () => {
       if ((G.ls || 0) < RBP_LS || !confirm('要用 1 顆星辰石買 1 顆紅豆丹嗎？')) return;
       G.ls -= RBP_LS; G.rbp = (G.rbp || 0) + 1; save(true); hud(); buySound(); toast(`🔴 買到紅豆丹！現在有 ${G.rbp} 顆`, 2400);
@@ -1148,7 +1158,7 @@ const Game = (() => {
     founder();
     const s = stats(G.eq);
     const sk = G.accHist.length ? avg(G.accHist) : null;
-    const bp = power(G.eq, bossSkill() || 0.75), CB = curBoss(), bossP = bossPow(CB);
+    const bp = Math.round(power(G.eq, bossSkill() || 0.75) * (1 + zjRate())), CB = curBoss(), bossP = bossPow(CB);
     const h = Tank.hungry(), n = Tank.count();
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
@@ -1164,7 +1174,7 @@ const Game = (() => {
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
-          ${G.zf ? `<div class="g-statline muted small">${G.zf >= 10 ? '📜 字訣碎片微微發光……好像能煉出什麼「字訣術」，但還缺了一件寶物' : `📜 集滿 10 片字訣碎片，似乎能感應到什麼……（${G.zf} / 10）`}</div>` : ''}
+          ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：攻擊時 ${Math.round(zjRate() * 100)}% 機會連擊兩次</div>` : G.lu ? `<div class="g-statline">🔥 熔爐：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……商店的「熔爐」可以把它們煉成字訣術' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
           <div class="g-mine-btns"><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? '🎁 寶箱（待開）' : '🎁 ' + chTease()} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
         </div>
@@ -1190,6 +1200,11 @@ const Game = (() => {
     $('#gMineTank').onclick = () => Tank.show(me);
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false, true);
     $('#gMineChest').onclick = () => showChest(me, true);
+    { const mk = document.getElementById('gLuMake'); if (mk) mk.onclick = () => {
+      if (!G.lu || G.zj || (G.zf || 0) < ZJ_NEED) return;
+      G.zf -= ZJ_NEED; G.zj = 1; save(true); buySound(); toast('📜 熔爐裡金光一閃……煉成「字訣術」第一層！攻擊時有 20% 機會連擊兩次', 3600);
+      showChar(back);
+    }; }
     const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
     const dp = document.getElementById('gMineDup'); if (dp) dp.onclick = () => showDup(me);
     $('#gMineLs').onclick = () => showExchange(me);
@@ -1267,7 +1282,7 @@ const Game = (() => {
   /* ---------------- 自動戰鬥動畫（約 12 秒，可跳過） ---------------- */
   function battle(me, foe, seed, onEnd, after) {
     const r = rng(seed);
-    const pa = power(me.eq, me.skill), pb = power(foe.eq, foe.skill) + (foe.beastP || 0);
+    const zj = me.eq === G.eq ? zjRate() : 0, pa = Math.round(power(me.eq, me.skill) * (1 + zj)), pb = power(foe.eq, foe.skill) + (foe.beastP || 0);
     // 結果：戰力比 × 一點點運氣（±6%）
     const la = 0.94 + r() * 0.12, lb = 0.94 + r() * 0.12;
     let win = pa * la > pb * lb;
@@ -1345,6 +1360,12 @@ const Game = (() => {
           timer = setTimeout(step, 1750); return;
         }
         if (roll < 0.67) { one(bz, h.d, `${foe.beast}撲了上來！`, 'bite'); timer = setTimeout(step, 1300); return; }
+      }
+      if (h.by === 'a' && zj && h.d >= 2 && r() < zj) {   // 字訣術：連擊兩次
+        const fa = $('#fA'), fb = $('#fB'), d1 = Math.ceil(h.d / 2), d2 = h.d - d1;
+        const hit1 = (d, n) => { fa.classList.remove('lunge'); void fa.offsetWidth; fa.classList.add('lunge'); setTimeout(() => { if (ended) return; fb.classList.remove('hurt'); void fb.offsetWidth; fb.classList.add('hurt'); hpB -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg onb'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = `📜 字訣術・連擊${n}！（-${d}）`; }, 260); };
+        hit1(d1, '一'); setTimeout(() => { if (!ended) hit1(d2, '二'); }, 560);
+        timer = setTimeout(step, 1750); return;
       }
       const atk = h.by === 'a' ? $('#fA') : $('#fB'), def = h.by === 'a' ? $('#fB') : $('#fA');
       atk.classList.remove('hit', 'lunge'); def.classList.remove('hurt'); void atk.offsetWidth;
