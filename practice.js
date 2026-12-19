@@ -192,7 +192,6 @@
             rv.innerHTML = `<b>${esc(w.w)}</b>${w.ph ? `<span class="pr-rv-ph">${esc(w.ph)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
             opts.after(rv);
             const ez = box.querySelector(".pr-exzh"); if (ez) ez.textContent = ez.dataset.zh || "";
-            if (!miss) chime();
             hit(P, !miss);
             if (mode === "zh") { await sleep(900); res(!miss); return; }   // 看英選中：選對就不再念，看一下那一行就下一題
             await say(); await sleep(400); res(!miss);
@@ -430,6 +429,7 @@
   // 一答完就回報（例如冒險版馬上跳 +金幣），不用等念完發音
   function hit(P, ok) {
     if (P.hitDone) return; P.hitDone = true;
+    if (ok) chime();   // 第一次就答對：叮一聲（每一種題目都一樣，含聽寫易、聽寫難、錯題重作；2026-12-19 使用者）
     if (P.onAnswer && P.curW) { try { P.onAnswer(P.curW, P.curMode, !!ok); } catch (e) { /* */ } }
   }
   async function run(opts) {
@@ -450,7 +450,14 @@
         P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
           <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button><button class="pr-next">下一題 ▶</button></div></div>`;
-        P.box.querySelector(".pr-say").onclick = () => { if (P.stopClip) P.stopClip(); (P.replay || (() => P.speak(list[k])))(); };
+        // 再聽一次：單字連念三次（中間停一下）；換題、暫停或再按一次就停掉前一輪（2026-12-19 使用者：閃卡以外每一步都念三次）
+        P.box.querySelector(".pr-say").onclick = (e) => {
+          if (P.stopClip) P.stopClip();
+          if (P.replay) return P.replay();
+          const btn = e.currentTarget, w0 = list[k], tk = P.qtok = (P.qtok || 0) + 1;
+          const live = () => P.qtok === tk && !P.paused && alive(P) && btn.isConnected;
+          (async () => { for (let n = 0; n < 3 && live(); n++) { await P.speak(w0); if (n < 2 && live()) await sleep(800); } })();
+        };
         const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
         const hn = P.box.querySelector(".pr-hnt"); if (hn) hn.onclick = () => P.hint && P.hint();
         // 暫停／繼續：停在這一題、先不念；按「繼續」再念一次（2026-12-14 使用者：原本的「先停在這裡」會直接離開）
