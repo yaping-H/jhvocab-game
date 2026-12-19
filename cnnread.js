@@ -2433,9 +2433,16 @@
     } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：隨機送 1～3 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
       let xf = 0;
-      let kind = 'xf', tk = 0;
-      if (!st.novelqd[d.chapter] && window.Game && Game.addXf) { const r = Math.random(); xf = r < 0.6 ? 1 : r < 0.9 ? 2 : 3; kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); if (Game.addTk) { Game.addTk(); tk = 1; } st.novelqd[d.chapter] = ymd(); save(st); }   // 2026-12-19 使用者：每課答完也送 1 張活動券
-      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
+      let kind = 'xf', tk = 0, dup = false;
+      // 國中三個版本（康軒、南一、翰林）同一課的故事差不多：別的版本這一課已經答完過，碎片只有 1/3 機會（2026-12-19 使用者）；活動券照送
+      const sk = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
+      if (!st.novelqd[d.chapter] && window.Game && Game.addXf) {
+        dup = !!sk(d.chapter) && Object.keys(st.novelqd).some(k => k !== d.chapter && sk(k) === sk(d.chapter));
+        if (!dup || Math.random() < 1 / 3) { const r = Math.random(); xf = r < 0.6 ? 1 : r < 0.9 ? 2 : 3; kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); }
+        if (Game.addTk) { Game.addTk(); tk = 1; }
+        st.novelqd[d.chapter] = ymd(); save(st);
+      }   // 2026-12-19 使用者：每課答完也送 1 張活動券
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-complete' && d.chapter) {
