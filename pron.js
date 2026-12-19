@@ -6,7 +6,7 @@
   // ↓↓ 後端網址（Cloudflare Worker）。空白 = 還沒開通
   const API = 'https://jhvocab-pron.s41335.workers.dev';
   const SDK_URL = 'https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.53.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js';
-  const STORE_KEY = location.pathname.includes('jhvocab-game') ? 'jhvocab-game:pron' : 'jhvocab:pron';
+  const STORE_KEY = (((document.querySelector('script[data-ver]') || {}).dataset || {}).ver || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab')) + ':pron';   // 跟 sync.js 的 data-ver（單字術 /play/ 網址沒有 jhvocab-game）
   const GOOD = 80, CLOSE = 60;
 
   /* ---------------- 課程內容 ---------------- */
