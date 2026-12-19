@@ -1070,7 +1070,7 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
       <!-- 2026-12-19 使用者：玄鐵爐和紅豆丹都標 1 顆星辰石，但永遠「缺貨」買不到（有錢也買不到）；拿到了也不能賣 -->
-      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>背整組單字有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : `<button class="btn primary small-btn" id="gBuyLu" ${(G.ls || 0) >= LU_LS ? '' : 'disabled'}>${(G.ls || 0) >= LU_LS ? '購買' : '靈石不夠'}</button>`}</div>   <!-- 2026-12-19 使用者：玄鐵爐售價 1 顆星辰石，可以買（紅豆丹仍缺貨） -->
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>商店缺貨中……背整組單字有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
@@ -1146,7 +1146,7 @@ const Game = (() => {
     if (done) {   // 第二階淬鍊（仙界碎片）
       const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), ok = G.lu && xf >= need && (G.ls || 0) >= XF_LS;
       const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
-      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `把 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石放進玄鐵爐淬鍊。${G.lu ? '' : '<b>要先有玄鐵爐</b>（商店可以買）。'}仙界碎片：在單字術讀小說，每章閱讀測驗答完送 1 片（仙界碎片或字訣碎片）`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
+      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `把 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石放進玄鐵爐淬鍊。${G.lu ? '' : '<b>要先有玄鐵爐</b>。'}仙界碎片：在單字術讀小說，每章閱讀測驗答完送 1 片（仙界碎片或字訣碎片）`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
     }
     return `<div class="g-item g-rf ${done ? 'done' : ri < t.ri ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
   }
