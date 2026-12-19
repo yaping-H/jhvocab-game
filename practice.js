@@ -356,6 +356,7 @@
           q.querySelector(".pr-ok").onclick = check;
           P.skip = async () => {
             if (P.locked) return;
+            P.qSkip = true;
             reveal("shown");
             q.querySelector(".pr-ans").innerHTML = `正確答案：<b>${esc(form)}</b>（${esc(w.w)} ${esc(w.ph || "")}）`;
             end(false, 1500);
@@ -394,7 +395,7 @@
         q.insertAdjacentHTML("beforeend", `<div class="pr-tools"><button class="pr-ok">確定</button></div>`);
         q.querySelector(".pr-ok").onclick = check;
         P.skip = async () => {
-          if (P.locked) return; P.locked = true;
+          if (P.locked) return; P.locked = true; P.qSkip = true;
           q.querySelector(".pr-ans").innerHTML = `正確拼法：<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
           await say(); await sleep(1500); res(false);
         };
@@ -430,7 +431,7 @@
   function hit(P, ok) {
     if (P.hitDone) return; P.hitDone = true;
     if (ok) chime();   // 第一次就答對：叮一聲（每一種題目都一樣，含聽寫易、聽寫難、錯題重作；2026-12-19 使用者）
-    if (P.onAnswer && P.curW) { try { P.onAnswer(P.curW, P.curMode, !!ok); } catch (e) { /* */ } }
+    if (P.onAnswer && P.curW) { try { P.onAnswer(P.curW, P.curMode, !!ok, !P.qSkip); } catch (e) { /* */ } }   // 第 4 個：有自己寫完（聽寫按「看答案」的不算）
   }
   async function run(opts) {
     stop();
@@ -445,7 +446,7 @@
       const got = [];   // 每一題的結果（上一題回去重做會蓋掉；按「下一題」跳過的不算）
       for (let k = 0; k < list.length; k++) {
         if (!alive(P)) return "stop";
-        P.skip = null; P.hint = null; P.onKey = null; P.replay = null;
+        P.skip = null; P.hint = null; P.onKey = null; P.replay = null; P.qSkip = false;
         if (P.stopClip) P.stopClip();
         P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>

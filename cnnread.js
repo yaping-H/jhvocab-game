@@ -2875,10 +2875,12 @@
       hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
-      onAnswer: (x, mode, ok) => {
+      onAnswer: (x, mode, ok, wrote) => {
         const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else { g.bad.add(x.w); (g.badM[mode] = g.badM[mode] || new Set()).add(x.w); } }
         if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
-        if (ok && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, Math.round((/^spell/.test(mode) ? 1500 : 500) * (g && !g.wasNew ? 0.5 : 1))) || 0; if (g) g.coins += n; }   // 複習的組：一半   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
+        // 2026-12-19 使用者：聽寫易、聽寫難一次就對 2,500；自己寫完但有錯 1,500；按「看答案」0。其他題目第一次就答對 500
+        const sp = /^spell/.test(mode), pay = ok ? (sp ? 2500 : 500) : (sp && wrote !== false ? 1500 : 0);
+        if (pay && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, Math.round(pay * (g && !g.wasNew ? 0.5 : 1))) || 0; if (g) g.coins += n; }   // 複習的組：一半   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
       },
       // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和天機寶鼎（第一次讀完一組、答題數夠就送 1 次）
       result: () => {
