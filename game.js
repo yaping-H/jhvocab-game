@@ -118,7 +118,7 @@ const Game = (() => {
   // 自己身上的裝備：淬鍊過、又沒切回原本外觀 → 用淬鍊後的樣子
   // 第二階淬鍊（2026-12-19 使用者「要蒐集仙界碎片才能第二階淬鍊」「都可以 但需要的仙界碎片不一樣」）：先淬鍊過一階；
   // 要 XF_NEED[部位] 片仙界碎片＋1 顆星辰石；名字前加「仙・」、金色光暈、能力再升一級
-  // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完隨機 1～3 片，以後加文法）：記在 G.xf
+  // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完固定 1 片，以後加文法）：記在 G.xf
   const RBP_LS = 10000, RBP_X = 1.5;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；回滿一次血≈戰力 1.5 倍（2026-12-19 使用者）
   const XF_NEED = {}, XF_LS = 10000;   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
   const xfNeed = it => XF_NEED[it.s] || 10;
@@ -1105,7 +1105,7 @@ const Game = (() => {
     if (done) {   // 第二階淬鍊（仙界碎片）
       const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), ok = xf >= need && (G.ls || 0) >= XF_LS;
       const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
-      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `要 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石。仙界碎片：在單字術讀小說，每章閱讀測驗答完隨機送 1～3 片（仙界碎片或字訣碎片）`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
+      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `要 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石。仙界碎片：在單字術讀小說，每章閱讀測驗答完送 1 片（仙界碎片或字訣碎片）`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
     }
     return `<div class="g-item g-rf ${done ? 'done' : ri < t.ri ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
   }

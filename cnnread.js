@@ -2430,7 +2430,7 @@
   const NOVEL_URL = 'https://wordshu-novel.pages.dev';
   // 閱讀活動（2026-12-19 使用者「高倍積分活動 限時一周，每課答題完有高級拉霸」）：只有單字術（小說分頁）。
   //   活動期間：閱讀測驗答對 ×3（3,000 → 9,000）
-  //   一章的題目全部答完（對錯都算）：隨機送 1～3 片「仙界碎片」或「字訣碎片」（各一半機會），每章只送一次，不限活動期間（2026-12-19 使用者：拉霸改成碎片、隨機給仙界碎片或字訣碎片）
+  //   一章的題目全部答完（對錯都算）：送 1 片「仙界碎片」或「字訣碎片」（各一半機會），每章只送一次，不限活動期間（2026-12-19 使用者：拉霸改成碎片、隨機給仙界碎片或字訣碎片）
   const NQE = { from: Date.parse('2026-12-19T18:00:00+08:00'), to: Date.parse('2026-12-27T00:00:00+08:00'), x: 3,
     on() { const t = Date.now(); return OWN && t >= this.from && t < this.to; }, end: '12/26（六）晚上 12 點' };
   window.NQE = NQE;
@@ -2462,7 +2462,7 @@
       }
       // 告訴小說那一頁：真的加了多少（小說那邊在按鈕上跳「+3,000」、放金幣聲；0＝這題拿過了）（2026-12-19 使用者）
       try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got }, NOVEL_URL); } catch (e2) { /* */ }
-    } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：隨機送 1～3 片仙界碎片（每章一次，記在存檔）
+    } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：送 1 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
       let xf = 0;
       let kind = 'xf', tk = 0, dup = false, rb = 0;
@@ -2472,7 +2472,8 @@
         dup = !!sk(d.chapter) && Object.keys(st.novelqd).some(k => k !== d.chapter && sk(k) === sk(d.chapter));
         // 故事裡出現紅豆丹（茶婆婆送的）那一課：送 1 顆紅豆丹，不送碎片；三個版本只送一次（2026-12-19 使用者）
         if (!dup && sk(d.chapter) === '7a_l02' && Game.addRb) { Game.addRb(); rb = 1; }
-        else if (!dup || Math.random() < 1 / 3) { const r = Math.random(); xf = r < 0.6 ? 1 : r < 0.9 ? 2 : 3; kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); }
+        else if (!dup || Math.random() < 1 / 3) { xf = 1;   // 2026-12-19 使用者：每課固定 1 片（原本隨機 1～3 片）
+          kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); }
         if (Game.addTk) { Game.addTk(); tk = 1; }
         st.novelqd[d.chapter] = ymd(); save(st);
       }   // 2026-12-19 使用者：每課答完也送 1 張活動券
