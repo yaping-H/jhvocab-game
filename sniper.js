@@ -44,7 +44,7 @@
   #snpOv .sp-moon{position:absolute;right:8%;top:6%;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff8dc,#e8d39a);box-shadow:0 0 30px 8px rgba(255,230,160,.25);opacity:.8}
   #snpOv .sp-tg{position:absolute;transform:translate(-50%,-50%);min-width:42%;max-width:48%;padding:14px 10px 12px;border-radius:14px;cursor:crosshair;
     font:700 clamp(17px,5vw,24px)/1.2 system-ui,sans-serif;color:#fff;text-align:center;word-break:break-word;
-    background:linear-gradient(180deg,#f3e3b5 0 8px,#2a1f45 8px);border:2px solid #d9b864;box-shadow:0 4px 18px rgba(0,0,0,.5),0 0 16px rgba(217,184,100,.25);
+    background:#2a1f45;border:2px solid #d9b864;border-top:8px solid #c9a24a;text-shadow:0 1px 2px #000;box-shadow:0 4px 18px rgba(0,0,0,.5),0 0 16px rgba(217,184,100,.25);
     animation:spFloat 3.2s ease-in-out infinite}
   #snpOv .sp-tg:before{content:"符";position:absolute;left:6px;top:10px;font-size:12px;color:#d9b864;opacity:.8}
   #snpOv .sp-tg.bad{animation:spShake .35s;border-color:#ff6b6b;opacity:.45;pointer-events:none}
@@ -138,9 +138,11 @@
         st.queue.shift();
         if (!st.firstTry) st.queue.splice(Math.min(2, st.queue.length), 0, tgt), st.cleared--;   // 這題有射錯：過兩題再考一次（不算清掉）
         b.classList.add('hit'); tone('hit'); pop(x, y, st.combo > 1 ? `+${pts} 連擊×${st.combo}` : `+${pts}`);
-        say(tgt.en);
         hud();
-        setTimeout(() => { if (st && !st.over) round(); }, 520);
+        // 2026-12-19 使用者：念的字要和畫面上的題目對得上：念完這個字才換下一題（最少 0.6 秒、最多 2.5 秒）
+        const t0 = Date.now(), go = () => { if (st && !st.over) round(); };
+        let p = null; try { p = say(tgt.en); } catch (e) { /* */ }
+        Promise.race([Promise.resolve(p), new Promise(r => setTimeout(r, 2500))]).then(() => setTimeout(go, Math.max(0, 600 - (Date.now() - t0))));
       } else {
         st.combo = 0; st.score = Math.max(0, st.score - 10); st.misses++;
         if (st.firstTry) { st.firstTry = false; if (!st.wrong.includes(tgt.en)) st.wrong.push(tgt.en); }

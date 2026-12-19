@@ -2795,7 +2795,8 @@
     if (!ws.length) return Promise.resolve('next');
     window.DUEL_WORDS = ws;
     const wobj = gr.ids.map(id => byId.get(id)).filter(Boolean);
-    window.DUEL_SAY = t => { const w = wobj.find(x => x.w === t); try { Speech.stop(); if (w) sayW(w); else Speech.say(t, 0.85); } catch (e) { /* */ } };   // 聽寫遊戲：念出這一題的字（網站的單字音檔）
+    // 2026-12-19 使用者：換到新的字最多念五遍，拼出來就停（遊戲拼完會送 again=2）；答錯再念一遍
+    window.DUEL_SAY = async (t, again) => { const w = wobj.find(x => x.w === t), k = (window.DUEL_SAY.k = (window.DUEL_SAY.k || 0) + 1); if (again === 2) { try { Speech.stop(); } catch (e) { /* */ } return; } for (let i = 0; i < (again ? 1 : 5); i++) { if (window.DUEL_SAY.k !== k || !document.getElementById('duelOv')) return; try { Speech.stop(); await (w ? sayW(w) : Speech.say(t, 0.85)); } catch (e) { /* */ } await sleep(400); } };   // 聽寫遊戲：念出這一題的字（網站的單字音檔）
     const ov = document.createElement('div');
     ov.id = 'duelOv';
     ov.innerHTML = `<style>html:has(#duelOv),html:has(#duelOv) body{overflow:hidden}#duelOv{position:fixed;inset:0;width:100vw;max-width:100%;z-index:9000;background:#06101a;display:flex;flex-direction:column}
@@ -2863,7 +2864,7 @@
       title: gName(gr), closeLabel: last ? '完成 ✓' : '繼續 ▶',
       words: wobj.map(w => ({ en: w.w, zh: z1(w) })),
       pool: allW().filter(w => w.added).slice(0, 200).map(w => ({ en: w.w, zh: z1(w) })),
-      say: en => { const w = wobj.find(x => x.w === en); try { Speech.stop(); if (w) sayW(w); else Speech.say(en, 0.85); } catch (e) { /* */ } },
+      say: en => { const w = wobj.find(x => x.w === en); try { Speech.stop(); return w ? sayW(w) : Speech.say(en, 0.85); } catch (e) { return null; } },
       reward: hasG ? `${amt.toLocaleString()} 金幣（每組每天一次）` : '',
       onEnd: res => {
         if (r.gst) r.gst.did.add('snipe');

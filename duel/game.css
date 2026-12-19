@@ -841,6 +841,9 @@ p {
 .sp-boxes { display:flex; flex-wrap:nowrap; gap:4px; }
 .sp-b { display:inline-flex; align-items:center; justify-content:center; width:1.15em; height:1.45em; border-radius:6px; border:2px solid #5d7896; background:#0c1a2a; font-style:normal; color:#fff; }
 .sp-b.fx { border-color:transparent; background:none; width:.6em; }
+.sp-b.sh { border-color:transparent; background:none; width:.75em; color:#cfe0f2; }
+.sp-kbd button.hk { background:#e0a526; border-color:#ffd27a; color:#111; box-shadow:0 0 0 3px #ffd27a66; animation:spGlow 1s infinite; }
+@keyframes spGlow { 50% { box-shadow:0 0 0 6px #ffd27a33; } }
 .sp-b.cur { border-color:#ffd27a; box-shadow:0 0 0 2px #ffd27a55; }
 .sp-b.ok { border-color:#59c48a; color:#bff3d4; }
 .sp-b.hint { border-color:#e05a5a; color:#ff9c9c; }
@@ -850,6 +853,5 @@ p {
 .sp-in { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
 .sp-kbd { grid-column:1/-1; width:100%; margin-top:8px; display:flex; flex-direction:column; gap:5px; }
 .sp-kbd div { display:flex; justify-content:center; gap:4px; }
-.sp-kbd button { flex:1 1 0; max-width:36px; height:38px; font:inherit; font-size:17px; border-radius:7px; border:1px solid #3b5573; background:#16283d; color:#e8eef5; cursor:pointer; padding:0; touch-action:manipulation; }
+.sp-kbd button { flex:1 1 0; max-width:64px; height:48px; font:inherit; font-size:22px; font-weight:700; border-radius:7px; border:1px solid #3b5573; background:#16283d; color:#e8eef5; cursor:pointer; padding:0; touch-action:manipulation; }
 .sp-kbd button:active { background:#2c4a6b; }
-@media (pointer:fine) { .sp-kbd { display:none; } }
