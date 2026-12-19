@@ -404,7 +404,16 @@
       .adm-t th{background:#f3f5fb;position:sticky;top:0}
       .adm-del{border:1px solid #e03131;color:#e03131;background:#fff;border-radius:8px;padding:2px 10px;cursor:pointer;font:inherit;font-size:13px}
       .adm-tag{font-size:12px;border-radius:6px;padding:1px 6px;background:#fff3bf}
-      .adm-lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 10px;vertical-align:middle}`;
+      .adm-lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 3px 0 10px;vertical-align:middle}
+      .adm-cf{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+      .adm-cf>div{background:#f3f5fb;border-radius:12px;padding:10px 12px}
+      .adm-cf h4{margin:0 0 6px}
+      .adm-q{margin:6px 0 10px;font-size:14px}
+      .adm-q .t{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+      .adm-q .bar{height:10px;background:#e3e6ef;border-radius:6px;overflow:hidden;margin:3px 0}
+      .adm-q .bar i{display:block;height:100%;border-radius:6px;min-width:2px}
+      .adm-cf .adm-ch{height:90px;overflow:hidden;gap:2px}
+      .adm-cf .adm-ch .c{flex:1 1 0;min-width:0;font-size:10px;overflow:visible}`;
     document.head.appendChild(st);
   }
   function showAdmin(j) {
@@ -417,6 +426,7 @@
       <div class="adm-sec"><h3>📈 每天使用人數</h3><div id="admAct" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>📋 每個人的進度</h3><div id="admUsers" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>🏆 英雄榜管理</h3><div id="admHero" class="muted">讀取中…</div></div>
+      <div class="adm-sec"><h3>☁️ Cloudflare 用量</h3><div id="admCf" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>🎤 發音評分用量</h3>
       <p class="muted" style="margin:0">${esc(j.month)}（台灣時間每月 1 號歸零）・Azure 免費額度每月 18000 秒</p>
       <div class="pr-adm-big">${j.used} / ${j.limit} 秒</div>
@@ -478,6 +488,49 @@
           }));
         } catch (e) { fail('admHero', e); }
       };
+      /* Cloudflare 用量（/admin/cf-usage，2026-12-19）：R2、D1、Worker 三張卡片，已用／免費額度，80% 橘、95% 紅 */
+      const cf = async (fresh) => {
+        try {
+          const r = await fetch(API + '/admin/cf-usage' + (fresh ? '?fresh=1' : ''), { headers: { Authorization: admAuth() } });
+          const c = await r.json().catch(() => ({}));
+          if (!r.ok) {
+            if (r.status === 401 || r.status === 403) throw new Error(admErr(c.error || r.status));
+            throw new Error('暫時查不到用量' + (c.error ? '（' + c.error + '）' : ''));
+          }
+          const num = v => (v || 0).toLocaleString();
+          const gbs = v => (v || 0) < 1 ? Math.round((v || 0) * 1000 * 10) / 10 + ' MB' : Math.round(v * 1000) / 1000 + ' GB';
+          const q = (name, used, free, uTxt, fTxt, lTxt) => {
+            const p = free ? used / free * 100 : 0;
+            const col = p >= 95 ? '#e03131' : p >= 80 ? '#f08c00' : '#2b9e5a';
+            return `<div class="adm-q"><div class="t"><span>${name}</span><span><b style="color:${col}">${uTxt}</b> / ${fTxt}</span></div>
+              <div class="bar"><i style="width:${Math.min(100, p)}%;background:${col}"></i></div>
+              <div class="muted small">已用 ${p < 0.1 && used > 0 ? '不到 0.1' : Math.round(p * 10) / 10}%・還剩 ${p >= 100 ? '<b style="color:#e03131">0（超過免費額度）</b>' : lTxt}</div></div>`;
+          };
+          const R = c.r2 || {}, D = c.d1 || {}, W = c.worker || {};
+          const BD = W.by_day || [], bm = Math.max(1, maxOf(BD.map(x => x.requests)));
+          let h = `<div class="adm-cf">
+            <div><h4>🎵 R2 音檔（${esc(R.bucket || '')}）</h4>
+              ${q('容量', R.account_gb, R.free_gb, gbs(R.account_gb), (R.free_gb || 0) + ' GB', gbs(R.left_gb))}
+              ${q('本月寫入類（上傳、列清單）', R.account_class_a, R.free_class_a, num(R.account_class_a), num(R.free_class_a) + ' 次', num(R.left_class_a) + ' 次')}
+              ${q('本月讀取類（下載音檔）', R.account_class_b, R.free_class_b, num(R.account_class_b), num(R.free_class_b) + ' 次', num(R.left_class_b) + ' 次')}
+              <div class="muted small">檔案數 ${num(R.objects)}</div></div>
+            <div><h4>🗄️ D1 資料庫（${esc(D.database || '')}）</h4>
+              ${q('容量', (D.bytes || 0) / 1e9, D.free_gb, (D.mb != null ? D.mb + ' MB' : gbs(D.account_gb)), (D.free_gb || 0) + ' GB', gbs(D.left_gb))}
+              <div class="muted small">資料日期 ${esc(D.as_of || '—')}（每天一筆）</div></div>
+            <div><h4>⚙️ Worker（${esc(W.script || '')}）</h4>
+              ${q('今天請求數（UTC）', W.account_today_requests, W.free_per_day, num(W.account_today_requests), num(W.free_per_day) + ' 次／天', num(W.left_today) + ' 次')}
+              <div class="muted small">本月共 ${num(W.month_requests)} 次</div>
+              ${BD.length ? `<div class="adm-ch">${BD.map((x, i) => `<div class="c" title="${esc(x.date)}：${num(x.requests)} 次${x.errors ? '、錯誤 ' + x.errors : ''}"><div class="b" style="height:${x.requests / bm * 85}%;${x.errors ? 'background:#e03131' : ''}"></div><span style="height:13px">${(i % 5 === 0 || i === BD.length - 1) ? esc((x.date || '').slice(8)) : ''}</span></div>`).join('')}</div><div class="muted small">本月每天請求數（滑鼠移上去看數字）</div>` : ''}</div>
+          </div>`;
+          if ((c.warnings || []).length) h += `<p style="color:#f08c00;margin:6px 0 0">⚠️ Cloudflare 警告：${c.warnings.map(w => esc(typeof w === 'string' ? w : JSON.stringify(w))).join('；')}</p>`;
+          h += `<p class="muted small" style="margin:6px 0 0">${esc(c.month || '')}・本月、今天都以 UTC 計（台灣早上 8 點換日），免費額度是整個 Cloudflare 帳號合計・Cloudflare 統計會晚幾分鐘到幾小時・查詢時間 ${admTime(c.at)}${c.cached ? '（5 分鐘內的快取）' : ''}
+            <button class="adm-del" id="admCfRe" style="border-color:#4c6ef5;color:#4c6ef5;margin-left:6px">重查用量</button></p>`;
+          put('admCf', h);
+        } catch (e) { fail('admCf', e); }
+        const b = document.getElementById('admCfRe');
+        if (b) b.onclick = () => { b.disabled = true; b.textContent = '查詢中…'; cf(true); };
+      };
+      cf(false);
       await hero();
       const st = document.getElementById('admPend'); if (st) st.textContent = '';
     })();
