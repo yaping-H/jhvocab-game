@@ -1694,8 +1694,8 @@
   };
   // 聽寫遊戲測試中（2026-12-18 使用者：先只給測試帳號玩，明天測完再開放）；帳號只存雜湊，不放明碼
   const DUEL_TESTERS = ['dc3e05c0e67f90ff2dcfbfe4a91a5c204f1b063d2d9770d1ecfd685020ef71a3'];
-  window.DUEL_ON = false;
-  window.DUEL_READY = (async () => { try { const a = cvAcc(); if (!a) return; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8('duel-tester:' + a.id.trim().toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join(''); window.DUEL_ON = DUEL_TESTERS.includes(h); } catch (e) { /* */ } })();   // DUEL_READY：小說閱讀測驗要等這個算完再回答
+  window.DUEL_ON = true;   // 2026-12-19 使用者：聽寫遊戲挑戰開放給所有人
+  window.DUEL_READY = (async () => { try { const a = cvAcc(); if (!a) return; const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc8('duel-tester:' + a.id.trim().toLowerCase())))].map(x => x.toString(16).padStart(2, '0')).join(''); window.DUEL_ON = true || DUEL_TESTERS.includes(h); } catch (e) { /* */ } })();   // DUEL_READY：小說閱讀測驗要等這個算完再回答
   const _noop = () => {
     return 0;
   };
