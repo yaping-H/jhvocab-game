@@ -1224,7 +1224,85 @@ window.Gram = (() => {
       { n: 'instead＝改為、反而', nogen: 1, kw: ['Instead', 'instead'], p: '<b>instead</b>＝不做原本的，<b>改做</b>另一件：放句尾（I\'ll have milk <b>instead</b>.），或句首加逗號（<b>Instead,</b> he went to the library.）。',
         ex: [['Kai didn\'t go home. Instead, he went to the library.', '阿凱沒回家，反而去了圖書館。'], ['I don\'t want tea. I\'ll have milk instead.', '我不要茶，我改喝牛奶。']],
         q: [['mc', 'We didn\'t take the bus. We walked ___.', ['instead', 'however', 'also', 'so'], '改成走路：instead。'], ['mc', 'Kai didn\'t watch TV. ___, he read a book.', ['Instead', 'Also', 'For example', 'Because'], '改做別的：Instead。'], ['order', 'I\'ll have milk instead.', 'instead 放句尾。']],
-        r: ['mc', 'There was no rice, so we ate noodles ___.', ['instead', 'however', 'also', 'either'], '改吃麵：instead。'] }] }
+        r: ['mc', 'There was no rice, so we ate noodles ___.', ['instead', 'however', 'also', 'either'], '改吃麵：instead。'] }] },
+    // ===== 高三上（龍騰 B5）：2026-12-20 使用者「好 先做一些高三的」「要三類都包刮」；句型＝課本 Sentence Pattern；例句取材字訣少年龍騰版第 49–54 章 =====
+    { id: 'g12a_whoever', ic: '🎯', name: '任誰訣', sub: '複合關係代名詞 whoever／whatever／whichever', forms: [
+      { n: 'whoever＝anyone who（任何…的人）', kw: ['Whoever', 'whoever'], p: '<b>whoever</b>＝<b>anyone who</b>：「任何…的人」。它自己就當子句的主詞，後面直接接動詞（用單數）：<b>Whoever wants</b> it can have it.',
+        ex: [['Whoever wants the gold watch can have it.', '誰想要這支金錶，都可以拿去。', 1], ['Give the money to whoever needs it.', '把錢給任何需要它的人。', 1]],
+        q: [['mc', 'Give the money to ___ needs it.', ['whoever', 'who', 'whom', 'anyone'], '「任何需要的人」＝whoever（＝anyone who）。'], ['mc', '___ wants to enter the Hall must knock first.', ['Whoever', 'Who', 'Anyone', 'Whom'], 'Whoever＝Anyone who：任何想進來的人。'], ['fix', 'Anyone wants to see Kai must wait outside.', 0, 'Whoever', 'Anyone 後面少了 who；直接用 Whoever（＝Anyone who）。']],
+        r: ['mc', '___ finishes first can go home.', ['Whoever', 'Who', 'Whom', 'Anyone'], 'Whoever＝Anyone who。'] },
+      { n: 'whatever＝anything that（任何…的東西）', kw: ['whatever'], p: '<b>whatever</b>＝<b>anything that</b>：「任何…的東西／事」。You can eat <b>whatever</b> you like.',
+        ex: [['People gave Kai whatever they had.', '人們把手上有的東西都給了凱。', 1], ['Do whatever you think is right.', '去做任何你認為對的事。', 1]],
+        q: [['mc', 'You can take ___ you like.', ['whatever', 'that', 'it', 'whose'], '「任何你喜歡的東西」＝whatever（＝anything that）。'], ['mc', 'The farmer said, "Take ___ you need."', ['whatever', 'that', 'it', 'what that'], '任何你需要的東西：whatever。'], ['fix', 'Do whoever you think is right.', 1, 'whatever', '指「事情」用 whatever；whoever 指人。']],
+        r: ['mc', 'Eat ___ is on the table.', ['whatever', 'that', 'it', 'who'], '桌上任何東西：whatever。'] },
+      { n: 'whichever＝（幾個裡面）任何一個', kw: ['whichever'], nogen: 1, p: '<b>whichever</b>＝<b>any one (of them) that</b>：在<b>幾個選項裡</b>挑哪一個都行，後面可以接名詞：Take <b>whichever road</b> you like.',
+        ex: [['Take whichever road you like. Both go to the Hall.', '走哪一條路都行，兩條都通到青石堂。', 1], ['Kai could choose whichever path he wanted.', '凱可以選擇他想走的任何一條路。', 1]],
+        q: [['mc', 'There are two roads. Take ___ one you like.', ['whichever', 'whoever', 'who', 'whose'], '兩條裡挑一條：whichever one。'], ['fix', 'Pick whoever cup you like.', 1, 'whichever', '從幾個東西裡挑：whichever＋名詞。'], ['order', 'Take whichever seat you like.', 'whichever＋名詞＋主詞＋動詞。']],
+        r: ['mc', 'Both answers are fine. Choose ___ one you like better.', ['whichever', 'whoever', 'whose', 'who'], '兩個裡挑一個：whichever。'] },
+      { n: 'Whatever／Whoever, …＝不管什麼／不管誰', kw: ['Whatever', 'Whoever'], p: '放句首、後面有逗號時，<b>Whatever／Whoever</b> 也可以是「不管什麼／不管誰」＝<b>No matter what／who</b>：<b>Whatever</b> happens, I will help you.',
+        ex: [['Whatever happens, I will stay with you.', '不管發生什麼事，我都會陪著你。', 1], ['Whoever comes, tell them the truth.', '不管誰來，都告訴他們真相。', 1]],
+        q: [['mc', '___ happens, don\'t give up.', ['Whatever', 'What', 'Whoever', 'It'], '不管發生什麼：Whatever happens。'], ['mc', 'No matter ___ calls, tell them I am out.', ['who', 'that', 'whom', 'whoever'], 'No matter who calls＝Whoever calls：不管誰打來。'], ['fix', 'What happens, I will not leave you.', 0, 'Whatever', '「不管發生什麼」要用 Whatever（＝No matter what）。']],
+        r: ['mc', '___ you do, do it well.', ['Whatever', 'Who', 'What', 'Whoever'], '不管你做什麼：Whatever。'] }] },
+    { id: 'g12a_lest', ic: '🛡️', name: '防患訣', sub: 'lest／for fear that（以免、唯恐）', forms: [
+      { n: 'lest＋S＋(should)＋原形動詞', kw: ['lest'], p: '<b>lest</b>＝「以免、唯恐」：<b>S＋V＋lest＋S＋(should)＋原形動詞</b>。should 可以省略，但動詞一定是<b>原形</b>（主詞是 he／she 也不加 s）。',
+        ex: [['Li checked the dates again lest she make a mistake.', '阿莉又檢查了一次日期，以免出錯。', 2], ['Close the window lest the cold air get in.', '把窗戶關上，以免冷空氣跑進來。', 2]],
+        q: [['mc', 'Wear a mask lest you ___ the cough.', ['catch', 'catches', 'caught', 'catching'], 'lest 後面用原形：catch。'], ['mc', 'He ran all the way lest he ___ late.', ['be', 'being', 'been', 'to be'], 'lest＋S＋(should)＋原形：be。'], ['fix', 'Hide the letter lest Varn finds it.', 5, 'find', 'lest 後面用（should＋）原形：find。']],
+        r: ['mc', 'Speak quietly lest the baby ___ up.', ['wake', 'wakes', 'woke', 'waking'], 'lest 後面用原形：wake。'] },
+      { n: 'lest 已經是「不要」→ 後面不加 not', kw: ['lest'], p: '<b>lest</b>＝<b>so that…not</b>，本身就有「不要、免得」的意思，後面<b>不能再加 not</b>：lest you <b>fall</b>（✗ lest you don\'t fall）。',
+        ex: [['Hold the rope lest you fall.', '抓緊繩子，免得掉下去。', 2], ['Read every story twice lest you be fooled.', '每則報導都讀兩次，免得被騙。', 2]],
+        q: [['mc', 'Read the news carefully lest you ___ fooled.', ['be', 'not be', 'don\'t be', 'are not'], 'lest 已經是否定，不加 not：lest you be fooled。'], ['mc', 'Hold the rope so that you ___ fall.', ['won\'t', 'not will', 'will', 'can'], 'lest you fall＝so that you won\'t fall。'], ['fix', 'Write it down lest you don\'t forget.', 5, '（拿掉 don\'t）', 'lest 本身就是「免得」，後面不能再加否定。']],
+        r: ['mc', 'Run lest you ___ the bus.', ['miss', 'not miss', 'don\'t miss', 'missing'], 'lest＋原形，不加 not：miss。'] },
+      { n: 'for fear that＋S＋would／might＋原形', kw: ['for', 'fear', 'that'], p: '<b>for fear that</b>＝「唯恐、怕…」，意思跟 lest 一樣：<b>S＋V＋for fear that＋S＋would／should／might＋原形</b>（過去的事常用 would／might）。',
+        ex: [['People stayed home for fear that they might get sick.', '人們都待在家裡，唯恐生病。', 2], ['Lan spoke softly for fear that someone would hear.', '阿蘭小聲說話，怕被人聽到。', 2]],
+        q: [['mc', 'She stayed by the door for fear that he ___ leave.', ['would', 'will be', 'to', 'should to'], 'for fear that＋S＋would＋原形。'], ['mc', 'They hid the map for fear ___ Varn would find it.', ['that', 'of', 'to', 'lest'], '後面是完整子句：for fear that。'], ['fix', 'Kai said nothing for fear that Lan would worried.', 8, 'worry.', 'would 後面接原形：worry。']],
+        r: ['mc', 'He took an umbrella for fear that it ___ rain.', ['might', 'might to', 'can to', 'is'], 'for fear that＋S＋might＋原形。'] }] },
+    { id: 'g12a_asif', ic: '🎭', name: '似真訣', sub: 'as if 假設語氣（彷彿、好像）', forms: [
+      { n: 'as if＋S＋were（跟現在事實相反）', kw: ['as', 'if', 'were'], p: '「其實不是，但<b>好像</b>是」：<b>as if＋S＋were</b>。be 動詞一律用 <b>were</b>（I／he／she 也用 were）。',
+        ex: [['The publisher looked at Kai as if he were a fool.', '出版商看著凱，好像他是個傻瓜。', 1], ['The river ran as if it were spring, not winter.', '河水奔流，好像現在是春天而不是冬天。', 5]],
+        q: [['mc', 'Kai is only seventeen, but he talks as if he ___ a king.', ['were', 'be', 'being', 'been'], '其實不是國王：as if he were。'], ['mc', 'It is winter, but it feels as if it ___ summer.', ['were', 'be', 'being', 'been'], '其實不是夏天：as if it were。'], ['fix', 'She acts as if she be the boss.', 5, 'were', 'as if 的假設：be 動詞用 were。']],
+        r: ['mc', 'He is not rich, but he spends money as if he ___ rich.', ['were', 'be', 'being', 'been'], '他其實沒有錢：as if he were rich。'] },
+      { n: 'as if＋S＋過去式（一般動詞）', kw: ['as', 'if', 'knew'], p: '一般動詞也一樣，用<b>過去式</b>表示「現在其實不是那樣」：He talks <b>as if</b> he <b>knew</b> everything.（其實他不是什麼都知道）',
+        ex: [['Varn talks as if he knew everything.', '瓦恩講話好像他什麼都知道。', 5], ['Lu sat in the corner as if he had no voice.', '阿陸坐在角落，好像他發不出聲音。', 5]],
+        q: [['mc', 'He talks as if he ___ everything.', ['knew', 'know', 'knowing', 'known'], '其實不是：as if＋過去式 knew。'], ['mc', 'Nana smiles as if she ___ a secret.', ['had', 'have to', 'having', 'to have'], 'as if＋S＋過去式：had。'], ['fix', 'He acts as if he own the Hall.', 5, 'owned', '其實不是他的：as if＋過去式 owned。']],
+        r: ['mc', 'You talk as if you ___ me.', ['hated', 'hate to', 'hating', 'to hate'], 'as if＋S＋過去式：hated。'] },
+      { n: 'as if＋S＋had＋p.p.（好像之前已經…）', kw: ['as', 'if', 'had'], p: '「好像<b>之前已經</b>…過」，其實沒有：<b>as if＋S＋had＋p.p.</b>。as if 裡的事比主要動詞<b>更早</b>，就用 had＋p.p.。',
+        ex: [['Lu looked as if he had not slept for days.', '阿陸看起來好像好幾天沒睡了。', 5], ['She pulled her hand back as if it had burned her.', '她把手縮回來，好像被燙到一樣。', 4]],
+        q: [['mc', 'He didn\'t see the fight, but he talked as if he ___ it.', ['had seen', 'had see', 'has seen', 'seeing'], '比 talked 更早、其實沒看到：had seen。'], ['mc', 'Kai never met the King, but he spoke as if he ___ him.', ['had met', 'had meet', 'has met', 'meets'], '其實沒見過：as if he had met。'], ['fix', 'She looked as if she has cried all night.', 5, 'had', '比 looked 更早：had cried。']],
+        r: ['mc', 'Tam looked as if he ___ a ghost.', ['had seen', 'had see', 'has seen', 'sees'], '好像之前見到了鬼：had seen。'] },
+      { n: '看情境：were／過去式 還是 had＋p.p.？', kw: ['were', 'had'], nogen: 1, p: '看<b>時間</b>選：as if 裡的事跟主要動詞<b>同時</b> → <b>were／過去式</b>；比主要動詞<b>更早</b> → <b>had＋p.p.</b>。<br>He talks as if he <b>were</b> a king.（現在）／He talks as if he <b>had been</b> to the North.（之前去過）',
+        ex: [['Kai acts as if he were nobody special.', '凱表現得好像自己沒什麼特別。', 1], ['Kai spoke as if he had seen the North Pole before.', '凱說得好像他以前見過北極。', 5]],
+        q: [['mc', 'She wasn\'t at the party, but now she talks as if she ___ there.', ['had been', 'were', 'is', 'be'], '派對是之前的事，她其實沒去：had been。'], ['mc', 'He isn\'t a doctor, but he talks as if he ___ one.', ['were', 'had been', 'has been', 'be'], '現在其實不是醫生：were。'], ['order', 'She talks as if she were a queen.', 'as if＋S＋were。']],
+        r: ['mc', 'Lan never saw the camp, but she talked about it as if she ___ it.', ['had seen', 'sees', 'see', 'has see'], '之前其實沒看過：had seen。'] }] },
+    { id: 'g12a_time', ic: '⌛', name: '時標訣', sub: '時態與時間標記（完成式、進行式）', forms: [
+      { n: 'by the time／before＋過去 → had＋p.p.', kw: ['had', 'By', 'before'], p: '兩件<b>過去</b>的事，<b>比較早</b>的那件用 <b>had＋p.p.</b>（過去完成式）。線索：<b>by the time／before／when＋過去式</b>、<b>already</b>。',
+        ex: [['By the time Kai arrived, the snow had already melted.', '凱到的時候，雪已經融化了。', 5], ['Pim had left five days before they came.', '他們來的五天前，阿萍就已經出發了。', 5]],
+        q: [['mc', 'By the time we got there, the train ___.', ['had left', 'has left', 'leaves', 'will leave'], '比 got 更早：had left。'], ['mc', 'When Lan arrived, Kai ___ already gone.', ['had', 'has', 'have', 'is'], '比 arrived 更早：had gone。'], ['fix', 'Before the King fell, Varn has made many plans.', 5, 'had', '比 fell 更早：had made。']],
+        r: ['mc', 'The village was empty. Everyone ___ because of the flood.', ['had left', 'has left', 'leaves', 'will leave'], '比 was empty 更早：had left。'] },
+      { n: 'by＋未來時間 → will have＋p.p.', kw: ['will', 'have', 'By', 'by'], p: '「到未來某個時間<b>以前</b>，事情<b>已經完成</b>」：<b>will have＋p.p.</b>（未來完成式）。線索：<b>by＋未來時間</b>（by noon、by next week）、<b>by the time＋現在式</b>。',
+        ex: [['By next week, the ice will have melted.', '到了下週，冰就已經融化了。', 5], ['I am sure Li will have finished the map by noon.', '我確定阿莉中午以前就會畫完地圖。', 5]],
+        q: [['mc', 'By next June, I ___ from high school.', ['will have graduated', 'have graduated', 'had graduated', 'graduated'], 'by＋未來時間：will have graduated。'], ['mc', 'By the time you come back, we ___ dinner.', ['will have cooked', 'had cooked', 'have cooked', 'cooked'], '到你回來以前已經完成：will have cooked。'], ['fix', 'By tomorrow, the ships had reached the North Pole.', 4, 'will have', 'by tomorrow 是未來：will have reached。']],
+        r: ['mc', 'By the end of this year, Kai ___ the whole world.', ['will have seen', 'had seen', 'has seen', 'sees'], 'by＋未來時間：will have seen。'] },
+      { n: 'since／for → have／has＋p.p.', kw: ['have', 'has', 'since', 'for'], p: '從過去<b>一直到現在</b>：<b>have／has＋p.p.</b>（現在完成式）。線索：<b>since＋過去時間點</b>、<b>for＋一段時間</b>、so far、lately。',
+        ex: [['The Northerners have been in the camp for three weeks.', '北方人已經在營區裡待了三個禮拜。', 6], ['The temperature has gone up ten degrees since last month.', '從上個月到現在，氣溫已經上升了十度。', 5]],
+        q: [['mc', 'I ___ here since 2020.', ['have lived', 'lived', 'had lived', 'will live'], 'since＋過去時間點，到現在：have lived。'], ['mc', 'Captain Reed ___ these skies for thirty years, and she still flies.', ['has sailed', 'sails', 'is sailing', 'will sail'], '一直到現在：has sailed。'], ['fix', 'Kai knows Lan since he was ten.', 1, 'has known', 'since＋過去時間點：has known。']],
+        r: ['mc', 'It ___ for five days. The rivers are full.', ['has rained', 'rains', 'had rained', 'will rain'], 'for 五天、到現在：has rained。'] },
+      { n: 'now／when＋過去 → 進行式', kw: ['is', 'were', 'Look'], p: '「<b>正在</b>做」：現在用 <b>am／is／are＋V-ing</b>（now、Look!、at the moment）；過去某一刻用 <b>was／were＋V-ing</b>（when＋過去式、at nine last night）。',
+        ex: [['Look! The ice is melting.', '你看！冰正在融化。', 5], ['When the ships came, the Anuk people were watching the lake.', '船來的時候，阿努克人正在看著湖。', 5]],
+        q: [['mc', 'Look! The boats ___ toward us.', ['are coming', 'is coming', 'came', 'have come'], 'Look! 現在正在：are coming。'], ['mc', 'When Kai called, Lan ___ a map.', ['was drawing', 'is drawing', 'draws', 'has drawn'], 'when＋過去式，那時正在：was drawing。'], ['fix', 'At nine last night, we are flying north.', 5, 'were', '過去某一刻正在：were flying。']],
+        r: ['mc', 'Be quiet! The baby ___.', ['is sleeping', 'are sleeping', 'slept', 'has slept'], '現在正在睡：is sleeping。'] }] },
+    { id: 'g12a_inv', ic: '🔄', name: '倒轉訣', sub: '假設語氣省略 if 的倒裝（Were I…／Had I…）', ord: 1, forms: [
+      { n: 'If I were… → Were I…', kw: ['Were', 'would'], p: '跟<b>現在事實相反</b>的假設，可以<b>拿掉 if</b>，把 <b>were 搬到主詞前面</b>：If I were you → <b>Were I</b> you。後半句一樣是 <b>S＋would／could＋原形</b>。',
+        ex: [['Were I you, I would tell Lan the truth.', '如果我是你，我會告訴阿蘭真相。', 6], ['Were Varn kind, the camp would not exist.', '如果瓦恩心地好，那個營區就不會存在。', 6]],
+        q: [['mc', '___ I rich, I would help them all.', ['Were', 'If', 'Was', 'Am'], '拿掉 if、were 搬前面：Were I rich。'], ['mc', 'Were I you, I ___ go.', ['would', 'will', 'would to', 'am'], '與現在事實相反：would＋原形。'], ['order', 'Were I a bird, I would fly to you.', 'Were＋S…, S＋would＋原形。'], ['fix', 'Were I am you, I would stay.', 2, '（拿掉 am）', 'Were 已經是動詞，不用再加 am。']],
+        r: ['mc', '___ he here, he would know what to do.', ['Were', 'If', 'Is', 'Was'], '拿掉 if：Were he here。'] },
+      { n: 'If I had known… → Had I known…', kw: ['Had', 'have'], p: '跟<b>過去事實相反</b>：If I had known → <b>Had I known</b>（拿掉 if，had 搬到主詞前面）。後半句：<b>S＋would／could＋have＋p.p.</b>。',
+        ex: [['Had Kai known, he would have come sooner.', '凱如果早知道，就會早點來了。', 6], ['Had they listened, the North would not have melted.', '如果他們當初肯聽，北方就不會融化了。', 6]],
+        q: [['mc', '___ I known, I would have helped.', ['Had', 'If', 'Have', 'Did'], '拿掉 if、had 搬前面：Had I known。'], ['mc', 'Had she left early, she ___ the bus.', ['would have caught', 'will catch', 'would have catch', 'had caught'], '與過去事實相反：would have caught。'], ['order', 'Had I studied, I would have passed.', 'Had＋S＋p.p., S＋would have＋p.p.。'], ['fix', 'Had I know the answer, I would have told you.', 2, 'known', 'Had＋S＋p.p.：known。']],
+        r: ['mc', '___ we left earlier, we would have been on time.', ['Had', 'Have', 'If', 'Did'], '拿掉 if：Had we left。'] },
+      { n: '否定：Had I not…／Were it not for…', kw: ['not'], p: '否定時，<b>not 放在主詞後面</b>：<b>Had I not</b> seen it…（✗ Hadn\'t I seen it）。<b>Were it not for＋名詞</b>＝要不是有…。',
+        ex: [['Had Kai not come, the people would have died.', '如果凱沒有來，人們早就死了。', 6], ['Were it not for Lan, we would be lost.', '要不是有阿蘭，我們就迷路了。', 6]],
+        q: [['mc', '___ you not helped me, I would have failed.', ['Had', 'Hadn\'t', 'If had', 'Did'], '否定倒裝：Had you not helped。'], ['mc', 'Were it ___ for the rain, we would go out.', ['not', 'no', 'never', 'don\'t'], 'Were it not for＋名詞。'], ['order', 'Had he not run, he would have been caught.', 'Had＋S＋not＋p.p.。'], ['fix', 'Were it no for you, I would be lost.', 2, 'not', 'Were it not for＋名詞。']],
+        r: ['mc', '___ she not called, I would have missed the ship.', ['Had', 'Hadn\'t', 'Did', 'If had'], '否定倒裝：Had she not called。'] }] },
   ];
   // 課程順序（2026-12-20 使用者「照課程順序排，先選版本，再照那個版本的冊、課順序」；對照表＝國中英文文法總表）
   // h＝翰林、k＝康軒：[年級, 學期 0 上 1 下, 課（Starter／Get Ready＝0）]；null＝那個版本沒有單獨教；id＝已經做好的招式
@@ -1292,10 +1370,18 @@ window.Gram = (() => {
     { t: '副詞子句（as soon as、as long as、when、while、until）', h: [9, 1, 3], k: [9, 1, 1], id: 'g9b_advcl' },
     { t: '片語動詞（可分／不可分）', h: [9, 1, 3], k: [9, 1, 3], id: 'g9b_phr' },
     { t: '關係副詞 where', h: [9, 1, 4], k: null, id: 'g9b_where' },
-    { t: '轉折語 however / on the other hand / instead', h: [9, 1, 2], k: null, id: 'g9b_trans' }
+    { t: '轉折語 however / on the other hand / instead', h: [9, 1, 2], k: null, id: 'g9b_trans' },
+    // 高中（l＝龍騰）：[年級 10～12, 學期, 課]；2026-12-20 先做高三上（B5）一批，句型照課本 Sentence Pattern
+    { t: '複合關係代名詞 whoever／whatever／whichever', l: [12, 0, 1], id: 'g12a_whoever' },
+    { t: 'lest／for fear that（以免、唯恐）', l: [12, 0, 2], id: 'g12a_lest' },
+    { t: '倍數：half／twice／three times the N of', l: [12, 0, 3] },
+    { t: '複合形容詞（ten-story、open-minded、time-saving…）', l: [12, 0, 4] },
+    { t: 'as if 假設語氣', l: [12, 0, 5], id: 'g12a_asif' },
+    { t: '時態與時間標記（完成式、進行式）', l: [12, 0, 5], id: 'g12a_time' },
+    { t: '假設語氣省略 if 的倒裝（Were I…／Had I…）', l: [12, 0, 6], id: 'g12a_inv' }
   ];
-  const VERS = { k: '康軒', h: '翰林' };
-  const lesName = (v, a) => `${a[0]}${'上下'[a[1]]} ${a[2] ? (v === 'h' ? 'U' : 'L') + a[2] : v === 'h' ? 'Starter' : 'Get Ready'}`;
+  const VERS = { k: '康軒', h: '翰林', l: '龍騰（高中）' };
+  const lesName = (v, a) => v === 'l' ? `高${'一二三'[a[0] - 10]}${'上下'[a[1]]} L${a[2]}` : `${a[0]}${'上下'[a[1]]} ${a[2] ? (v === 'h' ? 'U' : 'L') + a[2] : v === 'h' ? 'Starter' : 'Get Ready'}`;
   const DAY = 864e5, today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
   const GAP = [1, 3, 7, 15, 30];   // 練熟以後隔幾天複習
   let O = null, root = null;
@@ -1474,15 +1560,15 @@ window.Gram = (() => {
     return b.map((w, k) => (k >= i && k < b.length - j ? `<mark class="gr-mk">${esc(w)}</mark>` : esc(w))).join(' ');
   }
   function buildQs(m, f) {   // 一式的練習：照題型順序，每種 2 題（自己寫的題目優先）
-    const P = pools(m, f), on = qm(), out = [];
+    const P = pools(m, f), on = m.ord ? Object.assign({}, qm(), { order: 1 }) : qm(), out = [];
     P.fix = P.fix.filter(x => x[2] < 9);   // 一鍵作答：錯字要在 1～9 之內
     // 2026-12-20 使用者「連對 3 題才跳過」：題型輪流排（選對、選錯、是非、選對、選錯、是非…），前 3 題剛好各一種
-    const per = MODES.filter(([k]) => on[k]).map(([k]) => (k === 'tf' ? shuf(P.tf) : P[k]).slice(0, k === 'order' ? 1 : 2));
+    const per = MODES.filter(([k]) => on[k]).map(([k]) => (k === 'tf' ? shuf(P.tf) : P[k]).slice(0, k === 'order' && !m.ord ? 1 : 2));
     for (let i = 0; i < 2; i++) per.forEach(a => { if (a[i]) out.push(a[i]); });
     return out.length ? out : P.mc.slice(0, 2);
   }
   function reviewQ(m, f) {   // 總複習每式 1 題：留下來的那題，題型沒勾就換一題勾了的
-    const on = qm(); if (on[f.r[0]]) return f.r;
+    const on = m.ord ? Object.assign({}, qm(), { order: 1 }) : qm(); if (on[f.r[0]]) return f.r;
     const P = pools(m, f), ks = MODES.map(x => x[0]).filter(k => on[k] && P[k].length); return ks.length ? P[ks[0]][P[ks[0]].length - 1] : f.r;
   }
   function bar(m, frac, label) { return `<div style="text-align:right;margin:-4px 0 4px"><button class="cnr-ib2" onclick="Gram.home()">✕ 回招式列表</button></div><div class="gr-bar"><i style="width:${Math.round(frac * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${m.name}・${label}</p>`; }
