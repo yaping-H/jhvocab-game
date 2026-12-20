@@ -143,7 +143,8 @@ const Game = (() => {
   const refd2 = it => { const r = refd(it); return r && r.rf ? { ...r, m: r.m + '2', n: '仙・' + r.n, atk: r.atk && r.atk + 2, def: r.def && r.def + 1, spd: r.spd && r.spd + 2, rf: 2 } : r; };
   const eff = it => (it && (G.rf || {})[it.id] && !(G.rfOff || {})[it.id]) ? ((G.rf2 || {})[it.id] ? refd2(it) : refd(it)) : it;
   const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
-  /* 後面的魔王（2026-12-19 使用者：「C 當二階，有野獸的當三階」）：打贏前一隻才會出現，卡片自動換
+  /* 2026-12-20 使用者「滿級裝備＋9 成就必贏」：戰力改成 星錘霸主 1,200、幽冥鬼王 1,450、血煞魔尊 1,850（魔王 1,250＋妖獸 600）
+     後面的魔王（2026-12-19 使用者：「C 當二階，有野獸的當三階」）：打贏前一隻才會出現，卡片自動換
      第二隻 幽冥鬼王：約 1,970（字訣術改 10% 後調整）＝全部道具（第二階淬鍊、紅豆丹、字訣術）帶齊也要答對率接近 100% 才每次都贏
      第三隻 血煞魔尊＋妖獸「噬月魘狼」：兩個一起出手，約 3,225（第二隻的 1.5 倍）＝魔王 2,150＋妖獸 1,075
      魔王的裝（幽冥、魔焰）只有魔王穿，商店沒有 */
@@ -151,8 +152,8 @@ const Game = (() => {
   MAT.yin = { n: '幽冥', c: '#2b2f3a', d: '#0f1117', l: '#7cf7d4', g: '#38d9a9' };
   for (const x of ITEMS) if (x.m === 'star') { ITEM['mo_' + x.id] = { ...x, id: 'mo_' + x.id, m: 'mo', n: '魔焰' + x.n.replace('星耀', ''), p: 0 }; ITEM['yin_' + x.id] = { ...x, id: 'yin_' + x.id, m: 'yin', n: '幽冥' + x.n.replace('星耀', ''), p: 0 }; }
   const bEq = (k, w, sh) => ({ weapon: k + w, helmet: k + 'he_star', chest: k + 'ch_star', legs: k + 'lg_star', boots: k + 'bt_star', shield: sh ? k + 'sh_star' : null, cape: k + 'cp_star', wings: k + 'wg_star' });
-  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.4675, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。' };
-  const BOSS3 = { id: 'b3', name: '血煞魔尊', beast: '噬月魘狼', eq: bEq('mo_', 'hm_star', 0), skill: 1.56, beastP: 1075, look: { skin: 4, shirt: 2, hair: 1 }, glow: '#ff4d4d', desc: '背後跟著妖獸「噬月魘狼」，打起來是兩個一起出手。' };
+  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.195, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。' };
+  const BOSS3 = { id: 'b3', name: '血煞魔尊', beast: '噬月魘狼', eq: bEq('mo_', 'hm_star', 0), skill: 1.086, beastP: 600, look: { skin: 4, shirt: 2, hair: 1 }, glow: '#ff4d4d', desc: '背後跟著妖獸「噬月魘狼」，打起來是兩個一起出手。' };
   const BOSSES = () => [BOSS, BOSS2, BOSS3];
   const bossTop = () => ((G.boss || 0) > 0 ? ((G.boss2 || 0) > 0 ? 2 : 1) : 0);   // 打贏到第幾隻（0＝只能打星錘霸主）
   const curBoss = () => BOSSES()[G.bSel != null && G.bSel <= bossTop() ? G.bSel : bossTop()];   // G.bSel：回頭打以前的魔王
@@ -167,7 +168,7 @@ const Game = (() => {
   const beastSvg = sc => `<svg class="px g-beastsvg" viewBox="0 0 32 26" width="${Math.round(32 * sc)}" height="${Math.round(26 * sc)}" shape-rendering="crispEdges" aria-hidden="true">${BEAST_PX.map((row, y) => [...row].map((ch, x) => (BEAST_C[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${BEAST_C[ch]}"/>` : '')).join('')).join('')}</svg>`;
   const QBIT = { listen: 1, zh: 2, fill: 4, cons: 8, spell: 16 };
   const PAY = { first: 500, fix: 200, review: 500, reviewFix: 100 };
-  const BOSS = { name: '星錘霸主', eq: { weapon: 'hm_star', helmet: 'he_star', chest: 'ch_star', legs: 'lg_star', boots: 'bt_star', shield: null, cape: 'cp_star', wings: 'wg_star' }, skill: 0.92, look: { skin: 1, shirt: 4, hair: 1 } };
+  const BOSS = { name: '星錘霸主', eq: { weapon: 'hm_star', helmet: 'he_star', chest: 'ch_star', legs: 'lg_star', boots: 'bt_star', shield: null, cape: 'cp_star', wings: 'wg_star' }, skill: 0.8414, look: { skin: 1, shirt: 4, hair: 1 } };
   const OPP_NAMES = ['草原劍士', '礦坑阿土', '紅帽小隊長', '霜雪騎士', '沙漠遊俠', '熔岩戰士', '雲端騎士', '月光劍客', '方塊阿凱', '竹林小俠', '河岸守衛', '峽谷探險家', '黃昏騎士', '晨星劍士', '雷雲小將', '冰原遊俠'];
   const SKINS = ['#f1c27d', '#e0ac69', '#c68642', '#ffdbac', '#8d5524'];
   const SHIRTS = ['#3fa7d6', '#59cd90', '#ee6352', '#fac05e', '#7b6cf6', '#f78fb3', '#4ecdc4'];
