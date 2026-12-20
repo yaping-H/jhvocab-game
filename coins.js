@@ -71,6 +71,7 @@
     let seen = ''; try { seen = localStorage.getItem('jhvocab-game:shopseen') || ''; } catch (e) { /* */ }
     const on = seen !== SHOP_NEW;
     el.classList.toggle('shopnew', on);
+    if (SHOP && el.dataset.ret) el.href = SHOP + el.dataset.ret + (on ? '#shopnew' : '#shop');   // 有新商品：直接開新商品那一頁
     // 點過 💰 或提示：算看過了，不再閃，等下一批新商品（2026-12-18 使用者）
     const seenNow = () => { try { localStorage.setItem('jhvocab-game:shopseen', SHOP_NEW); } catch (e) { /* */ } el.classList.remove('shopnew'); const x = document.getElementById('shopTip'); if (x) x.remove(); shopTipGone = true; };
     if (!el.dataset.sn) { el.dataset.sn = '1'; el.addEventListener('click', () => { if (el.classList.contains('shopnew')) seenNow(); }, true); }
@@ -95,7 +96,7 @@
       const bar = document.getElementById('topbar'); if (!bar) return;
       el = document.createElement('a'); el.id = 'coinHud';
       const RET = '?ret=' + encodeURIComponent(location.origin + location.pathname + '#cnr');   // 冒險版按返回時回到這裡
-      if (SHOP) { el.href = SHOP + RET + '#mine'; el.title = '我的角色和靈魚池（金幣和冒險版共用，可以到商店買東西）'; }
+      if (SHOP) { el.href = SHOP + RET + '#shop'; el.title = '商店（金幣和冒險版共用）'; el.dataset.ret = RET; }   // 2026-12-18 使用者：💰 直接進商店，原本那頁併到 🧍
       bar.insertBefore(el, document.getElementById('hdGrowth'));
       if (SHOP) {   // 🐠 直接到冒險版的靈魚池（2026-12-14 使用者）
         const fb = document.createElement('a'); fb.id = 'hdTank'; fb.className = 'tank-hud'; fb.textContent = '🐠';
@@ -272,12 +273,22 @@
     acctNudge();
     const r = { spin: 0, sup: 0, reason: '' };
     if (!GAMEON) return r;
+    const [x, o] = mine();
+    // 發現寶箱（2026-12-16 使用者，和冒險版一樣）：練完 3 組發現一個寶箱（開掉才會再發現下一個）。記在 o.cg（練完幾組），冒險版 credit 時照同樣規則算
+    // 2026-12-18 使用者：複習完一組也算
+    {
+      const g = rpg(), cg0 = (g.cgx || {})[dev] || 0, pend0 = Math.max(0, (o.cg || 0) - cg0);
+      const found = g.chf != null ? !!g.chf : Math.floor((g.kp || 0) / 4) > 0;
+      o.cg = (o.cg || 0) + 1;
+      if (!found && (g.chq || 0) + pend0 < 3 && (g.chq || 0) + pend0 + 1 >= 3) { r.chest = 1; setTimeout(chestFound, 1500); }
+      else if (!found && (g.chq || 0) + pend0 + 1 === 2) setTimeout(() => chestFound(true), 1500);   // 練完第 2 組：咦？前方疑似有寶箱
+    }
     if (!wasNew) {
       r.reason = '這組之前練過了，再練一次不算天機寶鼎的題數（答對新的題目一樣有金幣）。';
+      put(x); hud();
       return r;
     }
     const st = parse(localStorage.getItem('spin-local')) || { q: 0, n: 0, t: 0 };
-    const [x, o] = mine();
     // 活動券（2026-12-15 使用者，和冒險版一樣）：第一次練完一組新單字（至少答 10 題）送 1 張；記在 o.tk，冒險版 credit 時加進去
     if ((q || 0) >= 10) { o.tk = (o.tk || 0) + 1; r.ticket = 1; }
     st.q += q || 0;
@@ -287,14 +298,6 @@
     st.n = now - (st.t || 0) <= 30 * 60 * 1000 ? (st.n || 0) + 1 : 1; st.t = now;
     if (st.n >= 3) { o.ss = (o.ss || 0) + 1; st.n = 0; r.sup = 1; }
     r.stk = st.n;
-    // 發現寶箱（2026-12-16 使用者，和冒險版一樣）：練完 3 組新單字發現一個寶箱（開掉才會再發現下一個）。記在 o.cg（練完幾組），冒險版 credit 時照同樣規則算
-    {
-      const g = rpg(), cg0 = (g.cgx || {})[dev] || 0, pend0 = Math.max(0, (o.cg || 0) - cg0);
-      const found = g.chf != null ? !!g.chf : Math.floor((g.kp || 0) / 4) > 0;
-      o.cg = (o.cg || 0) + 1;
-      if (!found && (g.chq || 0) + pend0 < 3 && (g.chq || 0) + pend0 + 1 >= 3) { r.chest = 1; setTimeout(chestFound, 1500); }
-      else if (!found && (g.chq || 0) + pend0 + 1 === 2) setTimeout(() => chestFound(true), 1500);   // 練完第 2 組：咦？前方疑似有寶箱
-    }
     localStorage.setItem('spin-local', JSON.stringify(st)); put(x); hud();
     return r;
   }
@@ -331,7 +334,7 @@
   function choiceHtml() {
     const tk = parse(localStorage.getItem('jhvocab-game:tank')) || {}, fish = tk.fish || [];
     const hungry = fish.filter(f => 1 - (Date.now() - (f.ft || 0)) / (48 * 36e5) < 0.5).length;   // 跟冒險版一樣：半飽以下算餓
-    return `<div class="g-choice2">
+    return `${window.Battle ? Battle.btnHtml() : ''}<div class="g-choice2">
         <a class="btn gbtn big" href="${goGame('#shop')}">🛒 去商店</a>
         <a class="btn gbtn fish big ${hungry ? 'glow' : ''}" href="${goGame('#tank')}">${hungry ? '🍤 魚餓了，餵魚去' : fish.length ? '🐠 看我的靈魚池' : '🐠 去買第一條魚'}</a>
       </div>`;
@@ -371,6 +374,7 @@
     const a = document.getElementById('gSpin'), b = document.getElementById('gSpinS');
     if (a) a.onclick = () => openSpin(false);
     if (b) b.onclick = () => openSpin(true);
+    if (window.Battle) Battle.bind();   // 打小怪（battle.js，從冒險版複製，2026-12-18）
   }
 
   // 天機寶鼎畫面（蓋在上面的視窗）；獎品清單 prizes.js 第一次拉的時候才載入（不拖慢開網站）
@@ -525,7 +529,7 @@
     .g-spinbtn { background:linear-gradient(#ffd54a,#f59e0b); color:#5a3300; border:3px solid #b86e00; font-weight:800; box-shadow:0 4px 0 #b86e00; width:100%; font-size:18px; }
     .g-spinbtn span { font-size:14px; margin-left:8px; opacity:.85; } .g-spinbtn:disabled { filter:grayscale(.7); opacity:.6; box-shadow:none; }
     .g-spinbtn.sup { background:linear-gradient(#fff3b0,#f7c948 45%,#d4a017); border-color:#8a5a00; box-shadow:0 4px 0 #8a5a00,0 0 14px #ffd43b; }
-    #cxSpin { position:fixed; inset:0; z-index:9000; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:12px; }
+    #cxSpin { position:fixed; inset:0; z-index:9500; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:12px; }
     #cxSpin[hidden] { display:none; }
     .cx-sp-card { background:#fff; border-radius:18px; padding:16px; width:min(440px,100%); display:flex; flex-direction:column; gap:10px; box-shadow:0 10px 30px rgba(0,0,0,.3); }
     .cx-sp-card.sup { background:linear-gradient(#fffbea,#fff); border:3px solid #ffd43b; }
@@ -550,6 +554,15 @@
   }
   hud();
   window.addEventListener('storage', e => { if (e.key === KEY || e.key === RPG) hud(); });
-  window.Game = GAMEON ? { earn, coins: balance, hud, streak, groupDone, dailyPiece, resultHtml, bindResult, spins: () => avail(false), sspins: () => avail(true), openSpin, ls: lsBal, realmReward }
+  // 練習畫面右邊的寶箱進度（2026-12-18 使用者）：跟 groupDone 同一套算法（冒險版的進度＋這台還沒同步過去的）
+  function chestProg() {
+    if (!GAMEON) return null;
+    const [, o] = mine(), g = rpg(), cg0 = (g.cgx || {})[dev] || 0, pend = Math.max(0, (o.cg || 0) - cg0);
+    let found = g.chf != null ? !!g.chf : Math.floor((g.kp || 0) / 4) > 0, n = (g.chq || 0) + pend;
+    if (!found && n >= 3) { found = true; n = 0; }
+    const kpAll = (g.kp || 0) + Math.max(0, (o.kp || 0) - ((g.kpx || {})[dev] || 0));
+    return { found, n: Math.min(n, 3), need: 3, kp: kpAll % 4, kpn: 4, keys: Math.floor(kpAll / 4) };
+  }
+  window.Game = GAMEON ? { on: () => true, addCoins: n => { earn('battle-' + Date.now(), n); hud(true); }, chestProg, earn, coins: balance, hud, streak, groupDone, dailyPiece, resultHtml, bindResult, spins: () => avail(false), sspins: () => avail(true), openSpin, ls: lsBal, realmReward, addLs: u => { const [x, o] = mine(); o.ls = (o.ls || 0) + u; put(x); hud(true); }, addSup: () => { const [x, o] = mine(); o.ss = (o.ss || 0) + 1; put(x); hud(true); }, addTk: () => { const [x, o] = mine(); o.tk = (o.tk || 0) + 1; put(x); hud(true); }, addRb: () => { const [x, o] = mine(); o.rb = (o.rb || 0) + 1; put(x); hud(true); }, addKp: () => { const [x, o] = mine(); o.kp = (o.kp || 0) + 1; o.cg = (o.cg || 0) + 1; put(x); hud(true); },   /* addKp：小說讀完一章送 1 片鑰匙拼圖，也算練完 1 組（2026-12-20 使用者） */ addSh: k => { if (!/^(xt|rbd|xf|zf)$/.test(k)) return; const [x, o] = mine(); o[k] = (o[k] || 0) + 1; put(x); hud(true); },   /* 小說連對 20 題掉的碎片（2026-12-20 使用者）：玄鐵 xt／紅豆丹碎片 rbd／仙界 xf／字訣 zf，冒險版 credit 時加進去 */ addXf: (n, k) => { const f = k === 'zf' ? 'zf' : 'xf', [x, o] = mine(); o[f] = (o[f] || 0) + n; put(x); hud(true); } }   // addXf：仙界碎片 xf／字訣碎片 zf（小說閱讀測驗，冒險版 credit 時加進 G.xf／G.zf）   // addSup：送 1 次超高級天機寶鼎（閱讀活動 2026-12-19）
     : { earn, coins: balance, hud };
 })();

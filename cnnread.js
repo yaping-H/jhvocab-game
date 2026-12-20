@@ -2477,8 +2477,21 @@
         got = window.Game && Game.earn ? Game.earn(key, NQE.on() ? 3000 * NQE.x : 3000) || 0 : 0;   // 活動期間 ×3
         if (got) { given[key] = 1; localStorage.setItem('cnr-novelq', JSON.stringify(given)); st.novelq[key] = { d: ymd(), n: got }; save(st); }
       }
+      // 小說連對（2026-12-20 使用者）：第一次就答對、連續 20 題 → 掉 1 片碎片（玄鐵／仙界／字訣／紅豆丹碎片隨機；有玄鐵爐了玄鐵改成別的）。第一次答錯就從 0 重算；記在存檔 nqs（跟著帳號）
+      let sh = '';
+      if (got) {
+        const s2 = load(); s2.nqs = (+s2.nqs || 0) + 1;
+        if (s2.nqs >= 20 && window.Game && Game.addSh) {
+          let lu = 0; try { lu = (JSON.parse(localStorage.getItem('jhvocab-game:rpg') || '{}') || {}).lu || 0; } catch (e2) { /* */ }
+          const T = lu ? ['xf', 'zf', 'rbd'] : ['xt', 'xf', 'zf', 'rbd'];
+          sh = T[Math.floor(Math.random() * T.length)]; Game.addSh(sh); s2.nqs = 0;
+        }
+        save(s2);
+      }
       // 告訴小說那一頁：真的加了多少（小說那邊在按鈕上跳「+3,000」、放金幣聲；0＝這題拿過了）（2026-12-19 使用者）
-      try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got }, NOVEL_URL); } catch (e2) { /* */ }
+      try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got, sh, streak: +(load().nqs) || 0 }, NOVEL_URL); } catch (e2) { /* */ }
+    } else if (d.type === 'wordshu-novel-quiz-miss' && d.chapter) {   // 第一次答錯：連對從 0 重算
+      const s2 = load(); if (s2.nqs) { s2.nqs = 0; save(s2); }
     } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：送 1 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
       // 防亂猜（2026-12-20 使用者）：第一次就答對不到 7 成 → 只有每題金幣，不給拼圖、道具、活動券，也不記成答完（可以重新作答再拿）

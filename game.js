@@ -1655,9 +1655,10 @@ const Game = (() => {
       G.spins = Math.max(0, (G.spins || 0) + net - (G.spx[dev] || 0)); G.spx[dev] = net;
       G.lsx = G.lsx || {}; const lsa = (o.ls || 0) - (G.lsx[dev] || 0); if (lsa > 0) { G.ls = (G.ls || 0) + lsa; G.lsx[dev] = o.ls; }   // 單字術連對掉的下品靈石
       // 2026-12-20：以前同步會把 rb/xf/zf/kp/cg 弄丟，單字術那邊從 0 重新算；記錄的數字比現在大就對齊，之後新拿的才加得進來
-      for (const [f, gx] of [['rb', 'rbx'], ['xf', 'xfx'], ['zf', 'zfx'], ['kp', 'kpx'], ['cg', 'cgx']]) { G[gx] = G[gx] || {}; if ((G[gx][dev] || 0) > (o[f] || 0)) G[gx][dev] = o[f] || 0; }
+      for (const [f, gx] of [['rb', 'rbx'], ['xf', 'xfx'], ['zf', 'zfx'], ['kp', 'kpx'], ['cg', 'cgx'], ['xt', 'xtx'], ['rbd', 'rbdx']]) { G[gx] = G[gx] || {}; if ((G[gx][dev] || 0) > (o[f] || 0)) G[gx][dev] = o[f] || 0; }
       G.rbx = G.rbx || {}; const rba = (o.rb || 0) - (G.rbx[dev] || 0); if (rba > 0) { G.rbp = (G.rbp || 0) + rba; G.rbx[dev] = o.rb; }   // 單字術小說送的紅豆丹
       G.xfx = G.xfx || {}; const xfa = (o.xf || 0) - (G.xfx[dev] || 0); if (xfa > 0) { G.xf = (G.xf || 0) + xfa; G.xfx[dev] = o.xf; }   // 單字術小說閱讀測驗拿到的仙界碎片
+      for (const [f, gx] of [['xt', 'xtx'], ['rbd', 'rbdx']]) { G[gx] = G[gx] || {}; const n = (o[f] || 0) - (G[gx][dev] || 0); if (n > 0) { G[f] = (G[f] || 0) + n; G[gx][dev] = o[f]; } }   // 小說連對 20 題掉的玄鐵碎片、紅豆丹碎片（2026-12-20）
       G.zfx = G.zfx || {}; const zfa = (o.zf || 0) - (G.zfx[dev] || 0); if (zfa > 0) { G.zf = (G.zf || 0) + zfa; G.zfx[dev] = o.zf; }   // 字訣碎片（2026-12-19，用途之後再定）
       G.sspins = Math.max(0, (G.sspins || 0) + snet - (G.sspx[dev] || 0)); G.sspx[dev] = snet;
       const pz = o.pz || [];
