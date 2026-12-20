@@ -194,6 +194,9 @@ window.Gram = (() => {
 .gr-cn{display:inline-block;background:#f2c94c;color:#3b2a00;font-weight:800;border-radius:10px;padding:2px 10px;font-size:.9em}.gr-ct{font-size:1.5em;font-weight:800;margin:8px 0 6px}
 .gr-cp{font-size:1.12em;line-height:1.6;margin-bottom:8px}.gr-ce{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px dashed #e8dca8}
 .gr-cen{font-size:1.25em;font-weight:600}.gr-cez{color:#6b7280}.gr-ce .gr-say{font-size:24px}
+.gr-qt{font-size:1.6em;font-weight:800;margin:8px 0 2px}.gr-ins{font-size:1.1em;color:#4b5563;margin:4px 0 10px}
+#gramRoot .gr-q{font-size:1.55em;line-height:1.5}#gramRoot .gr-opts button{font-size:1.25em;padding:12px 14px}#gramRoot .gr-chip{font-size:1.5em;padding:8px 14px}#gramRoot .gr-chip:disabled,#gramRoot .gr-opts button:disabled{opacity:1;color:#1f2937}
+#gramRoot .gr-why{font-size:1.15em;line-height:1.55}#gramRoot .gr-bar+p{font-size:.95em}#gramRoot .gr-mv{font-size:1.08em}
 .gr-why{margin-top:10px;padding:8px 10px;border-radius:10px;background:#f4f6fa}.gr-bar{height:6px;border-radius:3px;background:#e6e9ef;overflow:hidden}.gr-bar i{display:block;height:100%;background:#f2c94c}`;
     document.head.appendChild(s);
   }
@@ -250,25 +253,25 @@ window.Gram = (() => {
     if (k >= qs.length) return onEnd(ok);
     const x = qs[k], label = review ? `總複習 第 ${k + 1} / ${qs.length} 題` : `第 ${fi + 1} 式・練習 ${k + 1} / ${qs.length}`;
     const doneN = review ? m.forms.length * 3 + k : fi * 3 + k;
-    const shell = (t, body) => { root.innerHTML = `${bar(m, doneN, label + '・' + t)}${body}<div id="grFb"></div>`; window.scrollTo(0, 0); };
+    const shell = (t, body) => { root.innerHTML = `${bar(m, doneN, label)}<div class="gr-qt">${{ '選選看': '✅ 選選看', '排句子': '🧩 排句子', '抓錯字': '🔍 抓錯字' }[t] || t}</div>${body}<div id="grFb"></div>`; window.scrollTo(0, 0); };   // 2026-12-20 使用者：題型大字、整頁字放大
     const fb = (right, why, ans) => {
-      root.querySelector('#grFb').innerHTML = `<div class="gr-why">${right ? '✅ 答對了！' : `❌ ${ans ? `正確是：<b>${esc(ans)}</b>` : '再看一次'}`}<br><span class="small">${esc(why)}</span></div><button class="btn primary big" id="grNext" style="margin-top:10px;width:100%">${k + 1 >= qs.length ? (review ? '看結果' : solo ? '回總覽' : fi + 1 < m.forms.length ? `下一式 →` : '進入總複習 →') : '下一題'}</button>`;
+      root.querySelector('#grFb').innerHTML = `<div class="gr-why">${right ? '✅ 答對了！' : `❌ ${ans ? `正確是：<b>${esc(ans)}</b>` : '再看一次'}`}<br><span>${esc(why)}</span></div><button class="btn primary big" id="grNext" style="margin-top:10px;width:100%">${k + 1 >= qs.length ? (review ? '看結果' : solo ? '回總覽' : fi + 1 < m.forms.length ? `下一式 →` : '進入總複習 →') : '下一題'}</button>`;
       root.querySelector('#grNext').onclick = () => quiz(m, qs, k + 1, fi, onEnd, ok + (right ? 1 : 0), review);
     };
     if (x[0] === 'mc') {
       const [, q, opts, why] = x, sh = shuf(opts);
-      shell('選選看', `<div class="gr-q">${esc(q).replace('___', '<u>　　　</u>')}</div><div class="gr-opts">${sh.map(o => `<button class="btn">${esc(o)}</button>`).join('')}</div>`);
+      shell('選選看', `<p class="gr-ins">選出正確的答案</p><div class="gr-q">${esc(q).replace('___', '<u>　　　</u>')}</div><div class="gr-opts">${sh.map(o => `<button class="btn">${esc(o)}</button>`).join('')}</div>`);
       root.querySelectorAll('.gr-opts button').forEach(b => (b.onclick = () => {
         const right = b.textContent === opts[0];
         root.querySelectorAll('.gr-opts button').forEach(c => { c.disabled = true; if (c.textContent === opts[0]) c.classList.add('right'); });
         if (!right) b.classList.add('wrong');
         say(q.includes('___') ? q.replace(/___/, opts[0]).replace(/ — /, '. ') : opts[0]);
-        fb(right, why);
+        fb(right, why, right ? '' : opts[0]);
       }));
     } else if (x[0] === 'order') {
       const [, sent, why] = x, words = sent.split(' '), pick = [];
       const sh = (() => { let s; do s = shuf(words); while (words.length > 2 && s.join(' ') === sent); return s; })();
-      shell('排句子', `<p class="small muted" style="margin:6px 0">照順序點字，排出正確的句子（點上面的字可以拿回來）</p><div class="gr-chips gr-ans" id="grAns"></div><div class="gr-chips" id="grPool" style="border:0;margin-top:8px">${sh.map((w, j) => `<button class="gr-chip" data-k="${j}">${esc(w)}</button>`).join('')}</div>`);
+      shell('排句子', `<p class="gr-ins">照順序點字，排出正確的句子（點上面的字可以拿回來）</p><div class="gr-chips gr-ans" id="grAns"></div><div class="gr-chips" id="grPool" style="border:0;margin-top:8px">${sh.map((w, j) => `<button class="gr-chip" data-k="${j}">${esc(w)}</button>`).join('')}</div>`);
       const ans = root.querySelector('#grAns'), pool = root.querySelectorAll('#grPool .gr-chip');
       const redraw = () => {
         ans.innerHTML = pick.map((j, n) => `<button class="gr-chip" data-j="${n}">${esc(sh[j])}</button>`).join('');
@@ -284,7 +287,7 @@ window.Gram = (() => {
       redraw();
     } else {
       const [, sent, bad, cor, why] = x, ws = sent.split(' ');
-      shell('抓錯字', `<p class="small muted" style="margin:6px 0">這句有一個地方錯了，點出錯的那個字</p><div class="gr-chips gr-fix" style="border:0">${ws.map((w, j) => `<button class="gr-chip" data-k="${j}">${esc(w)}</button>`).join('')}</div>`);
+      shell('抓錯字', `<p class="gr-ins">這句有一個地方錯了，點出錯的那個字</p><div class="gr-chips gr-fix" style="border:0">${ws.map((w, j) => `<button class="gr-chip" data-k="${j}">${esc(w)}</button>`).join('')}</div>`);
       root.querySelectorAll('.gr-fix .gr-chip').forEach(b => (b.onclick = () => {
         const right = +b.dataset.k === bad;
         root.querySelectorAll('.gr-fix .gr-chip').forEach(c => { c.disabled = true; if (+c.dataset.k === bad) c.classList.add('bad'); });
