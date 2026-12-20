@@ -32,18 +32,14 @@
   }
 
   // 可以上架的東西：[{ key, n, max（數量）, unit（每 1 個的商店價） }]
+  // 2026-12-20 使用者「商店買得到的就不讓她寄賣，叫他去賣給商店」：
+  //   不能寄賣：商店的裝備、靈石、重複的獎品（都是商店有的東西）、還沒長大的魚
+  //   可以寄賣：紅豆丹、玄鐵爐、各種碎片、長成大魚以上的魚（商店買不到）
   function sellables() {
-    const g = A(), G = g.G(), out = [];
-    const worn = Object.values(G.eq || {});
-    for (const id of G.owned || []) {
-      const it = g.ITEM[id]; if (!it || it.gift || worn.includes(id)) continue;
-      out.push({ key: 'own|gear:' + id, n: '🛡️ ' + it.n, max: 1, unit: it.p || 1000 });
-    }
-    for (const [k, c] of Object.entries(G.dup || {})) { const x = g.prizeOf(k); if (x && c > 0) out.push({ key: 'dup|' + k, n: '📦 ' + x.n, max: c, unit: Math.max(1000, x.p || 1000) }); }
-    if ((G.ls || 0) > 0) out.push({ key: 'ls', n: '💎 下品靈石（10 顆＝1 顆中品）', max: G.ls, unit: LS_COIN });
+    const G = A().G(), out = [];
     for (const c of CNT) if ((G[c.f] || 0) > 0) out.push({ key: 'q|' + c.f, n: c.n, max: G[c.f], unit: c.p });
     if (G.lu) out.push({ key: 'lu', n: '🔥 玄鐵爐', max: 1, unit: LU_COIN });
-    try { if (typeof Tank !== 'undefined' && Tank.sellFish) for (const f of Tank.sellFish()) out.push({ key: 'fish|' + f.u, n: f.n, max: 1, unit: f.p }); } catch (e) { /* */ }   // 靈魚（2026-12-20 使用者「連魚都可以賣」）
+    try { if (typeof Tank !== 'undefined' && Tank.sellFish) for (const f of Tank.sellFish()) if (f.big) out.push({ key: 'fish|' + f.u, n: f.n, max: 1, unit: f.p }); } catch (e) { /* */ }
     return out;
   }
   // 包裹格式和送禮物一樣（gift.js），收的時候用同一套
@@ -107,13 +103,13 @@
       </div>
       ${mineOn.length ? `<div class="mk-sec"><h3>📋 我上架的</h3>${mineOn.map(x => `<div class="mk-row"><div class="mk-n">${esc(x.s)}<small>等人買中，這段時間不能用</small></div><span class="mk-p">💰 ${fmt(x.price)}</span><button class="btn ghost small-btn" data-off="${esc(x.lid)}">下架拿回來</button></div>`).join('')}</div>` : ''}
       <div class="mk-sec"><h3>➕ 我要寄賣</h3>
-        ${!login() ? '<p class="muted">登入後才能寄賣。</p>' : !opts.length ? '<p class="muted">你現在沒有可以寄賣的東西（穿在身上的裝備不能賣）。</p>' : `<div class="mk-form">
+        ${!login() ? '<p class="muted">登入後才能寄賣。</p>' : !opts.length ? '<p class="muted">你現在沒有可以寄賣的東西。</p>' : `<div class="mk-form">
           <select id="mkIt">${opts.map((o, i) => `<option value="${i}">${esc(o.n)}${o.max > 1 ? `（有 ${fmt(o.max)}）` : ''}</option>`).join('')}</select>
           <label id="mkQl">數量 <input id="mkQ" type="number" inputmode="numeric" min="1" value="1"></label>
           <label>價錢（金幣） <input id="mkP" type="number" inputmode="numeric" min="1" placeholder="自己定價"></label>
           <div class="mk-note" id="mkInfo"></div>
           <button class="btn primary" id="mkGo">上架</button></div>`}
-        <p class="mk-note">看不到是誰賣的。上架的東西會先從你身上拿走，有人買之前隨時可以下架拿回來。賣掉後扣 10% 手續費，回到拍賣區領錢。</p>
+        <p class="mk-note">可以寄賣的是商店買不到的東西：紅豆丹、玄鐵爐、各種碎片、養成大魚的魚。商店買得到的（裝備、靈石、重複的獎品）請賣給商店。看不到是誰賣的。上架的東西會先從你身上拿走，有人買之前隨時可以下架拿回來。賣掉後扣 10% 手續費，回到拍賣區領錢。</p>
       </div>`;
     el.querySelectorAll('[data-claim]').forEach(b => b.onclick = async () => {
       b.disabled = true;
