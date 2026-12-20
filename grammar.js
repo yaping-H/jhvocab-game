@@ -1655,6 +1655,9 @@ window.Gram = (() => {
     const rw = pass ? reward(m, !was, !was) : (run = { q: 0, ok: 0, coins: 0 }, {});   // 整招獎勵只在總複習過關時給（2026-12-20 使用者）
     if (pass && !was && TENSE.includes(m.id)) setTimeout(() => ysCheck(true), 800);
     const nm = nextMove(m); clearTimeout(autoT);
+    // 2026-12-20 使用者「可以讓他選要不要去重考 不然有些人只想趕進度」：沒過也可以先往下一招（這招保持沒練熟、沒獎勵，之後再回來考）
+    if (!pass && nm) { root.querySelector('#grHome').insertAdjacentHTML('beforebegin', `<button class="btn" id="grNxMv">⏩ 先往下一招：${nm.ic || ''} ${esc(nm.name)}<br><span class="small muted">這招還沒練熟、沒有獎勵，之後可以回來再考</span></button>`);
+      root.querySelector('#grNxMv').onclick = () => { clearTimeout(autoT); queue = null; openMove(nm); }; }
     if (pass && nm && !rw.stop) { const p2 = root.querySelector('.card p'); p2.insertAdjacentHTML('afterend', `<p class="gr-cor" id="grNx">⏩ 5 秒後自動進入下一招：${nm.ic || ''} ${esc(nm.name)}</p>`);
       let t = 5; const tick = () => { const el = document.getElementById('grNx'); if (!el) return; if (--t <= 0) return openMove(nm); el.textContent = `⏩ ${t} 秒後自動進入下一招：${nm.ic || ''} ${nm.name}`; autoT = setTimeout(tick, 1000); }; autoT = setTimeout(tick, 1000); }
   }
