@@ -218,6 +218,12 @@ main { padding-bottom: max(24px, env(safe-area-inset-bottom)); padding-left: max
   font-size: 24px; font-weight: 600; color: var(--ink); padding: 0;
 }
 .kbd button.press { background: #dbe7ff; transform: translateY(2px); box-shadow: none; }
+/* 平板（2026-12-20 使用者：平板上拼字鍵盤太小，沒填滿）：觸控又比手機寬 → 鍵盤撐滿整張卡片，按鍵放大 */
+@media (pointer: coarse) and (min-width: 701px) {
+  .kbd { max-width: none; width: 100%; gap: 10px; }
+  .kbd > div { gap: 8px; }
+  .kbd button { flex: 0 1 calc((100% - 72px) / 10); max-width: none; height: clamp(60px, 8vh, 84px); font-size: clamp(26px, 3.4vw, 36px); border-radius: 12px; }
+}
 
 @media (max-width: 700px) {
   body { font-size: 17px; }

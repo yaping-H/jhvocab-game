@@ -106,6 +106,7 @@
   .pr-kbd div { display:flex; justify-content:center; gap:4px; margin:4px 0; }
   .pr-kbd button { font:inherit; font-size:17px; min-width:34px; padding:9px 0; flex:0 1 44px; border-radius:8px; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
   .pr-kbd button:active { background:var(--line,#dde2ee); }
+  @media (pointer: coarse) and (min-width: 701px) { .pr-kbd { max-width:none; width:100%; } .pr-kbd div { gap:8px; margin:8px 0; } .pr-kbd button { flex:0 1 calc((100% - 72px) / 10); max-width:none; min-height:clamp(60px, 8vh, 84px); font-size:clamp(26px, 3.4vw, 36px); border-radius:12px; } }   /* 平板：鍵盤撐滿、按鍵放大（2026-12-20 使用者） */
   .pr-sent { font-size:22px; line-height:1.6; max-width:760px; margin:10px auto 4px; text-align:left; }
   .pr-sentzh { color:var(--muted,#6b7385); max-width:760px; margin:0 auto 6px; text-align:left; }
   .pr-gap { display:inline-block; min-width:3em; border-bottom:3px solid var(--brand,#2f6fde); color:var(--brand,#2f6fde); text-align:center; font-weight:700; letter-spacing:1px; }
