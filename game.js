@@ -116,7 +116,7 @@ const Game = (() => {
   // 一階淬鍊門檻（2026-12-20 使用者「不要綁境界，綁練習＋複習點」「門檻點數變成兩倍」）：累積練習＋複習點數（試煉榜的算法，不分週、不扣點）：玄鐵 200、青冥 600、紫霄 1,200
   const myPts = () => { try { return window.Growth && Growth.pts ? Growth.pts() : 0; } catch (e) { return 0; } };
   // 我的角色看得到自己的練字點數＋下一個淬鍊門檻還差多少（2026-12-20 使用者）
-  const ptsLine = () => { const p = myPts(), L = [[200, '玄鐵淬鍊'], [600, '青冥淬鍊'], [1000, '仙・玄鐵'], [1200, '紫霄淬鍊'], [3000, '仙・青冥'], [6000, '仙・紫霄']], nx = L.find(x => x[0] > p);
+  const ptsLine = () => { const p = myPts(), L = [[200, '玄鐵淬鍊'], [600, '青冥淬鍊和仙・玄鐵'], [1200, '紫霄淬鍊'], [1800, '仙・青冥'], [3600, '仙・紫霄']]   /* 二階＝一階的 3 倍（2026-12-20 使用者） */, nx = L.find(x => x[0] > p);
     return `　📝 練字點數 <b>${p.toLocaleString()}</b>${nx ? `<span class="muted">（再 ${(nx[0] - p).toLocaleString()} 點可以${nx[1]}）</span>` : ''}`; };
   const refName = it => RTIER[it.m].n + (it.kind ? RNOUN[it.kind] : RNOUN[it.s]);
   const refd = it => it && RTIER[it.m] ? { ...it, m: RTIER[it.m].m, n: refName(it), atk: it.atk && it.atk + 2, def: it.def && it.def + 1, spd: it.spd && it.spd + 2, rf: 1 } : it;
@@ -1175,7 +1175,7 @@ const Game = (() => {
     }));
     $$('[data-rf2]').forEach(b => (b.onclick = () => {
       const it = ITEM[b.dataset.rf2], need = xfNeed(it);
-      if (!G.lu || !(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || myPts() < RTIER[it.m].pt * 5 || (G.xf || 0) < need || (G.ls || 0) < XF_LS) return;   // 2026-12-19 使用者：碎片都要丟進玄鐵爐
+      if (!G.lu || !(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || myPts() < RTIER[it.m].pt * 3 || (G.xf || 0) < need || (G.ls || 0) < XF_LS) return;   // 2026-12-19 使用者：碎片都要丟進玄鐵爐
       if (!confirm(`要用 ${need} 片仙界碎片和 1 顆極品靈石，把「${refName(it)}」第二階淬鍊成「仙・${refName(it)}」嗎？`)) return;
       G.xf -= need; G.ls -= XF_LS; (G.rf2 = G.rf2 || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
       save(true); hud(); buySound(); toast(`🌟 第二階淬鍊成功！「仙・${refName(it)}」`, 2600);
@@ -1196,7 +1196,7 @@ const Game = (() => {
     else { note = `花 ${LS.full(t.cost)}靈石`; right = `<button class="btn primary small-btn" data-rf="${it.id}" ${(G.ls || 0) >= t.cost ? '' : 'disabled'}>${(G.ls || 0) >= t.cost ? '淬鍊' : '靈石不夠'}</button>`; }
     let row2 = '';
     if (done) {   // 第二階淬鍊（仙界碎片）
-      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), pt2 = t.pt * 5, ok = G.lu && pts >= pt2 && xf >= need && (G.ls || 0) >= XF_LS;
+      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), pt2 = t.pt * 3, ok = G.lu && pts >= pt2 && xf >= need && (G.ls || 0) >= XF_LS;
       const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
       row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `把 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆極品靈石放進玄鐵爐淬鍊。練習＋複習點數要累積到 ${pt2.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）。${G.lu ? '' : '<b>要先有玄鐵爐</b>。'}仙界碎片：單字術小說連續答對 20 題、或開寶箱，有機會掉`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : pts < pt2 ? '點數不足' : xf < need ? '碎片不夠' : '靈石不夠'}</button>`}</div>`;
     }
