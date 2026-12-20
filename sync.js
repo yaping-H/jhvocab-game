@@ -610,6 +610,7 @@
         const name = (prompt('幫小孩取個名字或暱稱（小孩不用記密碼）：') || '').trim();
         if (!name) return;
         if (/[<>]/.test(name)) return msg('名字不能有 < >');
+        if (profs().some(p => (p.kid ? p.name : p.id || '').toLowerCase() === name.slice(0, 12).toLowerCase()) && !confirm(`這台已經有一個叫「${name}」的帳號了，名字一樣之後會分不出來。還是要用這個名字嗎？（按「取消」換一個名字）`)) return;
         msg('建立小孩帳號中…', true);
         for (let t = 0; t < 3 && !k; t++) {
           const x = { id: 'k' + rnd(9), pw: rnd(16), name: name.slice(0, 12), at: Date.now() };
@@ -624,7 +625,7 @@
       // 這台記住大人和小孩，下次打開會問「誰要學？」
       const a = profs().filter(p => p.id !== acc.id && p.id !== k.id);
       a.unshift({ id: acc.id, pw: acc.pw, name: '大人（' + acc.id + '）' });
-      a.push({ id: k.id, pw: k.pw, name: k.name, kid: true });
+      a.push({ id: k.id, pw: k.pw, name: k.name, kid: true, by: acc.id });
       saveProfs(a);
       go('kid');
     };
@@ -659,12 +660,24 @@
   }
   function whoSheet(toKid) {
     const mask = document.createElement('div'); mask.className = 'sy-mask';
+    // 2026-12-20 使用者：清單裡三個同名 jason（大人 jason、yaping 的小孩 jason、jason 自己建的小孩 jason）分不出來
+    // → 大人登入時把自己的小孩記上「誰的小孩」；同名的再加註（大人）／（誰的小孩）／第幾個
+    if (on() && !isKid()) { const ids = kidList().map(k => k.id), a = profs(); let ch = false; a.forEach(p => { if (p.kid && ids.includes(p.id) && p.by !== acc.id) { p.by = acc.id; ch = true; } }); if (ch) saveProfs(a); }
     const P = profs(), cur = P.find(x => x.id === acc.id);
     const others = P.filter(p => p.id !== acc.id);
+    const nm = p => (p.kid ? p.name || '小孩' : p.id), dupN = {};
+    P.forEach(p => { const k = nm(p).toLowerCase(); dupN[k] = (dupN[k] || 0) + 1; });
+    const label = p => {
+      if (dupN[nm(p).toLowerCase()] < 2) return whoName(p);
+      if (!p.kid) return whoName(p) + '（大人）';
+      if (p.by) return whoName(p) + `（${p.by} 的小孩）`;
+      const same = P.filter(q => q.kid && !q.by && nm(q).toLowerCase() === nm(p).toLowerCase());
+      return whoName(p) + (same.length > 1 ? `（小孩 ${same.indexOf(p) + 1}）` : '（小孩）');
+    };
     mask.innerHTML = `<div class="card sy-card">
-      <h2>👤 現在是：${on() ? esc(whoName(cur || { id: acc.id })) : '訪客'}</h2>
+      <h2>👤 現在是：${on() ? esc(cur ? label(cur) : whoName({ id: acc.id })) : '訪客'}</h2>
       ${others.length ? '<p class="muted">點一下就換（不用再打密碼）：</p>' : '<p class="muted">這台還沒有登入過別的帳號。</p>'}
-      <div class="sy-wl">${others.map(p => `<div class="sy-wr"><button class="btn big" data-as="${esc(p.id)}">${esc(whoName(p))}</button><button class="btn sy-fg" data-fg="${esc(p.id)}" title="這台不再記得這個帳號（雲端的紀錄不會刪）">忘記</button></div>`).join('')}</div>
+      <div class="sy-wl">${others.map(p => `<div class="sy-wr"><button class="btn big" data-as="${esc(p.id)}">${esc(label(p))}</button><button class="btn sy-fg" data-fg="${esc(p.id)}" title="這台不再記得這個帳號（雲端的紀錄不會刪）">忘記</button></div>`).join('')}</div>
       ${toKid && !others.some(p => p.kid) ? `<div class="sy-wl"><button class="btn big" id="wKid">${kidList().length ? '🧒 換成小孩的帳號' : '＋ 新增小孩帳號'}</button></div>` : ''}
       <div class="sy-row" style="flex-wrap:wrap"><button class="btn primary" id="wOther">＋ 別人登入</button>${on() ? '<button class="btn" id="wOut">登出</button>' : ''}<button class="btn" id="wClose">關閉</button></div></div>`;
     document.body.appendChild(mask);
