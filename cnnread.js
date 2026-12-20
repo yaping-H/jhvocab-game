@@ -2505,6 +2505,11 @@
       let kind = 'xf', tk = 0, dup = false, rb = 0, kp = 0, it = '';
       // 國中三個版本（康軒、南一、翰林）同一課的故事差不多：別的版本這一課已經答完過，碎片只有 1/3 機會（2026-12-19 使用者）；活動券照送
       const sk = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
+      // 字訣術十層（2026-12-20 使用者）：讀完第 1 章拿到父親的書＝第 1 層，之後每 3 章升一層（別的版本同一課算半章），最多第 10 層；冒險版 game.js 同一套算法
+      const zjLv = q => { const k = c => (/^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : c), seen = new Set(); let u = 0;
+        for (const c of Object.keys(q).sort((a, b) => String(q[a]).localeCompare(String(q[b])) || a.localeCompare(b))) { u += seen.has(k(c)) ? 0.5 : 1; seen.add(k(c)); }
+        return Object.keys(q).some(c => ['kangxuan_7a_l01', 'nanyi_7a_l01', 'hanlin2_7a_l01', 'hanlin_8a_l05', 'longteng2_b1_l01'].includes(c)) ? Math.min(10, 1 + Math.floor((u - 1) / 3)) : 0; };
+      const zj0 = zjLv(st.novelqd); let zjUp = 0;
       if (!st.novelqd[d.chapter] && window.Game && Game.addXf) {
         dup = !!sk(d.chapter) && Object.keys(st.novelqd).some(k => k !== d.chapter && sk(k) === sk(d.chapter));
         // 故事裡出現紅豆丹（茶婆婆送的）那一課：送 1 顆紅豆丹，不送碎片；三個版本只送一次（2026-12-19 使用者）
@@ -2519,9 +2524,10 @@
         if (Game.addTk && half()) { Game.addTk(); tk = 1; }
         // 小說故事道具（2026-12-20 使用者）：這一課是道具出場的那課、而且別的版本沒答完過 → 告訴小說頁；道具本身由冒險版 credit 看 novelqd 發
         it = { '7a_l05': 'bell', '7b_l03': 'cloak', '8a_l01': 'tea', '8a_l05': 'fire', '8b_l03': 'stone' }[sk(d.chapter) || d.chapter.replace(/^[a-z0-9]+_/, '')] || '';
-        st.novelqd[d.chapter] = ymd(); save(st);
+        st.novelqd[d.chapter] = ymd(); save(st);   if (window.Game && Game.zjSync) setTimeout(() => { try { Game.zjSync(); } catch (e2) { /* */ } }, 1200);   // 字訣術：讀完一章看看有沒有升層（2026-12-20）
       }   // 2026-12-19 使用者：每課答完也送 1 張活動券
-      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, half: dup && !kp && !tk, rb, kp, it, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
+      { const z1 = zjLv(st.novelqd); if (z1 > zj0 && z1 > (+st.zjShown || 0)) { zjUp = z1; st.zjShown = z1; save(st); } }   // 升層：小說頁跳全螢幕恭喜（冒險版就不再跳同一層）
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', zj: zjUp, chapter: d.chapter, xf, kind, tk, dup, half: dup && !kp && !tk, rb, kp, it, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-has-quiz' && d.chapter) {   // 這章有閱讀測驗：不給讀完金幣（2026-12-19 使用者：已經送碎片和每題答對的金幣了）

@@ -128,15 +128,57 @@ const Game = (() => {
   // 玄鐵爐（2026-12-19 使用者）：開寶箱有機會掉玄鐵碎片（G.xt）；集滿 10 片後再練 20 組單字（新學、複習都算，G.xtq）就能淬鍊成玄鐵爐＝自己做的熔爐（G.lu=2）
   const RBD_NEED = 10;   // 紅豆丹碎片：10 片放進玄鐵爐煉成 1 顆紅豆丹
   const XT_NEED = 10, XT_Q = 20, luName = () => '玄鐵爐'   /* 2026-12-19 使用者：爐子只有玄鐵爐 */, xtTick = n => { if (!G.lu && (G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
-  const LU_LS = 1000 /* 2026-12-19 使用者：星辰石太貴，改 1 顆極品靈石 */, ZJ_NEED = 10, zjRate = () => [0, 0.25, 0.35, 0.5][Math.min(3, G.zj || 0)];   // 2026-12-20 使用者：三層 25%／35%／50%（原本 10%）
-  // 字訣術第 3 層：連擊那一下傷害再加兩成 → 戰力倍數 1.25／1.35／1.6
-  const zjMult = () => 1 + zjRate() * ((G.zj || 0) >= 3 ? 1.2 : 1);
-  const zjTxt = t => `攻擊時有 ${[0, 25, 35, 50][Math.min(3, t)]}% 機會連擊兩次${t >= 3 ? '，連擊那一下傷害再加兩成' : ''}`;
-  // 第 2、3 層怎麼升（2026-12-20）：玄鐵爐裡再放字訣碎片，加上練字點數（跟第二階淬鍊同一套點數）；第 3 層再加 1 顆極品靈石
-  const ZJ_UP = { 2: { zf: 5, pt: 1800, ls: 0 }, 3: { zf: 10, pt: 3600, ls: 1000 } };
-  const zjNext = () => { const t = (G.zj || 0) + 1, u = ZJ_UP[t]; if (!u) return null; return { t, ...u, ok: (G.zf || 0) >= u.zf && myPts() >= u.pt && (G.ls || 0) >= u.ls }; };
-  const zjUpLine = () => { const n = G.lu && G.zj && zjNext(); if (!n) return '';
-    return `<div class="g-statline small">⬆️ 第 ${n.t} 層：字訣碎片 ${G.zf || 0} / ${n.zf}・練字點數 ${myPts().toLocaleString()} / ${n.pt.toLocaleString()}${n.ls ? `・極品靈石 1 顆` : ''}${n.ok ? `　<button class="btn primary small-btn" id="gZjUp">升到第 ${n.t} 層</button>` : ''}<br><span class="muted">升了以後：${zjTxt(n.t)}</span></div>`; };
+  const LU_LS = 1000 /* 2026-12-19 使用者：星辰石太貴，改 1 顆極品靈石 */, ZJ_NEED = 10;
+  /* 字訣術十層（2026-12-20 使用者「總共有十層」「每讀 3 章晉一級」「大圓滿要突破字訣術就變成御字訣術」「字打的時候就 100% 中，畫面會變成很多字」）
+     讀完小說第 1 章（任一版本的第一章）拿到「父親的書」＝第 1 層；之後每讀完 3 章（閱讀測驗答完）升一層，第 10 層＝大圓滿
+     別的版本讀過的同一課只算半章（跟其他獎勵一樣）；層數只會升不會降（G.zjL）
+     大圓滿後在玄鐵爐放 ZJ_NEED 片字訣碎片突破成「御字訣術」（G.zjL＝11）：每一擊都連擊，最近學的單字變成飛劍（萬字訣）
+     機率：第 1 層 25%，每層 +3%，第 10 層 52%；第 2 層起連擊那一下再加傷害（每層 +2%，第 10 層 +18%）
+     戰力倍數：第 1 層 1.25、第 10 層 1.61、御字訣術 2.0（之前的三層：第 1 層＝1、第 2 層＝5、第 3 層＝10） */
+  const ZJ_FIRST = ['kangxuan_7a_l01', 'nanyi_7a_l01', 'hanlin2_7a_l01', 'hanlin_8a_l05', 'longteng2_b1_l01'];
+  const zjLv = () => G.zjL || 0;
+  const zjRateL = L => (L >= 11 ? 1 : L > 0 ? 0.22 + 0.03 * L : 0), zjBonL = L => (L >= 11 || L < 2 ? 0 : 0.02 * (L - 1));
+  const zjRate = () => zjRateL(zjLv());
+  const zjMult = () => (zjLv() ? 1 + zjRateL(zjLv()) * (1 + zjBonL(zjLv())) : 1);
+  const zjName = L => (L >= 11 ? '御字訣術' : `字訣術第 ${L} 層${L === 10 ? '・大圓滿' : ''}`);
+  const zjTxt = L => (L >= 11 ? '每一擊都連擊兩次，最近學的單字化成飛劍射向敵人（萬字訣）' : `攻擊時有 ${Math.round(zjRateL(L) * 100)}% 機會連擊兩次${zjBonL(L) ? `，連擊那一下傷害再加 ${Math.round(zjBonL(L) * 100)}%` : ''}`);
+  // 讀了幾章：單字術存檔 novelqd（閱讀測驗答完、答對 7 成以上才記）；照答完的日期排，別的版本同一課算半章
+  const zjRead = () => { let qd = {}; try { qd = (JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {}; } catch (e) { /* */ }
+    const sk = c => (/^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : c), seen = new Set(); let u = 0;
+    for (const c of Object.keys(qd).sort((a, b) => String(qd[a]).localeCompare(String(qd[b])) || a.localeCompare(b))) { u += seen.has(sk(c)) ? 0.5 : 1; seen.add(sk(c)); }
+    return { u, book: Object.keys(qd).some(c => ZJ_FIRST.includes(c)) }; };
+  const zjCalc = () => { const r = zjRead(); return r.book ? Math.min(10, 1 + Math.floor((r.u - 1) / 3)) : 0; };
+  const zjLeft = () => { const r = zjRead(), L = zjLv(); return L && L < 10 ? Math.max(0.5, 3 * L + 1 - r.u) : 0; };   // 再讀幾章升下一層
+  function zjSync(show = true) {
+    const old = zjLv(), leg = { 1: 1, 2: 5, 3: 10 }[G.zj] || 0;
+    const L = old >= 11 ? 11 : Math.max(old, zjCalc(), leg);
+    if (L !== old) { G.zjL = L; save(true);
+      // 小說頁已經跳過這一層的恭喜畫面（單字術存檔 zjShown）就不再跳
+      let sh = 0; const K = 'jhvocab-game:cnnread'; try { const cr = JSON.parse(localStorage.getItem(K) || '{}') || {}; sh = +cr.zjShown || 0; if (L > sh && L <= 10) { cr.zjShown = L; localStorage.setItem(K, JSON.stringify(cr)); } } catch (e) { /* */ }
+      if (show && L > old && L > sh) zjCelebrate(L); }
+    return L;
+  }
+  function zjCelebrate(L) {   // 全螢幕「恭喜提升字訣術第 N 層」
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle,#4a3500f0,#000e);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px';
+    d.innerHTML = `<div style="font-size:72px;line-height:1;animation:gzjpop .6s ease-out">📜</div>
+      <div style="font-size:1.7em;font-weight:800;color:#ffd666;text-shadow:0 0 14px #f2c94c;margin:12px 0 6px">${L >= 11 ? '大突破！字訣術化為「御字訣術」' : `恭喜提升字訣術第 ${L} 層${L === 10 ? '・大圓滿' : ''}！`}</div>
+      ${L === 1 ? '<p style="margin:4px 0">你得到了「父親的書」，學會了字訣術。</p>' : ''}
+      <p style="max-width:22em;margin:6px 0;opacity:.95">${zjTxt(L)}</p>
+      ${L < 10 ? '<p class="small" style="opacity:.75;margin:4px 0">再讀 3 章小說，就能再升一層</p>' : L === 10 ? `<p class="small" style="opacity:.8;margin:4px 0">在玄鐵爐放 ${ZJ_NEED} 片字訣碎片，就能突破成「御字訣術」</p>` : ''}
+      <button class="btn primary" style="margin-top:16px;font-size:1.1em;padding:10px 28px">太好了！</button>`;
+    if (!document.getElementById('gzjcss')) { const st = document.createElement('style'); st.id = 'gzjcss'; st.textContent = '@keyframes gzjpop{0%{transform:scale(.2) rotate(-20deg);opacity:0}70%{transform:scale(1.25)}100%{transform:none;opacity:1}}.g-zjw{position:absolute;left:16%;font:800 15px system-ui,sans-serif;color:#ffe58a;text-shadow:0 0 6px #f2c94c,0 0 2px #000;white-space:nowrap;pointer-events:none;z-index:6;animation:gzjw .9s ease-in forwards}@keyframes gzjw{0%{left:16%;opacity:0;transform:scale(.7)}15%{opacity:1}100%{left:74%;opacity:0;transform:scale(1.15)}}'; document.head.appendChild(st); }
+    document.body.appendChild(d); try { winSound(); } catch (e) { /* */ }
+    d.querySelector('button').onclick = () => { d.remove(); if (document.getElementById('gFurnPop') || document.querySelector('.g-char')) { try { hud(); } catch (e) { /* */ } } };
+  }
+  // 萬字訣：最近答對的單字（G.rw，最多 30 個 id），沒有就隨便挑
+  const zjWords = () => { const all = (window.WORDS || []).concat(window.EXTRA_WORDS || []), by = new Map(all.map(w => [w.id, w.w]));
+    const ws = (G.rw || []).map(i => by.get(i)).filter(Boolean); return ws.length >= 5 ? ws : ws.concat(all.slice(0, 400).map(w => w.w)).slice(0, 60); };
+  const zjUpLine = () => { const L = zjLv();
+    if (!L) return '';
+    if (L < 10) return `<div class="g-statline small muted">⬆️ 再讀 ${zjLeft()} 章小說（閱讀測驗答完）就能升到第 ${L + 1} 層</div>`;
+    if (L === 10) return `<div class="g-statline small">✨ 大圓滿！${G.lu ? ((G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gZjUp">放 ${ZJ_NEED} 片字訣碎片，突破成御字訣術</button>` : `集滿 ${ZJ_NEED} 片字訣碎片（${G.zf || 0} / ${ZJ_NEED}），在玄鐵爐突破成御字訣術`) : `要有玄鐵爐，再用 ${ZJ_NEED} 片字訣碎片突破成御字訣術`}</div>`;
+    return ''; };
   // 小說故事道具（2026-12-20 使用者）：讀完故事裡出現那個道具的那一課（任一版本）就送，每個帳號一次，不能買也不能賣
   const NIT = [
     { k: 'bell', e: '🔔', n: '靜心木鈴', les: '7a_l05', d: '挑戰魔王時先響一聲提醒，魔王的第一擊傷害減半' },
@@ -279,7 +321,7 @@ const Game = (() => {
     const phase = session.phases[session.pi];
     const st = session.gst = session.gst || { q: 0, ok: 0, sq: 0, sok: 0, coins: 0 };
     if (phase !== 'retry' && phase !== 'reflash') {
-      st.q++; if (firstTry) st.ok++;
+      st.q++; if (firstTry) { st.ok++; G.rw = [id, ...(G.rw || []).filter(x => x !== id)].slice(0, 30); }   // G.rw：萬字訣飛出去的字
       if (type === 'spell') { st.sq++; if (firstTry) st.sok++; }
     }
     if (G.on) setTimeout(dock, 0);
@@ -1112,7 +1154,7 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       ${shopSwitch('auc')}
       <h3 style="margin:4px 0 0">🔨 稀有拍賣品</h3>
-      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 25% 機會連擊兩次（之後還能升到第 3 層）。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}字訣術練到第 10 層大圓滿以後，放進 ${ZJ_NEED} 片字訣碎片就能突破成「御字訣術」。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div id="mkBox"></div>
       <h3 style="margin:8px 0 0">💰 賣給商店</h3>
@@ -1240,7 +1282,7 @@ const Game = (() => {
     else if ((G.xt || 0) >= XT_NEED) ok(false, `玄鐵爐：碎片集滿了，再練 ${Math.max(0, XT_Q - (G.xtq || 0))} 組單字（${G.xtq || 0} / ${XT_Q}）`);
     else ok(false, `玄鐵碎片 ${G.xt || 0} / ${XT_NEED}（集滿可以做玄鐵爐）`);
     if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} 片（每件 3 片＋1 顆極品靈石）`);
-    ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層${G.zj < 3 ? `（升第 ${G.zj + 1} 層：字訣碎片 ${ZJ_UP[G.zj + 1].zf} 片＋練字點數 ${ZJ_UP[G.zj + 1].pt.toLocaleString()}${ZJ_UP[G.zj + 1].ls ? '＋1 顆極品靈石' : ''}）` : ''}` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（小說答對累計 20 題有機會掉）`);
+    ok(!!zjLv(), zjLv() ? zjName(zjLv()) + (zjLv() < 10 ? `（再讀 ${zjLeft()} 章小說升一層）` : zjLv() === 10 ? `（${ZJ_NEED} 片字訣碎片可以突破成御字訣術）` : '') : '字訣術：讀完小說第 1 章，拿到「父親的書」就能學會');
     if (G.rbp) ok(true, `紅豆丹 ${G.rbp} 顆（血少一半時自動回血）`);
     for (const t of NIT) if (nit(t.k)) ok(true, `${t.e} ${t.n}${t.n0 ? ` ${nit(t.k)} 個` : ''}（${t.d}）`);
     if (G.accHist.length) {
@@ -1280,7 +1322,7 @@ const Game = (() => {
           <div class="g-furn-pop" id="gFurnPop" hidden><div class="g-furn-card"><h3>🔥 玄鐵爐</h3>
           ${G.rbd ? `<div class="g-statline">🔴 紅豆丹碎片 <b>${G.rbd}</b> / ${RBD_NEED}${G.rbd >= RBD_NEED ? (G.lu ? `　<button class="btn primary small-btn" id="gRbdMake">放進玄鐵爐煉 1 顆紅豆丹</button>` : '　要有玄鐵爐才能煉成紅豆丹') : ''}${G.rbp ? `　（紅豆丹 ${G.rbp} 顆）` : ''}</div>` : ''}
           ${!G.lu && G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">淬鍊成玄鐵爐</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能淬鍊成玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : '　集滿就能開始淬鍊玄鐵爐'}</div>` : ''}
-          ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：${zjTxt(G.zj)}</div>${zjUpLine()}` : G.lu ? `<div class="g-statline">🔥 ${luName()}：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……要有「玄鐵爐」才能把它們煉成字訣術' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
+          ${zjLv() ? `<div class="g-statline">📜 ${zjName(zjLv())}：${zjTxt(zjLv())}</div>${zjUpLine()}` : `<div class="g-statline muted small">📜 字訣術：讀完小說第 1 章，拿到「父親的書」就能學會${G.zf ? `（字訣碎片 ${G.zf} 片，留著大圓滿突破用）` : ''}</div>`}
           ${G.lu ? '' : '<div class="g-statline muted small">玄鐵爐要用玄鐵碎片淬鍊出來（開寶箱、小說答對累計會掉）。有了玄鐵爐，才能把紅豆丹碎片、字訣碎片煉成東西。</div>'}
           ${G.lu ? '<div class="g-statline"><button class="btn gbtn" id="gFurnShop">⚒️ 用仙界碎片淬鍊裝備（裝備商店）</button></div>' : ''}
           <div class="row" style="justify-content:center"><button class="btn" id="gFurnClose">關閉</button></div></div></div>
@@ -1320,14 +1362,9 @@ const Game = (() => {
       G.xt -= XT_NEED; G.xtq = 0; G.lu = 2; save(true); buySound(); toast('🔥 玄鐵碎片在火裡熔成一體……淬鍊出「玄鐵爐」！', 3400);
       showChar(back);
     }; }
-    { const mk = document.getElementById('gLuMake'); if (mk) mk.onclick = () => {
-      if (!G.lu || G.zj || (G.zf || 0) < ZJ_NEED) return;
-      G.zf -= ZJ_NEED; G.zj = 1; save(true); buySound(); toast('📜 爐裡金光一閃……煉成「字訣術」第一層！' + zjTxt(1), 3600);
-      showChar(back);
-    }; }
     { const up = document.getElementById('gZjUp'); if (up) up.onclick = () => {
-      const n = zjNext(); if (!G.lu || !n || !n.ok) return;
-      G.zf -= n.zf; G.ls -= n.ls; G.zj = n.t; save(true); hud(); buySound(); toast(`📜 字訣碎片在爐火裡化成金色的字……字訣術升到第 ${n.t} 層！` + zjTxt(n.t), 3800);
+      if (!G.lu || zjLv() !== 10 || (G.zf || 0) < ZJ_NEED) return;
+      G.zf -= ZJ_NEED; G.zjL = 11; save(true); hud(); zjCelebrate(11);
       showChar(back);
     }; }
     const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
@@ -1449,7 +1486,7 @@ const Game = (() => {
       ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前要在「要帶什麼道具」勾選才會帶，一場最多用 1 顆。'],
       ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`],
       ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片＋1 顆極品靈石。'],
-      ['📜', '字訣碎片', G.zf || 0, G.zj ? (G.zj < 3 ? `放進玄鐵爐升字訣術第 ${G.zj + 1} 層要 ${ZJ_UP[G.zj + 1].zf} 片。` : '字訣術已經是最高層了。') : `集滿 ${ZJ_NEED} 片，放進玄鐵爐煉出字訣術。`],
+      ['📜', '字訣碎片', G.zf || 0, zjLv() >= 11 ? '已經突破成御字訣術了。' : `字訣術練到第 10 層大圓滿以後，放 ${ZJ_NEED} 片進玄鐵爐突破成御字訣術。`],
       ['⛏️', '玄鐵碎片', G.xt || 0, `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`],
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
@@ -1458,7 +1495,7 @@ const Game = (() => {
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
     const treas = [
       G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true),
-      G.zj ? card('📜', `字訣術・第 ${G.zj} 層`, null, zjTxt(G.zj) + '。' + (G.zj < 3 ? `升第 ${G.zj + 1} 層：${ZJ_UP[G.zj + 1].zf} 片字訣碎片＋練字點數 ${ZJ_UP[G.zj + 1].pt.toLocaleString()}${ZJ_UP[G.zj + 1].ls ? '＋1 顆極品靈石' : ''}。` : '')) : card('📜', '字訣術', null, `還沒有：集滿 ${ZJ_NEED} 片字訣碎片，放進玄鐵爐煉出來。`, true),
+      zjLv() ? card('📜', zjName(zjLv()), null, zjTxt(zjLv()) + '。' + (zjLv() < 10 ? `再讀 ${zjLeft()} 章小說升一層。` : zjLv() === 10 ? `放 ${ZJ_NEED} 片字訣碎片進玄鐵爐，突破成御字訣術。` : '')) : card('📜', '字訣術', null, '還沒有：讀完小說第 1 章，拿到「父親的書」就能學會。', true),
       ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`)),
     ];
     screen(`<div class="stack g-page">
@@ -1598,7 +1635,8 @@ const Game = (() => {
       }
       if (h.by === 'a' && zj && h.d >= 2 && r() < zj) {   // 字訣術：連擊兩次
         const fa = $('#fA'), fb = $('#fB'), d1 = Math.ceil(h.d / 2), d2 = h.d - d1;
-        const hit1 = (d, n) => { fa.classList.remove('lunge'); void fa.offsetWidth; fa.classList.add('lunge'); setTimeout(() => { if (ended) return; fb.classList.remove('hurt'); void fb.offsetWidth; fb.classList.add('hurt'); hpB -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg onb'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = `📜 字訣術・連擊${n}${G.zj >= 3 && n === '二' ? '・加重' : ''}！（-${d}）`; }, 260); };
+        { const ws = zjWords(), nw = zjLv() >= 11 ? 16 : 1 + zjLv(); for (let k = 0; k < nw; k++) setTimeout(() => { const box = $('#gFx'); if (!box || ended) return; const w = document.createElement('span'); w.className = 'g-zjw'; w.textContent = ws[Math.floor(Math.random() * ws.length)]; w.style.top = (18 + Math.random() * 52) + '%'; box.appendChild(w); setTimeout(() => w.remove(), 1000); }, k * (zjLv() >= 11 ? 55 : 90)); }   // 飛字：第 N 層飛 N+1 個字，御字訣術 16 個
+        const hit1 = (d, n) => { fa.classList.remove('lunge'); void fa.offsetWidth; fa.classList.add('lunge'); setTimeout(() => { if (ended) return; fb.classList.remove('hurt'); void fb.offsetWidth; fb.classList.add('hurt'); hpB -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg onb'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = `📜 ${zjLv() >= 11 ? '萬字訣' : '字訣術'}・連擊${n}${zjBonL(zjLv()) && n === '二' ? '・加重' : ''}！（-${d}）`; }, 260); };
         hit1(d1, '一'); setTimeout(() => { if (!ended) hit1(d2, '二'); }, 560);
         timer = setTimeout(step, 1750); return;
       }
@@ -1785,6 +1823,7 @@ const Game = (() => {
   founder();
   // 在其他網站（單字術-影音互動）賺的金幣：同步下來的「jhvocab-game:coinx」總數比上次算過的多，就把差的加進來
   function credit() {
+    try { zjSync(); } catch (e) { /* */ }
     try {   // 小說故事道具：單字術存檔 novelqd 裡有那一課答完 → 送（每個版本各一次）
       const qd = (JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {};
       const done = Object.keys(qd).map(c => c.replace(/^[a-z0-9]+_/, ''));
@@ -1883,7 +1922,7 @@ const Game = (() => {
   setTimeout(() => claimGifts().catch(() => {}), 6000);
   setInterval(() => claimGifts().catch(() => {}), 60000);   // 剛登入、雲端存檔剛載入完也會送到
   const chestProg = () => (G.on ? { found: !!chf(), n: G.chq || 0, need: CH_N, kp: (G.kp || 0) % KP, kpn: KP, keys: keys() } : null);
-  return { chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { zjSync, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
