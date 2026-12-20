@@ -1608,13 +1608,13 @@ const Game = (() => {
     const B = BOSS.name;
     // 每一幕：畫面動作 a、音效 fx、台詞 lines（自動唸完自動下一幕）
     const scenes = [
-      { a: 'calm', fx: 'wind', lines: [['n', '方塊平原的夜晚，你一個人在練習揮木棍。']] },
-      { a: 'flash', fx: 'thunder', lines: [['n', '突然，轟隆一聲，天空裂開一道紫色閃光！']] },
-      { a: 'land', fx: 'land', lines: [['n', `一個穿著全套星耀盔甲、背著飛翼、扛著巨大重錘的神秘高手從天而降。`], ['boss', `我是${B}！`]] },
-      { a: 'smash', fx: 'smash', lines: [['n', '咚！他只揮了一錘，就把你打飛到十格遠。']] },
-      { a: 'taunt', fx: '', lines: [['boss', '哼，就這點本事？']] },
-      { a: 'shout', fx: 'jump', lines: [['hero', '我要跟你 PK！等我變強！']] },
-      { a: 'leave', fx: 'fly', lines: [['boss', '哈哈哈，好啊。聽說真正的力量，藏在英文單字裡。答對一題，就能得到五百金幣。存錢買裝備，再來找我吧！']] },
+      { a: 'calm', fx: 'wind', lines: [['n', '山谷裡的村子，最近怪怪的：河水變灰，大人越來越沒力氣。']] },   // 2026-12-20 使用者：開場帶出主線「有人在偷天地的氣」
+      { a: 'flash', fx: 'thunder', lines: [['n', '那天夜裡，轟隆一聲，天空裂開一道紫光……']] },
+      { a: 'land', fx: 'land', lines: [['n', '一個扛著重錘的高手從天而降。'], ['boss', `我是${B}！山谷的氣，現在歸我們了！`]] },
+      { a: 'smash', fx: 'smash', lines: [['n', '咚！他一錘就把你打飛。']] },
+      { a: 'taunt', fx: '', lines: [['boss', '想把氣搶回去？就憑你？']] },
+      { a: 'shout', fx: 'jump', lines: [['hero', '我一定會變強，把氣搶回來！']] },
+      { a: 'leave', fx: 'fly', lines: [['boss', '哈哈，聽說真正的力量藏在英文單字裡。等你夠強，再上山來找我！']] },
       { end: true },
     ];
     let k = 0, tok = 0;
