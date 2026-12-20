@@ -3,7 +3,7 @@
 window.Gram = (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const MOVES = [
-    { id: 'g7a_be', name: '是非訣', sub: 'be 動詞的否定句、Yes/No 問句、Who…?', les: '康軒 7上 L1・翰林 7上 U1',
+    { id: 'g7a_be', name: '是非訣', sub: 'be 動詞的否定句、Yes/No 問句、Who…?', 
       rule: ['否定：am / is / are 後面加 <b>not</b>。is not＝<b>isn\'t</b>，are not＝<b>aren\'t</b>（am not 不縮寫）。',
         '問句：把 am / is / are 搬到句子最前面，句尾加問號。<i>Is he tall?</i> → <i>Yes, he is.</i>／<i>No, he isn\'t.</i>',
         '問「是誰」：<b>Who is</b>…?（一個人）、<b>Who are</b>…?（兩個人以上）'],
@@ -15,7 +15,7 @@ window.Gram = (() => {
         ['Hu and Nana ___ at home.', ['aren\'t', 'isn\'t', 'am not', 'not'], 'Hu and Nana 是兩個人，用 are，否定是 aren\'t。']],
       order: ['Are you two in the same class?', 'Our family is not rich.', 'Is that really a problem?'],
       fix: [['He are not my brother.', 1, 'is', 'He 是一個人，be 動詞用 is。'], ['Is they your friends?', 0, 'Are', 'they 是兩個人以上，用 Are。'], ['I amn\'t a teacher.', 1, 'am not', 'am not 不能縮寫成 amn\'t。']] },
-    { id: 'g7a_imp', name: '號令訣', sub: '祈使句、Please、Don\'t、Let\'s', les: '康軒 7上 L3・翰林 7上 U3',
+    { id: 'g7a_imp', name: '號令訣', sub: '祈使句、Please、Don\'t、Let\'s', 
       rule: ['叫別人做事：直接用<b>動詞原形</b>開頭，不用主詞。<i>Open the door.</i>',
         '客氣一點：前面或後面加 <b>please</b>。<i>Please sit down.</i>',
         '叫別人不要做：<b>Don\'t＋動詞原形</b>。形容詞前面要有 be：<i>Don\'t be late.</i>',
@@ -28,7 +28,7 @@ window.Gram = (() => {
         ['It\'s raining. Let\'s ___ out.', ['not go', 'don\'t go', 'no go', 'not goes'], 'Let\'s 的否定是 Let\'s not＋動詞原形。']],
       order: ['Let\'s eat lunch together.', 'Don\'t listen to them.', 'Please don\'t do that.'],
       fix: [['Let\'s goes home.', 1, 'go', 'Let\'s 後面接動詞原形 go。'], ['Please don\'t talks.', 2, 'talk', 'Don\'t 後面接動詞原形 talk。'], ['Don\'t late again.', 1, 'be late', 'late 是形容詞，前面要有 be：Don\'t be late.']] },
-    { id: 'g7a_can', name: '能為訣', sub: '助動詞 can（肯定、否定、問句）', les: '康軒 7上 L4・翰林 7上 U3',
+    { id: 'g7a_can', name: '能為訣', sub: '助動詞 can（肯定、否定、問句）', 
       rule: ['<b>can＋動詞原形</b>：不管主詞是誰，can 和後面的動詞都不加 s。<i>She can sing.</i>',
         '否定：<b>cannot</b>＝<b>can\'t</b>。<i>He can\'t swim.</i>',
         '問句：<b>Can</b>＋主詞＋動詞原形…? 回答 <i>Yes, I can.</i>／<i>No, I can\'t.</i>'],
@@ -40,7 +40,7 @@ window.Gram = (() => {
         ['My sister ___ English very well.', ['can speak', 'cans speak', 'can speaks', 'can to speak'], 'can 不加 s，後面的動詞也用原形。']],
       order: ['Can you walk?', 'We can come back when the sun rises.', 'The rabbit can\'t stand up.'],
       fix: [['She cans sing.', 1, 'can', 'can 不管主詞是誰都不加 s。'], ['He can goes home.', 2, 'go', 'can 後面接動詞原形 go。'], ['Can you to help me?', 2, '（拿掉 to）', 'can 後面直接接動詞原形，不加 to：Can you help me?']] },
-    { id: 'g7a_ing', name: '此刻訣', sub: '現在進行式 be＋V-ing', les: '康軒 7上 L5・翰林 7上 U4',
+    { id: 'g7a_ing', name: '此刻訣', sub: '現在進行式 be＋V-ing', 
       rule: ['「正在做」：<b>am / is / are＋V-ing</b>。<i>I am reading.</i>',
         '加 ing：一般直接加（read → reading）；字尾不發音的 e 去掉再加（come → coming）；短母音＋一個子音，字尾重複再加（run → running、sit → sitting）。',
         '否定：be 後面加 not；問句：be 放最前面。<i>What are you doing?</i>'],
@@ -53,6 +53,25 @@ window.Gram = (() => {
       order: ['What are you doing?', 'Something bad is coming.', 'The girl is crying.'],
       fix: [['She is make a cake.', 2, 'making', '進行式要用 V-ing：making。'], ['They is reading now.', 1, 'are', 'They 用 are。'], ['I am siting here.', 2, 'sitting', 'sit 要重複 t：sitting。']] }
   ];
+  // 課程順序（2026-12-20 使用者「照課程順序排，先選版本，再照那個版本的冊、課順序」；對照表＝國中英文文法總表）
+  // h＝翰林、k＝康軒：[年級, 學期 0 上 1 下, 課（Starter／Get Ready＝0）]；null＝那個版本沒有單獨教；id＝已經做好的招式
+  const LIST = [
+    { t: '人稱代名詞主格／所有格、be 動詞 am/is/are', h: [7, 0, 0], k: [7, 0, 0] },
+    { t: 'be 動詞的否定句、Yes/No 問句、Who…?', h: [7, 0, 1], k: [7, 0, 1], id: 'g7a_be' },
+    { t: '形容詞描述人事物、形容詞＋名詞', h: [7, 0, 1], k: [7, 0, 1] },
+    { t: 'What is/are…?、this/that/these/those', h: [7, 0, 2], k: [7, 0, 2] },
+    { t: '名詞單數變複數、a/an', h: [7, 0, 2], k: [7, 0, 2] },
+    { t: 'Where is/are…? 與地方介系詞', h: [7, 0, 2], k: [7, 0, 3] },
+    { t: '祈使句、please、Let\'s (not)…', h: [7, 0, 3], k: [7, 0, 3], id: 'g7a_imp' },
+    { t: '助動詞 can（肯定、否定、問句）', h: [7, 0, 3], k: [7, 0, 4], id: 'g7a_can' },
+    { t: '人稱代名詞受格 me/him/them…', h: [7, 0, 3], k: null },
+    { t: '現在進行式 be＋V-ing', h: [7, 0, 4], k: [7, 0, 5], id: 'g7a_ing' },
+    { t: 'What time…? / What day…?', h: [7, 0, 4], k: [7, 0, 5] },
+    { t: '日期、序數、When…?、in/on＋月份日期', h: [7, 0, 5], k: [7, 1, 3] },
+    { t: 'There is/are（肯定、否定、問句）', h: [7, 0, 6], k: [7, 0, 6] }
+  ];
+  const VERS = { k: '康軒', h: '翰林' };
+  const lesName = (v, a) => `${a[0]}${'上下'[a[1]]} ${a[2] ? (v === 'h' ? 'U' : 'L') + a[2] : v === 'h' ? 'Starter' : 'Get Ready'}`;
   const DAY = 864e5, today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
   const GAP = [1, 3, 7, 15, 30];   // 練熟以後隔幾天複習
   let O = null, root = null;
@@ -74,18 +93,29 @@ window.Gram = (() => {
 .gr-chips{display:flex;flex-wrap:wrap;gap:6px;min-height:42px;padding:6px;border-radius:10px;border:1px dashed #c8d0dc}
 .gr-chip{padding:6px 10px;border-radius:9px;border:1px solid #c8d0dc;background:#fff;font:inherit;font-size:1.05em;cursor:pointer}
 .gr-chip.used{opacity:.25;pointer-events:none}.gr-ans .gr-chip{background:#eef2ff}.gr-fix .gr-chip.bad{background:#fde2e2;border-color:#d64545;text-decoration:line-through}
+.gr-les{font-weight:700;margin:6px 0 -2px;color:#3446a8}.gr-off{opacity:.55;cursor:default}.gr-ver{display:flex;gap:8px;align-items:center}.gr-ver .btn{padding:6px 16px}
 .gr-why{margin-top:10px;padding:8px 10px;border-radius:10px;background:#f4f6fa}.gr-bar{height:6px;border-radius:3px;background:#e6e9ef;overflow:hidden}.gr-bar i{display:block;height:100%;background:#f2c94c}`;
     document.head.appendChild(s);
   }
   function home() {
-    const g = st(), L = lvl();
+    const g = st(), L = lvl(), v = g.ver || 'k';
+    const rows = LIST.filter(x => x[v]).sort((a, b) => a[v][0] - b[v][0] || a[v][1] - b[v][1] || a[v][2] - b[v][2] || LIST.indexOf(a) - LIST.indexOf(b));
+    let last = '', html = '';
+    for (const x of rows) {
+      const ln = lesName(v, x[v]); if (ln !== last) { html += `<div class="gr-les">${ln}</div>`; last = ln; }
+      const i = x.id ? MOVES.findIndex(m => m.id === x.id) : -1;
+      if (i < 0) { html += `<div class="gr-mv gr-off"><span class="gr-ic">🔒</span><span><span class="small">${esc(x.t)}</span><br><span class="muted small">招式準備中</span></span></div>`; continue; }
+      const m = MOVES[i], r = g.m[m.id];
+      const tag = due(r) ? '<span class="gr-tag gr-due">該複習了</span>' : r && r.ok ? '<span class="gr-tag gr-ok">✓ 練熟</span>' : r ? `<span class="gr-tag gr-new">最好 ${r.best}/8</span>` : '<span class="gr-tag gr-new">新招式</span>';
+      html += `<button class="gr-mv" data-i="${i}"><span class="gr-ic">${['🗣️', '📯', '💪', '⏳'][i]}</span><span><b>${m.name}</b>${tag}<br><span class="small">${esc(m.sub)}</span></span></button>`;
+    }
     root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>
-      <div class="gr-yu small">每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>；每練熟一招，<b>御字術</b>升一層（效果之後開放）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>御字術第 ${L} 層</b>（已練熟 ${L} / ${MOVES.length} 招）</div>
-      <div class="stack" style="gap:8px">${MOVES.map((m, i) => { const r = g.m[m.id];
-        const tag = due(r) ? '<span class="gr-tag gr-due">該複習了</span>' : r && r.ok ? '<span class="gr-tag gr-ok">✓ 練熟</span>' : r ? `<span class="gr-tag gr-new">最好 ${r.best}/8</span>` : '<span class="gr-tag gr-new">新招式</span>';
-        return `<button class="gr-mv" data-i="${i}"><span class="gr-ic">${['🗣️', '📯', '💪', '⏳'][i]}</span><span><b>${m.name}</b>${tag}<br><span class="small">${esc(m.sub)}</span><br><span class="muted small">${m.les}</span></span></button>`; }).join('')}</div>
-      <p class="muted small" style="margin:0">這是樣品：先放七上 4 招，之後照課次一課一課開放。</p>`;
-    root.querySelectorAll('.gr-mv').forEach(b => (b.onclick = () => learn(MOVES[+b.dataset.i])));
+      <div class="gr-yu small">每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>；每練熟一招，<b>御字術</b>升一層（效果之後開放）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>御字術第 ${L} 層</b>（已練熟 ${L} 招）</div>
+      <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
+      <div class="stack" style="gap:8px">${html}</div>
+      <p class="muted small" style="margin:0">這是樣品：先放七上，照${VERS[v]}的課次排；🔒 的招式之後一課一課開放。</p>`;
+    root.querySelectorAll('.gr-mv[data-i]').forEach(b => (b.onclick = () => learn(MOVES[+b.dataset.i])));
+    root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; O.set(g2); home(); }));
   }
   function learn(m) {
     root.innerHTML = `<button class="btn" id="grBack">← 招式列表</button>
