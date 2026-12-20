@@ -1434,7 +1434,8 @@
       fsB.addEventListener('pointerup', up); fsB.addEventListener('pointercancel', up);
       addEventListener('resize', place);
       fsB.onclick = () => { if (moved) { moved = false; return; } set(!wrap.classList.contains('novel-full')); };   // 沒自動全螢幕的話（例如重開網頁），左下角小 ⛶ 可以自己按（2026-12-18 使用者）
-      if (!navigator.userActivation || navigator.userActivation.isActive) set(true);   // 只有自己點進來才全螢幕（重開網頁回到小說分頁就不要）。點「小說」就直接全螢幕（2026-12-18 使用者：不要多一顆按鈕）；左下角小 ✕ 結束，再點一次「小說」又會全螢幕
+      if (false) set(true);   // 2026-12-20 使用者：點「小說」不要自動全螢幕，進來再按小說網站自己的「全螢幕」就好（那顆會整頁全螢幕）
+      //   // 只有自己點進來才全螢幕（重開網頁回到小說分頁就不要）。點「小說」就直接全螢幕（2026-12-18 使用者：不要多一顆按鈕）；左下角小 ✕ 結束，再點一次「小說」又會全螢幕
       document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && wrap.classList.contains('novel-full')) set(false); });
     }
   }
