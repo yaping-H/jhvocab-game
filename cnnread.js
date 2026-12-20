@@ -917,6 +917,7 @@
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-tabs .cnr-ib { flex:none; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); border-radius:10px; padding:0 9px; font-size:16px; cursor:pointer; }
   .cnr-tabs .cnr-ib.on { background:#eef4ff; border-color:var(--brand,#2f6fde); }
+  .cnr-ihelp { text-align:right; margin:-6px 0 -8px; } .cnr-ib2 { border:0; background:none; color:var(--muted,#8a94a6); font-size:12px; padding:2px 4px; cursor:pointer; } .cnr-ib2.on { color:var(--brand,#2f6fde); }
   .cnr-flash { animation:cnrFlash 1.1s ease-in-out 2; border-radius:8px; }
   @keyframes cnrFlash { 0%, 100% { background:transparent; } 50% { background:#fff3b0; } }
   .cnr-modes { font-size:17px; }
@@ -1391,6 +1392,19 @@
     };
   }
   // 單字術「小說」分頁（2026-12-17 使用者：影片、小說分開，小說自己一頁）：嵌小說網站；加生字、讀完的獎勵在 novelMsg
+  // 文法・修練御字術（2026-12-20 使用者）：grammar.js 按了才載入；練熟記在這個存檔（跟著帳號同步）
+  function showGram(head) {
+    screen(`<div class="stack" id="cnrList">${head}<div class="stack" id="gramRoot"><p class="muted">載入中…</p></div></div>`);
+    bindHead('gram');
+    const go = () => { const el = document.getElementById('gramRoot'); if (!el || !window.Gram) return;
+      Gram.render(el, { get: () => load().gram, set: g => { const st = load(); st.gram = g; save(st); },
+        say: t => { try { Speech.stop(); Speech.say(t, 0.85); } catch (e) { /* */ } },
+        levelUp: L => toast(`📜 練熟一招！御字術升到第 ${L} 層`, 3000) }); };
+    if (window.Gram) return go();
+    const sc = document.createElement('script'); sc.src = 'grammar.js?v=' + Date.now().toString(36).slice(0, -3); sc.onload = go;
+    sc.onerror = () => { const el = document.getElementById('gramRoot'); if (el) el.innerHTML = '<p class="muted">載入失敗，請檢查網路後再按一次「文法」。</p>'; };
+    document.head.appendChild(sc);
+  }
   function showNovel(head) {
     screen(`<div class="stack" id="cnrList">${head}<div class="novel-wrap"><button class="novel-fs" id="novelFs" type="button">⛶ 全螢幕</button><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '小說' });
     bindHead('novel');
@@ -1726,7 +1740,7 @@
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
     const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
     const TB = [['vid', OWN ? '影片' : '影片選字'], ['today', (nb ? '② ' : '') + '今日任務'], ['new', (nb ? '① ' : '') + '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
-    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], TB[0], ['novel', '小說']] : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0]] : TB)   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && window.NQE && NQE.on() ? nqeTab(tab === k) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}<button class="cnr-ib" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️</button></div>`;
+    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], TB[0], ['novel', '小說'], ['gram', '文法']] : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0], ['gram', '文法']] : TB.concat([['gram', '文法']]))   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && window.NQE && NQE.on() ? nqeTab(tab === k) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -1903,6 +1917,7 @@
     if (tab === 'novel' && !OWN) tab = 'today';
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
     if (tab === 'novel') { css(); return showNovel(headHtml(tab)); }
+    if (tab === 'gram') { css(); return showGram(headHtml(tab)); }
     // 先畫出來，再去雲端拿最新進度（家裡電腦或另一台讀過的），有變就重畫
     if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg, tab); }).catch(() => {});
     css();
