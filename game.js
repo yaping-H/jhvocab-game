@@ -128,7 +128,15 @@ const Game = (() => {
   // 玄鐵爐（2026-12-19 使用者）：開寶箱有機會掉玄鐵碎片（G.xt）；集滿 10 片後再練 20 組單字（新學、複習都算，G.xtq）就能淬鍊成玄鐵爐＝自己做的熔爐（G.lu=2）
   const RBD_NEED = 10;   // 紅豆丹碎片：10 片放進玄鐵爐煉成 1 顆紅豆丹
   const XT_NEED = 10, XT_Q = 20, luName = () => '玄鐵爐'   /* 2026-12-19 使用者：爐子只有玄鐵爐 */, xtTick = n => { if (!G.lu && (G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
-  const LU_LS = 1000 /* 2026-12-19 使用者：星辰石太貴，改 1 顆極品靈石 */, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.1 * G.zj : 0);   // 2026-12-19 使用者：改成 10%
+  const LU_LS = 1000 /* 2026-12-19 使用者：星辰石太貴，改 1 顆極品靈石 */, ZJ_NEED = 10, zjRate = () => [0, 0.25, 0.35, 0.5][Math.min(3, G.zj || 0)];   // 2026-12-20 使用者：三層 25%／35%／50%（原本 10%）
+  // 字訣術第 3 層：連擊那一下傷害再加兩成 → 戰力倍數 1.25／1.35／1.6
+  const zjMult = () => 1 + zjRate() * ((G.zj || 0) >= 3 ? 1.2 : 1);
+  const zjTxt = t => `攻擊時有 ${[0, 25, 35, 50][Math.min(3, t)]}% 機會連擊兩次${t >= 3 ? '，連擊那一下傷害再加兩成' : ''}`;
+  // 第 2、3 層怎麼升（2026-12-20）：玄鐵爐裡再放字訣碎片，加上練字點數（跟第二階淬鍊同一套點數）；第 3 層再加 1 顆極品靈石
+  const ZJ_UP = { 2: { zf: 5, pt: 1800, ls: 0 }, 3: { zf: 10, pt: 3600, ls: 1000 } };
+  const zjNext = () => { const t = (G.zj || 0) + 1, u = ZJ_UP[t]; if (!u) return null; return { t, ...u, ok: (G.zf || 0) >= u.zf && myPts() >= u.pt && (G.ls || 0) >= u.ls }; };
+  const zjUpLine = () => { const n = G.lu && G.zj && zjNext(); if (!n) return '';
+    return `<div class="g-statline small">⬆️ 第 ${n.t} 層：字訣碎片 ${G.zf || 0} / ${n.zf}・練字點數 ${myPts().toLocaleString()} / ${n.pt.toLocaleString()}${n.ls ? `・極品靈石 1 顆` : ''}${n.ok ? `　<button class="btn primary small-btn" id="gZjUp">升到第 ${n.t} 層</button>` : ''}<br><span class="muted">升了以後：${zjTxt(n.t)}</span></div>`; };
   // 小說故事道具（2026-12-20 使用者）：讀完故事裡出現那個道具的那一課（任一版本）就送，每個帳號一次，不能買也不能賣
   const NIT = [
     { k: 'bell', e: '🔔', n: '靜心木鈴', les: '7a_l05', d: '挑戰魔王時先響一聲提醒，魔王的第一擊傷害減半' },
@@ -151,14 +159,17 @@ const Game = (() => {
   /* 2026-12-20 使用者「滿級裝備＋9 成就必贏」：戰力改成 星錘霸主 1,200、幽冥鬼王 1,450、血煞魔尊 1,850（魔王 1,250＋妖獸 600）
      後面的魔王（2026-12-19 使用者：「C 當二階，有野獸的當三階」）：打贏前一隻才會出現，卡片自動換
      第二隻 幽冥鬼王：約 1,970（字訣術改 10% 後調整）＝全部道具（第二階淬鍊、紅豆丹、字訣術）帶齊也要答對率接近 100% 才每次都贏
+     2026-12-20 使用者「85% 答對率加上字訣術就要能贏」「還得紅豆丹」：字訣術改三層後重調
+       幽冥鬼王 1,500＝全套仙・星耀＋答對率 85%＋字訣術第 1 層＋1 顆紅豆丹 → 每次都贏（沒有紅豆丹約 8 成）
+       血煞魔尊 1,900（魔王 1,300＋妖獸 600）＝同樣條件但字訣術要第 3 層 → 每次都贏（第 2 層約 3 成）
      第三隻 血煞魔尊＋妖獸「噬月魘狼」：兩個一起出手，約 3,225（第二隻的 1.5 倍）＝魔王 2,150＋妖獸 1,075
      魔王的裝（幽冥、魔焰）只有魔王穿，商店沒有 */
   MAT.mo = { n: '魔焰', c: '#8a1c2c', d: '#3d0b14', l: '#ff8a5c', g: '#ff4d4d' };
   MAT.yin = { n: '幽冥', c: '#2b2f3a', d: '#0f1117', l: '#7cf7d4', g: '#38d9a9' };
   for (const x of ITEMS) if (x.m === 'star') { ITEM['mo_' + x.id] = { ...x, id: 'mo_' + x.id, m: 'mo', n: '魔焰' + x.n.replace('星耀', ''), p: 0 }; ITEM['yin_' + x.id] = { ...x, id: 'yin_' + x.id, m: 'yin', n: '幽冥' + x.n.replace('星耀', ''), p: 0 }; }
   const bEq = (k, w, sh) => ({ weapon: k + w, helmet: k + 'he_star', chest: k + 'ch_star', legs: k + 'lg_star', boots: k + 'bt_star', shield: sh ? k + 'sh_star' : null, cape: k + 'cp_star', wings: k + 'wg_star' });
-  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.195, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。' };
-  const BOSS3 = { id: 'b3', name: '血煞魔尊', beast: '噬月魘狼', eq: bEq('mo_', 'hm_star', 0), skill: 1.086, beastP: 600, look: { skin: 4, shirt: 2, hair: 1 }, glow: '#ff4d4d', desc: '背後跟著妖獸「噬月魘狼」，打起來是兩個一起出手。' };
+  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.2222, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。' };
+  const BOSS3 = { id: 'b3', name: '血煞魔尊', beast: '噬月魘狼', eq: bEq('mo_', 'hm_star', 0), skill: 1.1149, beastP: 600, look: { skin: 4, shirt: 2, hair: 1 }, glow: '#ff4d4d', desc: '背後跟著妖獸「噬月魘狼」，打起來是兩個一起出手。' };
   const BOSSES = () => [BOSS, BOSS2, BOSS3];
   const bossTop = () => ((G.boss || 0) > 0 ? ((G.boss2 || 0) > 0 ? 2 : 1) : 0);   // 打贏到第幾隻（0＝只能打星錘霸主）
   const curBoss = () => BOSSES()[G.bSel != null && G.bSel <= bossTop() ? G.bSel : bossTop()];   // G.bSel：回頭打以前的魔王
@@ -1101,7 +1112,7 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       ${shopSwitch('auc')}
       <h3 style="margin:4px 0 0">🔨 稀有拍賣品</h3>
-      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 25% 機會連擊兩次（之後還能升到第 3 層）。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div id="mkBox"></div>
       <h3 style="margin:8px 0 0">💰 賣給商店</h3>
@@ -1229,11 +1240,11 @@ const Game = (() => {
     else if ((G.xt || 0) >= XT_NEED) ok(false, `玄鐵爐：碎片集滿了，再練 ${Math.max(0, XT_Q - (G.xtq || 0))} 組單字（${G.xtq || 0} / ${XT_Q}）`);
     else ok(false, `玄鐵碎片 ${G.xt || 0} / ${XT_NEED}（集滿可以做玄鐵爐）`);
     if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} 片（每件 3 片＋1 顆極品靈石）`);
-    ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（小說答對累計 20 題有機會掉）`);
+    ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層${G.zj < 3 ? `（升第 ${G.zj + 1} 層：字訣碎片 ${ZJ_UP[G.zj + 1].zf} 片＋練字點數 ${ZJ_UP[G.zj + 1].pt.toLocaleString()}${ZJ_UP[G.zj + 1].ls ? '＋1 顆極品靈石' : ''}）` : ''}` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（小說答對累計 20 題有機會掉）`);
     if (G.rbp) ok(true, `紅豆丹 ${G.rbp} 顆（血少一半時自動回血）`);
     for (const t of NIT) if (nit(t.k)) ok(true, `${t.e} ${t.n}${t.n0 ? ` ${nit(t.k)} 個` : ''}（${t.d}）`);
     if (G.accHist.length) {
-      const cur = bossSkill(), gp = gearPower(G.eq) * (1 + zjRate());
+      const cur = bossSkill(), gp = gearPower(G.eq) * zjMult();
       const need = gp > 0 ? Math.pow(bossP * 2 / gp, 2 / 3) : 9;
       const c = Math.round(cur * 100), n = Math.ceil(need * 100);
       ok(cur >= need, need > 1 ? `答對率 ${c}%：就算 100% 也還差一點，先把上面的變強，或帶紅豆丹` : cur >= need ? `答對率 ${c}%，已經夠打${CB.name}（要 ${n}%）` : `答對率 ${c}%，要 ${n}% 才打得過${CB.name}`);
@@ -1245,7 +1256,7 @@ const Game = (() => {
     founder();
     const s = stats(G.eq);
     const sk = G.accHist.length ? avg(G.accHist) : null;
-    const bp = Math.round(power(G.eq, bossSkill() || 0.75) * (1 + zjRate())), CB = curBoss(), bossP = bossPow(CB);
+    const bp = Math.round(power(G.eq, bossSkill() || 0.75) * zjMult()), CB = curBoss(), bossP = bossPow(CB);
     const h = Tank.hungry(), n = Tank.count();
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
@@ -1269,7 +1280,7 @@ const Game = (() => {
           <div class="g-furn-pop" id="gFurnPop" hidden><div class="g-furn-card"><h3>🔥 玄鐵爐</h3>
           ${G.rbd ? `<div class="g-statline">🔴 紅豆丹碎片 <b>${G.rbd}</b> / ${RBD_NEED}${G.rbd >= RBD_NEED ? (G.lu ? `　<button class="btn primary small-btn" id="gRbdMake">放進玄鐵爐煉 1 顆紅豆丹</button>` : '　要有玄鐵爐才能煉成紅豆丹') : ''}${G.rbp ? `　（紅豆丹 ${G.rbp} 顆）` : ''}</div>` : ''}
           ${!G.lu && G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">淬鍊成玄鐵爐</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能淬鍊成玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : '　集滿就能開始淬鍊玄鐵爐'}</div>` : ''}
-          ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：攻擊時 ${Math.round(zjRate() * 100)}% 機會連擊兩次</div>` : G.lu ? `<div class="g-statline">🔥 ${luName()}：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……要有「玄鐵爐」才能把它們煉成字訣術' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
+          ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：${zjTxt(G.zj)}</div>${zjUpLine()}` : G.lu ? `<div class="g-statline">🔥 ${luName()}：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……要有「玄鐵爐」才能把它們煉成字訣術' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
           ${G.lu ? '' : '<div class="g-statline muted small">玄鐵爐要用玄鐵碎片淬鍊出來（開寶箱、小說答對累計會掉）。有了玄鐵爐，才能把紅豆丹碎片、字訣碎片煉成東西。</div>'}
           ${G.lu ? '<div class="g-statline"><button class="btn gbtn" id="gFurnShop">⚒️ 用仙界碎片淬鍊裝備（裝備商店）</button></div>' : ''}
           <div class="row" style="justify-content:center"><button class="btn" id="gFurnClose">關閉</button></div></div></div>
@@ -1311,7 +1322,12 @@ const Game = (() => {
     }; }
     { const mk = document.getElementById('gLuMake'); if (mk) mk.onclick = () => {
       if (!G.lu || G.zj || (G.zf || 0) < ZJ_NEED) return;
-      G.zf -= ZJ_NEED; G.zj = 1; save(true); buySound(); toast('📜 爐裡金光一閃……煉成「字訣術」第一層！攻擊時有 10% 機會連擊兩次', 3600);
+      G.zf -= ZJ_NEED; G.zj = 1; save(true); buySound(); toast('📜 爐裡金光一閃……煉成「字訣術」第一層！' + zjTxt(1), 3600);
+      showChar(back);
+    }; }
+    { const up = document.getElementById('gZjUp'); if (up) up.onclick = () => {
+      const n = zjNext(); if (!G.lu || !n || !n.ok) return;
+      G.zf -= n.zf; G.ls -= n.ls; G.zj = n.t; save(true); hud(); buySound(); toast(`📜 字訣碎片在爐火裡化成金色的字……字訣術升到第 ${n.t} 層！` + zjTxt(n.t), 3800);
       showChar(back);
     }; }
     const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
@@ -1433,7 +1449,7 @@ const Game = (() => {
       ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前要在「要帶什麼道具」勾選才會帶，一場最多用 1 顆。'],
       ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`],
       ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片＋1 顆極品靈石。'],
-      ['📜', '字訣碎片', G.zf || 0, `集滿 ${ZJ_NEED} 片，放進玄鐵爐煉出字訣術。`],
+      ['📜', '字訣碎片', G.zf || 0, G.zj ? (G.zj < 3 ? `放進玄鐵爐升字訣術第 ${G.zj + 1} 層要 ${ZJ_UP[G.zj + 1].zf} 片。` : '字訣術已經是最高層了。') : `集滿 ${ZJ_NEED} 片，放進玄鐵爐煉出字訣術。`],
       ['⛏️', '玄鐵碎片', G.xt || 0, `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`],
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
@@ -1442,7 +1458,7 @@ const Game = (() => {
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
     const treas = [
       G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true),
-      G.zj ? card('📜', `字訣術・第 ${G.zj} 層`, null, `攻擊時有 ${Math.round(zjRate() * 100)}% 機會連擊兩次。`) : card('📜', '字訣術', null, `還沒有：集滿 ${ZJ_NEED} 片字訣碎片，放進玄鐵爐煉出來。`, true),
+      G.zj ? card('📜', `字訣術・第 ${G.zj} 層`, null, zjTxt(G.zj) + '。' + (G.zj < 3 ? `升第 ${G.zj + 1} 層：${ZJ_UP[G.zj + 1].zf} 片字訣碎片＋練字點數 ${ZJ_UP[G.zj + 1].pt.toLocaleString()}${ZJ_UP[G.zj + 1].ls ? '＋1 顆極品靈石' : ''}。` : '')) : card('📜', '字訣術', null, `還沒有：集滿 ${ZJ_NEED} 片字訣碎片，放進玄鐵爐煉出來。`, true),
       ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`)),
     ];
     screen(`<div class="stack g-page">
@@ -1482,14 +1498,14 @@ const Game = (() => {
   /* ---------------- 自動戰鬥動畫（約 12 秒，可跳過） ---------------- */
   function battle(me, foe, seed, onEnd, after) {
     const r = rng(seed);
-    const zj = me.eq === G.eq ? zjRate() : 0, pb = power(foe.eq, foe.skill) + (foe.beastP || 0);
+    const zj = me.eq === G.eq ? zjRate() : 0, zjm = me.eq === G.eq ? zjMult() : 1, pb = power(foe.eq, foe.skill) + (foe.beastP || 0);
     const left = q => Math.max(8, Math.min(85, Math.round((1 - q) * 120 + 12)));
     // 小說故事道具（2026-12-20）：效果換算成戰力倍數；notes＝動畫裡跳出來的說明
     const mine = me.eq === G.eq, notes = []; let mult = 1;
     if (mine && me.fire) { mult *= 1.3; notes.push({ at: 0, t: '🔥 你吃下一顆火種，全身發燙……攻擊力 ×1.3！' }); }
     if (mine && nit('bell') && foe.boss) { mult *= 1.05; notes.push({ at: 0, t: `🔔 靜心木鈴響了一聲……你早有準備，${foe.name}的第一擊只剩一半！` }); }
     if (mine && nit('cloak') && G.cloakDay !== today()) { G.cloakDay = today(); save(true); mult *= 1.06; notes.push({ at: 1, t: '🌫️ 霧隱衣！你一閃身，躲過了這一擊！' }); }
-    let pa = Math.round(power(me.eq, me.skill) * (1 + zj) * mult);
+    let pa = Math.round(power(me.eq, me.skill) * zjm * mult);
     if (mine && me.tea && nit('tea') && !(pa > pb && left(pb / pa) >= 50)) { G.it.tea--; save(true); pa = Math.round(pa * 1.05); notes.push({ at: 4, heal: 5, t: `🍃 你喝了一杯葉療茶，回了 5% 的血！（還有 ${G.it.tea} 杯）` }); }
     const stone = mine && nit('stone');   // 河靈石：戰力本來就比較高就一定贏
     // 結果：戰力比 × 一點點運氣（±6%）
@@ -1582,7 +1598,7 @@ const Game = (() => {
       }
       if (h.by === 'a' && zj && h.d >= 2 && r() < zj) {   // 字訣術：連擊兩次
         const fa = $('#fA'), fb = $('#fB'), d1 = Math.ceil(h.d / 2), d2 = h.d - d1;
-        const hit1 = (d, n) => { fa.classList.remove('lunge'); void fa.offsetWidth; fa.classList.add('lunge'); setTimeout(() => { if (ended) return; fb.classList.remove('hurt'); void fb.offsetWidth; fb.classList.add('hurt'); hpB -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg onb'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = `📜 字訣術・連擊${n}！（-${d}）`; }, 260); };
+        const hit1 = (d, n) => { fa.classList.remove('lunge'); void fa.offsetWidth; fa.classList.add('lunge'); setTimeout(() => { if (ended) return; fb.classList.remove('hurt'); void fb.offsetWidth; fb.classList.add('hurt'); hpB -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg onb'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = `📜 字訣術・連擊${n}${G.zj >= 3 && n === '二' ? '・加重' : ''}！（-${d}）`; }, 260); };
         hit1(d1, '一'); setTimeout(() => { if (!ended) hit1(d2, '二'); }, 560);
         timer = setTimeout(step, 1750); return;
       }
