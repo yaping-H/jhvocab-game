@@ -806,7 +806,7 @@
       try {
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
         try {   // 單字庫用來挑「建議」的包；變了（例如登入後雲端存檔進來）就通知單字庫重畫
-          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"), hbv0 = localStorage.getItem(SEEN + ":hbv"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":hb", R.cfg && R.cfg.hb != null ? "1" : ""); localStorage.setItem(SEEN + ":hbv", R.cfg && R.cfg.hb != null ? String(+R.cfg.hb) : ""); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
+          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"), hbv0 = localStorage.getItem(SEEN + ":hbv"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":hb", R.cfg && R.cfg.hb != null ? "1" : ""); localStorage.setItem(SEEN + ":hbv", R.cfg && R.cfg.hb != null ? String(+R.cfg.hb) : ""); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":pts", String((R.rows || []).reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0)));   /* 累積練習＋複習點數（試煉榜同一套算法，不分週）：冒險版一階淬鍊用 */ localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
           if (was !== String(est) + "|" + rlabel(m) || hbv0 !== localStorage.getItem(SEEN + ":hbv")) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));   // 靈根變了（第一次算出來）也通知角色頁重畫
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
@@ -866,5 +866,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
+  window.Growth = { rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
 })();

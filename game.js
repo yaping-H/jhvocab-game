@@ -109,10 +109,15 @@ const Game = (() => {
   /* ---------- 淬鍊（2026-12-14 使用者）：鐵、鑽石、星耀的裝備可以花靈石淬鍊，換新名字、新顏色、加光暈 ----------
      原本的裝備不收走；淬鍊後兩種外觀隨時切換。要到某個境界才能淬鍊（單字量），已經買的裝備都不鎖。
      cost＝幾顆下品靈石（10＝1 中品）；ri＝要到第幾個大境界（1 築基、2 結丹、3 元嬰） */
-  const RTIER = { iron: { n: '玄鐵', m: 'xuan', ri: 1, cost: 2 }, diamond: { n: '青冥', m: 'qing', ri: 2, cost: 5 }, star: { n: '紫霄', m: 'zixiao', ri: 3, cost: 10 } };
+  const RTIER = { iron: { n: '玄鐵', m: 'xuan', ri: 1, pt: 200, cost: 2 }, diamond: { n: '青冥', m: 'qing', ri: 2, pt: 600, cost: 5 }, star: { n: '紫霄', m: 'zixiao', ri: 3, pt: 1200, cost: 10 } };
   const RNOUN = { sword: '靈劍', hammer: '靈錘', helmet: '冠', chest: '法袍', legs: '護腿', boots: '雲靴', shield: '靈盾', cape: '披風', wings: '飛翼' };
   const REALM_N = ['練氣', '築基', '結丹', '元嬰', '化神', '煉虛', '合體', '大乘', '渡劫'];
   const myRi = () => { try { return window.Growth && Growth.ri ? Growth.ri() : 0; } catch (e) { return 0; } };
+  // 一階淬鍊門檻（2026-12-20 使用者「不要綁境界，綁練習＋複習點」「門檻點數變成兩倍」）：累積練習＋複習點數（試煉榜的算法，不分週、不扣點）：玄鐵 200、青冥 600、紫霄 1,200
+  const myPts = () => { try { return window.Growth && Growth.pts ? Growth.pts() : 0; } catch (e) { return 0; } };
+  // 我的角色看得到自己的練字點數＋下一個淬鍊門檻還差多少（2026-12-20 使用者）
+  const ptsLine = () => { const p = myPts(), L = [[200, '玄鐵淬鍊'], [600, '青冥淬鍊'], [1000, '仙・玄鐵'], [1200, '紫霄淬鍊'], [3000, '仙・青冥'], [6000, '仙・紫霄']], nx = L.find(x => x[0] > p);
+    return `　📝 練字點數 <b>${p.toLocaleString()}</b>${nx ? `<span class="muted">（再 ${(nx[0] - p).toLocaleString()} 點可以${nx[1]}）</span>` : ''}`; };
   const refName = it => RTIER[it.m].n + (it.kind ? RNOUN[it.kind] : RNOUN[it.s]);
   const refd = it => it && RTIER[it.m] ? { ...it, m: RTIER[it.m].m, n: refName(it), atk: it.atk && it.atk + 2, def: it.def && it.def + 1, spd: it.spd && it.spd + 2, rf: 1 } : it;
   // 自己身上的裝備：淬鍊過、又沒切回原本外觀 → 用淬鍊後的樣子
@@ -133,8 +138,8 @@ const Game = (() => {
     { k: 'stone', e: '🪨', n: '河靈石', les: '8b_l03', d: '戰鬥運氣變穩：本來就打得贏的仗，不會因為運氣差而輸' }];
   const nit = k => (G.it || {})[k] || 0;   // 永久道具 1／消耗品剩幾個
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
-  const XF_NEED = {}, XF_LS = 10000;   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
-  const xfNeed = it => XF_NEED[it.s] || 10;
+  const XF_NEED = {}, XF_LS = 1000;   /* 2026-12-20 使用者：二階改成 1 顆極品靈石＋3 片仙界碎片 */   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
+  const xfNeed = it => XF_NEED[it.s] || 3;
   const refd2 = it => { const r = refd(it); return r && r.rf ? { ...r, m: r.m + '2', n: '仙・' + r.n, atk: r.atk && r.atk + 2, def: r.def && r.def + 1, spd: r.spd && r.spd + 2, rf: 2 } : r; };
   const eff = it => (it && (G.rf || {})[it.id] && !(G.rfOff || {})[it.id]) ? ((G.rf2 || {})[it.id] ? refd2(it) : refd(it)) : it;
   const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
@@ -1071,7 +1076,7 @@ const Game = (() => {
     setTimeout(() => { try { toast('🏅 謝謝你是最早一起練單字的玩家！送你「開山弟子」稱號和限定披風，到「我的角色」換上吧！', 4500); } catch (e) { /* */ } }, 1500);
   }
   window.addEventListener('gw-est', () => { const el = document.getElementById('gMineAv'); if (el) el.innerHTML = aura(avatar(G.eq, G.look, 6));
-    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `${rootTag()}${wordLv()}${PVP && !document.getElementById('gMineAv') ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}`; });
+    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `${rootTag()}${wordLv()}${ptsLine()}${PVP && !document.getElementById('gMineAv') ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}`; });
   // 角色縮圖（頭到腰）：存進存檔 avs，單字術最上面的人物按鈕用（只有方塊，沒有別的標籤）
   function thumb() {
     const svg = avatar(G.eq, G.look, 1);
@@ -1157,7 +1162,7 @@ const Game = (() => {
     $$('[data-eq]').forEach(b => (b.onclick = () => { const it = ITEM[b.dataset.eq]; G.eq[it.s] = it.id; save(true); toast(`換上「${it.n}」`); showShop(back, slot); }));
     $$('[data-rf]').forEach(b => (b.onclick = () => {
       const it = ITEM[b.dataset.rf], t = RTIER[it.m];
-      if (!G.owned.includes(it.id) || myRi() < t.ri || (G.ls || 0) < t.cost) return;
+      if (!G.owned.includes(it.id) || myPts() < t.pt || (G.ls || 0) < t.cost) return;
       if (!confirm(`要花 ${LS.full(t.cost)}靈石，把「${it.n}」淬鍊成「${refName(it)}」嗎？\n原本的樣子不會不見，之後可以隨時切換。`)) return;
       G.ls -= t.cost; (G.rf = G.rf || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
       save(true); hud(); buySound(); toast(`✨ 淬鍊成功！「${refName(it)}」`, 2600);
@@ -1170,8 +1175,8 @@ const Game = (() => {
     }));
     $$('[data-rf2]').forEach(b => (b.onclick = () => {
       const it = ITEM[b.dataset.rf2], need = xfNeed(it);
-      if (!G.lu || !(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || (G.xf || 0) < need || (G.ls || 0) < XF_LS) return;   // 2026-12-19 使用者：碎片都要丟進玄鐵爐
-      if (!confirm(`要用 ${need} 片仙界碎片和 1 顆星辰石，把「${refName(it)}」第二階淬鍊成「仙・${refName(it)}」嗎？`)) return;
+      if (!G.lu || !(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || myPts() < RTIER[it.m].pt * 5 || (G.xf || 0) < need || (G.ls || 0) < XF_LS) return;   // 2026-12-19 使用者：碎片都要丟進玄鐵爐
+      if (!confirm(`要用 ${need} 片仙界碎片和 1 顆極品靈石，把「${refName(it)}」第二階淬鍊成「仙・${refName(it)}」嗎？`)) return;
       G.xf -= need; G.ls -= XF_LS; (G.rf2 = G.rf2 || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
       save(true); hud(); buySound(); toast(`🌟 第二階淬鍊成功！「仙・${refName(it)}」`, 2600);
       showShop(back, slot);
@@ -1182,20 +1187,20 @@ const Game = (() => {
   // 淬鍊那一行：已淬鍊（可切換外觀）／境界不足／還沒買／可以淬鍊
   function refRow(it, own, ri) {
     const t = RTIER[it.m]; if (!t) return '';
-    const done = (G.rf || {})[it.id], name = refName(it);
+    const done = (G.rf || {})[it.id], name = refName(it), pts = myPts();
     const pic = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: true })}</div>`;
     let right, note;
     if (done) { note = (G.rfOff || {})[it.id] ? '已淬鍊・現在用原本的樣子' : '已淬鍊・現在用淬鍊的樣子'; right = `<button class="btn small-btn" data-rft="${it.id}">切換外觀</button>`; }
-    else if (ri < t.ri) { note = `🔒 境界不足：單字量要到「${REALM_N[t.ri]}」`; right = '<button class="btn ghost small-btn" disabled>境界不足</button>'; }
+    else if (pts < t.pt) { note = `🔒 練習＋複習點數要累積到 ${t.pt.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）`; right = '<button class="btn ghost small-btn" disabled>點數不足</button>'; }
     else if (!own) { note = `先買到「${it.n}」才能淬鍊`; right = '<button class="btn ghost small-btn" disabled>還沒擁有</button>'; }
     else { note = `花 ${LS.full(t.cost)}靈石`; right = `<button class="btn primary small-btn" data-rf="${it.id}" ${(G.ls || 0) >= t.cost ? '' : 'disabled'}>${(G.ls || 0) >= t.cost ? '淬鍊' : '靈石不夠'}</button>`; }
     let row2 = '';
     if (done) {   // 第二階淬鍊（仙界碎片）
-      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), ok = G.lu && xf >= need && (G.ls || 0) >= XF_LS;
+      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), pt2 = t.pt * 5, ok = G.lu && pts >= pt2 && xf >= need && (G.ls || 0) >= XF_LS;
       const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
-      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `把 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆星辰石放進玄鐵爐淬鍊。${G.lu ? '' : '<b>要先有玄鐵爐</b>。'}仙界碎片：在單字術讀小說，每章閱讀測驗答完送 1 片（仙界碎片或字訣碎片）`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : xf < need ? '碎片不夠' : '星辰石不夠'}</button>`}</div>`;
+      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `把 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆極品靈石放進玄鐵爐淬鍊。練習＋複習點數要累積到 ${pt2.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）。${G.lu ? '' : '<b>要先有玄鐵爐</b>。'}仙界碎片：單字術小說連續答對 20 題、或開寶箱，有機會掉`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : pts < pt2 ? '點數不足' : xf < need ? '碎片不夠' : '靈石不夠'}</button>`}</div>`;
     }
-    return `<div class="g-item g-rf ${done ? 'done' : ri < t.ri ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
+    return `<div class="g-item g-rf ${done ? 'done' : pts < t.pt ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
   }
   // 商店小圖：只畫這件裝備（穿在灰色人形上）
   const shopPic = it => avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 2.2);
@@ -1247,7 +1252,7 @@ const Game = (() => {
           <div class="g-slots">${SLOTS.map(sl => `<label class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${eff(ITEM[id]).n}</option>`).join('')}</select></label>`).join('')}</div>
         </div>
         <div class="g-char-info">
-          <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
+          <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${ptsLine()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
