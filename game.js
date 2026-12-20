@@ -1250,7 +1250,7 @@ const Game = (() => {
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
-      <div class="g-inv" id="gInv">🎒 <span>✨ 仙界碎片 <b>${G.xf || 0}</b></span><span>📜 字訣碎片 <b>${G.zf || 0}</b></span><span>⛏️ 玄鐵碎片 <b>${G.xt || 0}</b></span><span>🔴 紅豆丹碎片 <b>${G.rbd || 0}</b></span><span>🔴 紅豆丹 <b>${G.rbp || 0}</b></span><span>🧩 鑰匙拼圖 <b>${(G.kp || 0) % KP}</b> / ${KP}${keys() ? `・🔑 <b>${keys()}</b>` : ''}</span><span>🎟️ 活動券 <b>${tkLeft()}</b></span>${NIT.filter(t => nit(t.k)).map(t => `<span title="${t.d}">${t.e} ${t.n}${t.n0 ? ` <b>${nit(t.k)}</b>` : ''}</span>`).join('')}</div>${nitSlots()}${NIT.some(t => nit(t.k)) ? `<div class="g-statline small">📖 機緣道具：${NIT.filter(t => nit(t.k)).map(t => `${t.e} ${t.n}（${t.d}）`).join('　')}</div>` : ''}   <!-- 2026-12-20 使用者：我的靈石旁邊列出碎片、紅豆丹 -->
+      <button class="btn gbtn" id="gBag" style="display:block;width:100%;margin:6px 0">🎒 儲物袋・機緣道具 <b>${NIT.filter(t => nit(t.k) || (G.itg || {})[t.k]).length}</b> / ${NIT.length}</button>   <!-- 2026-12-20 使用者「應該要有一個寶物空間」：寶物都收進儲物袋，每樣有描述 -->
       <div class="g-mine-char">
         <div class="g-char-top">
           <div class="g-char-left"><div class="g-stage">${aura(avatar(G.eq, G.look, 6))}</div>
@@ -1321,6 +1321,7 @@ const Game = (() => {
     if (window.CnnRead) { CnnRead.bindGrowth(null, document.getElementById('gMineRealm')); $('#gMineTest').onclick = () => CnnRead.openTest(); }
     else document.querySelector('.g-mine-test').hidden = true;
     { const pb = document.getElementById('gPrologue'); if (pb) pb.onclick = () => showIntro(() => showChar(back)); }
+    $('#gBag').onclick = () => showBag(() => showChar(back));
     $('#gBoss').onclick = () => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
@@ -1423,6 +1424,39 @@ const Game = (() => {
     $('#gBiSay').onclick = say;
     $('#gBiGo').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { /* */ } (G.bi = G.bi || {})[id] = 1; save(true); go(); };
     $('#gBack').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { /* */ } back(); };
+  }
+  // 🎒 儲物袋（2026-12-20 使用者「應該要有一個寶物空間」「每個寶物也可以有描述」）：機緣道具、丹藥材料、法寶三格
+  function showBag(back) {
+    const got = t => nit(t.k) || (G.itg || {})[t.k];
+    const card = (e, n, cnt, d, dim) => `<div class="g-item" style="${dim ? 'opacity:.55' : ''}"><div class="g-item-pic" style="font-size:2em;display:flex;align-items:center;justify-content:center;${dim === true ? 'filter:grayscale(1) brightness(0);opacity:.35' : ''}">${e}</div><div class="g-item-txt"><b>${n}${cnt != null ? `　<span style="color:#b26a00">× ${cnt}</span>` : ''}</b><span class="muted">${d}</span></div></div>`;
+    const mats = [
+      ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前要在「要帶什麼道具」勾選才會帶，一場最多用 1 顆。'],
+      ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`],
+      ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片＋1 顆極品靈石。'],
+      ['📜', '字訣碎片', G.zf || 0, `集滿 ${ZJ_NEED} 片，放進玄鐵爐煉出字訣術。`],
+      ['⛏️', '玄鐵碎片', G.xt || 0, `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`],
+      ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
+      ['🔑', '鑰匙', keys(), '打開寶箱用。'],
+      ['🎟️', '活動券', tkLeft(), '參加活動用。'],
+    ];
+    const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
+    const treas = [
+      G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true),
+      G.zj ? card('📜', `字訣術・第 ${G.zj} 層`, null, `攻擊時有 ${Math.round(zjRate() * 100)}% 機會連擊兩次。`) : card('📜', '字訣術', null, `還沒有：集滿 ${ZJ_NEED} 片字訣碎片，放進玄鐵爐煉出來。`, true),
+      ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`)),
+    ];
+    screen(`<div class="stack g-page">
+      <h2 style="margin:0">🎒 儲物袋</h2>
+      <h3 style="margin:6px 0 0">📖 機緣道具 ${NIT.filter(got).length} / ${NIT.length}</h3>
+      <p class="muted small" style="margin:0">${NIT.every(got) ? '全部找到了！' : '機緣藏在小說裡……讀完故事裡出現它的那一課，它就會來找你。'}</p>
+      <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}</div>
+      <h3 style="margin:6px 0 0">💊 丹藥和材料</h3>
+      <div class="g-shop">${mats.map(x => card(...x, x[2] ? false : 'fade')).join('')}</div>
+      <h3 style="margin:6px 0 0">🏺 法寶</h3>
+      <div class="g-shop">${treas.join('')}</div>
+      <button class="btn ghost" id="gBack">← 回去</button>
+    </div>`);
+    $('#gBack').onclick = () => back();
   }
   function pickCarry(foeName, isBoss, back, go) {
     const L = [];
