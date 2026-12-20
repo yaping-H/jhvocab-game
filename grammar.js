@@ -1,4 +1,4 @@
-// 文法・修練御字術（2026-12-20 使用者：上排「說明」換成「文法」；每個文法點是一招，練熟一招御字術升一層）
+// 文法・修練御字術（2026-12-20 使用者：上排「說明」換成「文法」；每個文法點是一招；練成幾課升一層御字術，前快後慢）
 // 樣品：七上 4 招（一張卡只講一個重點，每招 6～11 式）。例句盡量用小說（康軒七上）的句子。三個網站共用這個檔案（cnnread.js 按「文法」時才載入）
 window.Gram = (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -11,7 +11,7 @@ window.Gram = (() => {
       { n: 'I 配 am', p: '主詞是 <b>I</b>（我），be 動詞一定用 <b>am</b>。I am 可以縮寫成 I\'m。',
         ex: [['I am Kai.', '我是阿凱。'], ['I am a new student.', '我是新生。']],
         q: [['mc', 'I ___ Kai.', ['am', 'is', 'are', 'be'], 'I 配 am。'], ['fix', 'I is a student.', 1, 'am', 'I 一定配 am。'], ['order', 'I am a new student.', 'I＋am＋…']],
-        r: ['mc', 'I ___ thirteen.', ['am', 'is', 'are', 'be'], 'I 配 am。'] },
+        r: ['mc', 'I ___ twelve.', ['am', 'is', 'are', 'be'], 'I 配 am。'] },
       { n: 'you、we、they 和兩個以上配 are', p: '<b>you</b>（你、你們）、<b>we</b>（我們）、<b>they</b>（他們），還有<b>兩個人、兩樣東西以上</b>，be 動詞用 <b>are</b>。',
         ex: [['You are a nice boy.', '你是個好孩子。', 1], ['Hu and Nana are my friends.', '阿虎和娜娜是我的朋友。'], ['We are in the same class.', '我們同班。']],
         q: [['mc', 'Hu and Nana ___ my friends.', ['are', 'is', 'am', 'be'], '兩個人以上用 are。'], ['mc', 'We ___ in Class 3.', ['are', 'is', 'am', 'be'], 'we 配 are。'], ['fix', 'They is my friends.', 1, 'are', 'they 配 are。']],
@@ -138,24 +138,294 @@ window.Gram = (() => {
       { n: '問在做什麼：What … doing?', p: '問「在做什麼」：<b>What ＋ am/is/are ＋ 主詞 ＋ doing?</b>',
         ex: [['What are you doing?', '你在做什麼？', 4], ['What is Hu doing?', '阿虎在做什麼？']],
         q: [['mc', 'What ___ you doing?', ['are', 'is', 'do', 'does'], 'you 配 are。'], ['order', 'What are you doing?', 'What＋are＋you＋doing？'], ['fix', 'What is they doing?', 1, 'are', 'they 配 are。']],
-        r: ['mc', 'What ___ Hu doing?', ['is', 'are', 'does', 'do'], 'Hu 配 is。'] }] }
+        r: ['mc', 'What ___ Hu doing?', ['is', 'are', 'does', 'do'], 'Hu 配 is。'] }] },
+    // ===== 七上其他招式（2026-12-20 使用者「那你先照這樣寫」：式越細越好；例句用那一課的小說句子） =====
+    { id: 'g7a_pron', ic: '🙋', name: '稱呼訣', sub: '人稱代名詞主格／所有格', forms: [
+      { n: 'I 和 my', p: '<b>I</b>＝我，放在句子前面當主詞，永遠大寫。<br><b>my</b>＝我的，後面一定接一個名詞。',
+        ex: [['I\'m Kai.', '我是阿凱。', 1], ['My parents are farmers.', '我爸媽是農夫。', 1]],
+        q: [['mc', '___ am Kai.', ['I', 'My', 'Me', 'i'], '當主詞（我）用 I。'], ['mc', '___ parents are farmers.', ['My', 'I', 'Me', 'Mine'], '「我的」爸媽用 my。'], ['fix', 'I name is Kai.', 0, 'My', '「我的」名字要用 My。']],
+        r: ['mc', 'This is ___ book.', ['my', 'I', 'me', 'mine'], '我的書：my book。'] },
+      { n: 'you 和 your', p: '<b>you</b>＝你（你們），當主詞。<br><b>your</b>＝你的（你們的），後面接名詞。',
+        ex: [['You are a good son.', '你是個好兒子。', 1], ['Your cousin is so handsome.', '你表哥好帥。', 1]],
+        q: [['mc', '___ are a good son.', ['You', 'Your', 'Yours', 'He'], '當主詞（你）用 You。'], ['mc', 'Is this ___ book?', ['your', 'you', 'yours', 'you\'re'], '「你的」書用 your。'], ['fix', 'You name is Hu.', 0, 'Your', '「你的」名字要用 Your。']],
+        r: ['mc', '___ father is a good man.', ['Your', 'You', 'Yours', 'He'], '你的爸爸：your father。'] },
+      { n: 'he 和 his', p: '<b>he</b>＝他（男生），當主詞。<br><b>his</b>＝他的，後面接名詞。',
+        ex: [['He is just an ordinary boy.', '他只是個普通的男生。', 1], ['His family is very rich.', '他家很有錢。', 1]],
+        q: [['mc', '___ is just an ordinary boy.', ['He', 'His', 'Him', 'She'], '當主詞（他）用 He。'], ['mc', '___ family is very rich.', ['His', 'He', 'Him', 'He\'s'], '「他的」家用 His。'], ['fix', 'He father has ten shops.', 0, 'His', '「他的」爸爸要用 His。']],
+        r: ['mc', 'That is Wei. ___ is rich.', ['He', 'His', 'Him', 'She'], '當主詞（他）用 He。'] },
+      { n: 'she 和 her', p: '<b>she</b>＝她（女生），當主詞。<br><b>her</b>＝她的，後面接名詞。',
+        ex: [['She is Nana.', '她是娜娜。'], ['Her father has a bread shop.', '她爸爸開麵包店。', 1]],
+        q: [['mc', '___ is Nana.', ['She', 'Her', 'He', 'Hers'], '當主詞（她）用 She。'], ['mc', 'Nana is nice. ___ father has a bread shop.', ['Her', 'She', 'His', 'Hers'], '「她的」爸爸用 Her。'], ['fix', 'She mother cooks at a restaurant.', 0, 'Her', '「她的」媽媽要用 Her。']],
+        r: ['mc', 'Look at Nana. ___ bag is big.', ['Her', 'She', 'His', 'Hers'], '她的包包：her bag。'] },
+      { n: 'it 和 its', p: '<b>it</b>＝它、牠（東西、動物），當主詞。<br><b>its</b>＝它的、牠的。⚠️ its 沒有一撇；it\'s 是 it is。',
+        ex: [['It is a big stone.', '那是一顆大石頭。'], ['Look at the stone. Its name is the Test Stone.', '看那顆石頭，它的名字叫測試石。']],
+        q: [['mc', 'Look at the stone. ___ is very big.', ['It', 'Its', 'It\'s', 'He'], '當主詞（它）用 It。'], ['mc', 'Look at the stone. ___ name is the Test Stone.', ['Its', 'It', 'It\'s', 'His'], '「它的」名字用 Its（沒有一撇）。'], ['fix', 'I have a cat. It\'s name is Lulu.', 4, 'Its', '「牠的」是 Its，it\'s 是 it is。']],
+        r: ['mc', 'The rabbit is small. ___ name is Lu.', ['Its', 'It', 'It\'s', 'Her'], '牠的名字：its name。'] },
+      { n: 'we 和 our', p: '<b>we</b>＝我們，當主詞。<br><b>our</b>＝我們的，後面接名詞。',
+        ex: [['We are classmates!', '我們是同學！', 1], ['Our family is not rich.', '我們家不有錢。', 1]],
+        q: [['mc', '___ are classmates!', ['We', 'Our', 'Us', 'They'], '當主詞（我們）用 We。'], ['mc', '___ family is not rich.', ['Our', 'We', 'Us', 'Ours'], '「我們的」家用 Our。'], ['fix', 'We class is big.', 0, 'Our', '「我們的」班要用 Our。']],
+        r: ['mc', 'This is ___ house.', ['our', 'we', 'us', 'ours'], '我們的房子：our house。'] },
+      { n: 'they 和 their', p: '<b>they</b>＝他們、她們、它們，當主詞。<br><b>their</b>＝他們的，後面接名詞。',
+        ex: [['They are my friends.', '他們是我的朋友。'], ['Their names are Hu and Nana.', '他們的名字是阿虎和娜娜。']],
+        q: [['mc', '___ are my friends.', ['They', 'Their', 'Them', 'We'], '當主詞（他們）用 They。'], ['mc', '___ names are Hu and Nana.', ['Their', 'They', 'Them', 'There'], '「他們的」名字用 Their。'], ['fix', 'They father is a farmer.', 0, 'Their', '「他們的」爸爸要用 Their。']],
+        r: ['mc', 'Hu and Nana are here. ___ bags are big.', ['Their', 'They', 'Them', 'There'], '他們的包包：their bags。'] },
+      { n: '名字的「的」：\'s', p: '人名後面加 <b>\'s</b>＝某某人的：<b>Kai\'s</b> father＝阿凱的爸爸。',
+        ex: [['Kai\'s family is small.', '阿凱家人很少。', 1], ['Nana\'s father has a bread shop.', '娜娜的爸爸開麵包店。']],
+        q: [['mc', '___ family is small.', ['Kai\'s', 'Kai', 'Kais', 'Kai is'], '阿凱的家：Kai\'s family。'], ['order', 'Nana\'s father has a bread shop.', 'Nana\'s＋father。'], ['fix', 'Kai father is not at home.', 0, 'Kai\'s', '阿凱的爸爸：Kai\'s father。']],
+        r: ['mc', 'This is ___ bag.', ['Nana\'s', 'Nana', 'Nanas', 'Nana is'], '娜娜的包包：Nana\'s bag。'] }] },
+    { id: 'g7a_adj', ic: '🎨', name: '形容訣', sub: '形容詞描述人事物、形容詞＋名詞', forms: [
+      { n: 'be＋形容詞', p: '說一個人、一樣東西「怎麼樣」：<b>am / is / are ＋ 形容詞</b>。',
+        ex: [['You are too thin, Kai.', '阿凱，你太瘦了。', 1], ['His family is very rich.', '他家很有錢。', 1]],
+        q: [['mc', 'Kai ___ thin.', ['is', 'are', 'am', 'be'], 'Kai 配 is＋形容詞。'], ['fix', 'His family very rich.', 2, 'is very', '少了 be 動詞：His family is very rich.'], ['order', 'You are too thin.', 'You＋are＋形容詞。']],
+        r: ['mc', 'Hu and Nana ___ strong.', ['are', 'is', 'am', 'be'], '兩個人用 are。'] },
+      { n: '形容詞放在名詞前面', p: '形容詞也可以放在名詞<b>前面</b>：a <b>nice</b> boy、a <b>good</b> son。中文也是「好」兒子。',
+        ex: [['You are a nice boy.', '你是個好孩子。', 1], ['You are a good son.', '你是個好兒子。', 1]],
+        q: [['order', 'You are a nice boy.', 'a＋形容詞＋名詞。'], ['mc', '選出正確的句子', ['He is a good son.', 'He is a son good.', 'He is good a son.', 'He a good son.'], 'a＋形容詞＋名詞。'], ['mc', 'Nana is a ___.', ['kind girl', 'girl kind', 'kind a girl', 'girl a kind'], '形容詞放名詞前面：a kind girl。']],
+        r: ['order', 'This is a big stone.', 'a＋big＋stone。'] },
+      { n: '形容詞不加 s', p: '名詞是兩個以上，形容詞還是<b>不變</b>：two <b>big</b> stones（不是 bigs）。',
+        ex: [['They are good students.', '他們是好學生。'], ['There are two big stones.', '有兩顆大石頭。']],
+        q: [['mc', 'They are ___ students.', ['good', 'goods', 'a good', 'goodes'], '形容詞不加 s。'], ['fix', 'I have two bigs bags.', 3, 'big', '形容詞不加 s：two big bags。'], ['mc', 'Hu and Wei are ___ boys.', ['strong', 'strongs', 'a strong', 'strong a'], '形容詞不加 s，複數前面也不加 a。']],
+        r: ['fix', 'They are nices people.', 2, 'nice', '形容詞不加 s。'] },
+      { n: 'very、too、so＋形容詞', p: '<b>very</b>（很）、<b>so</b>（好、這麼）、<b>too</b>（太）放在形容詞<b>前面</b>。',
+        ex: [['Some lights are very quiet.', '有些光很安靜。', 1], ['It\'s so cold tonight.', '今晚好冷。', 5]],
+        q: [['order', 'His family is very rich.', 'very 放在形容詞前面。'], ['mc', 'You are ___ thin, Kai. Eat more!', ['too', 'very too', 'thin too', 'two'], '太瘦：too thin。'], ['mc', 'It is ___ today.', ['very cold', 'cold very', 'very a cold', 'a cold very'], 'very 放在形容詞前面：very cold。']],
+        r: ['order', 'It is very cold today.', 'very＋cold。'] },
+      { n: '兩個形容詞用 and', p: '兩個形容詞中間用 <b>and</b> 連起來：small <b>and</b> weak。',
+        ex: [['Kai is small and weak.', '阿凱又小又弱。', 2], ['Your cousin is so handsome and so smart.', '你表哥好帥又好聰明。', 1]],
+        q: [['order', 'Kai is small and weak.', '形容詞＋and＋形容詞。'], ['mc', 'Nana is kind ___ smart.', ['and', 'is', 'very', 'a'], '兩個形容詞用 and 連起來。'], ['fix', 'Hu is big strong.', 2, 'big and', '兩個形容詞中間加 and。']],
+        r: ['mc', 'The tea is hot ___ good.', ['and', 'is', 'a', 'too and'], '兩個形容詞用 and 連起來。'] }] },
+    { id: 'g7a_what', ic: '👉', name: '指物訣', sub: 'What is/are…?、this/that/these/those', forms: [
+      { n: 'this＝這個（近的）', p: '近的、一個：<b>this</b>＋is。<br>This is the Test Stone.',
+        ex: [['This is the Test Stone.', '這是測試石。', 1], ['This is Red Bean Medicine.', '這是紅豆丹。', 2]],
+        q: [['mc', '___ is the Test Stone.', ['This', 'These', 'Those', 'They'], '近的、一個：This。'], ['mc', 'This ___ my book.', ['is', 'are', 'am', 'be'], 'this 配 is。'], ['fix', 'This are my bag.', 1, 'is', 'this 配 is。']],
+        r: ['mc', '___ is my house.', ['This', 'These', 'Those', 'They'], '近的、一個：This。'] },
+      { n: 'that＝那個（遠的）', p: '遠的、一個：<b>that</b>＋is。that is 可以縮寫成 <b>that\'s</b>。',
+        ex: [['That\'s Wei.', '那是阿偉。', 1], ['That\'s me.', '那就是我。', 2]],
+        q: [['mc', 'Look over there. ___ is Wei.', ['That', 'This', 'Those', 'These'], '遠的、一個：That。'], ['mc', 'That ___ my school.', ['is', 'are', 'am', 'be'], 'that 配 is。'], ['order', 'That is my school.', 'That＋is＋…']],
+        r: ['fix', 'That are my bike.', 1, 'is', 'that 配 is。'] },
+      { n: 'these＝這些（近的、兩個以上）', p: '近的、兩個以上：<b>these</b>＋are。',
+        ex: [['These are the twelve animals.', '這些是十二種動物。', 2], ['These are my books.', '這些是我的書。']],
+        q: [['mc', '___ are my books.', ['These', 'This', 'That', 'It'], '近的、兩個以上：These。'], ['mc', 'These ___ the twelve animals.', ['are', 'is', 'am', 'be'], 'these 配 are。'], ['fix', 'These is my friends.', 1, 'are', 'these 配 are。']],
+        r: ['mc', '___ are my shoes.', ['These', 'This', 'That', 'It'], '兩個以上、近的：These。'] },
+      { n: 'those＝那些（遠的、兩個以上）', p: '遠的、兩個以上：<b>those</b>＋are。',
+        ex: [['Those are my friends.', '那些是我的朋友。'], ['Those are the Black Cats.', '那些是黑貓幫。']],
+        q: [['mc', 'Look over there. ___ are my friends.', ['Those', 'That', 'This', 'It'], '遠的、兩個以上：Those。'], ['mc', 'Those ___ the Black Cats.', ['are', 'is', 'am', 'be'], 'those 配 are。'], ['fix', 'Those is my shoes.', 1, 'are', 'those 配 are。']],
+        r: ['mc', '___ are the mountains.', ['Those', 'That', 'This', 'It'], '遠的、兩個以上：Those。'] },
+      { n: 'this／that 後面接一個', p: 'this、that 後面接<b>一個</b>：this <b>book</b>、that <b>boy</b>。<br>these、those 後面接兩個以上：these <b>books</b>。',
+        ex: [['You can stay in this class.', '你可以待在這一班。', 1], ['Is that boy your friend?', '那個男生是你的朋友嗎？']],
+        q: [['mc', 'I like ___ book.', ['this', 'these', 'those', 'they'], '一本書：this book。'], ['mc', 'I like those ___.', ['shoes', 'shoe', 'a shoe', 'shoees'], 'those 後面接兩個以上：shoes。'], ['fix', 'These book is good.', 0, 'This', '一本書：This book。']],
+        r: ['mc', '___ boys are my friends.', ['Those', 'That', 'This', 'It'], '兩個以上的男生：Those boys。'] },
+      { n: 'What is this／that?', p: '問「這是什麼」：<b>What is</b> this / that?<br>回答用 <b>It is</b>（It\'s）…，不用 This is。',
+        ex: [['What is this? It is a bell.', '這是什麼？是一個鈴。'], ['What\'s that? It\'s a stone.', '那是什麼？是一顆石頭。']],
+        q: [['mc', '___ is this? It is a bell.', ['What', 'Who', 'Where', 'How'], '問東西是什麼用 What。'], ['mc', 'What is that? — ___ a stone.', ['It\'s', 'That\'s is', 'They\'re', 'Its'], '回答用 It\'s。'], ['order', 'What is this?', 'What＋is＋this？']],
+        r: ['mc', 'What is this? — ___ is a book.', ['It', 'This', 'They', 'Its'], '回答用 It is。'] },
+      { n: 'What are these／those?', p: '兩個以上：<b>What are</b> these / those?<br>回答用 <b>They are</b>（They\'re）…',
+        ex: [['What are these? They are cookies.', '這些是什麼？是餅乾。'], ['What are those? They\'re stones.', '那些是什麼？是石頭。']],
+        q: [['mc', 'What ___ these?', ['are', 'is', 'am', 'do'], 'these 配 are。'], ['mc', 'What are those? — ___ stones.', ['They\'re', 'It\'s', 'Those is', 'Its'], '兩個以上，回答用 They\'re。'], ['fix', 'What is these?', 1, 'are', 'these 配 are。']],
+        r: ['mc', 'What are these? — ___ are cookies.', ['They', 'It', 'These', 'This'], '回答用 They are。'] },
+      { n: 'Is this…? 回答 it', p: '問「這是…嗎？」：<b>Is this</b>…? 回答 Yes, <b>it</b> is. / No, <b>it</b> isn\'t.',
+        ex: [['Is this true?', '這是真的嗎？', 2], ['Is that your bag? Yes, it is.', '那是你的包包嗎？是的。']],
+        q: [['mc', 'Is this your book? — Yes, ___ is.', ['it', 'this', 'that', 'they'], '回答用 it。'], ['mc', '___ that your bag?', ['Is', 'Are', 'Do', 'Am'], 'that 配 Is。'], ['order', 'Is this true?', 'Is＋this＋…？']],
+        r: ['mc', 'Is that a cat? — No, ___ isn\'t.', ['it', 'that', 'this', 'they'], '回答用 it。'] }] },
+    { id: 'g7a_pl', ic: '🐭', name: '多數訣', sub: '名詞單數變複數、a/an', forms: [
+      { n: '一個：a＋子音開頭', p: '一個人、一樣東西前面加 <b>a</b>：<b>a</b> boy、<b>a</b> big stone。',
+        ex: [['You are a nice boy.', '你是個好孩子。', 1], ['My father has a bread shop.', '我爸爸開了一家麵包店。', 1]],
+        q: [['mc', 'He has ___ bread shop.', ['a', 'an', 'two', 'many'], 'bread 是子音開頭：a。'], ['mc', 'Kai is ___ good son.', ['a', 'an', 'two', 'the a'], 'good 是子音開頭：a。'], ['fix', 'This is an book.', 2, 'a', 'book 是子音開頭：a book。']],
+        r: ['mc', 'I have ___ cat.', ['a', 'an', 'two', 'many'], 'cat 是子音開頭：a。'] },
+      { n: '一個：an＋母音開頭', p: '看<b>念起來</b>第一個音：a、e、i、o、u 的音開頭用 <b>an</b>：<b>an</b> old house、<b>an</b> ordinary boy。',
+        ex: [['He is just an ordinary boy.', '他只是個普通的男生。', 1], ['It is an old house.', '那是一間老房子。']],
+        q: [['mc', 'He is just ___ ordinary boy.', ['an', 'a', 'two', 'many'], 'ordinary 是母音開頭：an。'], ['mc', 'It is ___ old house.', ['an', 'a', 'two', 'many'], 'old 是母音開頭：an。'], ['fix', 'I have a idea.', 2, 'an', 'idea 是母音開頭：an idea。']],
+        r: ['mc', 'This is ___ elephant.', ['an', 'a', 'two', 'many'], 'elephant 是母音開頭：an。'] },
+      { n: '兩個以上：加 s', p: '大部分的名詞，兩個以上就<b>加 s</b>：shop → shop<b>s</b>、book → book<b>s</b>。',
+        ex: [['His father has ten shops in town.', '他爸爸在鎮上有十家店。', 1], ['My parents are farmers.', '我爸媽是農夫。', 1]],
+        q: [['mc', 'His father has ten ___.', ['shops', 'shop', 'shopes', 'a shop'], '十家店：shops。'], ['mc', 'I have two ___.', ['books', 'book', 'bookes', 'a book'], '兩本書：books。'], ['fix', 'My parents are farmer.', 3, 'farmers', '兩個人：farmers。']],
+        r: ['mc', 'There are three ___.', ['cats', 'cat', 'cates', 'a cat'], '三隻貓：cats。'] },
+      { n: 's、x、sh、ch 結尾加 es', p: '字尾是 <b>s、x、sh、ch</b>：加 <b>es</b>：bus → bus<b>es</b>、box → box<b>es</b>、watch → watch<b>es</b>。',
+        ex: [['There are two boxes.', '有兩個箱子。'], ['I have three watches.', '我有三支手錶。']],
+        q: [['mc', 'There are two ___.', ['boxes', 'boxs', 'box', 'boxies'], 'box 加 es。'], ['mc', 'I have three ___.', ['watches', 'watchs', 'watch', 'watchies'], 'watch 加 es。'], ['fix', 'Two buss are coming.', 1, 'buses', 'bus 加 es。']],
+        r: ['mc', 'We have four ___.', ['classes', 'classs', 'class', 'classies'], 'class 加 es。'] },
+      { n: '子音＋y：去 y 加 ies', p: '子音＋<b>y</b> 結尾：去 y 加 <b>ies</b>：baby → bab<b>ies</b>、city → cit<b>ies</b>。<br>⚠️ 母音＋y 直接加 s：boy → boy<b>s</b>。',
+        ex: [['The two babies are sleeping.', '兩個寶寶在睡覺。'], ['Hu and Kai are boys.', '阿虎和阿凱是男生。']],
+        q: [['mc', 'The two ___ are sleeping.', ['babies', 'babys', 'babyes', 'baby'], 'baby：去 y 加 ies。'], ['mc', 'Hu and Kai are ___.', ['boys', 'boies', 'boyes', 'boy'], 'boy 是母音＋y，直接加 s。'], ['fix', 'There are many citys.', 3, 'cities.', 'city：去 y 加 ies。']],
+        r: ['mc', 'I have two ___ in the week.', ['days', 'daies', 'dayes', 'day'], 'day 是母音＋y，直接加 s。'] },
+      { n: 'f、fe 結尾：變 ves', p: '<b>f、fe</b> 結尾：變成 <b>ves</b>：knife → kni<b>ves</b>、leaf → lea<b>ves</b>、wolf → wol<b>ves</b>。',
+        ex: [['There are three knives.', '有三把刀。'], ['The leaves are green.', '葉子是綠色的。']],
+        q: [['mc', 'There are three ___.', ['knives', 'knifes', 'knife', 'knivs'], 'knife 變 knives。'], ['mc', 'The ___ are green.', ['leaves', 'leafs', 'leaf', 'leafes'], 'leaf 變 leaves。'], ['fix', 'I see two wolfs.', 3, 'wolves.', 'wolf 變 wolves。']],
+        r: ['mc', 'Two ___ are in the forest.', ['wolves', 'wolfs', 'wolf', 'wolfes'], 'wolf 變 wolves。'] },
+      { n: '不規則的複數', p: '有些字要背：man → <b>men</b>、woman → <b>women</b>、child → <b>children</b>、mouse → <b>mice</b>、foot → <b>feet</b>、tooth → <b>teeth</b>。',
+        ex: [['There are two little mice.', '有兩隻小老鼠。', 2], ['The children are in the classroom.', '孩子們在教室裡。']],
+        q: [['mc', 'There are two little ___.', ['mice', 'mouses', 'mouse', 'mices'], 'mouse 的複數是 mice。'], ['mc', 'The ___ are in the classroom.', ['children', 'childs', 'child', 'childrens'], 'child 的複數是 children。'], ['fix', 'Three mans are here.', 1, 'men', 'man 的複數是 men。']],
+        r: ['mc', 'I have two ___.', ['feet', 'foots', 'foot', 'feets'], 'foot 的複數是 feet。'] },
+      { n: '單複數一樣的字', p: '<b>sheep、fish、deer</b> 一隻、兩隻都長一樣，<b>不加 s</b>。',
+        ex: [['There are ten sheep.', '有十隻羊。'], ['I see two fish.', '我看到兩條魚。']],
+        q: [['mc', 'There are ten ___.', ['sheep', 'sheeps', 'sheepes', 'a sheep'], 'sheep 單複數一樣。'], ['mc', 'I see two ___.', ['fish', 'fishs', 'fishies', 'a fish'], 'fish 單複數一樣。'], ['fix', 'There are five sheeps.', 3, 'sheep.', 'sheep 不加 s。']],
+        r: ['mc', 'Two ___ are in the river.', ['fish', 'fishs', 'fishies', 'a fish'], 'fish 不加 s。'] },
+      { n: '兩個以上不加 a', p: '名詞變成兩個以上，前面就<b>不能再加 a / an</b>。',
+        ex: [['They are students.', '他們是學生。'], ['These are cookies.', '這些是餅乾。']],
+        q: [['mc', 'They are ___.', ['students', 'a students', 'a student', 'an students'], '兩個以上不加 a。'], ['fix', 'These are a cookies.', 2, '（拿掉 a）', '兩個以上不加 a：These are cookies.'], ['mc', 'Hu and Nana are ___.', ['farmers\' kids', 'a kid', 'an kids', 'a kids'], '兩個人：複數，不加 a。']],
+        r: ['fix', 'They are a farmers.', 2, '（拿掉 a）', '兩個以上不加 a。'] }] },
+    { id: 'g7a_where', ic: '📍', name: '方位訣', sub: 'Where is/are…? 與地方介系詞', forms: [
+      { n: 'Where is＋一個？', p: '問一個人、一樣東西在哪裡：<b>Where is</b>…? 回答 It\'s / He\'s / She\'s＋地方。',
+        ex: [['Where is the cat? It\'s on the roof.', '貓在哪裡？在屋頂上。'], ['Where is Kai? He\'s at school.', '阿凱在哪裡？他在學校。']],
+        q: [['mc', '___ is the cat? — It\'s on the roof.', ['Where', 'What', 'Who', 'How'], '問在哪裡用 Where。'], ['mc', 'Where ___ Kai?', ['is', 'are', 'am', 'do'], 'Kai 一個人：is。'], ['order', 'Where is the cat?', 'Where＋is＋…？']],
+        r: ['mc', 'Where is the bag? — ___ on the table.', ['It\'s', 'They\'re', 'He\'s', 'Its'], '一樣東西：It\'s。'] },
+      { n: 'Where are＋兩個以上？', p: '兩個以上：<b>Where are</b>…? 回答 They\'re＋地方。',
+        ex: [['Where are you?', '你在哪裡？', 5], ['Where are my books? They\'re on the bed.', '我的書在哪裡？在床上。']],
+        q: [['mc', 'Where ___ you?', ['are', 'is', 'am', 'do'], 'you 配 are。'], ['mc', 'Where are the cookies? — ___ on the table.', ['They\'re', 'It\'s', 'There', 'Its'], '兩個以上：They\'re。'], ['fix', 'Where is my shoes?', 1, 'are', 'shoes 是兩個以上：are。']],
+        r: ['mc', 'Where ___ Hu and Nana?', ['are', 'is', 'am', 'do'], '兩個人：are。'] },
+      { n: 'in＝在裡面', nogen: 1, p: '<b>in</b>＝在…裡面：in the box、in the living room。',
+        ex: [['The sofa is in the living room.', '沙發在客廳裡。', 2], ['My mother is in the kitchen.', '我媽媽在廚房裡。']],
+        q: [['mc', 'The sofa is ___ the living room.', ['in', 'on', 'under', 'at'], '在客廳裡面：in。'], ['order', 'My mother is in the kitchen.', 'in＋地方。'], ['mc', 'The book is ___ the box.', ['in', 'on', 'behind', 'next'], '在箱子裡面：in。']],
+        r: ['mc', 'The cat is ___ the bag.', ['in', 'next', 'front', 'between'], '在包包裡面：in。'] },
+      { n: 'on＝在上面（碰到）', nogen: 1, p: '<b>on</b>＝在…上面，而且<b>碰在一起</b>：on the table、on the roof。',
+        ex: [['The cookies are on the kitchen table.', '餅乾在廚房的桌上。', 2], ['A black cat is on the roof.', '一隻黑貓在屋頂上。']],
+        q: [['mc', 'The cookies are ___ the table.', ['on', 'in', 'under', 'between'], '在桌子上面：on。'], ['mc', 'A black cat is ___ the roof.', ['on', 'in', 'under', 'between'], '在屋頂上面：on。'], ['fix', 'The stone is in the table.', 3, 'on', '在桌子上面：on the table。']],
+        r: ['mc', 'Put your hand ___ the stone.', ['on', 'in', 'under', 'between'], '手放在石頭上：on。'] },
+      { n: 'under＝在下面', nogen: 1, p: '<b>under</b>＝在…下面：under the table、under the bed。',
+        ex: [['He wants to hide under the table.', '他想躲到桌子底下。', 1], ['The bag is under the bed.', '包包在床底下。']],
+        q: [['mc', 'The bag is ___ the bed.', ['under', 'on', 'in', 'between'], '在床下面：under。'], ['order', 'The cat is under the table.', 'under＋地方。'], ['mc', 'The money is ___ the floor.', ['under', 'between', 'next', 'front'], '在地板下面：under。']],
+        r: ['mc', 'My shoes are ___ the bed.', ['under', 'between', 'next', 'front'], '在床下面：under。'] },
+      { n: 'next to＝在旁邊', nogen: 1, p: '<b>next to</b>＝在…旁邊（兩個字一起用）。',
+        ex: [['Kai sits next to Hu.', '阿凱坐在阿虎旁邊。'], ['The bell is next to his bed.', '鈴在他的床旁邊。', 5]],
+        q: [['mc', 'Kai sits ___ to Hu.', ['next', 'near', 'in', 'on'], '在旁邊：next to。'], ['order', 'The bell is next to his bed.', 'next to＋地方。'], ['fix', 'Nana sits next Kai.', 3, 'to Kai.', '要說 next to：Nana sits next to Kai.']],
+        r: ['mc', 'The school is ___ to the river.', ['next', 'in', 'on', 'under'], '在旁邊：next to。'] },
+      { n: 'behind＝在後面', nogen: 1, p: '<b>behind</b>＝在…後面。',
+        ex: [['The bathroom is behind the house.', '廁所在房子後面。', 3], ['The old house is behind the rice shop.', '那間老房子在米店後面。', 4]],
+        q: [['mc', 'The bathroom is ___ the house.', ['behind', 'between', 'next', 'front'], '在後面：behind。'], ['order', 'The old house is behind the rice shop.', 'behind＋地方。'], ['mc', 'Two little mice are ___ the door.', ['behind', 'between', 'next', 'front'], '在門後面：behind。']],
+        r: ['mc', 'The power part is ___ the school.', ['behind', 'between', 'next', 'front'], '在學校後面：behind。'] },
+      { n: 'in front of＝在前面', nogen: 1, p: '<b>in front of</b>＝在…前面（三個字一起用）。',
+        ex: [['Hu is in front of Nana.', '阿虎在娜娜前面。', 4], ['Many people are in front of the movie theater.', '很多人在電影院前面。', 2]],
+        q: [['order', 'Hu is in front of Nana.', 'in front of＋人或地方。'], ['mc', 'Many people are in ___ of the movie theater.', ['front', 'next', 'behind', 'under'], '在前面：in front of。'], ['fix', 'Kai is front of the school.', 2, 'in front', '要說 in front of。']],
+        r: ['mc', 'The car is in front ___ the house.', ['of', 'to', 'in', 'on'], 'in front of。'] },
+      { n: 'between A and B＝在中間', nogen: 1, p: '<b>between</b> A <b>and</b> B＝在 A 和 B 中間。',
+        ex: [['The dining room is between the living room and the kitchen.', '飯廳在客廳和廚房中間。', 2], ['Rain Town is between the mountains and the river.', '雨鎮在山和河中間。', 1]],
+        q: [['mc', 'Kai sits ___ Hu and Nana.', ['between', 'behind', 'under', 'next'], '在兩個人中間：between。'], ['mc', 'The school is between the shop ___ the river.', ['and', 'or', 'to', 'of'], 'between A and B。'], ['order', 'Kai is between Hu and Nana.', 'between＋A＋and＋B。']],
+        r: ['mc', 'The shop is ___ the school and the river.', ['between', 'next', 'in', 'on'], 'between A and B。'] },
+      { n: 'near＝在附近', nogen: 1, p: '<b>near</b>＝在…附近（不一定緊貼著）。',
+        ex: [['A gray cat is near the table.', '一隻灰貓在桌子附近。', 2], ['Lu is up there, near the top.', '小陸在上面，靠近山頂。', 5]],
+        q: [['mc', 'A gray cat is ___ the table.', ['near', 'in', 'between', 'of'], '在附近：near。'], ['order', 'My house is near the school.', 'near＋地方。'], ['fix', 'The shop is near of my house.', 4, '（拿掉 of）', 'near 後面直接接地方，不加 of。']],
+        r: ['mc', 'Is your house ___ the river?', ['near', 'between', 'of', 'front'], '在附近：near。'] }] },
+    { id: 'g7a_obj', ic: '🫵', name: '受詞訣', sub: '人稱代名詞受格 me/him/them…', forms: [
+      { n: '動詞後面用 me', p: '「我」放在動詞<b>後面</b>，不用 I，要用 <b>me</b>：help <b>me</b>、let <b>me</b>。',
+        ex: [['Let me help you.', '讓我幫你。', 1], ['Please help me.', '請幫我。']],
+        q: [['mc', 'Please help ___.', ['me', 'I', 'my', 'mine'], '動詞後面用 me。'], ['fix', 'Let I help you.', 1, 'me', 'let 後面用 me。'], ['order', 'Let me help you.', 'Let＋me＋…']],
+        r: ['mc', 'Can you help ___?', ['me', 'I', 'my', 'mine'], '動詞後面用 me。'] },
+      { n: 'him 和 her', p: '他 → <b>him</b>；她 → <b>her</b>（放在動詞後面）。',
+        ex: [['I heard him.', '我聽到他了。', 5], ['Help her, Hu!', '阿虎，幫她！']],
+        q: [['mc', 'I can hear ___.', ['him', 'he', 'his', 'he\'s'], '他放在動詞後面：him。'], ['mc', 'Nana is hurt. Help ___!', ['her', 'she', 'hers', 'she\'s'], '她放在動詞後面：her。'], ['fix', 'I like he.', 2, 'him.', '動詞後面用 him。']],
+        r: ['mc', 'Wei is here. Look at ___.', ['him', 'he', 'his', 'he\'s'], '他：him。'] },
+      { n: 'us 和 them', p: '我們 → <b>us</b>；他們 → <b>them</b>（放在動詞後面）。',
+        ex: [['Help them when they have a problem.', '他們有問題時要幫他們。', 1], ['They think we are little kids. They don\'t see us.', '他們以為我們是小孩，沒注意我們。']],
+        q: [['mc', 'Help ___ when they have a problem.', ['them', 'they', 'their', 'there'], '他們放在動詞後面：them。'], ['mc', 'Please wait for ___.', ['us', 'we', 'our', 'ours'], '我們放在後面：us。'], ['fix', 'Let we go.', 1, 'us', 'let 後面用 us：Let us go.']],
+        r: ['mc', 'Hu and Nana are here. I like ___.', ['them', 'they', 'their', 'there'], '他們：them。'] },
+      { n: '介系詞後面也用受格', p: 'to、with、at、for 這些字後面，也用 <b>me、him、her、us、them</b>。',
+        ex: [['Don\'t listen to them.', '別聽他們的。', 2], ['Did the stone talk to me?', '石頭在跟我說話嗎？', 1]],
+        q: [['mc', 'Don\'t listen to ___.', ['them', 'they', 'their', 'there'], 'to 後面用 them。'], ['mc', 'Come with ___!', ['us', 'we', 'our', 'ours'], 'with 後面用 us。'], ['fix', 'Look at she.', 2, 'her.', 'at 後面用 her。']],
+        r: ['mc', 'This is for ___.', ['you', 'your', 'yours', 'you\'re'], 'for 後面用 you。'] },
+      { n: 'you、it 前後都一樣', p: '<b>you</b> 和 <b>it</b> 放前面、放後面都長一樣：Take <b>it</b>. / Let me help <b>you</b>.',
+        ex: [['Take it.', '拿去吧。', 2], ['Put your hand on it.', '把手放在上面。', 1]],
+        q: [['mc', 'This is for you. Take ___.', ['it', 'its', 'it\'s', 'them'], '一樣東西：it。'], ['order', 'Put your hand on it.', 'on＋it。'], ['mc', 'I can help ___.', ['you', 'your', 'yours', 'you\'re'], 'you 前後一樣。']],
+        r: ['mc', 'Eat ___. It is Red Bean Medicine.', ['it', 'its', 'it\'s', 'he'], '一樣東西：it。'] }] },
+    { id: 'g7a_time', ic: '🕕', name: '時辰訣', sub: 'What time…? / What day…?', forms: [
+      { n: 'What time is it?', p: '問現在幾點：<b>What time is it?</b><br>回答：<b>It\'s</b>＋幾點（o\'clock）。',
+        ex: [['What time is it? It\'s six o\'clock.', '現在幾點？六點。'], ['It\'s seven o\'clock.', '七點了。']],
+        q: [['mc', 'What ___ is it? — It\'s six o\'clock.', ['time', 'day', 'date', 'clock'], '問幾點：What time。'], ['mc', 'What time is it? — ___ six o\'clock.', ['It\'s', 'They\'re', 'This', 'Its'], '回答用 It\'s。'], ['order', 'What time is it?', 'What time＋is it？']],
+        r: ['mc', 'What time is it? — It\'s eight ___.', ['o\'clock', 'clock', 'time', 'oclock'], '幾點整：o\'clock。'] },
+      { n: 'at＋幾點', p: '「在幾點」：<b>at</b>＋時間：<b>at</b> six、<b>at</b> six o\'clock。',
+        ex: [['The sun goes down at six.', '太陽六點下山。', 5], ['The party is at six o\'clock.', '派對在六點。', 5]],
+        q: [['mc', 'The sun goes down ___ six.', ['at', 'in', 'on', 'to'], '幾點：at。'], ['fix', 'The party is on six o\'clock.', 3, 'at', '幾點用 at。'], ['order', 'The party is at six o\'clock.', 'at＋時間。']],
+        r: ['mc', 'I get up ___ seven o\'clock.', ['at', 'in', 'on', 'to'], '幾點：at。'] },
+      { n: 'a.m. 和 p.m.', p: '<b>a.m.</b>＝上午（半夜到中午）；<b>p.m.</b>＝下午、晚上（中午以後）。放在時間<b>後面</b>。',
+        ex: [['At nine o\'clock a.m., I study English.', '早上九點我念英文。', 4], ['It\'s on Saturday at six o\'clock p.m.', '在星期六晚上六點。', 5]],
+        q: [['mc', '晚上七點：seven o\'clock ___', ['p.m.', 'a.m.', 'o\'clock', 'night'], '中午以後：p.m.'], ['mc', '早上九點：nine o\'clock ___', ['a.m.', 'p.m.', 'o\'clock', 'morning'], '中午以前：a.m.'], ['mc', 'I study English at ___', ['nine a.m.', 'a.m. nine', 'a.m. o\'clock nine', 'nine o\'clock a.m. p.m.'], 'a.m. 放在時間後面：nine a.m.']],
+        r: ['mc', '下午三點：three ___', ['p.m.', 'a.m.', 'o\'clock a.m.', 'noon'], '中午以後：p.m.'] },
+      { n: 'What day is it today?', p: '問今天星期幾：<b>What day is it today?</b><br>回答：<b>It\'s</b>＋星期。',
+        ex: [['What day is it today? It\'s Monday.', '今天星期幾？星期一。'], ['Today is Saturday.', '今天是星期六。']],
+        q: [['mc', 'What ___ is it today? — It\'s Monday.', ['day', 'time', 'date', 'week'], '問星期幾：What day。'], ['mc', 'What day is it today? — ___ Friday.', ['It\'s', 'This', 'They\'re', 'Its'], '回答用 It\'s。'], ['order', 'What day is it today?', 'What day＋is it＋today？']],
+        r: ['mc', 'What day is it today? — It\'s ___.', ['Sunday', 'six o\'clock', 'sunday', 'November'], '星期幾：Sunday（大寫）。'] },
+      { n: 'on＋星期幾', p: '「在星期幾」：<b>on</b>＋星期：<b>on</b> Sunday、<b>on</b> Saturday。',
+        ex: [['On Sunday, I help my parents.', '星期天我幫爸媽的忙。', 4], ['Are you free on Saturday?', '你星期六有空嗎？', 4]],
+        q: [['mc', 'Are you free ___ Saturday?', ['on', 'at', 'in', 'to'], '星期幾用 on。'], ['fix', 'I help my parents at Sunday.', 4, 'on', '星期幾用 on。'], ['order', 'Are you free on Saturday?', 'on＋星期。']],
+        r: ['mc', 'We have English ___ Monday.', ['on', 'at', 'in', 'to'], '星期幾用 on。'] },
+      { n: '星期第一個字母大寫', p: '星期的第一個字母一定<b>大寫</b>：<b>M</b>onday、<b>T</b>uesday、<b>W</b>ednesday、<b>T</b>hursday、<b>F</b>riday、<b>S</b>aturday、<b>S</b>unday。',
+        ex: [['On Monday, Tuesday, Wednesday, Thursday, and Friday, I study at school.', '星期一到星期五我在學校念書。', 4]],
+        q: [['mc', '選出正確的寫法', ['Wednesday', 'wednesday', 'Wensday', 'wendsday'], '大寫 W，中間有 d。'], ['fix', 'Today is friday.', 2, 'Friday.', '星期要大寫：Friday。'], ['mc', '星期四', ['Thursday', 'thursday', 'Tuesday', 'Thusday'], 'Thursday（星期二是 Tuesday）。']],
+        r: ['mc', '星期二', ['Tuesday', 'Thursday', 'tuesday', 'Tusday'], 'Tuesday（大寫）。'] }] },
+    { id: 'g7a_date', ic: '📅', name: '日期訣', sub: '日期、序數、When…?、in/on＋月份日期', forms: [
+      { n: '第一、第二、第三', p: '說「第幾」要用序數：<b>first</b>（第一）、<b>second</b>（第二）、<b>third</b>（第三）。前面常加 the。',
+        ex: [['The first group goes up the river.', '第一組沿著河往上走。', 5], ['The second group takes the east side.', '第二組負責東邊。', 5]],
+        q: [['mc', 'The ___ group goes up the river.', ['first', 'one', 'once', 'firth'], '第一：first。'], ['mc', 'The ___ group takes the west side.', ['third', 'three', 'threeth', 'thrid'], '第三：third。'], ['fix', 'The two group takes the east side.', 1, 'second', '第二：second。']],
+        r: ['mc', 'Kai is the ___ boy in line.', ['second', 'two', 'twoth', 'secend'], '第二：second。'] },
+      { n: '第四以後：加 th', p: '第四以後大多加 <b>th</b>：four → four<b>th</b>、six → six<b>th</b>、ten → ten<b>th</b>。',
+        ex: [['It\'s on November the fourth.', '在十一月四日。', 5], ['Today is the sixth.', '今天是六號。']],
+        q: [['mc', 'It\'s on November the ___.', ['fourth', 'four', 'forth', 'fourst'], '第四：fourth。'], ['mc', 'Today is the ___.', ['sixth', 'six', 'sixst', 'sixed'], '第六：sixth。'], ['fix', 'My birthday is May the seven.', 5, 'seventh.', '日期用序數：seventh。']],
+        r: ['mc', 'It\'s June the ___.', ['tenth', 'ten', 'tenst', 'tened'], '第十：tenth。'] },
+      { n: '特別的序數拼法', p: '要背的：five → <b>fifth</b>、nine → <b>ninth</b>（沒有 e）、twelve → <b>twelfth</b>、twenty → <b>twentieth</b>、twenty-one → <b>twenty-first</b>。',
+        ex: [['It\'s May the fifth.', '是五月五日。'], ['Today is the twenty-first.', '今天是二十一號。']],
+        q: [['mc', '第五', ['fifth', 'fiveth', 'fifeth', 'fivth'], 'five → fifth。'], ['mc', '第九', ['ninth', 'nineth', 'ninthe', 'ninith'], 'nine → ninth（沒有 e）。'], ['mc', '第二十一', ['twenty-first', 'twenty-oneth', 'twentieth-one', 'twenty-firth'], '最後一個字變序數：twenty-first。']],
+        r: ['mc', '第十二', ['twelfth', 'twelveth', 'twelvth', 'twelfeth'], 'twelve → twelfth。'] },
+      { n: 'What\'s the date today?', p: '問今天幾月幾日：<b>What\'s the date today?</b><br>回答：It\'s＋月份＋(the)＋序數。',
+        ex: [['What\'s the date today? November the second!', '今天幾月幾日？十一月二日！', 5], ['It\'s May the fifth.', '五月五日。']],
+        q: [['mc', 'What\'s the ___ today? — It\'s November the second.', ['date', 'day', 'time', 'week'], '問日期：the date。'], ['order', 'What\'s the date today?', 'What\'s the date＋today？'], ['mc', 'What\'s the date today? — It\'s ___.', ['May the fifth', 'Monday', 'six o\'clock', 'May the five'], '日期：月份＋序數。']],
+        r: ['mc', 'What ___ is it today? — It\'s Monday.', ['day', 'date', 'time', 'month'], '星期幾問 day，日期問 date。'] },
+      { n: 'When is…?', p: '問「什麼時候」：<b>When is</b>…? 回答 It\'s＋時間。',
+        ex: [['When is your birthday? It\'s on November the fourth.', '你生日什麼時候？十一月四日。'], ['When is the test? It\'s in two weeks.', '考試什麼時候？兩週後。', 5]],
+        q: [['mc', '___ is your birthday?', ['When', 'What', 'Where', 'Who'], '問什麼時候：When。'], ['mc', 'When ___ the party?', ['is', 'are', 'do', 'am'], 'the party 一個：is。'], ['order', 'When is your birthday?', 'When＋is＋…？']],
+        r: ['mc', '___ is the semester test? — It\'s in two weeks.', ['When', 'Where', 'Who', 'What day'], '問什麼時候：When。'] },
+      { n: 'in＋月份', p: '只說月份：用 <b>in</b>：<b>in</b> November、<b>in</b> May。',
+        ex: [['Some people have Thanksgiving in November.', '有些人在十一月過感恩節。', 5], ['My birthday is in May.', '我的生日在五月。']],
+        q: [['mc', 'My birthday is ___ May.', ['in', 'on', 'at', 'to'], '月份用 in。'], ['fix', 'The test is on June.', 3, 'in', '只有月份用 in。'], ['order', 'My birthday is in May.', 'in＋月份。']],
+        r: ['mc', 'We have a party ___ December.', ['in', 'on', 'at', 'to'], '月份用 in。'] },
+      { n: 'on＋日期', p: '有「幾號」：用 <b>on</b>：<b>on</b> November the fourth、<b>on</b> May 5。',
+        ex: [['It\'s on November the fourth.', '在十一月四日。', 5], ['The party is on Saturday, November the fourth.', '派對在十一月四日星期六。', 5]],
+        q: [['mc', 'My birthday is ___ May the fifth.', ['on', 'in', 'at', 'to'], '有幾號用 on。'], ['fix', 'The party is in November the fourth.', 3, 'on', '有幾號用 on。'], ['mc', 'The test is ___ June 10.', ['on', 'in', 'at', 'to'], '有幾號用 on。']],
+        r: ['mc', 'I was born ___ May 5.', ['on', 'in', 'at', 'to'], '有幾號用 on。'] },
+      { n: '月份第一個字母大寫', p: '月份第一個字母一定<b>大寫</b>：January、February、March、April、May、June、July、August、September、October、November、December。',
+        ex: [['January, February, March, April.', '一月、二月、三月、四月。', 5], ['September, October, November, December.', '九月、十月、十一月、十二月。', 5]],
+        q: [['mc', '二月', ['February', 'Febuary', 'february', 'Feburary'], 'February（大寫，有兩個 r）。'], ['fix', 'My birthday is in july.', 4, 'July.', '月份要大寫。'], ['mc', '八月', ['August', 'august', 'Agust', 'Augest'], 'August（大寫）。']],
+        r: ['mc', '十月', ['October', 'october', 'Octorber', 'Octobor'], 'October（大寫）。'] }] },
+    { id: 'g7a_there', ic: '🏠', name: '存在訣', sub: 'There is/are（肯定、否定、問句）', forms: [
+      { n: 'There is＋一個', p: '「有一個…」：<b>There is</b>＋一個人或東西＋地方。',
+        ex: [['There is a big table in it.', '裡面有一張大桌子。', 2], ['There is a gray cat near the table.', '桌子旁邊有一隻灰貓。', 2]],
+        q: [['mc', 'There ___ a big table in the room.', ['is', 'are', 'am', 'has'], '一張桌子：There is。'], ['order', 'There is a cat on the roof.', 'There is＋東西＋地方。'], ['fix', 'There are a cat near the table.', 1, 'is', '一隻貓：There is。']],
+        r: ['mc', 'There ___ a bed in the bedroom.', ['is', 'are', 'am', 'has'], '一張床：There is。'] },
+      { n: 'There are＋兩個以上', p: '「有好幾個…」：<b>There are</b>＋兩個以上。',
+        ex: [['There are three parts.', '有三個部分。', 6], ['There are only three.', '只有三顆。', 2]],
+        q: [['mc', 'There ___ three parts.', ['are', 'is', 'am', 'has'], '三個部分：There are。'], ['mc', 'There are two little ___.', ['mice', 'mouse', 'a mouse', 'mouses'], 'There are 後面接兩個以上。'], ['fix', 'There is six chairs.', 1, 'are', '六張椅子：There are。']],
+        r: ['mc', 'There ___ cookies on the table.', ['are', 'is', 'am', 'has'], '餅乾（複數）：There are。'] },
+      { n: '否定：There isn\'t / aren\'t', p: '「沒有」：<b>There isn\'t</b>＋一個；<b>There aren\'t</b>＋兩個以上（常用 any）。',
+        ex: [['There isn\'t a cat in the house.', '房子裡沒有貓。'], ['There aren\'t any cookies.', '一塊餅乾都沒有。']],
+        q: [['mc', 'There ___ a cat in the house.', ['isn\'t', 'aren\'t', 'don\'t', 'not'], '一隻：There isn\'t。'], ['mc', 'There ___ any cookies.', ['aren\'t', 'isn\'t', 'don\'t', 'not'], '兩個以上：There aren\'t。'], ['fix', 'There not a bed.', 1, 'isn\'t', '否定：There isn\'t a bed.']],
+        r: ['mc', 'There ___ any people on the road.', ['aren\'t', 'isn\'t', 'don\'t', 'not'], '兩個以上：There aren\'t。'] },
+      { n: '問句：Is there…?', p: '問「有沒有一個…」：<b>Is there</b>…? 回答 Yes, there is. / No, there isn\'t.',
+        ex: [['Is there a cat in the kitchen? Yes, there is.', '廚房裡有貓嗎？有。'], ['Is there a shop near here? No, there isn\'t.', '這附近有商店嗎？沒有。']],
+        q: [['order', 'Is there a cat in the kitchen?', 'Is there＋…？'], ['mc', 'Is there a bed in the room? — Yes, there ___.', ['is', 'are', 'has', 'isn\'t'], 'Is there 問，is 答。'], ['mc', 'Is there a shop near here? — No, there ___.', ['isn\'t', 'aren\'t', 'don\'t', 'not'], 'No, there isn\'t.']],
+        r: ['mc', '___ there a cat on the roof?', ['Is', 'Are', 'Do', 'Has'], '一隻：Is there。'] },
+      { n: '問句：Are there…?', p: '問「有沒有好幾個…」：<b>Are there</b>…? 回答 Yes, there are. / No, there aren\'t.',
+        ex: [['Are there cookies on the table? Yes, there are.', '桌上有餅乾嗎？有。'], ['Are there any mice? No, there aren\'t.', '有老鼠嗎？沒有。']],
+        q: [['mc', '___ there cookies on the table?', ['Are', 'Is', 'Do', 'Has'], '兩個以上：Are there。'], ['mc', 'Are there any mice? — No, there ___.', ['aren\'t', 'isn\'t', 'don\'t', 'not'], 'No, there aren\'t.'], ['fix', 'Is there two cats?', 0, 'Are', '兩隻貓：Are there。']],
+        r: ['mc', 'Are there six chairs? — Yes, there ___.', ['are', 'is', 'aren\'t', 'have'], 'Yes, there are.'] },
+      { n: '「有」不能說 There has', p: '說「某地方有」：用 <b>There is / There are</b>，不能說 There has。<br>「某人有」才用 have / has：Hu has a bike.',
+        ex: [['There is a big stone on the ground.', '地上有一顆大石頭。'], ['His father has ten shops in town.', '他爸爸在鎮上有十家店。', 1]],
+        q: [['fix', 'There has a book on the table.', 1, 'is', '地方「有」用 There is。'], ['mc', 'There ___ two cats on the roof.', ['are', 'have', 'has', 'is'], '兩隻：There are。'], ['mc', 'Nana ___ a cat.', ['has', 'there is', 'is', 'are'], '某人有：has。']],
+        r: ['fix', 'There have two shops near here.', 1, 'are', '地方「有」用 There are。'] }] }
   ];
   // 課程順序（2026-12-20 使用者「照課程順序排，先選版本，再照那個版本的冊、課順序」；對照表＝國中英文文法總表）
   // h＝翰林、k＝康軒：[年級, 學期 0 上 1 下, 課（Starter／Get Ready＝0）]；null＝那個版本沒有單獨教；id＝已經做好的招式
   const LIST = [
-    { t: '人稱代名詞主格／所有格、be 動詞 am/is/are', h: [7, 0, 0], k: [7, 0, 0] },
+    { t: '人稱代名詞主格／所有格、be 動詞 am/is/are', h: [7, 0, 0], k: [7, 0, 0], id: 'g7a_pron' },
     { t: 'be 動詞的否定句、Yes/No 問句、Who…?', h: [7, 0, 1], k: [7, 0, 1], id: 'g7a_be' },
-    { t: '形容詞描述人事物、形容詞＋名詞', h: [7, 0, 1], k: [7, 0, 1] },
-    { t: 'What is/are…?、this/that/these/those', h: [7, 0, 2], k: [7, 0, 2] },
-    { t: '名詞單數變複數、a/an', h: [7, 0, 2], k: [7, 0, 2] },
-    { t: 'Where is/are…? 與地方介系詞', h: [7, 0, 2], k: [7, 0, 3] },
+    { t: '形容詞描述人事物、形容詞＋名詞', h: [7, 0, 1], k: [7, 0, 1], id: 'g7a_adj' },
+    { t: 'What is/are…?、this/that/these/those', h: [7, 0, 2], k: [7, 0, 2], id: 'g7a_what' },
+    { t: '名詞單數變複數、a/an', h: [7, 0, 2], k: [7, 0, 2], id: 'g7a_pl' },
+    { t: 'Where is/are…? 與地方介系詞', h: [7, 0, 2], k: [7, 0, 3], id: 'g7a_where' },
     { t: '祈使句、please、Let\'s (not)…', h: [7, 0, 3], k: [7, 0, 3], id: 'g7a_imp' },
     { t: '助動詞 can（肯定、否定、問句）', h: [7, 0, 3], k: [7, 0, 4], id: 'g7a_can' },
-    { t: '人稱代名詞受格 me/him/them…', h: [7, 0, 3], k: null },
+    { t: '人稱代名詞受格 me/him/them…', h: [7, 0, 3], k: null, id: 'g7a_obj' },
     { t: '現在進行式 be＋V-ing', h: [7, 0, 4], k: [7, 0, 5], id: 'g7a_ing' },
-    { t: 'What time…? / What day…?', h: [7, 0, 4], k: [7, 0, 5] },
-    { t: '日期、序數、When…?、in/on＋月份日期', h: [7, 0, 5], k: [7, 1, 3] },
-    { t: 'There is/are（肯定、否定、問句）', h: [7, 0, 6], k: [7, 0, 6] }
+    { t: 'What time…? / What day…?', h: [7, 0, 4], k: [7, 0, 5], id: 'g7a_time' },
+    { t: '日期、序數、When…?、in/on＋月份日期', h: [7, 0, 5], k: [7, 1, 3], id: 'g7a_date' },
+    { t: 'There is/are（肯定、否定、問句）', h: [7, 0, 6], k: [7, 0, 6], id: 'g7a_there' }
   ];
   const VERS = { k: '康軒', h: '翰林' };
   const lesName = (v, a) => `${a[0]}${'上下'[a[1]]} ${a[2] ? (v === 'h' ? 'U' : 'L') + a[2] : v === 'h' ? 'Starter' : 'Get Ready'}`;
@@ -163,7 +433,16 @@ window.Gram = (() => {
   const GAP = [1, 3, 7, 15, 30];   // 練熟以後隔幾天複習
   let O = null, root = null;
   const st = () => { const g = O.get() || {}; g.m = g.m || {}; return g; };
-  const lvl = () => Object.values(st().m).filter(x => x.ok).length;
+  // 御字術層數（2026-12-20 使用者「一開始比較容易晉層，後來比較難」）：照所選版本「整課練熟」的課數
+  // 第 1、2 層各 1 課，第 3、4 層各 2 課，第 5、6 層各 3 課，第 7、8 層各 4 課，第 9、10 層各 5 課（共 30 課）；跳著練也算
+  const LV_NEED = [1, 2, 4, 6, 9, 12, 16, 20, 25, 30];
+  function lessonsDone() {
+    const g = st(), v = g.ver || 'k', les = {};
+    for (const x of LIST) { if (!x[v]) continue; const k = x[v].join('-'); (les[k] = les[k] || []).push(x); }
+    return Object.values(les).filter(xs => xs.every(x => x.id && (g.m[x.id] || {}).ok)).length;
+  }
+  const lvl = () => { const n = lessonsDone(); return LV_NEED.filter(t => n >= t).length; };
+  const nextNeed = () => { const n = lessonsDone(), t = LV_NEED.find(t => n < t); return t ? t - n : 0; };
   const due = m => m && m.ok && m.next && today() >= m.next;
   const say = t => { try { if (O.say) O.say(t); } catch (e) { /* */ } };
   // 整張卡念出來（2026-12-20 使用者「上面才是最重要的反而更需要念」）：標題＋說明用中文（台灣）語音念（中英混合照念），再用英文念例句
@@ -196,6 +475,7 @@ window.Gram = (() => {
 .gr-cp{font-size:1.12em;line-height:1.6;margin-bottom:8px}.gr-ce{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px dashed #e8dca8}
 .gr-cen{font-size:1.25em;font-weight:600}.gr-cez{color:#6b7280}.gr-ce .gr-say{font-size:24px}
 .gr-n{display:inline-block;min-width:1.1em;margin-right:6px;color:#3446a8;font-weight:700;font-size:.85em}
+.gr-qm button{white-space:nowrap;padding:6px 10px;margin:4px 6px 0 0;font-size:15px}
 .gr-qt{font-size:1.6em;font-weight:800;margin:8px 0 2px}.gr-ins{font-size:1.1em;color:#4b5563;margin:4px 0 10px}
 #gramRoot .gr-q{font-size:1.55em;line-height:1.5}#gramRoot .gr-opts button{font-size:1.35em;padding:12px 14px}#gramRoot .gr-chip{font-size:1.5em;padding:8px 14px}#gramRoot .gr-chip:disabled,#gramRoot .gr-opts button:disabled{opacity:1;color:#1f2937}
 #gramRoot .gr-why{font-size:1.15em;line-height:1.55}#gramRoot .gr-bar+p{font-size:.95em}#gramRoot .gr-mv{font-size:1.08em}
@@ -212,12 +492,12 @@ window.Gram = (() => {
       if (i < 0) { html += `<div class="gr-mv gr-off"><span class="gr-ic">🔒</span><span><span class="small">${esc(x.t)}</span><br><span class="muted small">招式準備中</span></span></div>`; continue; }
       const m = MOVES[i], r = g.m[m.id];
       const tag = r && r.at > 0 ? `<span class="gr-tag gr-due">${r.at >= m.forms.length ? '接著做總複習' : `接著練第 ${r.at + 1} 式`}</span>` : due(r) ? '<span class="gr-tag gr-due">該複習了</span>' : r && r.ok ? '<span class="gr-tag gr-ok">✓ 練熟</span>' : r ? `<span class="gr-tag gr-new">總複習最好 ${r.best}/${r.of || m.forms.length}</span>` : '<span class="gr-tag gr-new">新招式</span>';
-      html += `<button class="gr-mv" data-i="${i}"><span class="gr-ic">${['🗣️', '📯', '💪', '⏳'][i]}</span><span><b>${m.name}</b>${tag}<br><span class="small">${esc(m.sub)}</span></span></button>`;
+      html += `<button class="gr-mv" data-i="${i}"><span class="gr-ic">${m.ic || ['🗣️', '📯', '💪', '⏳'][i] || '📜'}</span><span><b>${m.name}</b>${tag}<br><span class="small">${esc(m.sub)}</span></span></button>`;
     }
     root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>
-      <div class="gr-yu small">每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>；每練熟一招，<b>御字術</b>升一層（效果之後開放）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>御字術第 ${L} 層</b>（已練熟 ${L} 招）</div>
+      <div class="gr-yu small">每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。一課的招式全部練熟，這一課就練成了；練成的課越多，<b>御字術</b>層數越高（前面升得快、後面慢，效果之後開放）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>御字術第 ${L} 層</b>（已練成 ${lessonsDone()} 課${L < 10 ? `，再練成 ${nextNeed()} 課升下一層` : ''}）</div>
       <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
-      <div class="gr-ver"><span class="small muted">練習模式：</span>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
+      <div class="gr-qm"><span class="small muted">練習模式</span><br>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
       <div class="stack" style="gap:8px">${html}</div>
       <p class="muted small" style="margin:0">這是樣品：先放七上，照${VERS[v]}的課次排；🔒 的招式之後一課一課開放。</p>`;
     // 2026-12-20 使用者：第一次練直接進第 1 式的字卡；練完一次以後才出現總覽（複習、選式）
@@ -239,6 +519,7 @@ window.Gram = (() => {
   const MODES = [['mc', '✅ 選對'], ['fix', '🔍 選錯'], ['tf', '⭕ 是非'], ['order', '🧩 排句子']];
   const qm = () => Object.assign({ mc: 1, fix: 1, tf: 1, order: 0 }, st().qm || {});
   const fill = (q, o) => (o[0] === "'" ? q.replace(' ___', o) : q.replace('___', o));
+  const CJK = /[\u3400-\u9fff]/;
   const wrong1 = opts => opts.slice(1).find(o => o[0] !== "'");
   function pools(m, f) {
     const all = [...f.q, f.r], mcs = all.filter(x => x[0] === 'mc'), fixs = all.filter(x => x[0] === 'fix'), ords = all.filter(x => x[0] === 'order');
@@ -246,18 +527,18 @@ window.Gram = (() => {
     // 干擾選項：只拿同一組選項裡的、而且不是任何一題的正確答案（免得出現其實也對的選項）
     const famOf = (cor, bw) => [...new Set(mAll.filter(x => x[2].includes(cor) || x[2].includes(bw)).flatMap(x => x[2]))].filter(o => !rightA.has(o.toLowerCase()) && o.toLowerCase() !== bw.toLowerCase() && o.toLowerCase() !== cor.toLowerCase() && o[0] !== "'");
     const P = { mc: mcs.slice(), fix: fixs.slice(), order: ords.slice(), tf: [] };
-    // 從抓錯字題做選對題
-    for (const x of fixs) { const [, sent, bad, cor, why] = x; if (cor[0] === '（') continue; const ws = sent.split(' '), w = ws[bad], pu = (w.match(/[.?!,]$/) || [''])[0], bw = w.replace(/[.?!,]$/, '');
+    // 從抓錯字題做選對題（改正是好幾個字的不做）；nogen：錯的選項只是意思不對（例如介系詞），不拿來當錯句
+    for (const x of fixs) { const [, sent, bad, cor0, why] = x, cor = cor0.replace(/[.?!]$/, ''); if (cor[0] === '（' || / /.test(cor)) continue; const ws = sent.split(' '), w = ws[bad], pu = (w.match(/[.?!,]$/) || [''])[0], bw = w.replace(/[.?!,]$/, '');
       const ds = shuf(famOf(cor, bw)).slice(0, 2);
       P.mc.push(['mc', ws.map((t, j) => (j === bad ? '___' + pu : t)).join(' '), [cor, bw, ...ds], why]); }
     // 從選選看做抓錯字題（放最主要的錯答案）
-    for (const x of mcs) { const [, q, opts, why] = x, wr = wrong1(opts); if (!q.includes('___') || !wr || opts[0][0] === "'") continue;
+    for (const x of mcs) { const [, q, opts, why] = x, wr = wrong1(opts); if (f.nogen || CJK.test(q) || !q.includes('___') || !wr || opts[0][0] === "'") continue;
       const ws = q.split(' '), j = ws.findIndex(t => t.includes('___')); if (j < 0) continue; const w2 = ws.slice(); w2[j] = ws[j].replace('___', wr);
       P.fix.push(['fix', w2.join(' '), j, opts[0], why, w2]); }
     // 是非：對的句子、錯的句子
     const T = [], F = [];
-    for (const x of mcs) { const [, q, opts, why] = x; if (q.includes('___')) { T.push([fill(q, opts[0]), why]); const wr = wrong1(opts); if (wr) F.push([fill(q, wr), why, fill(q, opts[0])]); } else { T.push([opts[0], why]); F.push([opts[1], why, opts[0]]); } }
-    for (const x of fixs) { const [, sent, bad, cor, why] = x, ws = sent.split(' '); const fx = cor[0] === '（' ? ws.filter((_, j) => j !== bad).join(' ') : ws.map((w, j) => (j === bad ? cor + ((w.match(/[.?!]$/) || [''])[0]) : w)).join(' '); F.push([sent, why, fx]); T.push([fx, why]); }
+    for (const x of mcs) { const [, q, opts, why] = x; if (CJK.test(q)) continue; if (q.includes('___')) { T.push([fill(q, opts[0]), why]); const wr = wrong1(opts); if (wr && !f.nogen) F.push([fill(q, wr), why, fill(q, opts[0])]); } else { T.push([opts[0], why]); F.push([opts[1], why, opts[0]]); } }
+    for (const x of fixs) { const [, sent, bad, cor0, why] = x, cor = cor0.replace(/[.?!]$/, ''), ws = sent.split(' '); const fx = cor[0] === '（' ? ws.filter((_, j) => j !== bad).join(' ') : ws.map((w, j) => (j === bad ? cor + ((w.match(/[.?!]$/) || [''])[0]) : w)).join(' '); F.push([sent, why, fx]); T.push([fx, why]); }
     for (const x of ords) T.push([x[1], x[2]]);
     const t = shuf(T), fl = shuf(F);
     if (t[0]) P.tf.push(['tf', t[0][0], true, t[0][1], '']); if (fl[0]) P.tf.push(['tf', fl[0][0], false, fl[0][1], fl[0][2]]);
@@ -345,7 +626,7 @@ window.Gram = (() => {
         say(isT ? sent : fx); fb(right, (isT ? '這句是對的。' : `這句錯了，要說：${fx}`) + ' ' + why, right ? '' : (isT ? '對' : fx));
       }));
     } else {
-      const [, sent, bad, cor, why] = x, ws = x[5] || sent.split(' ');
+      const [, sent, bad, cor0, why] = x, cor = cor0.replace(/[.?!]$/, ''), ws = x[5] || sent.split(' ');
       shell('抓錯字', `<p class="gr-ins">這句有一個地方錯了，點出錯的那個字</p><div class="gr-chips gr-fix" style="border:0">${ws.map((w, j) => `<button class="gr-chip" data-k="${j}"><span class="gr-n">${NUM[j] || ''}</span>${esc(w)}</button>`).join('')}</div>`);
       root.querySelectorAll('.gr-fix .gr-chip').forEach(b => (b.onclick = () => {
         const right = +b.dataset.k === bad;
@@ -373,7 +654,7 @@ window.Gram = (() => {
     const L = lvl();
     root.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:48px">${pass ? '🎉' : '💪'}</div>
       <h3 class="gr-h">${m.name}・總複習：答對 ${ok} / ${n}</h3>
-      <p>${pass ? (was ? `複習過關！下次 ${GAP[r.n]} 天後再複習。` : `練熟了！<b>御字術升到第 ${L} 層</b>。`) : `要答對 ${need} 題才算練熟，再練一次吧！`}</p>
+      <p>${pass ? (was ? `複習過關！下次 ${GAP[r.n]} 天後再複習。` : (L > L0 ? `練熟了！這一課練成，<b>御字術升到第 ${L} 層</b>！` : `練熟了！${L < 10 ? `再練成 ${nextNeed()} 課，御字術升第 ${L + 1} 層。` : ''}`)) : `要答對 ${need} 題才算練熟，再練一次吧！`}</p>
       <div class="stack" style="gap:8px"><button class="btn primary big" id="grAgain">${pass ? '再練一次' : '從第 1 式再練一次'}</button>${pass ? '' : '<button class="btn" id="grRev">直接再做一次總複習</button>'}<button class="btn" id="grHome">回招式列表</button></div></div>`;
     root.querySelector('#grAgain').onclick = () => form(m, 0);
     const rv = root.querySelector('#grRev'); if (rv) rv.onclick = () => review(m);

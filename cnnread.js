@@ -1399,7 +1399,7 @@
     const go = () => { const el = document.getElementById('gramRoot'); if (!el || !window.Gram) return;
       Gram.render(el, { get: () => load().gram, set: g => { const st = load(); st.gram = g; save(st); },
         say: t => { try { Speech.stop(); Speech.say(t, 0.85); } catch (e) { /* */ } },
-        levelUp: L => toast(`📜 練熟一招！御字術升到第 ${L} 層`, 3000) }); };
+        levelUp: L => toast(`📜 練成一課！御字術升到第 ${L} 層`, 3000) }); };
     if (window.Gram) return go();
     const sc = document.createElement('script'); sc.src = 'grammar.js?v=' + Date.now().toString(36).slice(0, -3); sc.onload = go;
     sc.onerror = () => { const el = document.getElementById('gramRoot'); if (el) el.innerHTML = '<p class="muted">載入失敗，請檢查網路後再按一次「文法」。</p>'; };
