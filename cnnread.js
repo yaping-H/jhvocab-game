@@ -1563,9 +1563,11 @@
       const wh = OWN && ownWhere(id), dk = wh && wh.deck && DECKS()[wh.deck];
       return new Set(dk ? (dk.words || []).filter(x => x.les === wh.ls.les).map(x => String(x.w).toLowerCase()) : []);
     })();
-    makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => ownEnd(id, me) : undefined);
+    let spkH = null;   // 🎤 口說跟讀（spkSetup）：跟讀中影片播完不要跳片尾，念完才跳
+    const spkAuto = !!(sp && sp.auto) && localStorage.getItem(SPK_KEY) !== '0';
+    makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => { if (spkH && spkH.busy()) return; ownEnd(id, me); } : undefined);
     if (sp && (sp.auto || sp.v.t0 > 0)) {   // 完整版分段：從這一組開始的地方播；練完上一組：自動播
-      const au = sp.auto; sp.auto = false;
+      const au = sp.auto && !spkAuto; sp.auto = false;   // 跟讀開著：由跟讀一句一句播
       Promise.race([playerReady, sleep(3000)]).then(() => { if (me !== tok) return; try { if (sp.v.t0 > 0) player.seekTo(sp.v.t0, true); if (au) player.playVideo(); } catch (e) { /* */ } });
     }   // 練完上一段：下一段自動播（2026-12-16 使用者）
     const forms = d.forms || {}, dict = d.words || {};
@@ -1590,6 +1592,7 @@
     };
     draw();
     const spHi = sp ? spCards(sp) : null;
+    spkH = spkSetup({ d, id, me, sp, box: document.getElementById('cvBox'), sents: document.getElementById('cvSents'), auto: spkAuto });
     const fsb = document.getElementById('cvFs'), capF = document.getElementById('cvCapF');
     if (fsb) fsb.onclick = () => fsToggle(document.getElementById('cvBox'));
     if (capF) capF.onclick = e => { const w = e.target.closest('.cv-w'); if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, () => { draw(); capDraw(cur); }); };
@@ -1654,6 +1657,293 @@
         }
       }
     })();
+  }
+
+  /* ---------- 🎤 口說跟讀（2026-12-20 使用者）：影片一句一句播，每句播完換你念，系統判定有沒有說對 ----------
+     用瀏覽器內建的語音辨識（Web Speech API，免費、不用 Azure）。只比對字，不挑發音：大約 8 成的字對就過
+     （短句可以錯 1 個字），大小寫、標點、縮寫（I'm＝I am）、數字（3＝three）都放寬。
+     過了：金錢聲＋金幣（冒險版、單字術：每句第一次 1,200，之後重念同一句 200，同一句每天算一次；一般版沒有金幣），自動下一句。
+     沒過：再播一次那句重念；連續 3 次沒過就停下來等按。不支援語音辨識（iPhone 某些瀏覽器、LINE 內建瀏覽器）：念完按「✓ 我念過了」。
+     開關記在這台裝置（spkOn，預設開）。整塊在這裡（spkSetup），openVid 只呼叫一次 */
+  const SPK_KEY = 'spkOn';
+  const SPK_COIN = VER === 'jhvocab-game';   // 冒險版、單字術有金幣；一般版沒有（2026-12-20 使用者）
+  const SPK_FIRST = 1200, SPK_AGAIN = 200;
+  const SPK_CSS = `
+  .spk-tg { position:absolute; left:8px; top:8px; z-index:7; border:0; border-radius:999px; background:rgba(0,0,0,.6); color:#fff; font:inherit; font-size:15px; font-weight:700; padding:6px 12px; cursor:pointer; }
+  .spk-tg.on { background:#e8590c; }
+  .cnr-vid > div.spk-p { position:absolute; inset:auto 0 0 0; width:auto; height:auto; z-index:5; background:rgba(10,14,28,.88); color:#fff; padding:8px 12px 10px; max-height:80%; overflow-y:auto; text-align:center; box-sizing:border-box; }
+  .cnr-vid > div.spk-p[hidden] { display:none; }
+  .cnr-vid > div.spk-p.mini { inset:48px auto auto 8px; border-radius:999px; padding:4px 12px; font-size:13px; font-weight:700; background:rgba(0,0,0,.6); }
+  .spk-en { font-size:21px; line-height:1.35; font-weight:600; margin:2px 0 4px; }
+  .spk-en .ok { color:#8ce99a; } .spk-en .no { color:#ffa8a8; text-decoration:underline wavy #ff6b6b; }
+  .spk-st { font-size:16px; margin:2px 0 6px; }
+  .spk-heard { font-size:13px; color:#c5cde0; margin:0 0 6px; }
+  .spk-b { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+  .spk-b button { border:0; border-radius:12px; font:inherit; font-size:16px; font-weight:700; padding:9px 14px; cursor:pointer; background:#fff; color:#1d2433; }
+  .spk-b button.main { background:#2f6fe4; color:#fff; font-size:18px; padding:10px 22px; }
+  .spk-mic { display:inline-block; animation:spkPulse 1s ease-in-out infinite; }
+  @keyframes spkPulse { 50% { transform:scale(1.35); } }
+  .spk-pass { color:#8ce99a; font-weight:800; font-size:19px; }
+  .cv-s.spk-done .cv-play-btn { background:#d3f9d8; border-color:#69db7c; color:#2b8a3e; }
+  @media (max-width:480px) { .spk-en { font-size:18px; } .spk-b button { font-size:15px; padding:8px 11px; } .spk-b button.main { font-size:16px; padding:9px 16px; } .spk-tg { font-size:13px; padding:5px 10px; } }
+  .cv-vid:fullscreen .spk-en { font-size:28px; }
+  .cv-vid.spk-on .cv-cap { display:none !important; }`;
+  // 金錢聲（叮鈴：兩個方波音，像撿到金幣）
+  let spkAC = null;
+  function spkCoinSnd() {
+    try {
+      spkAC = spkAC || new (window.AudioContext || window.webkitAudioContext)();
+      if (spkAC.state === 'suspended') spkAC.resume();
+      const t = spkAC.currentTime;
+      [[988, 0, 0.09], [1319, 0.08, 0.45]].forEach(([f, at, dur]) => {
+        const o = spkAC.createOscillator(), g = spkAC.createGain();
+        o.type = 'square'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(0.08, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+        o.connect(g); g.connect(spkAC.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
+      });
+    } catch (e) { /* */ }
+  }
+  // 比對：把句子變成一串字（小寫、去標點、縮寫展開、數字變英文字）
+  const SPK_CT = { "i'm": 'i am', "won't": 'will not', "can't": 'can not', "cannot": 'can not', "shan't": 'shall not', "let's": 'let us', "gonna": 'going to', "wanna": 'want to', "gotta": 'got to', "o'clock": 'oclock', "ok": 'okay', "mr": 'mister', "mrs": 'missus', "ms": 'miss', "dr": 'doctor', "mom": 'mum', "mommy": 'mummy', "tv": 't v' };
+  const SPK_FILL = new Set(['hmm', 'hm', 'hmmm', 'um', 'umm', 'uh', 'uhh', 'ah', 'ahh', 'oh', 'ooh', 'wow', 'huh', 'er', 'erm', 'eh', 'mm', 'mmm', 'ha', 'haha', 'hahaha', 'aha', 'whoa', 'oops', 'yay', 'phew', 'ugh', 'aw', 'aww', 'shh', 'psst', 'achoo']);
+  const SPK_IS = new Set(['it', 'that', 'what', 'he', 'she', 'there', 'here', 'where', 'who', 'how', 'this', 'everything', 'nothing', 'something', 'everyone', 'when', 'why']);
+  const SPK_N1 = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+  const SPK_N10 = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  const SPK_ORD = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh', 12: 'twelfth', 20: 'twentieth', 21: 'twenty first', 30: 'thirtieth' };
+  function spkNum(n) {
+    if (n < 20) return SPK_N1[n];
+    if (n < 100) return SPK_N10[Math.floor(n / 10)] + (n % 10 ? ' ' + SPK_N1[n % 10] : '');
+    if (n < 1000) return SPK_N1[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + spkNum(n % 100) : '');
+    if (n >= 1100 && n < 2000 && n % 100) return spkNum(Math.floor(n / 100)) + ' ' + spkNum(n % 100);   // 1990 → nineteen ninety
+    if (n < 1e6) return spkNum(Math.floor(n / 1000)) + ' thousand' + (n % 1000 ? ' ' + spkNum(n % 1000) : '');
+    return String(n);
+  }
+  function spkWords(s) {
+    let t = String(s || '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”"]/g, ' ').replace(/\$(\d+)/g, '$1 dollars').replace(/(\d),(\d{3})/g, '$1$2').replace(/%/g, ' percent').replace(/&/g, ' and ');
+    t = t.replace(/(\d+)(st|nd|rd|th)\b/g, (m, n) => ' ' + (SPK_ORD[+n] || spkNum(+n)) + ' ');
+    t = t.replace(/(\d+):(\d\d)/g, (m, h, mm) => ' ' + spkNum(+h) + ' ' + (+mm ? spkNum(+mm) : 'oclock') + ' ');
+    t = t.replace(/\d+/g, m => ' ' + (m.length > 7 ? m : spkNum(+m)) + ' ');
+    const out = [];
+    for (let w of t.split(/[^a-z']+/)) {
+      w = w.replace(/^'+|'+$/g, '');
+      if (!w || SPK_FILL.has(w)) continue;   // 嗯、啊、哇這類語助詞：辨識常常聽不出來，不算
+      if (SPK_CT[w]) { out.push(...SPK_CT[w].split(' ')); continue; }
+      let m;
+      if ((m = w.match(/^(.+)n't$/))) { out.push(m[1] === 'ca' ? 'can' : m[1] === 'wo' ? 'will' : m[1], 'not'); continue; }
+      if ((m = w.match(/^(.+)'(re|ve|ll|d|m)$/))) { out.push(m[1], { re: 'are', ve: 'have', ll: 'will', d: 'would', m: 'am' }[m[2]]); continue; }
+      if ((m = w.match(/^(.+)'s$/))) { out.push(m[1]); if (SPK_IS.has(m[1])) out.push('is'); continue; }   // it's → it is；Tom's → tom
+      out.push(w.replace(/'/g, ''));
+    }
+    return out;
+  }
+  const SPK_HOM = [['to', 'too', 'two'], ['for', 'four'], ['one', 'won'], ['right', 'write'], ['hear', 'here'], ['know', 'no'], ['see', 'sea'], ['by', 'buy', 'bye'], ['i', 'eye'], ['their', 'there'], ['wear', 'where'], ['meet', 'meat'], ['our', 'hour'], ['son', 'sun'], ['weak', 'week'], ['road', 'rode'], ['blue', 'blew'], ['ate', 'eight'], ['new', 'knew'], ['its', 'it'], ['hi', 'high'], ['oh', 'o'], ['mum', 'mom', 'mam'], ['yeah', 'yes', 'yep', 'ya'], ['okay', 'ok'], ['whole', 'hole'], ['flower', 'flour'], ['tail', 'tale'], ['wait', 'weight'], ['peace', 'piece']];
+  const spkHomOf = new Map(); SPK_HOM.forEach(g => g.forEach(w => spkHomOf.set(w, g)));
+  function spkLev(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return 9;
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  const spkStem = w => w.replace(/(ies|es|s|ed|ing)$/, '');
+  function spkSame(a, b) {
+    if (a === b) return true;
+    const g = spkHomOf.get(a); if (g && g.includes(b)) return true;
+    if (a.length >= 4 && b.length >= 4 && (spkStem(a) === spkStem(b) || spkLev(a, b) <= 1)) return true;   // 單複數、時態、小拼法差（colour/color）都放過
+    return false;
+  }
+  // 目標句的每個字有沒有說到（照順序比，LCS）；回傳 [對了幾個, 每個字對不對]
+  function spkMatch(tw, hw) {
+    const n = tw.length, m = hw.length, L = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = spkSame(tw[i], hw[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const hit = new Array(n).fill(false);
+    for (let i = 0, j = 0; i < n && j < m;) {
+      if (spkSame(tw[i], hw[j]) && L[i][j] === L[i + 1][j + 1] + 1) { hit[i] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+    }
+    return [L[0][0], hit];
+  }
+  const spkPassOK = (got, n) => n > 0 && (got / n >= 0.8 || (n >= 3 && n <= 5 && n - got <= 1));
+  const SPK_SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+  function spkSetup(o) {
+    const { d, id, me, sp, box, sents, auto } = o;
+    if (!box || !d || !(d.sents || []).length) return null;
+    if (!document.getElementById('spkCss')) { const st = document.createElement('style'); st.id = 'spkCss'; st.textContent = SPK_CSS; document.head.appendChild(st); }
+    // 這一次要念的句子（完整版分組：只念這一組的時間內）；沒有英文字的句子跳過
+    const rng = sp && sp.v.vid !== sp.v.id ? [sp.v.t0 || 0, sp.v.t1 == null ? Infinity : sp.v.t1] : [-1, Infinity];
+    const idx = d.sents.map((s, i) => i).filter(i => d.sents[i][1] >= rng[0] - 0.3 && d.sents[i][1] < rng[1] && spkWords(d.sents[i][3]).length);
+    if (!idx.length) return null;
+    const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'spk-tg'; tg.id = 'spkTg';
+    const p = document.createElement('div'); p.className = 'spk-p'; p.id = 'spkP'; p.hidden = true;
+    box.appendChild(tg); box.appendChild(p);
+    const S = { on: localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0 };
+    const alive = g => me === tok && box.isConnected && (g == null || g === S.gen);
+    const drawTg = () => { tg.textContent = S.on ? '🎤 跟讀：開' : '🎤 跟讀：關'; tg.classList.toggle('on', S.on); };
+    const stopRec = () => { const r = S.rec; S.rec = null; if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
+    const halt = () => { S.gen++; S.active = false; stopRec(); if (sp) sp.stopped = false; };
+    const sentEl = i => sents.querySelector(`.cv-s[data-i="${i}"]`);
+    const show = (html, mini) => { p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html; };
+    const enHtml = (i, hit) => {
+      if (!hit) return esc(d.sents[i][3]);
+      // 把原句的字和比對結果對起來：照順序，每個原句字展開後對到的字都有說到才算綠
+      let q = 0;
+      return d.sents[i][3].split(/(\s+)/).map(c => {
+        if (!c || /^\s+$/.test(c)) return esc(c);
+        const n = spkWords(c).length; if (!n) return esc(c);
+        const ok = hit.slice(q, q + n).every(Boolean); q += n;
+        return `<span class="${ok ? 'ok' : 'no'}">${esc(c)}</span>`;
+      }).join('');
+    };
+    const head = () => `第 ${S.k + 1}／${idx.length} 句`;
+    const intro = () => show(`<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}</div>
+      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只看影片</button></div>`);
+    // 播一句：從這句開頭播到結尾（多留 0.2 秒，不超過下一句），停住
+    async function playSeg(g) {
+      if (!player) await Promise.race([playerReady, sleep(8000)]);
+      if (!alive(g)) return false;
+      const i = idx[S.k], s = d.sents[i], nx = d.sents[i + 1];
+      const end = Math.min(s[2] + 0.2, nx ? nx[1] : Infinity);
+      show(`🔊 ${head()}・先聽`, true);
+      try { const eb = document.getElementById('cvEnd'); if (eb) eb.hidden = true; } catch (e) { /* */ }
+      try { player.seekTo(s[1], true); player.playVideo(); } catch (e) { /* */ }
+      const t0 = Date.now(), lim = (end - s[1] + 6) * 1000;
+      let pausedAt = 0;
+      while (alive(g)) {
+        await sleep(50);
+        let t = 0, st = -1;
+        try { t = player.getCurrentTime(); st = player.getPlayerState(); } catch (e) { /* */ }
+        if (t >= end - 0.03 || st === 0) break;
+        if (st === 2) { if (!pausedAt) pausedAt = Date.now(); continue; }   // 自己按了暫停：等他再按播放
+        if (pausedAt) pausedAt = 0;
+        if (Date.now() - t0 > lim + 60000) break;
+      }
+      if (!alive(g)) return false;
+      try { player.pauseVideo(); } catch (e) { /* */ }
+      return true;
+    }
+    // 換你念：語音辨識（沒有就等「我念過了」）
+    function listen(g) {
+      const i = idx[S.k], tw = spkWords(d.sents[i][3]);
+      const tail = '<button data-s="replay">🔁 再聽一次</button><button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>';
+      if (!SPK_SR || S.noSR) {
+        show(`<div class="spk-en">${enHtml(i)}</div><div class="spk-st">🗣 換你念！念完按「我念過了」</div><div class="spk-b"><button class="main" data-s="said">✓ 我念過了</button>${tail}`);
+        return;
+      }
+      const btns = '<div class="spk-b">' + tail;
+      show(`<div class="spk-en">${enHtml(i)}</div><div class="spk-st"><span class="spk-mic">🎤</span> 換你念！</div><div class="spk-heard" id="spkHeard"></div>${btns}`);
+      let best = [0, null], heard = '', done = false;
+      const r = new SPK_SR();
+      S.rec = r;
+      r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+      const dur = d.sents[i][2] - d.sents[i][1];
+      const timer = setTimeout(() => { try { r.stop(); } catch (e) { /* */ } }, Math.max(6000, dur * 2500 + 4000));
+      const score = txt => { const m = spkMatch(tw, spkWords(txt)); if (m[0] > best[0] || !best[1]) { best = m; heard = txt; } };
+      r.onresult = e => {
+        const rs = [...e.results];
+        const alts = Math.max(...rs.map(x => x.length));
+        for (let a = 0; a < alts; a++) score(rs.map(x => (x[a] || x[0]).transcript).join(' '));
+        const h = document.getElementById('spkHeard'); if (h) h.textContent = '你說：' + heard;
+        if (spkPassOK(best[0], tw.length)) { done = true; clearTimeout(timer); stopRec(); judge(g, i, tw, best, heard); }   // 已經對了：不用等他停
+      };
+      r.onerror = e => {
+        if (done || !alive(g)) return;
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+          done = true; clearTimeout(timer); S.rec = null;
+          if (!S.askedMic) { S.askedMic = true; show(`<div class="spk-en">${enHtml(i)}</div><div class="spk-st">要用麥克風才能聽你念。按下面的按鈕，跳出詢問時選「允許」。</div><div class="spk-b"><button class="main" data-s="mic">🎤 開始念</button><button data-s="said">✓ 我念過了</button><button data-s="skip">⏭ 跳過</button></div>`); return; }
+          S.noSR = true; toast('這個瀏覽器不能用麥克風聽，改成念完按「我念過了」'); listen(g);
+        } else if (e.error === 'network') { done = true; clearTimeout(timer); S.rec = null; S.noSR = true; toast('語音辨識連不上網路，改成念完按「我念過了」'); listen(g); }
+      };
+      r.onend = () => { if (done || !alive(g)) return; done = true; clearTimeout(timer); S.rec = null; judge(g, i, tw, best, heard); };
+      try { r.start(); } catch (e) { done = true; clearTimeout(timer); S.rec = null; S.noSR = true; listen(g); }
+    }
+    function judge(g, i, tw, best, heard) {
+      if (!alive(g)) return;
+      const ok = spkPassOK(best[0], tw.length);
+      if (ok) return pass(g, i, best[1], heard);
+      S.fails++;
+      const msg = !heard ? '沒聽到聲音，大聲一點再念一次' : '差一點！再聽一次，跟著念';
+      const auto = S.fails < 3;
+      show(`<div class="spk-en">${enHtml(i, best[1] || new Array(tw.length).fill(false))}</div><div class="spk-st">${msg}</div>${heard ? `<div class="spk-heard">你說：${esc(heard)}</div>` : ''}
+        <div class="spk-b">${auto ? '' : '<button class="main" data-s="replay">🔁 再聽再念</button><button data-s="again">🎤 直接再念</button>'}<button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>`);
+      if (auto) setTimeout(() => { if (alive(g)) step(g, true); }, heard ? 1600 : 1000);
+    }
+    function pass(g, i, hit, heard, manual) {
+      S.fails = 0; S.passed++;
+      let got = 0;
+      if (SPK_COIN && typeof Game !== 'undefined' && Game.earn) {
+        try {
+          const st = load(); st.spk = st.spk || {};
+          const a = st.spk[d.id] = st.spk[d.id] || [];
+          const first = !a.includes(i);
+          if (first) { a.push(i); save(st); }
+          got = Game.earn((first ? 'spk:' : 'spk2:') + d.id + ':' + i, first ? SPK_FIRST : SPK_AGAIN) || 0;   // 同一句每天算一次
+          S.coins += got;
+        } catch (e) { /* */ }
+      }
+      if (got) spkCoinSnd(); else if (!manual) spkCoinSnd();
+      const el = sentEl(i); if (el) el.classList.add('spk-done');
+      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div><div class="spk-pass">✓ ${manual ? '好！' : '說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：${esc(heard)}</div>` : ''}`);
+      setTimeout(() => { if (alive(g)) next(g); }, got ? 1300 : 900);
+    }
+    function next(g) {
+      S.k++;
+      if (S.k >= idx.length) return finish(g);
+      step(g, true);
+    }
+    function finish(g) {
+      S.active = false;
+      show(`<div class="spk-pass">👏 全部念完了！念對 ${S.passed} 句${S.coins ? `，得到 ${S.coins.toLocaleString()} 金幣` : ''}</div>
+        <div class="spk-b"><button class="main" data-s="restart">🔁 從頭再念一次</button></div>`);
+      // 單字術：接原本的片尾（開始練習這段單字／下一段…，3 秒自動開始）
+      if (OWN) setTimeout(() => { if (!alive(g)) return; p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.stopped = true; spEnd(sp, me); } else ownEnd(id, me); }, 1800);
+    }
+    // 一句：先播，播完聽他念（replay＝重播；false＝直接念）
+    async function step(g, replay) {
+      if (!alive(g)) return;
+      S.active = true; if (sp) sp.stopped = true;
+      stopRec();
+      if (replay && !(await playSeg(g))) return;
+      listen(g);
+    }
+    const start = k => {
+      halt(); S.on = true; localStorage.setItem(SPK_KEY, '1'); drawTg();
+      S.k = Math.max(0, k || 0); S.fails = 0;
+      const g = S.gen;
+      try { spkAC = spkAC || new (window.AudioContext || window.webkitAudioContext)(); spkAC.resume(); } catch (e) { /* */ }   // 第一次點的時候先打開聲音（之後的金錢聲才會響）
+      step(g, true);
+    };
+    p.onclick = e => {
+      const b = e.target.closest('[data-s]'); if (!b) return;
+      const a = b.dataset.s, i = idx[S.k];
+      if (a === 'go' || a === 'restart') return start(0);
+      if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); } return; }
+      stopRec(); S.gen++; S.fails = 0;   // 按了按鈕：前面排好的自動動作都取消
+      const g = S.gen;
+      if (a === 'replay') return step(g, true);
+      if (a === 'again' || a === 'mic') return step(g, false);
+      if (a === 'skip') { S.k++; if (S.k >= idx.length) return finish(g); return step(g, true); }
+      if (a === 'said') return pass(g, i, null, '', true);
+    };
+    tg.onclick = e => {
+      e.stopPropagation();
+      if (S.on) { halt(); S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); p.hidden = true; box.classList.remove('spk-on'); return; }
+      S.on = true; localStorage.setItem(SPK_KEY, '1'); drawTg();
+      try { player.pauseVideo(); } catch (err) { /* */ }
+      // 從現在播到的那一句開始
+      let t = 0; try { t = player.getCurrentTime(); } catch (err) { /* */ }
+      let k = 0; idx.forEach((i, j) => { if (d.sents[i][1] <= t + 0.1) k = j; });
+      start(t > 0.5 ? k : 0);
+    };
+    // 跟讀開著時：點句子前面的 ▶ ＝從這一句開始跟讀
+    sents.addEventListener('click', e => {
+      const b = e.target.closest('[data-p]'); if (!b || !S.on) return;
+      const j = idx.indexOf(+b.dataset.p); if (j < 0) return;
+      e.stopPropagation(); e.preventDefault();
+      start(j);
+    }, true);
+    drawTg();
+    if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(0); }, 300); else intro(); }
+    return { busy: () => S.active };
   }
 
   // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
