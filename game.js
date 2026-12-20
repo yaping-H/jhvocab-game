@@ -1089,12 +1089,16 @@ const Game = (() => {
       <h3 style="margin:4px 0 0">🔨 稀有拍賣品</h3>
       <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
-      <h3 style="margin:8px 0 0">💰 我要賣</h3>
+      <div id="mkBox"></div>
+      <h3 style="margin:8px 0 0">💰 賣給商店</h3>
       <div class="g-item"><div class="g-item-txt"><b>📦 重複的獎品</b><span class="muted">天機寶鼎抽到已經有的東西，可以賣掉換金幣（半價）。現在有 <b>${dupCount()}</b> 件</span></div><button class="btn small-btn" id="gAucDup" ${dupCount() ? '' : 'disabled'}>去賣</button></div>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToChar" style="margin-left:auto">🧍 看我的角色</button></div>
     </div>`, { crumb: '拍賣區' });
     bindShopSwitch(back);
     $('#gAucDup').onclick = () => showDup(() => showAuction(back));
+    // 玩家寄賣（market.js，打開拍賣區才載入；2026-12-20 使用者）
+    { const box = document.getElementById('mkBox'), go = () => window.Market && box.isConnected && Market.mount(box, () => {});
+      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=1'; sc.onload = go; document.head.appendChild(sc); } }
     $('#gBack').onclick = () => back();
     $('#gToChar').onclick = () => showChar(() => showAuction(back));
   }
