@@ -137,6 +137,11 @@ const Game = (() => {
     { k: 'fire', e: '🔥', n: '火種', les: '8a_l05', d: '挑戰魔王前可以吃一顆：這一場攻擊力 ×1.3，吃了今天就很累、不能再對戰', n0: 3 },
     { k: 'stone', e: '🪨', n: '河靈石', les: '8b_l03', d: '戰鬥運氣變穩：本來就打得贏的仗，不會因為運氣差而輸' }];
   const nit = k => (G.it || {})[k] || 0;   // 永久道具 1／消耗品剩幾個
+  // 故事道具格（2026-12-20 使用者）：5 格，還沒拿到是灰色剪影＋「傳說藏在小說裡……」，拿到的亮起來（不寫哪一課，保留驚喜）
+  const nitSlots = () => { const got = t => nit(t.k) || (G.itg || {})[t.k];
+    return `<div class="g-nit" style="margin:8px 0 2px"><div class="small" style="margin-bottom:4px">📖 傳說道具 <b>${NIT.filter(got).length}</b> / ${NIT.length}${NIT.every(got) ? '・全部找到了！' : '・傳說藏在小說裡……'}</div><div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;max-width:330px">${NIT.map(t => got(t)
+      ? `<span title="${t.n}：${t.d}" style="display:inline-flex;flex-direction:column;align-items:center;padding:4px 0;min-width:0;border-radius:10px;background:#fff8e1;border:2px solid #f2c94c;box-shadow:0 0 8px #f2c94c88"><span style="font-size:1.6em;line-height:1.2">${t.e}</span><span style="font-size:.7em;color:#5c4400;white-space:nowrap">${t.n}${t.n0 ? ` ${nit(t.k)}` : ''}</span></span>`
+      : `<span title="還沒找到" style="display:inline-flex;flex-direction:column;align-items:center;padding:4px 0;min-width:0;border-radius:10px;background:#0000001a;border:2px dashed #8888"><span style="font-size:1.6em;line-height:1.2;filter:grayscale(1) brightness(0);opacity:.35">${t.e}</span><span style="font-size:.7em;opacity:.6">？？？</span></span>`).join('')}</div></div>`; };
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
   const XF_NEED = {}, XF_LS = 1000;   /* 2026-12-20 使用者：二階改成 1 顆極品靈石＋3 片仙界碎片 */   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
   const xfNeed = it => XF_NEED[it.s] || 3;
@@ -1233,7 +1238,7 @@ const Game = (() => {
       const c = Math.round(cur * 100), n = Math.ceil(need * 100);
       ok(cur >= need, need > 1 ? `答對率 ${c}%：就算 100% 也還差一點，先把上面的變強，或帶紅豆丹` : cur >= need ? `答對率 ${c}%，已經夠打${CB.name}（要 ${n}%）` : `答對率 ${c}%，要 ${n}% 才打得過${CB.name}`);
     }
-    return `<div class="g-grow"><b>💪 怎麼變強</b><ul>${L.join('')}</ul></div>`;
+    return `<div class="g-grow"><b>💪 怎麼變強</b><ul>${L.join('')}</ul>${nitSlots()}</div>`;
   }
   function showChar(back) {
     setTimeout(calcWordLv, 0);
@@ -1245,7 +1250,7 @@ const Game = (() => {
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
-      <div class="g-inv" id="gInv">🎒 <span>✨ 仙界碎片 <b>${G.xf || 0}</b></span><span>📜 字訣碎片 <b>${G.zf || 0}</b></span><span>⛏️ 玄鐵碎片 <b>${G.xt || 0}</b></span><span>🔴 紅豆丹碎片 <b>${G.rbd || 0}</b></span><span>🔴 紅豆丹 <b>${G.rbp || 0}</b></span><span>🧩 鑰匙拼圖 <b>${(G.kp || 0) % KP}</b> / ${KP}${keys() ? `・🔑 <b>${keys()}</b>` : ''}</span><span>🎟️ 活動券 <b>${tkLeft()}</b></span>${NIT.filter(t => nit(t.k)).map(t => `<span title="${t.d}">${t.e} ${t.n}${t.n0 ? ` <b>${nit(t.k)}</b>` : ''}</span>`).join('')}</div>${NIT.some(t => nit(t.k)) ? `<div class="g-statline small">📖 小說道具：${NIT.filter(t => nit(t.k)).map(t => `${t.e} ${t.n}（${t.d}）`).join('　')}</div>` : ''}   <!-- 2026-12-20 使用者：我的靈石旁邊列出碎片、紅豆丹 -->
+      <div class="g-inv" id="gInv">🎒 <span>✨ 仙界碎片 <b>${G.xf || 0}</b></span><span>📜 字訣碎片 <b>${G.zf || 0}</b></span><span>⛏️ 玄鐵碎片 <b>${G.xt || 0}</b></span><span>🔴 紅豆丹碎片 <b>${G.rbd || 0}</b></span><span>🔴 紅豆丹 <b>${G.rbp || 0}</b></span><span>🧩 鑰匙拼圖 <b>${(G.kp || 0) % KP}</b> / ${KP}${keys() ? `・🔑 <b>${keys()}</b>` : ''}</span><span>🎟️ 活動券 <b>${tkLeft()}</b></span>${NIT.filter(t => nit(t.k)).map(t => `<span title="${t.d}">${t.e} ${t.n}${t.n0 ? ` <b>${nit(t.k)}</b>` : ''}</span>`).join('')}</div>${nitSlots()}${NIT.some(t => nit(t.k)) ? `<div class="g-statline small">📖 小說道具：${NIT.filter(t => nit(t.k)).map(t => `${t.e} ${t.n}（${t.d}）`).join('　')}</div>` : ''}   <!-- 2026-12-20 使用者：我的靈石旁邊列出碎片、紅豆丹 -->
       <div class="g-mine-char">
         <div class="g-char-top">
           <div class="g-char-left"><div class="g-stage">${aura(avatar(G.eq, G.look, 6))}</div>
