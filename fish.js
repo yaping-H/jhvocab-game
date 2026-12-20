@@ -851,7 +851,7 @@ const Tank = (() => {
   }
   // 拍賣區寄賣魚（2026-12-20 使用者「連魚都可以賣」）：列出靈魚池和收納箱的魚、拿走一條、放進一條（保留長大的程度）
   function sellFish() {
-    return T.fish.concat(T.box).filter(f => SP[f.sp] && f.u).map(f => ({ u: f.u, n: '🐠 ' + fishName(f), p: SP[f.sp].p || 1000 }));
+    return T.fish.concat(T.box).filter(f => SP[f.sp] && f.u).map(f => ({ u: f.u, n: '🐠 ' + fishName(f), p: (SP[f.sp].p || 1000) * (f.g >= 3 ? 2 * Math.pow(2, f.e || 0) : 1) }));   // 寄賣價值（2026-12-20 使用者）：大魚 2 倍，之後每進化一階再 2 倍；拍賣上限是這個的 3 倍
   }
   function takeFish(u) {
     for (const L of [T.fish, T.box]) { const i = L.findIndex(f => f.u === u); if (i >= 0) { const f = L.splice(i, 1)[0]; save(); return { sp: f.sp, col: f.col, g: f.g, st: f.st, e: f.e }; } }
