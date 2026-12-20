@@ -3,15 +3,15 @@
    - 賣家把東西上架、自己定價（金幣），等別人買；看不到是誰賣的
    - 上架時東西就從存檔拿走（這段時間不能用）；還沒人買之前隨時可以下架拿回來
    - 買家照價錢買；賣家之後打開拍賣區領錢（扣 10% 手續費）
-   - 可以寄賣：裝備（沒穿在身上的）、重複的獎品、靈石、紅豆丹、玄鐵爐、各種碎片
-   - 價錢上限：商店價的 3 倍
+   - 可以寄賣（只有商店買不到的）：淬鍊過的裝備、紅豆丹、玄鐵爐、各種碎片、大魚以上的魚
+   - 價錢：玩家自己定，沒有上限（最多 1 兆，只擋太大的數字）
    - 伺服器 worker /market（規格 market_spec.md）只管上架、買、下架、領錢；扣東西／加東西都在網頁的存檔做（跟送禮物一樣）
    - /market 還沒開（404）：顯示「拍賣區準備中」
    由 game.js 的拍賣區在打開時載入：Market.mount(el, refresh) */
 (function () {
   if (window.Market) return;
   const API = 'https://jhvocab-pron.s41335.workers.dev/market';
-  const FEE = 0.1, MAXX = 3;
+  const FEE = 0.1, PMAX = 1e12;   // 2026-12-20 使用者：拍賣價不設上限，自由市場（只擋太大的數字）
   const parse = s => { try { return JSON.parse(s); } catch (e) { return null; } };
   const acc = () => parse(localStorage.getItem('jhvocab-sync')) || {};
   const login = () => { const a = acc(); return !!(a.id && a.pw); };
@@ -158,17 +158,17 @@
       const q = el.querySelector('#mkQ'), p = el.querySelector('#mkP'), info = el.querySelector('#mkInfo'), go = el.querySelector('#mkGo');
       const cur = () => opts[+sel.value];
       const upd = () => {
-        const o = cur(), n = Math.max(1, Math.min(o.max, Math.floor(+q.value || 1))), max = o.unit * n * MAXX, pr = Math.floor(+p.value || 0);
+        const o = cur(), n = Math.max(1, Math.min(o.max, Math.floor(+q.value || 1))), max = PMAX, pr = Math.floor(+p.value || 0);
         el.querySelector('#mkQl').style.display = o.max > 1 ? '' : 'none';
-        const bad = !pr ? '' : pr > max ? `<div class="mk-bad">最多只能賣 ${fmt(max)}（商店價的 3 倍）</div>` : '';
-        info.innerHTML = `商店價大約 💰 ${fmt(o.unit * n)}，最多可以定 ${fmt(max)}。${pr ? `賣掉後你拿到 💰 ${fmt(Math.floor(pr * (1 - FEE)))}。` : ''}${bad}`;
+        const bad = !pr ? '' : pr > max ? `<div class="mk-bad">價錢太大了，最多 ${fmt(max)}</div>` : '';
+        info.innerHTML = `參考：商店價大約 💰 ${fmt(o.unit * n)}，價錢你自己定。${pr ? `賣掉後你拿到 💰 ${fmt(Math.floor(pr * (1 - FEE)))}。` : ''}${bad}`;
         go.disabled = !pr || pr > max || n < 1;
       };
       sel.onchange = () => { q.value = 1; upd(); }; q.oninput = upd; p.oninput = upd; upd();
       go.onclick = async () => {
         if (cur().worn) { alert('這件穿在身上，先到「我的角色」換下來才能賣。'); return; }
         const o = cur(), n = Math.max(1, Math.min(o.max, Math.floor(+q.value || 1))), pr = Math.floor(+p.value || 0);
-        if (!pr || pr > o.unit * n * MAXX) return;
+        if (!pr || pr > PMAX) return;
         const b = pack(o, n);
         if (!confirm(`要把「${b.s}」用 ${fmt(pr)} 金幣上架嗎？\n上架後東西先從你身上拿走，有人買之前可以下架拿回來。`)) return;
         const G2 = A().G();
