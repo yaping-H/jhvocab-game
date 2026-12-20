@@ -1406,7 +1406,7 @@
     document.head.appendChild(sc);
   }
   function showNovel(head) {
-    screen(`<div class="stack" id="cnrList">${head}<div class="novel-wrap"><button class="novel-fs" id="novelFs" type="button">⛶ 全螢幕</button><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '小說' });
+    screen(`<div class="stack" id="cnrList">${head}<h3 style="margin:0;font-size:1.1em">📖 閱讀・字訣少年</h3><div class="novel-wrap"><button class="novel-fs" id="novelFs" type="button">⛶ 全螢幕</button><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '小說' });
     bindHead('novel');
     // 全螢幕看小說（2026-12-18 使用者）：小說框蓋滿整個畫面，右上角「✕ 結束全螢幕」；電腦和 Android 另外叫瀏覽器全螢幕，iPhone 只蓋滿畫面
     const fsB = document.getElementById('novelFs'), wrap = fsB && fsB.parentElement;
@@ -1740,7 +1740,7 @@
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
     const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
     const TB = [['vid', OWN ? '影片' : '影片選字'], ['today', (nb ? '② ' : '') + '今日任務'], ['new', (nb ? '① ' : '') + '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
-    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], TB[0], ['novel', '小說'], ['gram', '文法']] : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0], ['gram', '文法']] : TB.concat([['gram', '文法']]))   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && window.NQE && NQE.on() ? nqeTab(tab === k) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
+    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], ['novel', '閱讀'], ['gram', '文法'], TB[0]]   /* 2026-12-20 使用者：小說改叫「閱讀」，影片放最後（還沒做完） */ : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0], ['gram', '文法']] : TB.concat([['gram', '文法']]))   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && window.NQE && NQE.on() ? nqeTab(tab === k) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -2520,10 +2520,10 @@
       let kind = 'xf', tk = 0, dup = false, rb = 0, kp = 0, it = '';
       // 國中三個版本（康軒、南一、翰林）同一課的故事差不多：別的版本這一課已經答完過，碎片只有 1/3 機會（2026-12-19 使用者）；活動券照送
       const sk = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
-      // 字訣術十層（2026-12-20 使用者）：讀完第 1 章拿到父親的書＝第 1 層，之後每 3 章升一層（別的版本同一課算半章），最多第 10 層；冒險版 game.js 同一套算法
+      // 神識（2026-12-20 使用者：閱讀→神識，字訣術改看單字點）：讀完第 1 章＝第 1 層，之後每 5 章升一層（別的版本同一課算半章），第 10 層＋9上 L2（比武小本子）＝圓滿（11）；冒險版 game.js 同一套算法
       const zjLv = q => { const k = c => (/^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : c), seen = new Set(); let u = 0;
         for (const c of Object.keys(q).sort((a, b) => String(q[a]).localeCompare(String(q[b])) || a.localeCompare(b))) { u += seen.has(k(c)) ? 0.5 : 1; seen.add(k(c)); }
-        return Object.keys(q).some(c => ['kangxuan_7a_l01', 'nanyi_7a_l01', 'hanlin2_7a_l01', 'hanlin_8a_l05', 'longteng2_b1_l01'].includes(c)) ? Math.min(10, 1 + Math.floor((u - 1) / 3)) : 0; };
+        return Object.keys(q).some(c => ['kangxuan_7a_l01', 'nanyi_7a_l01', 'hanlin2_7a_l01', 'hanlin_8a_l05', 'longteng2_b1_l01'].includes(c)) ? ((L => (L >= 10 && Object.keys(q).some(c => /^(kangxuan|nanyi|hanlin2)_9a_l02$/.test(c)) ? 11 : L))(Math.min(10, 1 + Math.floor((u - 1) / 5)))) : 0; };
       const zj0 = zjLv(st.novelqd); let zjUp = 0;
       if (!st.novelqd[d.chapter] && window.Game && Game.addXf) {
         dup = !!sk(d.chapter) && Object.keys(st.novelqd).some(k => k !== d.chapter && sk(k) === sk(d.chapter));
@@ -2541,8 +2541,8 @@
         it = { '7a_l05': 'bell', '7b_l03': 'cloak', '8a_l01': 'tea', '8a_l05': 'fire', '8b_l03': 'stone' }[sk(d.chapter) || d.chapter.replace(/^[a-z0-9]+_/, '')] || '';
         st.novelqd[d.chapter] = ymd(); save(st);   if (window.Game && Game.zjSync) setTimeout(() => { try { Game.zjSync(); } catch (e2) { /* */ } }, 1200);   // 字訣術：讀完一章看看有沒有升層（2026-12-20）
       }   // 2026-12-19 使用者：每課答完也送 1 張活動券
-      { const z1 = zjLv(st.novelqd); if (z1 > zj0 && z1 > (+st.zjShown || 0)) { zjUp = z1; st.zjShown = z1; save(st); } }   // 升層：小說頁跳全螢幕恭喜（冒險版就不再跳同一層）
-      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', zj: zjUp, chapter: d.chapter, xf, kind, tk, dup, half: dup && !kp && !tk, rb, kp, it, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
+      { const z1 = zjLv(st.novelqd); if (z1 > zj0 && z1 > (+st.sxShown || 0)) { zjUp = z1; st.sxShown = z1; save(st); } }   // 神識升層：小說頁跳全螢幕恭喜（冒險版就不再跳同一層）
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', sx: zjUp, chapter: d.chapter, xf, kind, tk, dup, half: dup && !kp && !tk, rb, kp, it, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-has-quiz' && d.chapter) {   // 這章有閱讀測驗：不給讀完金幣（2026-12-19 使用者：已經送碎片和每題答對的金幣了）
@@ -2992,7 +2992,7 @@
   @keyframes nqeBob { 50% { transform:translateY(-3px); } }`;
       document.head.appendChild(st);
     }
-    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b><br>進入探險尋找✨碎片</span>小說</button>`;
+    return `<button class="btn nqe-b ${cur ? 'primary' : ''}" data-tab="novel"><span class="nqe-tag"><b>🔥 閱讀高倍積分</b><br>進入探險尋找✨碎片</span>閱讀</button>`;
   }
   function triCss() {
     if (document.getElementById('triCss')) return;
