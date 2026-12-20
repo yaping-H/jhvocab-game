@@ -124,6 +124,14 @@ const Game = (() => {
   const RBD_NEED = 10;   // 紅豆丹碎片：10 片放進玄鐵爐煉成 1 顆紅豆丹
   const XT_NEED = 10, XT_Q = 20, luName = () => '玄鐵爐'   /* 2026-12-19 使用者：爐子只有玄鐵爐 */, xtTick = n => { if (!G.lu && (G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
   const LU_LS = 1000 /* 2026-12-19 使用者：星辰石太貴，改 1 顆極品靈石 */, ZJ_NEED = 10, zjRate = () => (G.zj ? 0.1 * G.zj : 0);   // 2026-12-19 使用者：改成 10%
+  // 小說故事道具（2026-12-20 使用者）：讀完故事裡出現那個道具的那一課（任一版本）就送，每個帳號一次，不能買也不能賣
+  const NIT = [
+    { k: 'bell', e: '🔔', n: '靜心木鈴', les: '7a_l05', d: '挑戰魔王時先響一聲提醒，魔王的第一擊傷害減半' },
+    { k: 'cloak', e: '🌫️', n: '霧隱衣', les: '7b_l03', d: '每天第一場戰鬥，自動閃過敵人一次攻擊' },
+    { k: 'tea', e: '🍃', n: '葉療茶', les: '8a_l01', d: '戰鬥中自動喝一杯回 5% 的血（用一杯少一杯，可以跟紅豆丹一起用）', n0: 3 },
+    { k: 'fire', e: '🔥', n: '火種', les: '8a_l05', d: '挑戰魔王前可以吃一顆：這一場攻擊力 ×1.3，吃了今天就很累、不能再對戰', n0: 3 },
+    { k: 'stone', e: '🪨', n: '河靈石', les: '8b_l03', d: '戰鬥運氣變穩：本來就打得贏的仗，不會因為運氣差而輸' }];
+  const nit = k => (G.it || {})[k] || 0;   // 永久道具 1／消耗品剩幾個
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
   const XF_NEED = {}, XF_LS = 10000;   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
   const xfNeed = it => XF_NEED[it.s] || 10;
@@ -1182,6 +1190,7 @@ const Game = (() => {
     if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} / 10（讀小說拿）`);
     ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（讀小說拿）`);
     if (G.rbp) ok(true, `紅豆丹 ${G.rbp} 顆（血少一半時自動回血）`);
+    for (const t of NIT) if (nit(t.k)) ok(true, `${t.e} ${t.n}${t.n0 ? ` ${nit(t.k)} 個` : ''}（${t.d}）`);
     if (G.accHist.length) {
       const cur = bossSkill(), gp = gearPower(G.eq) * (1 + zjRate());
       const need = gp > 0 ? Math.pow(bossP * 2 / gp, 2 / 3) : 9;
@@ -1200,7 +1209,7 @@ const Game = (() => {
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
-      <div class="g-inv" id="gInv">🎒 <span>✨ 仙界碎片 <b>${G.xf || 0}</b></span><span>📜 字訣碎片 <b>${G.zf || 0}</b></span><span>⛏️ 玄鐵碎片 <b>${G.xt || 0}</b></span><span>🔴 紅豆丹碎片 <b>${G.rbd || 0}</b></span><span>🔴 紅豆丹 <b>${G.rbp || 0}</b></span><span>🧩 鑰匙拼圖 <b>${(G.kp || 0) % KP}</b> / ${KP}${keys() ? `・🔑 <b>${keys()}</b>` : ''}</span><span>🎟️ 活動券 <b>${tkLeft()}</b></span></div>   <!-- 2026-12-20 使用者：我的靈石旁邊列出碎片、紅豆丹 -->
+      <div class="g-inv" id="gInv">🎒 <span>✨ 仙界碎片 <b>${G.xf || 0}</b></span><span>📜 字訣碎片 <b>${G.zf || 0}</b></span><span>⛏️ 玄鐵碎片 <b>${G.xt || 0}</b></span><span>🔴 紅豆丹碎片 <b>${G.rbd || 0}</b></span><span>🔴 紅豆丹 <b>${G.rbp || 0}</b></span><span>🧩 鑰匙拼圖 <b>${(G.kp || 0) % KP}</b> / ${KP}${keys() ? `・🔑 <b>${keys()}</b>` : ''}</span><span>🎟️ 活動券 <b>${tkLeft()}</b></span>${NIT.filter(t => nit(t.k)).map(t => `<span title="${t.d}">${t.e} ${t.n}${t.n0 ? ` <b>${nit(t.k)}</b>` : ''}</span>`).join('')}</div>${NIT.some(t => nit(t.k)) ? `<div class="g-statline small">📖 小說道具：${NIT.filter(t => nit(t.k)).map(t => `${t.e} ${t.n}（${t.d}）`).join('　')}</div>` : ''}   <!-- 2026-12-20 使用者：我的靈石旁邊列出碎片、紅豆丹 -->
       <div class="g-mine-char">
         <div class="g-char-top">
           <div class="g-char-left"><div class="g-stage">${aura(avatar(G.eq, G.look, 6))}</div>
@@ -1265,9 +1274,12 @@ const Game = (() => {
     $('#gBoss').onclick = () => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
+      if (G.fireDay === today()) { toast('🔥 你今天吃過火種，全身好累……明天再來挑戰吧！', 2600); return; }
+      const fire = nit('fire') > 0 && confirm(`要先吃一顆火種嗎？（你有 ${nit('fire')} 顆）\n這一場攻擊力 ×1.3，可是吃了之後會很累，今天就不能再對戰了。\n\n按「確定」吃一顆，按「取消」直接挑戰。`);
+      if (fire) { G.it.fire--; G.fireDay = today(); }
       G.bossDay = today(); save(true);
       const B = curBoss(), bi = BOSSES().indexOf(B), first = !bossWins(B), next = BOSSES()[bi + 1];
-      const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill() };
+      const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill(), fire };
       const foe = { name: B.name, eq: B.eq, look: B.look, skill: B.skill, boss: true, beast: B.beast, beastP: B.beastP || 0, ref: B === BOSS ? 2 : 0 };
       battle(me, foe, `boss-${today()}`, win => {
         if (win) { if (B === BOSS3) G.boss3 = (G.boss3 || 0) + 1; else if (B === BOSS2) G.boss2 = (G.boss2 || 0) + 1; else G.boss = (G.boss || 0) + 1; if (first && next) G.bSel = null; save(true); }
@@ -1320,6 +1332,7 @@ const Game = (() => {
     $('#gToShop').onclick = () => showShop(() => showArena(back));
     $('#gToChar').onclick = () => showChar(() => showArena(back));
     $('#gGo').onclick = () => {
+      if (G.fireDay === today()) { toast('🔥 你今天吃過火種，全身好累……明天再來吧！', 2600); return; }
       const me = { name: '你', eq: G.eq, look: G.look, skill };
       battle(me, foe, t.id + ':' + G.wins + ':' + G.losses, win => {
         if (win) { G.wins++; G.tickets.shift(); addCoins(2000); }
@@ -1333,15 +1346,23 @@ const Game = (() => {
   /* ---------------- 自動戰鬥動畫（約 12 秒，可跳過） ---------------- */
   function battle(me, foe, seed, onEnd, after) {
     const r = rng(seed);
-    const zj = me.eq === G.eq ? zjRate() : 0, pa = Math.round(power(me.eq, me.skill) * (1 + zj)), pb = power(foe.eq, foe.skill) + (foe.beastP || 0);
+    const zj = me.eq === G.eq ? zjRate() : 0, pb = power(foe.eq, foe.skill) + (foe.beastP || 0);
+    const left = q => Math.max(8, Math.min(85, Math.round((1 - q) * 120 + 12)));
+    // 小說故事道具（2026-12-20）：效果換算成戰力倍數；notes＝動畫裡跳出來的說明
+    const mine = me.eq === G.eq, notes = []; let mult = 1;
+    if (mine && me.fire) { mult *= 1.3; notes.push({ at: 0, t: '🔥 你吃下一顆火種，全身發燙……攻擊力 ×1.3！' }); }
+    if (mine && nit('bell') && foe.boss) { mult *= 1.05; notes.push({ at: 0, t: `🔔 靜心木鈴響了一聲……你早有準備，${foe.name}的第一擊只剩一半！` }); }
+    if (mine && nit('cloak') && G.cloakDay !== today()) { G.cloakDay = today(); save(true); mult *= 1.06; notes.push({ at: 1, t: '🌫️ 霧隱衣！你一閃身，躲過了這一擊！' }); }
+    let pa = Math.round(power(me.eq, me.skill) * (1 + zj) * mult);
+    if (mine && nit('tea') && !(pa > pb && left(pb / pa) >= 50)) { G.it.tea--; save(true); pa = Math.round(pa * 1.05); notes.push({ at: 4, heal: 5, t: `🍃 你喝了一杯葉療茶，回了 5% 的血！（還有 ${G.it.tea} 杯）` }); }
+    const stone = mine && nit('stone');   // 河靈石：戰力本來就比較高就一定贏
     // 結果：戰力比 × 一點點運氣（±6%）
     const la = 0.94 + r() * 0.12, lb = 0.94 + r() * 0.12;
-    let win = pa * la > pb * lb;
-    const left = q => Math.max(8, Math.min(85, Math.round((1 - q) * 120 + 12)));
+    let win = pa * la > pb * lb || (stone && pa >= pb);
     // 紅豆丹（2026-12-19 使用者）：帶在身上，打鬥中血量低於 50% 自動回 10% 血一次，用掉就沒了。
     // 本來就贏得輕鬆（血沒掉到一半）就不會用掉；回滿血＝多大約一半的血，所以戰力算 1.5 倍
     const pot = me.eq === G.eq && (G.rbp || 0) > 0 && !(win && left(pb / pa) >= 50);
-    if (pot) { win = pa * RBP_X * la > pb * lb; G.rbp--; save(true); }   // 一開打就扣（跳過動畫或關掉頁面也算用掉）
+    if (pot) { win = pa * RBP_X * la > pb * lb || (stone && pa * RBP_X >= pb); G.rbp--; save(true); }   // 一開打就扣（跳過動畫或關掉頁面也算用掉）
     const pe = pot ? pa * RBP_X : pa;
     // 劇本：輸的一方 HP 歸零，贏的一方剩下的 HP 跟戰力差有關
     const ratio = win ? pb / pe : pe / pb;
@@ -1368,6 +1389,11 @@ const Game = (() => {
         if (by === 'a') hits.push({ by, d: toFoe[na++] }); else { hits.push({ by, d: toMe[nb++] }); if (nb === 3) hits.push({ heal: true }); }
       }
     }
+    if (notes.length) {   // 道具說明插進動畫：at＝第幾擊之前
+      const ins = notes.map(n => ({ ...n, note: 1 })).sort((x, y) => y.at - x.at);
+      for (const n of ins) hits.splice(Math.min(n.at, hits.length), 0, n);
+    }
+    if (stone && win && pa * la <= pb * lb) notes.push({ end: 1 });
     let hpA = 100, hpB = 100;
 
     screen(`<div class="g-battle">
@@ -1395,6 +1421,12 @@ const Game = (() => {
       if (ended) return;
       if (i >= hits.length) return end();
       const h = hits[i++];
+      if (h.note) {   // 小說故事道具生效
+        if (h.heal) { hpA = Math.min(100, hpA + h.heal); show(); const fx = document.createElement('div'); fx.className = 'g-dmg ona g-dmg-heal'; fx.textContent = `+${h.heal}%`; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); }
+        $('#fA').classList.add('g-heal'); setTimeout(() => $('#fA') && $('#fA').classList.remove('g-heal'), 1100);
+        buySound(); $('#gLog').textContent = h.t;
+        timer = setTimeout(step, 1500); return;
+      }
       if (h.heal) {   // 紅豆丹生效
         hpA = Math.min(100, hpA + RBP_H); show(); $('#fA').classList.add('g-heal'); setTimeout(() => $('#fA') && $('#fA').classList.remove('g-heal'), 1100);
         const fx = document.createElement('div'); fx.className = 'g-dmg ona g-dmg-heal'; fx.textContent = `+${RBP_H}%`; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900);
@@ -1447,7 +1479,7 @@ const Game = (() => {
         const box = document.createElement('div');
         box.className = 'g-over ' + (win ? 'win' : 'lose');
         box.innerHTML = `<h2>${win ? '🏆 勝利！' : '💫 這次輸了'}</h2><p>${esc(msg)}</p>
-          <p class="muted small">你的戰力 ${fmt(pa)}　對手戰力 ${fmt(pb)}</p>${pot ? `<p class="muted small">🔴 這場用掉 1 顆紅豆丹（還有 ${G.rbp || 0} 顆）</p>` : ''}
+          <p class="muted small">你的戰力 ${fmt(pa)}　對手戰力 ${fmt(pb)}</p>${pot ? `<p class="muted small">🔴 這場用掉 1 顆紅豆丹（還有 ${G.rbp || 0} 顆）</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🪨 河靈石讓你穩住了運氣</p>' : ''}
           <div class="row" style="justify-content:center"><button class="btn primary" id="gOk">好</button></div>`;
         $('.g-battle').appendChild(box);
         hud();
@@ -1601,6 +1633,13 @@ const Game = (() => {
   founder();
   // 在其他網站（單字術-影音互動）賺的金幣：同步下來的「jhvocab-game:coinx」總數比上次算過的多，就把差的加進來
   function credit() {
+    try {   // 小說故事道具：單字術存檔 novelqd 裡有那一課（任一版本）答完 → 送一次（G.itg 記送過了）
+      const qd = (JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {};
+      const done = Object.keys(qd).map(c => c.replace(/^[a-z0-9]+_/, ''));
+      G.it = G.it || {}; G.itg = G.itg || {}; let got = 0;
+      for (const t of NIT) if (!G.itg[t.k] && done.includes(t.les)) { G.itg[t.k] = 1; G.it[t.k] = (G.it[t.k] || 0) + (t.n0 || 1); got = 1; }
+      if (got) save(true);
+    } catch (e) { /* */ }
     let x = null;
     try { x = JSON.parse(localStorage.getItem('jhvocab-game:coinx') || 'null'); } catch (e) { x = null; }
     if (!x || !x.d) return;
