@@ -1219,12 +1219,12 @@ const Game = (() => {
     const L = [], ok = (d, t) => L.push(`<li class="${d ? 'ok' : ''}">${d ? '✓' : '○'} ${t}</li>`);
     const eqd = SLOTS.filter(sl => G.eq[sl]), rf1 = eqd.filter(sl => (G.rf || {})[G.eq[sl]]).length, rf2 = eqd.filter(sl => (G.rf2 || {})[G.eq[sl]]).length;
     ok(eqd.length >= SLOTS.length, `裝備：穿了 ${eqd.length} / ${SLOTS.length} 個部位（商店買更好的）`);
-    if (eqd.length) ok(rf1 >= eqd.length, `一階淬鍊：身上裝備 ${rf1} / ${eqd.length} 件`);
+    if (eqd.length) ok(rf1 >= eqd.length, `一階淬鍊：身上裝備 ${rf1} / ${eqd.length} 件（練字點數 ${myPts().toLocaleString()}）`);   // 2026-12-20 改看練字點數
     if (G.lu) ok(true, '玄鐵爐');
     else if ((G.xt || 0) >= XT_NEED) ok(false, `玄鐵爐：碎片集滿了，再練 ${Math.max(0, XT_Q - (G.xtq || 0))} 組單字（${G.xtq || 0} / ${XT_Q}）`);
     else ok(false, `玄鐵碎片 ${G.xt || 0} / ${XT_NEED}（集滿可以做玄鐵爐）`);
-    if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} / 10（讀小說拿）`);
-    ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（讀小說拿）`);
+    if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} 片（每件 3 片＋1 顆極品靈石）`);
+    ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（小說連對 20 題有機會掉）`);
     if (G.rbp) ok(true, `紅豆丹 ${G.rbp} 顆（血少一半時自動回血）`);
     for (const t of NIT) if (nit(t.k)) ok(true, `${t.e} ${t.n}${t.n0 ? ` ${nit(t.k)} 個` : ''}（${t.d}）`);
     if (G.accHist.length) {
@@ -1272,7 +1272,7 @@ const Game = (() => {
       </div>
       <div class="card g-boss">
         <div class="g-boss-pic" ${CB.glow ? `style="background:radial-gradient(${CB.glow}66, transparent 70%)"` : ''}>${bossPic(CB, 3)}</div>
-        <div><b>${CB === BOSS ? '最終目標' : CB === BOSSES()[bossTop()] ? '新的魔王' : '以前的魔王'}：${CB.name}</b>${bossWins(CB) ? ' <span class="g-title" style="background:#2b8a3e;margin-left:4px">已擊敗</span>' : ''}<p class="muted small" style="margin:4px 0">${CB.desc || '開場把你打飛的神秘高手。'}你的戰力 <b>${fmt(bp)}</b>／${CB.beast ? '他們' : '他'}的戰力 <b>${fmt(bossP)}</b></p>
+        <div><b>第${'一二三'[BOSSES().indexOf(CB)] || ''}隻魔王：${CB.name}</b>${bossWins(CB) ? ' <span class="g-title" style="background:#2b8a3e;margin-left:4px">已擊敗</span>' : ''}<p class="muted small" style="margin:4px 0">${CB.desc || '搶走山谷之氣的高手，開場一錘就把你打飛。'}</p><p class="small" style="margin:2px 0 6px;line-height:1.6"><span style="white-space:nowrap">⚔️ 你的戰力 <b>${fmt(bp)}</b></span>　<span style="white-space:nowrap">👑 ${CB.beast ? '他們' : '他'}的戰力 <b>${fmt(bossP)}</b></span></p>
         ${growHtml(CB, bossP)}
         <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${CB.name}</button>${BOSSES().slice(0, bossTop() + 1).filter(b => b !== CB).map(b => `<button class="btn ghost small-btn g-bosssw" data-bi="${BOSSES().indexOf(b)}">${BOSSES().indexOf(b) === bossTop() ? '→ 回去挑戰' : '↺ 改打'}${b.name}</button>`).join('')}
         <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
