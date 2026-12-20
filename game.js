@@ -737,10 +737,11 @@ const Game = (() => {
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
     try { localStorage.setItem('jhvocab-game:shopseen', SHOP_NEW); } catch (e) { /* */ } const ct = document.getElementById('coinHud'); if (ct) ct.classList.remove('shopnew'); const sh = document.getElementById('shopTip'); if (sh) sh.remove();   // 進過商店：新商品看過了
-    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 天機寶鼎${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'auc' ? 'on' : ''}" id="swAuc">🔨 拍賣區</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 天機寶鼎${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
     $('#swGear').onclick = () => showShop(back);
+    $('#swAuc').onclick = () => showAuction(back);   // 拍賣區（2026-12-20 使用者：玄鐵爐、紅豆丹收進來）
     $('#swTank').onclick = () => Tank.showShop(back);
     $('#swLs').onclick = () => showExchange(back, true);
     $('#swSpin').onclick = () => showSpin(back, false, true);
@@ -1081,6 +1082,22 @@ const Game = (() => {
   // 熔爐的圖（原創）：三腳銅爐＋火焰
   (() => { const st = document.createElement('style'); st.textContent = '.g-tiles{display:flex;gap:10px;margin-top:8px}.g-tile{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border:2px solid #d6d3d1;border-radius:14px;background:#f5f5f4;color:#57534e;cursor:pointer;font:inherit}.g-tile .g-tile-pic{height:64px;display:flex;align-items:center;justify-content:center;filter:grayscale(1);opacity:.45}.g-tile .g-tile-pic svg{width:auto;height:60px}.g-tile.on{border-color:#f0b429;background:#fff8e1;color:#7a4b00;box-shadow:0 0 10px rgba(255,183,3,.35)}.g-tile.on .g-tile-pic{filter:none;opacity:1}.g-tile b{font-size:14px}.g-tile small{font-size:12px;opacity:.8}.g-furn-pop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}.g-furn-pop[hidden]{display:none}.g-furn-card{background:#fff;border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:85vh;overflow:auto;color:#333}.g-furn-card h3{margin:0 0 8px}'; document.head.appendChild(st); })();   // 我的角色：寶箱／玄鐵爐兩顆圖片按鈕（2026-12-20）
   const LU_PIC = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M14 8 q3 -5 6 0 q3 -5 6 0 q-2 4 -6 4 q-4 0 -6 -4z" fill="#ff922b"/><path d="M17 9 q3 -3 6 0 q-3 2 -6 0z" fill="#ffd43b"/><rect x="8" y="12" width="24" height="4" rx="2" fill="#a0522d"/><path d="M9 16 h22 l-2 14 q-9 4 -18 0z" fill="#c26a2b" stroke="#6b3410" stroke-width="1.5"/><rect x="15" y="20" width="10" height="5" rx="1" fill="#ffd43b" opacity=".85"/><rect x="11" y="30" width="3" height="6" fill="#6b3410"/><rect x="26" y="30" width="3" height="6" fill="#6b3410"/><rect x="18.5" y="31" width="3" height="5" fill="#6b3410"/></svg>';
+  // 🔨 拍賣區（2026-12-20 使用者「玄鐵爐跟紅豆丹可以收進去裡面」）：稀有的玄鐵爐、紅豆丹（照舊缺貨、不能賣）＋賣重複的獎品
+  function showAuction(back) {
+    screen(`<div class="stack g-page">
+      ${shopSwitch('auc')}
+      <h3 style="margin:4px 0 0">🔨 稀有拍賣品</h3>
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
+      <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
+      <h3 style="margin:8px 0 0">💰 我要賣</h3>
+      <div class="g-item"><div class="g-item-txt"><b>📦 重複的獎品</b><span class="muted">天機寶鼎抽到已經有的東西，可以賣掉換金幣（半價）。現在有 <b>${dupCount()}</b> 件</span></div><button class="btn small-btn" id="gAucDup" ${dupCount() ? '' : 'disabled'}>去賣</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToChar" style="margin-left:auto">🧍 看我的角色</button></div>
+    </div>`, { crumb: '拍賣區' });
+    bindShopSwitch(back);
+    $('#gAucDup').onclick = () => showDup(() => showAuction(back));
+    $('#gBack').onclick = () => back();
+    $('#gToChar').onclick = () => showChar(() => showAuction(back));
+  }
   function showShop(back, slot) {
     slot = slot || 'weapon';
     const list = ITEMS.filter(x => x.s === slot && (!x.gift || G.owned.includes(x.id)));
@@ -1088,8 +1105,6 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       ${shopSwitch('gear')}
       <!-- 2026-12-19 使用者：玄鐵爐和紅豆丹都標 1 顆星辰石，但永遠「缺貨」買不到（有錢也買不到）；拿到了也不能賣 -->
-      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}放進 ${ZJ_NEED} 片字訣碎片，就能煉出「字訣術」第一層：攻擊時有 10% 機會連擊兩次。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
-      <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div class="g-tabs">${SLOTS.map(s => `<button class="${s === slot ? 'on' : ''}" data-s="${s}">${SLOT_NAME[s]}</button>`).join('')}</div>
       <div class="g-shop">${list.map(it => {
         const own = G.owned.includes(it.id), worn = G.eq[it.s] === it.id;
@@ -1101,7 +1116,7 @@ const Game = (() => {
             : `<button class="btn primary small-btn" data-buy="${it.id}" ${canPay(it.p) ? '' : 'disabled'}>${canPay(it.p) ? '購買' : lack(it.p)}</button>`}
         </div>${refRow(it, own, ri)}${RTIER[it.m] ? '</div>' : ''}`;
       }).join('')}</div>
-      <div class="row"><button class="btn ghost" id="gBack">← 回去</button>${dupCount() ? `<button class="btn gbtn" id="gShopDup" style="margin-left:auto">📦 賣重複的獎品 ×${dupCount()}</button>` : ''}<button class="btn gbtn" id="gToChar" style="${dupCount() ? '' : 'margin-left:auto'}">🧍 看我的角色</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToChar" style="margin-left:auto">🧍 看我的角色</button></div>
     </div>`, { crumb: '商店' });
     { const d = document.getElementById('gShopDup'); if (d) d.onclick = () => showDup(() => showShop(back, slot)); }
     bindShopSwitch(back);
