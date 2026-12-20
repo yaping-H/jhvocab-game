@@ -386,7 +386,7 @@
           $('#syBack').onclick = () => loginCard(host, { canSkip, skipText }, done);
           return;
         }
-        if (r.status === 401) return msg('密碼不對，請再試一次');
+        if (r.status === 401) return msg(`「${id}」這個代號已經有人用了。是你的話請檢查密碼；不是的話請換一個代號（例如 ${id}2）`);   // 代號一樣＋密碼對＝登入舊帳號；密碼不對＝不會另外建一個（2026-12-20 使用者）
         if (r.status === 400) return msg('代號或密碼格式不對');
         msg('連不上雲端，請檢查網路' + (canSkip ? '，或先按「略過」' : ''));
       };
@@ -610,8 +610,10 @@
         const name = (prompt('幫小孩取個名字或暱稱（小孩不用記密碼）：') || '').trim();
         if (!name) return;
         if (/[<>]/.test(name)) return msg('名字不能有 < >');
-        if (profs().some(p => (p.kid ? p.name : p.id || '').toLowerCase() === name.slice(0, 12).toLowerCase()) && !confirm(`這台已經有一個叫「${name}」的帳號了，名字一樣之後會分不出來。還是要用這個名字嗎？（按「取消」換一個名字）`)) return;
-        msg('建立小孩帳號中…', true);
+        // 2026-12-20 使用者：名字一樣就用舊的那個帳號（像大人「代號＋密碼一樣就登入舊帳號」），不要再多建一個
+        const old = profs().find(p => p.kid && p.pw && (p.name || '').toLowerCase() === name.slice(0, 12).toLowerCase());
+        if (old) { k = { id: old.id, pw: old.pw, name: old.name, at: Date.now() }; msg(`這台已經有小孩帳號「${old.name}」，直接用這個（進度接著）`, true); }
+        else msg('建立小孩帳號中…', true);
         for (let t = 0; t < 3 && !k; t++) {
           const x = { id: 'k' + rnd(9), pw: rnd(16), name: name.slice(0, 12), at: Date.now() };
           const r = await call({ act: 'login', id: x.id, pw: x.pw, create: true }, 12000);
