@@ -1,62 +1,99 @@
 // 文法・修練御字術（2026-12-20 使用者：上排「說明」換成「文法」；每個文法點是一招，練熟一招御字術升一層）
-// 樣品：七上 4 招（每招 4～6 式）。例句盡量用小說（康軒七上）的句子。三個網站共用這個檔案（cnnread.js 按「文法」時才載入）
+// 樣品：七上 4 招（一張卡只講一個重點，每招 6～11 式）。例句盡量用小說（康軒七上）的句子。三個網站共用這個檔案（cnnread.js 按「文法」時才載入）
 window.Gram = (() => {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  /* 2026-12-20 使用者「是非訣要盡量分細一點練」：一招拆成好幾「式」，每式一張大卡片（念給他聽）→ 練 3 題 → 下一式；全部練完再一輪總複習（每式留 1 題沒練過的）
-     題目格式：['mc', 題目（___ 是空格）, [正解, 錯1, 錯2, 錯3], 說明]｜['order', 句子, 說明]｜['fix', 句子, 錯字位置, 改成, 說明]
+  /* 2026-12-20 使用者「是非訣要盡量分細一點練」「這個就要分三張卡片了」：一招拆成好幾「式」，一張卡只講一個重點
+     每式一張大卡片（念給他聽）→ 練 3 題 → 下一式；全部練完再一輪總複習（每式留 1 題沒練過的）
+     題目格式：['mc', 題目（___ 是空格；沒有 ___ 就是選句子）, [正解, 錯1, 錯2, 錯3], 說明]｜['order', 句子, 說明]｜['fix', 句子, 錯字位置, 改成, 說明]
      例句第三格＝小說第幾章（康軒七上） */
   const MOVES = [
     { id: 'g7a_be', name: '是非訣', sub: 'be 動詞的否定句、Yes/No 問句、Who…?', forms: [
-      { n: '主詞配 be 動詞', p: 'I 配 <b>am</b>；you、we、they 和兩個人以上配 <b>are</b>；he、she、it 和一個人、一樣東西配 <b>is</b>。',
-        ex: [['You are a nice boy.', '你是個好孩子。', 1], ['Hu and Nana are my friends.', '阿虎和娜娜是我的朋友。'], ['I am Kai.', '我是阿凱。']],
-        q: [['mc', 'Nana ___ fast.', ['is', 'am', 'are', 'be'], 'Nana 是一個人，用 is。'], ['mc', 'Hu and Nana ___ my friends.', ['are', 'is', 'am', 'be'], '兩個人以上用 are。'], ['fix', 'I is a student.', 1, 'am', 'I 一定配 am。']],
+      { n: 'I 配 am', p: '主詞是 <b>I</b>（我），be 動詞一定用 <b>am</b>。I am 可以縮寫成 I\'m。',
+        ex: [['I am Kai.', '我是阿凱。'], ['I am a new student.', '我是新生。']],
+        q: [['mc', 'I ___ Kai.', ['am', 'is', 'are', 'be'], 'I 配 am。'], ['fix', 'I is a student.', 1, 'am', 'I 一定配 am。'], ['order', 'I am a new student.', 'I＋am＋…']],
+        r: ['mc', 'I ___ thirteen.', ['am', 'is', 'are', 'be'], 'I 配 am。'] },
+      { n: 'you、we、they 和兩個以上配 are', p: '<b>you</b>（你、你們）、<b>we</b>（我們）、<b>they</b>（他們），還有<b>兩個人、兩樣東西以上</b>，be 動詞用 <b>are</b>。',
+        ex: [['You are a nice boy.', '你是個好孩子。', 1], ['Hu and Nana are my friends.', '阿虎和娜娜是我的朋友。'], ['We are in the same class.', '我們同班。']],
+        q: [['mc', 'Hu and Nana ___ my friends.', ['are', 'is', 'am', 'be'], '兩個人以上用 are。'], ['mc', 'We ___ in Class 3.', ['are', 'is', 'am', 'be'], 'we 配 are。'], ['fix', 'They is my friends.', 1, 'are', 'they 配 are。']],
         r: ['mc', 'You ___ a nice boy.', ['are', 'is', 'am', 'be'], 'you 配 are。'] },
-      { n: '否定：be 後面加 not', p: '說「不是」：在 am / is / are <b>後面</b>加 <b>not</b>。not 不能放在 be 前面。',
+      { n: 'he、she、it 和一個配 is', p: '<b>he</b>（他）、<b>she</b>（她）、<b>it</b>（它、牠），還有<b>一個人、一樣東西</b>，be 動詞用 <b>is</b>。',
+        ex: [['Nana is fast.', '娜娜很快。'], ['It is a big stone.', '那是一顆大石頭。']],
+        q: [['mc', 'Nana ___ fast.', ['is', 'am', 'are', 'be'], 'Nana 是一個人，用 is。'], ['mc', 'The stone ___ heavy.', ['is', 'are', 'am', 'be'], '一顆石頭用 is。'], ['fix', 'He are my brother.', 1, 'is', 'he 配 is。']],
+        r: ['mc', 'It ___ my cat.', ['is', 'are', 'am', 'be'], 'it 配 is。'] },
+      { n: '否定：be 後面加 not', p: '說「不是」：在 am / is / are 的<b>後面</b>加 <b>not</b>。not 不能放在 be 前面。',
         ex: [['Our family is not rich.', '我們家不有錢。', 1], ['I am not a teacher.', '我不是老師。']],
-        q: [['order', 'Our family is not rich.', 'not 放在 is 的後面。'], ['mc', 'Kai ___ tall. He is short.', ['is not', 'not is', 'does not', 'am not'], 'Kai 用 is，否定是 is not。'], ['fix', 'He are not my brother.', 1, 'is', 'He 是一個人，用 is。']],
-        r: ['mc', 'I ___ a teacher.', ['am not', 'is not', 'are not', 'not am'], 'I 配 am，否定是 am not。'] },
-      { n: '縮寫 isn\'t、aren\'t', p: 'is not ＝ <b>isn\'t</b>，are not ＝ <b>aren\'t</b>。<br>⚠️ am not <b>不能</b>縮寫成 amn\'t，只能寫 I\'m not。',
-        ex: [['Hu isn\'t here.', '阿虎不在這裡。'], ['They aren\'t at home.', '他們不在家。'], ['I\'m not sad.', '我不難過。']],
-        q: [['mc', 'Hu and Nana ___ at home.', ['aren\'t', 'isn\'t', 'am not', 'not'], '兩個人用 are，否定 aren\'t。'], ['mc', 'It ___ a big problem.', ['isn\'t', 'aren\'t', 'amn\'t', 'not'], 'It 用 is，否定 isn\'t。'], ['fix', 'I amn\'t sad.', 1, 'am not', 'am not 不能縮寫成 amn\'t。']],
-        r: ['mc', 'The stones ___ heavy.', ['aren\'t', 'isn\'t', 'amn\'t', 'don\'t'], 'The stones 是複數，用 aren\'t。'] },
+        q: [['order', 'Our family is not rich.', 'not 放在 is 後面。'], ['mc', 'Kai ___ tall. He is short.', ['is not', 'not is', 'does not', 'am not'], 'Kai 用 is，否定是 is not。'], ['mc', 'I ___ a teacher.', ['am not', 'not am', 'is not', 'are not'], 'I 配 am，後面加 not。']],
+        r: ['mc', 'They ___ at school.', ['are not', 'not are', 'is not', 'do not'], 'they 配 are，後面加 not。'] },
+      { n: '縮寫 isn\'t、aren\'t', p: 'is not ＝ <b>isn\'t</b><br>are not ＝ <b>aren\'t</b>',
+        ex: [['Hu isn\'t here.', '阿虎不在這裡。'], ['They aren\'t at home.', '他們不在家。']],
+        q: [['mc', 'Hu and Nana ___ at home.', ['aren\'t', 'isn\'t', 'amn\'t', 'not'], '兩個人用 are，否定 aren\'t。'], ['mc', 'It ___ a big problem.', ['isn\'t', 'aren\'t', 'amn\'t', 'not'], 'it 用 is，否定 isn\'t。'], ['order', 'Hu isn\'t here.', 'Hu＋isn\'t＋…']],
+        r: ['mc', 'The stones ___ heavy.', ['aren\'t', 'isn\'t', 'amn\'t', 'don\'t'], '石頭（複數）用 aren\'t。'] },
+      { n: 'am not 不能縮寫', p: '⚠️ am not <b>沒有</b> amn\'t 這種寫法。<br>要縮寫只能寫 <b>I\'m not</b>。',
+        ex: [['I\'m not sad.', '我不難過。'], ['I\'m not hungry.', '我不餓。']],
+        q: [['fix', 'I amn\'t sad.', 1, 'am not', 'am not 不能縮寫成 amn\'t。'], ['mc', 'I ___ hungry.', ['\'m not', 'amn\'t', 'isn\'t', 'aren\'t'], '只能寫 I\'m not。'], ['order', 'I\'m not sad.', 'I\'m＋not＋…']],
+        r: ['fix', 'I amn\'t a teacher.', 1, 'am not', '沒有 amn\'t，要寫 am not。'] },
       { n: 'Yes/No 問句：be 搬到最前面', p: '問「是不是」：把 am / is / are <b>搬到句子最前面</b>，句尾加問號。<br>He is tall. → <b>Is</b> he tall?',
         ex: [['Are you two in the same class with me?', '你們兩個跟我同班嗎？', 1], ['Is that really a problem?', '那真的是個問題嗎？', 1]],
         q: [['order', 'Is that really a problem?', '問句的 Is 放最前面。'], ['mc', '___ you a new student?', ['Are', 'Is', 'Am', 'Do'], 'you 配 are，問句 Are 放最前面。'], ['fix', 'Is they your friends?', 0, 'Are', 'they 配 are。']],
         r: ['order', 'Are you two in the same class?', 'Are 放最前面。'] },
-      { n: '簡答：Yes, he is. / No, he isn\'t.', p: '用什麼問就用什麼答：<b>Is</b> he…? → Yes, he <b>is</b>. / No, he <b>isn\'t</b>.<br>⚠️ 說 Yes 的時候<b>不縮寫</b>：Yes, they are.（不說 Yes, they\'re.）',
-        ex: [['Is Kai tall? No, he isn\'t.', '阿凱高嗎？不，他不高。'], ['Are you Nana? Yes, I am.', '你是娜娜嗎？是，我是。']],
-        q: [['mc', 'Is Kai tall? — No, he ___.', ['isn\'t', 'is', 'aren\'t', 'doesn\'t'], '用 Is 問，No 就答 isn\'t。'], ['mc', 'Are you Nana? — Yes, I ___.', ['am', 'are', 'is', '\'m'], '問 you，回答用 I am；Yes 不縮寫。'], ['mc', 'Are they friends? — Yes, ___.', ['they are', 'they\'re', 'he is', 'we are'], 'Yes 的簡答不縮寫：Yes, they are.']],
+      { n: '回答「是」：Yes, … is.', p: '用什麼問就用什麼答：<b>Is</b> he…? → Yes, he <b>is</b>.<br>⚠️ 說 Yes 的時候<b>不縮寫</b>：Yes, they are.（不能說 Yes, they\'re.）',
+        ex: [['Are you Nana? Yes, I am.', '你是娜娜嗎？是，我是。'], ['Is it real? Yes, it is.', '是真的嗎？是真的。']],
+        q: [['mc', 'Are you Nana? — Yes, I ___.', ['am', 'are', 'is', '\'m'], '問 you，用 I am 回答；Yes 不縮寫。'], ['mc', 'Are they friends? — Yes, ___.', ['they are', 'they\'re', 'he is', 'we are'], 'Yes 的簡答不縮寫。'], ['mc', 'Is he Kai? — Yes, he ___.', ['is', 'are', 'am', '\'s'], 'Yes, he is.']],
+        r: ['mc', 'Is it real? — Yes, it ___.', ['is', '\'s', 'are', 'isn\'t'], 'Yes, it is.（不縮寫）'] },
+      { n: '回答「不是」：No, … isn\'t.', p: '說 No 的時候可以縮寫：No, he <b>isn\'t</b>. / No, they <b>aren\'t</b>. / No, I\'<b>m not</b>.',
+        ex: [['Is Kai tall? No, he isn\'t.', '阿凱高嗎？不，他不高。'], ['Are they at home? No, they aren\'t.', '他們在家嗎？不，不在。']],
+        q: [['mc', 'Is Kai tall? — No, he ___.', ['isn\'t', 'is', 'aren\'t', 'doesn\'t'], '用 Is 問，No 就答 isn\'t。'], ['mc', 'Are they at home? — No, they ___.', ['aren\'t', 'isn\'t', 'don\'t', 'not'], 'No, they aren\'t.'], ['mc', 'Are you a teacher? — No, I ___.', ['\'m not', 'amn\'t', 'aren\'t', 'isn\'t'], 'No, I\'m not.']],
         r: ['mc', 'Is it a cat? — No, it ___.', ['isn\'t', 'is', 'aren\'t', 'doesn\'t'], 'No, it isn\'t.'] },
-      { n: '問「是誰」：Who', p: '不知道是誰：<b>Who is</b> …?（一個人）、<b>Who are</b> …?（兩個人以上）。回答用 He is… / They are…',
-        ex: [['Who is that man? He is Old Zhou.', '那個人是誰？他是老周。'], ['Who are they? They are Hu and Nana.', '他們是誰？他們是阿虎和娜娜。']],
-        q: [['mc', '___ is that man? — He is my father.', ['Who', 'What', 'Where', 'How'], '回答的是「誰」，所以問 Who。'], ['mc', 'Who ___ they?', ['are', 'is', 'am', 'do'], 'they 配 are。'], ['order', 'Who is that boy?', 'Who＋is＋人？']],
-        r: ['mc', 'Who ___ she? — She is Nana.', ['is', 'are', 'am', 'does'], 'she 配 is。'] }] },
+      { n: '問一個人是誰：Who is…?', p: '不知道是誰：<b>Who is</b> ＋ 一個人？回答用 He is… / She is…',
+        ex: [['Who is that man? He is Old Zhou.', '那個人是誰？他是老周。'], ['Who is she? She is Nana.', '她是誰？她是娜娜。']],
+        q: [['mc', '___ is that man? — He is my father.', ['Who', 'What', 'Where', 'How'], '回答的是「誰」，問 Who。'], ['order', 'Who is that boy?', 'Who＋is＋人？'], ['mc', 'Who ___ she? — She is Nana.', ['is', 'are', 'am', 'does'], 'she 配 is。']],
+        r: ['mc', 'Who ___ your teacher?', ['is', 'are', 'am', 'do'], '一個人用 Who is。'] },
+      { n: '問兩個以上是誰：Who are…?', p: '兩個人以上：<b>Who are</b> ＋ 他們？回答用 They are…',
+        ex: [['Who are they? They are Hu and Nana.', '他們是誰？他們是阿虎和娜娜。'], ['Who are those boys?', '那些男生是誰？']],
+        q: [['mc', 'Who ___ they?', ['are', 'is', 'am', 'do'], 'they 配 are。'], ['mc', 'Who are they? — ___ my friends.', ['They are', 'He is', 'They is', 'We are'], '回答用 They are。'], ['order', 'Who are those boys?', 'Who＋are＋…？']],
+        r: ['mc', 'Who ___ the two girls?', ['are', 'is', 'am', 'do'], '兩個人用 Who are。'] }] },
     { id: 'g7a_imp', name: '號令訣', sub: '祈使句、Please、Don\'t、Let\'s', forms: [
       { n: '動詞原形開頭', p: '叫別人做事：不用主詞，直接用<b>動詞原形</b>開頭。',
         ex: [['Eat this.', '吃下去。', 4], ['Open the door.', '打開門。'], ['Look at the stone.', '看那顆石頭。']],
-        q: [['mc', '___ the door, Kai.', ['Open', 'Opens', 'Opening', 'To open'], '祈使句用動詞原形開頭。'], ['fix', 'Sits down, please.', 0, 'Sit', '動詞原形 Sit。'], ['order', 'Look at the stone.', '動詞 Look 放最前面。']],
-        r: ['mc', '___ this, please.', ['Eat', 'Eats', 'Eating', 'Ate'], '動詞原形 Eat。'] },
-      { n: '客氣一點：please', p: '加 <b>please</b> 比較客氣，放句首或句尾都可以（放句尾前面加逗號）。形容詞前面要有 <b>be</b>：Please <b>be</b> quiet.',
-        ex: [['Please be quiet.', '請安靜。', 4], ['Sit down, please.', '請坐。']],
-        q: [['mc', '___ quiet, please.', ['Be', 'Is', 'Are', 'Being'], 'quiet 是形容詞，用 be 的原形 Be。'], ['order', 'Please be quiet.', 'Please＋be＋形容詞。'], ['mc', 'Please ___ me.', ['help', 'helps', 'helping', 'to help'], 'please 後面接動詞原形。']],
-        r: ['fix', 'Please is quiet.', 1, 'be', '祈使句用原形 be。'] },
-      { n: '叫人不要：Don\'t', p: '<b>Don\'t ＋ 動詞原形</b>。形容詞要加 be：Don\'t <b>be</b> late.',
-        ex: [['Don\'t listen to them.', '別聽他們的。', 2], ['Don\'t be late this time.', '這次不要遲到。', 4]],
-        q: [['mc', '___ eat it for fun.', ['Don\'t', 'Doesn\'t', 'Not', 'Isn\'t'], '叫人不要做：Don\'t。'], ['mc', 'Please ___ late.', ['don\'t be', 'not be', 'don\'t', 'isn\'t'], 'late 是形容詞：don\'t be late。'], ['fix', 'Don\'t talks.', 1, 'talk', 'Don\'t 後面接原形 talk。']],
-        r: ['order', 'Don\'t listen to them.', 'Don\'t＋動詞原形。'] },
+        q: [['mc', '___ the door, Kai.', ['Open', 'Opens', 'Opening', 'To open'], '祈使句用動詞原形開頭。'], ['fix', 'Sits down.', 0, 'Sit', '動詞原形 Sit。'], ['order', 'Look at the stone.', '動詞 Look 放最前面。']],
+        r: ['mc', '___ this.', ['Eat', 'Eats', 'Eating', 'Ate'], '動詞原形 Eat。'] },
+      { n: 'Please 放前面', p: '客氣一點：<b>Please ＋ 動詞原形</b>。',
+        ex: [['Please sit down.', '請坐。'], ['Please help me.', '請幫我。']],
+        q: [['mc', 'Please ___ me.', ['help', 'helps', 'helping', 'to help'], 'Please 後面接原形。'], ['order', 'Please sit down.', 'Please＋原形。'], ['fix', 'Please opens the door.', 1, 'open', '原形 open。']],
+        r: ['mc', 'Please ___ the door.', ['close', 'closes', 'closing', 'to close'], 'Please＋原形。'] },
+      { n: 'please 放後面要加逗號', p: 'please 也可以放句尾，前面加<b>逗號</b>：Sit down<b>, please</b>.',
+        ex: [['Sit down, please.', '請坐。'], ['Help me, please.', '請幫我。']],
+        q: [['order', 'Sit down, please.', '逗號＋please 放最後。'], ['mc', '選出正確的句子', ['Come here, please.', 'Come here please,', 'Comes here, please.', 'Coming here, please.'], '原形開頭，句尾逗號＋please。'], ['fix', 'Opens the door, please.', 0, 'Open', '原形 Open。']],
+        r: ['order', 'Help me, please.', '句尾逗號＋please。'] },
+      { n: '形容詞前面要加 be', p: 'quiet、careful、late 這種<b>形容詞</b>不是動作，前面要加 <b>be</b>：<b>Be</b> quiet.',
+        ex: [['Please be quiet.', '請安靜。', 4], ['Be careful!', '小心！']],
+        q: [['mc', '___ quiet, please.', ['Be', 'Is', 'Are', 'Being'], 'quiet 是形容詞，用 Be。'], ['order', 'Please be quiet.', 'Please＋be＋形容詞。'], ['fix', 'Please is quiet.', 1, 'be', '祈使句用原形 be。']],
+        r: ['mc', '___ careful!', ['Be', 'Is', 'Are', 'Being'], 'Be＋形容詞。'] },
+      { n: '叫人不要：Don\'t＋動詞原形', p: '<b>Don\'t ＋ 動詞原形</b>：叫別人不要做。',
+        ex: [['Don\'t listen to them.', '別聽他們的。', 2], ['Don\'t eat it for fun.', '不要吃著玩。', 2]],
+        q: [['mc', '___ eat it for fun.', ['Don\'t', 'Doesn\'t', 'Not', 'Isn\'t'], '叫人不要做：Don\'t。'], ['fix', 'Don\'t talks.', 1, 'talk', 'Don\'t 後面接原形。'], ['order', 'Don\'t listen to them.', 'Don\'t＋原形。']],
+        r: ['mc', 'Don\'t ___ the dog.', ['touch', 'touches', 'touching', 'to touch'], 'Don\'t＋原形。'] },
+      { n: '不要＋形容詞：Don\'t be', p: '形容詞前面一樣要 be：<b>Don\'t be</b> late.',
+        ex: [['Don\'t be late this time.', '這次不要遲到。', 4], ['Don\'t be sad.', '不要難過。']],
+        q: [['mc', 'Please ___ late.', ['don\'t be', 'not be', 'don\'t', 'isn\'t'], 'late 是形容詞：don\'t be late。'], ['order', 'Don\'t be late this time.', 'Don\'t＋be＋形容詞。'], ['fix', 'Don\'t sad.', 1, 'be sad', '形容詞前面要 be：Don\'t be sad.']],
+        r: ['mc', '___ afraid.', ['Don\'t be', 'Don\'t', 'Not be', 'Isn\'t'], 'Don\'t be＋形容詞。'] },
       { n: '一起做吧：Let\'s', p: '<b>Let\'s ＋ 動詞原形</b>：邀大家一起做。Let\'s ＝ Let us。',
         ex: [['Let\'s eat lunch together.', '我們一起吃午餐吧。', 3], ['Let\'s go home.', '我們回家吧。']],
-        q: [['mc', 'Let\'s ___ lunch together.', ['eat', 'eats', 'eating', 'to eat'], 'Let\'s 後面接原形。'], ['order', 'Let\'s eat lunch together.', 'Let\'s＋動詞原形。'], ['fix', 'Let\'s goes home.', 1, 'go', '原形 go。']],
-        r: ['mc', 'Let\'s ___ the stone.', ['lift', 'lifts', 'lifting', 'to lift'], 'Let\'s＋原形 lift。'] },
+        q: [['mc', 'Let\'s ___ lunch together.', ['eat', 'eats', 'eating', 'to eat'], 'Let\'s 後面接原形。'], ['order', 'Let\'s eat lunch together.', 'Let\'s＋原形。'], ['fix', 'Let\'s goes home.', 1, 'go', '原形 go。']],
+        r: ['mc', 'Let\'s ___ the stone.', ['lift', 'lifts', 'lifting', 'to lift'], 'Let\'s＋原形。'] },
       { n: '一起不要：Let\'s not', p: '<b>Let\'s not ＋ 動詞原形</b>。⚠️ 不能說 Let\'s don\'t…',
         ex: [['Let\'s not fight.', '我們不要打架吧。'], ['It\'s raining. Let\'s not go out.', '在下雨，我們不要出去吧。']],
         q: [['mc', 'It\'s raining. Let\'s ___ out.', ['not go', 'don\'t go', 'no go', 'not goes'], 'Let\'s not＋原形。'], ['order', 'Let\'s not fight.', 'Let\'s not＋原形。'], ['fix', 'Let\'s don\'t run.', 1, 'not', '要說 Let\'s not run.']],
         r: ['mc', 'Let\'s ___ late.', ['not be', 'don\'t be', 'not', 'no be'], 'Let\'s not be late.'] }] },
     { id: 'g7a_can', name: '能為訣', sub: '助動詞 can（肯定、否定、問句）', forms: [
-      { n: 'can＋動詞原形', p: '<b>can ＋ 動詞原形</b>：會、能、可以。不管主詞是誰，can 和後面的動詞<b>都不加 s</b>。',
-        ex: [['I can buy a lot of meat with one hundred coins.', '一百個銅板我可以買很多肉。', 2], ['Nana can run fast.', '娜娜能跑得很快。']],
-        q: [['mc', 'Kai can ___ fast.', ['run', 'runs', 'running', 'to run'], 'can 後面接原形。'], ['fix', 'She cans sing.', 1, 'can', 'can 不加 s。'], ['mc', 'My sister ___ English.', ['can speak', 'cans speak', 'can speaks', 'can to speak'], 'can＋原形，都不加 s。']],
-        r: ['fix', 'He can goes home.', 2, 'go', 'can 後面接原形 go。'] },
+      { n: 'can＋動詞原形', p: '<b>can ＋ 動詞原形</b>：會、能、可以。',
+        ex: [['I can buy a lot of meat with one hundred coins.', '一百個銅板我可以買很多肉。', 2], ['Next week, you can try again.', '下星期你可以再試一次。', 2]],
+        q: [['mc', 'Kai can ___ fast.', ['run', 'runs', 'running', 'to run'], 'can 後面接原形。'], ['fix', 'He can goes home.', 2, 'go', 'can 後面接原形 go。'], ['order', 'Nana can run fast.', 'can＋原形。']],
+        r: ['mc', 'We can ___ again.', ['try', 'tries', 'trying', 'to try'], 'can＋原形。'] },
+      { n: 'can 不加 s', p: '不管主詞是 he、she 還是一個人，<b>can 都不加 s</b>，後面的動詞也<b>不加 s</b>。',
+        ex: [['She can sing.', '她會唱歌。'], ['Hu can lift the big stone.', '阿虎舉得起那顆大石頭。']],
+        q: [['fix', 'She cans sing.', 1, 'can', 'can 不加 s。'], ['mc', 'My sister ___ English.', ['can speak', 'cans speak', 'can speaks', 'can to speak'], 'can 和動詞都不加 s。'], ['mc', 'Hu ___ lift the big stone.', ['can', 'cans', 'can to', 'is can'], 'can 不加 s。']],
+        r: ['fix', 'He cans swim.', 1, 'can', 'can 不加 s。'] },
       { n: '否定：can\'t', p: '不會、不能：<b>cannot ＝ can\'t</b>，後面一樣接動詞原形。',
         ex: [['The rabbit can\'t even stand up!', '那隻兔子連站都站不起來！', 3], ['He can\'t stay out here all night.', '他不能整晚待在外面。', 5]],
         q: [['mc', 'Nana ___ lift the stone.', ['can\'t', 'don\'t', 'isn\'t', 'not can'], '不能：can\'t。'], ['order', 'The rabbit can\'t stand up.', 'can\'t＋原形。'], ['fix', 'I can\'t to swim.', 2, '（拿掉 to）', 'can\'t 後面直接接原形，不加 to。']],
@@ -65,27 +102,43 @@ window.Gram = (() => {
         ex: [['Can you walk?', '你能走嗎？', 4], ['Can you help me?', '你可以幫我嗎？']],
         q: [['order', 'Can you walk?', 'Can 放最前面。'], ['mc', '___ you help me?', ['Can', 'Are', 'Do', 'Is'], '能不能：Can。'], ['fix', 'Can you to help me?', 2, '（拿掉 to）', 'Can you help me?']],
         r: ['mc', '___ Kai swim?', ['Can', 'Is', 'Does can', 'Cans'], 'Can＋主詞＋原形。'] },
-      { n: '簡答：Yes, I can. / No, I can\'t.', p: '用 Can 問，就用 <b>can / can\'t</b> 答：Yes, I <b>can</b>. / No, I <b>can\'t</b>.',
-        ex: [['Can you walk? I can\'t.', '你能走嗎？不能。', 4], ['Can he swim? Yes, he can.', '他會游泳嗎？會。']],
-        q: [['mc', 'Can he swim? — Yes, he ___.', ['can', 'does', 'is', 'swims'], 'Can 問，can 答。'], ['mc', 'Can you walk? — No, I ___.', ['can\'t', 'don\'t', 'am not', 'not'], 'No, I can\'t.'], ['mc', 'Can they come? — Yes, ___.', ['they can', 'they do', 'they are', 'can they'], 'Yes, they can.']],
-        r: ['mc', 'Can Nana run fast? — Yes, she ___.', ['can', 'is', 'does', 'runs'], 'Yes, she can.'] }] },
+      { n: '回答「會」：Yes, … can.', p: '用 Can 問，說會就答 <b>Yes, ＋主詞＋ can.</b>',
+        ex: [['Can he swim? Yes, he can.', '他會游泳嗎？會。'], ['Can you help me? Yes, I can.', '你可以幫我嗎？可以。']],
+        q: [['mc', 'Can he swim? — Yes, he ___.', ['can', 'does', 'is', 'swims'], 'Can 問，can 答。'], ['mc', 'Can they come? — Yes, ___.', ['they can', 'they do', 'they are', 'can they'], 'Yes, they can.'], ['mc', 'Can you help me? — Yes, I ___.', ['can', 'do', 'am', 'help'], 'Yes, I can.']],
+        r: ['mc', 'Can Nana run fast? — Yes, she ___.', ['can', 'is', 'does', 'runs'], 'Yes, she can.'] },
+      { n: '回答「不會」：No, … can\'t.', p: '說不會、不能就答 <b>No, ＋主詞＋ can\'t.</b>',
+        ex: [['Can you walk? I can\'t.', '你能走嗎？不能。', 4], ['Can Hu fly? No, he can\'t.', '阿虎會飛嗎？不會。']],
+        q: [['mc', 'Can you walk? — No, I ___.', ['can\'t', 'don\'t', 'am not', 'not'], 'No, I can\'t.'], ['mc', 'Can Hu fly? — No, he ___.', ['can\'t', 'doesn\'t', 'isn\'t', 'not'], 'No, he can\'t.'], ['mc', 'Can they see it? — No, ___.', ['they can\'t', 'they don\'t', 'they aren\'t', 'can\'t they'], 'No, they can\'t.']],
+        r: ['mc', 'Can Kai lift it? — No, he ___.', ['can\'t', 'isn\'t', 'doesn\'t', 'not'], 'No, he can\'t.'] }] },
     { id: 'g7a_ing', name: '此刻訣', sub: '現在進行式 be＋V-ing', forms: [
       { n: '正在做：be＋V-ing', p: '「現在正在做」：<b>am / is / are ＋ 動詞-ing</b>。be 動詞不能少。',
         ex: [['I\'m listening to my head.', '我在聽自己腦袋裡的聲音。', 4], ['Something bad is coming.', '有不好的事要來了。', 6]],
-        q: [['mc', 'Look! Kai ___ up the mountain.', ['is running', 'runs', 'running', 'is run'], '正在做：is＋running。'], ['mc', 'We ___ lunch now.', ['are eating', 'is eating', 'eating', 'eat'], 'We 配 are＋V-ing。'], ['fix', 'She is make a cake.', 2, 'making', '要用 V-ing。']],
+        q: [['mc', 'Look! Kai ___ up the mountain.', ['is running', 'runs', 'running', 'is run'], '正在做：is＋running。'], ['mc', 'We ___ lunch now.', ['are eating', 'is eating', 'eating', 'eat'], 'we 配 are＋V-ing。'], ['fix', 'She is make a cake.', 2, 'making', '要用 V-ing。']],
         r: ['order', 'Something bad is coming.', 'is＋coming。'] },
-      { n: '加 ing 的拼法', p: '一般直接加：read → reading<br>字尾不發音的 e：去 e 加 ing：come → <b>coming</b><br>短母音＋一個子音：重複字尾：run → <b>running</b>、sit → <b>sitting</b>、swim → <b>swimming</b>',
+      { n: '加 ing：直接加', p: '大部分的動詞<b>直接加 ing</b>：read → reading、listen → listening、cry → crying。',
+        ex: [['Kai is reading a book.', '阿凱正在看書。'], ['The girl is crying.', '那個女孩在哭。', 6]],
+        q: [['mc', 'Kai is ___ a book.', ['reading', 'readding', 'reads', 'read'], 'read 直接加 ing。'], ['mc', 'The girl is ___.', ['crying', 'criing', 'cryying', 'cry'], 'cry 直接加 ing。'], ['fix', 'I am listen to my head.', 2, 'listening', 'am＋listening。']],
+        r: ['mc', 'They are ___ games.', ['playing', 'plaing', 'playying', 'play'], 'play 直接加 ing。'] },
+      { n: '加 ing：去 e 再加', p: '字尾是不發音的 <b>e</b>：<b>去掉 e</b> 再加 ing：come → coming、make → making、write → writing。',
+        ex: [['Nana is coming home.', '娜娜正要回家。'], ['My father is making a big cake.', '我爸爸正在做一個大蛋糕。']],
+        q: [['mc', 'Nana is ___ home.', ['coming', 'comeing', 'comming', 'come'], 'come 去 e 加 ing。'], ['fix', 'My father is makeing a cake.', 3, 'making', 'make 去 e 加 ing。'], ['mc', 'We are ___ a letter.', ['writing', 'writeing', 'writting', 'write'], 'write 去 e 加 ing。']],
+        r: ['order', 'Nana is coming home.', 'is＋coming。'] },
+      { n: '加 ing：重複字尾', p: '短母音＋一個子音結尾，<b>重複最後一個字母</b>再加 ing：run → running、sit → sitting、swim → swimming。',
         ex: [['Nana is running around the stone.', '娜娜正繞著石頭跑。'], ['Hu is sitting on the chair.', '阿虎正坐在椅子上。']],
-        q: [['mc', 'Hu is ___ on the chair.', ['sitting', 'siting', 'sits', 'sit'], 'sit 要重複 t。'], ['mc', 'Nana is ___ home.', ['coming', 'comeing', 'comming', 'come'], 'come 去 e 加 ing。'], ['fix', 'I am swiming.', 2, 'swimming', 'swim 要重複 m。']],
-        r: ['mc', 'The girl is ___.', ['crying', 'criing', 'cryying', 'cry'], 'cry 直接加 ing：crying。'] },
-      { n: '否定：be＋not＋V-ing', p: '不是正在做：be 後面加 <b>not</b>：is not (isn\'t) / are not (aren\'t) ＋ V-ing。',
+        q: [['mc', 'Hu is ___ on the chair.', ['sitting', 'siting', 'sits', 'sit'], 'sit 要重複 t。'], ['fix', 'I am swiming.', 2, 'swimming', 'swim 要重複 m。'], ['mc', 'Look! Kai is ___.', ['running', 'runing', 'runs', 'run'], 'run 要重複 n。']],
+        r: ['mc', 'They are ___ in the river.', ['swimming', 'swiming', 'swims', 'swim'], 'swim 要重複 m。'] },
+      { n: '否定：be＋not＋V-ing', p: '不是正在做：be 後面加 <b>not</b>：isn\'t / aren\'t / am not ＋ V-ing。',
         ex: [['They aren\'t playing now.', '他們現在沒在玩。'], ['Kai is not running.', '阿凱沒有在跑。']],
         q: [['mc', 'They ___ playing now. They are sleeping.', ['aren\'t', 'don\'t', 'isn\'t', 'not'], 'aren\'t＋V-ing。'], ['order', 'Kai is not running.', 'is＋not＋running。'], ['fix', 'She don\'t sleeping.', 1, 'isn\'t', '進行式用 be 的否定：isn\'t。']],
         r: ['mc', 'I ___ listening.', ['am not', 'not am', 'don\'t', 'isn\'t'], 'I 配 am not。'] },
-      { n: '問句：What are you doing?', p: '問句把 be <b>搬到最前面</b>：<b>Is</b> Kai reading? 問「在做什麼」：<b>What are you doing?</b>',
-        ex: [['What are you doing?', '你在做什麼？', 4], ['Is Nana running? No, she isn\'t.', '娜娜在跑步嗎？沒有。']],
-        q: [['mc', 'What ___ you doing?', ['are', 'is', 'do', 'does'], 'you 配 are。'], ['order', 'What are you doing?', 'What＋are＋you＋doing？'], ['mc', 'Is Nana running? — No, she ___.', ['isn\'t', 'doesn\'t', 'aren\'t', 'not'], 'Is 問，isn\'t 答。']],
-        r: ['fix', 'What is they doing?', 1, 'are', 'they 配 are。'] }] }
+      { n: '問「是不是正在」：be 放前面', p: '問句把 be <b>搬到最前面</b>：<b>Is</b> Kai reading? 回答 Yes, he is. / No, he isn\'t.',
+        ex: [['Is Kai reading? Yes, he is.', '阿凱在看書嗎？是的。'], ['Is Nana running? No, she isn\'t.', '娜娜在跑步嗎？沒有。']],
+        q: [['order', 'Is Kai reading?', 'Is 放最前面。'], ['mc', '___ they playing now?', ['Are', 'Is', 'Do', 'Does'], 'they 配 Are。'], ['mc', 'Is Nana running? — No, she ___.', ['isn\'t', 'doesn\'t', 'aren\'t', 'not'], 'Is 問，isn\'t 答。']],
+        r: ['mc', '___ you listening?', ['Are', 'Is', 'Do', 'Am'], 'you 配 Are。'] },
+      { n: '問在做什麼：What … doing?', p: '問「在做什麼」：<b>What ＋ am/is/are ＋ 主詞 ＋ doing?</b>',
+        ex: [['What are you doing?', '你在做什麼？', 4], ['What is Hu doing?', '阿虎在做什麼？']],
+        q: [['mc', 'What ___ you doing?', ['are', 'is', 'do', 'does'], 'you 配 are。'], ['order', 'What are you doing?', 'What＋are＋you＋doing？'], ['fix', 'What is they doing?', 1, 'are', 'they 配 are。']],
+        r: ['mc', 'What ___ Hu doing?', ['is', 'are', 'does', 'do'], 'Hu 配 is。'] }] }
   ];
   // 課程順序（2026-12-20 使用者「照課程順序排，先選版本，再照那個版本的冊、課順序」；對照表＝國中英文文法總表）
   // h＝翰林、k＝康軒：[年級, 學期 0 上 1 下, 課（Starter／Get Ready＝0）]；null＝那個版本沒有單獨教；id＝已經做好的招式
@@ -152,21 +205,22 @@ window.Gram = (() => {
       <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="stack" style="gap:8px">${html}</div>
       <p class="muted small" style="margin:0">這是樣品：先放七上，照${VERS[v]}的課次排；🔒 的招式之後一課一課開放。</p>`;
-    root.querySelectorAll('.gr-mv[data-i]').forEach(b => (b.onclick = () => learn(MOVES[+b.dataset.i])));
+    // 2026-12-20 使用者：第一次練直接進第 1 式的字卡；練完一次以後才出現總覽（複習、選式）
+    root.querySelectorAll('.gr-mv[data-i]').forEach(b => (b.onclick = () => { const m = MOVES[+b.dataset.i]; (st().m[m.id] || {}).done ? learn(m) : form(m, 0); }));
     root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; O.set(g2); home(); }));
   }
-  function learn(m) {
+  function learn(m) {   // 練完一次以後的總覽：點哪一式就從哪一式練，或直接總複習
     root.innerHTML = `<button class="btn" id="grBack">← 招式列表</button>
       <h3 class="gr-h">${m.name}<span class="muted small" style="font-weight:400">　${esc(m.sub)}</span></h3>
-      <div class="card"><b>這一招有 ${m.forms.length} 式</b><ol class="gr-rule">${m.forms.map(f => `<li>${esc(f.n)}</li>`).join('')}</ol>
-      <p class="muted small" style="margin:0">每一式先看大卡片、聽例句，再練 3 題；全部練完有一輪總複習，答對 8 成就算練熟。</p></div>
-      <button class="btn primary big" id="grGo">⚔️ 開始第 1 式</button>`;
+      <div class="stack" style="gap:6px">${m.forms.map((f, i) => `<button class="gr-mv" data-f="${i}"><span class="gr-cn">第 ${i + 1} 式</span><span>${esc(f.n)}</span></button>`).join('')}</div>
+      <button class="btn primary big" id="grRev" style="width:100%">🌀 直接總複習</button>`;
     root.querySelector('#grBack').onclick = home;
-    root.querySelector('#grGo').onclick = () => form(m, 0);
+    root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => form(m, +b.dataset.f)));
+    root.querySelector('#grRev').onclick = () => review(m);
     window.scrollTo(0, 0);
   }
   const total = m => m.forms.length * 4;   // 每式 3 題＋總複習 1 題
-  function bar(m, done, label) { return `<div class="gr-bar"><i style="width:${Math.round(done / total(m) * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${m.name}・${label}</p>`; }
+  function bar(m, done, label) { return `<div style="text-align:right;margin:-4px 0 4px"><button class="cnr-ib2" onclick="Gram.home()">✕ 回招式列表</button></div><div class="gr-bar"><i style="width:${Math.round(done / total(m) * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${m.name}・${label}</p>`; }
   // 每一式的大卡片：重點＋例句，一進來就念例句
   function form(m, i) {
     const f = m.forms[i];
@@ -196,7 +250,7 @@ window.Gram = (() => {
         const right = b.textContent === opts[0];
         root.querySelectorAll('.gr-opts button').forEach(c => { c.disabled = true; if (c.textContent === opts[0]) c.classList.add('right'); });
         if (!right) b.classList.add('wrong');
-        say(q.replace(/___/, opts[0]).replace(/ — /, '. '));
+        say(q.includes('___') ? q.replace(/___/, opts[0]).replace(/ — /, '. ') : opts[0]);
         fb(right, why);
       }));
     } else if (x[0] === 'order') {
@@ -237,7 +291,7 @@ window.Gram = (() => {
   function done(m, ok) {
     const n = m.forms.length, need = Math.ceil(n * 0.8);
     const g = st(), r = g.m[m.id] = g.m[m.id] || { best: 0 }, was = !!r.ok, L0 = lvl();
-    r.best = Math.max(r.best || 0, ok); r.of = n; r.last = today();
+    r.best = Math.max(r.best || 0, ok); r.of = n; r.done = 1; r.last = today();
     const pass = ok >= need;
     if (pass) { r.ok = 1; r.n = Math.min(GAP.length - 1, was ? (r.n || 0) + 1 : 0); r.next = today() + GAP[r.n] * DAY; }
     else if (was) { r.n = 0; r.next = today() + DAY; }   // 複習沒過：明天再複習一次（練熟不會被拿掉）
@@ -252,5 +306,5 @@ window.Gram = (() => {
     root.querySelector('#grHome').onclick = home;
     if (pass && !was && L > L0 && O.levelUp) O.levelUp(L);
   }
-  return { MOVES, level: lvl, render(el, opts) { O = opts; root = el; css(); home(); } };
+  return { MOVES, home: () => home(), level: lvl, render(el, opts) { O = opts; root = el; css(); home(); } };
 })();
