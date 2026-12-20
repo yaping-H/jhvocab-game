@@ -2481,6 +2481,8 @@
       try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：送 1 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
+      // 防亂猜（2026-12-20 使用者）：第一次就答對不到 7 成 → 只有每題金幣，不給拼圖、道具、活動券，也不記成答完（可以重新作答再拿）
+      if (typeof d.rate === 'number' && d.rate < 0.7 && !st.novelqd[d.chapter]) { try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, low: 1, rate: d.rate }, NOVEL_URL); } catch (e2) { /* */ } return; }
       let xf = 0;
       let kind = 'xf', tk = 0, dup = false, rb = 0, kp = 0, it = '';
       // 國中三個版本（康軒、南一、翰林）同一課的故事差不多：別的版本這一課已經答完過，碎片只有 1/3 機會（2026-12-19 使用者）；活動券照送
