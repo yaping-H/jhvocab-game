@@ -1272,8 +1272,9 @@ const Game = (() => {
       </div>
       <div class="card g-boss">
         <div class="g-boss-pic" ${CB.glow ? `style="background:radial-gradient(${CB.glow}66, transparent 70%)"` : ''}>${bossPic(CB, 3)}</div>
-        <div><b>第${'一二三'[BOSSES().indexOf(CB)] || ''}隻魔王：${CB.name}</b>${bossWins(CB) ? ' <span class="g-title" style="background:#2b8a3e;margin-left:4px">已擊敗</span>' : ''}<p class="muted small" style="margin:4px 0">${CB.desc || '搶走山谷之氣的高手，開場一錘就把你打飛。'}</p><p class="small" style="margin:2px 0 6px;line-height:1.6"><span style="white-space:nowrap">⚔️ 你的戰力 <b>${fmt(bp)}</b></span>　<span style="white-space:nowrap">👑 ${CB.beast ? '他們' : '他'}的戰力 <b>${fmt(bossP)}</b></span></p>
+        <div><b>第${'一二三'[BOSSES().indexOf(CB)] || ''}隻魔王：${CB.name}</b>${bossWins(CB) ? ' <span class="g-title" style="background:#2b8a3e;margin-left:4px">已擊敗</span>' : ''}<p class="muted small" style="margin:4px 0">${CB.desc || '開場把你打飛的神秘高手。'}</p><p class="small" style="margin:2px 0 6px;line-height:1.6"><span style="white-space:nowrap">⚔️ 你的戰力 <b>${fmt(bp)}</b></span>　<span style="white-space:nowrap">👑 ${CB.beast ? '他們' : '他'}的戰力 <b>${fmt(bossP)}</b></span></p>
         ${growHtml(CB, bossP)}
+        ${CB === BOSS ? '<button class="btn gbtn" id="gPrologue" style="display:block;width:100%;font-size:1.15em;padding:12px;margin:8px 0">📜 前言：看開場劇情</button>' : ''}<!-- 2026-12-20 使用者：挑戰那一格要有大大的前言按鈕 -->
         <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${CB.name}</button>${BOSSES().slice(0, bossTop() + 1).filter(b => b !== CB).map(b => `<button class="btn ghost small-btn g-bosssw" data-bi="${BOSSES().indexOf(b)}">${BOSSES().indexOf(b) === bossTop() ? '→ 回去挑戰' : '↺ 改打'}${b.name}</button>`).join('')}
         <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
       </div>
@@ -1314,6 +1315,7 @@ const Game = (() => {
     if (window.Battle && Battle.bindCard) Battle.bindCard(me);   // 魔物挑戰（battle.js，2026-12-18）
     if (window.CnnRead) { CnnRead.bindGrowth(null, document.getElementById('gMineRealm')); $('#gMineTest').onclick = () => CnnRead.openTest(); }
     else document.querySelector('.g-mine-test').hidden = true;
+    { const pb = document.getElementById('gPrologue'); if (pb) pb.onclick = () => showIntro(() => showChar(back)); }
     $('#gBoss').onclick = () => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
