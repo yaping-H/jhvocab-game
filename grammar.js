@@ -215,21 +215,23 @@ window.Gram = (() => {
       <div class="stack" style="gap:6px">${m.forms.map((f, i) => `<button class="gr-mv" data-f="${i}"><span class="gr-cn">第 ${i + 1} 式</span><span>${esc(f.n)}</span></button>`).join('')}</div>
       <button class="btn primary big" id="grRev" style="width:100%">🌀 直接總複習</button>`;
     root.querySelector('#grBack').onclick = home;
-    root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => form(m, +b.dataset.f)));
-    root.querySelector('#grRev').onclick = () => review(m);
+    root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => form(m, +b.dataset.f, true)));   // 總覽點一式：練完那一式就回總覽
+    root.querySelector('#grRev').onclick = () => { solo = false; review(m); };
     window.scrollTo(0, 0);
   }
   const total = m => m.forms.length * 4;   // 每式 3 題＋總複習 1 題
   function bar(m, done, label) { return `<div style="text-align:right;margin:-4px 0 4px"><button class="cnr-ib2" onclick="Gram.home()">✕ 回招式列表</button></div><div class="gr-bar"><i style="width:${Math.round(done / total(m) * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${m.name}・${label}</p>`; }
   // 每一式的大卡片：重點＋例句，一進來就念例句
-  function form(m, i) {
+  let solo = false;
+  function form(m, i, one) {
+    solo = !!one;
     const f = m.forms[i];
     root.innerHTML = `${bar(m, i * 3, `第 ${i + 1} / ${m.forms.length} 式`)}
       <div class="gr-card"><div class="gr-cn">第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)}</div><div class="gr-cp">${f.p}</div>
       ${f.ex.map((e, k) => `<div class="gr-ce"><button class="gr-say" data-k="${k}" aria-label="念出來">🔊</button><div><div class="gr-cen">${esc(e[0])}</div><div class="gr-cez">${esc(e[1])}${e[2] ? `　<span class="gr-tag gr-new">小說第 ${e[2]} 章</span>` : ''}</div></div></div>`).join('')}</div>
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 練習這一式（3 題）</button>`;
     root.querySelectorAll('.gr-say').forEach(b => (b.onclick = () => say(f.ex[+b.dataset.k][0])));
-    root.querySelector('#grGo').onclick = () => quiz(m, f.q, 0, i, () => (i + 1 < m.forms.length ? form(m, i + 1) : review(m)));
+    root.querySelector('#grGo').onclick = () => quiz(m, f.q, 0, i, () => (solo ? learn(m) : i + 1 < m.forms.length ? form(m, i + 1) : review(m)));
     window.scrollTo(0, 0);
     setTimeout(() => { if (root.querySelector('.gr-card')) say(f.ex.map(e => e[0]).join(' ')); }, 400);
   }
@@ -240,7 +242,7 @@ window.Gram = (() => {
     const doneN = review ? m.forms.length * 3 + k : fi * 3 + k;
     const shell = (t, body) => { root.innerHTML = `${bar(m, doneN, label + '・' + t)}${body}<div id="grFb"></div>`; window.scrollTo(0, 0); };
     const fb = (right, why, ans) => {
-      root.querySelector('#grFb').innerHTML = `<div class="gr-why">${right ? '✅ 答對了！' : `❌ ${ans ? `正確是：<b>${esc(ans)}</b>` : '再看一次'}`}<br><span class="small">${esc(why)}</span></div><button class="btn primary big" id="grNext" style="margin-top:10px;width:100%">${k + 1 >= qs.length ? (review ? '看結果' : fi + 1 < m.forms.length ? `下一式 →` : '進入總複習 →') : '下一題'}</button>`;
+      root.querySelector('#grFb').innerHTML = `<div class="gr-why">${right ? '✅ 答對了！' : `❌ ${ans ? `正確是：<b>${esc(ans)}</b>` : '再看一次'}`}<br><span class="small">${esc(why)}</span></div><button class="btn primary big" id="grNext" style="margin-top:10px;width:100%">${k + 1 >= qs.length ? (review ? '看結果' : solo ? '回總覽' : fi + 1 < m.forms.length ? `下一式 →` : '進入總複習 →') : '下一題'}</button>`;
       root.querySelector('#grNext').onclick = () => quiz(m, qs, k + 1, fi, onEnd, ok + (right ? 1 : 0), review);
     };
     if (x[0] === 'mc') {
