@@ -1312,11 +1312,12 @@ const Game = (() => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
       if (G.fireDay === today()) { toast('🔥 你今天吃過火種，全身好累……明天再來挑戰吧！', 2600); return; }
-      const fire = nit('fire') > 0 && confirm(`要先吃一顆火種嗎？（你有 ${nit('fire')} 顆）\n這一場攻擊力 ×1.3，可是吃了之後會很累，今天就不能再對戰了。\n\n按「確定」吃一顆，按「取消」直接挑戰。`);
+      pickCarry(curBoss().name, true, () => showChar(back), cr => {
+      const fire = !!cr.fire;
       if (fire) { G.it.fire--; G.fireDay = today(); }
       G.bossDay = today(); save(true);
       const B = curBoss(), bi = BOSSES().indexOf(B), first = !bossWins(B), next = BOSSES()[bi + 1];
-      const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill(), fire };
+      const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill(), fire, rb: !!cr.rb, tea: !!cr.tea };
       const foe = { name: B.name, eq: B.eq, look: B.look, skill: B.skill, boss: true, beast: B.beast, beastP: B.beastP || 0, ref: B === BOSS ? 2 : 0 };
       battle(me, foe, `boss-${today()}`, win => {
         if (win) { if (B === BOSS3) G.boss3 = (G.boss3 || 0) + 1; else if (B === BOSS2) G.boss2 = (G.boss2 || 0) + 1; else G.boss = (G.boss || 0) + 1; if (first && next) G.bSel = null; save(true); }
@@ -1325,6 +1326,7 @@ const Game = (() => {
         if (B === BOSS2) return win ? `你打敗了${B.name}！${more}` : `${B.name}：「幽冥的鬼火，你還擋不住。」`;
         return win ? `你打敗了${BOSS.name}！你是真正的單字王！${more}` : `${BOSS.name}：「還差得遠呢！繼續學單字吧。」`;
       }, me);
+      });
     };
     document.querySelectorAll('.g-bosssw').forEach(b => { b.onclick = () => { const i = +b.dataset.bi; G.bSel = i === bossTop() ? null : i; save(true); showChar(back); }; });
   }
@@ -1370,14 +1372,40 @@ const Game = (() => {
     $('#gToChar').onclick = () => showChar(() => showArena(back));
     $('#gGo').onclick = () => {
       if (G.fireDay === today()) { toast('🔥 你今天吃過火種，全身好累……明天再來吧！', 2600); return; }
-      const me = { name: '你', eq: G.eq, look: G.look, skill };
+      pickCarry(foe.name, false, () => showArena(back), cr => {
+      const me = { name: '你', eq: G.eq, look: G.look, skill, rb: !!cr.rb, tea: !!cr.tea };
       battle(me, foe, t.id + ':' + G.wins + ':' + G.losses, win => {
         if (win) { G.wins++; G.tickets.shift(); addCoins(2000); }
         else G.losses++;
         save(true);
         return win ? `你贏了！升到 Lv.${level()}，還得到 2,000 金幣獎勵！` : '這次輸了，但什麼都沒有被扣。活動券還在，買新裝備或把複習做完，再來挑戰！';
       }, () => showArena(back));
+      });
     };
+  }
+
+  /* ---------------- 開打前：選擇要帶的道具（2026-12-20 使用者「重要的丹藥要問他們要用什麼」）----------------
+     紅豆丹、葉療茶、火種都是用掉就沒了的：預設都不帶，勾了才會在這一場用（紅豆丹、葉療茶還是血少一半才會用，沒用到就不會扣）
+     木鈴、霧隱衣、河靈石是永久的，照舊自動生效。身上沒有消耗品就直接開打 */
+  function pickCarry(foeName, isBoss, back, go) {
+    const L = [];
+    if ((G.rbp || 0) > 0) L.push({ k: 'rb', e: '🔴', n: '紅豆丹', have: G.rbp, d: '血少一半時回 10% 血，戰力約 ×1.1（本來就贏得輕鬆就不會用掉）' });
+    if (nit('tea') > 0) L.push({ k: 'tea', e: '🍃', n: '葉療茶', have: nit('tea'), d: '快輸的時候喝一杯，回 5% 血（贏得輕鬆就不會用掉）' });
+    if (isBoss && nit('fire') > 0) L.push({ k: 'fire', e: '🔥', n: '火種', have: nit('fire'), d: '開打就吃：攻擊力 ×1.3，可是今天就不能再對戰' });
+    if (!L.length) return go({});
+    const perm = NIT.filter(x => !x.n0 && nit(x.k)).map(x => x.e + ' ' + x.n).join('、');
+    screen(`<div class="stack g-page">
+      <div class="g-head"><h2>🎒 要帶什麼道具？</h2></div>
+      <p class="muted small" style="margin:0">對手：<b>${esc(foeName)}</b>。下面這些用掉就沒了，<b>勾了才會帶</b>，沒勾的不會被用掉。</p>
+      <div class="g-shop">${L.map(x => `<label class="g-item" style="cursor:pointer"><div class="g-item-pic" style="font-size:34px;display:flex;align-items:center;justify-content:center">${x.e}</div>
+        <div class="g-item-txt"><b>${x.n}</b><span class="muted">${x.d}</span><span class="g-price">你有 ${x.have} 個</span></div>
+        <input type="checkbox" data-carry="${x.k}" style="width:28px;height:28px;flex-shrink:0"></label>`).join('')}</div>
+      ${perm ? `<p class="muted small" style="margin:0">永久道具會自動生效：${perm}</p>` : ''}
+      <div class="row" style="justify-content:center"><button class="btn primary big" id="gCarryGo">⚔️ 開始${isBoss ? '挑戰' : '對戰'}</button></div>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
+    </div>`, { crumb: '攜帶道具' });
+    $('#gBack').onclick = back;
+    $('#gCarryGo').onclick = () => { const cr = {}; $$('[data-carry]').forEach(c => { if (c.checked) cr[c.dataset.carry] = 1; }); go(cr); };
   }
 
   /* ---------------- 自動戰鬥動畫（約 12 秒，可跳過） ---------------- */
@@ -1391,14 +1419,14 @@ const Game = (() => {
     if (mine && nit('bell') && foe.boss) { mult *= 1.05; notes.push({ at: 0, t: `🔔 靜心木鈴響了一聲……你早有準備，${foe.name}的第一擊只剩一半！` }); }
     if (mine && nit('cloak') && G.cloakDay !== today()) { G.cloakDay = today(); save(true); mult *= 1.06; notes.push({ at: 1, t: '🌫️ 霧隱衣！你一閃身，躲過了這一擊！' }); }
     let pa = Math.round(power(me.eq, me.skill) * (1 + zj) * mult);
-    if (mine && nit('tea') && !(pa > pb && left(pb / pa) >= 50)) { G.it.tea--; save(true); pa = Math.round(pa * 1.05); notes.push({ at: 4, heal: 5, t: `🍃 你喝了一杯葉療茶，回了 5% 的血！（還有 ${G.it.tea} 杯）` }); }
+    if (mine && me.tea && nit('tea') && !(pa > pb && left(pb / pa) >= 50)) { G.it.tea--; save(true); pa = Math.round(pa * 1.05); notes.push({ at: 4, heal: 5, t: `🍃 你喝了一杯葉療茶，回了 5% 的血！（還有 ${G.it.tea} 杯）` }); }
     const stone = mine && nit('stone');   // 河靈石：戰力本來就比較高就一定贏
     // 結果：戰力比 × 一點點運氣（±6%）
     const la = 0.94 + r() * 0.12, lb = 0.94 + r() * 0.12;
     let win = pa * la > pb * lb || (stone && pa >= pb);
     // 紅豆丹（2026-12-19 使用者）：帶在身上，打鬥中血量低於 50% 自動回 10% 血一次，用掉就沒了。
     // 本來就贏得輕鬆（血沒掉到一半）就不會用掉；回滿血＝多大約一半的血，所以戰力算 1.5 倍
-    const pot = me.eq === G.eq && (G.rbp || 0) > 0 && !(win && left(pb / pa) >= 50);
+    const pot = me.eq === G.eq && me.rb && (G.rbp || 0) > 0 && !(win && left(pb / pa) >= 50);   // 2026-12-20 使用者：要玩家開打前自己選要帶，才會用
     if (pot) { win = pa * RBP_X * la > pb * lb || (stone && pa * RBP_X >= pb); G.rbp--; save(true); }   // 一開打就扣（跳過動畫或關掉頁面也算用掉）
     const pe = pot ? pa * RBP_X : pa;
     // 劇本：輸的一方 HP 歸零，贏的一方剩下的 HP 跟戰力差有關

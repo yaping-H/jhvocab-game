@@ -2511,10 +2511,8 @@
         // 別的版本讀過同一課：獎勵都算半份，累計起來（2026-12-20 使用者「本來一章一張活動券，變成兩章一張」）；存在 nqh（跟著帳號同步）
         let full = !dup;
         if (dup) { st.nqh = (+st.nqh || 0) + 0.5; if (st.nqh >= 1) { st.nqh -= 1; full = true; } st.nqs_t = Date.now(); }
-        if (sk(d.chapter) === '7a_l02' && Game.addRb) {
-          if (!dup) { Game.addRb(); rb = 1; }
-          else { st.nqrb = (+st.nqrb || 0) + 0.5; if (st.nqrb >= 1) { st.nqrb -= 1; Game.addRb(); rb = 1; } st.nqs_t = Date.now(); }
-        }
+        // 紅豆丹那一課（2026-12-20 使用者「不同版本的都可以再給一次紅豆丹」）：每個版本第一次答完都給 1 顆完整的，不打對折
+        if (sk(d.chapter) === '7a_l02' && Game.addRb) { Game.addRb(); rb = 1; }
         const half = () => full;
         // 2026-12-20 使用者：讀完一章不再直接給仙界／字訣碎片（碎片統一從寶箱拿），改送 1 片鑰匙拼圖（不受一天 1 片的限制，也算練完 1 組）；別的版本讀過同一課只有 1/3 機會
         if (Game.addKp && half()) { Game.addKp(); kp = 1; }
