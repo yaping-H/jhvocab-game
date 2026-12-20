@@ -2463,7 +2463,7 @@
       } catch (e2) { /* */ }
       // 2026-12-20 使用者「每次回去都回到第一章」：記住最後讀的那一章（跟著帳號），下次打開小說直接到那一章
       try { if (typeof d.url === 'string' && d.url.indexOf(NOVEL_URL + '/') === 0) { const sv = load(); sv.novelLast = { u: d.url.split('#')[0], t: Date.now() }; save(sv); } } catch (e2) { /* */ }
-      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, prog, ev: NQE.on() ? { x: NQE.x, end: NQE.end } : null }, NOVEL_URL); } catch (e2) { /* */ } });
+      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, nqs: +(load().nqs) || 0, prog, ev: NQE.on() ? { x: NQE.x, end: NQE.end } : null }, NOVEL_URL); } catch (e2) { /* */ } });
     } else if (d.type === 'wordshu-novel-quiz-prog' && d.chapter) {   // 小說測驗翻頁／答題：進度存進存檔（2026-12-20）
       const sv = load(); sv.novelqp = sv.novelqp || {};
       const o = sv.novelqp[d.chapter] || { page: 0, ans: {} }, a = d.ans && typeof d.ans === 'object' ? d.ans : {};
@@ -2495,7 +2495,7 @@
         s2.nqs_t = Date.now(); save(s2);
       }
       // 告訴小說那一頁：真的加了多少（小說那邊在按鈕上跳「+3,000」、放金幣聲；0＝這題拿過了）（2026-12-19 使用者）
-      try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got, sh, half: rev, streak: cnt ? (+(load().nqs) || 0) : undefined }, NOVEL_URL); } catch (e2) { /* */ }
+      try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got, sh, half: rev, streak: cnt ? (+(load().nqs) || 0) : undefined, nqs: +(load().nqs) || 0 }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-novel-quiz-miss' && d.chapter) {   // 答錯：改成累計以後不歸零（2026-12-20 使用者），不做事
     } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：送 1 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
