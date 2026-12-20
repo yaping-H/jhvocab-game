@@ -1225,7 +1225,7 @@ const Game = (() => {
           ${!G.lu && G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">淬鍊成玄鐵爐</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能淬鍊成玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : '　集滿就能開始淬鍊玄鐵爐'}</div>` : ''}
           ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：攻擊時 ${Math.round(zjRate() * 100)}% 機會連擊兩次</div>` : G.lu ? `<div class="g-statline">🔥 ${luName()}：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……要有「玄鐵爐」才能把它們煉成字訣術' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
-          <div class="g-mine-btns"><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? '🎁 寶箱（待開）' : '🎁 ' + chTease()} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+          <div class="g-mine-btns"><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? (keys() ? '🎁 找到 1 個寶箱，可以打開了！' : '🎁 找到 1 個寶箱（待開）') : '🎁 再練 ' + chLeft() + ' 組（單字或小說一章）就找到寶箱'} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
         </div>
       </div>
       <div class="card g-boss">
