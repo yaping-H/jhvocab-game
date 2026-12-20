@@ -1690,7 +1690,14 @@ const Game = (() => {
       const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rb-fix:' + Sync.id));
       const h = [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
       if (h !== '85578b9acefb779b9b4267afe5ec284ee06b295c20a6cd4a44af6689108890fd' || G.rbfix1) return;
-      G.rbp = (G.rbp || 0) + 1; G.rbfix1 = 1; save(true); hud(); toast('🔴 補回 1 顆紅豆丹', 2600);
+      G.rbp = (G.rbp || 0) + 1; G.rbfix1 = 1;
+      // 同步弄丟的小說第 1～3 章獎勵（照現在的規則：每章 1 片鑰匙拼圖＋1 張活動券），也把這 3 章記回「答完」免得重拿
+      if (!G.nfix1) {
+        G.nfix1 = 1; G.kp = (G.kp || 0) + 3;
+        for (let i = 0; i < 3; i++) G.tickets.push({ g: 'ws', title: '單字術', d: (typeof today === 'function' ? today() : Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)), id: 'nfix1-' + i });
+        try { const K = 'jhvocab-game:cnnread', cr = JSON.parse(localStorage.getItem(K) || '{}'); cr.novelqd = cr.novelqd || {}; ['kangxuan_7a_l01', 'kangxuan_7a_l02', 'kangxuan_7a_l03'].forEach(c => { if (!cr.novelqd[c]) cr.novelqd[c] = '2026-12-20'; }); localStorage.setItem(K, JSON.stringify(cr)); } catch (e) { /* */ }
+      }
+      save(true); hud(); toast('🔴 補回 1 顆紅豆丹，還有小說前 3 章的 3 片鑰匙拼圖、3 張活動券', 3600);
     } catch (e) { /* */ }
   })();
   // 練習畫面右邊的寶箱進度（2026-12-18 使用者）：還沒發現＝練了幾組／3；發現了＝鑰匙拼圖幾片／4
