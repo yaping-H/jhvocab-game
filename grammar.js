@@ -1472,7 +1472,9 @@ window.Gram = (() => {
   function buildQs(m, f) {   // 一式的練習：照題型順序，每種 2 題（自己寫的題目優先）
     const P = pools(m, f), on = qm(), out = [];
     P.fix = P.fix.filter(x => x[2] < 9);   // 一鍵作答：錯字要在 1～9 之內
-    for (const [k] of MODES) if (on[k]) out.push(...(k === 'tf' ? shuf(P.tf) : P[k]).slice(0, k === 'order' ? 1 : 2));
+    // 2026-12-20 使用者「連對 3 題才跳過」：題型輪流排（選對、選錯、是非、選對、選錯、是非…），前 3 題剛好各一種
+    const per = MODES.filter(([k]) => on[k]).map(([k]) => (k === 'tf' ? shuf(P.tf) : P[k]).slice(0, k === 'order' ? 1 : 2));
+    for (let i = 0; i < 2; i++) per.forEach(a => { if (a[i]) out.push(a[i]); });
     return out.length ? out : P.mc.slice(0, 2);
   }
   function reviewQ(m, f) {   // 總複習每式 1 題：留下來的那題，題型沒勾就換一題勾了的
@@ -1511,8 +1513,8 @@ window.Gram = (() => {
     };   // 2026-12-20 使用者：題型大字、整頁字放大
     const fb = (right, why, ans) => {
       root.querySelector('#grFb').innerHTML = `<div class="gr-why">${right ? '✅ 答對了！' : `❌ ${ans ? `正確是：<b>${esc(ans)}</b>` : '再看一次'}`}<br><span>${esc(why)}</span></div><button class="btn primary big" id="grNext" style="margin-top:10px;width:100%">${x.extra ? '繼續 →' : k + 1 >= qs.length ? (review ? '看結果' : solo ? '回總覽' : fi + 1 < m.forms.length ? `下一式 →` : '進入總複習 →') : '下一題'}</button>`;
-      const nx = root.querySelector('#grNext'); const skip = !review && k === 1 && ok + (right ? 1 : 0) === 2 && qs.length > 2;   // 前兩題都對：這一式剩下的題跳過
-      if (skip) nx.textContent = solo ? '兩題都對！回總覽' : fi + 1 < m.forms.length ? '兩題都對！下一式 →' : '兩題都對！進入總複習 →';
+      const nx = root.querySelector('#grNext'); const skip = !review && k === 2 && ok + (right ? 1 : 0) === 3 && qs.length > 3;   // 2026-12-20 使用者：連對 3 題（選對、選錯、是非各一）才跳過這一式剩下的題（原本前兩題對就跳）
+      if (skip) nx.textContent = solo ? '連對 3 題！回總覽' : fi + 1 < m.forms.length ? '連對 3 題！下一式 →' : '連對 3 題！進入總複習 →';
       const go = () => (skip ? onEnd(2) : quiz(m, qs, k + 1, fi, onEnd, ok + (right ? 1 : 0), review));
       // 2026-12-20 使用者：答錯就回法卡只念重點和說明（不念例句），再補答 2 題；同一式只補一次，補答又錯就給正確答案往下
       const cfi = review ? x.fi || 0 : fi, need = !right && !x.extra && !remDone.has(cfi);
