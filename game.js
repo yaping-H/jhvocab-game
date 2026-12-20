@@ -1098,7 +1098,7 @@ const Game = (() => {
     $('#gAucDup').onclick = () => showDup(() => showAuction(back));
     // 玩家寄賣（market.js，打開拍賣區才載入；2026-12-20 使用者）
     { const box = document.getElementById('mkBox'), go = () => window.Market && box.isConnected && Market.mount(box, () => {});
-      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=3'; sc.onload = go; document.head.appendChild(sc); } }
+      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=4'; sc.onload = go; document.head.appendChild(sc); } }
     $('#gBack').onclick = () => back();
     $('#gToChar').onclick = () => showChar(() => showAuction(back));
   }
@@ -1753,5 +1753,6 @@ const Game = (() => {
   setInterval(() => claimGifts().catch(() => {}), 60000);   // 剛登入、雲端存檔剛載入完也會送到
   const chestProg = () => (G.on ? { found: !!chf(), n: G.chq || 0, need: CH_N, kp: (G.kp || 0) % KP, kpn: KP, keys: keys() } : null);
   return { chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+    _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

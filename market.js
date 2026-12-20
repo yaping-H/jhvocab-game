@@ -17,7 +17,7 @@
   const login = () => { const a = acc(); return !!(a.id && a.pw); };
   const fmt = n => Math.round(+n || 0).toLocaleString('en-US');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const A = () => Game._gift;
+  const A = () => Game._mk;
   const CNT = [{ f: 'rbp', n: '🔴 紅豆丹', p: 10000 * 10000 }, { f: 'xf', n: '✨ 仙界碎片', p: 300000 }, { f: 'zf', n: '📜 字訣碎片', p: 300000 }, { f: 'xt', n: '⛏️ 玄鐵碎片', p: 300000 }];
   const LS_COIN = 10000, LU_COIN = 1000 * LS_COIN;
 
@@ -36,7 +36,13 @@
   //   不能寄賣：商店的裝備、靈石、重複的獎品（都是商店有的東西）、還沒長大的魚
   //   可以寄賣：紅豆丹、玄鐵爐、各種碎片、長成大魚以上的魚（商店買不到）
   function sellables() {
-    const G = A().G(), out = [];
+    const g = A(), G = g.G(), out = [];
+    // 淬鍊過的裝備（2026-12-20 使用者「除非有淬鍊過，商店買不到的」）：沒穿在身上的才能賣，買的人拿到的也是淬鍊過的
+    const worn = Object.values(G.eq || {});
+    for (const id of Object.keys(G.rf || {})) {
+      const it = g.ITEM[id]; if (!it || it.gift || !(G.owned || []).includes(id) || !g.RTIER || !g.RTIER[it.m]) continue;
+      out.push({ key: 'own|gear:' + id, rf: id, n: '⚒️ ' + ((G.rf2 || {})[id] ? '仙・' : '') + g.refName(it) + '（淬鍊過的' + it.n + '）' + (worn.includes(id) ? '・穿在身上，先換下來才能賣' : ''), max: 1, unit: (it.p || 0) + g.RTIER[it.m].cost * LS_COIN, worn: worn.includes(id) });
+    }
     for (const c of CNT) if ((G[c.f] || 0) > 0) out.push({ key: 'q|' + c.f, n: c.n, max: G[c.f], unit: c.p });
     if (G.lu) out.push({ key: 'lu', n: '🔥 玄鐵爐', max: 1, unit: LU_COIN });
     try { if (typeof Tank !== 'undefined' && Tank.sellFish) for (const f of Tank.sellFish()) if (f.big) out.push({ key: 'fish|' + f.u, n: f.n, max: 1, unit: f.p }); } catch (e) { /* */ }
@@ -49,7 +55,7 @@
     else if (it.key === 'lu') b.lu = 1;
     else if (it.key.startsWith('q|')) b.q[it.key.slice(2)] = qty;
     else if (it.key.startsWith('fish|')) b.f = [];   // 上架時才把魚拿出來放進去（take）
-    else { const k = it.key.slice(it.key.indexOf('|') + 1); for (let i = 0; i < qty; i++) b.k.push(k); }
+    else { const k = it.key.slice(it.key.indexOf('|') + 1); for (let i = 0; i < qty; i++) b.k.push(k); if (it.rf) { b.rf = [it.rf]; if ((A().G().rf2 || {})[it.rf]) b.rf2 = [it.rf]; } }
     b.kn = {}; for (const k of b.k) { const x = g.prizeOf(k); b.kn[k] = x ? x.n : '一件寶物'; }
     b.s = (qty > 1 ? `${it.n.replace(/（.*）/, '')} ×${fmt(qty)}` : it.n.replace(/（.*）/, ''));
     return b;
@@ -60,7 +66,7 @@
     if (it.key === 'ls') G.ls -= qty;
     else if (it.key === 'lu') G.lu = 0;
     else if (it.key.startsWith('q|')) { const f = it.key.slice(2); G[f] = (G[f] || 0) - qty; }
-    else if (it.key.startsWith('own|')) { const id = it.key.slice(9); G.owned = G.owned.filter(x => x !== id); if (G.rf) delete G.rf[id]; if (G.rfOff) delete G.rfOff[id]; }
+    else if (it.key.startsWith('own|')) { const id = it.key.slice(9); G.owned = G.owned.filter(x => x !== id); if (G.rf) delete G.rf[id]; if (G.rf2) delete G.rf2[id]; if (G.rfOff) delete G.rfOff[id]; }
     else { const k = it.key.slice(4); G.dup[k] = (G.dup[k] || 0) - qty; if (G.dup[k] <= 0) delete G.dup[k]; }
     return true;
   }
@@ -73,6 +79,7 @@
       if (typeof k !== 'string' || /^(coin|ls):/.test(k) || !g.prizeOf(k)) continue;
       try { const x = g.grant(k); got.push(x.n + (x.dup ? '（你已經有了，放進「📦 重複的獎品」）' : '')); } catch (e) { /* */ }
     }
+    for (const id of (Array.isArray(b.rf) ? b.rf : []).slice(0, 5)) if (g.ITEM[id] && (G.owned || []).includes(id)) { (G.rf = G.rf || {})[id] = Date.now(); if (G.rfOff) delete G.rfOff[id]; const x2 = (Array.isArray(b.rf2) ? b.rf2 : []).includes(id); if (x2) (G.rf2 = G.rf2 || {})[id] = Date.now(); got.push('⚒️ 已經淬鍊過：' + (x2 ? '仙・' : '') + g.refName(g.ITEM[id])); }
     for (const f of (Array.isArray(b.f) ? b.f : []).slice(0, 5)) { try { if (typeof Tank !== 'undefined' && Tank.putFish(f)) got.push('🐠 一條靈魚（放進靈魚池，滿了就放收納箱）'); } catch (e) { /* */ } }
     return got;
   }
@@ -109,7 +116,7 @@
           <label>價錢（金幣） <input id="mkP" type="number" inputmode="numeric" min="1" placeholder="自己定價"></label>
           <div class="mk-note" id="mkInfo"></div>
           <button class="btn primary" id="mkGo">上架</button></div>`}
-        <p class="mk-note">可以寄賣的是商店買不到的東西：紅豆丹、玄鐵爐、各種碎片、養成大魚的魚。商店買得到的（裝備、靈石、重複的獎品）請賣給商店。看不到是誰賣的。上架的東西會先從你身上拿走，有人買之前隨時可以下架拿回來。賣掉後扣 10% 手續費，回到拍賣區領錢。</p>
+        <p class="mk-note">可以寄賣的是商店買不到的東西：紅豆丹、玄鐵爐、各種碎片、淬鍊過的裝備、養成大魚的魚。商店買得到的（裝備、靈石、重複的獎品）請賣給商店。看不到是誰賣的。上架的東西會先從你身上拿走，有人買之前隨時可以下架拿回來。賣掉後扣 10% 手續費，回到拍賣區領錢。</p>
       </div>`;
     el.querySelectorAll('[data-claim]').forEach(b => b.onclick = async () => {
       b.disabled = true;
@@ -159,6 +166,7 @@
       };
       sel.onchange = () => { q.value = 1; upd(); }; q.oninput = upd; p.oninput = upd; upd();
       go.onclick = async () => {
+        if (cur().worn) { alert('這件穿在身上，先到「我的角色」換下來才能賣。'); return; }
         const o = cur(), n = Math.max(1, Math.min(o.max, Math.floor(+q.value || 1))), pr = Math.floor(+p.value || 0);
         if (!pr || pr > o.unit * n * MAXX) return;
         const b = pack(o, n);
