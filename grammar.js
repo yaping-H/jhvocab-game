@@ -1320,7 +1320,7 @@ window.Gram = (() => {
     const S = SP(); if (!S) return say(f.ex.map(e => e[0]).join(' '));
     try { S.stop(); } catch (e) { /* */ }
     const glow = on => root && root.classList.toggle('gr-glow', on);   // 2026-12-20 使用者：念上面時，例句裡的主角先亮起來
-    if (what !== 'ex') { glow(true); for (let n = 0; n < 2; n++) { if (!(await S.say(zhTxt(f.n), 1, null, true))) return; if (!(await S.wait(300))) return; }   // 2026-12-20 使用者：第一行是重點，念兩次
+    if (what !== 'ex') { glow(true); for (let n = 0; n < 3; n++) { if (!(await S.say(zhTxt(f.n), 1, null, true))) return; if (!(await S.wait(300))) return; }   // 2026-12-20 使用者：第一行是重點，念三次（原本兩次，小孩玩太快）
       if (!(await S.say(zhTxt(f.p), 1, null, true))) return; if (what === 'p') return; if (!(await S.wait(2000))) return; }   // 2026-12-20 使用者：念完上面先停一下消化，再念例句
     glow(false);
     const hl = k => root && root.querySelectorAll('[data-exk]').forEach(el => el.classList.toggle('gr-on', +el.dataset.exk === k));
@@ -1404,7 +1404,7 @@ window.Gram = (() => {
       <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="gr-qm"><span class="small muted">練習模式</span><br>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
       <div class="stack" style="gap:8px">${html}</div>
-      <p class="muted small" style="margin:0">照${VERS[v]}的課次排；🔒 的招式之後一課一課開放。</p>`;
+      <p class="muted small" style="margin:0">照${VERS[v]}的課次排。</p>`;
     // 2026-12-20 使用者：第一次練直接進第 1 式的字卡；練完一次以後才出現總覽（複習、選式）
     root.querySelectorAll('.gr-mv[data-i]').forEach(b => (b.onclick = () => openMove(MOVES[+b.dataset.i])));   // 2026-12-20：中途離開，下次從那一式接著練
     root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; O.set(g2); home(); }));
