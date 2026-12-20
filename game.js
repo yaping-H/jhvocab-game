@@ -321,7 +321,8 @@ const Game = (() => {
      開出什麼：CHEST 這張表（機率加起來 1） */
   const KP = 4;
   // 2026-12-19 使用者：寶箱難開，給高級物機率高一點（金幣、魚飼料少一點）
-  const CHEST = [[0.10, 'coin:1000'], [0.10, 'coin:2000'], [0.05, 'coin:3000'], [0.25, 'ls:1'], [0.10, 'food'], [0.25, 'ls:3'], [0.15, 'ls:10']];
+  // 一般品（2026-12-20 使用者：金幣 8、魚飼料 4、1 顆下品 6、3 顆下品 6、中品 6 的比例）
+  const CHEST = [[0.11, 'coin:1000'], [0.11, 'coin:2000'], [0.05, 'coin:3000'], [0.20, 'ls:1'], [0.13, 'food'], [0.20, 'ls:3'], [0.20, 'ls:10']];
   const keys = () => Math.floor((G.kp || 0) / KP);
   // 發現寶箱（2026-12-16 使用者）：練完 3 組新單字才「發現」一個寶箱（跳出來一次），角色畫面才有待開的寶箱；開掉之後再練 3 組才會發現下一個
   //   存檔：G.chf＝有沒有待開的寶箱（1／0），G.chq＝這次已經練了幾組。舊資料：手上已經有鑰匙的，直接算有一個待開
@@ -387,12 +388,14 @@ const Game = (() => {
         if (key === 'food') { const g = Tank.grantPrize('food'); msg = `🎉 開到「${g.n}」！已經放進靈魚池`; }
         else if (k === 'ls' && !LSN[+v]) { G.ls = (G.ls || 0) + (+v); save(true); msg = `🎉 開到 <b>${v} 顆下品靈石</b>！已經放進靈石袋`; }
         else msg = grant(key).msg.replace('抽到', '開到');
-        if (!G.lu && Math.random() < 0.5) { const n = 1;   /* 2026-12-19 使用者：玄鐵碎片不固定給，50% 掉 1 片 */ // 2026-12-19 使用者：寶箱先固定送 1 片；說明不寫（「寶箱不要說，這是驚喜」）
-          G.xt = (G.xt || 0) + n; save(true); msg += `<br>⛏️ 還掉出 <b>${n} 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
-        // 2026-12-19 使用者：寶箱還有 20% 掉 1 片仙界碎片、5% 掉 1 顆紅豆丹（驚喜，不寫在說明）
-        if (Math.random() < 0.4) { G.xf = (G.xf || 0) + 1; save(true); msg += `<br>✨ 還掉出 <b>1 片仙界碎片</b>！（你有 ${G.xf} 片）`; }
-        if (Math.random() < 0.4) { G.zf = (G.zf || 0) + 1; save(true); msg += `<br>📜 還掉出 <b>1 片字訣碎片</b>！（你有 ${G.zf} 片）`; }   // 2026-12-19 使用者：寶箱也掉字訣碎片，跟仙界碎片同機率
-        if (Math.random() < 0.3) { G.rbd = (G.rbd || 0) + 1; save(true); msg += `<br>🔴 還掉出 <b>1 片紅豆丹碎片</b>！（${G.rbd} / ${RBD_NEED}）`; }   // 2026-12-19 使用者：寶箱不給整顆紅豆丹，改給碎片，10 片進玄鐵爐煉 1 顆
+        // 2026-12-20 使用者：每個寶箱「一般品 1 樣＋高級品 1 樣」。高級品：玄鐵碎片 50%（已有玄鐵爐→改仙界碎片）、仙界 19%、字訣 19%、紅豆丹碎片 12%（驚喜，說明只寫「可能有」）
+        { let r = Math.random(), hk = r < 0.5 ? 'xt' : r < 0.69 ? 'xf' : r < 0.88 ? 'zf' : 'rbd';
+          if (hk === 'xt' && G.lu) hk = 'xf';
+          if (hk === 'xt') { G.xt = (G.xt || 0) + 1; msg += `<br>⛏️ 還有 <b>1 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
+          else if (hk === 'xf') { G.xf = (G.xf || 0) + 1; msg += `<br>✨ 還有 <b>1 片仙界碎片</b>！（你有 ${G.xf} 片）`; }
+          else if (hk === 'zf') { G.zf = (G.zf || 0) + 1; msg += `<br>📜 還有 <b>1 片字訣碎片</b>！（你有 ${G.zf} 片）`; }
+          else { G.rbd = (G.rbd || 0) + 1; msg += `<br>🔴 還有 <b>1 片紅豆丹碎片</b>！（${G.rbd} / ${RBD_NEED}）`; }
+          save(true); }
         $('#gChPrize').innerHTML = k === 'coin' ? '<span class="g-sl-emo">💰</span>' : k === 'ls' ? LS.icon(LSN[+v] || '下品', 44) + (LSN[+v] ? '' : `<b>×${v}</b>`) : '<span class="g-sl-emo">🍤</span>';
         $('#gChRes').innerHTML = msg;
         try { buySound(); } catch (e) { /* */ }
