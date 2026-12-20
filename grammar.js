@@ -167,6 +167,7 @@ window.Gram = (() => {
   const due = m => m && m.ok && m.next && today() >= m.next;
   const say = t => { try { if (O.say) O.say(t); } catch (e) { /* */ } };
   // 整張卡念出來（2026-12-20 使用者「上面才是最重要的反而更需要念」）：標題＋說明用中文（台灣）語音念（中英混合照念），再用英文念例句
+  const NUM = '①②③④⑤⑥⑦⑧⑨';   // 2026-12-20 使用者：答案要有 1234，可以用鍵盤選
   const SP = () => (typeof Speech !== 'undefined' ? Speech : null);
   const zhTxt = h => String(h).replace(/<br\s*\/?>/g, '。').replace(/<[^>]+>/g, '').replace(/⚠️/g, '注意，').replace(/→/g, '，變成，').replace(/＋/g, '加').replace(/ \/ /g, '、').replace(/…/g, '').replace(/[（(]/g, '，').replace(/[）)]/g, '，').replace(/，+/g, '，').replace(/，([。：])/g, '$1');
   async function sayCard(f, what) {
@@ -194,8 +195,9 @@ window.Gram = (() => {
 .gr-cn{display:inline-block;background:#f2c94c;color:#3b2a00;font-weight:800;border-radius:10px;padding:2px 10px;font-size:.9em}.gr-ct{font-size:1.5em;font-weight:800;margin:8px 0 6px}
 .gr-cp{font-size:1.12em;line-height:1.6;margin-bottom:8px}.gr-ce{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px dashed #e8dca8}
 .gr-cen{font-size:1.25em;font-weight:600}.gr-cez{color:#6b7280}.gr-ce .gr-say{font-size:24px}
+.gr-n{display:inline-block;min-width:1.1em;margin-right:6px;color:#3446a8;font-weight:700;font-size:.85em}
 .gr-qt{font-size:1.6em;font-weight:800;margin:8px 0 2px}.gr-ins{font-size:1.1em;color:#4b5563;margin:4px 0 10px}
-#gramRoot .gr-q{font-size:1.55em;line-height:1.5}#gramRoot .gr-opts button{font-size:1.25em;padding:12px 14px}#gramRoot .gr-chip{font-size:1.5em;padding:8px 14px}#gramRoot .gr-chip:disabled,#gramRoot .gr-opts button:disabled{opacity:1;color:#1f2937}
+#gramRoot .gr-q{font-size:1.55em;line-height:1.5}#gramRoot .gr-opts button{font-size:1.35em;padding:12px 14px}#gramRoot .gr-chip{font-size:1.5em;padding:8px 14px}#gramRoot .gr-chip:disabled,#gramRoot .gr-opts button:disabled{opacity:1;color:#1f2937}
 #gramRoot .gr-why{font-size:1.15em;line-height:1.55}#gramRoot .gr-bar+p{font-size:.95em}#gramRoot .gr-mv{font-size:1.08em}
 .gr-why{margin-top:10px;padding:8px 10px;border-radius:10px;background:#f4f6fa}.gr-bar{height:6px;border-radius:3px;background:#e6e9ef;overflow:hidden}.gr-bar i{display:block;height:100%;background:#f2c94c}`;
     document.head.appendChild(s);
@@ -260,10 +262,10 @@ window.Gram = (() => {
     };
     if (x[0] === 'mc') {
       const [, q, opts, why] = x, sh = shuf(opts);
-      shell('選選看', `<p class="gr-ins">選出正確的答案</p><div class="gr-q">${esc(q).replace('___', '<u>　　　</u>')}</div><div class="gr-opts">${sh.map(o => `<button class="btn">${esc(o)}</button>`).join('')}</div>`);
+      shell('選選看', `<p class="gr-ins">選出正確的答案</p><div class="gr-q">${esc(q).replace('___', '<u>　　　</u>')}</div><div class="gr-opts">${sh.map((o, j) => `<button class="btn" data-o="${esc(o)}"><span class="gr-n">${NUM[j]}</span>${esc(o)}</button>`).join('')}</div>`);
       root.querySelectorAll('.gr-opts button').forEach(b => (b.onclick = () => {
-        const right = b.textContent === opts[0];
-        root.querySelectorAll('.gr-opts button').forEach(c => { c.disabled = true; if (c.textContent === opts[0]) c.classList.add('right'); });
+        const right = b.dataset.o === opts[0];
+        root.querySelectorAll('.gr-opts button').forEach(c => { c.disabled = true; if (c.dataset.o === opts[0]) c.classList.add('right'); });
         if (!right) b.classList.add('wrong');
         say(q.includes('___') ? q.replace(/___/, opts[0]).replace(/ — /, '. ') : opts[0]);
         fb(right, why, right ? '' : opts[0]);
@@ -271,7 +273,7 @@ window.Gram = (() => {
     } else if (x[0] === 'order') {
       const [, sent, why] = x, words = sent.split(' '), pick = [];
       const sh = (() => { let s; do s = shuf(words); while (words.length > 2 && s.join(' ') === sent); return s; })();
-      shell('排句子', `<p class="gr-ins">照順序點字，排出正確的句子（點上面的字可以拿回來）</p><div class="gr-chips gr-ans" id="grAns"></div><div class="gr-chips" id="grPool" style="border:0;margin-top:8px">${sh.map((w, j) => `<button class="gr-chip" data-k="${j}">${esc(w)}</button>`).join('')}</div>`);
+      shell('排句子', `<p class="gr-ins">照順序點字，排出正確的句子（點上面的字可以拿回來）</p><div class="gr-chips gr-ans" id="grAns"></div><div class="gr-chips" id="grPool" style="border:0;margin-top:8px">${sh.map((w, j) => `<button class="gr-chip" data-k="${j}"><span class="gr-n">${NUM[j] || ''}</span>${esc(w)}</button>`).join('')}</div>`);
       const ans = root.querySelector('#grAns'), pool = root.querySelectorAll('#grPool .gr-chip');
       const redraw = () => {
         ans.innerHTML = pick.map((j, n) => `<button class="gr-chip" data-j="${n}">${esc(sh[j])}</button>`).join('');
@@ -287,7 +289,7 @@ window.Gram = (() => {
       redraw();
     } else {
       const [, sent, bad, cor, why] = x, ws = sent.split(' ');
-      shell('抓錯字', `<p class="gr-ins">這句有一個地方錯了，點出錯的那個字</p><div class="gr-chips gr-fix" style="border:0">${ws.map((w, j) => `<button class="gr-chip" data-k="${j}">${esc(w)}</button>`).join('')}</div>`);
+      shell('抓錯字', `<p class="gr-ins">這句有一個地方錯了，點出錯的那個字</p><div class="gr-chips gr-fix" style="border:0">${ws.map((w, j) => `<button class="gr-chip" data-k="${j}"><span class="gr-n">${NUM[j] || ''}</span>${esc(w)}</button>`).join('')}</div>`);
       root.querySelectorAll('.gr-fix .gr-chip').forEach(b => (b.onclick = () => {
         const right = +b.dataset.k === bad;
         root.querySelectorAll('.gr-fix .gr-chip').forEach(c => { c.disabled = true; if (+c.dataset.k === bad) c.classList.add('bad'); });
@@ -321,5 +323,13 @@ window.Gram = (() => {
     root.querySelector('#grHome').onclick = home;
     if (pass && !was && L > L0 && O.levelUp) O.levelUp(L);
   }
+  // 鍵盤：1～9 選第幾個答案／字，Enter 或空白鍵＝下一題、開始
+  document.addEventListener('keydown', e => {
+    if (!root || !root.isConnected || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return;
+    const n = '123456789'.indexOf(e.key);
+    if (n >= 0) { const b = [...root.querySelectorAll('.gr-opts button, #grPool .gr-chip, .gr-fix .gr-chip')][n];
+      if (b && !b.disabled && !b.classList.contains('used')) { e.preventDefault(); b.click(); } return; }
+    if (e.key === 'Enter' || e.key === ' ') { const b = root.querySelector('#grNext') || root.querySelector('#grGo'); if (b) { e.preventDefault(); b.click(); } }
+  });
   return { MOVES, home: () => home(), level: lvl, render(el, opts) { O = opts; root = el; css(); home(); } };
 })();
