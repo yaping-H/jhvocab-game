@@ -146,6 +146,12 @@
       for (const [q, a] of Object.entries(v.ans || {})) if (!(q in o.ans)) o.ans[q] = a;
     }
     if (Object.keys(p).length) out.novelqp = p;
+    // 小說「答對累計 N/20」（nqs）：以前合併時沒帶到，一同步就歸零（2026-12-20 使用者「跨課、離開回來都要記得」）；後改的那份為準
+    const xs = x || {}, ys = y || {};
+    if (xs.nqs != null || ys.nqs != null) {
+      const w = (+xs.nqs_t || 0) === (+ys.nqs_t || 0) ? ((+xs.nqs || 0) >= (+ys.nqs || 0) ? xs : ys) : ((+xs.nqs_t || 0) > (+ys.nqs_t || 0) ? xs : ys);
+      out.nqs = +w.nqs || 0; out.nqs_t = Math.max(+xs.nqs_t || 0, +ys.nqs_t || 0);
+    }
     const lx = (x || {}).novelLast, ly = (y || {}).novelLast;
     const l = !lx ? ly : !ly ? lx : ((lx.t || 0) >= (ly.t || 0) ? lx : ly);
     if (l) out.novelLast = l;

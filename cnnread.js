@@ -2491,7 +2491,7 @@
           const T = lu ? ['xf', 'zf', 'rbd'] : ['xt', 'xf', 'zf', 'rbd'];
           sh = T[Math.floor(Math.random() * T.length)]; Game.addSh(sh); s2.nqs = 0;
         }
-        save(s2);
+        s2.nqs_t = Date.now(); save(s2);
       }
       // 告訴小說那一頁：真的加了多少（小說那邊在按鈕上跳「+3,000」、放金幣聲；0＝這題拿過了）（2026-12-19 使用者）
       try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got, sh, streak: cnt ? (+(load().nqs) || 0) : undefined }, NOVEL_URL); } catch (e2) { /* */ }
