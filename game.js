@@ -132,16 +132,16 @@ const Game = (() => {
   /* 字訣術十層（2026-12-20 使用者「總共有十層」「每讀 3 章晉一級」「大圓滿要突破字訣術就變成御字訣術」「字打的時候就 100% 中，畫面會變成很多字」）
      讀完小說第 1 章（任一版本的第一章）拿到「父親的書」＝第 1 層；之後每讀完 3 章（閱讀測驗答完）升一層，第 10 層＝大圓滿
      別的版本讀過的同一課只算半章（跟其他獎勵一樣）；層數只會升不會降（G.zjL）
-     第 10 層後在玄鐵爐放 ZJ_NEED 片字訣碎片突破成「字訣術・圓滿」（G.zjL＝11）：55%、連擊加 30%、飛劍是第 10 層的兩倍（使用者改：100% 必中留給以後文法解鎖的「御字術」）
+     第 10 層後在玄鐵爐放 ZJ_NEED 片字訣碎片突破成「字訣術・圓滿」（G.zjL＝11）：60%、連擊加 50%、飛劍是第 10 層的兩倍（使用者改：100% 必中留給以後文法解鎖的「御字術」）
      機率：第 1 層 25%，每層 +3%，第 10 層 52%；第 2 層起連擊那一下再加傷害（每層 +2%，第 10 層 +18%）
-     戰力倍數：第 1 層 1.25、第 10 層 1.61、圓滿 1.72（之前的三層：第 1 層＝1、第 2 層＝5、第 3 層＝10） */
+     戰力倍數：第 1 層 1.25、第 10 層 1.61、圓滿 1.9（之前的三層：第 1 層＝1、第 2 層＝5、第 3 層＝10） */
   const ZJ_FIRST = ['kangxuan_7a_l01', 'nanyi_7a_l01', 'hanlin2_7a_l01', 'hanlin_8a_l05', 'longteng2_b1_l01'];
   const zjLv = () => G.zjL || 0;
-  const zjRateL = L => (L >= 11 ? 0.55 : L > 0 ? 0.22 + 0.03 * L : 0), zjBonL = L => (L >= 11 ? 0.3 : L < 2 ? 0 : 0.02 * (L - 1));   // 2026-12-20 使用者：突破後叫「字訣術・圓滿」，只是劍更多更強，100% 必中留給以後的「御字術」（文法）
+  const zjRateL = L => (L >= 11 ? 0.6 : L > 0 ? 0.22 + 0.03 * L : 0), zjBonL = L => (L >= 11 ? 0.5 : L < 2 ? 0 : 0.02 * (L - 1));   // 2026-12-20 使用者：突破後叫「字訣術・圓滿」，只是劍更多更強，100% 必中留給以後的「御字術」（文法）
   const zjRate = () => zjRateL(zjLv());
   const zjMult = () => (zjLv() ? 1 + zjRateL(zjLv()) * (1 + zjBonL(zjLv())) : 1);
   const zjName = L => (L >= 11 ? '字訣術・圓滿' : `字訣術第 ${L} 層`);
-  const zjTxt = L => (L >= 11 ? '攻擊時有 55% 機會連擊兩次，連擊那一下傷害再加 30%，飛出的字劍是第 10 層的兩倍' : `攻擊時有 ${Math.round(zjRateL(L) * 100)}% 機會連擊兩次${zjBonL(L) ? `，連擊那一下傷害再加 ${Math.round(zjBonL(L) * 100)}%` : ''}`);
+  const zjTxt = L => (L >= 11 ? '攻擊時有 60% 機會連擊兩次，連擊那一下傷害再加 50%，飛出的字劍是第 10 層的兩倍' : `攻擊時有 ${Math.round(zjRateL(L) * 100)}% 機會連擊兩次${zjBonL(L) ? `，連擊那一下傷害再加 ${Math.round(zjBonL(L) * 100)}%` : ''}`);
   // 讀了幾章：單字術存檔 novelqd（閱讀測驗答完、答對 7 成以上才記）；照答完的日期排，別的版本同一課算半章
   const zjRead = () => { let qd = {}; try { qd = (JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {}; } catch (e) { /* */ }
     const sk = c => (/^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : c), seen = new Set(); let u = 0;
@@ -204,14 +204,17 @@ const Game = (() => {
      2026-12-20 使用者「85% 答對率加上字訣術就要能贏」「還得紅豆丹」：字訣術改三層後重調
        幽冥鬼王 1,500＝全套仙・星耀＋答對率 85%＋字訣術第 1 層＋1 顆紅豆丹 → 每次都贏（沒有紅豆丹約 8 成）
        血煞魔尊 1,900（魔王 1,300＋妖獸 600）＝同樣條件但字訣術要第 3 層 → 每次都贏（第 2 層約 3 成）
+     2026-12-20 使用者「幽冥鬼王要有 10 層圓滿」：字訣術改十層＋圓滿後重調（全套二階仙・星耀、劍盾）
+       幽冥鬼王 2,450＝答對率 85%＋字訣術・圓滿＋1 顆紅豆丹 → 約 9 成；第 10 層還沒突破（有紅豆丹）只有 2%
+       血煞魔尊 9,000（魔王 6,000＋妖獸 3,000）：使用者「先設一個達不到的，以後中間再加小怪」→ 答對率 100%＋圓滿＋紅豆丹＋所有故事道具（約 5,100）也打不贏
      第三隻 血煞魔尊＋妖獸「噬月魘狼」：兩個一起出手，約 3,225（第二隻的 1.5 倍）＝魔王 2,150＋妖獸 1,075
      魔王的裝（幽冥、魔焰）只有魔王穿，商店沒有 */
   MAT.mo = { n: '魔焰', c: '#8a1c2c', d: '#3d0b14', l: '#ff8a5c', g: '#ff4d4d' };
   MAT.yin = { n: '幽冥', c: '#2b2f3a', d: '#0f1117', l: '#7cf7d4', g: '#38d9a9' };
   for (const x of ITEMS) if (x.m === 'star') { ITEM['mo_' + x.id] = { ...x, id: 'mo_' + x.id, m: 'mo', n: '魔焰' + x.n.replace('星耀', ''), p: 0 }; ITEM['yin_' + x.id] = { ...x, id: 'yin_' + x.id, m: 'yin', n: '幽冥' + x.n.replace('星耀', ''), p: 0 }; }
   const bEq = (k, w, sh) => ({ weapon: k + w, helmet: k + 'he_star', chest: k + 'ch_star', legs: k + 'lg_star', boots: k + 'bt_star', shield: sh ? k + 'sh_star' : null, cape: k + 'cp_star', wings: k + 'wg_star' });
-  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.2222, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。' };
-  const BOSS3 = { id: 'b3', name: '血煞魔尊', beast: '噬月魘狼', eq: bEq('mo_', 'hm_star', 0), skill: 1.1149, beastP: 600, look: { skin: 4, shirt: 2, hair: 1 }, glow: '#ff4d4d', desc: '背後跟著妖獸「噬月魘狼」，打起來是兩個一起出手。' };
+  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.6951, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。' };
+  const BOSS3 = { id: 'b3', name: '血煞魔尊', beast: '噬月魘狼', eq: bEq('mo_', 'hm_star', 0), skill: 3.0886, beastP: 3000, look: { skin: 4, shirt: 2, hair: 1 }, glow: '#ff4d4d', desc: '背後跟著妖獸「噬月魘狼」，打起來是兩個一起出手。' };
   const BOSSES = () => [BOSS, BOSS2, BOSS3];
   const bossTop = () => ((G.boss || 0) > 0 ? ((G.boss2 || 0) > 0 ? 2 : 1) : 0);   // 打贏到第幾隻（0＝只能打星錘霸主）
   const curBoss = () => BOSSES()[G.bSel != null && G.bSel <= bossTop() ? G.bSel : bossTop()];   // G.bSel：回頭打以前的魔王
