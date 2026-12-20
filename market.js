@@ -125,7 +125,7 @@
       if (r.status === 200 && r.get > 0 && !G2.mkc.includes(b.dataset.claim)) {
         G2.coins = (G2.coins || 0) + Math.floor(r.get); G2.mkc.push(b.dataset.claim); if (G2.mkc.length > 300) G2.mkc = G2.mkc.slice(-300);
         saveAll(); A().buySound(); A().toast(`💰 領到 ${fmt(r.get)} 金幣！`, 2600);
-      } else if (r.status !== 200 && r.error !== 'claimed') { alert('沒有連上網路，等一下再試。'); }
+      } else if (r.status !== 200 && r.error !== 'claimed') { alert(r.error === 'no such' ? '找不到這筆，可能已經領過了。' : '沒有連上網路，等一下再試。'); }
       my();
     });
     el.querySelectorAll('[data-buy]').forEach(b => b.onclick = async () => {
