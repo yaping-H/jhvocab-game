@@ -2475,17 +2475,18 @@
       let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-novelq') || '{}'); } catch (e2) { /* */ }
       const st = load(); st.novelq = st.novelq || {};   // 記在存檔裡（跟著帳號同步），換裝置也不會重拿
       let got = 0;
+      // 2026-12-20 使用者「其他版本福利跟第一次一樣，只是全部都算 1/2」：別的版本已經答完這一課 → 金幣一半、累計算半題、讀完的獎勵各 50% 機會
+      const skc = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
+      const rev = !!skc(d.chapter) && Object.keys(st.novelqd || {}).some(k => k !== d.chapter && skc(k) === skc(d.chapter));
       if (!given[key] && !st.novelq[key]) {
-        got = window.Game && Game.earn ? Game.earn(key, NQE.on() ? 3000 * NQE.x : 3000) || 0 : 0;   // 活動期間 ×3
+        got = window.Game && Game.earn ? Game.earn(key, (NQE.on() ? 3000 * NQE.x : 3000) / (rev ? 2 : 1)) || 0 : 0;   // 活動期間 ×3
         if (got) { given[key] = 1; localStorage.setItem('cnr-novelq', JSON.stringify(given)); st.novelq[key] = { d: ymd(), n: got }; save(st); }
       }
       // 小說連對（2026-12-20 使用者）：第一次就答對、連續 20 題 → 掉 1 片碎片（玄鐵／仙界／字訣／紅豆丹碎片隨機；有玄鐵爐了玄鐵改成別的）。第一次答錯就從 0 重算；記在存檔 nqs（跟著帳號）
       // 2026-12-20 使用者改：不用連對，改成「累計」第一次就答對 20 題；答錯不歸零。別的版本已經讀完的同一課（複習）不算
       let sh = '', cnt = false;
-      const skc = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
-      const rev = !!skc(d.chapter) && Object.keys(st.novelqd || {}).some(k => k !== d.chapter && skc(k) === skc(d.chapter));
-      if (got && !rev) {
-        cnt = true; const s2 = load(); s2.nqs = (+s2.nqs || 0) + 1;
+      if (got) {   // 每題只算一次（got＝這題第一次拿錢），重答不會再算
+        cnt = true; const s2 = load(); s2.nqs = (+s2.nqs || 0) + (rev ? 0.5 : 1);
         if (s2.nqs >= 20 && window.Game && Game.addSh) {
           let lu = 0; try { lu = (JSON.parse(localStorage.getItem('jhvocab-game:rpg') || '{}') || {}).lu || 0; } catch (e2) { /* */ }
           const T = lu ? ['xf', 'zf', 'rbd'] : ['xt', 'xf', 'zf', 'rbd'];
@@ -2494,7 +2495,7 @@
         s2.nqs_t = Date.now(); save(s2);
       }
       // 告訴小說那一頁：真的加了多少（小說那邊在按鈕上跳「+3,000」、放金幣聲；0＝這題拿過了）（2026-12-19 使用者）
-      try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got, sh, streak: cnt ? (+(load().nqs) || 0) : undefined }, NOVEL_URL); } catch (e2) { /* */ }
+      try { src.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d.chapter, q: +d.q || 0, got, had: !got, sh, half: rev, streak: cnt ? (+(load().nqs) || 0) : undefined }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-novel-quiz-miss' && d.chapter) {   // 答錯：改成累計以後不歸零（2026-12-20 使用者），不做事
     } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：送 1 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
@@ -2507,15 +2508,22 @@
       if (!st.novelqd[d.chapter] && window.Game && Game.addXf) {
         dup = !!sk(d.chapter) && Object.keys(st.novelqd).some(k => k !== d.chapter && sk(k) === sk(d.chapter));
         // 故事裡出現紅豆丹（茶婆婆送的）那一課：送 1 顆紅豆丹，不送碎片；三個版本只送一次（2026-12-19 使用者）
-        if (!dup && sk(d.chapter) === '7a_l02' && Game.addRb) { Game.addRb(); rb = 1; }
+        // 別的版本讀過同一課：獎勵都算半份，累計起來（2026-12-20 使用者「本來一章一張活動券，變成兩章一張」）；存在 nqh（跟著帳號同步）
+        let full = !dup;
+        if (dup) { st.nqh = (+st.nqh || 0) + 0.5; if (st.nqh >= 1) { st.nqh -= 1; full = true; } st.nqs_t = Date.now(); }
+        if (sk(d.chapter) === '7a_l02' && Game.addRb) {
+          if (!dup) { Game.addRb(); rb = 1; }
+          else { st.nqrb = (+st.nqrb || 0) + 0.5; if (st.nqrb >= 1) { st.nqrb -= 1; Game.addRb(); rb = 1; } st.nqs_t = Date.now(); }
+        }
+        const half = () => full;
         // 2026-12-20 使用者：讀完一章不再直接給仙界／字訣碎片（碎片統一從寶箱拿），改送 1 片鑰匙拼圖（不受一天 1 片的限制，也算練完 1 組）；別的版本讀過同一課只有 1/3 機會
-        if ((!dup || Math.random() < 1 / 3) && Game.addKp) { Game.addKp(); kp = 1; }
-        if (Game.addTk) { Game.addTk(); tk = 1; }
+        if (Game.addKp && half()) { Game.addKp(); kp = 1; }
+        if (Game.addTk && half()) { Game.addTk(); tk = 1; }
         // 小說故事道具（2026-12-20 使用者）：這一課是道具出場的那課、而且別的版本沒答完過 → 告訴小說頁；道具本身由冒險版 credit 看 novelqd 發
         if (!dup) it = { '7a_l05': 'bell', '7b_l03': 'cloak', '8a_l01': 'tea', '8a_l05': 'fire', '8b_l03': 'stone' }[sk(d.chapter) || d.chapter.replace(/^[a-z0-9]+_/, '')] || '';
         st.novelqd[d.chapter] = ymd(); save(st);
       }   // 2026-12-19 使用者：每課答完也送 1 張活動券
-      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, rb, kp, it, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, half: dup && !kp && !tk, rb, kp, it, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-has-quiz' && d.chapter) {   // 這章有閱讀測驗：不給讀完金幣（2026-12-19 使用者：已經送碎片和每題答對的金幣了）
