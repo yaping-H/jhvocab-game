@@ -1645,7 +1645,7 @@ window.Gram = (() => {
     root.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:48px">${pass ? '🎉' : '💪'}</div>
       <h3 class="gr-h">${m.name}・總複習：答對 ${ok} / ${n}</h3>
       <p>${pass ? (was ? `複習過關！下次 ${GAP[r.n]} 天後再複習。` : (L > L0 ? `練熟了！這一課練成，<b>御字術升到第 ${L} 層</b>！` : `練熟了！${L < 10 ? `再練成 ${nextNeed()} 課，御字術升第 ${L + 1} 層。` : ''}`)) : `要答對 ${need} 題才算練熟${skipped ? '（有跳過的式，要 9 成）' : ''}。${revWrong.size ? `先回去練答錯的 ${revWrong.size} 式，再做一次總複習！` : '再練一次吧！'}`}</p>
-      <div class="stack" style="gap:8px">${!pass && revWrong.size ? `<button class="btn primary big" id="grWrong">📖 練答錯的 ${revWrong.size} 式</button>` : ''}<button class="btn ${!pass && revWrong.size ? '' : 'primary big'}" id="grAgain">${pass ? '再練一次' : '從第 1 式再練一次'}</button>${pass ? '' : '<button class="btn" id="grRev">直接再做一次總複習</button>'}<button class="btn" id="grHome">回招式列表</button></div></div>`;
+      <div class="stack" style="gap:8px">${!pass && revWrong.size ? `<button class="btn primary big" id="grWrong">📖 練答錯的 ${revWrong.size} 式 → 重考</button>` : ''}<button class="btn ${!pass && revWrong.size ? '' : 'primary big'}" id="grAgain" ${!pass && revWrong.size ? 'hidden' : ''}>${pass ? '再練一次' : '從第 1 式再練一次'}</button>${pass || revWrong.size ? '' : '<button class="btn" id="grRev">直接再做一次總複習</button>'}<button class="btn" id="grHome">回招式列表</button></div></div>`;
     root.querySelector('#grAgain').onclick = () => form(m, 0);
     const rv = root.querySelector('#grRev'); if (rv) rv.onclick = () => review(m);
     root.querySelector('#grHome').onclick = () => { clearTimeout(autoT); home(); };
@@ -1656,7 +1656,7 @@ window.Gram = (() => {
     if (pass && !was && TENSE.includes(m.id)) setTimeout(() => ysCheck(true), 800);
     const nm = nextMove(m); clearTimeout(autoT);
     // 2026-12-20 使用者「可以讓他選要不要去重考 不然有些人只想趕進度」：沒過也可以先往下一招（這招保持沒練熟、沒獎勵，之後再回來考）
-    if (!pass && nm) { root.querySelector('#grHome').insertAdjacentHTML('beforebegin', `<button class="btn" id="grNxMv">⏩ 先往下一招：${nm.ic || ''} ${esc(nm.name)}<br><span class="small muted">這招還沒練熟、沒有獎勵，之後可以回來再考</span></button>`);
+    if (!pass && nm) { root.querySelector('#grHome').insertAdjacentHTML('beforebegin', `<button class="btn" id="grNxMv">⏩ 先往下一招（不拿過關獎勵）：${nm.ic || ''} ${esc(nm.name)}<br><span class="small muted">這招還沒練熟，之後可以回來再考</span></button>`);
       root.querySelector('#grNxMv').onclick = () => { clearTimeout(autoT); queue = null; openMove(nm); }; }
     if (pass && nm && !rw.stop) { const p2 = root.querySelector('.card p'); p2.insertAdjacentHTML('afterend', `<p class="gr-cor" id="grNx">⏩ 5 秒後自動進入下一招：${nm.ic || ''} ${esc(nm.name)}</p>`);
       let t = 5; const tick = () => { const el = document.getElementById('grNx'); if (!el) return; if (--t <= 0) return openMove(nm); el.textContent = `⏩ ${t} 秒後自動進入下一招：${nm.ic || ''} ${nm.name}`; autoT = setTimeout(tick, 1000); }; autoT = setTimeout(tick, 1000); }
