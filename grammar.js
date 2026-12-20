@@ -1360,7 +1360,7 @@ window.Gram = (() => {
 .gr-kw{color:#b42318}.gr-glow .gr-kw{background:#ffe066;border-radius:4px;padding:0 3px;animation:grGl 1.2s ease-in-out infinite alternate}@keyframes grGl{from{box-shadow:0 0 0 0 #ffd43b}to{box-shadow:0 0 0 4px #ffd43b88}}.gr-on{background:#fff1b8;border-radius:10px;box-shadow:0 0 0 4px #fff1b8;transition:background .2s}
 .gr-qt{font-size:1.6em;font-weight:800;margin:8px 0 2px}.gr-ins{font-size:1.1em;color:#4b5563;margin:4px 0 10px}
 #gramRoot .gr-q{font-size:1.55em;line-height:1.5}#gramRoot .gr-opts button{font-size:1.35em;padding:12px 14px}#gramRoot .gr-chip{font-size:1.5em;padding:8px 14px}#gramRoot .gr-chip:disabled,#gramRoot .gr-opts button:disabled{opacity:1;color:#1f2937}
-#gramRoot .gr-why{font-size:1.15em;line-height:1.55}#gramRoot .gr-bar+p{font-size:.95em}#gramRoot .gr-mv{font-size:1.08em}
+#gramRoot .gr-why{font-size:1.15em;line-height:1.55}#gramRoot .gr-bar+p{font-size:.95em}#gramRoot .gr-mv{font-size:1.08em}#gramRoot .gr-fm{font-size:1.3em;padding:16px 14px;min-height:64px}#gramRoot .gr-fm .gr-cn{white-space:nowrap}
 .gr-why{margin-top:10px;padding:8px 10px;border-radius:10px;background:#f4f6fa}.gr-bar{height:6px;border-radius:3px;background:#e6e9ef;overflow:hidden}.gr-bar i{display:block;height:100%;background:#f2c94c}`;
     document.head.appendChild(s);
   }
@@ -1410,7 +1410,7 @@ window.Gram = (() => {
     root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; O.set(g2); home(); }));
     root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; O.set(g2); home(); }));
   }
-  function openMove(m) { const r = st().m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : r.done ? learn(m) : form(m, 0); }
+  function openMove(m) { const r = st().m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
   // 2026-12-20 使用者「一個訣做完也要直接自動跳下一個訣」：照目前版本的課次順序，找下一個還沒練熟的招式
   function nextMove(m) {
     const g = st(), v = g.ver || 'k';
@@ -1418,12 +1418,16 @@ window.Gram = (() => {
     const i = ids.indexOf(m.id), rest = ids.slice(i + 1).concat(ids.slice(0, Math.max(0, i)));
     const id = rest.find(d => !(g.m[d] || {}).ok); return id ? MOVES.find(x => x.id === id) : null;
   }
-  function learn(m) {   // 練完一次以後的總覽：點哪一式就從哪一式練，或直接總複習
+  function learn(m) {   // 招式總覽：列出所有式（一式一條大按鈕），點哪一式就練哪一式；或從第 1 式整招練、直接總複習
+    const g = st(), fd = g.fd || {}, sk = ((g.m[m.id] || {}).sk) || {}, gm = hasGame();
     root.innerHTML = `<button class="btn" id="grBack">← 招式列表</button>
       <h3 class="gr-h">${m.name}<span class="muted small" style="font-weight:400">　${esc(m.sub)}</span></h3>
-      <div class="stack" style="gap:6px">${m.forms.map((f, i) => `<button class="gr-mv" data-f="${i}"><span class="gr-cn">第 ${i + 1} 式</span><span>${esc(f.n)}${((st().m[m.id] || {}).sk || {})[i] ? ' <span class="gr-tag gr-due">略過</span>' : ''}</span></button>`).join('')}</div>
-      <button class="btn primary big" id="grRev" style="width:100%">🌀 直接總複習</button>`;
+      ${gm ? `<p class="small" style="margin:0 0 8px;color:#6b5bd6">📜 累積練完 ${g.fc || 0} / ${FGRP} 式（哪一招的式都算，每一式第一次練完才算），滿 ${FGRP} 式＝練完一組的獎勵</p>` : ''}
+      <button class="btn primary big" id="grStart" style="width:100%;margin-bottom:10px">▶ 從第 1 式開始練（共 ${m.forms.length} 式）</button>
+      <div class="stack" style="gap:8px">${m.forms.map((f, i) => `<button class="gr-mv gr-fm" data-f="${i}"><span class="gr-cn">第 ${i + 1} 式</span><span>${esc(f.n)}${sk[i] ? ' <span class="gr-tag gr-due">略過</span>' : fd[m.id + ':' + i] ? ' <span class="gr-tag gr-ok">✓ 練過</span>' : ''}</span></button>`).join('')}</div>
+      <button class="btn big" id="grRev" style="width:100%;margin-top:10px">🌀 直接總複習</button>`;
     root.querySelector('#grBack').onclick = home;
+    root.querySelector('#grStart').onclick = () => { queue = null; form(m, 0); };
     root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => form(m, +b.dataset.f, true)));   // 總覽點一式：練完那一式就回總覽
     root.querySelector('#grRev').onclick = () => { solo = false; review(m); };
     window.scrollTo(0, 0);
@@ -1491,8 +1495,39 @@ window.Gram = (() => {
   const needOf = m => Math.ceil(m.forms.length * (skips(m) ? 0.9 : 0.8));
   let solo = false, remDone = new Set();   // remDone：這一輪已經補練過的式（同一式只補一次）
   function saveAt(m, n) { const g = st(), r = g.m[m.id] = g.m[m.id] || { best: 0 }; r.at = n; O.set(g); }   // 每一式做完就存（跟著代號同步）
+  /* 2026-12-20 使用者「六個式練完也可以算練了一組絕 不用同一組絕下面的」「獎品就是跟一組絕一樣」：
+     任何招的式，第一次練完（不是跳過）就算 1 式，累積 6 式＝練完一組的獎勵（Game.groupDone＋第一次活動券）；同一式重練不再算（防刷）。
+     算進這 6 式的題數、金幣從這一招的 run 扣掉，總複習過關的整招獎勵不會重複算。一般版沒有 Game：不算。 */
+  const FGRP = 6;
+  const hasGame = () => typeof Game !== 'undefined' && Game.groupDone && Game.resultHtml && !(Game.on && !Game.on());
+  function formCount(m, i, q0, ok0, c0, cb) {
+    if (!hasGame()) return cb();
+    const g = st(), key = m.id + ':' + i; g.fd = g.fd || {};
+    if (g.fd[key]) return cb();
+    const dq = Math.max(0, run.q - q0), dok = Math.max(0, run.ok - ok0), dc = Math.max(0, run.coins - c0);
+    run.q -= dq; run.ok -= dok; run.coins -= dc;
+    g.fd[key] = 1; g.fc = (g.fc || 0) + 1; g.fq = (g.fq || 0) + dq; g.fok = (g.fok || 0) + dok; g.fcn = (g.fcn || 0) + dc;
+    if (g.fc < FGRP) { O.set(g); return cb(); }
+    const R = { q: g.fq, ok: g.fok, coins: g.fcn }; g.fc = 0; g.fq = 0; g.fok = 0; g.fcn = 0; O.set(g);
+    clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
+    const res = { coins: R.coins, acc: R.q ? R.ok / R.q : 0, q: R.q, ok: R.ok };
+    try { Object.assign(res, Game.groupDone(R.q, true) || {}); } catch (e) { /* */ }
+    try { if (!res.ticket && Game.addTk) { Game.addTk(); res.ticket = 1; } } catch (e) { /* */ }
+    let html = '';
+    try { html = Game.resultHtml(res) || ''; } catch (e) { return cb(); }
+    html = html.replace(/(學|練)完一組新單字，/g, '累積練完 6 式，').replace('練下一組新單字會接著算', '練下一招或下一組單字會接著算').replace(/組新單字，再/g, '組（招），再')
+      .replace('這一回合賺到', '這 6 式賺到').replace('這一組賺到', '這 6 式賺到');
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+    el.innerHTML = `<div class="card" style="max-width:420px;width:100%;max-height:90vh;overflow:auto;text-align:center"><div style="font-size:48px">📜</div><h3 class="gr-h">累積練完 ${FGRP} 式＝練完一組！</h3><div>${html}</div><button class="btn primary big" id="grFgOk" style="width:100%;margin-top:10px">收下，繼續練 →</button></div>`;
+    document.body.appendChild(el);
+    let gone = false; const close = () => { if (gone) return; gone = true; el.remove(); cb(); };
+    el.querySelector('#grFgOk').onclick = close;
+    try { if (Game.bindResult) Game.bindResult(() => { if (!gone) { gone = true; el.remove(); } if (window.CnnRead && CnnRead.open) CnnRead.open('', 'gram'); else if (root && root.isConnected) home(); }); } catch (e) { /* */ }
+  }
   function form(m, i, one) {
     solo = !!one; remDone = new Set();
+    const q0 = run.q, ok0 = run.ok, c0 = run.coins;
     const f = m.forms[i];
     const qs = buildQs(m, f);
     root.innerHTML = `${bar(m, i / (m.forms.length + 1), `第 ${i + 1} / ${m.forms.length} 式`)}
@@ -1504,7 +1539,7 @@ window.Gram = (() => {
     root.querySelector('#grSayP').onclick = () => sayCard(f, 'p');
     const next = () => (queue ? (queue.length ? form(m, queue.shift()) : (queue = null, review(m))) : i + 1 < m.forms.length ? form(m, i + 1) : review(m));
     const unskip = () => { const g = st(), r = g.m[m.id]; if (r && r.sk && r.sk[i]) { delete r.sk[i]; O.set(g); } };   // 真的練過了：拿掉「略過」
-    root.querySelector('#grGo').onclick = () => quiz(m, qs, 0, i, () => (unskip(), solo || queue ? 0 : saveAt(m, i + 1), solo ? learn(m) : next()));
+    root.querySelector('#grGo').onclick = () => quiz(m, qs, 0, i, () => (unskip(), solo || queue ? 0 : saveAt(m, i + 1), formCount(m, i, q0, ok0, c0, () => (solo ? learn(m) : next()))));
     const sk = root.querySelector('#grSkip');
     if (sk) sk.onclick = () => { clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
       const g = st(), r = g.m[m.id] = g.m[m.id] || { best: 0 }; r.sk = r.sk || {}; r.sk[i] = 1; O.set(g); saveAt(m, i + 1); next(); };
@@ -1535,7 +1570,7 @@ window.Gram = (() => {
       run.q++; if (right) run.ok++;
       if (review && !right) revWrong.add(x.fi || 0);
       const skd = review && (((st().m[m.id] || {}).sk) || {})[x.fi || 0];   // 跳過的式：總複習那題不給金幣
-      if (right && !skd) try { if (typeof Game !== 'undefined' && Game.earn) run.coins += Game.earn('gram:' + x[0] + ':' + x[1], 800) || 0; } catch (e) { /* */ }   // 答對：金幣 +800（同一題每天算一次）
+      if (right && !skd) try { if (typeof Game !== 'undefined' && Game.earn) run.coins += Game.earn('gram:' + x[0] + ':' + x[1], !review && (st().fd || {})[m.id + ':' + fi] ? 200 : 800) || 0; } catch (e) { /* */ }   // 答對：金幣 +800（同一題每天算一次）
       // 2026-12-20 使用者「滾動要快一點，不要等按」：念完就自動往下（答對馬上走；答錯多停 2 秒讓他看）
       clearTimeout(autoT);
       Promise.race([lastSay, new Promise(r => setTimeout(r, right ? 2500 : 6000))]).then(() => { if (nx.isConnected) autoT = setTimeout(() => { if (nx.isConnected) nx.click(); }, right ? 250 : 2000); });
@@ -1617,21 +1652,15 @@ window.Gram = (() => {
     const R = run; run = { q: 0, ok: 0, coins: 0 };
     if (typeof Game === 'undefined' || !Game.groupDone || !Game.resultHtml || (Game.on && !Game.on())) return {};
     const res = { coins: R.coins, acc: R.q ? R.ok / R.q : 0, q: R.q, ok: R.ok };
-    try { Object.assign(res, Game.groupDone(R.q, first) || {}); } catch (e) { /* */ }
-    try { if (first && !res.ticket && Game.addTk) { Game.addTk(); res.ticket = 1; } } catch (e) { /* */ }
     let bonus = 0;
     try { if (mastered && Game.earn) { bonus = Game.earn('gramok:' + m.id, MASTER_BONUS) || 0; res.coins += bonus; } } catch (e) { /* */ }
-    let html = '';
-    try { html = Game.resultHtml(res) || ''; } catch (e) { return {}; }
-    html = html.replace(/(學|練)完一組新單字，/g, '第一次練完這一招，').replace('練下一組新單字會接著算', '練下一招或下一組單字會接著算').replace(/組新單字，再/g, '組（招），再').replace('這組之前練過了，再練一次不算天機寶鼎的題數', '這一招之前練過了，再練一次不算天機寶鼎的題數')
-      .replace('這一回合賺到', '這一招賺到').replace('這一組賺到', '這一招賺到');
-    if (bonus) html = html.replace('<div class="g-result">', `<div class="g-result"><p class="g-spin-note">📜 第一次練熟「${esc(m.name)}」，加碼 ${bonus.toLocaleString()} 金幣！</p>`);
+    if (!bonus) return {};   // 2026-12-20 使用者：一組的獎勵改成「累積 6 式」給；整招總複習過關只給第一次練熟加碼
+    const html = `<div class="g-result"><p class="g-spin-note">📜 第一次練熟「${esc(m.name)}」，加碼 ${bonus.toLocaleString()} 金幣！</p></div>`;
     const box = document.createElement('div'); box.id = 'grRw'; box.style.marginTop = '12px'; box.innerHTML = html;
     root.appendChild(box);
     box.addEventListener('click', () => clearTimeout(autoT), true);   // 按了商店、天機寶鼎等：不要自動跳下一招
     const back = () => { if (window.CnnRead && CnnRead.open) CnnRead.open('', 'gram'); else if (root && root.isConnected) home(); };
-    try { if (Game.bindResult) Game.bindResult(back); } catch (e) { /* */ }
-    return { stop: !!(res.spin || res.sup || res.chest) };   // 有天機寶鼎、寶箱：停下來讓他拉
+    return {};   // 有天機寶鼎、寶箱：停下來讓他拉
   }
   function done(m, ok) {
     const n = m.forms.length, need = needOf(m), skipped = skips(m);
