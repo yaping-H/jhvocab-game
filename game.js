@@ -1098,7 +1098,7 @@ const Game = (() => {
     $('#gAucDup').onclick = () => showDup(() => showAuction(back));
     // 玩家寄賣（market.js，打開拍賣區才載入；2026-12-20 使用者）
     { const box = document.getElementById('mkBox'), go = () => window.Market && box.isConnected && Market.mount(box, () => {});
-      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=1'; sc.onload = go; document.head.appendChild(sc); } }
+      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=2'; sc.onload = go; document.head.appendChild(sc); } }
     $('#gBack').onclick = () => back();
     $('#gToChar').onclick = () => showChar(() => showAuction(back));
   }

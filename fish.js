@@ -849,6 +849,19 @@ const Tank = (() => {
     (T.fish.length >= MAX_FISH ? T.box : T.fish).push({ sp: id, col: [v.c, v.c2], g, st: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq, u: uid() });
     save(); return true;
   }
+  // 拍賣區寄賣魚（2026-12-20 使用者「連魚都可以賣」）：列出靈魚池和收納箱的魚、拿走一條、放進一條（保留長大的程度）
+  function sellFish() {
+    return T.fish.concat(T.box).filter(f => SP[f.sp] && f.u).map(f => ({ u: f.u, n: '🐠 ' + fishName(f), p: SP[f.sp].p || 1000 }));
+  }
+  function takeFish(u) {
+    for (const L of [T.fish, T.box]) { const i = L.findIndex(f => f.u === u); if (i >= 0) { const f = L.splice(i, 1)[0]; save(); return { sp: f.sp, col: f.col, g: f.g, st: f.st, e: f.e }; } }
+    return null;
+  }
+  function putFish(o) {
+    if (!o || !SP[o.sp]) return false;
+    (T.fish.length >= MAX_FISH ? T.box : T.fish).push({ sp: o.sp, col: Array.isArray(o.col) ? o.col.slice(0, 2) : [SP[o.sp].c, SP[o.sp].c2], g: Math.max(0, Math.min(3, +o.g || 0)), st: +o.st || 0, e: +o.e || 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq, u: uid() });
+    save(); return true;
+  }
   setTimeout(() => { try { if (typeof Game !== 'undefined' && Game.credit) Game.credit(); } catch (e) { /* */ } }, 0);   // 單字術拉到的靈魚池獎品：Tank 好了再發一次
-  return { show, showShop, hungry, count, stop, preview, prizePool, grantPrize, giftFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
+  return { show, showShop, hungry, count, stop, preview, prizePool, grantPrize, giftFish, sellFish, takeFish, putFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
 })();
