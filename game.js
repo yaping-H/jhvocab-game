@@ -1687,10 +1687,10 @@ const Game = (() => {
   // 2026-12-20 使用者：補回同步弄丟的紅豆丹（只給這一個帳號，存檔記 rbfix1，只補一次；帳號用雜湊比對，不寫代號）
   (async () => {
     try {
-      if ((G.rbfix1 && G.nfix1) || !window.Sync || !Sync.on || !Sync.id || !crypto.subtle) return;
+      if ((G.rbfix1 && G.nfix1 && G.chfix1) || !window.Sync || !Sync.on || !Sync.id || !crypto.subtle) return;
       const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rb-fix:' + Sync.id));
       const h = [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
-      if (h !== '85578b9acefb779b9b4267afe5ec284ee06b295c20a6cd4a44af6689108890fd' || (G.rbfix1 && G.nfix1)) return;
+      if (h !== '85578b9acefb779b9b4267afe5ec284ee06b295c20a6cd4a44af6689108890fd' || (G.rbfix1 && G.nfix1 && G.chfix1)) return;
       if (!G.rbfix1) { G.rbp = (G.rbp || 0) + 1; G.rbfix1 = 1; }
       // 同步弄丟的小說第 1～3 章獎勵（照現在的規則：每章 1 片鑰匙拼圖＋1 張活動券），也把這 3 章記回「答完」免得重拿
       if (!G.nfix1) {
@@ -1698,7 +1698,9 @@ const Game = (() => {
         for (let i = 0; i < 3; i++) G.tickets.push({ g: 'ws', title: '單字術', d: (typeof today === 'function' ? today() : Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)), id: 'nfix1-' + i });
         try { const K = 'jhvocab-game:cnnread', cr = JSON.parse(localStorage.getItem(K) || '{}'); cr.novelqd = cr.novelqd || {}; ['kangxuan_7a_l01', 'kangxuan_7a_l02', 'kangxuan_7a_l03'].forEach(c => { if (!cr.novelqd[c]) cr.novelqd[c] = '2026-12-20'; }); localStorage.setItem(K, JSON.stringify(cr)); } catch (e) { /* */ }
       }
-      save(true); hud(); toast('🔴 補回 1 顆紅豆丹，還有小說前 3 章的 3 片鑰匙拼圖、3 張活動券', 3600);
+      // 小說第 1～3 章當時還不算「練完 1 組」，找寶箱的進度沒算到：直接補成「已經找到寶箱」（2026-12-20 使用者）
+      if (!G.chfix1) { G.chfix1 = 1; if (!G.chf) { G.chf = 1; G.chq = 0; } }
+      save(true); hud(); toast('🎁 補回小說前 3 章的進度：找到寶箱了！', 3600);
     } catch (e) { /* */ }
   })();
   // 練習畫面右邊的寶箱進度（2026-12-18 使用者）：還沒發現＝練了幾組／3；發現了＝鑰匙拼圖幾片／4
