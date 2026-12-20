@@ -1207,7 +1207,7 @@ const Game = (() => {
     const bp = Math.round(power(G.eq, bossSkill() || 0.75) * (1 + zjRate())), CB = curBoss(), bossP = bossPow(CB);
     const h = Tank.hungry(), n = Tank.count();
     screen(`<div class="stack g-page g-mine">
-      <div class="g-head"><h2>🧍 我的角色</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
+      <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
       <div class="g-inv" id="gInv">🎒 <span>✨ 仙界碎片 <b>${G.xf || 0}</b></span><span>📜 字訣碎片 <b>${G.zf || 0}</b></span><span>⛏️ 玄鐵碎片 <b>${G.xt || 0}</b></span><span>🔴 紅豆丹碎片 <b>${G.rbd || 0}</b></span><span>🔴 紅豆丹 <b>${G.rbp || 0}</b></span><span>🧩 鑰匙拼圖 <b>${(G.kp || 0) % KP}</b> / ${KP}${keys() ? `・🔑 <b>${keys()}</b>` : ''}</span><span>🎟️ 活動券 <b>${tkLeft()}</b></span>${NIT.filter(t => nit(t.k)).map(t => `<span title="${t.d}">${t.e} ${t.n}${t.n0 ? ` <b>${nit(t.k)}</b>` : ''}</span>`).join('')}</div>${NIT.some(t => nit(t.k)) ? `<div class="g-statline small">📖 小說道具：${NIT.filter(t => nit(t.k)).map(t => `${t.e} ${t.n}（${t.d}）`).join('　')}</div>` : ''}   <!-- 2026-12-20 使用者：我的靈石旁邊列出碎片、紅豆丹 -->
       <div class="g-mine-char">
@@ -1683,6 +1683,16 @@ const Game = (() => {
     save(true);
   }
   credit();
+  // 2026-12-20 使用者：補回同步弄丟的紅豆丹（只給這一個帳號，存檔記 rbfix1，只補一次；帳號用雜湊比對，不寫代號）
+  (async () => {
+    try {
+      if (G.rbfix1 || !window.Sync || !Sync.on || !Sync.id || !crypto.subtle) return;
+      const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rb-fix:' + Sync.id));
+      const h = [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
+      if (h !== '85578b9acefb779b9b4267afe5ec284ee06b295c20a6cd4a44af6689108890fd' || G.rbfix1) return;
+      G.rbp = (G.rbp || 0) + 1; G.rbfix1 = 1; save(true); hud(); toast('🔴 補回 1 顆紅豆丹', 2600);
+    } catch (e) { /* */ }
+  })();
   // 練習畫面右邊的寶箱進度（2026-12-18 使用者）：還沒發現＝練了幾組／3；發現了＝鑰匙拼圖幾片／4
   // 補送（2026-12-18 使用者）：帳號代號的雜湊對上就送一次（不放代號本身）；記在 G.gifts，同一份只送一次
   const GIFTS = [{ h: 'f7db048806ae9540eb2b', k: 'g1218a', fish: ['jelly', 1, 3], ls: 20, msg: '補送給你：藍色水母（大魚）和 2 顆中品靈石' },
