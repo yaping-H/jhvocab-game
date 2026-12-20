@@ -1318,6 +1318,7 @@ const Game = (() => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
       if (G.fireDay === today()) { toast('🔥 你今天吃過火種，全身好累……明天再來挑戰吧！', 2600); return; }
+      if (!(G.bi || {})[curBoss().id || 'b1']) { bossIntro(curBoss(), () => { showChar(back); setTimeout(() => { const b = document.getElementById('gBoss'); if (b) b.click(); }, 0); }, () => showChar(back)); return; }   // 第一次出場：先說出場白
       pickCarry(curBoss().name, true, () => showChar(back), cr => {
       const fire = !!cr.fire;
       if (fire) { G.it.fire--; G.fireDay = today(); }
@@ -1393,6 +1394,29 @@ const Game = (() => {
   /* ---------------- 開打前：選擇要帶的道具（2026-12-20 使用者「重要的丹藥要問他們要用什麼」）----------------
      紅豆丹、葉療茶、火種都是用掉就沒了的：預設都不帶，勾了才會在這一場用（紅豆丹、葉療茶還是血少一半才會用，沒用到就不會扣）
      木鈴、霧隱衣、河靈石是永久的，照舊自動生效。身上沒有消耗品就直接開打 */
+  // 魔王出場白（2026-12-20 使用者）：每隻魔王第一次出場跳出一段英文＋中文台詞，用英文念出來；看過記在 G.bi
+  const BOSS_LINE = {
+    b1: ["I am the Star Hammer Lord. No one passes my mountain!", '我是星錘霸主，沒有人能越過我的山！'],
+    b2: ["You beat the Hammer Lord? Hmm... but the dark is my home. Come, if you dare.", '你打敗了星錘霸主？哼……但黑暗是我的地盤。敢的話就來吧。'],
+    b3: ["Two of us, one of you. My wolf is hungry tonight.", '我們有兩個，你只有一個。我的狼今晚很餓。'],
+  };
+  function bossIntro(B, go, back) {
+    const id = B.id || 'b1', L = BOSS_LINE[id];
+    if (!L) return go();
+    const say = () => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(L[0]); u.lang = 'en-US'; u.pitch = 0.5; u.rate = 0.85; speechSynthesis.speak(u); } catch (e) { /* */ } };
+    screen(`<div class="card center stack g-page g-boss-intro">
+      <div style="display:flex;justify-content:center;filter:drop-shadow(0 0 14px ${B.glow || '#ffd43b'})">${avatar(B.eq, B.look, 3, { ref: B === BOSS ? 2 : 0 })}</div>
+      <h2 style="margin:4px 0">${B.name}${B.beast ? `＋${B.beast}` : ''}</h2>
+      <p style="font-size:1.25em;font-weight:700;margin:4px 0">“${L[0]}”</p>
+      <p class="muted" style="margin:0">${L[1]}</p>
+      <div class="row" style="justify-content:center;gap:10px"><button class="btn ghost" id="gBiSay">🔊 再聽一次</button><button class="btn primary" id="gBiGo">⚔️ 接受挑戰</button></div>
+      <button class="btn ghost" id="gBack">← 回去</button>
+    </div>`);
+    say();
+    $('#gBiSay').onclick = say;
+    $('#gBiGo').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { /* */ } (G.bi = G.bi || {})[id] = 1; save(true); go(); };
+    $('#gBack').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { /* */ } back(); };
+  }
   function pickCarry(foeName, isBoss, back, go) {
     const L = [];
     if ((G.rbp || 0) > 0) L.push({ k: 'rb', e: '🔴', n: '紅豆丹', have: G.rbp, d: '血少一半時回 10% 血，戰力約 ×1.1（本來就贏得輕鬆就不會用掉）' });
