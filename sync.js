@@ -340,9 +340,11 @@
 .sy-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.sy-row .btn{flex:1}
 .sy-kids{max-width:560px;margin:14px auto;padding:16px 18px}.sy-kid{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-bottom:1px solid var(--line,#dde2ee)}
 .sy-kid .sy-row{margin-top:0}.sy-kid .sy-row .btn{flex:0 0 auto}
-.sy-sw{max-width:520px;margin:18px auto 6px;text-align:center}.sy-sw-t{font-size:14px;color:var(--muted,#6b7280);margin-bottom:6px}
+.sy-sw{max-width:520px;margin:18px auto 6px;text-align:center}.sy-sw-t{font-size:16px;color:#334;margin-bottom:8px}
 .sy-sw-b{display:flex;gap:6px}.sy-sw-b .btn{flex:1;font-size:16px;padding:9px 4px;white-space:nowrap;min-width:0}.sy-sw-b #swTog{flex:1.4}.sy-sw-b #swOut{flex:.7;font-size:14px;color:#8a909c;background:transparent;border:1px solid #d5dae3;box-shadow:none;font-weight:500}
-.sy-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;overflow:auto;padding:12px}`;
+.sy-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;overflow:auto;padding:12px}
+.sy-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:8px 12px;border-radius:12px;background:#eef3fb;border:1.5px solid #c9d3e3;font-size:15px;color:#334}.sy-bar>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sy-bar .btn{flex:none;padding:5px 12px;font-size:14px}
+.sy-card .sy-row .btn{white-space:nowrap}.sy-wl{display:flex;flex-direction:column;gap:8px;margin:14px 0}.sy-wl .sy-wr{display:flex;gap:6px}.sy-wl .sy-wr .btn{flex:1;text-align:left}.sy-wl .sy-wr .sy-fg{flex:none;font-size:13px;color:#8a909c;background:transparent;border:1px solid #d5dae3;box-shadow:none}`;
   const style = document.createElement('style'); style.textContent = css; document.head.appendChild(style);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -375,7 +377,7 @@
       const tryLogin = async create => {
         const r = await call({ act: 'login', id, pw, create }, 12000);
         go.disabled = false;
-        if (r.status === 200) { acc = { id, pw }; saveAcc(); msg(r.created ? '已建立新代號！' : '登入成功！', true); return done(true, !!r.created); }
+        if (r.status === 200) { acc = { id, pw }; saveAcc(); remember(); msg(r.created ? '已建立新代號！' : '登入成功！', true); return done(true, !!r.created); }
         if (r.status === 404) {
           msg('');
           $('#syBtns').innerHTML = `<p style="margin:0 0 6px;width:100%">「<b>${esc(id)}</b>」還沒有人用過。<br>如果你在別台裝置已經用過代號，請檢查有沒有打錯。</p>
@@ -579,22 +581,30 @@
   async function mountKids(el) {
     if (!el || VER !== 'jhvocab-game') { if (el) el.innerHTML = ''; return; }
     if (!on()) {   // 訪客：給一顆登入鈕，不然按過「略過，訪客登入」就回不去了
-      el.innerHTML = `<div class="sy-sw"><div class="sy-sw-b"><button class="btn big primary" id="swLogin">☁️ 登入／建立帳號</button></div><div class="muted small" style="margin-top:6px">目前是訪客，紀錄只存在這台；登入後會一起存上雲端。</div></div>`;
+      el.innerHTML = window.SITE && SITE.own
+        ? `<div class="sy-sw"><div class="sy-sw-t">👤 現在是<b>訪客</b></div><div class="sy-sw-b"><button class="btn big primary" id="swLogin">☁️ 建立帳號</button></div><div class="muted small" style="margin-top:6px">已經有帳號也按這裡登入。訪客的紀錄只存在這台，登入後會一起存上雲端。</div></div>`
+        : `<div class="sy-sw"><div class="sy-sw-b"><button class="btn big primary" id="swLogin">☁️ 登入／建立帳號</button></div><div class="muted small" style="margin-top:6px">目前是訪客，紀錄只存在這台；登入後會一起存上雲端。</div></div>`;
       el.querySelector('#swLogin').onclick = () => openLogin();
       return;
     }
+    // 2026-12-20 使用者：一行就好，左邊是誰、右邊「切換帳號」；大人／小孩／登出都在切換畫面裡
+    const me = profs().find(x => x.id === acc.id) || { id: acc.id };
     const kid = isKid();
-    el.innerHTML = `<div class="sy-sw">
+    el.innerHTML = window.SITE && SITE.own   // 單字術：一行（左邊是誰、右邊切換帳號）；冒險版：按鈕照舊，是誰顯示在首頁最上面那一條（whoBar）
+      ? `<div class="sy-sw">
+      <div class="sy-bar"><span>👤 現在登入：<b>${esc(whoName(me))}</b></span><button class="btn primary" id="swTog" type="button">🔄 切換帳號</button></div>
+      <div class="sy-msg" id="kdMsg"></div></div>`
+      : `<div class="sy-sw">
       <div class="sy-sw-b"><button class="btn big" id="swTog">🔄 切換帳號</button><button class="btn big ${kid ? '' : 'primary'}" id="swAdult">🧑 大人</button><button class="btn big ${kid ? 'primary' : ''}" id="swKid">🧒 小孩</button><button class="btn big" id="swOut">登出</button></div>
       <div class="sy-msg" id="kdMsg"></div></div>`;
     const $ = s => el.querySelector(s);
     const msg = (t, ok) => { $('#kdMsg').textContent = t; $('#kdMsg').className = 'sy-msg' + (ok ? ' ok' : ''); };
     const go = h => { try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ } location.hash = h; location.reload(); };
-    $('#swOut').onclick = () => { if (confirm('要登出換另一個人登入嗎？（紀錄已經存在雲端，下次用代號登入就會回來）')) go('switch'); };
-    $('#swTog').onclick = () => (kid ? $('#swAdult') : $('#swKid')).click();   // 切到另一個（切完那顆會變藍色）
-    $('#swAdult').onclick = () => { if (!kid) return msg('現在就是大人的帳號', true); go('adult'); };
-    $('#swKid').onclick = async () => {
-      if (kid) return msg('現在就是小孩的帳號', true);
+    $('#swTog').onclick = () => whoSheet(kid ? null : toKid);   // 列出這台登入過的所有帳號（兩個大人也分得出來）
+    if ($('#swOut')) $('#swOut').onclick = () => { if (confirm('要登出換另一個人登入嗎？（紀錄已經存在雲端，下次用代號登入就會回來）')) go('switch'); };
+    if ($('#swAdult')) $('#swAdult').onclick = () => { if (!kid) return msg('現在就是大人的帳號', true); go('adult'); };
+    if ($('#swKid')) $('#swKid').onclick = () => { if (kid) return msg('現在就是小孩的帳號', true); toKid(); };
+    const toKid = async () => {
       let L = kidList(), k = L[0];
       if (!k) {
         const name = (prompt('幫小孩取個名字或暱稱（小孩不用記密碼）：') || '').trim();
@@ -620,6 +630,61 @@
     };
   }
 
+  /* ---------- 上方列：現在是誰的帳號＋換人（2026-12-20 使用者：同一台有兩個大人帳號，分不出現在用哪個） ---------- */
+  // 這台登入過的帳號都記在 PROF（只在這台，不上傳），上方列點一下就能直接換，不用再打密碼
+  function remember() {
+    if (!on()) return;
+    const a = profs(), p = a.find(x => x.id === acc.id);
+    if (p) { if (p.pw !== acc.pw) { p.pw = acc.pw; saveProfs(a); } return; }
+    a.push({ id: acc.id, pw: acc.pw, name: acc.id }); saveProfs(a);
+  }
+  const whoName = p => (p.kid ? '🧒 ' + (p.name || '小孩') : '🧑 ' + p.id);
+  // 首頁（三個版本的開始畫面都有 #goTest）最上面放一條「👤 現在登入：… 🔄 換人」；畫面重畫時自動補回去
+  function whoBar() {
+    const app = document.getElementById('app'), t = app && app.querySelector('#goTest');
+    if (!t || app.querySelector('#syBar') || (window.SITE && SITE.own)) return;   // 單字術：顯示在首頁下面那一行（mountKids）
+    const P = profs().find(x => x.id === acc.id), d = document.createElement('div');
+    d.id = 'syBar'; d.className = 'sy-bar';
+    d.innerHTML = on() ? `<span>👤 現在登入：<b>${esc(whoName(P || { id: acc.id }))}</b></span><button class="btn" type="button">🔄 換人</button>`
+      : `<span>👤 現在是<b>訪客</b></span>${VER === 'jhvocab-game' ? '' : '<button class="btn" type="button">☁️ 登入</button>'}`;   // 冒險版訪客：下面已經有登入鈕，不重複
+    const bt = d.querySelector('button');
+    if (bt) bt.onclick = () => (on() ? (VER === 'jhvocab-game' && document.getElementById('swTog') ? document.getElementById('swTog').click() : whoSheet()) : openLogin());
+    t.parentNode.insertBefore(d, t);
+  }
+  function mountWho() {
+    const app = document.getElementById('app');
+    if (!app) return;
+    new MutationObserver(whoBar).observe(app, { childList: true, subtree: true });
+    whoBar();
+  }
+  function whoSheet(toKid) {
+    const mask = document.createElement('div'); mask.className = 'sy-mask';
+    const P = profs(), cur = P.find(x => x.id === acc.id);
+    const others = P.filter(p => p.id !== acc.id);
+    mask.innerHTML = `<div class="card sy-card">
+      <h2>👤 現在是：${on() ? esc(whoName(cur || { id: acc.id })) : '訪客'}</h2>
+      ${others.length ? '<p class="muted">點一下就換（不用再打密碼）：</p>' : '<p class="muted">這台還沒有登入過別的帳號。</p>'}
+      <div class="sy-wl">${others.map(p => `<div class="sy-wr"><button class="btn big" data-as="${esc(p.id)}">${esc(whoName(p))}</button><button class="btn sy-fg" data-fg="${esc(p.id)}" title="這台不再記得這個帳號（雲端的紀錄不會刪）">忘記</button></div>`).join('')}</div>
+      ${toKid && !others.some(p => p.kid) ? `<div class="sy-wl"><button class="btn big" id="wKid">${kidList().length ? '🧒 換成小孩的帳號' : '＋ 新增小孩帳號'}</button></div>` : ''}
+      <div class="sy-row" style="flex-wrap:wrap"><button class="btn primary" id="wOther">＋ 別人登入</button>${on() ? '<button class="btn" id="wOut">登出</button>' : ''}<button class="btn" id="wClose">關閉</button></div></div>`;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.onclick = e => { if (e.target === mask) close(); };
+    mask.querySelector('#wClose').onclick = close;
+    const reload = h => { if (h) location.hash = h; location.reload(); };
+    mask.querySelectorAll('[data-as]').forEach(x => { x.onclick = () => { try { sessionStorage.setItem('jhvocab-as', x.dataset.as); sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ } x.textContent = '切換中…'; reload(); }; });
+    mask.querySelectorAll('[data-fg]').forEach(x => { x.onclick = () => { if (!confirm('這台不再記得這個帳號嗎？（雲端的紀錄不會刪，之後用代號密碼登入就回來）')) return; saveProfs(profs().filter(p => p.id !== x.dataset.fg)); close(); whoSheet(); }; });
+    mask.querySelector('#wOther').onclick = () => {
+      if (!on()) { close(); return openLogin(); }
+      try { sessionStorage.setItem('jhvocab-login', '1'); } catch (e) { /* */ }
+      reload('switch');   // 先存好、清掉這台現在的帳號，再出現登入畫面（不會把兩個人的紀錄混在一起）
+    };
+    const wk = mask.querySelector('#wKid');
+    if (wk) wk.onclick = () => { close(); toKid(); };
+    const out = mask.querySelector('#wOut');
+    if (out) out.onclick = () => { if (confirm('要登出嗎？（紀錄已經存在雲端，下次用代號登入就會回來）')) reload('switch'); };
+  }
+
   async function start(list) {
     const host = document.getElementById('app');
     watchdog(host);
@@ -630,7 +695,10 @@
       if (hash === '#switch' || hash === '#kid' || hash === '#who' || hash === '#adult' || /^#go-/.test(hash)) history.replaceState(null, '', location.pathname + location.search);
       // 不再每次問「誰要學？」：打開就是這台上次用的帳號；換人用首頁下面的「大人｜小孩」（2026-12-14）
       const P = profs();
-      if (hash === '#switch') await switchUser();
+      let asId = ''; try { asId = sessionStorage.getItem('jhvocab-as') || ''; sessionStorage.removeItem('jhvocab-as'); } catch (e) { /* */ }
+      const asP = asId && P.find(p => p.id === asId);
+      if (asP) await become(asP);   // 上方列「換人」選了這台記得的另一個帳號
+      else if (hash === '#switch') await switchUser();
       else if (hash === '#adult') {   // 首頁「🧑 大人」：切回這台記得的大人；不記得就重新登入
         const a = P.find(p => !p.kid);
         if (a) await become(a); else await switchUser();
@@ -675,7 +743,9 @@
         }
       }
     } catch (e) { console.warn('sync', e); }
+    try { remember(); mountWho(); } catch (e) { console.warn('who', e); }
     await loadScripts(list);
+    try { if (sessionStorage.getItem('jhvocab-login')) { sessionStorage.removeItem('jhvocab-login'); if (!on()) openLogin(); } } catch (e) { /* */ }
     if (meta.dirty) schedule();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { hiddenAt = Date.now(); if (meta.dirty) push(true); }   // 離開／切到別的 app：馬上存上雲端（手機切走後計時器會停，2026-12-19 使用者）
