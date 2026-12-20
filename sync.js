@@ -94,7 +94,7 @@
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
-        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep) }, t: Math.max(a.t, b.t) };
+        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
@@ -123,10 +123,33 @@
     for (const src of [(x || {}).s || {}, (y || {}).s || {}]) for (const [dev, v] of Object.entries(src)) {
       if (!v) continue;
       const o = s[dev] = s[dev] || {};
-      for (const k of ['n', 'u', 'ss', 'su', 'ls', 'tk']) if ((+v[k] || 0) > (o[k] || 0)) o[k] = +v[k];
+      // 2026-12-20：以前只留 n/u/ss/su/ls/tk，小說送的碎片 xf/zf、紅豆丹 rb、鑰匙拼圖 kp、組數 cg 一同步就不見 → 所有數字欄位都取大的
+      for (const k of Object.keys(v)) if (typeof v[k] === 'number' && (+v[k] || 0) > (o[k] || 0)) o[k] = +v[k];
       if (Array.isArray(v.pz) && v.pz.length > (o.pz || []).length) o.pz = v.pz.slice();
     }
     return Object.keys(s).length ? { d, s } : { d };
+  }
+  // 小說（2026-12-20 使用者：小說獎品重複拿、進度每次回到第一章）：以前同步時這些都被丟掉
+  //   novelq 每題金幣拿過了、novelqd 每章答完拿過獎品了（兩邊聯集，留比較早的）；novelqp 每章測驗讀到第幾頁（頁數取大、答過的題目聯集）；novelLast 最後讀的章（誰後讀用誰的）
+  function mergeNovel(x, y) {
+    const out = {};
+    for (const f of ['novelq', 'novelqd']) {
+      const m = { ...((y || {})[f] || {}) };
+      for (const [k, v] of Object.entries((x || {})[f] || {})) if (!(k in m) || JSON.stringify(v) < JSON.stringify(m[k])) m[k] = v;
+      if (Object.keys(m).length) out[f] = m;
+    }
+    const p = {};
+    for (const src of [(x || {}).novelqp || {}, (y || {}).novelqp || {}]) for (const [ch, v] of Object.entries(src)) {
+      if (!v) continue;
+      const o = p[ch] = p[ch] || { page: 0, ans: {} };
+      o.page = Math.max(o.page, +v.page || 0);
+      for (const [q, a] of Object.entries(v.ans || {})) if (!(q in o.ans)) o.ans[q] = a;
+    }
+    if (Object.keys(p).length) out.novelqp = p;
+    const lx = (x || {}).novelLast, ly = (y || {}).novelLast;
+    const l = !lx ? ly : !ly ? lx : ((lx.t || 0) >= (ly.t || 0) ? lx : ly);
+    if (l) out.novelLast = l;
+    return out;
   }
   // 看影片學生字加的字 {字: {d: 日期, …}}：兩邊聯集，同一個字留比較早的（和電腦版 webpub.merge_vadd 一樣）
   function mergeVadd(x, y) {

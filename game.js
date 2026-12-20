@@ -1200,6 +1200,7 @@ const Game = (() => {
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
+      <div class="g-inv" id="gInv">🎒 <span>✨ 仙界碎片 <b>${G.xf || 0}</b></span><span>📜 字訣碎片 <b>${G.zf || 0}</b></span><span>⛏️ 玄鐵碎片 <b>${G.xt || 0}</b></span><span>🔴 紅豆丹碎片 <b>${G.rbd || 0}</b></span><span>🔴 紅豆丹 <b>${G.rbp || 0}</b></span><span>🧩 鑰匙拼圖 <b>${(G.kp || 0) % KP}</b> / ${KP}${keys() ? `・🔑 <b>${keys()}</b>` : ''}</span><span>🎟️ 活動券 <b>${tkLeft()}</b></span></div>   <!-- 2026-12-20 使用者：我的靈石旁邊列出碎片、紅豆丹 -->
       <div class="g-mine-char">
         <div class="g-char-top">
           <div class="g-char-left"><div class="g-stage">${aura(avatar(G.eq, G.look, 6))}</div>
@@ -1614,6 +1615,8 @@ const Game = (() => {
       const net = (o.n || 0) - (o.u || 0), snet = (o.ss || 0) - (o.su || 0);
       G.spins = Math.max(0, (G.spins || 0) + net - (G.spx[dev] || 0)); G.spx[dev] = net;
       G.lsx = G.lsx || {}; const lsa = (o.ls || 0) - (G.lsx[dev] || 0); if (lsa > 0) { G.ls = (G.ls || 0) + lsa; G.lsx[dev] = o.ls; }   // 單字術連對掉的下品靈石
+      // 2026-12-20：以前同步會把 rb/xf/zf/kp/cg 弄丟，單字術那邊從 0 重新算；記錄的數字比現在大就對齊，之後新拿的才加得進來
+      for (const [f, gx] of [['rb', 'rbx'], ['xf', 'xfx'], ['zf', 'zfx'], ['kp', 'kpx'], ['cg', 'cgx']]) { G[gx] = G[gx] || {}; if ((G[gx][dev] || 0) > (o[f] || 0)) G[gx][dev] = o[f] || 0; }
       G.rbx = G.rbx || {}; const rba = (o.rb || 0) - (G.rbx[dev] || 0); if (rba > 0) { G.rbp = (G.rbp || 0) + rba; G.rbx[dev] = o.rb; }   // 單字術小說送的紅豆丹
       G.xfx = G.xfx || {}; const xfa = (o.xf || 0) - (G.xfx[dev] || 0); if (xfa > 0) { G.xf = (G.xf || 0) + xfa; G.xfx[dev] = o.xf; }   // 單字術小說閱讀測驗拿到的仙界碎片
       G.zfx = G.zfx || {}; const zfa = (o.zf || 0) - (G.zfx[dev] || 0); if (zfa > 0) { G.zf = (G.zf || 0) + zfa; G.zfx[dev] = o.zf; }   // 字訣碎片（2026-12-19，用途之後再定）

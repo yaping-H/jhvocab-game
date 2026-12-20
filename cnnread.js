@@ -1474,7 +1474,7 @@
             <div class="cv-grades">${novel ? '' : books().filter(b => ver(b) === cv).map(b => `<button class="cv-gb ${b === bk ? 'on' : ''}" data-bk="${esc(b.id)}">${esc(grade(b))}</button>`).join('')}</div></div>`;
         })();
       if (novel) {   // 高中小說(龍騰)：小說是另一個網站，嵌進來（2026-12-17 交接說明）；加生字、讀完的獎勵在 novelMsg
-        document.getElementById('cvList').innerHTML = `<div class="novel-wrap"><iframe id="novelFrame" src="${NOVEL_URL}/" title="${NOVEL}" allow="autoplay" loading="lazy"></iframe></div>`;
+        document.getElementById('cvList').innerHTML = `<div class="novel-wrap"><iframe id="novelFrame" src="${(() => { try { const u = (load().novelLast || {}).u; if (u && u.indexOf(NOVEL_URL + '/') === 0) return u; } catch (e) { /* */ } return NOVEL_URL + '/'; })()}" title="${NOVEL}" allow="autoplay" loading="lazy"></iframe></div>`;
         return;
       }
       document.getElementById('cvList').innerHTML = (bk.lessons || []).map(ls => {
@@ -2459,6 +2459,8 @@
         Object.keys(sv.novelq || {}).forEach(k => { const m = k.match(/^novelq:(.+):(\d+)$/); if (m && m[1] === c && !(m[2] in ans)) ans[m[2]] = 1; });
         prog = { page: +pg.page || 0, ans, done: !!(sv.novelqd || {})[c] };
       } catch (e2) { /* */ }
+      // 2026-12-20 使用者「每次回去都回到第一章」：記住最後讀的那一章（跟著帳號），下次打開小說直接到那一章
+      try { if (typeof d.url === 'string' && d.url.indexOf(NOVEL_URL + '/') === 0) { const sv = load(); sv.novelLast = { u: d.url.split('#')[0], t: Date.now() }; save(sv); } } catch (e2) { /* */ }
       Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, prog, ev: NQE.on() ? { x: NQE.x, end: NQE.end } : null }, NOVEL_URL); } catch (e2) { /* */ } });
     } else if (d.type === 'wordshu-novel-quiz-prog' && d.chapter) {   // 小說測驗翻頁／答題：進度存進存檔（2026-12-20）
       const sv = load(); sv.novelqp = sv.novelqp || {};
