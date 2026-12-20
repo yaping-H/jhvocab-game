@@ -106,6 +106,7 @@
   .pr-kbd div { display:flex; justify-content:center; gap:4px; margin:4px 0; }
   .pr-kbd button { font:inherit; font-size:17px; min-width:34px; padding:9px 0; flex:0 1 44px; border-radius:8px; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
   .pr-kbd button:active { background:var(--line,#dde2ee); }
+  .pr-in.pr-hinted::placeholder { color:rgba(110,120,140,.45); }
   @media (pointer: coarse) and (min-width: 701px) { .pr-kbd { max-width:none; width:100%; } .pr-kbd div { gap:8px; margin:8px 0; } .pr-kbd button { flex:0 1 calc((100% - 72px) / 10); max-width:none; min-height:clamp(60px, 8vh, 84px); font-size:clamp(26px, 3.4vw, 36px); border-radius:12px; } }   /* 平板：鍵盤撐滿、按鍵放大（2026-12-20 使用者） */
   .pr-sent { font-size:22px; line-height:1.6; max-width:760px; margin:10px auto 4px; text-align:left; }
   .pr-sentzh { color:var(--muted,#6b7385); max-width:760px; margin:0 auto 6px; text-align:left; }
@@ -279,11 +280,11 @@
         <div class="pr-kbd">${["qwertyuiop", "asdfghjkl", "zxcvbnm"].map((r) => `<div>${[...r].map((c) => `<button type="button" data-k="${c}">${c}</button>`).join("")}</div>`).join("")}</div>`;
       const boxes = q.querySelector(".pr-boxes"), hint = q.querySelector(".pr-hint");
       let pos = 0, miss = false;
-      const wrong = {}, st = {};
+      const wrong = {}, st = {}, ghost = {};   // ghost：按「💡 暗示」的那一格淡淡顯示答案（2026-12-20 使用者）
       const render = () => {
         const cur = idx[pos];
         boxes.innerHTML = chars.map((c, i) => (!/[a-z]/i.test(c) ? `<span class="pr-box fixed">${esc(c)}</span>`
-          : `<span class="pr-box ${st[i] || ""} ${i === cur && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(c) : wrong[i] >= 2 && i === cur ? `<span class="pr-ghost">${esc(c.toLowerCase())}</span>` : ""}</span>`)).join("");
+          : `<span class="pr-box ${st[i] || ""} ${i === cur && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(c) : (wrong[i] >= 2 || ghost[i]) && i === cur ? `<span class="pr-ghost">${esc(c.toLowerCase())}</span>` : ""}</span>`)).join("");
       };
       render();
       say();
@@ -308,6 +309,7 @@
         };
         q.querySelector(".pr-kbd").onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.k); };
         P.onKey = (k) => { if (/^[a-z]$/i.test(k)) pick(k.toLowerCase()); };
+        P.hint = () => { if (P.locked || pos >= idx.length) return; miss = true; ghost[idx[pos]] = 1; hint.textContent = "淡淡的字母就是這一格的答案，照著打一次"; render(); };   // 💡 暗示（用了就不算一次就對）
         P.skip = async () => {
           if (P.locked) return;
           miss = true; idx.slice(pos).forEach((i) => (st[i] = "hint")); pos = idx.length;
@@ -333,8 +335,9 @@
         setTimeout(() => inp.focus(), 50);
         play();
         return new Promise((res) => {
-          let tries = 0;
+          let tries = 0, hinted = false;
           const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+          P.hint = () => { if (P.locked) return; hinted = true; inp.placeholder = form; inp.classList.add("pr-hinted"); inp.focus(); };   // 💡 暗示：框裡淡淡顯示答案（2026-12-20 使用者）
           const reveal = (cls) => { gap.textContent = form; gap.classList.add(cls); };
           const end = async (ok, wait) => {
             P.locked = true; if (P.stopClip) P.stopClip();
@@ -347,7 +350,7 @@
             if (v === norm(form) || v === norm(w.w)) {
               inp.classList.add("good"); reveal("ok");
               q.querySelector(".pr-ans").textContent = `${w.w} ${w.ph || ""}`;
-              return end(tries === 0, 500);
+              return end(tries === 0 && !hinted, 500);
             }
             tries++; inp.classList.remove("bad"); void inp.offsetWidth; inp.classList.add("bad", "pr-shake");
             if (tries >= 2) {   // 錯兩次：給答案
@@ -378,8 +381,9 @@
       setTimeout(() => inp.focus(), 50);
       say();
       return new Promise((res) => {
-        let tries = 0;
+        let tries = 0, hinted = false;
         const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+        P.hint = () => { if (P.locked) return; hinted = true; inp.placeholder = w.w; inp.classList.add("pr-hinted"); inp.focus(); };   // 💡 暗示：框裡淡淡顯示答案（2026-12-20 使用者）
         const check = async () => {
           if (P.locked) return;
           const ok = norm(inp.value) === norm(w.w);
@@ -387,7 +391,7 @@
           if (ok) {
             P.locked = true; inp.classList.add("good");
             q.querySelector(".pr-ans").textContent = w.ph || "";
-            hit(P, tries === 0); await say(); await sleep(400); return res(tries === 0);
+            hit(P, tries === 0 && !hinted); await say(); await sleep(400); return res(tries === 0 && !hinted);
           }
           tries++; inp.classList.remove("bad"); void inp.offsetWidth; inp.classList.add("bad", "pr-shake");
           if (tries >= 2) {   // 錯兩次：給答案
@@ -456,7 +460,7 @@
         if (P.stopClip) P.stopClip();
         P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")} · ${MODES[mode]}</span>
           <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button><button class="pr-next">下一題 ▶</button></div></div>`;
+          <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button><button class="pr-next">下一題 ▶</button></div></div>`;
         // 再聽一次：單字連念三次（中間停一下）；換題、暫停或再按一次就停掉前一輪（2026-12-19 使用者：閃卡以外每一步都念三次）
         P.box.querySelector(".pr-say").onclick = (e) => {
           if (P.stopClip) P.stopClip();
