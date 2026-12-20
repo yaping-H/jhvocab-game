@@ -163,6 +163,8 @@ const Game = (() => {
   const sxBook = () => { let qd = {}; try { qd = (JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {}; } catch (e) { /* */ } return Object.keys(qd).some(c => /^(kangxuan|nanyi|hanlin2)_9a_l02$/.test(c)); };
   const sxCalc = () => { const r = zjRead(); if (!r.book) return 0; const L = Math.min(10, 1 + Math.floor((r.u - 1) / 5)); return L >= 10 && sxBook() ? 11 : L; };   // 2026-12-20 使用者：每 5 章升一層
   const sxLeft = () => { const r = zjRead(), L = sxLv(); return L && L < 10 ? Math.max(0.5, 5 * L + 1 - r.u) : 0; };
+  const fog8 = () => { try { return Object.keys((JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {}).some(c => /_8a_l06$/.test(c)); } catch (e) { return false; } };
+  const fogM = B => (B && B.fog && !fog8() ? 0.85 : 1);   // 幽冥霧：沒讀完八上，打鬼王戰力 ×0.85
   function zjSync(show = true) {
     const old = zjLv(), leg = { 1: 1, 2: 5, 3: 10 }[G.zj] || 0;
     const L = old >= 11 ? 11 : Math.max(old, zjCalc(), leg);
@@ -228,6 +230,7 @@ const Game = (() => {
      2026-12-20 使用者「85% 答對率加上字訣術就要能贏」「還得紅豆丹」：字訣術改三層後重調
        幽冥鬼王 1,500＝全套仙・星耀＋答對率 85%＋字訣術第 1 層＋1 顆紅豆丹 → 每次都贏（沒有紅豆丹約 8 成）
        血煞魔尊 1,900（魔王 1,300＋妖獸 600）＝同樣條件但字訣術要第 3 層 → 每次都贏（第 2 層約 3 成）
+     2026-12-20 第四次（使用者「八上結束才能贏」）：幽冥鬼王 2,550＋幽冥霧（八上最後一課沒讀完 ×0.85）：答對率 85%＋字訣術・圓滿＋紅豆丹＋讀完八上（神識第 4 層）約 9 成；沒讀完八上 0%；字訣術第 10 層沒突破 2%；沒紅豆丹約 3 成
      2026-12-20 第三次（加神識）：幽冥鬼王 2,600＝答對率 85%＋字訣術・圓滿＋1 顆紅豆丹：沒有神識約 5 成、神識第 3 層約 75%、第 5 層約 86%、第 10 層幾乎必贏；字訣術第 10 層沒突破（神識第 10 層、紅豆丹）約 13%
      2026-12-20 使用者「幽冥鬼王要有 10 層圓滿」：字訣術改十層＋圓滿後重調（全套二階仙・星耀、劍盾）
        幽冥鬼王 2,450＝答對率 85%＋字訣術・圓滿＋1 顆紅豆丹 → 約 9 成；第 10 層還沒突破（有紅豆丹）只有 2%
@@ -238,7 +241,7 @@ const Game = (() => {
   MAT.yin = { n: '幽冥', c: '#2b2f3a', d: '#0f1117', l: '#7cf7d4', g: '#38d9a9' };
   for (const x of ITEMS) if (x.m === 'star') { ITEM['mo_' + x.id] = { ...x, id: 'mo_' + x.id, m: 'mo', n: '魔焰' + x.n.replace('星耀', ''), p: 0 }; ITEM['yin_' + x.id] = { ...x, id: 'yin_' + x.id, m: 'yin', n: '幽冥' + x.n.replace('星耀', ''), p: 0 }; }
   const bEq = (k, w, sh) => ({ weapon: k + w, helmet: k + 'he_star', chest: k + 'ch_star', legs: k + 'lg_star', boots: k + 'bt_star', shield: sh ? k + 'sh_star' : null, cape: k + 'cp_star', wings: k + 'wg_star' });
-  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.7636, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。' };
+  const BOSS2 = { id: 'b2', name: '幽冥鬼王', eq: bEq('yin_', 'sw_star', 1), skill: 1.7409, fog: 1, look: { skin: 3, shirt: 6, hair: 1 }, glow: '#38d9a9', desc: '從幽冥裡走出來的鬼王，劍和盾都冒著綠色的鬼火。牠藏在幽冥霧裡：要讀完小說八上（第 18 章），神識才聽得穿牠在哪裡。' };
   const BOSS3 = { id: 'b3', name: '血煞魔尊', beast: '噬月魘狼', eq: bEq('mo_', 'hm_star', 0), skill: 3.0886, beastP: 3000, look: { skin: 4, shirt: 2, hair: 1 }, glow: '#ff4d4d', desc: '背後跟著妖獸「噬月魘狼」，打起來是兩個一起出手。' };
   const BOSSES = () => [BOSS, BOSS2, BOSS3];
   const bossTop = () => ((G.boss || 0) > 0 ? ((G.boss2 || 0) > 0 ? 2 : 1) : 0);   // 打贏到第幾隻（0＝只能打星錘霸主）
@@ -1315,7 +1318,8 @@ const Game = (() => {
     if (G.rbp) ok(true, `紅豆丹 ${G.rbp} 顆（血少一半時自動回血）`);
     for (const t of NIT) if (nit(t.k)) ok(true, `${t.e} ${t.n}${t.n0 ? ` ${nit(t.k)} 個` : ''}（${t.d}）`);
     if (G.accHist.length) {
-      const cur = bossSkill(), gp = gearPower(G.eq) * zjMult();
+      const cur = bossSkill(), gp = gearPower(G.eq) * zjMult() * sxMult() * fogM(CB);
+      if (CB.fog) ok(fog8(), fog8() ? '讀完小說八上：神識聽得穿幽冥霧' : `${CB.name}藏在幽冥霧裡：讀完小說八上（第 18 章）神識才聽得穿，不然攻擊常常落空`);
       const need = gp > 0 ? Math.pow(bossP * 2 / gp, 2 / 3) : 9;
       const c = Math.round(cur * 100), n = Math.ceil(need * 100);
       ok(cur >= need, need > 1 ? `答對率 ${c}%：就算 100% 也還差一點，先把上面的變強，或帶紅豆丹` : cur >= need ? `答對率 ${c}%，已經夠打${CB.name}（要 ${n}%）` : `答對率 ${c}%，要 ${n}% 才打得過${CB.name}`);
@@ -1327,7 +1331,7 @@ const Game = (() => {
     founder();
     const s = stats(G.eq);
     const sk = G.accHist.length ? avg(G.accHist) : null;
-    const bp = Math.round(power(G.eq, bossSkill() || 0.75) * zjMult()), CB = curBoss(), bossP = bossPow(CB);
+    const CB = curBoss(), bp = Math.round(power(G.eq, bossSkill() || 0.75) * zjMult() * sxMult() * fogM(CB)), bossP = bossPow(CB);
     const h = Tank.hungry(), n = Tank.count();
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
@@ -1415,7 +1419,7 @@ const Game = (() => {
       G.bossDay = today(); save(true);
       const B = curBoss(), bi = BOSSES().indexOf(B), first = !bossWins(B), next = BOSSES()[bi + 1];
       const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill(), fire, rb: !!cr.rb, tea: !!cr.tea };
-      const foe = { name: B.name, eq: B.eq, look: B.look, skill: B.skill, boss: true, beast: B.beast, beastP: B.beastP || 0, ref: B === BOSS ? 2 : 0 };
+      const foe = { name: B.name, eq: B.eq, look: B.look, skill: B.skill, boss: true, fog: B.fog, beast: B.beast, beastP: B.beastP || 0, ref: B === BOSS ? 2 : 0 };
       battle(me, foe, `boss-${today()}`, win => {
         if (win) { if (B === BOSS3) G.boss3 = (G.boss3 || 0) + 1; else if (B === BOSS2) G.boss2 = (G.boss2 || 0) + 1; else G.boss = (G.boss || 0) + 1; if (first && next) G.bSel = null; save(true); }
         const more = win && first && next ? `……遠方傳來一陣怪聲，更強的${next.name}出現了。` : '';
@@ -1572,6 +1576,8 @@ const Game = (() => {
     if (mine && me.fire) { mult *= 1.3; notes.push({ at: 0, t: '🔥 你吃下一顆火種，全身發燙……攻擊力 ×1.3！' }); }
     if (mine && nit('bell') && foe.boss) { mult *= 1.05; notes.push({ at: 0, t: `🔔 靜心木鈴響了一聲……你早有準備，${foe.name}的第一擊只剩一半！` }); }
     if (mine && nit('cloak') && G.cloakDay !== today()) { G.cloakDay = today(); save(true); mult *= 1.06; notes.push({ at: 1, t: '🌫️ 霧隱衣！你一閃身，躲過了這一擊！' }); }
+    // 幽冥霧（2026-12-20 使用者「八上結束才能贏」）：小說八上最後一課（任一版本的 8a_l06）還沒讀完 → 聽不出鬼王在哪，攻擊落空，戰力 ×0.85
+    if (mine && foe.fog && !Object.keys(((() => { try { return JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}; } catch (e) { return {}; } })()).novelqd || {}).some(c => /_8a_l06$/.test(c))) { mult *= 0.85; notes.push({ at: 0, t: `🌫️ ${foe.name}躲在幽冥霧裡……你聽不出牠在哪裡，攻擊常常落空！（讀完小說八上，神識才聽得穿）` }); }
     if (mine && sxLv()) { mult *= sxMult(); const S = sxLv();   // 神識：看穿破綻（暴擊、閃避換算成戰力倍數；動畫裡照機率跳說明）
       if (r() < Math.min(0.9, sxCrit(S) * 4)) notes.push({ at: 3, t: `👂 ${sxName(S)}：聽出破綻！暴擊，這一下傷害 ×1.5` });
       if (r() < Math.min(0.9, sxDodge(S) * 6)) notes.push({ at: 6, t: `👂 ${sxName(S)}：你早聽到它要出手，閃過了！` }); }
