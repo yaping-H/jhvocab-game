@@ -1224,7 +1224,7 @@ const Game = (() => {
     else if ((G.xt || 0) >= XT_NEED) ok(false, `玄鐵爐：碎片集滿了，再練 ${Math.max(0, XT_Q - (G.xtq || 0))} 組單字（${G.xtq || 0} / ${XT_Q}）`);
     else ok(false, `玄鐵碎片 ${G.xt || 0} / ${XT_NEED}（集滿可以做玄鐵爐）`);
     if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} 片（每件 3 片＋1 顆極品靈石）`);
-    ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（小說連對 20 題有機會掉）`);
+    ok(!!G.zj, G.zj ? `字訣術第 ${G.zj} 層` : `字訣術：字訣碎片 ${G.zf || 0} / ${ZJ_NEED}（小說答對累計 20 題有機會掉）`);
     if (G.rbp) ok(true, `紅豆丹 ${G.rbp} 顆（血少一半時自動回血）`);
     for (const t of NIT) if (nit(t.k)) ok(true, `${t.e} ${t.n}${t.n0 ? ` ${nit(t.k)} 個` : ''}（${t.d}）`);
     if (G.accHist.length) {
