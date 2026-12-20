@@ -454,6 +454,7 @@ window.Gram = (() => {
     try { S.stop(); } catch (e) { /* */ }
     if (what !== 'ex') { if (!(await S.say(zhTxt(f.n) + '。' + zhTxt(f.p), 1, null, true))) return; if (what === 'p') return; if (!(await S.wait(350))) return; }
     for (const e of f.ex) { if (!(await S.say(e[0], 0.85))) return; if (!(await S.wait(400))) return; }
+    return true;
   }
   const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function css() {
@@ -476,6 +477,7 @@ window.Gram = (() => {
 .gr-cen{font-size:1.25em;font-weight:600}.gr-cez{color:#6b7280}.gr-ce .gr-say{font-size:24px}
 .gr-n{display:inline-block;min-width:1.1em;margin-right:6px;color:#3446a8;font-weight:700;font-size:.85em}
 .gr-qm button{white-space:nowrap;padding:6px 10px;margin:4px 6px 0 0;font-size:15px}
+.gr-mk{background:#ffe066;border-radius:4px;padding:0 3px;font-weight:800}.gr-cor{margin-top:8px;font-size:1.15em;font-weight:600}
 .gr-qt{font-size:1.6em;font-weight:800;margin:8px 0 2px}.gr-ins{font-size:1.1em;color:#4b5563;margin:4px 0 10px}
 #gramRoot .gr-q{font-size:1.55em;line-height:1.5}#gramRoot .gr-opts button{font-size:1.35em;padding:12px 14px}#gramRoot .gr-chip{font-size:1.5em;padding:8px 14px}#gramRoot .gr-chip:disabled,#gramRoot .gr-opts button:disabled{opacity:1;color:#1f2937}
 #gramRoot .gr-why{font-size:1.15em;line-height:1.55}#gramRoot .gr-bar+p{font-size:.95em}#gramRoot .gr-mv{font-size:1.08em}
@@ -545,9 +547,19 @@ window.Gram = (() => {
     if (!P.order.length && f.ex[0]) P.order.push(['order', f.ex[0][0].split(/(?<=[.?!]) /)[0], '照英文的順序排。']);
     return P;
   }
-  let autoT = 0;
+  let autoT = 0, lastSay = Promise.resolve();
+  // 念出來並回傳念完的時間點（沒有語音就當 1.5 秒）
+  const sayP = t => { try { const S = SP(); if (S) { S.stop(); return Promise.resolve(S.say(t, 0.85)); } } catch (e) { /* */ } say(t); return new Promise(r => setTimeout(r, 1500)); };
+  // 錯句 → 改正句：改過的字標出來
+  function diffHtml(bad, good) {
+    const a = bad.split(' '), b = good.split(' '); let i = 0, j = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+    return b.map((w, k) => (k >= i && k < b.length - j ? `<mark class="gr-mk">${esc(w)}</mark>` : esc(w))).join(' ');
+  }
   function buildQs(m, f) {   // 一式的練習：照題型順序，每種 2 題（自己寫的題目優先）
     const P = pools(m, f), on = qm(), out = [];
+    P.fix = P.fix.filter(x => x[2] < 9);   // 一鍵作答：錯字要在 1～9 之內
     for (const [k] of MODES) if (on[k]) out.push(...(k === 'tf' ? shuf(P.tf) : P[k]).slice(0, k === 'order' ? 1 : 2));
     return out.length ? out : P.mc.slice(0, 2);
   }
@@ -571,7 +583,9 @@ window.Gram = (() => {
     root.querySelector('#grSayP').onclick = () => sayCard(f, 'p');
     root.querySelector('#grGo').onclick = () => quiz(m, qs, 0, i, () => (solo ? 0 : saveAt(m, i + 1), solo ? learn(m) : i + 1 < m.forms.length ? form(m, i + 1) : review(m)));
     window.scrollTo(0, 0);
-    setTimeout(() => { if (root.querySelector('.gr-card')) sayCard(f); }, 400);
+    clearTimeout(autoT);
+    // 2026-12-20 使用者「不要等按」：字卡念完就自動開始練習（按 🔊 重聽不會自動跳）
+    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const done = await sayCard(f); if (go.isConnected) autoT = setTimeout(() => { if (go.isConnected) go.click(); }, done ? 1200 : 6000); }, 400);
   }
   // 一串題目：一題一題做，做完呼叫 onEnd(答對數)
   function quiz(m, qs, k, fi, onEnd, ok = 0, review) {
@@ -584,10 +598,10 @@ window.Gram = (() => {
       const nx = root.querySelector('#grNext'); const skip = !review && k === 1 && ok + (right ? 1 : 0) === 2 && qs.length > 2;   // 前兩題都對：這一式剩下的題跳過
       if (skip) nx.textContent = solo ? '兩題都對！回總覽' : fi + 1 < m.forms.length ? '兩題都對！下一式 →' : '兩題都對！進入總複習 →';
       nx.onclick = () => { clearTimeout(autoT); skip ? onEnd(2) : quiz(m, qs, k + 1, fi, onEnd, ok + (right ? 1 : 0), review); };
-      if (right) {   // 答對：金幣 +800（冒險版、單字術；同一題每天算一次），1.2 秒後自動下一題
-        try { if (typeof Game !== 'undefined' && Game.earn) Game.earn('gram:' + x[0] + ':' + x[1], 800); } catch (e) { /* */ }
-        autoT = setTimeout(() => { if (nx.isConnected) nx.click(); }, 1200);
-      }
+      if (right) try { if (typeof Game !== 'undefined' && Game.earn) Game.earn('gram:' + x[0] + ':' + x[1], 800); } catch (e) { /* */ }   // 答對：金幣 +800（同一題每天算一次）
+      // 2026-12-20 使用者「滾動要快一點，不要等按」：念完就自動往下（答對馬上走；答錯多停 2 秒讓他看）
+      clearTimeout(autoT);
+      Promise.race([lastSay, new Promise(r => setTimeout(r, right ? 2500 : 6000))]).then(() => { if (nx.isConnected) autoT = setTimeout(() => { if (nx.isConnected) nx.click(); }, right ? 250 : 2000); });
     };
     if (x[0] === 'mc') {
       const [, q, opts, why] = x, sh = shuf(opts);
@@ -596,7 +610,7 @@ window.Gram = (() => {
         const right = b.dataset.o === opts[0];
         root.querySelectorAll('.gr-opts button').forEach(c => { c.disabled = true; if (c.dataset.o === opts[0]) c.classList.add('right'); });
         if (!right) b.classList.add('wrong');
-        say(q.includes('___') ? q.replace(/___/, opts[0]).replace(/ — /, '. ') : opts[0]);
+        lastSay = sayP(q.includes('___') ? q.replace(/___/, opts[0]).replace(/ — /, '. ') : opts[0]);
         fb(right, why, right ? '' : opts[0]);
       }));
     } else if (x[0] === 'order') {
@@ -610,7 +624,7 @@ window.Gram = (() => {
         ans.querySelectorAll('.gr-chip').forEach(b => (b.onclick = () => { pick.splice(+b.dataset.j, 1); redraw(); }));
         if (pick.length === words.length) {
           const right = pick.map(j => sh[j]).join(' ') === sent;
-          pool.forEach(b => (b.disabled = true)); ans.querySelectorAll('.gr-chip').forEach(b => (b.disabled = true)); say(sent);
+          pool.forEach(b => (b.disabled = true)); ans.querySelectorAll('.gr-chip').forEach(b => (b.disabled = true)); lastSay = sayP(sent);
           fb(right, right ? why : why, right ? '' : sent);
         }
       };
@@ -623,7 +637,8 @@ window.Gram = (() => {
         const right = (b.dataset.o === '1') === isT;
         root.querySelectorAll('.gr-opts button').forEach(c => { c.disabled = true; if ((c.dataset.o === '1') === isT) c.classList.add('right'); });
         if (!right) b.classList.add('wrong');
-        say(isT ? sent : fx); fb(right, (isT ? '這句是對的。' : `這句錯了，要說：${fx}`) + ' ' + why, right ? '' : (isT ? '對' : fx));
+        lastSay = sayP(isT ? sent : fx); fb(right, (isT ? '這句是對的。' : '這句是錯的。') + ' ' + why, right ? '' : (isT ? '對' : '錯'));
+        if (!isT) root.querySelector('.gr-why').insertAdjacentHTML('beforeend', `<div class="gr-cor">✏️ 改正：${diffHtml(sent, fx)}</div>`);   // 2026-12-20 使用者：是非題錯的句子要校正
       }));
     } else {
       const [, sent, bad, cor0, why] = x, cor = cor0.replace(/[.?!]$/, ''), ws = x[5] || sent.split(' ');
@@ -632,7 +647,7 @@ window.Gram = (() => {
         const right = +b.dataset.k === bad;
         root.querySelectorAll('.gr-fix .gr-chip').forEach(c => { c.disabled = true; if (+c.dataset.k === bad) c.classList.add('bad'); });
         const fixed = cor.startsWith('（') ? ws.filter((_, j) => j !== bad).join(' ') : ws.map((w, j) => (j === bad ? cor + (/[.?!]$/.test(w) ? w.slice(-1) : '') : w)).join(' ');
-        say(fixed); fb(right, why, `${ws[bad]} → ${cor}（${fixed}）`);
+        lastSay = sayP(fixed); fb(right, why, `${ws[bad]} → ${cor}（${fixed}）`);
         if (right) root.querySelector('.gr-why').insertAdjacentHTML('afterbegin', `<b>${esc(fixed)}</b><br>`);
       }));
     }
