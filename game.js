@@ -1079,6 +1079,7 @@ const Game = (() => {
   /* ---------------- 商店 ---------------- */
   const RBP_PIC = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><circle cx="20" cy="22" r="12" fill="#e03131" stroke="#8a1c1c" stroke-width="2"/><ellipse cx="15" cy="17" rx="4" ry="2.6" fill="#fff" opacity=".7"/><path d="M20 10 q4 -6 9 -5" stroke="#2f9e44" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
   // 熔爐的圖（原創）：三腳銅爐＋火焰
+  (() => { const st = document.createElement('style'); st.textContent = '.g-tiles{display:flex;gap:10px;margin-top:8px}.g-tile{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border:2px solid #d6d3d1;border-radius:14px;background:#f5f5f4;color:#57534e;cursor:pointer;font:inherit}.g-tile .g-tile-pic{height:64px;display:flex;align-items:center;justify-content:center;filter:grayscale(1);opacity:.45}.g-tile .g-tile-pic svg{width:auto;height:60px}.g-tile.on{border-color:#f0b429;background:#fff8e1;color:#7a4b00;box-shadow:0 0 10px rgba(255,183,3,.35)}.g-tile.on .g-tile-pic{filter:none;opacity:1}.g-tile b{font-size:14px}.g-tile small{font-size:12px;opacity:.8}.g-furn-pop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}.g-furn-pop[hidden]{display:none}.g-furn-card{background:#fff;border-radius:16px;padding:16px;max-width:420px;width:100%;max-height:85vh;overflow:auto;color:#333}.g-furn-card h3{margin:0 0 8px}'; document.head.appendChild(st); })();   // 我的角色：寶箱／玄鐵爐兩顆圖片按鈕（2026-12-20）
   const LU_PIC = '<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M14 8 q3 -5 6 0 q3 -5 6 0 q-2 4 -6 4 q-4 0 -6 -4z" fill="#ff922b"/><path d="M17 9 q3 -3 6 0 q-3 2 -6 0z" fill="#ffd43b"/><rect x="8" y="12" width="24" height="4" rx="2" fill="#a0522d"/><path d="M9 16 h22 l-2 14 q-9 4 -18 0z" fill="#c26a2b" stroke="#6b3410" stroke-width="1.5"/><rect x="15" y="20" width="10" height="5" rx="1" fill="#ffd43b" opacity=".85"/><rect x="11" y="30" width="3" height="6" fill="#6b3410"/><rect x="26" y="30" width="3" height="6" fill="#6b3410"/><rect x="18.5" y="31" width="3" height="5" fill="#6b3410"/></svg>';
   function showShop(back, slot) {
     slot = slot || 'weapon';
@@ -1221,11 +1222,17 @@ const Game = (() => {
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
+          <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
+          <!-- 2026-12-20 使用者：寶箱、玄鐵爐分成兩顆圖片按鈕（沒找到寶箱／還沒有爐子就是灰的），按進去才去開、去煉 -->
+          <div class="g-tiles"><button class="g-tile ${chf() ? 'on' : ''}" id="gMineChest"><span class="g-tile-pic">${CHEST_SVG}</span><b>${chf() ? (keys() ? '🎁 可以打開了！' : '🎁 找到寶箱') : '再練 ' + chLeft() + ' 組找到寶箱'}</b><small>🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</small></button><button class="g-tile ${G.lu ? 'on' : ''}" id="gMineFurn"><span class="g-tile-pic">${LU_PIC}</span><b>${G.lu ? '🔥 玄鐵爐・去煉' : '還沒有玄鐵爐'}</b><small>${G.lu ? `📜${G.zf || 0}・🔴${G.rbd || 0}・✨${G.xf || 0}` : `⛏️ 玄鐵碎片 ${G.xt || 0}/${XT_NEED}`}</small></button></div>
+          <div class="g-mine-btns">${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+          <div class="g-furn-pop" id="gFurnPop" hidden><div class="g-furn-card"><h3>🔥 玄鐵爐</h3>
           ${G.rbd ? `<div class="g-statline">🔴 紅豆丹碎片 <b>${G.rbd}</b> / ${RBD_NEED}${G.rbd >= RBD_NEED ? (G.lu ? `　<button class="btn primary small-btn" id="gRbdMake">放進玄鐵爐煉 1 顆紅豆丹</button>` : '　要有玄鐵爐才能煉成紅豆丹') : ''}${G.rbp ? `　（紅豆丹 ${G.rbp} 顆）` : ''}</div>` : ''}
           ${!G.lu && G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">淬鍊成玄鐵爐</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能淬鍊成玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : '　集滿就能開始淬鍊玄鐵爐'}</div>` : ''}
           ${G.zj ? `<div class="g-statline">📜 字訣術・第 ${G.zj} 層：攻擊時 ${Math.round(zjRate() * 100)}% 機會連擊兩次</div>` : G.lu ? `<div class="g-statline">🔥 ${luName()}：${(G.zf || 0) >= ZJ_NEED ? `<button class="btn primary small-btn" id="gLuMake">煉出字訣術（用 ${ZJ_NEED} 片字訣碎片）</button>` : `集滿 ${ZJ_NEED} 片字訣碎片就能煉出字訣術（${G.zf || 0} / ${ZJ_NEED}）`}</div>` : G.zf ? `<div class="g-statline muted small">${G.zf >= ZJ_NEED ? '📜 字訣碎片微微發光……要有「玄鐵爐」才能把它們煉成字訣術' : `📜 集滿 ${ZJ_NEED} 片字訣碎片，似乎能感應到什麼……（${G.zf} / ${ZJ_NEED}）`}</div>` : ''}
-          <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
-          <div class="g-mine-btns"><button class="btn gbtn g-chestbtn" id="gMineChest">${chf() ? (keys() ? '🎁 找到 1 個寶箱，可以打開了！' : '🎁 找到 1 個寶箱（待開）') : '🎁 再練 ' + chLeft() + ' 組（單字或小說一章）就找到寶箱'} 🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+          ${G.lu ? '' : '<div class="g-statline muted small">玄鐵爐要用玄鐵碎片淬鍊出來（開寶箱、小說答對累計會掉）。有了玄鐵爐，才能把紅豆丹碎片、字訣碎片煉成東西。</div>'}
+          ${G.lu ? '<div class="g-statline"><button class="btn gbtn" id="gFurnShop">⚒️ 用仙界碎片淬鍊裝備（裝備商店）</button></div>' : ''}
+          <div class="row" style="justify-content:center"><button class="btn" id="gFurnClose">關閉</button></div></div></div>
         </div>
       </div>
       <div class="card g-boss">
@@ -1250,6 +1257,7 @@ const Game = (() => {
     $('#gMineTank').onclick = () => Tank.show(me);
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false, true);
     $('#gMineChest').onclick = () => showChest(me, true);
+    { const fp = document.getElementById('gFurnPop'); $('#gMineFurn').onclick = () => { fp.hidden = false; }; $('#gFurnClose').onclick = () => { fp.hidden = true; }; fp.onclick = e => { if (e.target === fp) fp.hidden = true; }; const fs = document.getElementById('gFurnShop'); if (fs) fs.onclick = () => showShop(me); }
     { const rm = document.getElementById('gRbdMake'); if (rm) rm.onclick = () => {
       if (!G.lu || (G.rbd || 0) < RBD_NEED) return;
       G.rbd -= RBD_NEED; G.rbp = (G.rbp || 0) + 1; save(true); buySound(); toast(`🔴 紅豆丹碎片在玄鐵爐裡凝成一顆紅豆丹！（你有 ${G.rbp} 顆）`, 3200);
