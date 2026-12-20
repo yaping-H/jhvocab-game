@@ -2451,7 +2451,20 @@
       toast(`加入「${lem}」了，會排進新單字（第一天）`);
     } else if (d.type === 'wordshu-quiz-hello') {   // 小說閱讀測驗（2026-12-19 使用者；測試中，只給測試帳號）
       const src = e.source;
-      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, ev: NQE.on() ? { x: NQE.x, end: NQE.end } : null }, NOVEL_URL); } catch (e2) { /* */ } });   // 2026-12-19 使用者：開放給所有人
+      // 2026-12-20 使用者「同一題答三次、一直叫我回去讀第二章」：把存檔裡這章的測驗進度一起傳回去（跟著帳號同步）
+      let prog = null;
+      try {
+        const sv = load(), c = String(d.chapter || ''), pg = (sv.novelqp || {})[c] || {}, ans = Object.assign({}, pg.ans || {});
+        Object.keys(sv.novelq || {}).forEach(k => { const m = k.match(/^novelq:(.+):(\d+)$/); if (m && m[1] === c && !(m[2] in ans)) ans[m[2]] = 1; });
+        prog = { page: +pg.page || 0, ans, done: !!(sv.novelqd || {})[c] };
+      } catch (e2) { /* */ }
+      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, prog, ev: NQE.on() ? { x: NQE.x, end: NQE.end } : null }, NOVEL_URL); } catch (e2) { /* */ } });
+    } else if (d.type === 'wordshu-novel-quiz-prog' && d.chapter) {   // 小說測驗翻頁／答題：進度存進存檔（2026-12-20）
+      const sv = load(); sv.novelqp = sv.novelqp || {};
+      const o = sv.novelqp[d.chapter] || { page: 0, ans: {} }, a = d.ans && typeof d.ans === 'object' ? d.ans : {};
+      o.page = Math.max(+o.page || 0, +d.page || 0); o.ans = o.ans || {};
+      Object.keys(a).forEach(k => { if (/^\d+$/.test(k) && !(k in o.ans)) o.ans[k] = a[k] ? 1 : 0; });
+      sv.novelqp[d.chapter] = o; save(sv);   // 2026-12-19 使用者：開放給所有人
     } else if (d.type === 'wordshu-novel-quiz' && d.chapter && d.ok) {   // 第一次就答對一題 3,000（使用者定），每題只給一次
       const key = 'novelq:' + d.chapter + ':' + (+d.q || 0), src = e.source;
       let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-novelq') || '{}'); } catch (e2) { /* */ }
