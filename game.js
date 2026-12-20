@@ -1686,11 +1686,11 @@ const Game = (() => {
   // 2026-12-20 使用者：補回同步弄丟的紅豆丹（只給這一個帳號，存檔記 rbfix1，只補一次；帳號用雜湊比對，不寫代號）
   (async () => {
     try {
-      if (G.rbfix1 || !window.Sync || !Sync.on || !Sync.id || !crypto.subtle) return;
+      if ((G.rbfix1 && G.nfix1) || !window.Sync || !Sync.on || !Sync.id || !crypto.subtle) return;
       const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rb-fix:' + Sync.id));
       const h = [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, '0')).join('');
-      if (h !== '85578b9acefb779b9b4267afe5ec284ee06b295c20a6cd4a44af6689108890fd' || G.rbfix1) return;
-      G.rbp = (G.rbp || 0) + 1; G.rbfix1 = 1;
+      if (h !== '85578b9acefb779b9b4267afe5ec284ee06b295c20a6cd4a44af6689108890fd' || (G.rbfix1 && G.nfix1)) return;
+      if (!G.rbfix1) { G.rbp = (G.rbp || 0) + 1; G.rbfix1 = 1; }
       // 同步弄丟的小說第 1～3 章獎勵（照現在的規則：每章 1 片鑰匙拼圖＋1 張活動券），也把這 3 章記回「答完」免得重拿
       if (!G.nfix1) {
         G.nfix1 = 1; G.kp = (G.kp || 0) + 3;
