@@ -2480,19 +2480,19 @@
     } else if (d.type === 'wordshu-novel-quiz-done' && d.chapter) {   // 一章的閱讀測驗全部答完：送 1 片仙界碎片（每章一次，記在存檔）
       const src = e.source, st = load(); st.novelqd = st.novelqd || {};
       let xf = 0;
-      let kind = 'xf', tk = 0, dup = false, rb = 0;
+      let kind = 'xf', tk = 0, dup = false, rb = 0, kp = 0;
       // 國中三個版本（康軒、南一、翰林）同一課的故事差不多：別的版本這一課已經答完過，碎片只有 1/3 機會（2026-12-19 使用者）；活動券照送
       const sk = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
       if (!st.novelqd[d.chapter] && window.Game && Game.addXf) {
         dup = !!sk(d.chapter) && Object.keys(st.novelqd).some(k => k !== d.chapter && sk(k) === sk(d.chapter));
         // 故事裡出現紅豆丹（茶婆婆送的）那一課：送 1 顆紅豆丹，不送碎片；三個版本只送一次（2026-12-19 使用者）
         if (!dup && sk(d.chapter) === '7a_l02' && Game.addRb) { Game.addRb(); rb = 1; }
-        else if (!dup || Math.random() < 1 / 3) { xf = 1;   // 2026-12-19 使用者：每課固定 1 片（原本隨機 1～3 片）
-          kind = Math.random() < 0.5 ? 'xf' : 'zf'; Game.addXf(xf, kind); }
+        // 2026-12-20 使用者：讀完一章不再直接給仙界／字訣碎片（碎片統一從寶箱拿），改送 1 片鑰匙拼圖（不受一天 1 片的限制，也算練完 1 組）；別的版本讀過同一課只有 1/3 機會
+        if ((!dup || Math.random() < 1 / 3) && Game.addKp) { Game.addKp(); kp = 1; }
         if (Game.addTk) { Game.addTk(); tk = 1; }
         st.novelqd[d.chapter] = ymd(); save(st);
       }   // 2026-12-19 使用者：每課答完也送 1 張活動券
-      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, rb, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
+      try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, rb, kp, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
     } else if (d.type === 'wordshu-open-sup' && window.Game && Game.openSpin) {   // 小說那邊按「現在去拉」
       Game.openSpin(true);
     } else if (d.type === 'wordshu-novel-has-quiz' && d.chapter) {   // 這章有閱讀測驗：不給讀完金幣（2026-12-19 使用者：已經送碎片和每題答對的金幣了）
