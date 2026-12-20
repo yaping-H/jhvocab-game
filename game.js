@@ -569,14 +569,17 @@ const Game = (() => {
       return { n: g.n, dup: true, msg: `抽到「${g.n}」！${g.why || '你已經有了'}，先放進「📦 重複的獎品」，可以到商店賣（半價）` }; }
     return { n: g.n, msg: kind === 'gear' ? `🎉 抽到「${g.n}」！已經放進你的裝備` : kind === 'fish' ? `🎉 抽到「${g.n}」！已經住進靈魚池了` : `🎉 抽到「${g.n}」！` };
   }
-  const sellPrice = key => { const x = prizeOf(key); return x ? Math.max(500, Math.round(x.p / 2)) : 500; };
+  const sellPrice = key => { const x = prizeOf(key); if (!x) return 500; const gi = key.startsWith('gear:') && ITEM[key.slice(5)];
+    return gi && !gi.gift && gi.p ? gearBack(gi) : Math.max(500, Math.round(x.p / 2)); };
+  // 2026-12-20 使用者：裝備商店有賣的東西可以賣回裝備商店，一律 9 折
+  const gearBack = it => Math.floor((it.p || 0) * 0.9);
   const dupCount = () => Object.values(G.dup || {}).reduce((a, n) => a + n, 0);
   // 重複的獎品：一件一件賣（半價）
   function showDup(back) {
     const L = Object.entries(G.dup || {}).filter(([, n]) => n > 0);
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>📦 重複的獎品</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
-      <p class="muted small" style="margin:0">天機寶鼎抽到已經有的東西會放在這裡，可以賣掉換金幣（半價）。</p>
+      <p class="muted small" style="margin:0">天機寶鼎抽到已經有的東西會放在這裡，可以賣掉換金幣（裝備商店有賣的裝備 9 折，其他半價）。</p>
       <div class="g-shop">${L.length ? L.map(([k, n]) => { const x = prizeOf(k); if (!x) return '';
         return `<div class="g-item"><div class="g-item-pic">${x.pic(56)}</div><div class="g-item-txt"><b>${x.n}</b><span class="muted">有 ${n} 個</span><span class="g-price">賣：💰 ${fmt(sellPrice(k))}</span></div>
           <button class="btn small-btn" data-sell="${k}">賣 1 個</button></div>`; }).join('') : '<p class="muted">目前沒有重複的獎品。</p>'}</div>
@@ -1116,7 +1119,7 @@ const Game = (() => {
         return `${RTIER[it.m] ? '<div class="g-pair">' : ''}<div class="g-item ${worn ? 'worn' : ''}">
           <div class="g-item-pic m-${it.m}">${shopPic(it)}</div>
           <div class="g-item-txt"><b>${it.n}</b><span class="muted">${stat}</span><span class="g-price">${own ? (worn ? '✓ 穿在身上' : '已擁有') : it.gift ? '🏅 紀念' : '💰 ' + fmt(it.p)}</span></div>
-          ${own ? (worn ? '<button class="btn ghost small-btn" disabled>使用中</button>' : `<button class="btn small-btn" data-eq="${it.id}">換上</button>`)
+          ${own ? (worn ? '<button class="btn ghost small-btn" disabled>使用中</button>' : `<span class="g-btn2" style="display:flex;flex-direction:column;gap:4px;flex-shrink:0"><button class="btn small-btn" data-eq="${it.id}">換上</button>${!it.gift && it.p ? `<button class="btn ghost small-btn" data-back="${it.id}">賣回 💰${fmt(gearBack(it))}</button>` : ''}</span>`)
             : `<button class="btn primary small-btn" data-buy="${it.id}" ${canPay(it.p) ? '' : 'disabled'}>${canPay(it.p) ? '購買' : lack(it.p)}</button>`}
         </div>${refRow(it, own, ri)}${RTIER[it.m] ? '</div>' : ''}`;
       }).join('')}</div>
@@ -1143,6 +1146,13 @@ const Game = (() => {
       G.owned.push(it.id); G.eq[it.s] = it.id; save(true); hud();
       buySound(); toast(`買到「${it.n}」，已經穿上了！`);
       showShop(back, slot);
+    }));
+    $$('[data-back]').forEach(b => (b.onclick = () => {   // 賣回裝備商店（9 折）
+      const it = ITEM[b.dataset.back]; if (!it || it.gift || !it.p || !G.owned.includes(it.id) || G.eq[it.s] === it.id) return;
+      const rfd = (G.rf || {})[it.id];
+      if (!confirm(`要把「${it.n}」賣回裝備商店，拿 💰 ${fmt(gearBack(it))} 嗎？${rfd ? '\n\n⚠️ 這件淬鍊過，賣回商店淬鍊就沒了（只照原本的價錢算）。淬鍊過的可以拿去拍賣區寄賣。' : ''}`)) return;
+      G.owned = G.owned.filter(x => x !== it.id); if (G.rf) delete G.rf[it.id]; if (G.rf2) delete G.rf2[it.id]; if (G.rfOff) delete G.rfOff[it.id];
+      addCoins(gearBack(it)); save(true); hud(); toast(`賣掉「${it.n}」，+💰 ${fmt(gearBack(it))}`); showShop(back, slot);
     }));
     $$('[data-eq]').forEach(b => (b.onclick = () => { const it = ITEM[b.dataset.eq]; G.eq[it.s] = it.id; save(true); toast(`換上「${it.n}」`); showShop(back, slot); }));
     $$('[data-rf]').forEach(b => (b.onclick = () => {
