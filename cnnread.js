@@ -1766,12 +1766,13 @@
     document.head.appendChild(st);
     let el = null, last = '';
     const tick = () => {
-      const play = document.querySelector('.cnr-play');
+      const nov = document.querySelector('.novel-wrap');   // 2026-12-20 使用者：讀小說時右側也要有浮起來的寶箱
+      const play = document.querySelector('.cnr-play') || (nov && nov.offsetParent ? nov : null);
       const p = play && typeof Game !== 'undefined' && Game.chestProg ? Game.chestProg() : null;
       if (!p) { if (el) el.style.display = 'none'; return; }
       if (!el) {
         el = document.createElement('div'); el.id = 'chestFloat'; document.body.appendChild(el);
-        el.onclick = () => { const q = Game.chestProg(); if (!q) return; toast(q.found ? `已經找到寶箱了！完成「今日任務」拿鑰匙拼圖，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組單字（新字或複習都算）就會發現寶箱`, 3200); };
+        el.onclick = () => { const q = Game.chestProg(); if (!q) return; toast(q.found ? `已經找到寶箱了！完成「今日任務」拿鑰匙拼圖，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組就會發現寶箱（單字新字、複習一組，或讀完一章小說都算 1 組）`, 3200); };
       }
       const k = JSON.stringify(p);
       if (k !== last) {
@@ -1784,7 +1785,8 @@
       el.style.display = '';
       triFloat(el);
       const r = play.getBoundingClientRect(), w = el.offsetWidth || 56;
-      if (innerWidth - r.right >= w + 16) { el.style.left = (r.right + 12) + 'px'; el.style.right = ''; el.style.top = Math.max(80, Math.min(innerHeight - 140, r.top + 120)) + 'px'; el.style.bottom = ''; }
+      if (play === nov) { el.style.left = ''; el.style.right = '6px'; el.style.bottom = ''; el.style.top = Math.max(r.top + 110, Math.round(innerHeight * 0.42)) + 'px'; }   // 小說：放在右邊中間，不擋上面的朗讀列和右下角的播放鈕
+      else if (innerWidth - r.right >= w + 16) { el.style.left = (r.right + 12) + 'px'; el.style.right = ''; el.style.top = Math.max(80, Math.min(innerHeight - 140, r.top + 120)) + 'px'; el.style.bottom = ''; }
       else { el.style.left = ''; el.style.right = '6px'; const ch = play.querySelector('.cnr-steps, .pr-head'); const cb = ch ? ch.getBoundingClientRect() : null; el.style.top = Math.max(60, (cb && cb.height > 50 ? cb.bottom - el.offsetHeight : r.top + 96)) + 'px'; el.style.bottom = ''; }   // 手機：放在關卡列第二行右邊的空位，不擋「1 / 9」
     };
     setInterval(tick, 600);
