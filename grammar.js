@@ -166,6 +166,15 @@ window.Gram = (() => {
   const lvl = () => Object.values(st().m).filter(x => x.ok).length;
   const due = m => m && m.ok && m.next && today() >= m.next;
   const say = t => { try { if (O.say) O.say(t); } catch (e) { /* */ } };
+  // 整張卡念出來（2026-12-20 使用者「上面才是最重要的反而更需要念」）：標題＋說明用中文（台灣）語音念（中英混合照念），再用英文念例句
+  const SP = () => (typeof Speech !== 'undefined' ? Speech : null);
+  const zhTxt = h => String(h).replace(/<br\s*\/?>/g, '。').replace(/<[^>]+>/g, '').replace(/⚠️/g, '注意，').replace(/→/g, '，變成，').replace(/＋/g, '加').replace(/ \/ /g, '、').replace(/…/g, '').replace(/[（(]/g, '，').replace(/[）)]/g, '，').replace(/，+/g, '，').replace(/，([。：])/g, '$1');
+  async function sayCard(f, what) {
+    const S = SP(); if (!S) return say(f.ex.map(e => e[0]).join(' '));
+    try { S.stop(); } catch (e) { /* */ }
+    if (what !== 'ex') { if (!(await S.say(zhTxt(f.n) + '。' + zhTxt(f.p), 1, null, true))) return; if (what === 'p') return; if (!(await S.wait(350))) return; }
+    for (const e of f.ex) { if (!(await S.say(e[0], 0.85))) return; if (!(await S.wait(400))) return; }
+  }
   const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function css() {
     if (document.getElementById('gramCss')) return;
@@ -227,13 +236,14 @@ window.Gram = (() => {
     solo = !!one;
     const f = m.forms[i];
     root.innerHTML = `${bar(m, i * 3, `第 ${i + 1} / ${m.forms.length} 式`)}
-      <div class="gr-card"><div class="gr-cn">第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)}</div><div class="gr-cp">${f.p}</div>
+      <div class="gr-card"><div class="gr-cn">第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)} <button class="gr-say" id="grSayP" aria-label="念這一式的重點">🔊</button></div><div class="gr-cp">${f.p}</div>
       ${f.ex.map((e, k) => `<div class="gr-ce"><button class="gr-say" data-k="${k}" aria-label="念出來">🔊</button><div><div class="gr-cen">${esc(e[0])}</div><div class="gr-cez">${esc(e[1])}${e[2] ? `　<span class="gr-tag gr-new">小說第 ${e[2]} 章</span>` : ''}</div></div></div>`).join('')}</div>
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 練習這一式（3 題）</button>`;
-    root.querySelectorAll('.gr-say').forEach(b => (b.onclick = () => say(f.ex[+b.dataset.k][0])));
+    root.querySelectorAll('.gr-say[data-k]').forEach(b => (b.onclick = () => say(f.ex[+b.dataset.k][0])));
+    root.querySelector('#grSayP').onclick = () => sayCard(f, 'p');
     root.querySelector('#grGo').onclick = () => quiz(m, f.q, 0, i, () => (solo ? learn(m) : i + 1 < m.forms.length ? form(m, i + 1) : review(m)));
     window.scrollTo(0, 0);
-    setTimeout(() => { if (root.querySelector('.gr-card')) say(f.ex.map(e => e[0]).join(' ')); }, 400);
+    setTimeout(() => { if (root.querySelector('.gr-card')) sayCard(f); }, 400);
   }
   // 一串題目：一題一題做，做完呼叫 onEnd(答對數)
   function quiz(m, qs, k, fi, onEnd, ok = 0, review) {
