@@ -864,8 +864,10 @@ window.Gram = (() => {
     const x = qs[k], label = review ? `總複習 第 ${k + 1} / ${qs.length} 題` : `第 ${fi + 1} 式・練習 ${k + 1} / ${qs.length}`;
     const nf = m.forms.length + 1, doneN = review ? (nf - 1 + k / qs.length) / nf : (fi + k / qs.length) / nf;
     const pf = m.forms[review ? x.fi || 0 : fi];   // 2026-12-20 使用者：作答時要能回去看法卡（展開看，不影響進度）
-    const peek = pf ? `<details class="gr-peek"><summary>📖 看法卡</summary><div class="gr-ct">${esc(pf.n)}</div><div class="gr-cp">${pf.p}</div>${pf.ex.map(e => `<div class="gr-cen" style="font-size:1em">${esc(e[0])}</div><div class="gr-cez">${esc(e[1])}</div>`).join('')}</details>` : '';
-    const shell = (t, body) => { root.innerHTML = `${bar(m, doneN, label)}${peek}<div class="gr-qt">${{ '選選看': '✅ 選對', '排句子': '🧩 排句子', '抓錯字': '🔍 選錯', '是非': '⭕ 是非' }[t] || t}</div>${body}<div id="grFb"></div>`; window.scrollTo(0, 0); };   // 2026-12-20 使用者：題型大字、整頁字放大
+    const peek = pf ? `<details class="gr-peek"><summary>📖 返回看法卡（第 ${(review ? x.fi || 0 : fi) + 1} 式）</summary><div class="gr-ct">${esc(pf.n)}</div><div class="gr-cp">${pf.p}</div>${pf.ex.map(e => `<div class="gr-cen" style="font-size:1em">${esc(e[0])}</div><div class="gr-cez">${esc(e[1])}</div>`).join('')}</details>` : '';
+    const shell = (t, body) => { root.innerHTML = `${bar(m, doneN, label)}<div class="gr-qt">${{ '選選看': '✅ 選對', '排句子': '🧩 排句子', '抓錯字': '🔍 選錯', '是非': '⭕ 是非' }[t] || t}</div>${body}${peek}<div id="grFb"></div>`; window.scrollTo(0, 0);
+      const pk = root.querySelector('.gr-peek'); if (pk) pk.ontoggle = () => { if (pk.open) sayCard(pf); else try { SP() && SP().stop(); } catch (e) { /* */ } };   // 打開就照字卡的方式再念一次
+    };   // 2026-12-20 使用者：題型大字、整頁字放大
     const fb = (right, why, ans) => {
       root.querySelector('#grFb').innerHTML = `<div class="gr-why">${right ? '✅ 答對了！' : `❌ ${ans ? `正確是：<b>${esc(ans)}</b>` : '再看一次'}`}<br><span>${esc(why)}</span></div><button class="btn primary big" id="grNext" style="margin-top:10px;width:100%">${k + 1 >= qs.length ? (review ? '看結果' : solo ? '回總覽' : fi + 1 < m.forms.length ? `下一式 →` : '進入總複習 →') : '下一題'}</button>`;
       const nx = root.querySelector('#grNext'); const skip = !review && k === 1 && ok + (right ? 1 : 0) === 2 && qs.length > 2;   // 前兩題都對：這一式剩下的題跳過
