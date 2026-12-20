@@ -1698,11 +1698,17 @@ const Game = (() => {
   founder();
   // 在其他網站（單字術-影音互動）賺的金幣：同步下來的「jhvocab-game:coinx」總數比上次算過的多，就把差的加進來
   function credit() {
-    try {   // 小說故事道具：單字術存檔 novelqd 裡有那一課（任一版本）答完 → 送一次（G.itg 記送過了）
+    try {   // 小說故事道具：單字術存檔 novelqd 裡有那一課答完 → 送（每個版本各一次）
       const qd = (JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {};
       const done = Object.keys(qd).map(c => c.replace(/^[a-z0-9]+_/, ''));
       G.it = G.it || {}; G.itg = G.itg || {}; let got = 0;
-      for (const t of NIT) if (!G.itg[t.k] && done.includes(t.les)) { G.itg[t.k] = 1; G.it[t.k] = (G.it[t.k] || 0) + (t.n0 || 1); got = 1; }
+      // 2026-12-20 使用者「以後特殊小說送的道具都這樣」：每個版本那一課第一次答完，各送一份完整的（G.itc 記哪一章送過了）
+      G.itc = G.itc || {};
+      for (const t of NIT) {
+        const chs = Object.keys(qd).filter(c => c.replace(/^[a-z0-9]+_/, '') === t.les).sort((a, b) => String(qd[a]).localeCompare(String(qd[b])));
+        if (G.itg[t.k] && !G.itc['m:' + t.k]) { if (chs[0]) G.itc[t.k + ':' + chs[0]] = 1; G.itc['m:' + t.k] = 1; got = 1; }   // 以前（任一版本送一次）已經送過的：算最早答完那一章的
+        for (const c of chs) if (!G.itc[t.k + ':' + c]) { G.itc[t.k + ':' + c] = 1; G.itg[t.k] = 1; G.it[t.k] = (G.it[t.k] || 0) + (t.n0 || 1); got = 1; }
+      }
       if (got) save(true);
     } catch (e) { /* */ }
     let x = null;

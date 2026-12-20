@@ -2518,7 +2518,7 @@
         if (Game.addKp && half()) { Game.addKp(); kp = 1; }
         if (Game.addTk && half()) { Game.addTk(); tk = 1; }
         // 小說故事道具（2026-12-20 使用者）：這一課是道具出場的那課、而且別的版本沒答完過 → 告訴小說頁；道具本身由冒險版 credit 看 novelqd 發
-        if (!dup) it = { '7a_l05': 'bell', '7b_l03': 'cloak', '8a_l01': 'tea', '8a_l05': 'fire', '8b_l03': 'stone' }[sk(d.chapter) || d.chapter.replace(/^[a-z0-9]+_/, '')] || '';
+        it = {   // 每個版本各送一次（2026-12-20 使用者） '7a_l05': 'bell', '7b_l03': 'cloak', '8a_l01': 'tea', '8a_l05': 'fire', '8b_l03': 'stone' }[sk(d.chapter) || d.chapter.replace(/^[a-z0-9]+_/, '')] || '';
         st.novelqd[d.chapter] = ymd(); save(st);
       }   // 2026-12-19 使用者：每課答完也送 1 張活動券
       try { src.postMessage({ type: 'wordshu-novel-quiz-done-ok', chapter: d.chapter, xf, kind, tk, dup, half: dup && !kp && !tk, rb, kp, it, name: kind === 'zf' ? '字訣碎片' : '仙界碎片' }, NOVEL_URL); } catch (e2) { /* */ }
