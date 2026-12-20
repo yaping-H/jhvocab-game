@@ -798,7 +798,211 @@ window.Gram = (() => {
       { n: '問多久：How long…?', nogen: 1, p: '問多久：<b>How long</b> does it take to…? / How long will you stay?',
         ex: [['How long does it take to get there?', '到那裡要多久？'], ['How long will you stay?', '你會待多久？']],
         q: [['mc', 'How ___ does it take to get there?', ['long', 'much', 'many', 'often'], '問多久：How long。'], ['mc', 'How long will you stay? — ___ three days.', ['For', 'In', 'At', 'On'], '待多久：for three days。'], ['order', 'How long does it take to get there?', 'How long does it take to V？']],
-        r: ['mc', 'How ___ is the river?', ['long', 'many', 'often', 'much'], '多長：How long。'] }] }
+        r: ['mc', 'How ___ is the river?', ['long', 'many', 'often', 'much'], '多長：How long。'] }] },
+    // ===== 八下（2026-12-20 接手：照總表寫完國中；例句用翰林／康軒八下小說） =====
+    { id: 'g8b_comp', ic: '⚖️', name: '比較訣', sub: '形容詞比較級、as…as', forms: [
+      { n: '短的形容詞＋er＋than', kw: ['smaller', 'faster', 'than'], p: '比較兩個：短的形容詞加 <b>-er</b>，後面接 <b>than</b>（比）：small → small<b>er than</b>。',
+        ex: [['It was smaller than Kai\'s hand.', '它比阿凱的手還小。', 1], ['They were faster and stronger than anyone else.', '他們比其他人都快、都強壯。', 6]],
+        q: [['mc', 'The box is ___ than the bag.', ['smaller', 'small', 'smallest', 'more small'], '短的形容詞加 er：smaller。'], ['mc', 'Nana is faster ___ Hu.', ['than', 'then', 'as', 'of'], '比較用 than。'], ['fix', 'Bo is tall than Kai.', 2, 'taller', '比較要加 er：taller。']],
+        r: ['mc', 'A dog is ___ than a cat.', ['bigger', 'big', 'biggest', 'more big'], '比較級：bigger。'] },
+      { n: '加 er 的拼字', p: '字尾 <b>e</b> 只加 r：nice → nic<b>er</b>。<b>單音節、短母音＋一個子音</b>，重複字尾：big → big<b>ger</b>、hot → hot<b>ter</b>。<b>子音＋y</b>，y 改 i 加 er：happy → happ<b>ier</b>。',
+        ex: [['Bo is bigger than Kai.', '阿波比阿凱大隻。'], ['Today is hotter than yesterday.', '今天比昨天熱。']],
+        q: [['mc', 'Bo is ___ than Kai.', ['bigger', 'biger', 'bigest', 'more big'], 'big 重複 g：bigger。'], ['mc', 'Lan is ___ today than yesterday.', ['happier', 'happyer', 'happiest', 'happyier'], 'happy：y 改 i 加 er。'], ['fix', 'This cake is niceer than that one.', 3, 'nicer', 'nice 只加 r：nicer。']],
+        r: ['mc', 'Summer is ___ than spring.', ['hotter', 'hoter', 'hotest', 'more hot'], 'hot 重複 t：hotter。'] },
+      { n: '長的形容詞：more＋形容詞', p: '長的形容詞（多半是三個音節以上，如 important、beautiful、dangerous；也有些兩個音節的字，如 helpful）前面加 <b>more</b>，不加 er：<b>more important than</b>。但子音＋y 結尾的字（happy、easy）還是加 -ier。',
+        ex: [['Food is more important than clothes.', '食物比衣服重要。', 1], ['You three are more important than any box.', '你們三個比任何箱子都重要。', 1]],
+        q: [['mc', 'Food is ___ than clothes.', ['more important', 'importanter', 'most important', 'important'], '長字：more important。'], ['mc', 'Snakes are more ___ than ants.', ['dangerous', 'dangerouser', 'danger', 'dangerously'], 'more＋原來的形容詞。'], ['fix', 'This book is interestinger than that one.', 3, 'more interesting', '長字用 more interesting。']],
+        r: ['mc', 'Lan\'s picture is ___ than mine.', ['more beautiful', 'beautifuler', 'most beautiful', 'beautiful'], '長字：more beautiful。'] },
+      { n: '不規則：good → better', p: '要背的：<b>good / well → better</b>、<b>bad → worse</b>、<b>many / much → more</b>、<b>little → less</b>。',
+        ex: [['The fried chicken was better than any chicken Kai had ever tasted.', '那炸雞比阿凱吃過的任何雞都好吃。', 1], ['One ant is less than one gram.', '一隻螞蟻不到一公克。', 2]],
+        q: [['mc', 'This chicken is ___ than that one.', ['better', 'gooder', 'best', 'more good'], 'good → better。'], ['mc', 'The weather today is ___ than yesterday. It\'s raining hard.', ['worse', 'badder', 'worst', 'more bad'], 'bad → worse。'], ['fix', 'This road is badder than that one.', 3, 'worse', 'bad → worse。']],
+        r: ['mc', 'She likes meat ___ than fish.', ['more', 'much', 'most', 'many'], '比較：more than。'] },
+      { n: 'as＋原級＋as＝跟…一樣', p: '兩個一樣：<b>as＋形容詞原級＋as</b>（中間不加 er）。否定 <b>not as…as</b>＝沒有…那麼…。',
+        ex: [['It is as beautiful as a picture.', '美得像一幅畫。', 1], ['The wind was not as loud as before.', '風沒有之前那麼大了。', 4]],
+        q: [['mc', 'Hu is as ___ as his father.', ['tall', 'taller', 'tallest', 'more tall'], 'as 中間用原級。'], ['mc', 'The spider was as big ___ Kai\'s hand.', ['as', 'than', 'like', 'so'], 'as…as。'], ['order', 'It is as beautiful as a picture.', 'as＋原級＋as。']],
+        r: ['mc', 'The wind was not as ___ as before.', ['loud', 'louder', 'loudest', 'loudly'], 'not as＋原級＋as。'] }] },
+    { id: 'g8b_link', ic: '👃', name: '感官訣', sub: '連綴動詞 look / smell / taste / sound / feel / become / get', forms: [
+      { n: '五官動詞＋形容詞', kw: ['looked', 'soft', 'feels', 'hot', 'smells', 'good'], p: '<b>look</b>（看起來）、<b>smell</b>（聞起來）、<b>taste</b>（嚐起來）、<b>sound</b>（聽起來）、<b>feel</b>（感覺）後面接<b>形容詞</b>，不接副詞。',
+        ex: [['It looked soft.', '它看起來很軟。', 2], ['My leg feels hot.', '我的腿感覺好燙。', 4], ['The food smells good.', '這食物聞起來很香。']],
+        q: [['mc', 'The grass looked ___.', ['soft', 'softly', 'is soft', 'to soft'], 'look＋形容詞。'], ['mc', 'The cake tastes ___.', ['sweet', 'sweetly', 'is sweet', 'to sweet'], 'taste＋形容詞。'], ['fix', 'Your idea sounds greatly.', 3, 'great.', 'sound＋形容詞：great。']],
+        r: ['mc', 'My leg feels ___.', ['hot', 'hotly', 'heat', 'to hot'], 'feel＋形容詞。'] },
+      { n: 'look like＋名詞＝看起來像', p: '後面是<b>名詞</b>（像一樣東西）就要加 <b>like</b>：look <b>like</b> a fish、feel <b>like</b> fire。',
+        ex: [['One rock looked like a fish.', '有一塊石頭看起來像魚。', 1], ['One bite feels like fire.', '被咬一口感覺像被火燒。', 2]],
+        q: [['mc', 'One rock looked ___ a fish.', ['like', 'as', 'to', 'for'], '像＋名詞：look like。'], ['mc', 'One bite feels ___ fire.', ['like', 'as', 'of', 'with'], 'feel like＋名詞。'], ['mc', '選出正確的句子', ['The cloud looks like a dog.', 'The cloud looks a dog.', 'The cloud like looks a dog.', 'The cloud looks dog like.'], '名詞前要加 like。']],
+        r: ['mc', 'Mi looks ___ a little bear.', ['like', 'as', 'to', 'for'], 'look like＋名詞。'] },
+      { n: 'become / get / turn＋形容詞＝變得', p: '<b>become</b>、<b>get</b>、<b>turn</b>、<b>grow</b>＋形容詞＝變得…：get tired、become quiet、turn red、grow warm。過去式 became、got、turned、grew。',
+        ex: [['The stone grew warm in his pocket.', '口袋裡的石頭變溫了。', 1], ['Kai got tired after the long walk.', '走了很遠的路，阿凱累了。']],
+        q: [['mc', 'Kai ___ tired after the long walk yesterday.', ['got', 'get', 'gets', 'getting'], '過去：got tired。'], ['mc', 'His face turned ___.', ['red', 'redly', 'reds', 'redness'], 'turn＋形容詞。'], ['fix', 'The room became quietly.', 3, 'quiet.', 'become＋形容詞：quiet。']],
+        r: ['mc', 'It is getting ___. Put on your coat.', ['cold', 'coldly', 'colds', 'to cold'], 'get＋形容詞。'] }] },
+    { id: 'g8b_sup', ic: '🏆', name: '最強訣', sub: '形容詞最高級', forms: [
+      { n: 'the＋形容詞＋est', kw: ['the', 'fastest', 'strongest'], p: '三個以上比，最…：<b>the＋形容詞＋est</b>。拼字跟比較級一樣：big → the big<b>gest</b>、happy → the happ<b>iest</b>。',
+        ex: [['Nana, you\'re the fastest.', '娜娜，妳最快。', 5], ['He was the strongest of them all.', '他是他們之中最強壯的。', 4]],
+        q: [['mc', 'Nana is ___ in our class.', ['the fastest', 'fastest the', 'the faster', 'the most fast'], '最快：the fastest。'], ['mc', 'This is the ___ box of all.', ['biggest', 'bigest', 'bigger', 'big'], 'big 重複 g：biggest。'], ['fix', 'He was the strong of them all.', 3, 'strongest', '最強壯：the strongest。']],
+        r: ['mc', 'Bo is the ___ boy in the hall.', ['strongest', 'strongerest', 'more strong', 'strongs'], '最高級：strongest。'] },
+      { n: '長的字：the most＋形容詞', p: '長的形容詞用 <b>the most</b>＋原來的字：the <b>most</b> helpful、the <b>most</b> dangerous。',
+        ex: [['He is the most helpful doctor in this town.', '他是這個鎮上最熱心的醫生。', 5], ['Red fire ants are the most dangerous ants.', '紅火蟻是最危險的螞蟻。']],
+        q: [['mc', 'He is the ___ doctor in this town.', ['most helpful', 'helpfulest', 'more helpful', 'helpful most'], '長字：the most helpful。'], ['mc', 'Red fire ants are the ___ ants.', ['most dangerous', 'dangerousest', 'more dangerous', 'much dangerous'], 'the most dangerous。'], ['order', 'He is the most helpful doctor.', 'the most＋形容詞＋名詞。']],
+        r: ['mc', 'This is the ___ picture in the museum.', ['most beautiful', 'beautifulest', 'more beautiful', 'beautiful'], 'the most beautiful。'] },
+      { n: '不規則：the best、the worst', p: '<b>good → the best</b>、<b>bad → the worst</b>、<b>many / much → the most</b>。',
+        ex: [['This is the best meal of my life.', '這是我這輩子最棒的一餐。', 1], ['We should prepare for the worst.', '我們要做最壞的打算。', 4]],
+        q: [['mc', 'This is the ___ meal of my life.', ['best', 'goodest', 'better', 'most good'], 'good → the best。'], ['mc', 'That was the ___ day of the year. Everything went wrong.', ['worst', 'baddest', 'worse', 'most bad'], 'bad → the worst。'], ['fix', 'Kai got the goodest score.', 3, 'best', 'good → best。']],
+        r: ['mc', 'Who has the ___ money?', ['most', 'more', 'many', 'much'], '最多：the most。'] },
+      { n: '在哪個範圍：of / in', nogen: 1, p: '說「在…之中」：<b>of</b>＋一群（of all、of the three），<b>in</b>＋地方、團體（in the class、in the town）。',
+        ex: [['He was the strongest of them all.', '他是他們之中最強壯的。', 4], ['He is the most helpful doctor in this town.', '他是這個鎮上最熱心的醫生。', 5]],
+        q: [['mc', 'Kai is the youngest ___ the three.', ['of', 'in', 'at', 'on'], '一群人：of the three。'], ['mc', 'She is the tallest girl ___ our class.', ['in', 'of', 'at', 'on'], '團體、地方用 in（in our class 最標準）。'], ['mc', 'This is the best shop ___ town.', ['in', 'of', 'on', 'for'], '地方：in town。']],
+        r: ['mc', 'Bo eats the most ___ all.', ['of', 'in', 'at', 'on'], 'of all。'] }] },
+    { id: 'g8b_self', ic: '🪞', name: '自身訣', sub: '反身代名詞 myself、by oneself', forms: [
+      { n: '反身代名詞長怎樣', p: '<b>myself</b>（我自己）、<b>yourself</b>、<b>himself</b>、<b>herself</b>、<b>itself</b>；複數 <b>ourselves</b>、<b>yourselves</b>、<b>themselves</b>。',
+        ex: [['I did not think I could do it myself.', '我沒想到我自己做得到。', 2], ['We did it ourselves!', '我們自己做到了！', 2]],
+        q: [['mc', 'We did it ___!', ['ourselves', 'ourself', 'us', 'our'], 'we → ourselves。'], ['mc', 'He made the cake ___.', ['himself', 'hisself', 'him', 'heself'], 'he → himself。'], ['fix', 'They did it theirselves.', 3, 'themselves.', 'they → themselves。']],
+        r: ['mc', 'I can do it ___.', ['myself', 'meself', 'me', 'mine'], 'I → myself。'] },
+      { n: '主詞和受詞是同一人', p: '做的人和被做的人<b>是同一個</b>，受詞要用反身代名詞：She looked at <b>herself</b> in the mirror.',
+        ex: [['Mi looked very pleased with herself.', '小米一副很得意的樣子。', 2], ['Bring yourselves back too.', '也要把你們自己帶回來。', 1]],
+        q: [['mc', 'I looked at ___ in the mirror.', ['myself', 'me', 'I', 'mine'], '同一人：myself。'], ['mc', 'Be careful. Don\'t hurt ___.', ['yourself', 'you', 'your', 'yours'], '同一人：yourself。'], ['fix', 'I cut me with the knife.', 2, 'myself', '自己割到自己：myself。']],
+        r: ['mc', 'I taught ___ to swim.', ['myself', 'me', 'I', 'my'], '自己教自己：myself。'] },
+      { n: 'by oneself＝獨自、enjoy oneself＝玩得開心', p: '<b>by myself / by herself</b>＝獨自一個人。<b>enjoy yourself</b>＝玩得開心。<b>help yourself</b>＝自己拿（吃）。',
+        ex: [['Ling stood by herself at the window.', '小玲獨自站在窗邊。', 2], ['Help yourself to some cake.', '蛋糕請自己拿。']],
+        q: [['mc', 'I went there by ___.', ['myself', 'me', 'my', 'I'], 'by myself：獨自。'], ['mc', 'Did you enjoy ___ at the party?', ['yourself', 'you', 'your', 'yours'], 'enjoy yourself：玩得開心。'], ['order', 'Help yourself to some cake.', 'help yourself to＋食物。']],
+        r: ['mc', 'Did you go there by ___?', ['yourself', 'you', 'your', 'yours'], 'by yourself：獨自。'] }] },
+    { id: 'g8b_used', ic: '🕰️', name: '往昔訣', sub: 'used to＋原形動詞', forms: [
+      { n: 'used to＋原形＝以前常…（現在沒有了）', p: '<b>used to＋原形動詞</b>：以前常常…，現在已經不這樣了。不管主詞是誰都用 used to。',
+        ex: [['She used to play the piano at concerts.', '她以前常在音樂會上彈鋼琴。', 2], ['I used to be afraid of water.', '我以前很怕水。']],
+        q: [['mc', 'She used to ___ the piano.', ['play', 'playing', 'plays', 'played'], 'used to＋原形。'], ['mc', 'Kai ___ to be the weakest.', ['used', 'uses', 'use', 'using'], '以前：used to。'], ['fix', 'I used to living here.', 3, 'live', 'used to＋原形。']],
+        r: ['mc', 'Hu used to ___ a lot of meat.', ['eat', 'eating', 'eats', 'ate'], 'used to＋原形。'] },
+      { n: '否定和問句：use to', p: '否定：<b>didn\'t use to</b>＋原形。問句：<b>Did</b>＋主詞＋<b>use to</b>＋原形？（有 did 就不用 used）',
+        ex: [['Did you use to live here?', '你以前住這裡嗎？'], ['I didn\'t use to like fish.', '我以前不喜歡吃魚。']],
+        q: [['mc', 'Did you ___ to live here?', ['use', 'used', 'using', 'uses'], 'Did＋use to。'], ['mc', 'I ___ use to like fish.', ['didn\'t', 'don\'t', 'wasn\'t', 'doesn\'t'], '否定：didn\'t use to。'], ['order', 'Did you use to live here?', 'Did＋主詞＋use to＋原形？']],
+        r: ['mc', 'He didn\'t ___ to talk much.', ['use', 'used', 'using', 'uses'], 'didn\'t use to。'] }] },
+    { id: 'g8b_adv', ic: '🏃', name: '身法訣', sub: '情態副詞（slowly）及其比較級、最高級', forms: [
+      { n: '形容詞＋ly＝副詞', kw: ['loudly', 'quickly'], p: '副詞說「<b>怎麼做</b>」：形容詞加 <b>-ly</b>：loud → loud<b>ly</b>、sad → sad<b>ly</b>、quick → quick<b>ly</b>。放在動詞（和受詞）後面。',
+        ex: [['He laughed loudly.', '他大聲地笑了。', 3], ['The dog was running away very quickly.', '那隻狗飛快地跑走了。', 3]],
+        q: [['mc', 'He laughed ___.', ['happily', 'happy', 'happyly', 'is happy'], '修飾動詞用副詞：happily。'], ['mc', '"And there is no food," said Bo ___.', ['sadly', 'sad', 'is sad', 'sader'], '怎麼說：sadly。'], ['fix', 'Mi answered the question quick.', 3, 'quickly.', '修飾 answered 用副詞 quickly。']],
+        r: ['mc', 'Please walk ___.', ['carefully', 'careful', 'carefuly', 'is careful'], '副詞：carefully。'] },
+      { n: '拼字和不規則：well、fast、hard', p: '<b>子音＋y</b> → ily：happy → happ<b>ily</b>、easy → eas<b>ily</b>。<b>le</b> → ly：gentle → gent<b>ly</b>。不規則：<b>good → well</b>；<b>fast、hard、late</b> 本身就是副詞。',
+        ex: [['She sings well.', '她唱得很好。'], ['They played as hard as they could.', '他們盡全力地打。', 6]],
+        q: [['mc', 'She sings very ___.', ['well', 'good', 'goodly', 'wellly'], 'good 的副詞：well。'], ['mc', 'Nana runs ___.', ['fast', 'fastly', 'fasting', 'faster than'], 'fast 本身就是副詞。'], ['fix', 'The children played happyly.', 3, 'happily.', 'happy → happily。']],
+        r: ['mc', 'Bo works very ___.', ['hard', 'hardly', 'harding', 'hards'], 'hard 本身就是副詞（hardly 是幾乎不）。'] },
+      { n: '副詞的比較：more slowly、faster', p: '比較怎麼做：-ly 的副詞用 <b>more / the most</b>（more slowly）；fast、hard 加 <b>er / est</b>；<b>well → better → the best</b>。',
+        ex: [['She ran faster than anyone else.', '她跑得比任何人都快。', 4], ['Please speak more slowly.', '請講慢一點。']],
+        q: [['mc', 'She ran ___ than anyone else.', ['faster', 'more fast', 'fastly', 'fastest'], 'fast → faster。'], ['mc', 'Please speak ___ slowly than before.', ['more', 'most', 'much', 'very'], '-ly 副詞比較：more slowly than。'], ['fix', 'Lan swims gooder than Bo.', 2, 'better', 'well 的比較：better。']],
+        r: ['mc', 'Who runs ___ in your class?', ['the fastest', 'the most fast', 'fastly', 'faster than'], '最高級：the fastest。'] }] },
+    { id: 'g8b_cause', ic: '🪄', name: '驅使訣', sub: '使役動詞 make / let / have＋O＋V', forms: [
+      { n: 'let＋人＋原形＝讓…', kw: ['let', 'them', 'bite', 'go'], p: '<b>let</b>＋人（受格）＋<b>原形動詞</b>：讓某人做（允許）。不加 to。',
+        ex: [['Do not let them bite you.', '別讓牠們咬到你。', 2], ['They let them go in Black Tooth\'s camp.', '他們把動物放進黑牙的營地。', 3]],
+        q: [['mc', 'Do not let them ___ you.', ['bite', 'to bite', 'bites', 'biting'], 'let＋人＋原形。'], ['mc', 'Mom let ___ play outside.', ['me', 'I', 'my', 'mine'], 'let 後面用受格。'], ['fix', 'Let me to help you.', 2, '（拿掉 to）', 'let＋人＋原形，不加 to。']],
+        r: ['mc', 'Please let me ___ with you.', ['go', 'to go', 'going', 'goes'], 'let＋人＋原形。'] },
+      { n: 'make＋人＋原形＝叫…一定要做', p: '<b>make</b>＋人＋<b>原形動詞</b>：叫某人做（不管他想不想）。過去式 made。',
+        ex: [['His mother made him eat a lot of sandwiches.', '他媽媽叫他吃很多三明治。'], ['The teacher made us run ten laps.', '老師叫我們跑十圈。']],
+        q: [['mc', 'The teacher made us ___ ten laps.', ['run', 'to run', 'running', 'ran'], 'make＋人＋原形。'], ['mc', 'Mom made ___ clean my room.', ['me', 'I', 'my', 'mine'], 'make 後面用受格。'], ['fix', 'He made me to wait.', 3, '（拿掉 to）', 'make＋人＋原形，不加 to。']],
+        r: ['mc', 'Don\'t make me ___ it again.', ['say', 'to say', 'saying', 'says'], 'make＋人＋原形。'] },
+      { n: 'have＋人＋原形＝請…做', p: '<b>have</b>＋人＋<b>原形動詞</b>：請（叫）某人去做：I\'ll <b>have</b> Bo <b>carry</b> it.',
+        ex: [['I\'ll have Bo carry the box.', '我會請阿波搬箱子。'], ['Master Shen had them pack their bags.', '沈師父叫他們收拾行李。']],
+        q: [['mc', 'I\'ll have Bo ___ the box.', ['carry', 'to carry', 'carrying', 'carries'], 'have＋人＋原形。'], ['order', 'I\'ll have Bo carry the box.', 'have＋人＋原形。'], ['mc', 'Master Shen had them ___ their bags.', ['pack', 'to pack', 'packing', 'packs'], 'have＋人＋原形。']],
+        r: ['mc', 'Please have him ___ me back.', ['call', 'to call', 'calling', 'calls'], 'have＋人＋原形。'] },
+      { n: 'make＋人＋形容詞＝讓…變得', p: '<b>make</b>＋人／東西＋<b>形容詞</b>：讓…變得…：make Kai <b>happy</b>、make the sea <b>angry</b>。',
+        ex: [['Gao wanted to make Kai happy again.', '阿高想讓阿凱再開心起來。', 3], ['The earthquake had made the sea angry.', '地震讓大海生氣了。', 4]],
+        q: [['mc', 'Gao wanted to make Kai ___ again.', ['happy', 'happily', 'is happy', 'to happy'], 'make＋人＋形容詞。'], ['mc', 'The news made her ___.', ['sad', 'sadly', 'is sad', 'to sad'], 'make＋人＋形容詞。'], ['fix', 'This song makes me happily.', 4, 'happy.', 'make＋人＋形容詞：happy。']],
+        r: ['mc', 'The hot soup made us ___.', ['warm', 'warmly', 'is warm', 'to warm'], 'make＋人＋形容詞。'] }] },
+    { id: 'g8b_sense', ic: '👂', name: '聽風訣', sub: '感官動詞 see / hear / watch / feel＋O＋V / V-ing', forms: [
+      { n: '感官動詞＋人＋原形（整件事）', kw: ['heard', 'him', 'come', 'hear', 'say'], p: '<b>see、hear、watch、feel</b>＋人／東西＋<b>原形動詞</b>：看到（聽到）整件事從頭到尾。不加 to。',
+        ex: [['No one heard him come in.', '沒有人聽到他進來。', 1], ['He could hear the cook say a bad word.', '他聽得到廚師說了一句髒話。', 3]],
+        q: [['mc', 'No one heard him ___ in.', ['come', 'to come', 'comes', 'came'], 'hear＋人＋原形。'], ['mc', 'I saw ___ open the door.', ['her', 'she', 'hers', 'herself'], '感官動詞後面用受格。'], ['fix', 'I watched him to cross the street.', 3, '（拿掉 to）', '感官動詞＋人＋原形，不加 to。']],
+        r: ['mc', 'We heard the bell ___.', ['ring', 'to ring', 'rings', 'rang'], 'hear＋東西＋原形。'] },
+      { n: '感官動詞＋人＋V-ing（正在做）', p: '看到（聽到）的那一刻<b>正在進行</b>，用 <b>V-ing</b>：I saw him <b>running</b>.',
+        ex: [['I felt the ground shaking.', '我感覺到地面在搖。'], ['Kai saw Mi swimming in the river.', '阿凱看到小米在河裡游泳。']],
+        q: [['mc', 'I felt the ground ___.', ['shaking', 'to shake', 'shakes', 'shook'], '正在搖：feel＋O＋V-ing。'], ['mc', 'Kai saw Mi ___ in the river.', ['swimming', 'to swim', 'swims', 'swam'], '正在游：see＋O＋V-ing。'], ['order', 'I can hear someone singing.', 'hear＋人＋V-ing。']],
+        r: ['mc', 'Did you see the dog ___ after the goose?', ['running', 'to run', 'runs', 'ran'], 'see＋O＋V-ing。'] }] },
+    { id: 'g8b_must', ic: '📏', name: '戒律訣', sub: 'should / must / mustn\'t', forms: [
+      { n: 'should＋原形＝應該', p: '<b>should</b>＋原形：應該（建議）。否定 <b>shouldn\'t</b>：不應該。',
+        ex: [['We should prepare for the worst.', '我們應該做最壞的打算。', 4], ['You should rest.', '你應該休息。']],
+        q: [['mc', 'You look tired. You should ___.', ['rest', 'to rest', 'resting', 'rests'], 'should＋原形。'], ['mc', 'You ___ eat so much candy.', ['shouldn\'t', 'don\'t should', 'not should', 'should not to'], '不應該：shouldn\'t。'], ['fix', 'He should goes to bed now.', 2, 'go', 'should＋原形。']],
+        r: ['mc', 'We should ___ for the worst.', ['prepare', 'to prepare', 'preparing', 'prepares'], 'should＋原形。'] },
+      { n: 'must＋原形＝一定要', p: '<b>must</b>＋原形：一定要、必須（規定、很重要）。不管主詞都用 must。',
+        ex: [['Everyone must stay inside.', '所有人都必須待在室內。', 4], ['You must be home by nine.', '你九點前一定要回家。']],
+        q: [['mc', 'Everyone must ___ inside.', ['stay', 'to stay', 'stays', 'staying'], 'must＋原形。'], ['order', 'Everyone must stay inside.', 'must＋原形。'], ['fix', 'She musts finish her homework.', 1, 'must', 'must 不加 s。']],
+        r: ['mc', 'You must ___ quiet in the library.', ['be', 'are', 'to be', 'being'], 'must＋原形 be。'] },
+      { n: 'mustn\'t＝不准', p: '<b>mustn\'t（must not）</b>＋原形：<b>絕對不可以</b>（禁止）。',
+        ex: [['You mustn\'t swim in that river.', '你絕對不可以在那條河裡游泳。'], ['We mustn\'t be late.', '我們絕不能遲到。']],
+        q: [['mc', 'You ___ swim in that river. It\'s dangerous.', ['mustn\'t', 'not must', 'must', 'don\'t must'], '禁止：mustn\'t。'], ['mc', 'We mustn\'t ___ late.', ['be', 'are', 'to be', 'being'], 'mustn\'t＋原形。'], ['order', 'You mustn\'t touch the box.', 'mustn\'t＋原形。']],
+        r: ['mc', 'Students ___ run in the hall. It\'s a rule.', ['mustn\'t', 'doesn\'t', 'must', 'not must'], '規定不准：mustn\'t。'] }] },
+    { id: 'g8b_if', ic: '🔀', name: '若然訣', sub: '連接詞 if（條件句）', forms: [
+      { n: 'If＋現在式，主要句用 will', kw: ['If', 'is', 'will', 'fail'], p: '如果…（條件），就會…：<b>If＋現在式</b>，<b>will＋原形</b>。if 句子講未來也用<b>現在式</b>。',
+        ex: [['If the typhoon is bad, there will be no clean water.', '如果颱風很強，就會沒有乾淨的水。', 4], ['If you fail, you will stay here and study.', '如果你們輸了，就要留下來念書。', 6]],
+        q: [['mc', 'If it ___ tomorrow, we will stay home.', ['rains', 'will rain', 'rained', 'raining'], 'if 子句用現在式。'], ['mc', 'If you help me, I ___ give you a cake.', ['will', 'am', 'was', 'are'], '主要句用 will。'], ['fix', 'If you will come, I will be happy.', 2, '（拿掉 will）', 'if 子句不用 will。']],
+        r: ['mc', 'If your group ___, you can go.', ['wins', 'will win', 'won', 'winning'], 'if 子句用現在式。'] },
+      { n: 'If…，＋祈使句', p: 'if 子句後面也可以直接接命令：<b>If</b> you need help, <b>call</b> me.',
+        ex: [['If you need a place to stay, go to her.', '如果需要地方住，就去找她。', 4], ['If you meet Mi, give her some.', '如果遇到小米，分她一點。', 1]],
+        q: [['mc', 'If you need a place to stay, ___ to her.', ['go', 'goes', 'going', 'went'], '祈使句用原形。'], ['order', 'If you need help, call me.', 'If＋句子，原形動詞…'], ['mc', 'If you see Kai, ___ him to call me.', ['tell', 'tells', 'telling', 'told'], '祈使句用原形。']],
+        r: ['mc', 'If you are tired, ___ a rest.', ['take', 'takes', 'taking', 'took'], '祈使句用原形。'] },
+      { n: 'if 放前面加逗號，放後面不加', nogen: 1, p: '<b>If</b> 子句在前：中間加<b>逗號</b>。if 子句在後：<b>不用</b>逗號：We will go <b>if</b> it is sunny.',
+        ex: [['He will be OK if we take care of it today.', '如果我們今天處理，他就會沒事。', 5], ['If Kai and Lan are in, count me in.', '如果阿凱和阿蘭參加，算我一個。', 6]],
+        q: [['mc', '選出正確的句子', ['We will go if it is sunny.', 'We will go, if it will be sunny.', 'If it is sunny we go will.', 'If it will be sunny, we go.'], 'if 在後面不加逗號，也不用 will。'], ['order', 'We will go if it is sunny.', '主要句＋if＋句子。'], ['mc', 'He will be OK ___ we take care of it today.', ['if', 'so', 'but', 'or'], '條件：if。']],
+        r: ['mc', '選出正確的句子', ['If it rains, we will stay home.', 'If it rains we will, stay home.', 'We will stay home, if it rains.', 'If it will rain, we stay home.'], 'if 在前加逗號；if 在後不加；if 子句用現在式。'] }] },
+    { id: 'g8b_some', ic: '👥', name: '眾數訣', sub: '不定代名詞 some of / all of / each of / both of', forms: [
+      { n: 'some of / all of＋the／代名詞', kw: ['some', 'all', 'of', 'the', 'them'], p: '一部分、全部：<b>some of</b>、<b>all of</b>、<b>most of</b>＋<b>the＋名詞</b> 或 <b>受格代名詞</b>（them、us）。',
+        ex: [['He took out some of the dry meat.', '他拿出一些肉乾。', 1], ['Almost all of them came.', '他們差不多都來了。', 3]],
+        q: [['mc', 'He took out some ___ the dry meat.', ['of', 'in', 'for', 'at'], 'some of the＋名詞。'], ['mc', 'All of ___ came to the party.', ['them', 'they', 'their', 'theirs'], 'of 後面用受格。'], ['fix', 'Most of students like music.', 2, 'the students', 'of 後面要有 the。']],
+        r: ['mc', 'Some of ___ are from the city.', ['us', 'we', 'our', 'ours'], 'of 後面用受格。'] },
+      { n: 'one of＋複數名詞＋單數動詞', p: '<b>one of</b>＋<b>複數</b>名詞（其中一個），動詞跟著 one 用<b>單數</b>：One of his teeth <b>was</b> black.',
+        ex: [['One of his teeth was black.', '他有一顆牙是黑的。', 2], ['Li\'s family was one of them.', '小莉家就是其中之一。', 4]],
+        q: [['mc', 'One of his teeth ___ black.', ['was', 'were', 'are', 'be'], 'one 是單數：was。'], ['mc', 'One of my ___ lives in Taipei.', ['friends', 'friend', 'friend\'s', 'friendes'], 'one of＋複數名詞。'], ['fix', 'One of the boys are my brother.', 4, 'is', 'one 是單數：is。']],
+        r: ['mc', 'One of the eggs ___ broken.', ['is', 'are', 'were', 'be'], 'one 是單數。'] },
+      { n: 'each of 用單數、both of 用複數', p: '<b>each of</b>（每一個）＋複數名詞，動詞用<b>單數</b>。<b>both of</b>（兩個都）動詞用<b>複數</b>。',
+        ex: [['Each of the teams has a map.', '每一隊都有一張地圖。'], ['Both of them are my friends.', '他們兩個都是我的朋友。']],
+        q: [['mc', 'Each of the teams ___ a map.', ['has', 'have', 'having', 'are'], 'each 是單數：has。'], ['mc', 'Both of them ___ my friends.', ['are', 'is', 'am', 'be'], 'both 是複數：are。'], ['fix', 'Each of the students have a book.', 4, 'has', 'each 用單數：has。']],
+        r: ['mc', 'Both of the boxes ___ heavy.', ['are', 'is', 'was', 'be'], 'both 用複數。'] },
+      { n: 'all of / some of 動詞看後面的名詞', p: '<b>all of、some of、most of</b> 的動詞，看 of 後面：可數複數用<b>複數</b>動詞，不可數用<b>單數</b>：All of the water <b>is</b> clean. All of the eggs <b>are</b> fresh.',
+        ex: [['Some of it is below sea level.', '有些地方比海平面還低。', 2], ['All of the food stands look great.', '所有的小吃攤看起來都很棒。']],
+        q: [['mc', 'Some of the land ___ below sea level.', ['is', 'are', 'were', 'be'], 'land 不可數：is。'], ['mc', 'All of the food stands ___ great.', ['look', 'looks', 'looking', 'is look'], 'stands 複數：look。'], ['mc', 'Most of the milk ___ gone.', ['is', 'are', 'were', 'be'], 'milk 不可數：is。']],
+        r: ['mc', 'Some of the students ___ late.', ['are', 'is', 'was', 'be'], 'students 複數：are。'] }] },
+    { id: 'g8b_though', ic: '🌗', name: '轉念訣', sub: 'although / though', forms: [
+      { n: 'although / though＝雖然', nogen: 1, kw: ['Although', 'though'], p: '<b>although</b> 或 <b>though</b>＋句子：雖然…，（還是）…。兩個意思一樣。',
+        ex: [['Although it was raining, they kept walking.', '雖然在下雨，他們還是繼續走。'], ['Though Bo was tired, he carried the box.', '雖然阿波很累，他還是搬著箱子。']],
+        q: [['mc', '___ it was raining, they kept walking.', ['Although', 'Because', 'So', 'But'], '雖然：Although。'], ['mc', '___ Bo was tired, he carried the box.', ['Though', 'Because', 'So', 'And'], '雖然：Though。'], ['order', 'Although he was tired, he kept going.', 'Although＋句子，句子。']],
+        r: ['mc', 'She went to school ___ she was very sick. She didn\'t want to miss the test.', ['although', 'because', 'so', 'if'], '雖然生病還是去：although。'] },
+      { n: '有 although 就不能再加 but', p: '中文說「雖然…<b>但是</b>…」，英文<b>只能選一個</b>：用 although 就不加 but。',
+        ex: [['Although Kai was small, he was strong.', '雖然阿凱個子小，卻很強壯。'], ['Kai was small, but he was strong.', '阿凱很小，但是他很強壯。']],
+        q: [['mc', '選出正確的句子', ['Although Kai was small, he was strong.', 'Although Kai was small, but he was strong.', 'Kai although was small, but strong.', 'But Kai was small, although he was strong.'], 'although 和 but 只能用一個。'], ['fix', 'Though it was late, but she kept reading.', 4, '（拿掉 but）', '有 though 就不加 but。'], ['order', 'Although Kai was small, he was strong.', 'Although＋句子，句子（不加 but）。']],
+        r: ['mc', '選出正確的句子', ['Although the box was heavy, Bo picked it up.', 'Although the box was heavy, but Bo picked it up.', 'Although the box was heavy, so Bo picked it up.', 'The box was heavy, although but Bo picked it up.'], '有 although 就不用 but、so。'] }] },
+    { id: 'g8b_notonly', ic: '➕', name: '雙全訣', sub: 'not only…but also…', forms: [
+      { n: 'not only A but also B＝不但…而且…', kw: ['not', 'only', 'but', 'also'], p: '<b>not only A but also B</b>：不但 A，而且 B。A、B 要是同一種詞（都是形容詞、都是名詞、都是動詞）。',
+        ex: [['Music is not only for fighting, but also for friends.', '音樂不只是用來打鬥，也是為了朋友。', 4], ['Bo is not only strong but also kind.', '阿波不但強壯，而且善良。']],
+        q: [['mc', 'Bo is not only strong ___ kind.', ['but also', 'and also', 'so also', 'or also'], 'not only…but also。'], ['mc', 'Lan is not ___ smart but also strong.', ['only', 'also', 'just so', 'even'], 'not only。'], ['order', 'Bo is not only strong but also kind.', 'not only A but also B。']],
+        r: ['mc', 'She can not only sing ___ dance.', ['but also', 'and', 'or', 'so'], 'not only…but also。'] },
+      { n: '連主詞時，動詞看 B', p: '<b>Not only A but also B</b> 當主詞，動詞跟著<b>靠近的 B</b>：Not only Kai but also <b>his friends are</b> happy.',
+        ex: [['Not only Kai but also his friends are happy.', '不只阿凱，他的朋友們也很開心。'], ['Not only the boys but also Lan is here.', '不只男生們，阿蘭也在這裡。']],
+        q: [['mc', 'Not only Kai but also his friends ___ happy.', ['are', 'is', 'am', 'be'], '看 B：friends → are。'], ['mc', 'Not only the boys but also Lan ___ here.', ['is', 'are', 'were', 'be'], '看 B：Lan → is。'], ['fix', 'Not only you but also I are late.', 6, 'am', '看 B：I → am。']],
+        r: ['mc', 'Not only Bo but also his parents ___ farmers.', ['are', 'is', 'was', 'be'], '看 B：parents → are。'] }] },
+    { id: 'g8b_tag', ic: '❓', name: '回問訣', sub: '附加問句 …, can\'t you?', forms: [
+      { n: '前面肯定，後面否定', kw: ['can\'t', 'isn\'t'], p: '句子後面加小問句「…對吧？」：前面<b>肯定</b>，後面用<b>否定縮寫</b>＋<b>代名詞</b>：You can throw a ball, <b>can\'t you</b>?',
+        ex: [['You can throw a ball, can\'t you?', '你會丟球，對吧？'], ['It\'s still in your ears, isn\'t it?', '那聲音還在你耳朵裡，對吧？', 3]],
+        q: [['mc', 'You can throw a ball, ___ you?', ['can\'t', 'can', 'don\'t', 'aren\'t'], '肯定＋否定：can\'t you。'], ['mc', 'It\'s still in your ears, ___ it?', ['isn\'t', 'is', 'doesn\'t', 'wasn\'t'], 'It\'s → isn\'t it。'], ['fix', 'Bo is hungry, isn\'t Bo?', 4, 'he?', '附加問句用代名詞：he。']],
+        r: ['mc', 'They are your friends, ___ they?', ['aren\'t', 'are', 'don\'t', 'isn\'t'], 'are → aren\'t they。'] },
+      { n: '前面否定，後面肯定', p: '前面是<b>否定</b>，後面用<b>肯定</b>：You aren\'t tired, <b>are you</b>?',
+        ex: [['You aren\'t tired, are you?', '你不累，對吧？'], ['Kai can\'t swim, can he?', '阿凱不會游泳，對吧？']],
+        q: [['mc', 'You aren\'t tired, ___ you?', ['are', 'aren\'t', 'do', 'don\'t'], '否定＋肯定：are you。'], ['mc', 'Kai can\'t swim, ___ he?', ['can', 'can\'t', 'does', 'is'], '否定＋肯定：can he。'], ['fix', 'She isn\'t here, isn\'t she?', 3, 'is', '前面否定，後面肯定：is she。']],
+        r: ['mc', 'It won\'t rain, ___ it?', ['will', 'won\'t', 'does', 'is'], 'won\'t → will it。'] },
+      { n: '一般動詞用 do / does / did', p: '前面是一般動詞，附加問句用 <b>don\'t / doesn\'t / didn\'t</b>：You like it, <b>don\'t you</b>? He ate it, <b>didn\'t he</b>?',
+        ex: [['You like fish, don\'t you?', '你喜歡魚，對吧？'], ['Mi ate the meat, didn\'t she?', '小米吃了肉，對吧？']],
+        q: [['mc', 'You like fish, ___ you?', ['don\'t', 'aren\'t', 'doesn\'t', 'can\'t'], '現在式一般動詞：don\'t。'], ['mc', 'Mi ate the meat, ___ she?', ['didn\'t', 'doesn\'t', 'wasn\'t', 'don\'t'], '過去式：didn\'t。'], ['mc', 'Bo likes cake, ___ he?', ['doesn\'t', 'don\'t', 'isn\'t', 'didn\'t'], 'likes（第三人稱）：doesn\'t。']],
+        r: ['mc', 'They went home, ___ they?', ['didn\'t', 'don\'t', 'weren\'t', 'aren\'t'], '過去式：didn\'t。'] },
+      { n: '祈使句和 Let\'s', p: '祈使句後面加 <b>will you?</b>（請…好嗎，也可用 won\'t you?）；<b>Let\'s</b>… 後面加 <b>shall we?</b>',
+        ex: [['Open the door, will you?', '請開門，好嗎？'], ['Let\'s go, shall we?', '我們走吧，好嗎？']],
+        q: [['mc', 'Open the door, ___ you?', ['will', 'do', 'are', 'shall'], '祈使句：will you。'], ['mc', 'Let\'s go, ___ we?', ['shall', 'will', 'don\'t', 'do'], 'Let\'s：shall we。'], ['order', 'Let\'s go, shall we?', 'Let\'s…, shall we?']],
+        r: ['mc', 'Let\'s eat lunch together, ___ we?', ['shall', 'will', 'do', 'don\'t'], 'Let\'s：shall we。'] }] },
+    { id: 'g8b_that', ic: '💭', name: '心聲訣', sub: 'that 名詞子句', forms: [
+      { n: 'think / know / hope＋that＋句子', kw: ['think', 'know', 'that'], p: '想、知道、希望「一件事」：<b>think / know / hope / say＋that＋句子</b>。that 後面是完整的句子（主詞＋動詞）。',
+        ex: [['I think that she likes you.', '我覺得她喜歡你。', 1], ['I know that you are afraid.', '我知道你在害怕。', 2]],
+        q: [['mc', 'I think ___ she likes you.', ['that', 'what', 'which', 'who'], '想一件事：think that＋句子。'], ['mc', 'I hope that you ___ the test.', ['pass', 'passing', 'to pass', 'passes'], 'that 後面是完整句子：you pass。'], ['order', 'I know that you are afraid.', 'know＋that＋句子。']],
+        r: ['mc', 'Kai said ___ he heard a voice.', ['that', 'what', 'who', 'which'], 'said that＋句子。'] },
+      { n: 'that 可以省略', p: '口語常把 <b>that</b> 省掉，意思不變：I think (that) animals are smarter than people.',
+        ex: [['I think animals are smarter than people.', '我覺得動物比人聰明。', 5], ['I knew it was a mistake to eat so much.', '我就知道吃那麼多是個錯誤。', 1]],
+        q: [['mc', '選出跟 I think that Bo is right. 意思一樣的句子', ['I think Bo is right.', 'I think Bo right.', 'I think is Bo right.', 'I think that Bo.'], 'that 可以省略。'], ['order', 'I think animals are smarter than people.', 'think＋（that）＋句子。'], ['mc', '選出正確的句子', ['I knew it was a mistake.', 'I knew it a mistake.', 'I knew was it a mistake.', 'I knew that a mistake.'], '省掉 that，後面還是要完整的句子。']],
+        r: ['mc', 'I knew it ___ a mistake.', ['was', 'is being', 'were', 'be'], '句子：it was。'] },
+      { n: 'sure / happy / true＋that＋句子', p: '對一件事的感覺：<b>I\'m sure / I\'m happy / It\'s true＋that＋句子</b>。',
+        ex: [['I\'m sure that we can win.', '我確定我們能贏。'], ['I\'m happy that you are here.', '我很高興你在這裡。']],
+        q: [['mc', 'I\'m sure ___ we can win.', ['that', 'what', 'which', 'how'], 'sure that＋句子。'], ['mc', 'I\'m happy that you ___ here.', ['are', 'be', 'being', 'is'], 'you are。'], ['order', 'I\'m happy that you are here.', 'happy＋that＋句子。']],
+        r: ['mc', 'It\'s true ___ Mi can swim fast.', ['that', 'what', 'who', 'which'], 'It\'s true that＋句子。'] }] }
   ];
   // 課程順序（2026-12-20 使用者「照課程順序排，先選版本，再照那個版本的冊、課順序」；對照表＝國中英文文法總表）
   // h＝翰林、k＝康軒：[年級, 學期 0 上 1 下, 課（Starter／Get Ready＝0）]；null＝那個版本沒有單獨教；id＝已經做好的招式
@@ -836,21 +1040,21 @@ window.Gram = (() => {
     { t: 'go＋V-ing（go swimming）', h: [8, 0, 5], k: null, id: 'g8a_going' },
     { t: '未來式 will / be going to', h: [8, 0, 6], k: [8, 0, 5], id: 'g8a_will' },
     { t: '花費 spend / cost / pay / take、How long', h: [8, 0, 6], k: [8, 0, 5], id: 'g8a_spend' },
-    { t: '形容詞比較級、as…as', h: [8, 1, 1], k: [8, 1, 1] },
-    { t: '連綴動詞 look / smell / become / get', h: [8, 1, 1], k: [8, 1, 3] },
-    { t: '形容詞最高級', h: [8, 1, 2], k: [8, 1, 2] },
-    { t: '反身代名詞 myself、by oneself', h: [8, 1, 2], k: [8, 1, 5] },
-    { t: 'used to＋原形動詞', h: null, k: [8, 1, 2] },
-    { t: '情態副詞（slowly）及其比較級、最高級', h: [8, 1, 3], k: [8, 1, 4] },
-    { t: '使役動詞 make / let / have＋O＋V', h: [8, 1, 3], k: [8, 1, 3] },
-    { t: '感官動詞 see / hear / watch＋O＋V/V-ing', h: [8, 1, 4], k: [8, 1, 5] },
-    { t: 'should / must / mustn\'t', h: [8, 1, 4], k: null },
-    { t: '連接詞 if（條件句）', h: [8, 1, 4], k: [8, 1, 6] },
-    { t: '不定代名詞 some of / all of / each of / both of', h: [8, 1, 5], k: [8, 1, 6] },
-    { t: 'although / though', h: [8, 1, 5], k: [8, 1, 6] },
-    { t: 'not only…but also…', h: [9, 1, 2], k: [8, 1, 5] },
-    { t: '附加問句 …, can\'t you?', h: [8, 1, 6], k: [9, 0, 3] },
-    { t: 'that 名詞子句', h: [8, 1, 6], k: [9, 0, 2] },
+    { t: '形容詞比較級、as…as', h: [8, 1, 1], k: [8, 1, 1], id: 'g8b_comp' },
+    { t: '連綴動詞 look / smell / become / get', h: [8, 1, 1], k: [8, 1, 3], id: 'g8b_link' },
+    { t: '形容詞最高級', h: [8, 1, 2], k: [8, 1, 2], id: 'g8b_sup' },
+    { t: '反身代名詞 myself、by oneself', h: [8, 1, 2], k: [8, 1, 5], id: 'g8b_self' },
+    { t: 'used to＋原形動詞', h: null, k: [8, 1, 2], id: 'g8b_used' },
+    { t: '情態副詞（slowly）及其比較級、最高級', h: [8, 1, 3], k: [8, 1, 4], id: 'g8b_adv' },
+    { t: '使役動詞 make / let / have＋O＋V', h: [8, 1, 3], k: [8, 1, 3], id: 'g8b_cause' },
+    { t: '感官動詞 see / hear / watch＋O＋V/V-ing', h: [8, 1, 4], k: [8, 1, 5], id: 'g8b_sense' },
+    { t: 'should / must / mustn\'t', h: [8, 1, 4], k: null, id: 'g8b_must' },
+    { t: '連接詞 if（條件句）', h: [8, 1, 4], k: [8, 1, 6], id: 'g8b_if' },
+    { t: '不定代名詞 some of / all of / each of / both of', h: [8, 1, 5], k: [8, 1, 6], id: 'g8b_some' },
+    { t: 'although / though', h: [8, 1, 5], k: [8, 1, 6], id: 'g8b_though' },
+    { t: 'not only…but also…', h: [9, 1, 2], k: [8, 1, 5], id: 'g8b_notonly' },
+    { t: '附加問句 …, can\'t you?', h: [8, 1, 6], k: [9, 0, 3], id: 'g8b_tag' },
+    { t: 'that 名詞子句', h: [8, 1, 6], k: [9, 0, 2], id: 'g8b_that' },
     { t: '現在完成式（ever/never、for/since、already/yet）', h: [9, 0, 1], k: [9, 0, 1] },
     { t: '現在分詞／過去分詞當形容詞（exciting / excited）', h: [9, 0, 2], k: [9, 0, 2] },
     { t: 'too…to / so…that / enough…to', h: [9, 0, 2], k: [9, 1, 2] },
@@ -938,7 +1142,29 @@ window.Gram = (() => {
 .gr-why{margin-top:10px;padding:8px 10px;border-radius:10px;background:#f4f6fa}.gr-bar{height:6px;border-radius:3px;background:#e6e9ef;overflow:hidden}.gr-bar i{display:block;height:100%;background:#f2c94c}`;
     document.head.appendChild(s);
   }
+  /* 御時碎片（2026-12-20 使用者「先鋪陳…唸到跟時態相關的就送 御時碎片？先不解釋」）：每一招「時態」第一次練熟就送 1 片（2026-12-20 使用者「送的時機應該是每個訣」，國中共 8 片），
+     說明只寫「？？？ 似乎與時間有關…」，目前沒有作用（之後做讓敵人變慢、自己變快的時間能力）。記在文法存檔 g.ys（片數）、g.ysm（哪幾招送過）（只加不改），
+     冒險版／單字術另外放進儲物袋（Game.addYs）；一般版沒有儲物袋，就顯示在文法頁上面 */
+  const TENSE = ['g7a_ing', 'g7b_pres', 'g7b_past', 'g7b_irr', 'g8a_pastprog', 'g8a_will', 'g8b_used', 'g9a_perf'];   // g9a_perf＝現在完成式（九上）
+  function ysCheck(pop) {
+    const g = st();
+    g.ysm = g.ysm || {};
+    const nw = TENSE.filter(id => (g.m[id] || {}).ok && !g.ysm[id]);
+    if (!nw.length) return;
+    nw.forEach(id => { g.ysm[id] = 1; g.ys = (g.ys || 0) + 1; try { if (typeof Game !== 'undefined' && Game.addYs) Game.addYs(); } catch (e) { /* */ } });
+    O.set(g);
+    if (!pop) return;
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px';
+    el.innerHTML = `<div style="background:#1d2433;color:#fff;border-radius:18px;padding:20px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)">
+      <div style="font-size:64px;line-height:1.1">⏳</div><h2 style="margin:8px 0;font-size:22px">得到 ${nw.length} 片「御時碎片」</h2><div class="small" style="color:#c9d3ff">（你有 ${g.ys} 片）</div>
+      <p style="margin:6px 0 14px;line-height:1.6;color:#c9d3ff">？？？<br>似乎與時間有關…</p>
+      <button class="btn primary" type="button" style="font-size:18px;padding:10px 16px;width:100%">收下</button></div>`;
+    document.body.appendChild(el);
+    el.querySelector('button').onclick = () => el.remove();
+  }
   function home() {
+    ysCheck(true);
     const g = st(), L = lvl(), v = g.ver || 'k';
     const rows = LIST.filter(x => x[v]).sort((a, b) => a[v][0] - b[v][0] || a[v][1] - b[v][1] || a[v][2] - b[v][2] || LIST.indexOf(a) - LIST.indexOf(b));
     let last = '', html = '';
@@ -952,6 +1178,7 @@ window.Gram = (() => {
     }
     root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>
       <div class="gr-yu small">每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。一課的招式全部練熟，這一課就練成了；練成的課越多，<b>御字術</b>層數越高（前面升得快、後面慢，效果之後開放）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>御字術第 ${L} 層</b>（已練成 ${lessonsDone()} 課${L < 10 ? `，再練成 ${nextNeed()} 課升下一層` : ''}）</div>
+      ${g.ys ? `<div class="small" style="margin:4px 0;color:#6b5bd6">⏳ 御時碎片 × ${g.ys}　<span class="muted">？？？ 似乎與時間有關…</span></div>` : ''}
       <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="gr-qm"><span class="small muted">練習模式</span><br>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
       <div class="stack" style="gap:8px">${html}</div>
@@ -1010,6 +1237,7 @@ window.Gram = (() => {
     return P;
   }
   let autoT = 0, lastSay = Promise.resolve();
+  let run = { q: 0, ok: 0, coins: 0 };   // 這一招這一輪答了幾題、答對幾題、賺多少（練完一招算獎勵用）
   // 念出來並回傳念完的時間點（沒有語音就當 1.5 秒）
   const sayP = t => { try { const S = SP(); if (S) { S.stop(); return Promise.resolve(S.say(t, 0.85)); } } catch (e) { /* */ } say(t); return new Promise(r => setTimeout(r, 1500)); };
   // 錯句 → 改正句：改過的字標出來
@@ -1068,7 +1296,8 @@ window.Gram = (() => {
       const cfi = review ? x.fi || 0 : fi, need = !right && !x.extra && !remDone.has(cfi);
       if (need) { remDone.add(cfi); nx.textContent = '📖 回法卡再看一次'; }
       nx.onclick = () => { clearTimeout(autoT); need ? remedy(m, cfi, x, go) : go(); };
-      if (right) try { if (typeof Game !== 'undefined' && Game.earn) Game.earn('gram:' + x[0] + ':' + x[1], 800); } catch (e) { /* */ }   // 答對：金幣 +800（同一題每天算一次）
+      run.q++; if (right) run.ok++;
+      if (right) try { if (typeof Game !== 'undefined' && Game.earn) run.coins += Game.earn('gram:' + x[0] + ':' + x[1], 800) || 0; } catch (e) { /* */ }   // 答對：金幣 +800（同一題每天算一次）
       // 2026-12-20 使用者「滾動要快一點，不要等按」：念完就自動往下（答對馬上走；答錯多停 2 秒讓他看）
       clearTimeout(autoT);
       Promise.race([lastSay, new Promise(r => setTimeout(r, right ? 2500 : 6000))]).then(() => { if (nx.isConnected) autoT = setTimeout(() => { if (nx.isConnected) nx.click(); }, right ? 250 : 2000); });
@@ -1141,9 +1370,34 @@ window.Gram = (() => {
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); remDone = new Set(); quiz(m, shuf(m.forms.map((f, i) => Object.assign(reviewQ(m, f).slice(), { fi: i }))), 0, 0, ok => done(m, ok), 0, true); };
     window.scrollTo(0, 0); clearTimeout(autoT); autoT = setTimeout(() => { const go = root.querySelector('#grGo'); if (go) go.click(); }, 2500);   // 不用按，自動開始
   }
+  /* 每一招練完＝練完一組單字的獎勵（2026-12-20 使用者「獎勵比照單字組練完一組」）：
+     照各版本 Game.groupDone 的規則：題數累計天機寶鼎（滿 20 題送 1 次）、連續 3 組（招）送超高級天機寶鼎、發現寶箱的組數；
+     第一次練完這一招送 1 張活動券（可以打小怪、參加靈魚池活動或拉天機寶鼎）；第一次練熟（總複習過關）再加 2,000 金幣。
+     一般版沒有 Game：什麼都不給（跟單字組一樣） */
+  const MASTER_BONUS = 2000;
+  function reward(m, first, mastered) {
+    const R = run; run = { q: 0, ok: 0, coins: 0 };
+    if (typeof Game === 'undefined' || !Game.groupDone || !Game.resultHtml || (Game.on && !Game.on())) return {};
+    const res = { coins: R.coins, acc: R.q ? R.ok / R.q : 0, q: R.q, ok: R.ok };
+    try { Object.assign(res, Game.groupDone(R.q, first) || {}); } catch (e) { /* */ }
+    try { if (first && !res.ticket && Game.addTk) { Game.addTk(); res.ticket = 1; } } catch (e) { /* */ }
+    let bonus = 0;
+    try { if (mastered && Game.earn) { bonus = Game.earn('gramok:' + m.id, MASTER_BONUS) || 0; res.coins += bonus; } } catch (e) { /* */ }
+    let html = '';
+    try { html = Game.resultHtml(res) || ''; } catch (e) { return {}; }
+    html = html.replace(/(學|練)完一組新單字，/g, '第一次練完這一招，').replace('練下一組新單字會接著算', '練下一招或下一組單字會接著算').replace(/組新單字，再/g, '組（招），再').replace('這組之前練過了，再練一次不算天機寶鼎的題數', '這一招之前練過了，再練一次不算天機寶鼎的題數')
+      .replace('這一回合賺到', '這一招賺到').replace('這一組賺到', '這一招賺到');
+    if (bonus) html = html.replace('<div class="g-result">', `<div class="g-result"><p class="g-spin-note">📜 第一次練熟「${esc(m.name)}」，加碼 ${bonus.toLocaleString()} 金幣！</p>`);
+    const box = document.createElement('div'); box.id = 'grRw'; box.style.marginTop = '12px'; box.innerHTML = html;
+    root.appendChild(box);
+    box.addEventListener('click', () => clearTimeout(autoT), true);   // 按了商店、天機寶鼎等：不要自動跳下一招
+    const back = () => { if (window.CnnRead && CnnRead.open) CnnRead.open('', 'gram'); else if (root && root.isConnected) home(); };
+    try { if (Game.bindResult) Game.bindResult(back); } catch (e) { /* */ }
+    return { stop: !!(res.spin || res.sup || res.chest) };   // 有天機寶鼎、寶箱：停下來讓他拉
+  }
   function done(m, ok) {
     const n = m.forms.length, need = Math.ceil(n * 0.8);
-    const g = st(), r = g.m[m.id] = g.m[m.id] || { best: 0 }, was = !!r.ok, L0 = lvl();
+    const g = st(), r = g.m[m.id] = g.m[m.id] || { best: 0 }, was = !!r.ok, first = !r.done, L0 = lvl();
     r.best = Math.max(r.best || 0, ok); r.of = n; r.done = 1; delete r.at; r.last = today();
     const pass = ok >= need;
     if (pass) { r.ok = 1; r.n = Math.min(GAP.length - 1, was ? (r.n || 0) + 1 : 0); r.next = today() + GAP[r.n] * DAY; }
@@ -1159,8 +1413,10 @@ window.Gram = (() => {
     root.querySelector('#grHome').onclick = () => { clearTimeout(autoT); home(); };
     root.querySelector('#grAgain').onclick = () => { clearTimeout(autoT); form(m, 0); }; if (rv) rv.onclick = () => { clearTimeout(autoT); review(m); };
     if (pass && !was && L > L0 && O.levelUp) O.levelUp(L);
+    const rw = reward(m, first, pass && !was);
+    if (pass && !was && TENSE.includes(m.id)) setTimeout(() => ysCheck(true), 800);
     const nm = nextMove(m); clearTimeout(autoT);
-    if (nm) { const p2 = root.querySelector('.card p'); p2.insertAdjacentHTML('afterend', `<p class="gr-cor" id="grNx">⏩ 5 秒後自動進入下一招：${nm.ic || ''} ${esc(nm.name)}</p>`);
+    if (nm && !rw.stop) { const p2 = root.querySelector('.card p'); p2.insertAdjacentHTML('afterend', `<p class="gr-cor" id="grNx">⏩ 5 秒後自動進入下一招：${nm.ic || ''} ${esc(nm.name)}</p>`);
       let t = 5; const tick = () => { const el = document.getElementById('grNx'); if (!el) return; if (--t <= 0) return openMove(nm); el.textContent = `⏩ ${t} 秒後自動進入下一招：${nm.ic || ''} ${nm.name}`; autoT = setTimeout(tick, 1000); }; autoT = setTimeout(tick, 1000); }
   }
   // 鍵盤：1～9 選第幾個答案／字，Enter 或空白鍵＝下一題、開始
