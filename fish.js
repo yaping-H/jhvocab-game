@@ -135,7 +135,12 @@ const Tank = (() => {
   const EMPTY_H = 48;
   const full = f => Math.max(0, Math.min(1, 1 - (Date.now() - (f.ft || 0)) / (EMPTY_H * 36e5)));
   const hp = f => full(f) > 0 ? full(f) : 0;               // 0 = 餓到躺在缸底
-  const hungry = () => T.fish.filter(f => full(f) < 0.5).length;   // 首頁顯示「幾條餓了」
+  const hungry = () => { autoTick(); return T.fish.filter(f => full(f) < 0.5).length; };   // 首頁顯示「幾條餓了」（自動餵食器開著時先幫忙餵）
+  // 自動餵食器（2026-12-21 使用者）：花 1 張活動券，台灣日期的「今天」魚一餓（半飽以下）就自動餵一次；魚照進度長大。
+  // 存檔只新增 T.af = 'YYYY-MM-DD'（哪一天有效）、T.afAt = 啟用的時間。隔天就失效，要再用一張券。
+  const twDay = (t = Date.now()) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
+  const afOn = () => T.af === twDay();
+  const dayNo = t => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 864e5);   // 跟 app.js 的 today() 一樣，只是可以算別的時間
   const canEat = () => T.fish.some(f => full(f) < 0.95);        // 不是全飽就可以餵
   const count = () => T.fish.length;
 
@@ -241,9 +246,10 @@ const Tank = (() => {
 
   /* ---------------- 我的靈魚池 ---------------- */
   let raf = 0, curBack = null;
-  function show(back) {
+  function show(back, noAuto) {
     try { localStorage.setItem('jhvocab-game:evtseen', 'fish1'); } catch (e) { /* */ }   // 進過魚缸：不再跳「魚缸有活動囉」（2026-12-16 使用者）
     curBack = back;
+    const afFed = noAuto ? null : autoTick();   // 自動餵食器：剛打開時先把該餵的餵掉
     const col = CL[T.color] || COLORS[0];
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">
         <div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
@@ -264,6 +270,7 @@ const Tank = (() => {
         ${gemHtml}
         ${fishHtml}
         ${T.up.includes('bubbles') ? '<div class="fk-machine"></div>' : ''}
+        ${afOn() ? FEEDER : ''}
         <div class="fk-sand"></div>
         <div id="fkFx"></div>
         ${T.fish.length ? '' : '<div class="fk-empty">靈魚池還是空的～<br>去「靈魚池商店」買第一條魚吧！</div>'}
@@ -294,14 +301,20 @@ const Tank = (() => {
     $$('.fk-gem').forEach(el => el.addEventListener('pointerdown', e => { e.stopPropagation(); pickGem(el); }));
     if (T.floor.some(g => g.n)) { T.floor.forEach(g => delete g.n); save(); }
     swim();
+    const fdb = document.getElementById('fkFeeder'); if (fdb) fdb.onclick = feederTip;
+    afWatch();
+    if (afFed && fdb) { afFed.auto = 1; setTimeout(() => feederPour(afFed), 700); }
   }
   function stop() { cancelAnimationFrame(raf); raf = 0; }
 
   /* ---------------- 活動（靈魚池右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
   const EVENTS = [
-    { id: 'music', icon: '🎵', n: '靈魚池音樂會', d: '20,000 金幣（金幣不夠也可以用靈石付）或 1 張活動券。音樂結束，缸裡每條魚都會照自己的機率吐一個寶物！打開你的喇叭，快來參加！', p: 20000, run: () => playMusic(15, partyDrop) },
+    { id: 'music', icon: '🎵', n: '靈魚池音樂會', d: '20,000 金幣（金幣不夠也可以用靈石付）或 1 張特級活動券（一般活動券不能用）。音樂結束，缸裡每條魚都會照自己的機率吐一個寶物！打開你的喇叭，快來參加！', p: 20000, tk2: 1, run: () => playMusic(15, partyDrop) },
+    // 自動餵食器（2026-12-21 使用者）：1 張一般活動券，只限今天
+    { id: 'autofeed', icon: '🧚', n: '仙級自動餵食器', d: '用 1 張活動券，今天一整天（到 23:59）魚一餓就會自動餵，魚照樣長大。明天就失效，要再用一張。', tkOnly: 1 },
   ];
   const tk = () => (Game.tickets ? Game.tickets() : 0);
+  const tk2 = () => (Game.tickets2 ? Game.tickets2() : 0);   // 特級活動券（每天累計練完 3 組、其中有複習，送 1 張；2026-12-21 使用者）
   // 音樂會結束：缸裡每條魚（沒有餓到躺平的）照自己的機率吐 1 個寶物到缸底（2026-12-15 使用者）
   function partyDrop() {
     let n = 0;
@@ -343,10 +356,14 @@ const Tank = (() => {
   function showEvents() {
     const old = document.getElementById('fkEvPop'); if (old) { old.remove(); return; }
     const el = document.createElement('div'); el.id = 'fkEvPop'; el.className = 'fk-evpop';
+    const btns = (e, i) => e.tkOnly ? (afOn() ? '<button class="btn small-btn" disabled>今天已啟用 ✓</button>'
+        : `<button class="btn primary small-btn" data-evt="${i}" ${tk() ? '' : 'disabled'}>${tk() ? '🎟️ 用 1 張活動券' : '沒有活動券'}</button>`)
+      : `<button class="btn primary small-btn" data-ev="${i}" ${Game.canPay(e.p) ? '' : 'disabled'}>${Game.canPay(e.p) ? '💰 參加' : Game.lack(e.p)}</button>
+      ${e.tk2 ? (tk2() ? `<button class="btn small-btn" data-evt2="${i}">🎫 用特級活動券</button>` : '<button class="btn small-btn fk-need2" disabled>需要特級活動券<small>每天累計 3 組（含複習）送</small></button>')
+        : tk() ? `<button class="btn small-btn" data-evt="${i}">🎟️ 用活動券</button>` : ''}`;
     el.innerHTML = `<div class="fk-evbox"><h3>🎉 現在的活動</h3>${EVENTS.map((e, i) => `<div class="fk-evrow"><span class="fk-evic">${e.icon}</span>
-      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>你有 💰 ${fmt(Game.coins())}、${LS.html(Game.ls())}、🎟️ 活動券 ${tk()} 張</small></div>
-      <div class="fk-evbtns"><button class="btn primary small-btn" data-ev="${i}" ${Game.canPay(e.p) ? '' : 'disabled'}>${Game.canPay(e.p) ? '💰 參加' : Game.lack(e.p)}</button>
-      ${tk() ? `<button class="btn small-btn" data-evt="${i}">🎟️ 用活動券</button>` : ''}</div></div>`).join('')}
+      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>${e.tkOnly ? `你有 🎟️ 活動券 ${tk()} 張` : `你有 💰 ${fmt(Game.coins())}、${LS.html(Game.ls())}、🎟️ 活動券 ${tk()} 張、🎫 特級活動券 ${tk2()} 張`}</small></div>
+      <div class="fk-evbtns">${btns(e, i)}</div></div>`).join('')}
       <div class="row" style="justify-content:center"><button class="btn ghost" id="fkEvClose">關閉</button></div></div>`;
     document.body.appendChild(el);
     el.onclick = e => { if (e.target === el) el.remove(); };
@@ -360,8 +377,20 @@ const Tank = (() => {
     }));
     el.querySelectorAll('[data-evt]').forEach(b => (b.onclick = () => {   // 活動券（以前叫對戰券）：一張換參加一次（2026-12-15 使用者）
       const e = EVENTS[+b.dataset.evt];
+      if (e.tkOnly) {   // 自動餵食器：只限今天
+        if (afOn()) return;
+        if (!confirm(`要用 1 張活動券開啟「${e.n}」嗎？\n今天（到 23:59）魚一餓就會自動餵。（你有 ${tk()} 張）`)) return;
+        el.remove(); startAutoFeed(); return;
+      }
+      if (e.tk2) return;   // 音樂會只收特級活動券（2026-12-21 使用者）
       if (!confirm(`要用 1 張活動券參加「${e.n}」嗎？（你有 ${tk()} 張）`)) return;
       if (!Game.useTicket || !Game.useTicket()) return;
+      el.remove(); e.run();
+    }));
+    el.querySelectorAll('[data-evt2]').forEach(b => (b.onclick = () => {   // 特級活動券
+      const e = EVENTS[+b.dataset.evt2];
+      if (!confirm(`要用 1 張特級活動券參加「${e.n}」嗎？（你有 ${tk2()} 張）`)) return;
+      if (!Game.useTicket2 || !Game.useTicket2()) return;
       el.remove(); e.run();
     }));
   }
@@ -634,6 +663,37 @@ const Tank = (() => {
     blip(350);
   }
 
+  // 餵一條魚（t = 餵的時間）：一天第一次餵才算長大／進化／吐寶物的進度
+  function feedFish(f, t, out) {
+    const day = dayNo(t), alive = 1 - (t - (f.ft || 0)) / (EMPTY_H * 36e5) > 0, wasAdult = f.g >= 3;
+    if (f.ld !== day) {
+      if (wasAdult) {
+        f.ad = (f.ad || 0) + 1;
+        if (f.e < 2 && f.ad >= EVO_DAYS[f.e]) { f.e++; out.evolved.push(f); }
+        if (alive) for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); out.gems++; }
+      }
+      f.st = alive ? (f.st || 0) + 1 : 1;   // 沒有餓到躺平就算連續
+      f.ld = day;
+      if (f.g < 3 && f.st >= GROW_DAYS) { f.g++; f.st = 0; out.grown.push(f); }
+      if (f.g >= 3) f.st = 0;
+    }
+    f.fed = day; f.ft = t;
+  }
+  // 自動餵食器：有效的那一天裡，魚一變餓（半飽）就算那一刻被餵了（網站沒開著也一樣，下次打開時補算）
+  function autoTick() {
+    if (!T.af || !T.fish.length) return null;
+    const s = Date.parse(T.af + 'T00:00:00+08:00'), e = s + 864e5, now = Date.now(), half = EMPTY_H * 36e5 / 2;
+    if (!(s > 0)) return null;
+    const out = { grown: [], evolved: [], gems: 0, n: 0 };
+    T.fish.forEach(f => {
+      const h = (f.ft || 0) + half, t = Math.max(h, s, T.afAt || 0);
+      if (h < e && t <= now) { feedFish(f, t, out); out.n++; }
+    });
+    if (!out.n) return null;
+    save();
+    return out;
+  }
+
   function feed() {
     if (!T.fish.length) return;
     if (T.food <= 0) {
@@ -642,36 +702,28 @@ const Tank = (() => {
     }
     if (!canEat()) { toast('魚都吃得飽飽的，過一陣子再來餵吧！'); return; }
     T.food--;
-    const t = today();
-    const grown = [], evolved = [];
-    let gems = 0;
-    T.fish.forEach(f => {
-      const alive = hp(f) > 0, wasAdult = f.g >= 3;
-      if (f.ld !== t) {
-        if (wasAdult) {
-          f.ad = (f.ad || 0) + 1;
-          if (f.e < 2 && f.ad >= EVO_DAYS[f.e]) { f.e++; evolved.push(f); }
-          if (alive) for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); gems++; }
-        }
-        f.st = alive ? (f.st || 0) + 1 : 1;   // 沒有餓到躺平就算連續
-        f.ld = t;
-        if (f.g < 3 && f.st >= GROW_DAYS) { f.g++; f.st = 0; grown.push(f); }
-        if (f.g >= 3) f.st = 0;
-      }
-      f.fed = t; f.ft = Date.now();
-    });
+    const out = { grown: [], evolved: [], gems: 0 }, now = Date.now();
+    T.fish.forEach(f => feedFish(f, now, out));
     save();
     // 飼料從上面掉下來，魚游過去吃
     const tank = $('#fkTank');
     const W = tank.clientWidth;
     const cx = W * (0.3 + Math.random() * 0.4);
     fx(cx, -10, ['•', '•', '•', '•', '•', '•', '•', '•'], 'food');
-    // 每條魚都游到飼料那裡（比平常快一點），到了才再自己亂游（2026-12-16 使用者）
-    (tank._fish || []).forEach(o => { o.ftx = Math.max(10, Math.min(W - o.fw - 10, cx - o.fw / 2 + Math.random() * 40 - 20)); o.fty = 30 + Math.random() * 50; o.tx = o.ftx; o.ty = o.fty; o.eat = 900; o.boost = 0; o.cd = 0; });
+    goEat(tank, cx);
     tone2([[660, 0, 0.1], [880, 0.1, 0.1], [1100, 0.2, 0.2]]);
-    setTimeout(() => {
+    setTimeout(() => afterFeed(tank, out), 1400);
+  }
+  // 每條魚都游到飼料那裡（比平常快一點），到了才再自己亂游（2026-12-16 使用者）
+  function goEat(tank, cx, y0 = 30) {
+    const W = tank.clientWidth;
+    (tank._fish || []).forEach(o => { o.ftx = Math.max(10, Math.min(W - o.fw - 10, cx - o.fw / 2 + Math.random() * 40 - 20)); o.fty = y0 + Math.random() * 50; o.tx = o.ftx; o.ty = o.fty; o.eat = 900; o.boost = 0; o.cd = 0; });
+  }
+  function afterFeed(tank, out) {
+    const { grown, evolved, gems } = out;
+    {
       // 重畫生命條，躺著的魚起來游
-      $$('.fk-fish', tank).forEach(el => { el.classList.remove('down'); el.querySelectorAll('.fk-hp i').forEach(i => (i.style.width = '100%')); });
+      $$('.fk-fish', tank).forEach(el => { const f = T.fish[+el.dataset.i]; if (!f) return; if (hp(f)) el.classList.remove('down'); el.querySelectorAll('.fk-hp i').forEach(i => (i.style.width = Math.round(full(f) * 100) + '%')); });
       $$('.fk-fish', tank).forEach(el => { const r = el.getBoundingClientRect(), tr = tank.getBoundingClientRect(); fx(r.left - tr.left + 30, r.top - tr.top, ['💗']); });
       const s = document.querySelector('.fk-status');
       if (s) s.innerHTML = `😊 魚都吃飽了！<span>飼料：<b>${T.food}</b> 份</span><span>魚：${T.fish.length} / ${MAX_FISH}</span>`;
@@ -693,8 +745,94 @@ const Tank = (() => {
           const t2 = $('#fkTank');
           $$('.fk-fish', t2).forEach(el => { if (happy.includes(T.fish[+el.dataset.i])) { const o = (t2._fish || []).find(z => z.el === el); if (o) fx(o.x + 20, o.y, ['🎉', '⭐', '✨']); } });
         } else if (gems) toast(`魚在缸底吐了 ${gems} 個寶物，點一下收起來！`, 2500);
+        else if (out.auto) toast('🧚 仙級餵食器幫你餵了魚！', 2200);
       };
-    }, 1400);
+    }
+  }
+
+  /* ---------------- 仙級餵食器（自動餵食器啟用的那一天，靈魚池左邊浮著；2026-12-21 使用者） ---------------- */
+  const FEEDER = `<button class="fk-feeder" id="fkFeeder" type="button" aria-label="仙級餵食器"><span class="fd-halo"></span>
+    <svg viewBox="0 0 64 70" aria-hidden="true"><defs>
+      <linearGradient id="fdGd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4b8"/><stop offset=".55" stop-color="#f4c14a"/><stop offset="1" stop-color="#c4841a"/></linearGradient>
+      <linearGradient id="fdJd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3fff1"/><stop offset="1" stop-color="#58c49b"/></linearGradient></defs>
+      <path d="M10 60 q-6 -3 0 -6 q2 -5 9 -3 M54 60 q6 -3 0 -6 q-2 -5 -9 -3" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".85"/>
+      <ellipse cx="32" cy="56" rx="20" ry="6" fill="url(#fdJd)" stroke="#2f8f6c" stroke-width="1.6"/>
+      <ellipse cx="32" cy="54.5" rx="14" ry="3" fill="#fff" opacity=".45"/>
+      <g class="fd-gourd">
+        <path d="M29.5 7 q2.5 -4 5 0 v3 h-5 Z" fill="#8a5a1c" stroke="#5b3a10" stroke-width="1.2" stroke-linejoin="round"/>
+        <circle cx="32" cy="18" r="8" fill="url(#fdGd)" stroke="#8a5a12" stroke-width="1.4"/>
+        <circle cx="32" cy="37" r="13" fill="url(#fdGd)" stroke="#8a5a12" stroke-width="1.4"/>
+        <path d="M25.5 26.5 q6.5 3.5 13 0" stroke="#e8436f" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <path d="M38 27 q4 5 1 10" stroke="#e8436f" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <ellipse cx="28" cy="14.5" rx="2.4" ry="3.4" fill="#fff" opacity=".6"/><ellipse cx="26" cy="33" rx="3.4" ry="5.5" fill="#fff" opacity=".45"/>
+        <path d="M32 33 l1.2 2.8 l2.8 1.2 l-2.8 1.2 l-1.2 2.8 l-1.2 -2.8 l-2.8 -1.2 l2.8 -1.2 Z" fill="#fffbe6"/>
+      </g></svg><i></i><i></i><i></i><i></i></button>`;
+  // 仙氣「叮」：清脆的鈴聲＋輕輕的回音（約 0.6 秒）；只在看著靈魚池時出聲
+  const canHear = () => document.visibilityState === 'visible' && !!document.getElementById('fkTank');
+  function chime() {
+    if (!canHear()) return;
+    tone2([[1568, 0, 0.6], [2349, 0.01, 0.5], [3136, 0.02, 0.35], [1568, 0.16, 0.45], [2349, 0.17, 0.35], [2093, 0.3, 0.3]]);
+  }
+  // 撒飼料：幾顆小顆粒落水（叮叮咚咚＋噗通，約 0.5 秒）
+  function sprinkle() {
+    if (!canHear()) return;
+    tone2([0, 0.07, 0.15, 0.22, 0.31, 0.38].map((at, k) => [1700 + Math.random() * 900, at, 0.05 + (k % 2) * 0.02]));
+    try { const ac = _ac = _ac || new (window.AudioContext || window.webkitAudioContext)(), t0 = ac.currentTime;
+      [0.12, 0.33].forEach(at => { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(420, t0 + at); o.frequency.exponentialRampToValueAtTime(150, t0 + at + 0.12);
+        g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(0.06, t0 + at + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t0 + at + 0.14);
+        o.connect(g).connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + 0.2); }); } catch (e) { /* ignore */ }
+  }
+  // 餵食器傾斜、掉下幾顆發光的飼料；eat：魚游過去吃
+  function feederPour(out) {
+    const tank = $('#fkTank'), fd = document.getElementById('fkFeeder');
+    if (!tank || !fd) return;
+    fd.classList.remove('pour'); void fd.offsetWidth; fd.classList.add('pour');
+    setTimeout(() => fd.classList.remove('pour'), 1700);
+    const tr = tank.getBoundingClientRect(), r = fd.getBoundingClientRect();
+    const cx = r.left - tr.left + r.width / 2, y = r.top - tr.top + r.height * 0.25;
+    setTimeout(() => {
+      fx(cx + 12, y, ['•', '•', '•', '•', '•', '•'], 'food glow');
+      sprinkle();
+      if (out) { goEat(tank, cx + 40, Math.max(30, y)); setTimeout(() => afterFeed(tank, out), 1400); }
+    }, 450);
+  }
+  function feederTip() {
+    const fd = document.getElementById('fkFeeder'); if (!fd) return;
+    fd.classList.remove('tap'); void fd.offsetWidth; fd.classList.add('tap');
+    toast('🧚 仙級餵食器・今天有效（到 23:59）：魚一餓就會自動餵', 2600);
+  }
+  // 靈魚池開著時：每 30 秒看一下有沒有魚變餓（有就自動餵）、過了午夜就收起餵食器
+  let afTimer = 0;
+  function afWatch() {
+    clearInterval(afTimer); afTimer = 0;
+    if (!T.af) return;
+    afTimer = setInterval(() => {
+      if (!document.getElementById('fkTank')) { clearInterval(afTimer); afTimer = 0; return; }
+      const fd = document.getElementById('fkFeeder');
+      if (fd && !afOn()) fd.remove();
+      const out = autoTick();
+      if (out && fd) { out.auto = 1; feederPour(out); }
+    }, 30000);
+  }
+  // 用活動券啟用（只限今天）
+  function startAutoFeed() {
+    if (afOn()) { toast('今天的仙級餵食器已經啟用了 ✓'); return false; }
+    if (!Game.useTicket || !Game.useTicket()) return false;
+    T.af = twDay(); T.afAt = Date.now(); save();
+    if (curBack && document.getElementById('fkTank')) {
+      const pos = {}; ($('#fkTank')._fish || []).forEach(o => { pos[o.el.dataset.i] = [o.x, o.y, o.dir, o.face]; });
+      stop(); show(curBack, true);
+      ($('#fkTank')._fish || []).forEach(o => { const p = pos[o.el.dataset.i]; if (p) { [o.x, o.y, o.dir, o.face] = p; o.tx = o.x; o.ty = o.y; } });
+      const fd = document.getElementById('fkFeeder');
+      if (fd) { fd.classList.add('arrive'); setTimeout(() => fd.classList.remove('arrive'), 1600);
+        const tank = $('#fkTank'), tr = tank.getBoundingClientRect(), r = fd.getBoundingClientRect(); fx(r.left - tr.left + r.width / 2, r.top - tr.top + 20, ['✨', '🌟', '✨', '💫'], 'glow'); }
+      chime();
+      toast('🧚 仙級餵食器已啟用，今天魚餓了會自動餵', 3000);
+      const out = autoTick(); if (out) out.auto = 1;
+      setTimeout(() => feederPour(out), 900);
+    }
+    return true;
   }
 
   // 上古靈泉（2026-12-16 使用者）：滴一滴在水裡，全部的魚一起有效：還在長大的魚長大一級，大魚馬上吐一次寶物
@@ -863,6 +1001,7 @@ const Tank = (() => {
     (T.fish.length >= MAX_FISH ? T.box : T.fish).push({ sp: o.sp, col: Array.isArray(o.col) ? o.col.slice(0, 2) : [SP[o.sp].c, SP[o.sp].c2], g: Math.max(0, Math.min(3, +o.g || 0)), st: +o.st || 0, e: +o.e || 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq, u: uid() });
     save(); return true;
   }
-  setTimeout(() => { try { if (typeof Game !== 'undefined' && Game.credit) Game.credit(); } catch (e) { /* */ } }, 0);   // 單字術拉到的靈魚池獎品：Tank 好了再發一次
+  setTimeout(() => { try { if (typeof Game !== 'undefined' && Game.credit) Game.credit(); } catch (e) { /* */ } }, 0);
+  setTimeout(() => { try { autoTick(); } catch (e) { /* */ } }, 0);   // 自動餵食器：網站打開時補餵（今天變餓的魚）   // 單字術拉到的靈魚池獎品：Tank 好了再發一次
   return { show, showShop, hungry, count, stop, preview, prizePool, grantPrize, giftFish, sellFish, takeFish, putFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
 })();

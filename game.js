@@ -517,16 +517,18 @@ const Game = (() => {
     const res = { coins: st.coins, acc, q: st.q, ok: st.ok, ticket: null, reason: '' };
     if (session.kind === 'review') {
       if (st.q) { G.rvAcc = [...G.rvAcc, acc].slice(-5); }
+      if (G.on) Object.assign(res, dayGroup(true));   // 複習完一組也算今天的組數（2026-12-21 使用者）
       save(true);
       return res;
     }
-    if (firstTime && st.q >= need(session)) {   // 活動券（2026-12-15 對戰券改名；可以換參加靈魚池活動一次。用過的標 u，不刪：開山弟子要看日期）
+    Object.assign(res, groupDone(st.q, firstTime));   // 天機寶鼎：題數累計；今天累計第 3 組
+    if (res.t2) res.ticket = null;   // 這組送了特級活動券，就不送一般活動券（2026-12-21 使用者）
+    else if (firstTime && st.q >= need(session)) {   // 活動券（2026-12-15 對戰券改名；可以換參加靈魚池活動一次。用過的標 u，不刪：開山弟子要看日期）
       const t = { g: session.group, title: session.title, acc, spell: st.sq ? st.sok / st.sq : acc, d: today(), id: Date.now().toString(36) };
       G.tickets.push(t);
       G.accHist = [...G.accHist, acc].slice(-5);
       res.ticket = t;
     }
-    Object.assign(res, groupDone(st.q, firstTime));   // 天機寶鼎：題數累計、連續三組
     save(true);
     return res;
   }
@@ -537,9 +539,9 @@ const Game = (() => {
       <div class="g-result-row"><span>💰 這一回合賺到 <b>${fmt(res.coins)}</b> 金幣</span><span>目前共 <b>${fmt(G.coins)}</b></span></div>
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
       ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
-      ${res.ticket ? `<p class="g-spin-note">🎟️ 學完一組新單字，得到 1 張活動券（可以參加靈魚池活動或拉天機寶鼎一次）！現在有 ${G.tickets.filter(t => !t.u).length} 張</p>` : ''}
+      ${res.t2 ? `<p class="g-spin-note sup">🎫 今天累計練完 ${res.dn} 組（有複習），這組送你 1 張特級活動券（可以參加靈魚池音樂會）！</p>` : res.ticket && res.ticket !== true ? `<p class="g-spin-note">🎟️ 學完一組新單字，得到 1 張活動券（可以參加靈魚池活動或拉天機寶鼎一次）！現在有 ${G.tickets.filter(t => !t.u).length} 張</p>` : ''}
       ${res.spin ? '<p class="g-spin-note">🎉 答滿 20 題，送你 1 次天機寶鼎！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
-      ${res.sup ? '<p class="g-spin-note sup">🌟 連續練完 3 組，送你 1 次超高級天機寶鼎！</p>' : res.stk ? `<p class="muted small" style="margin:0">連續練完 ${res.stk} / 3 組新單字，再 ${3 - res.stk} 組送超高級天機寶鼎（30 分鐘內接著練）。</p>` : ''}
+      ${res.sup ? '<p class="g-spin-note sup">🌟 今天累計練完 3 組，送你 1 次特級天機寶鼎！</p>' : res.dn && res.dn < DAY_N ? `<p class="muted small" style="margin:0">今天累計練完 ${res.dn} / ${DAY_N} 組（新單字＋複習都算），第 ${DAY_N} 組送特級天機寶鼎${res.drv ? '和特級活動券' : ''}。</p>` : ''}
       ${spinBtn('gSpin')}
       ${choiceHtml()}
     </div>`;
@@ -548,28 +550,48 @@ const Game = (() => {
   function giveSpin() { if (!G.on) return false; G.spins = (G.spins || 0) + 1; save(true); return true; }
   /* 天機寶鼎怎麼拿（2026-12-15 使用者）：
      - 第一次練的新組，答的題目會累計；滿 20 題送 1 次天機寶鼎，送了就從 0 重新算（多的不帶過去）；不到 20 題就帶到下一組繼續算
-     - 連續練完 3 組新的（每組之間不超過 30 分鐘）送 1 次超高級天機寶鼎，送了也從 0 重新算
+     - 2026-12-21 使用者：每天（台灣日期）累計練完 3 組（新單字＋複習都算，不用連續）送 1 次特級天機寶鼎（以前叫特級，連續 3 組才送）
+     - 2026-12-21 使用者：每天累計 3 組、而且其中有複習組時，達成的那一組改送 1 張特級活動券（那組不送一般活動券）；每天 1 張
      - 不能用金幣買 */
-  const SPIN_Q = 20, STK_N = 3, STK_GAP = 30 * 60 * 1000;
+  const SPIN_Q = 20, DAY_N = 3;
+  const twDay = () => +new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10).replace(/-/g, '');   // 台灣日期 20261221
+  // 今天在單字術（其他裝置）練完的組數、複習組數、有沒有已經送過（記在 coinx 帳本 s[裝置].dgn／dgr／dgt2／dgss）
+  function wsDay(d) {
+    const out = { n: 0, r: 0, t2: 0, ss: 0 }, day = v => Math.floor((v || 0) / 100) === d ? (v || 0) % 100 : 0;   // 單字術存 dgn = 日期×100＋組數
+    try { const x = JSON.parse(localStorage.getItem('jhvocab-game:coinx') || 'null');
+      for (const o of Object.values((x && x.s) || {})) { if (!o) continue; out.n += day(o.dgn); out.r += day(o.dgr); if (o.dgt2 === d) out.t2 = 1; if (o.dgss === d) out.ss = 1; } } catch (e) { /* */ }
+    return out;
+  }
+  // 練完一組：今天的組數 +1（G.dg = { d 台灣日期數字, n 組數, r 複習組數, t2 送過特級活動券, ss 送過特級天機寶鼎 }，只新增的欄位）
+  function dayGroup(isReview) {
+    const d = twDay(), r = {};
+    if (!G.dg || G.dg.d !== d) G.dg = { d, n: 0, r: 0 };
+    const k = G.dg; k.n++; if (isReview) k.r++;
+    const w = wsDay(d), n = k.n + w.n, rv = k.r + w.r;
+    r.dn = n; r.drv = rv;
+    if (n >= DAY_N && !k.ss && !w.ss) { k.ss = 1; G.sspins = (G.sspins || 0) + 1; r.sup = 1; }
+    if (n >= DAY_N && !k.t2 && !w.t2) {
+      if (rv > 0) { k.t2 = 1; G.ticket2 = (G.ticket2 || 0) + 1; r.t2 = 1; r.ticket = true; }   // ticket = true：文法那邊就不會再補一般活動券
+    }
+    save(true);
+    return r;
+  }
   function groupDone(q, wasNew) {
     fishNudge();
     const r = { spin: 0, sup: 0, reason: '' };
     if (!G.on) return r;
+    Object.assign(r, dayGroup(!wasNew));
     if (!chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } else if (G.chq === CH_N - 1) setTimeout(() => chestFound(true), 1500); save(true); }
     xtTick(1);
     if (!wasNew) { r.reason = '這組之前練過了，再練一次不算天機寶鼎的題數（答對新的題目一樣有金幣）。'; return r; }
     G.spq = (G.spq || 0) + (q || 0);
     if (G.spq >= SPIN_Q) { G.spins = (G.spins || 0) + 1; G.spq = 0; r.spin = 1; }
     else r.reason = `天機寶鼎題數：${G.spq} / ${SPIN_Q}，練下一組新單字會接著算。`;
-    const now = Date.now(), k = G.stk || { n: 0, t: 0 };
-    k.n = now - (k.t || 0) <= STK_GAP ? (k.n || 0) + 1 : 1; k.t = now;
-    if (k.n >= STK_N) { G.sspins = (G.sspins || 0) + 1; k.n = 0; r.sup = 1; }
-    G.stk = k; r.stk = k.n;
     save(true);
     return r;
   }
   const spinBtn = id => (G.spins > 0 ? `<button class="btn g-spinbtn big" id="${id}">🎰 天機寶鼎！<span>還有 ${G.spins} 次</span></button>` : '')
-    + (G.sspins > 0 ? `<button class="btn g-spinbtn sup big" id="${id}S">🌟 超高級天機寶鼎！<span>還有 ${G.sspins} 次</span></button>` : '');
+    + (G.sspins > 0 ? `<button class="btn g-spinbtn sup big" id="${id}S">🌟 特級天機寶鼎！<span>還有 ${G.sspins} 次</span></button>` : '');
   function bindResult(back) {
     const sp = document.getElementById('gSpin');
     if (sp) sp.onclick = () => showSpin(back);
@@ -624,7 +646,7 @@ const Game = (() => {
   }
   // 獎品（2026-12-15 使用者）：一定中獎
   //   天機寶鼎：30% 1,000 金幣、30% 1 顆下品靈石，其他 40% 一半裝備、一半靈魚池的東西（越貴越難抽）
-  //   超高級天機寶鼎：30% 2,000 金幣、30% 下品、10% 中品、1% 上品，其他 29% 一樣是商品
+  //   特級天機寶鼎：30% 2,000 金幣、30% 下品、10% 中品、1% 上品，其他 29% 一樣是商品
   //   抽到已經有的：留著（放進「重複的獎品」），可以到商店賣（半價）
   const ODDS = { n: [[0.30, 'coin:1000'], [0.60, 'ls:1']], s: [[0.30, 'coin:2000'], [0.60, 'ls:1'], [0.70, 'ls:10'], [0.71, 'ls:100']] };
   const LSN = { 1: '下品', 10: '中品', 100: '上品' };
@@ -689,7 +711,7 @@ const Game = (() => {
   /* 天機寶鼎也可以用活動券或靈石拉（2026-12-17 使用者）：
      - 活動券：拉一次用掉 1 張（和參加靈魚池活動共用，用掉就沒了）
      - 3 顆下品靈石拉一次（不用活動券；用金幣換來的靈石也可以）
-     只能拉一般的天機寶鼎；超高級的還是只能連續練完 3 組拿 */
+     只能拉一般的天機寶鼎；特級的還是只能連續練完 3 組拿 */
   const SPIN_LS = 3;
   const tkLeft = () => (G.tickets || []).filter(t => !t.u).length;
   function useTk() { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); t.us = 'spin'; return true; }
@@ -703,7 +725,7 @@ const Game = (() => {
     const how = sup ? '連續練完 3 組新單字送 1 次。' : '新單字答滿 20 題送 1 次。';
     return `<div class="row" style="justify-content:center"><button class="btn gbtn g-odds-btn" id="gOddsBtn">📊 中獎機率和說明</button></div>
       <div class="g-odds-ov" id="gOddsOv" hidden><div class="g-odds">
-      <div class="g-odds-top"><b>📊 ${sup ? '超高級天機寶鼎' : '天機寶鼎'}・中獎機率</b><button class="g-odds-x" id="gOddsX" aria-label="關閉">✕</button></div>
+      <div class="g-odds-top"><b>📊 ${sup ? '特級天機寶鼎' : '天機寶鼎'}・中獎機率</b><button class="g-odds-x" id="gOddsX" aria-label="關閉">✕</button></div>
       <div class="g-odds-body">
       <p class="small" style="margin:2px 0 6px">${how}一定會中獎；抽到已經有的會留著，可以到商店賣。沒有送的次數時，可以用 1 張活動券或 ${SPIN_LS} 顆下品靈石拉一次。</p>
       <ul>${rows.map(([n, x]) => `<li><span>${n}</span><b>${pc(x)}</b></li>`).join('')}
@@ -719,16 +741,16 @@ const Game = (() => {
     const all = [...gearPool(), ...Tank.prizePool(), ...(sup ? ODDS.s : ODDS.n).map(([, k]) => special(k))];
     screen(`<div class="stack g-page g-slot-page ${sup ? 'sup' : ''}">
       ${inShop ? shopSwitch('spin') : ''}
-      <div class="g-head"><h2>${sup ? '🌟 超高級天機寶鼎' : '🎰 天機寶鼎'}</h2><div class="g-coins">還有 <b id="gSlLeft">${left()}</b> 次</div></div>
+      <div class="g-head"><h2>${sup ? '🌟 特級天機寶鼎' : '🎰 天機寶鼎'}</h2><div class="g-coins">還有 <b id="gSlLeft">${left()}</b> 次</div></div>
       <div class="g-spin-have" id="gSlHave" style="display:flex;gap:14px;flex-wrap:wrap;font-weight:700;margin:-4px 0 2px"></div>
-      ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 天機寶鼎 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 超高級 ×${G.sspins}</button></div>` : ''}
+      ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 天機寶鼎 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 特級 ×${G.sspins}</button></div>` : ''}
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
       <div class="row" style="justify-content:center"><button class="btn g-spinbtn ${sup ? 'sup' : ''} big" id="gSlGo">${left() > 0 ? '🎰 拉下去！' : NEXT_TXT}</button></div>
       ${sup ? '' : `<div class="g-slpay" id="gSlPay"></div>`}
       ${oddsHtml(sup)}
       <div class="row"><button class="btn ghost" id="gBack">${inShop ? '← 返回' : '← 回單字首頁'}</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
-    </div>`, { crumb: sup ? '超高級天機寶鼎' : '天機寶鼎' });
+    </div>`, { crumb: sup ? '特級天機寶鼎' : '天機寶鼎' });
     { const ov = document.getElementById('gOddsOv'), show = v => { if (ov) ov.hidden = !v; };
       const b = document.getElementById('gOddsBtn'); if (b) b.onclick = () => show(true);
       ['gOddsX', 'gOddsX2'].forEach(id => { const x = document.getElementById(id); if (x) x.onclick = () => show(false); });
@@ -786,12 +808,12 @@ const Game = (() => {
       function done() {
         const g = grant(prize.key);
         let xtMsg = '';   // 2026-12-19 使用者：拉霸也有 5% 拿到玄鐵碎片
-        if (!G.lu && Math.random() < (sup ? 0.1 : 0.05)) { G.xt = (G.xt || 0) + 1;   /* 超高級 10% */ save(true); xtMsg = `<br>⛏️ 還掉出 <b>1 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
+        if (!G.lu && Math.random() < (sup ? 0.1 : 0.05)) { G.xt = (G.xt || 0) + 1;   /* 特級 10% */ save(true); xtMsg = `<br>⛏️ 還掉出 <b>1 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
         document.getElementById('gSlRes').innerHTML = `<div class="g-slot-prize ${g.dup ? 'dup' : ''}"><div class="g-slot-pic">${prize.pic(70)}</div><div>${g.msg}${xtMsg}</div></div>`;
         winSound(); hud();
         spinning = false;
         go.disabled = false;
-        go.textContent = left() > 0 ? '🎰 再拉一次！' : (sup ? G.spins : G.sspins) > 0 ? (sup ? '🎰 去拉一般天機寶鼎' : '🌟 去拉超高級天機寶鼎') : NEXT_TXT;
+        go.textContent = left() > 0 ? '🎰 再拉一次！' : (sup ? G.spins : G.sspins) > 0 ? (sup ? '🎰 去拉一般天機寶鼎' : '🌟 去拉特級天機寶鼎') : NEXT_TXT;
         paint();
       }
     }
@@ -811,7 +833,7 @@ const Game = (() => {
           <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店</button>
           <button class="btn gbtn" id="gCharH">🧍 角色</button>
           ${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gSpinH">🎰 天機寶鼎 ×${G.spins}</button>` : ''}
-          ${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gSpinHS">🌟 超高級 ×${G.sspins}</button>` : ''}
+          ${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gSpinHS">🌟 特級 ×${G.sspins}</button>` : ''}
         </div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gTankH" aria-label="我的靈魚池">
@@ -1524,6 +1546,7 @@ const Game = (() => {
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
       ['🎟️', '活動券', tkLeft(), '參加活動用。'],
+      ['🎫', '特級活動券', G.ticket2 || 0, '參加靈魚池音樂會用。每天累計練完 3 組（要有複習）送 1 張。'],
       ...(G.ys ? [['⏳', '御時碎片', G.ys, '？？？ 似乎與時間有關…']] : []),
     ];
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
@@ -1884,7 +1907,7 @@ const Game = (() => {
     for (const days of Object.values(x.d)) for (const n of Object.values(days || {})) tot += +n || 0;
     const add = tot - (G.ext || 0);
     if (add > 0) { G.ext = tot; G.coins += add; G.earned += add; }
-    // 單字術賺的天機寶鼎次數、在單字術拉到的獎品（2026-12-15 使用者）：{ s: { 裝置: { n 送的, u 用掉, ss 超高級送的, su 用掉, pz [獎品] } } }
+    // 單字術賺的天機寶鼎次數、在單字術拉到的獎品（2026-12-15 使用者）：{ s: { 裝置: { n 送的, u 用掉, ss 特級送的, su 用掉, pz [獎品] } } }
     for (const [dev, o] of Object.entries(x.s || {})) {
       if (!o) continue;
       G.spx = G.spx || {}; G.sspx = G.sspx || {}; G.pzx = G.pzx || {};
@@ -1914,6 +1937,7 @@ const Game = (() => {
       G.pzx[dev] = Math.max(G.pzx[dev] || 0, i);
       G.tkx = G.tkx || {}; for (let i = G.tkx[dev] || 0; i < (o.tk || 0); i++) G.tickets.push({ g: 'ws', title: '單字術', d: (typeof today === 'function' ? today() : Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000)), id: 'ws' + dev + '-' + i });   // 單字術給的活動券
       G.tkx[dev] = Math.max(G.tkx[dev] || 0, o.tk || 0);
+      G.t2x = G.t2x || {}; const t2a = (o.t2 || 0) - (G.t2x[dev] || 0); if (t2a > 0) { G.ticket2 = (G.ticket2 || 0) + t2a; G.t2x[dev] = o.t2; }   // 單字術送的特級活動券（2026-12-21）
       G.kpx = G.kpx || {}; const kpa = (o.kp || 0) - (G.kpx[dev] || 0); if (kpa > 0) { G.kp = (G.kp || 0) + kpa; G.kpx[dev] = o.kp; }   // 單字術完成今日任務送的鑰匙拼圖
       G.cgx = G.cgx || {}; const cga = (o.cg || 0) - (G.cgx[dev] || 0);   // 單字術練完的新組：算「發現寶箱」的組數（規則同 groupDone）
       if (cga > 0) { G.cgx[dev] = o.cg; xtTick(cga); for (let i = 0; i < cga; i++) if (!chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; } } }
@@ -1963,7 +1987,7 @@ const Game = (() => {
   setTimeout(() => claimGifts().catch(() => {}), 6000);
   setInterval(() => claimGifts().catch(() => {}), 60000);   // 剛登入、雲端存檔剛載入完也會送到
   const chestProg = () => (G.on ? { found: !!chf(), n: G.chq || 0, need: CH_N, kp: (G.kp || 0) % KP, kpn: KP, keys: keys() } : null);
-  return { zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); },   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); },   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

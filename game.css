@@ -649,3 +649,24 @@ main { padding-bottom: 96px; }
 /* 🎒 我的物品（2026-12-20） */
 .g-inv { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 12px; margin: -4px 0 4px; background: #fff8e6; border: 1px solid #f0d59a; border-radius: 12px; font-size: 14px; color: #5c4400; }
 .g-inv span { white-space: nowrap; }
+
+/* 仙級餵食器（自動餵食器啟用的那天，2026-12-21）：靈魚池左邊上方浮著，在魚後面（不擋魚、不擋上面的按鈕） */
+.fk-feeder { position:absolute; left:10px; top:calc(30% + env(safe-area-inset-top)); z-index:1; width:64px; height:70px; padding:0; border:0; background:none; cursor:pointer; animation:fkFdFloat 3.4s ease-in-out infinite; -webkit-tap-highlight-color:transparent; }
+.fk-feeder svg { position:relative; display:block; width:64px; height:70px; overflow:visible; filter:drop-shadow(0 0 6px rgba(255,220,110,.9)); }
+.fk-feeder .fd-halo { position:absolute; left:50%; top:46%; width:96px; height:96px; margin:-48px 0 0 -48px; border-radius:50%; background:radial-gradient(circle, rgba(255,246,190,.75) 0%, rgba(255,214,90,.35) 45%, rgba(255,214,90,0) 70%); animation:fkFdHalo 2.6s ease-in-out infinite; pointer-events:none; }
+.fk-feeder .fd-gourd { transform-origin:32px 30px; transition:transform .45s ease; }
+.fk-feeder.pour .fd-gourd { animation:fkFdPour 1.6s ease-in-out; }
+.fk-feeder.tap svg { animation:fkFdTap .5s ease; }
+.fk-feeder.arrive { animation:fkFdArrive 1.4s ease-out, fkFdFloat 3.4s ease-in-out 1.4s infinite; }
+.fk-feeder i { position:absolute; width:5px; height:5px; border-radius:50%; background:#fff6b0; box-shadow:0 0 6px 2px rgba(255,220,100,.9); animation:fkFdTw 1.8s ease-in-out infinite; pointer-events:none; }
+.fk-feeder i:nth-of-type(1) { left:2px; top:12px; } .fk-feeder i:nth-of-type(2) { right:0; top:26px; animation-delay:.5s; } .fk-feeder i:nth-of-type(3) { left:12px; bottom:2px; animation-delay:1s; } .fk-feeder i:nth-of-type(4) { right:8px; top:0; animation-delay:1.4s; }
+.fk-fx.food.glow { color:#fff3a0; text-shadow:0 0 6px #ffd84a, 0 0 12px #ffb800; font-size:28px; }
+.fk-fx.glow:not(.food) { filter:drop-shadow(0 0 6px #ffe680); }
+.fk-need2 { line-height:1.25; white-space:normal; max-width:118px; padding-left:8px; padding-right:8px; } .fk-need2 small { display:block; margin-top:2px; font-size:11px; font-weight:400; }
+@keyframes fkFdFloat { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
+@keyframes fkFdHalo { 0%,100% { opacity:.55; transform:scale(.9); } 50% { opacity:1; transform:scale(1.08); } }
+@keyframes fkFdPour { 0% { transform:rotate(0); } 30%,70% { transform:rotate(115deg); } 100% { transform:rotate(0); } }
+@keyframes fkFdTap { 0%,100% { transform:scale(1); } 40% { transform:scale(1.15) rotate(-8deg); } }
+@keyframes fkFdArrive { 0% { transform:translateY(-60px) scale(.3); opacity:0; } 60% { transform:translateY(4px) scale(1.15); opacity:1; } 100% { transform:translateY(0) scale(1); } }
+@keyframes fkFdTw { 0%,100% { opacity:0; transform:scale(.4); } 50% { opacity:1; transform:scale(1.2); } }
+@media (max-width: 700px) { .fk-feeder { transform-origin:left top; left:6px; width:52px; height:57px; } .fk-feeder svg { width:52px; height:57px; } .fk-feeder .fd-halo { width:78px; height:78px; margin:-39px 0 0 -39px; } }
