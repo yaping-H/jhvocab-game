@@ -1426,10 +1426,30 @@ const Game = (() => {
   // 獎勵（2026-12-21 使用者「第一次打贏給他一個打開的寶相吧，第二次打贏之後就給 1 個 3500」）：G.bdw1＝第一次打贏的時間（有就不會再開箱）
   const BD_REWARD = 3500;
   const bdLeft = () => Math.max(0, (G.bdg || 0) - (G.bdu || 0));
+  /* 2026-12-21 使用者「那試完可以拿掉了，反正正式完也不扣寶」：用自己的角色打。只把數值和背包裡有的戰鬥道具「唯讀」交給 bossdemo（sessionStorage bd:me），用了不扣。
+     裝備：g＝(log 裝備戰力) 在「什麼都沒穿 → 跟魔王一樣全套星耀」之間的位置（0～1），換成攻擊、血量、減傷；
+     字訣術＝攻擊時一定機率多一擊（半傷）、清心術＝受到的傷害再少、神識＝暴擊；不看答對率（這一戰不考英文） */
+  const BD_A = [14, 7], BD_H = [86, 28], BD_R = 0.12;   // 模擬：鐵裝（g≈0.5）技巧普通約 5 成、技巧好 9 成以上；什麼都沒穿技巧好也有 9 成
+  function bdMe() {
+    const g0 = Math.log(gearPower({})), gb = Math.log(gearPower(BOSS.eq)), g = Math.max(0, Math.min(1, (Math.log(gearPower(G.eq)) - g0) / (gb - g0)));
+    const hp = Math.round(BD_H[0] + BD_H[1] * g), items = [];
+    items.push({ k: 'tl', ic: '⚡', n: '掌心雷', q: 1, d: '每場送 1 顆：直接打 15' });
+    items.push({ k: 'heal', ic: '🌿', n: '回春丹', q: 1, d: `每場送 1 顆：回 ${Math.round(hp * 0.3)} 血`, v: Math.round(hp * 0.3) });
+    if ((G.rbp || 0) > 0) items.push({ k: 'rb', ic: '🔴', n: '紅豆丹', q: 1, d: `你有 ${G.rbp} 顆，每場用 1 次、不會少：回 ${Math.round(hp * 0.1)} 血`, v: Math.round(hp * 0.1) });
+    if (nit('tea') > 0) items.push({ k: 'tea', ic: '🍃', n: '葉療茶', q: 1, d: `每場喝 1 杯、不會少：回 ${Math.round(hp * 0.05)} 血`, v: Math.round(hp * 0.05) });
+    if (nit('fire') > 0) items.push({ k: 'fire', ic: '🔥', n: '火種', q: 1, d: '接下來 3 擊 ×1.3，不會少' });
+    if (nit('cloak') > 0) items.push({ k: 'cloak', ic: '🌫️', n: '霧隱衣', q: 1, d: '自動閃過下一擊' });
+    let ys = null;
+    try { const Y = window.CnnRead && CnnRead.yushi && CnnRead.yushi(); if (Y && Y.ys && Y.cast) ys = { n: Y.cast.n, s: Y.cast.s, q: Y.cast.q, fr: Y.cast.fr, name: Y.ysName || '御時術' }; } catch (e) { /* */ }
+    if (ys) items.push({ k: 'ys', ic: '⏳', n: ys.name, q: ys.n, d: `變慢 ${Math.round(ys.s * 100)}%、${ys.q} 回合${ys.fr ? '，第一次還會定住 1 回合' : ''}` });
+    return { g: Math.round(g * 100) / 100, hp, atk: Math.round(BD_A[0] + BD_A[1] * g), red: Math.round((BD_R * g + qxRed(qxLv())) * 100) / 100,
+      zj: zjRate(), crit: sxCrit(sxLv()), ys, items };
+  }
   function bdGo() {
     G.bdu = (G.bdu || 0) + 1;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     G.bdRun = { id, t: Date.now() }; save(true);
+    try { sessionStorage.setItem('bd:me', JSON.stringify({ run: id, ...bdMe() })); } catch (e) { /* */ }
     location.assign('bossdemo/?run=' + id + '&ret=' + encodeURIComponent(location.pathname + location.search + '#char'));
   }
   function bdLaunch(back) {
@@ -2261,7 +2281,7 @@ const Game = (() => {
     save(true); hud();
     return { got };
   }
-  return { lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); }, hgLeft: () => hgLeft(), useHg: () => { if (hgLeft() <= 0) return false; G.hgu = (G.hgu || 0) + 1; save(true); hud(); return true; },   /* 光陰沙：靈魚池撒一份（2026-12-21） */   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { bdMe, lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); }, hgLeft: () => hgLeft(), useHg: () => { if (hgLeft() <= 0) return false; G.hgu = (G.hgu || 0) + 1; save(true); hud(); return true; },   /* 光陰沙：靈魚池撒一份（2026-12-21） */   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
