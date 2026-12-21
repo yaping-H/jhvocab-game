@@ -3688,7 +3688,8 @@
     show(r, w);
     const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !(isVm(w.yt) ? vmFailed : ytFailed));   // 快速閃卡：不播原句
     /* 2026-12-18 使用者：閃卡＝（英文 → 中文 → 拼一次）×2 → 例句；快速閃卡＝（英文 → 中文 → 拼一次）×2 → 中文
-       2026-12-19 使用者：閃卡第二輪不拼 → 英文 → 中文 → 拼一次 → 英文 → 中文 → 例句（快速閃卡照舊） */
+       2026-12-19 使用者：閃卡第二輪不拼 → 英文 → 中文 → 拼一次 → 英文 → 中文 → 例句（快速閃卡照舊）
+       2026-12-21 使用者：閃卡第二輪也不念中文 → 英文 → 中文 → 拼一次 → 英文 → 例句 */
     const zt = Speech.sayZh ? zhOf(w) : '';
     const box = document.getElementById('cnrWord');
     for (let n = 0; n < 2; n++) {
@@ -3698,7 +3699,7 @@
       if (box) box.classList.remove('say');
       if (!said && !ok(r)) return false;
       if (!(await wait(r, 250))) return false;
-      if (zt) { await Speech.sayZh(zt, curRate * 2); if (!(await wait(r, 250))) return false; }
+      if (zt && (n === 0 || r.noClip)) { await Speech.sayZh(zt, curRate * 2); if (!(await wait(r, 250))) return false; }   // 2026-12-21 使用者：閃卡第二次英文念完直接接例句（不念第二次中文）
       if (n === 0 || r.noClip) { if (!(await spellW(r, w))) return false; if (!(await wait(r, 350))) return false; }
     }
     if (r.noClip && zt) {   // 快速閃卡：最後再念一次中文（中文都念兩倍速，2026-12-18 使用者）
