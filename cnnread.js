@@ -1921,21 +1921,27 @@
   .spk-mic { display:inline-block; animation:spkPulse 1s ease-in-out infinite; }
   @keyframes spkPulse { 50% { transform:scale(1.35); } }
   .spk-pass { color:#8ce99a; font-weight:800; font-size:19px; }
+  .spk-combo { font-size:40px; font-weight:900; color:#ffd43b; text-shadow:0 0 12px rgba(255,170,0,.9), 0 2px 0 #b35c00; animation:spkPop .7s cubic-bezier(.2,1.6,.4,1) both, spkGlow 1s ease-in-out .7s infinite alternate; margin:0 0 4px; }
+  @keyframes spkPop { 0% { transform:scale(.2) rotate(-8deg); opacity:0; } 100% { transform:scale(1) rotate(0); opacity:1; } }
+  @keyframes spkGlow { to { text-shadow:0 0 22px rgba(255,200,0,1), 0 2px 0 #b35c00; } }
+  .spk-x2 { display:inline-block; margin-left:6px; color:#fff3bf; font-size:.9em; animation:spkPop .6s .25s cubic-bezier(.2,1.6,.4,1) both; }
+  @media (max-width:480px) { .spk-combo { font-size:28px; } }
   .cv-s.spk-done .cv-play-btn { background:#d3f9d8; border-color:#69db7c; color:#2b8a3e; }
   @media (max-width:480px) { .spk-en { font-size:23px; } .spk-turn { font-size:21px; padding:5px 16px; } .spk-heard { font-size:23px; } .cnr-vid > div.spk-p:not(.mini) { padding:40px 8px 8px; } .spk-b button { font-size:15px; padding:8px 11px; } .spk-b button.main { font-size:16px; padding:9px 16px; } .spk-tg { font-size:13px; padding:5px 10px; } }
   .cv-vid:fullscreen .spk-en { font-size:40px; } .cv-vid:fullscreen .spk-heard { font-size:40px; }
   .cv-vid.spk-on .cv-cap { display:none !important; }`;
   // 金錢聲（叮鈴：兩個方波音，像撿到金幣）
   let spkAC = null;
-  function spkCoinSnd() {
+  function spkCoinSnd(big) {
     try {
       spkAC = spkAC || new (window.AudioContext || window.webkitAudioContext)();
       if (spkAC.state === 'suspended') spkAC.resume();
       const t = spkAC.currentTime;
-      [[988, 0, 0.09], [1319, 0.08, 0.45]].forEach(([f, at, dur]) => {
+      // big：連擊（每連對 3 句）→ 一串更長更響的金幣聲
+      (big ? [[988, 0, 0.08], [1319, 0.07, 0.12], [988, 0.18, 0.08], [1319, 0.25, 0.12], [1568, 0.36, 0.1], [2093, 0.46, 0.6]] : [[988, 0, 0.09], [1319, 0.08, 0.45]]).forEach(([f, at, dur]) => {
         const o = spkAC.createOscillator(), g = spkAC.createGain();
         o.type = 'square'; o.frequency.value = f;
-        g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(0.08, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+        g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(big ? 0.13 : 0.08, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
         o.connect(g); g.connect(spkAC.destination); o.start(t + at); o.stop(t + at + dur + 0.02);
       });
     } catch (e) { /* */ }
@@ -2026,7 +2032,7 @@
       let q = 0;
       return d.sents[i][3].split(/(\s+)/).map(c => {
         if (!c || /^\s+$/.test(c)) return esc(c);
-        const n = spkWords(c).length; if (!n) return esc(c);
+        const n = spkWords(c).length; if (!n) return /[A-Za-z]/.test(c) ? `<span class="ok">${esc(c)}</span>` : esc(c);   // 嗯、啊這類語助詞不算，直接當對
         const ok = hit.slice(q, q + n).every(Boolean); q += n;
         return `<span class="${ok ? 'ok' : 'no'}">${esc(c)}</span>`;
       }).join('');
@@ -2138,7 +2144,7 @@
       if (!alive(g)) return;
       const ok = spkPassOK(best[0], tw.length);
       if (ok) return pass(g, i, best[1], heard);
-      S.fails++;
+      S.fails++; S.streak = 0;   // 念錯：連擊重新算
       const msg = !heard ? '沒聽到聲音，大聲一點再念一次' : '差一點！再聽一次，跟著念';
       const auto = S.fails < 3;
       // 沒聽到聲音：多半是他還沒開始念，或這台一邊錄音一邊辨識有問題（Android）→ 連兩次就不錄了
@@ -2151,6 +2157,9 @@
     }
     function pass(g, i, hit, heard, manual) {
       S.fails = 0; S.passed++;
+      // 連擊（2026-12-21 使用者）：每連續念對 3 句 → 「Perfect 連擊！」＋大金幣聲，那一句金幣 ×2；念錯或跳過就重算
+      S.streak = (S.streak || 0) + 1;
+      const combo = S.streak % 3 === 0;   // 2026-12-21 使用者：改成每 3 句
       let got = 0;
       if (SPK_COIN && typeof Game !== 'undefined' && Game.earn) {
         try {
@@ -2158,14 +2167,14 @@
           const a = st.spk[d.id] = st.spk[d.id] || [];
           const first = !a.includes(i);
           if (first) { a.push(i); save(st); }
-          got = Game.earn((first ? 'spk:' : 'spk2:') + d.id + ':' + i, first ? SPK_FIRST : SPK_AGAIN) || 0;   // 同一句每天算一次
+          got = Game.earn((first ? 'spk:' : 'spk2:') + d.id + ':' + i, (first ? SPK_FIRST : SPK_AGAIN) * (combo ? 2 : 1)) || 0;   // 同一句每天算一次
           S.coins += got;
         } catch (e) { /* */ }
       }
-      if (got) spkCoinSnd(); else if (!manual) spkCoinSnd();
+      if (got || !manual || combo) spkCoinSnd(combo);
       const el = sentEl(i); if (el) el.classList.add('spk-done');
       S.silent = 0;
-      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div><div class="spk-pass">✓ ${manual ? '好！' : '說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine ? `<div class="spk-b">${mineBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
+      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div>${combo ? `<div class="spk-combo">Perfect!${got ? ' <span class="spk-x2">💰💰x2</span>' : ''}</div>` : ''}<div class="spk-pass">✓ ${manual ? '好！' : '說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine ? `<div class="spk-b">${mineBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
       afterResult(g, S.mine ? 2600 : got ? 1300 : 900, 500, () => next(g));   // 有錄音沒勾自動回放：多停一下，讓他可以按「聽我剛剛念的」
     }
     function next(g) {
@@ -2213,7 +2222,7 @@
       const g = S.gen;
       if (a === 'replay') return step(g, true);
       if (a === 'again' || a === 'mic') return step(g, false);
-      if (a === 'skip') { S.k++; if (S.k >= idx.length) return finish(g); return step(g, true); }
+      if (a === 'skip') { S.streak = 0; S.k++; if (S.k >= idx.length) return finish(g); return step(g, true); }
       if (a === 'said') return pass(g, i, null, '', true);
       if (a === 'next') return next(g);
     };
