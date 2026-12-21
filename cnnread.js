@@ -3676,6 +3676,11 @@
       if (r.p.lm && r.p.lm.k !== 'rev') {   // 學習地圖：這一組做完 → 接下一步（還沒算讀完就回地圖）
         if (act === 'card') await sleep(1000);   // 最後是閃卡：等 1 秒（多按的「下一個」不要卡住）
         if (!alive(r)) return;
+        if (TRI.on() && !r.p.sp) {   // 限時活動：兩倍積分（和單字分頁一樣）
+          const x = await triChallenge(r, gr, byId);
+          if (!alive(r)) return;
+          if (x === 'stop') { r.settle(); lmOpen(r.p.lm.d, r.p.lm.l); return; }
+        }
         const lm = r.p.lm, ok = r.gst.marked; stopRun();
         if (ok) lmGo(lm.d, lm.l); else { lmClearAt(lm.d, lm.l); toast('這一組還沒算讀完，下次從頭練這一組', 2500); lmOpen(lm.d, lm.l); }   // 位置清掉，免得每次都從最後一項開始、永遠算不完
         return;
