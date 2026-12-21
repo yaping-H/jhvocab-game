@@ -1685,7 +1685,20 @@ const Game = (() => {
 .g-arena.g-slow::before{content:'';position:absolute;inset:-20%;pointer-events:none;z-index:3;background:repeating-radial-gradient(circle at 62% 45%,rgba(255,212,59,0) 0 34px,rgba(255,212,59,.32) 36px 40px,rgba(255,212,59,0) 42px 70px);animation:gRip 2.2s linear infinite}
 .g-arena.g-slow::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 40px 8px rgba(255,200,40,.5)}
 @keyframes gRip{from{transform:scale(.85);opacity:.9}to{transform:scale(1.25);opacity:.35}}
-.g-arena.g-slow #fB{filter:sepia(.55) saturate(1.5)}.g-arena #fB.g-frz{filter:grayscale(.4) hue-rotate(170deg) brightness(1.15)}
+.g-arena.g-slow #fB{filter:sepia(.55) saturate(1.5)}.g-arena #fB.g-frz,.g-arena .g-beast.g-frz{filter:grayscale(1) brightness(1.1) contrast(.85);animation:none!important}
+.g-yspill{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:5;background:rgba(40,28,0,.72);color:#ffe066;border:2px solid #ffd43b;border-radius:999px;padding:2px 12px;font-size:14px;font-weight:800;white-space:nowrap;pointer-events:none}
+.g-ysburst{position:absolute;inset:0;z-index:5;pointer-events:none}
+.g-ysburst i{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:4px solid rgba(255,212,59,.9);box-shadow:0 0 18px #ffd43b;animation:gBurst 1.2s ease-out forwards;opacity:0}
+.g-ysburst i:nth-child(2){animation-delay:.18s}.g-ysburst i:nth-child(3){animation-delay:.36s}
+@keyframes gBurst{0%{transform:scale(.3);opacity:1}100%{transform:scale(12);opacity:0}}
+.g-ysburst b{position:absolute;left:50%;top:50%;font-size:64px;transform:translate(-50%,-50%);animation:gHg 1.3s ease-out forwards;filter:drop-shadow(0 0 12px #ffd43b)}
+@keyframes gHg{0%{transform:translate(-50%,-50%) scale(.4) rotate(-30deg);opacity:0}25%{transform:translate(-50%,-50%) scale(1.2) rotate(0);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-50%) scale(1) rotate(180deg);opacity:0}}
+.g-clock{position:absolute;right:calc(16% + 10px);top:14px;z-index:5;width:44px;height:44px;pointer-events:none;animation:gClk .3s ease-out}
+@keyframes gClk{from{transform:scale(0)}to{transform:scale(1)}}
+@media (max-width:560px){.g-clock{right:calc(8% + 14px)}}
+.g-arena #fB.g-thaw{animation:gThaw .5s}
+@keyframes gThaw{0%{filter:grayscale(1) brightness(2)}100%{filter:none}}
+.g-ice{position:absolute;width:8px;height:8px;background:#d0ebff;border:1px solid #74c0fc;z-index:5;pointer-events:none;animation:gShard .7s ease-out forwards}
 .g-ysbreak{position:absolute;left:50%;top:45%;font-size:60px;z-index:4;pointer-events:none;animation:gBreak 1s forwards}
 @keyframes gBreak{0%{transform:translate(-50%,-50%) scale(.5);opacity:0}30%{transform:translate(-50%,-50%) scale(1.2);opacity:1}50%{transform:translate(-50%,-50%) rotate(-14deg) scale(1.1)}100%{transform:translate(-50%,-50%) rotate(24deg) scale(1.6);opacity:0;filter:blur(4px)}}
 .g-shard{position:absolute;left:50%;top:45%;width:9px;height:9px;background:#ffd43b;border:1px solid #8a6d00;z-index:4;pointer-events:none;animation:gShard .85s ease-out .3s forwards;opacity:0}
@@ -1802,7 +1815,11 @@ const Game = (() => {
       for (const h of rest) { if (h.note || h.heal) out.push(h); else if (q < seq.length) out.push(seq[q++]); }
       hits = hits.slice(0, i).concat(out, seq.slice(q));
     };
-    const ysBtn = () => { const b = $('#gYs'); if (!b) return; b.disabled = ended || ysOn > 0 || ysLeft <= 0 || hpA <= 0 || hpB <= 0; b.classList.toggle('on', ysOn > 0 && !ended); b.innerHTML = ysOn > 0 && !ended ? `⏳ 御時術・剩 ${ysOn} 回合` : `⏳ 御時術 ×${ysLeft}`; };
+    const ysPill = () => {   // 畫面上方「⏳ 剩 N 回合」
+      const a = document.querySelector('.g-battle .g-arena'); if (!a) return; let p = a.querySelector('.g-yspill');
+      if (ysOn > 0 && !ended) { if (!p) { p = document.createElement('div'); p.className = 'g-yspill'; a.appendChild(p); } p.textContent = `⏳ 御時術・剩 ${ysOn} 回合`; } else if (p) p.remove();
+    };
+    const ysBtn = () => { ysPill(); const b = $('#gYs'); if (!b) return; b.disabled = ended || ysOn > 0 || ysLeft <= 0 || hpA <= 0 || hpB <= 0; b.classList.toggle('on', ysOn > 0 && !ended); b.innerHTML = ysOn > 0 && !ended ? `⏳ 御時術・剩 ${ysOn} 回合` : `⏳ 御時術 ×${ysLeft}`; };
     const ysEnd = () => {   // 效果結束：沙漏碎掉
       const a = document.querySelector('.g-battle .g-arena'); if (!a) return; a.classList.remove('g-slow');
       const g = document.createElement('div'); g.className = 'g-ysbreak'; g.textContent = '⌛'; a.appendChild(g); setTimeout(() => g.remove(), 1000);
@@ -1813,7 +1830,7 @@ const Game = (() => {
       const fr = yc.fr && ysFirst; ysLeft--; ysUsed++; ysFirst = false; ysOn = yc.q;
       ysMult *= 1 + yc.s * yc.q / 8; if (fr) { frz = 1; ysMult *= 1.125; }
       needRe = true;
-      document.querySelector('.g-battle .g-arena').classList.add('g-slow'); buySound();
+      { const a = document.querySelector('.g-battle .g-arena'); a.classList.add('g-slow'); const bu = document.createElement('div'); bu.className = 'g-ysburst'; bu.innerHTML = '<i></i><i></i><i></i><b>⌛</b>'; a.appendChild(bu); setTimeout(() => bu.remove(), 1500); } buySound();   // 施放瞬間：金色時間波紋擴散＋沙漏
       $('#gLog').textContent = `⏳ ${yc.name}！${foe.name}的動作慢了 ${Math.round(yc.s * 100)}%（接下來 ${yc.q} 回合）${fr ? '，還被定住 1 回合！' : ''}`;
       ysBtn();
     };
@@ -1827,7 +1844,19 @@ const Game = (() => {
       if (needRe) replan();
       if (i >= hits.length) return end();
       const h = hits[i++];
-      if (h.frz) { const fb = $('#fB'); fb.classList.add('g-frz'); setTimeout(() => fb.classList.remove('g-frz'), 1400); buySound(); $('#gLog').textContent = h.t; timer = setTimeout(step, 1500); return; }
+      if (h.frz) {   // 定住：魔王變灰、完全靜止，頭上一個停住的時鐘；結束時解凍碎冰
+        const fb = $('#fB'), bz = $('#fBeast'), a = document.querySelector('.g-battle .g-arena');
+        fb.classList.remove('lunge', 'hurt'); fb.classList.add('g-frz'); if (bz) bz.classList.add('g-frz');
+        const ck = document.createElement('div'); ck.className = 'g-clock'; ck.innerHTML = '<svg viewBox="0 0 44 44" width="44" height="44"><circle cx="22" cy="22" r="19" fill="#f1f3f5" stroke="#495057" stroke-width="4"/><line x1="22" y1="22" x2="22" y2="9" stroke="#212529" stroke-width="3" stroke-linecap="round"/><line x1="22" y1="22" x2="31" y2="26" stroke="#212529" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="22" r="2.5" fill="#c92a2a"/></svg>'; a.appendChild(ck);
+        buySound(); $('#gLog').textContent = h.t;
+        setTimeout(() => {
+          ck.remove(); fb.classList.remove('g-frz'); if (bz) bz.classList.remove('g-frz'); if (ended) return;
+          fb.classList.add('g-thaw'); setTimeout(() => fb.classList.remove('g-thaw'), 550);
+          const r0 = fb.getBoundingClientRect(), ra = a.getBoundingClientRect(), cx = r0.left - ra.left + r0.width / 2, cy = r0.top - ra.top + r0.height / 2;
+          for (let k = 0; k < 12; k++) { const ic = document.createElement('i'); ic.className = 'g-ice'; ic.style.left = cx + 'px'; ic.style.top = cy + 'px'; const an = k / 12 * Math.PI * 2; ic.style.setProperty('--dx', Math.round(Math.cos(an) * 60) + 'px'); ic.style.setProperty('--dy', Math.round(Math.sin(an) * 70) + 'px'); a.appendChild(ic); setTimeout(() => ic.remove(), 800); }
+        }, 1700);
+        timer = setTimeout(step, 2100); return;
+      }
       if (h.note) {   // 小說故事道具生效
         if (h.heal) { hpA = Math.min(100, hpA + h.heal); show(); const fx = document.createElement('div'); fx.className = 'g-dmg ona g-dmg-heal'; fx.textContent = `+${h.heal}%`; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); }
         $('#fA').classList.add('g-heal'); setTimeout(() => $('#fA') && $('#fA').classList.remove('g-heal'), 1100);
@@ -1841,14 +1870,15 @@ const Game = (() => {
         timer = setTimeout(step, 1300); return;
       }
       const ysHit = ysOn > 0, slowB = h.by === 'b' && ysHit, T = slowB ? 1 / (1 - yc.s) : 1;   // 御時術：對手變慢（回合＝你和對手各出手一次都算）
+      const slw = el => { el.style.animationDuration = slowB ? (el.classList.contains('g-beast') ? 0.55 : 0.5) * T + 's' : ''; };   // 慢動作：魔王出手的動畫照比例放慢
       if (ysHit) { ysOn--; ysBtn(); if (!ysOn) setTimeout(() => { if (!ended) ysEnd(); }, 1000); }
       if (h.by === 'b' && h.d > 0 && foe.beast && $('#fBeast')) {
         const roll = r(), bz = $('#fBeast'), boss = $('#fB'), me2 = $('#fA');
-        const one = (el, d, txt, cls) => { el.classList.remove('lunge', 'bite'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => { if (ended) return; me2.classList.remove('hurt'); void me2.offsetWidth; me2.classList.add('hurt'); hpA -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg ona'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = txt + `（-${d}）`; }, 260); };
+        const one = (el, d, txt, cls) => { el.classList.remove('lunge', 'bite'); void el.offsetWidth; slw(el); el.classList.add(cls); setTimeout(() => { if (ended) return; me2.classList.remove('hurt'); void me2.offsetWidth; me2.classList.add('hurt'); hpA -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg ona'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = txt + `（-${d}）`; }, Math.round(260 * T)); };
         if (roll < 0.34 && h.d >= 2) {   // 兩個連著打
           const d1 = Math.ceil(h.d * 0.55), d2 = h.d - d1;
           one(boss, d1, `${foe.name}和${foe.beast}一起出手！`, 'lunge');
-          setTimeout(() => { if (!ended) one(bz, d2, `${foe.name}和${foe.beast}一起出手！`, 'bite'); }, 560);
+          setTimeout(() => { if (!ended) one(bz, d2, `${foe.name}和${foe.beast}一起出手！`, 'bite'); }, Math.round(560 * T));
           timer = setTimeout(step, Math.round(1750 * T)); return;
         }
         if (roll < 0.67) { one(bz, h.d, `${foe.beast}撲了上來！`, 'bite'); timer = setTimeout(step, Math.round(1300 * T)); return; }
@@ -1862,7 +1892,7 @@ const Game = (() => {
       }
       const atk = h.by === 'a' ? $('#fA') : $('#fB'), def = h.by === 'a' ? $('#fB') : $('#fA');
       atk.classList.remove('hit', 'lunge'); def.classList.remove('hurt'); void atk.offsetWidth;
-      atk.classList.add('lunge');
+      if (h.by === 'b') slw(atk); else slw(def); atk.classList.add('lunge');
       setTimeout(() => {
         if (ended) return;
         def.classList.add('hurt');
@@ -1875,7 +1905,7 @@ const Game = (() => {
         setTimeout(() => fx.remove(), 900);
         hitSound();
         $('#gLog').textContent = h.d > 0 ? lines[h.by][Math.floor(r() * 4)] + `（-${h.d}）${slowB ? '⏳ 動作變慢了' : ''}` : h.by === 'a' ? `${foe.name}擋開了你的攻擊！` : `你擋開了${foe.name}的攻擊！`;
-      }, 260);
+      }, Math.round(260 * T));
       timer = setTimeout(step, Math.round(1300 * T));
     };
     const end = () => {
