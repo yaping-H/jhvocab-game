@@ -1898,7 +1898,7 @@
      開關記在這台裝置（spkOn，預設開）。整塊在這裡（spkSetup），openVid 只呼叫一次 */
   const SPK_KEY = 'spkOn';
   const SPK_COIN = VER === 'jhvocab-game';   // 冒險版、單字術有金幣；一般版沒有（2026-12-20 使用者）
-  const SPK_FIRST = 1200, SPK_AGAIN = 200;
+  const SPK_FIRST = 1000, SPK_AGAIN = 200;
   const SPK_CSS = `
   .spk-tg { position:absolute; left:8px; top:8px; z-index:7; border:0; border-radius:999px; background:rgba(0,0,0,.6); color:#fff; font:inherit; font-size:15px; font-weight:700; padding:6px 12px; cursor:pointer; }
   .spk-tg.on { background:#e8590c; }
@@ -1911,8 +1911,9 @@
   .spk-st { font-size:18px; margin:2px 0 6px; }
   .spk-turn { display:inline-flex; align-items:center; gap:8px; background:#ff922b; color:#fff; font-size:26px; font-weight:900; padding:6px 22px; border-radius:999px; margin:4px 0 8px; box-shadow:0 0 0 0 rgba(255,146,43,.7); animation:spkRing 1.3s ease-out infinite; }
   @keyframes spkRing { 0% { box-shadow:0 0 0 0 rgba(255,146,43,.75); } 100% { box-shadow:0 0 0 18px rgba(255,146,43,0); } }
-  .spk-heard { font-size:20px; color:#e3e9f7; margin:0 0 8px; } .spk-heard b { color:#fff; }
+  .spk-heard { font-size:30px; line-height:1.3; font-weight:700; color:#fff; margin:2px 0 10px; } .spk-heard b { color:#ffe066; }
   .spk-b button.mine { background:#ffe066; color:#3b2a00; }
+  .spk-auto { display:inline-flex; align-items:center; gap:6px; font-size:15px; color:#e3e9f7; margin-top:8px; cursor:pointer; } .spk-auto input { width:18px; height:18px; }
   .spk-b { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
   .spk-b button { border:0; border-radius:12px; font:inherit; font-size:16px; font-weight:700; padding:9px 14px; cursor:pointer; background:#fff; color:#1d2433; }
   .spk-b button.main { background:#2f6fe4; color:#fff; font-size:18px; padding:10px 22px; }
@@ -1920,8 +1921,8 @@
   @keyframes spkPulse { 50% { transform:scale(1.35); } }
   .spk-pass { color:#8ce99a; font-weight:800; font-size:19px; }
   .cv-s.spk-done .cv-play-btn { background:#d3f9d8; border-color:#69db7c; color:#2b8a3e; }
-  @media (max-width:480px) { .spk-en { font-size:23px; } .spk-turn { font-size:21px; padding:5px 16px; } .spk-heard { font-size:17px; } .cnr-vid > div.spk-p:not(.mini) { padding:40px 8px 8px; } .spk-b button { font-size:15px; padding:8px 11px; } .spk-b button.main { font-size:16px; padding:9px 16px; } .spk-tg { font-size:13px; padding:5px 10px; } }
-  .cv-vid:fullscreen .spk-en { font-size:40px; } .cv-vid:fullscreen .spk-heard { font-size:26px; }
+  @media (max-width:480px) { .spk-en { font-size:23px; } .spk-turn { font-size:21px; padding:5px 16px; } .spk-heard { font-size:23px; } .cnr-vid > div.spk-p:not(.mini) { padding:40px 8px 8px; } .spk-b button { font-size:15px; padding:8px 11px; } .spk-b button.main { font-size:16px; padding:9px 16px; } .spk-tg { font-size:13px; padding:5px 10px; } }
+  .cv-vid:fullscreen .spk-en { font-size:40px; } .cv-vid:fullscreen .spk-heard { font-size:40px; }
   .cv-vid.spk-on .cv-cap { display:none !important; }`;
   // 金錢聲（叮鈴：兩個方波音，像撿到金幣）
   let spkAC = null;
@@ -2076,6 +2077,22 @@
     }
     const recOff = () => { try { if (S.mr && S.mr.state !== 'inactive') S.mr.stop(); } catch (e) { /* */ } S.mr = null; if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; } };
     const mineBtn = () => S.mine ? '<button class="mine" data-s="mine">🎧 聽我剛剛念的</button>' : '';
+    // 自動回放自己的錄音（2026-12-21 使用者）：勾了就錄完先播一次自己念的，播完才往下；記在這台裝置
+    const AUTOK = 'spkAutoMine', autoMine = () => localStorage.getItem(AUTOK) === '1';
+    const autoBox = () => recOK() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() ? ' checked' : ''}> 自動回放我的錄音</label>` : '';
+    const playMine = () => new Promise(res => {   // 播自己剛剛念的；播完（或 15 秒）才 resolve
+      if (!S.mine) return res(false);
+      try { player.pauseVideo(); } catch (e) { /* */ }
+      try { if (S.au) S.au.pause(); const a = S.au = new Audio(S.mine); let ok = false; const fin = () => { if (!ok) { ok = true; res(true); } };
+        a.onended = fin; a.onerror = fin; setTimeout(fin, 15000); a.play().catch(fin); } catch (e) { res(false); }
+    });
+    // 結果畫面：勾了自動回放 → 先播錄音，播完再等 wait 毫秒做 then；沒勾 → 等 wait0 毫秒
+    const afterResult = (g, wait0, wait, then) => {
+      clearTimeout(S.autoT);
+      if (autoMine() && S.mine) { S.autoMine = true; playMine().then(() => { if (alive(g) && S.autoMine) S.autoT = setTimeout(() => { if (alive(g)) then(); }, wait); }); }
+      else S.autoT = setTimeout(() => { if (alive(g)) then(); }, wait0);
+    };
+    p.addEventListener('change', e => { if (e.target.id === 'spkAutoMine') { try { localStorage.setItem(AUTOK, e.target.checked ? '1' : '0'); } catch (er) { /* */ } } });
     const gone = setInterval(() => { if (!box.isConnected || me !== tok) { clearInterval(gone); recOff(); if (S.mine) { URL.revokeObjectURL(S.mine); S.mine = null; } stopRec(); } }, 1500);
     async function listen(g) {
       const i = idx[S.k], tw = spkWords(d.sents[i][3]);
@@ -2085,7 +2102,7 @@
         return;
       }
       const btns = '<div class="spk-b">' + tail;
-      show(`<div class="spk-en">${enHtml(i)}</div><div class="spk-turn"><span class="spk-mic">🎤</span> 換你念！</div><div class="spk-heard" id="spkHeard"></div>${btns}`);
+      show(`<div class="spk-en">${enHtml(i)}</div><div class="spk-turn"><span class="spk-mic">🎤</span> 換你念！</div><div class="spk-heard" id="spkHeard"></div>${btns}${autoBox()}`);
       if (S.mine) { URL.revokeObjectURL(S.mine); S.mine = null; }
       S.recUsed = false;
       await recStart();
@@ -2127,9 +2144,9 @@
       if (!heard && S.recUsed && recOK() && /Android/i.test(navigator.userAgent) && ++S.silent >= 2) { recOff(); S.noRecord = true; try { localStorage.setItem('spkNoRec', '1'); } catch (e) { /* */ } }
       if (heard) S.silent = 0;
       show(`<div class="spk-en">${enHtml(i, best[1] || new Array(tw.length).fill(false))}</div><div class="spk-st">${msg}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}
-        <div class="spk-b">${auto ? '' : '<button class="main" data-s="replay">🔁 再聽再念</button><button data-s="again">🎤 直接再念</button>'}${mineBtn()}<button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>`);
+        <div class="spk-b">${auto ? '' : '<button class="main" data-s="replay">🔁 再聽再念</button><button data-s="again">🎤 直接再念</button>'}${mineBtn()}<button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>${autoBox()}`);
       clearTimeout(S.autoT);
-      if (auto) S.autoT = setTimeout(() => { if (alive(g)) step(g, true); }, heard ? 2200 : 1200);
+      if (auto) afterResult(g, heard ? 2200 : 1200, 600, () => step(g, true));
     }
     function pass(g, i, hit, heard, manual) {
       S.fails = 0; S.passed++;
@@ -2147,9 +2164,8 @@
       if (got) spkCoinSnd(); else if (!manual) spkCoinSnd();
       const el = sentEl(i); if (el) el.classList.add('spk-done');
       S.silent = 0;
-      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div><div class="spk-pass">✓ ${manual ? '好！' : '說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine ? `<div class="spk-b">${mineBtn()}<button data-s="next">下一句 ▶</button></div>` : ''}`);
-      clearTimeout(S.autoT);
-      S.autoT = setTimeout(() => { if (alive(g)) next(g); }, S.mine ? 2600 : got ? 1300 : 900);   // 有錄音：多停一下，讓他可以按「聽我剛剛念的」
+      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div><div class="spk-pass">✓ ${manual ? '好！' : '說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine ? `<div class="spk-b">${mineBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
+      afterResult(g, S.mine ? 2600 : got ? 1300 : 900, 500, () => next(g));   // 有錄音沒勾自動回放：多停一下，讓他可以按「聽我剛剛念的」
     }
     function next(g) {
       S.k++;
@@ -2184,14 +2200,14 @@
       if (a === 'go' || a === 'restart') return start(0);
       if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); } return; }
       if (a === 'mine') {   // 聽自己剛剛念的：先不要自動往下（下一句／再聽再念按鈕留著）
-        clearTimeout(S.autoT);
+        clearTimeout(S.autoT); S.autoMine = false;
         try { player.pauseVideo(); } catch (er) { /* */ }
         try { if (S.au) S.au.pause(); S.au = new Audio(S.mine); S.au.play().catch(() => {}); } catch (er) { /* */ }
         const bb = p.querySelector('.spk-b');
         if (bb && !bb.querySelector('[data-s="next"],[data-s="replay"]')) bb.insertAdjacentHTML('afterbegin', S.k < idx.length && p.querySelector('.spk-pass') ? '<button class="main" data-s="next">下一句 ▶</button>' : '<button class="main" data-s="replay">🔁 再聽再念</button>');
         return;
       }
-      stopRec(); recOff(); clearTimeout(S.autoT); S.gen++; S.fails = 0;   // 按了按鈕：前面排好的自動動作都取消
+      stopRec(); recOff(); clearTimeout(S.autoT); S.autoMine = false; S.gen++; S.fails = 0;   // 按了按鈕：前面排好的自動動作都取消
       try { if (S.au) S.au.pause(); } catch (er) { /* */ }
       const g = S.gen;
       if (a === 'replay') return step(g, true);
