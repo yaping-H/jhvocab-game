@@ -1718,9 +1718,7 @@
         say: t => { try { Speech.stop(); Speech.say(t, 0.85); } catch (e) { /* */ } },
         levelUp: L => toast(`📜 練成一課！御字術升到第 ${L} 層`, 3000) }); };
     if (window.Gram) return go();
-    const sc = document.createElement('script'); sc.src = 'grammar.js?v=' + Date.now().toString(36).slice(0, -3); sc.onload = go;
-    sc.onerror = () => { const el = document.getElementById('gramRoot'); if (el) el.innerHTML = '<p class="muted">載入失敗，請檢查網路後再按一次「文法」。</p>'; };
-    document.head.appendChild(sc);
+    lmGramLoad().then(() => { if (window.Gram) return go(); const el = document.getElementById('gramRoot'); if (el) el.innerHTML = '<p class="muted">載入失敗，請檢查網路後再按一次「文法」。</p>'; });   // 和學習地圖共用（只載一次）
   }
   // 閱讀入口（2026-12-21 使用者「讓不小心點進來的可以留住」）：發光寶箱＋「進入探險，尋找碎片和特殊寶物」＋收集進度；沒讀過的顯示第 1 章多久能拿
   function novelGate() {
@@ -1864,7 +1862,7 @@
         const segs = spSegs(ls);
         if (!segs.length && spFullOf(ls)) return `<div class="cv-les sp-les" data-full="${esc(ls.id)}"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}</div><div class="sp-row"><p class="muted small">讀取中…</p></div></div>`;
         // 有短片的課：一課一包，每段短片＋這段的字＝一組（2026-12-16 使用者：取代長影片）
-        if (segs.length) return `<div class="cv-les sp-les"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}</div>
+        if (segs.length) return `<div class="cv-les sp-les"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}${ls.les ? `<button class="lm-lesb" data-lmap="${esc(ls.les)}">🗺 用地圖走這一課</button>` : ''}</div>
           <div class="sp-row">${segs.map((v, i) => `<button class="sp-card" data-sp="${esc(v.id)}">
             <video data-src="${esc(v.mp4 + '#t=1')}" preload="none" muted playsinline></video>
             <b>第 ${i + 1} 段</b><small>${esc(v.title)}</small><small class="sp-n" data-n="${esc(v.id)}"></small></button>`).join('')}</div></div>`;
@@ -1893,7 +1891,7 @@
       if (b) { bk = books().find(x => x.id === b.dataset.bk) || bk; }
       if (a || b) { localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
     };
-    document.getElementById('cvList').onclick = e => { const s = e.target.closest('[data-sp]'); if (s) { Speech.unlock(); spFsReq(); return spPlay(s.dataset.sp); } const b = e.target.closest('[data-v]'); if (b) openVid(b.dataset.v); };
+    document.getElementById('cvList').onclick = e => { const lmb = e.target.closest('[data-lmap]'); if (lmb) return lmOpen('jhh', lmb.dataset.lmap); const s = e.target.closest('[data-sp]'); if (s) { Speech.unlock(); spFsReq(); return spPlay(s.dataset.sp); } const b = e.target.closest('[data-v]'); if (b) openVid(b.dataset.v); };
     spFillCards(document.getElementById('cvList'));
   }
 
@@ -1919,7 +1917,7 @@
       <div class="cv-bar"><label><input type="checkbox" id="cvFollow" checked> <span class="cv-lx">跟著影片</span>捲動</label><label><input type="checkbox" id="cvZh" checked> 中文</label><label class="cv-fsz" title="字幕大小">字<input type="range" id="cvFsz" min="0.7" max="1.8" step="0.05"><b>字</b><button class="cv-fsr" id="cvFszR" type="button">還原</button></label><span class="muted small" id="cvCnt"></span></div>
       <div class="cv-sents" id="cvSents"></div>
     </div>`, { crumb: '看影片學單字' });
-    document.getElementById('cnrBack').onclick = () => sp ? spBackTo() : toList('', 'vid');
+    document.getElementById('cnrBack').onclick = () => sp ? (sp.lm ? lmOpen(sp.lm.d, sp.lm.l) : spBackTo()) : toList('', 'vid');
     let d;
     try { d = OWN ? await ownGet(`vid/${id}.json`) : await cvGet(`vid/${id}.bin`); } catch (e) { const t = document.getElementById('cvTitle'); if (t) t.textContent = '這部影片讀不出來（可能已經取消發佈）'; return; }
     if (!document.getElementById('cvSents')) return;
@@ -1934,10 +1932,11 @@
     })();
     let spkH = null;   // 🎤 口說跟讀（spkSetup）：跟讀中影片播完不要跳片尾，念完才跳
     const spkAuto = !!(sp && sp.auto) && localStorage.getItem(SPK_KEY) !== '0';
+    if (sp && sp.k0 != null && d.sents[sp.k0] && !spkAuto) sp.rt = d.sents[sp.k0][1];   // 學習地圖：接著上次那一句（跟讀關著時從那一句播）
     makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => { if (spkH && spkH.busy()) return; ownEnd(id, me); } : undefined);
     if (sp && (sp.auto || sp.v.t0 > 0)) {   // 完整版分段：從這一組開始的地方播；練完上一組：自動播
       const au = sp.auto && !spkAuto; sp.auto = false;   // 跟讀開著：由跟讀一句一句播
-      Promise.race([playerReady, sleep(3000)]).then(() => { if (me !== tok) return; try { if (sp.v.t0 > 0) player.seekTo(sp.v.t0, true); if (au) player.playVideo(); } catch (e) { /* */ } });
+      Promise.race([playerReady, sleep(3000)]).then(() => { if (me !== tok) return; try { if (sp.rt) player.seekTo(sp.rt, true); else if (sp.v.t0 > 0) player.seekTo(sp.v.t0, true); if (au) player.playVideo(); } catch (e) { /* */ } });
     }   // 練完上一段：下一段自動播（2026-12-16 使用者）
     const forms = d.forms || {}, dict = d.words || {};
     const lemOf = t => { const l = t.replace(/’/g, "'").toLowerCase(); return forms[l] || l; };
@@ -2404,7 +2403,7 @@
       start(j);
     }, true);
     drawTg();
-    if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(0); }, 300); else intro(); }
+    if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0); }, 300); else intro(); }   // 學習地圖：從上次念到的那一句接著
     return { busy: () => S.active, cur: () => idx[S.k] };
   }
 
@@ -2491,8 +2490,9 @@
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
     const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
-    const TB = [['vid', (nb ? '① ' : '') + (OWN ? '跟讀' : '跟讀・影片選字')], ['today', (nb ? '③ ' : '') + '今日任務'], ['new', (nb ? '② ' : '') + '單字']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
-    return `<div class="cnr-tabs">${(OWN ? [TB[0], TB[2], TB[1], ['gram', '文法'], ['novel', '閱讀']] : [TB[0], TB[2], TB[1], ['gram', '文法']])   /* 2026-12-21 使用者：跟讀放第一、文法在閱讀前面（三個版本：① 跟讀 ② 單字 ③ 今日任務） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : k === 'today' && qxTabOn() ? qxTab(tab === k, t) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
+    const TB = [['vid', (nb ? '① ' : '') + '跟讀'], ['today', (nb ? '③ ' : '') + '今日任務'], ['new', (nb ? '② ' : '') + '單字']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
+    lmCssOn();
+    return `<div class="cnr-tabs lm6">${[['map', '🗺 地圖'], ...(OWN ? [TB[0], TB[2], TB[1], ['gram', '文法'], ['novel', '閱讀']] : [TB[0], TB[2], TB[1], ['gram', '文法']])]   /* 2026-12-21 使用者：跟讀放第一、文法在閱讀前面（三個版本：① 跟讀 ② 單字 ③ 今日任務） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : k === 'today' && qxTabOn() ? qxTab(tab === k, t) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -2662,6 +2662,7 @@
   }
   function showList(msg, tab) {
     document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide'); spFsExit();
+    if (spMode && spMode.lm) spMode = null;   // 學習地圖的跟讀那一步結束了：之後從清單開影片是一般模式
     loadJclip();
     stopRun();
     tab = tab || localStorage.getItem(TABKEY) || (guideStep() ? 'vid' : 'today');   // 第一次來的人：先到跟讀（第一步，2026-12-21 使用者）；老用戶停在上次的分頁／今日任務
@@ -2670,6 +2671,7 @@
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
     if (tab === 'novel') { css(); return showNovel(headHtml(tab)); }
     if (tab === 'gram') { css(); return showGram(headHtml(tab)); }
+    if (tab === 'map') { css(); return lmShow(headHtml(tab)); }   // 學習地圖（2026-12-21 使用者：放最前面）
     // 先畫出來，再去雲端拿最新進度（家裡電腦或另一台讀過的），有變就重畫
     if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg, tab); }).catch(() => {});
     css();
@@ -3014,8 +3016,8 @@
     </div>`, { crumb: '看影片學單字' });
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
     fitVid(document.getElementById('cnrVidBox'));
-    const r = run = { tok: ++tok, p, k, i: 0, paused: false, jump: null, seg0, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
-        document.getElementById('cnrBack').onclick = () => p.sp ? spBackTo() : toList('', p.mode === 'all' ? 'new' : 'today');
+    const r = run = { tok: ++tok, p, k, i: p.i0 || 0, paused: false, jump: null, seg0, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
+        document.getElementById('cnrBack').onclick = () => p.lm ? lmOpen(p.lm.d, p.lm.l) : p.sp ? spBackTo() : toList('', p.mode === 'all' ? 'new' : 'today');
     document.getElementById('cnrEx').onclick = e => {
       const k = e.target.closest('.cnr-k'); if (!k) return;
       if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
@@ -3524,7 +3526,7 @@
           const n = segDone(gr, m);
           if (n < need) { toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }
         }
-        marked = true; r.gst.marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
+        marked = true; r.gst.marked = true; markDone(gr); if (r.p.lm && r.p.lm.k !== 'rev') lmMark(r.p.lm.d, r.p.lm.l, r.p.lm.k); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       };
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
       r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv); setTimeout(qxCheck, 0); };
@@ -3534,7 +3536,7 @@
       const s0 = Math.min(r.seg0 || 0, segs.length - 1); r.seg0 = 0;
       for (let si = s0; si < segs.length; si++) {
         const sg = segs[si];
-        steps(r, segs, si);
+        steps(r, segs, si); r.si = si; r.p.i0 = 0;   // 學習地圖記位置用
         if (sg.card) {
           r.noClip = sg.card === 'quick';   // 快速閃卡：不播原句
           if (!first) r.i = 0;
@@ -3577,9 +3579,16 @@
           if (act === 'stop' || act === 'redo') break;
         }
       }
-      if (act === 'stop') { r.settle(); if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
+      if (act === 'stop') { r.settle(); if (r.p.lm) lmOpen(r.p.lm.d, r.p.lm.l); else if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
       if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next, true); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
       if (act === 'redo') { r.i = 0; continue; }
+      if (r.p.lm && r.p.lm.k !== 'rev') {   // 學習地圖：這一組做完 → 接下一步（還沒算讀完就回地圖）
+        if (act === 'card') await sleep(1000);   // 最後是閃卡：等 1 秒（多按的「下一個」不要卡住）
+        if (!alive(r)) return;
+        const lm = r.p.lm, ok = r.gst.marked; stopRun();
+        if (ok) lmGo(lm.d, lm.l); else { lmClearAt(lm.d, lm.l); toast('這一組還沒算讀完，下次從頭練這一組', 2500); lmOpen(lm.d, lm.l); }   // 位置清掉，免得每次都從最後一項開始、永遠算不完
+        return;
+      }
       if (TRI.on() && !r.p.sp) {   // 限時活動：兩倍積分（這一組有玩遊戲版，或做了聽寫易＋錯題重作）
         const x = await triChallenge(r, gr, byId);
         if (!alive(r)) return;
@@ -3603,6 +3612,7 @@
       for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
       // 今天的都讀過了（重新複習）：照順序接下一組
       if (nx < 0 && r.again && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
+      if (nx < 0 && r.p.lm) { const lm = r.p.lm; toast('今天的複習都做完了 👏', 3000); lmMark(lm.d, lm.l, 'rev'); stopRun(); lmGo(lm.d, lm.l); return; }   // 學習地圖：複習都做完 → 下一步
       if (nx < 0) { toList(doneMsg(), 'today'); return; }
       r.k = nx; r.i = 0;
     }
@@ -3911,7 +3921,7 @@
   function enter(msg, tab) {
     if (OWN) ownLoad().catch(() => { /* */ });   // 先知道哪些影片有自己的檔案
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
-    loadDecks().then(() => { showList(msg, tab); homeLabel(true); });
+    loadDecks().then(() => { showList(msg, tab || (lmActive() ? 'map' : tab)); homeLabel(true); });   // 有走到一半的學習地圖：先到地圖
   }
   // 今日任務都完成：送 1 片鑰匙拼圖（冒險版／單字術；一天最多 1 片，4 片換 1 把開寶箱的鑰匙）（2026-12-16 使用者）
   function doneMsg() {
@@ -4252,6 +4262,7 @@
   }
   // 影片看完：和原本短片一樣蓋在影片上（開始練習這段單字／下一段／再看一次），3 秒沒選就自動開始
   function spEnd(sp, me) {
+    if (sp.lm) return lmVidEnd(sp, me);   // 學習地圖的跟讀那一步
     const box = document.getElementById('cvEnd'); if (!box) return;
     const { v, ws, nx } = sp;
     const U = v.vid !== v.id ? '組' : '段';   // 完整版分組／短片分段
@@ -4273,6 +4284,329 @@
     };
   }
 
+  /* ---------- 📍 學習地圖（2026-12-21 使用者）：一課從頭帶到尾 ----------
+     選字庫＋課次 → 照順序自動帶：跟讀第 1 段 → 單字第 1 組 → 跟讀第 2 段 → 單字第 2 組 … → 今日複習 → 這課的文法招式。
+     有自製影片的課（單字術的國中翰林）才有跟讀；沒有影片的課只有單字組；沒有文法對照的字庫就沒有文法那一步。
+     做完一步自動接下一步；可以點地圖上任何一步跳過去，做完那一步就回到最前面還沒做完的那一步。
+     存檔（跟著代號同步，只加欄位）：st.lmap = { cur: { d, l, t }, L: { "字庫|課": { s: { 步驟: 完成時間 }, at: { k, si, i, sn, t }, fin, t } } }
+       s＝做完的步驟（spk1/word1/…/rev/gram），at＝上次做到哪（步驟、練習第幾項、第幾個字、影片第幾句），fin＝整課完成的時間。
+     整塊在這裡（lm 開頭）；外面只有幾個掛鉤：spEnd、openVid、play、loop、spkSetup、文法 Gram.open、sync.js mergeLmap */
+  const LM_DECKS = { jhh: { gram: 'h' }, jhk: { gram: 'k' } };   // 第一階段：國中翰林（有影片）、國中康軒；以後高中、托福照這個格式加
+  let lmTimer = 0, lmLast = '', lmGramP = null;
+  const lmKey = (d, l) => `${d}|${l}`;
+  const lmSt = () => { const s = load(); s.lmap = s.lmap || {}; s.lmap.L = s.lmap.L || {}; return s; };
+  const lmRec = (s, d, l) => (s.lmap.L[lmKey(d, l)] = s.lmap.L[lmKey(d, l)] || { s: {} });
+  function lmMark(d, l, k) {
+    const s = lmSt(), R = lmRec(s, d, l);
+    if (!R.s[k]) R.s[k] = Date.now();
+    if (R.at && R.at.k === k) delete R.at;
+    R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s);
+  }
+  function lmClearAt(d, l) { const s = lmSt(), R = lmRec(s, d, l); if (R.at) { delete R.at; R.t = Date.now(); save(s); } }
+  function lmSetAt(d, l, at) {
+    const s = lmSt(), R = lmRec(s, d, l);
+    R.at = { ...at, t: Date.now() }; R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s);
+  }
+  // 課名 → 文法課次：「八上 第 5 課」→ [8, 0, 5]；七上第 1 課也包含 Starter／Get Ready（第 0 課）
+  function lmGramIds(d, l) {
+    const v = (LM_DECKS[d] || {}).gram, M = String(l).match(/^([七八九])([上下]) 第 (\d+) 課$/);
+    if (!v || !M || !window.Gram) return [];
+    const a = ['七八九'.indexOf(M[1]) + 7, M[2] === '上' ? 0 : 1, +M[3]];
+    return (Gram.LIST || []).filter(x => x.id && x[v] && x[v][0] === a[0] && x[v][1] === a[1] && (x[v][2] === a[2] || (a[0] === 7 && a[1] === 0 && a[2] === 1 && x[v][2] === 0)))
+      .filter(x => (Gram.MOVES || []).some(m => m.id === x.id)).map(x => x.id);
+  }
+  function lmGramLoad() {
+    if (window.Gram) return Promise.resolve();
+    if (!lmGramP) lmGramP = new Promise(res => { const sc = document.createElement('script'); sc.src = 'grammar.js?v=' + Date.now().toString(36).slice(0, -3); sc.onload = () => res(); sc.onerror = () => { lmGramP = null; res(); }; document.head.appendChild(sc); });   // 文法分頁也用這一個（只載一次）
+    return lmGramP;
+  }
+  // 這一課有哪幾步（每次重算：影片、分組、文法都可能更新）
+  async function lmRoute(d, l) {
+    await loadDecks();
+    await lmGramLoad();
+    const groups = jhGroups(d, plan()).filter(g => g.b.les === l);
+    let segs = [];
+    if (OWN && d === 'jhh') {
+      try {
+        const cat = await ownLoad();
+        let ls = null;
+        for (const lv of cat.levels || []) for (const b of lv.books || []) for (const x of b.lessons || []) if (x.les === l && (lv.deck || (lv.id === 'jh' ? 'jhh' : '')) === d) ls = x;
+        if (ls && (spSegs(ls).length || spFullOf(ls))) segs = await spLesSegs(ls);
+      } catch (e) { segs = []; }
+    }
+    const steps = [], n = Math.max(groups.length, segs.length);
+    for (let i = 0; i < n; i++) {
+      if (segs[i]) steps.push({ k: 'spk' + (i + 1), t: 'spk', no: i + 1, seg: segs[i], name: `跟讀第 ${i + 1} 段`, ic: '🎤' });
+      if (groups[i]) steps.push({ k: 'word' + (i + 1), t: 'word', no: i + 1, gr: groups[i], name: `單字第 ${i + 1} 組`, ic: '📖', sub: `${groups[i].ids.length} 個字` });
+    }
+    steps.push({ k: 'rev', t: 'rev', name: '今日複習', ic: '🔁' });
+    const gi = lmGramIds(d, l);
+    if (gi.length) steps.push({ k: 'gram', t: 'gram', ids: gi, name: '文法招式', ic: '📜', sub: gi.length > 1 ? `${gi.length} 招` : '' });
+    return steps;
+  }
+  // 今天到期、還沒做完的複習組（不含第一天：新單字、今天剛背的）
+  const lmRevGroups = () => { const p = plan(); return { p, gs: p.groups.filter(g => !g.b.fresh && g.b.stage !== 1) }; };
+  const lmGramDone = ids => { const g = load().gram || {}, m = g.m || {}; return ids.every(id => (m[id] || {}).ok); };   // 練熟（總複習過關）才算
+  function lmIsDone(R, st) {
+    if (R.s[st.k]) return true;
+    if (st.t === 'gram') return lmGramDone(st.ids);   // 文法：之前在文法頁練完過也算
+    return false;
+  }
+  // 位置說明（地圖上「繼續」按鈕的小字）
+  function lmAtText(st, at) {
+    if (!at || at.k !== st.k) return '';
+    if (st.t === 'spk' && at.sn != null) return `從第 ${at.sn + 1} 句接著念`;
+    if ((st.t === 'word' || st.t === 'rev') && at.si != null) return `從第 ${'①②③④⑤⑥⑦⑧⑨'[at.si] || at.si + 1} 項${at.i ? `第 ${at.i + 1} 個字` : ''}接著做`;
+    return '';
+  }
+  /* 記住做到哪裡：每 2 秒看一下現在的畫面（哪一步、練習第幾項、第幾個字、影片第幾句），有變才存 */
+  function lmWatch(d, l, k) {
+    clearInterval(lmTimer); lmLast = '';
+    lmTimer = setInterval(() => {
+      let at = null;
+      if (run && run.p && run.p.lm && run.p.lm.k === k) at = { k, si: run.si || 0, i: run.i || 0 };
+      else if (spMode && spMode.lm && spMode.lm.k === k && document.getElementById('cvSents')) { const el = document.querySelector('#cvSents .cv-s.on'); at = { k, sn: el ? +el.dataset.i : 0 }; }
+      else if (k === 'gram' && document.getElementById('lmGramHd')) at = { k };
+      if (!at) { clearInterval(lmTimer); return; }   // 離開這一步了
+      const j = JSON.stringify(at);
+      if (j !== lmLast) { lmLast = j; lmSetAt(d, l, at); }
+    }, 2000);
+  }
+  // 開始（或接著做）某一步
+  async function lmRun(d, l, st) {
+    const s = lmSt(), R = lmRec(s, d, l), at = R.at && R.at.k === st.k ? R.at : null;
+    s.lmap.cur = { d, l, t: Date.now() }; save(s);
+    try { Speech.unlock(); } catch (e) { /* */ }
+    if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; homeLabel(true); }
+    const lm = { d, l, k: st.k };
+    if (st.t === 'spk') {
+      let W; try { W = await spWords(st.seg.id); } catch (e) { toast('讀不到這一段影片，等一下再試'); return lmOpen(d, l); }
+      spMode = { v: st.seg, ws: W.words, nx: null, auto: true, lm, k0: at && at.sn != null ? at.sn : null };
+      spFsReq();
+      openVid(st.seg.vid);
+    } else if (st.t === 'word') {
+      const gr = jhGroups(d, plan()).find(g => g.b.les === l && g.g === st.gr.g) || st.gr;
+      const p = { mode: 'all', groups: [gr], lm, i0: at ? at.i || 0 : 0 };
+      play(p, 0, at ? at.si || 0 : 0);
+    } else if (st.t === 'rev') {
+      const { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done);
+      if (!left.length) { lmMark(d, l, st.k); toast(gs.length ? '今天的複習已經做完了 ✓' : '今天沒有到期的複習，這一步自動完成 ✓', 2500); return lmGo(d, l); }
+      p.groups = gs; p.lm = lm; p.i0 = at ? at.i || 0 : 0;
+      play(p, gs.indexOf(left[0]), at ? at.si || 0 : 0);
+    } else if (st.t === 'gram') {
+      if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }   // 手機上一頁：回地圖
+      screen(`<div class="stack" id="cnrList"><div class="row" id="lmGramHd" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・文法</b></div><div class="stack" id="gramRoot"><p class="muted">載入中…</p></div></div>`, { crumb: '學習地圖' });
+      document.getElementById('lmBk').onclick = () => lmOpen(d, l);
+      await lmGramLoad();
+      const el = document.getElementById('gramRoot'); if (!el || !window.Gram || !Gram.open) { if (el) el.innerHTML = '<p class="muted">文法載入失敗，請檢查網路。</p>'; return; }
+      const ids = st.ids, first = ids.find(id => !(((load().gram || {}).m || {})[id] || {}).ok) || ids[0];
+      Gram.open(el, { get: () => load().gram, set: g => { const x = load(); x.gram = g; save(x); },
+        say: t => { try { Speech.stop(); Speech.say(t, 0.85); } catch (e) { /* */ } },
+        levelUp: L => toast(`📜 練成一課！御字術升到第 ${L} 層`, 3000),
+        // 一招做完（總複習）：還有這課的下一招就接著練，都做完就回地圖接下一步
+        lm: (m, pass, root) => {
+          const nx = ids.find(id => id !== m.id && !(((load().gram || {}).m || {})[id] || {}).ok);
+          const done = !nx && lmGramDone(ids);
+          if (done) lmMark(d, l, 'gram');
+          const box = document.createElement('div'); box.className = 'lm-gnext';
+          box.innerHTML = `<button class="btn primary big" id="lmGx" style="width:100%">${done ? '📍 回學習地圖，接下一步 ▶' : nx ? '▶ 這課的下一招' : '📍 先回學習地圖（這招練熟才算過關）'}</button><p class="muted small center" id="lmGcd" style="margin:4px 0 0"></p>`;
+          root.appendChild(box);
+          let busy = false;
+          const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (done) lmGo(d, l); else if (nx) Gram.open(el, Gram._O(), nx); else lmOpen(d, l); };
+          box.querySelector('#lmGx').onclick = go;
+          let c = 5; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (c <= 0) return go(); e2.textContent = `${c} 秒後自動繼續`; c--; lmGT = setTimeout(tk, 1000); };
+          if (pass) tk();   // 沒過：停在這裡讓他選重考或往下
+        } }, first);
+    }
+    lmWatch(d, l, st.k);
+  }
+  let lmGT = 0;
+  // 做完一步：找最前面還沒做完的那一步接著做；全部做完 → 完成畫面
+  async function lmGo(d, l) {
+    clearInterval(lmTimer);
+    const steps = await lmRoute(d, l), s = lmSt(), R = lmRec(s, d, l);
+    const nx = steps.find(st => !lmIsDone(R, st));
+    if (!nx) return lmFinish(d, l, steps);
+    lmRun(d, l, nx);
+  }
+  function lmFinish(d, l, steps) {
+    const s = lmSt(), R = lmRec(s, d, l), first = !R.fin;
+    if (first) { R.fin = Date.now(); save(s); }
+    // 獎勵（2026-12-21 使用者）：每一課第一次走完，直接開 1 次寶箱（送 1 把鑰匙＋寶箱一定在，照一般寶箱的掉落）；一般版沒有寶箱，只有完成畫面
+    let chest = null;
+    try { if (first && typeof Game !== 'undefined' && Game.lmChest && (!Game.on || Game.on())) chest = Game.lmChest(); } catch (e) { /* */ }
+    const T = { spk: '跟讀', word: '單字', rev: '複習', gram: '文法' };
+    lmOpen(d, l, { fin: true, chest, n: steps.length, what: [...new Set(steps.map(x => T[x.t]))].join('、') });
+  }
+  /* ---------- 地圖分頁（最前面的「地圖」）：可愛的關卡小路，皮皮站在現在這一步；點任何一關可以跳過去 ---------- */
+  const LM_CSS = `.lm-pick{display:flex;gap:8px;margin:2px 0 6px}.lm-pick select{font:inherit;font-size:17px;padding:8px 10px;border-radius:14px;border:2px solid #ffd8a8;background:#fffaf2;flex:1;min-width:0;font-weight:700;color:#7a4b12}
+.lm-hd{display:flex;align-items:center;gap:10px;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 3px 0 #f1d7b0;border:2px solid #ffe8cc}
+.lm-hd b{font-size:20px;color:#5c3b0b}.lm-hd small{display:block;color:#8a6d4b;font-size:13px;margin-top:1px}
+.lm-pc{margin-left:auto;display:flex;gap:3px;align-items:center}.lm-pc i{width:12px;height:12px;border-radius:50%;background:#eadfcf;display:block}.lm-pc i.on{background:#51cf66;box-shadow:0 0 0 2px #d3f9d8}
+.lm-map{position:relative;margin:10px -6px 0;border-radius:26px;overflow:hidden;background:radial-gradient(circle at 20% 10%,#fff9db 0,#fff9db00 30%),linear-gradient(180deg,#d0f0ff 0,#e6fcf5 14%,#d8f5c8 40%,#c8ecb2 100%);border:3px solid #fff;box-shadow:0 4px 16px #74b81622}
+.lm-map svg.lm-road{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lm-dec{position:absolute;font-size:26px;pointer-events:none;filter:drop-shadow(0 2px 0 #0001)}
+.lm-cloud{position:absolute;width:70px;height:24px;background:#fff;border-radius:20px;opacity:.9;animation:lmDrift 14s ease-in-out infinite alternate}.lm-cloud:before,.lm-cloud:after{content:'';position:absolute;background:#fff;border-radius:50%}.lm-cloud:before{width:30px;height:30px;left:10px;top:-14px}.lm-cloud:after{width:24px;height:24px;left:34px;top:-10px}
+@keyframes lmDrift{to{transform:translateX(26px)}}
+.lm-n{position:absolute;display:flex;flex-direction:column;align-items:center;width:120px;margin-left:-60px;border:0;background:none;cursor:pointer;font:inherit;color:inherit;padding:0;-webkit-tap-highlight-color:transparent}
+.lm-c{width:70px;height:70px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:31px;position:relative;background:var(--c1);border:4px solid #fff;box-shadow:0 6px 0 var(--c2),0 8px 12px #0002;transition:transform .15s}
+.lm-n:active .lm-c{transform:translateY(3px);box-shadow:0 3px 0 var(--c2)}
+.lm-n[data-t="spk"]{--c1:#a5d8ff;--c2:#4dabf7}.lm-n[data-t="word"]{--c1:#ffd8a8;--c2:#ff922b}.lm-n[data-t="rev"]{--c1:#e5dbff;--c2:#9775fa}.lm-n[data-t="gram"]{--c1:#fff3bf;--c2:#fab005}
+.lm-n.todo .lm-c{filter:saturate(.35) brightness(1.04);opacity:.85}
+.lm-n.done .lm-c:after{content:'✓';position:absolute;right:-7px;top:-7px;width:26px;height:26px;border-radius:50%;background:#40c057;color:#fff;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;border:3px solid #fff}
+.lm-n.done .lm-c:before{content:'⭐';position:absolute;left:-10px;bottom:-6px;font-size:18px}
+.lm-n.now .lm-c{width:80px;height:80px;font-size:36px;animation:lmPulse 1.6s ease-in-out infinite}
+@keyframes lmPulse{0%,100%{box-shadow:0 6px 0 var(--c2),0 0 0 0 #ffa94d99}50%{box-shadow:0 6px 0 var(--c2),0 0 0 12px #ffa94d00}}
+.lm-t{margin-top:8px;font-size:15px;font-weight:800;background:#fff;border-radius:999px;padding:2px 10px;white-space:nowrap;color:#5c3b0b;box-shadow:0 2px 0 #0000000f}.lm-s{font-size:12px;color:#6b7c5a;font-weight:700;margin-top:1px}
+.lm-n.now .lm-t{background:#ff922b;color:#fff}
+.lm-pip{position:absolute;width:58px;height:62px;margin-left:-29px;pointer-events:none;animation:lmHop 1.1s ease-in-out infinite;z-index:3}
+@keyframes lmHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.lm-bub{position:absolute;margin-left:30px;background:#fff;border-radius:14px;padding:4px 10px;font-size:13px;font-weight:800;color:#d9480f;white-space:nowrap;box-shadow:0 2px 6px #0002;z-index:3}
+.lm-bub:before{content:'';position:absolute;left:-7px;bottom:8px;border:7px solid transparent;border-left:0;border-right-color:#fff}
+.lm-end{position:absolute;left:50%;margin-left:-60px;width:120px;text-align:center;font-weight:900;color:#5c3b0b;font-size:14px}
+.lm-end svg{display:block;margin:0 auto 2px;filter:drop-shadow(0 4px 0 #0002)}
+.lm-end.open svg{animation:lmPop .7s cubic-bezier(.2,1.6,.4,1) both}
+.lm-tip{font-size:13px;color:#8a6d4b;text-align:center;margin:8px 0 0}
+.lm-foot{position:sticky;bottom:0;z-index:6;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#fff0,var(--bg,#f6f7fb) 35%)}
+.lm-go{display:block;width:100%;border:0;border-radius:20px;background:linear-gradient(180deg,#ffa94d,#f76707);color:#fff;font:inherit;font-size:21px;font-weight:900;padding:13px 10px;box-shadow:0 6px 0 #c2410c;cursor:pointer}
+.lm-go:active{transform:translateY(3px);box-shadow:0 3px 0 #c2410c}.lm-go small{display:block;font-size:14px;font-weight:700;opacity:.95;margin-top:2px}
+.lm-fin{position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 40%,#fff3bfee,#1b1a2ee6 72%);display:flex;align-items:center;justify-content:center;padding:18px}
+.lm-fin-c{background:linear-gradient(160deg,#fffaf0,#fff);border:4px solid #fab005;border-radius:26px;max-width:360px;width:100%;text-align:center;padding:22px 18px;box-shadow:0 0 50px #ffd43b99;animation:lmPop .6s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes lmPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+.lm-fin h2{margin:6px 0 4px;font-size:28px;color:#c2410c}.lm-chb{margin:6px auto 0;width:150px}.lm-chb.shake{animation:lmShake .35s ease-in-out 3}@keyframes lmShake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}.lm-chb.open svg{animation:lmPop .6s cubic-bezier(.2,1.6,.4,1) both}
+.lm-fin-q{font-size:19px;font-weight:900;color:#5c3b0b;margin:4px 0}.lm-got{list-style:none;padding:0;margin:4px 0 14px}.lm-got li{font-size:20px;font-weight:800;margin:6px 0;background:#fff9db;border:2px solid #ffe066;border-radius:12px;padding:6px;animation:lmPop .5s cubic-bezier(.2,1.6,.4,1) both}.lm-fin p{margin:6px 0 14px;line-height:1.6;font-size:16px}
+.lm-cf{position:fixed;top:-20px;width:10px;height:14px;z-index:9001;border-radius:2px;animation:lmFall linear forwards}@keyframes lmFall{to{transform:translateY(110vh) rotate(720deg)}}
+/* 跟讀分頁每一課旁邊的按鈕 */.lm-lesb{margin-left:8px;border:2px solid #ffc078;background:#fff4e6;color:#d9480f;border-radius:999px;font:inherit;font-size:14px;font-weight:800;padding:2px 10px;cursor:pointer;vertical-align:middle}
+@media (max-width:480px){.cnr-tabs.lm6{gap:3px}.cnr-tabs.lm6 .btn{font-size:14px!important;padding-left:1px!important;padding-right:1px!important;letter-spacing:-.5px}.cnr-tabs.lm6 .btn[data-tab="today"]{flex-grow:1.55}}
+@media (max-width:360px){.cnr-tabs.lm6 .btn{font-size:12.5px!important}}`;
+  // 皮皮（自己的角色）：粉紅圓身體＋黃圍巾
+  const LM_PIP = `<svg viewBox="0 0 58 62" width="58" height="62"><ellipse cx="29" cy="59" rx="15" ry="3" fill="#0002"/><ellipse cx="29" cy="33" rx="22" ry="23" fill="#ff9ec7" stroke="#e0679b" stroke-width="2"/>
+    <ellipse cx="21" cy="29" rx="3.3" ry="4.3" fill="#2b2140"/><ellipse cx="37" cy="29" rx="3.3" ry="4.3" fill="#2b2140"/><circle cx="22" cy="27.5" r="1.2" fill="#fff"/><circle cx="38" cy="27.5" r="1.2" fill="#fff"/>
+    <ellipse cx="14.5" cy="36" rx="4" ry="2.5" fill="#ff6fa8" opacity=".6"/><ellipse cx="43.5" cy="36" rx="4" ry="2.5" fill="#ff6fa8" opacity=".6"/><path d="M25 37 q4 4 8 0" stroke="#2b2140" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M9 44 q20 9 40 0 l-1 6 q-19 8 -38 0z" fill="#ffd43b" stroke="#e0a800" stroke-width="1.5"/><path d="M40 47 l7 9 l-6 1z" fill="#ffd43b" stroke="#e0a800" stroke-width="1.5"/>
+    <path d="M7 30 q-6 -4 -3 -10" stroke="#e0679b" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M51 30 q7 -5 4 -12" stroke="#e0679b" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+  const lmChest = open => `<svg viewBox="0 0 64 54" width="64" height="54">${open ? '<path d="M8 22 L32 2 L56 22z" fill="#ffe066" opacity=".55"/>' : ''}
+    <rect x="8" y="${open ? 10 : 18}" width="48" height="14" rx="6" fill="#c0792f" stroke="#7a4410" stroke-width="2" ${open ? 'transform="rotate(-18 8 24)"' : ''}/>
+    <rect x="8" y="24" width="48" height="26" rx="4" fill="#d9893a" stroke="#7a4410" stroke-width="2"/><rect x="8" y="24" width="48" height="5" fill="#ffd43b" stroke="#b8860b" stroke-width="1.5"/>
+    <rect x="28" y="26" width="8" height="10" rx="2" fill="#ffd43b" stroke="#b8860b" stroke-width="1.5"/>${open ? '<text x="32" y="22" font-size="14" text-anchor="middle">✨</text>' : ''}</svg>`;
+  function lmCssOn() { if (!document.getElementById('lmCss')) { const st = document.createElement('style'); st.id = 'lmCss'; st.textContent = LM_CSS; document.head.appendChild(st); } }
+  let lmFinP = null, lmFinBusy = false;   // 剛走完一課：地圖畫出來後放完成畫面
+  // 回地圖（d、l：要顯示哪一課；記成「上次的課」）
+  function lmOpen(d, l, o) {
+    stopRun(); clearInterval(lmTimer);
+    if (d && l) { const s = lmSt(); s.lmap.cur = { d, l, t: Date.now() }; save(s); }
+    lmFinP = o && o.fin ? o : null;
+    if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
+    toList('', 'map');
+  }
+  const lmLesList = d => [...new Set(((DECKS()[d] || {}).words || []).map(x => x.les).filter(x => /第 \d+ 課$/.test(x || '')))];
+  // 有進行中（走過、還沒走完）的課
+  const lmActive = () => { try { const s = load(), c = (s.lmap || {}).cur, R = c && ((s.lmap.L || {})[lmKey(c.d, c.l)]); return !!(R && (!R.fin || (R.r || 0) > R.fin) && (Object.keys(R.s || {}).length || R.at)); } catch (e) { return false; } };
+  async function lmShow(head) {
+    screen(`<div class="stack" id="cnrList">${head}<div id="lmRoot"><p class="muted center" style="margin-top:30px">讀取這一課的路線…</p></div></div>`, { crumb: '學習地圖' });
+    bindHead('map');
+    lmCssOn();
+    try { await loadDecks(); } catch (e) { /* */ }
+    const root = document.getElementById('lmRoot'); if (!root) return;
+    const cur = (lmSt().lmap.cur) || {};
+    const dk0 = localStorage.getItem('cnnDeck');
+    const d = LM_DECKS[cur.d] && DECKS()[cur.d] ? cur.d : LM_DECKS[dk0] ? dk0 : 'jhh';
+    const LL = lmLesList(d);
+    const l = LL.includes(cur.l) && cur.d === d ? cur.l : LL.includes(localStorage.getItem('cnrJhLes:' + d)) ? localStorage.getItem('cnrJhLes:' + d) : LL[0];
+    if (!l) { root.innerHTML = '<p class="muted center">這個字庫還沒有課次。</p>'; return; }
+    let steps;
+    try { steps = await lmRoute(d, l); } catch (e) { root.innerHTML = '<p class="muted center" style="margin-top:30px">讀不到這一課，等一下再試。</p>'; return; }
+    if (!root.isConnected) return;
+    const R = lmRec(lmSt(), d, l), dn = steps.map(st => lmIsDone(R, st)), nDone = dn.filter(Boolean).length;
+    const ni = dn.indexOf(false), nx = steps[ni];
+    const deckName = k => ((DECKS()[k] || {}).name || k).replace(/^國中・/, '國中 ');
+    const noVid = !steps.some(st => st.t === 'spk');
+    // 路線：左右彎的小路（每一步一列），終點寶箱
+    const rowH = 112, top0 = 112, xs = [26, 64, 34, 72, 40, 66, 28, 60], H = top0 + steps.length * rowH + 110;
+    const pts = steps.map((st, i) => [xs[i % xs.length], top0 + i * rowH]);
+    const endP = [50, top0 + steps.length * rowH + 16];
+    const curve = P => P.map((p, i) => (i ? `C ${P[i - 1][0]} ${P[i - 1][1] + rowH / 2}, ${p[0]} ${p[1] - rowH / 2}, ${p[0]} ${p[1]}` : `M ${p[0]} ${p[1]}`)).join(' ');
+    const all = [...pts, endP], doneP = ni < 0 ? all : all.slice(0, ni + 1);
+    // 裝飾：路的另一邊放樹、花、蘑菇（固定的，不會每次亂跳）
+    const DEC = ['🌳', '🌷', '🍄', '🌲', '🌼', '🪨', '🌻', '🐞', '🌳', '🦋'];
+    const decs = pts.map((p, i) => `<span class="lm-dec" style="left:calc(${p[0] < 50 ? 78 + (i % 3) * 5 : 6 + (i % 3) * 4}% - 13px);top:${p[1] - 20 + (i % 2) * 26}px">${DEC[i % DEC.length]}</span>`).join('');
+    const pipAt = ni < 0 ? endP : pts[ni];
+    root.innerHTML = `
+      <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
+        <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>
+      <div class="lm-hd"><div><b>${esc(l)}</b><small>${noVid ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : '跟讀 → 單字，一段一段走'}</small></div>
+        <div class="lm-pc" title="${nDone} / ${steps.length}">${steps.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div></div>
+      <div class="lm-map" id="lmMap" style="height:${H}px">
+        <div class="lm-cloud" style="left:8%;top:18px"></div><div class="lm-cloud" style="left:62%;top:34px;animation-delay:-6s;transform:scale(.8)"></div>
+        <svg class="lm-road" viewBox="0 0 100 ${H}" preserveAspectRatio="none">
+          <path d="${curve(all)}" fill="none" stroke="#e9d3a6" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:30px"/>
+          <path d="${curve(all)}" fill="none" stroke="#f8ebcf" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:22px"/>
+          <path d="${curve(all)}" fill="none" stroke="#d9bf8c" stroke-dasharray="2 14" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:4px"/>
+          ${doneP.length > 1 ? `<path d="${curve(doneP)}" fill="none" stroke="#8ce99a" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:14px;opacity:.85"/>` : ''}</svg>
+        ${decs}
+        ${steps.map((st, i) => `<button class="lm-n ${dn[i] ? 'done' : i === ni ? 'now' : 'todo'}" data-k="${esc(st.k)}" data-t="${st.t}" style="left:${pts[i][0]}%;top:${pts[i][1] - (i === ni ? 40 : 35)}px">
+          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : ''}</button>`).join('')}
+        <div class="lm-pip" style="left:${pipAt[0] + (ni < 0 ? 0 : pipAt[0] < 50 ? 17 : -17)}%;top:${pipAt[1] - (ni < 0 ? 100 : 84)}px">${LM_PIP}</div>
+        ${ni >= 0 ? `<div class="lm-bub" style="left:${pipAt[0] + (pipAt[0] < 50 ? 17 : -17)}%;top:${pipAt[1] - 82}px">${nDone ? '接著走！' : '出發囉！'}</div>` : ''}
+        <div class="lm-end ${ni < 0 ? 'open' : ''}" style="top:${endP[1] - 26}px">${lmChest(ni < 0)}${ni < 0 ? '本課完成！' : '本課終點'}</div>
+      </div>
+      <p class="lm-tip">點任何一關可以先做那一關，做完會回到還沒做完的地方 🐾</p>
+      <div class="lm-foot"><button class="lm-go" id="lmGo">${ni < 0 ? '🔁 這一課再走一次<small>從第 1 關重新走（背過的字、複習排程不會變）</small>' : `▶ ${nDone || R.at ? '繼續' : '開始'}第 ${ni + 1} 關：${esc(nx.name)}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub ? `<small>${esc(nx.sub)}</small>` : ''}`}</button></div>`;
+    // 皮皮那一關捲到畫面中間
+    if (ni > 1) setTimeout(() => { const n = root.querySelector('.lm-n.now'); if (n && n.isConnected) window.scrollTo({ top: window.scrollY + n.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); }, 250);
+    root.querySelector('#lmD').onchange = e => { const v = e.target.value, L2 = lmLesList(v), s = lmSt(), c = s.lmap.cur || {}; const ls = L2.includes(localStorage.getItem('cnrJhLes:' + v)) ? localStorage.getItem('cnrJhLes:' + v) : L2[0]; s.lmap.cur = { d: v, l: ls, t: c.t || 0 }; save(s); lmShow(head); };
+    root.querySelector('#lmL').onchange = e => { const s = lmSt(), c = s.lmap.cur || {}; s.lmap.cur = { d, l: e.target.value, t: c.t || 0 }; save(s); lmShow(head); };
+    root.querySelector('#lmGo').onclick = () => {
+      if (ni < 0) { if (!confirm('這一課要重新走一次嗎？（背過的字、複習排程都不會變）')) return; const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.s = {}; delete R2.at; R2.t = R2.r = Date.now(); save(s2); return lmShow(head); }
+      lmRun(d, l, nx);
+    };
+    root.querySelector('#lmMap').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const st = steps.find(x => x.k === b.dataset.k); if (st) lmRun(d, l, st); };
+    if (lmFinP) { const o = lmFinP; lmFinP = null; lmCeremony(l, o); }
+    else if (ni < 0 && !R.fin && !lmFinBusy) { lmFinBusy = true; setTimeout(() => { lmFinBusy = false; lmFinish(d, l, steps); }, 300); }   // 最後一步在別的分頁做完（例如文法頁練熟）：在這裡補完成畫面和寶箱
+  }
+  // 完成畫面（2026-12-21 使用者「走到的時候螢幕說 找到寶箱，已開啟 裡面有...」）：寶箱搖一搖、打開、列出開到的東西；一般版只有完成畫面
+  function lmCeremony(l, o) {
+    const f = document.createElement('div'); f.className = 'lm-fin';
+    const got = (o.chest && o.chest.got) || [];
+    f.innerHTML = `<div class="lm-fin-c"><h2>🎉 本課完成！</h2><p style="margin:2px 0 6px"><b>${esc(l)}</b>　${esc(o.what || '')}全部走完了 👏</p>
+      <div class="lm-chb ${got.length ? 'shake' : 'open'}" id="lmChb">${lmChest(!got.length).replace('width="64" height="54"', 'width="150" height="126"')}</div>
+      <div id="lmGot">${got.length ? '<p class="lm-fin-q">找到寶箱了！</p>' : ''}</div>
+      <button class="lm-go" id="lmFinOk" style="font-size:19px" ${got.length ? 'hidden' : ''}>太好了！</button></div>`;
+    document.body.appendChild(f);
+    try { spkCoinSnd(true); } catch (e) { /* */ }
+    if (got.length) setTimeout(() => {   // 搖完打開
+      const c = f.querySelector('#lmChb'); if (!c) return;
+      c.classList.remove('shake'); c.classList.add('open'); c.innerHTML = lmChest(true).replace('width="64" height="54"', 'width="150" height="126"');
+      f.querySelector('#lmGot').innerHTML = `<p class="lm-fin-q">🎁 找到寶箱，已開啟！裡面有：</p><ul class="lm-got">${got.map((g, i) => `<li style="animation-delay:${0.15 + i * 0.35}s">${esc(g)}</li>`).join('')}</ul>`;
+      try { spkCoinSnd(true); } catch (e) { /* */ }
+      const C = ['#fab005', '#40c057', '#fd7e14', '#4dabf7', '#e64980'];
+      for (let i = 0; i < 40; i++) { const cf = document.createElement('i'); cf.className = 'lm-cf'; cf.style.cssText = `left:${Math.random() * 100}vw;background:${C[i % 5]};animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * 0.6}s`; f.appendChild(cf); }
+      setTimeout(() => { const b = f.querySelector('#lmFinOk'); if (b) b.hidden = false; }, 600 + got.length * 350);
+    }, 1300);
+    f.querySelector('#lmFinOk').onclick = () => f.remove();
+  }
+  // 影片看完（學習地圖的跟讀那一步）：這一步算完成，蓋在影片上「下一步」，3 秒沒選就自動接下一步
+  function lmVidEnd(sp, me) {
+    const box = document.getElementById('cvEnd'); if (!box) return;
+    const { d, l, k } = sp.lm;
+    lmMark(d, l, k);
+    box.innerHTML = `<button class="cv-end-main" data-e="go">▶ 下一步<small>這一段跟讀完成 ✓</small><small id="cvEndCd"></small></button>
+      <div class="cv-end-row"><button data-e="map">📍 學習地圖<small>看整課路線</small></button><button data-e="again">🔁 再看一次<small>從頭播</small></button></div>`;
+    box.hidden = false;
+    let cd = 3;
+    const tick = () => { const el = document.getElementById('cvEndCd'); if (me !== tok || box.hidden || !el || cd == null) return; if (cd <= 0) { box.querySelector('[data-e="go"]').click(); return; } el.textContent = `${cd} 秒後自動開始`; cd--; setTimeout(tick, 1000); };
+    tick();
+    let busy = false;
+    box.onclick = e => {
+      const b = e.target.closest('[data-e]'); if (!b || busy) return;
+      cd = null; const a = b.dataset.e;
+      if (a === 'again') { box.hidden = true; sp.stopped = false; try { player.seekTo(sp.v.t0 || 0, true); player.playVideo(); } catch (err) { /* */ } return; }
+      busy = true; spFsExit();
+      if (a === 'map') return lmOpen(d, l);
+      stopRun(); lmGo(d, l);
+    };
+  }
+
   // 魔物挑戰（battle.js）用：最近幾天看影片學單字讀過的新字＋今天複習過的組（{w, zh}）
   // 大字庫（會考、高中…）的字要先載入才查得到（「我的角色」頁平常不會載），所以是 async
   async function recentWords(days = 3) {
@@ -4286,5 +4620,5 @@
     } catch (e) { /* */ }
     return out;
   }
-  window.CnnRead = { qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  window.CnnRead = { openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();

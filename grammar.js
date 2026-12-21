@@ -2483,6 +2483,7 @@ window.Gram = (() => {
     if (pass && !was && L > L0 && O.levelUp) O.levelUp(L);
     const rw = pass ? reward(m, !was, !was) : (run = { q: 0, ok: 0, coins: 0 }, {});   // 整招獎勵只在總複習過關時給（2026-12-20 使用者）
     if (pass && !was && TENSE.includes(m.id)) setTimeout(() => ysCheck(true), 800);
+    if (O.lm) { clearTimeout(autoT); O.lm(m, pass, root); return; }   // 學習地圖：這課還有下一招就接，沒有就回地圖（cnnread.js lmRun）
     const nm = nextMove(m); clearTimeout(autoT);
     // 2026-12-20 使用者「可以讓他選要不要去重考 不然有些人只想趕進度」：沒過也可以先往下一招（這招保持沒練熟、沒獎勵，之後再回來考）
     if (!pass && nm) { root.querySelector('#grHome').insertAdjacentHTML('beforebegin', `<button class="btn" id="grNxMv">⏩ 先往下一招（不拿過關獎勵）：${nm.ic || ''} ${esc(nm.name)}<br><span class="small muted">這招還沒練熟，之後可以回來再考</span></button>`);
@@ -2498,5 +2499,6 @@ window.Gram = (() => {
       if (b && !b.disabled && !b.classList.contains('used')) { e.preventDefault(); b.click(); } return; }
     if (e.key === 'Enter' || e.key === ' ') { const b = root.querySelector('#grNext') || root.querySelector('#grGo'); if (b) { e.preventDefault(); b.click(); } }
   });
-  return { MOVES, home: () => home(), level: lvl, render(el, opts) { O = opts; root = el; css(); home(); } };
+  return { MOVES, LIST, home: () => home(), level: lvl, render(el, opts) { O = opts; root = el; css(); home(); },
+    open(el, opts, id) { O = opts; root = el; css(); const m = MOVES.find(x => x.id === id); if (m) openMove(m); else home(); }, _O: () => O };   // 學習地圖：直接打開某一招
 })();

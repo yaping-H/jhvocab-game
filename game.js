@@ -2048,7 +2048,23 @@ const Game = (() => {
   setTimeout(() => claimGifts().catch(() => {}), 6000);
   setInterval(() => claimGifts().catch(() => {}), 60000);   // 剛登入、雲端存檔剛載入完也會送到
   const chestProg = () => (G.on ? { found: !!chf(), n: G.chq || 0, need: CH_N, kp: (G.kp || 0) % KP, kpn: KP, keys: keys() } : null);
-  return { qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); },   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  /* 學習地圖整課第一次走完（2026-12-21 使用者「送直接開一個寶箱」「走到的時候螢幕說 找到寶箱，已開啟 裡面有...」）：
+     不用鑰匙、不影響原本的寶箱，照一般寶箱的掉落（一般品 1 樣＋高級品 1 樣）直接發；回傳裡面有什麼（給 cnnread.js 的完成畫面） */
+  function lmChest() {
+    if (!G.on) return null;
+    const key = chestPick(), [k, v] = key.split(':'), got = [];
+    if (key === 'food' && typeof Tank !== 'undefined' && Tank.grantPrize) got.push('🍤 ' + Tank.grantPrize('food').n);
+    else if (key === 'food') { addCoins(1000); got.push('💰 1,000 金幣'); }
+    else if (k === 'ls' && !LSN[+v]) { G.ls = (G.ls || 0) + (+v); got.push(`💎 ${v} 顆下品靈石`); }
+    else { const gr = grant(key); got.push((k === 'coin' ? '💰 ' : k === 'ls' ? '💎 ' : '') + gr.n); }
+    let r = Math.random(), hk = r < 0.5 ? 'xt' : r < 0.7 ? 'xf' : r < 0.9 ? 'zf' : 'rbd';   // 高級品：和寶箱一樣
+    if (hk === 'xt' && G.lu) hk = 'xf';
+    G[hk] = (G[hk] || 0) + 1;
+    got.push({ xt: '⛏️ 1 片玄鐵碎片', xf: '✨ 1 片仙界碎片', zf: '📜 1 片字訣碎片', rbd: '🔴 1 片紅豆丹碎片' }[hk]);
+    save(true); hud();
+    return { got };
+  }
+  return { lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); },   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

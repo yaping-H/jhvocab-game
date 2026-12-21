@@ -99,7 +99,7 @@
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
-        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v) }, t: Math.max(a.t, b.t) };
+        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
@@ -161,6 +161,24 @@
     const l = !lx ? ly : !ly ? lx : ((lx.t || 0) >= (ly.t || 0) ? lx : ly);
     if (l) out.novelLast = l;
     return out;
+  }
+  // 學習地圖（2026-12-21）：每一課做完的步驟兩邊聯集（留比較早的時間）、整課完成取早的；做到哪裡、上次的課用後改的那份
+  // 「再走一次」會清掉步驟：用 t 比較新的那份的步驟，再補上另一份比 r（重走時間）晚做完的步驟
+  function mergeLmap(x, y) {
+    if (!x || !y) return (x || y) ? { lmap: x || y } : {};
+    const L = {}, lx = x.L || {}, ly = y.L || {};
+    for (const k of new Set([...Object.keys(lx), ...Object.keys(ly)])) {
+      const a = lx[k], b = ly[k];
+      if (!a || !b) { L[k] = a || b; continue; }
+      const N = (a.t || 0) >= (b.t || 0) ? a : b, O = N === a ? b : a, r = Math.max(+a.r || 0, +b.r || 0), s = {};
+      for (const src of [N.s || {}, O.s || {}]) for (const [st, t] of Object.entries(src)) if (+t > r && (!s[st] || +t < s[st])) s[st] = +t;
+      const o = { ...O, ...N, s };
+      if (r) o.r = r;
+      const fins = [a.fin, b.fin].filter(Boolean); if (fins.length) o.fin = Math.min(...fins); else delete o.fin;
+      L[k] = o;
+    }
+    const cx = x.cur, cy = y.cur, cur = !cx ? cy : !cy ? cx : ((cx.t || 0) >= (cy.t || 0) ? cx : cy);
+    return { lmap: { ...y, ...x, L, ...(cur ? { cur } : {}) } };
   }
   // 文法（2026-12-21）：每一式的進度兩邊都留，最好成績取大的，其他（做到第幾題、略過）用這台的；設定（題型、版本）用這台的
   function mergeGram(x, y) {

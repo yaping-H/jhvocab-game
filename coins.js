@@ -563,6 +563,22 @@
     const kpAll = (g.kp || 0) + Math.max(0, (o.kp || 0) - ((g.kpx || {})[dev] || 0));
     return { found, n: Math.min(n, 3), need: 3, kp: kpAll % 4, kpn: 4, keys: Math.floor(kpAll / 4) };
   }
-  window.Game = GAMEON ? { on: () => true, addCoins: n => { earn('battle-' + Date.now(), n); hud(true); }, chestProg, earn, coins: balance, hud, streak, groupDone, dailyPiece, resultHtml, bindResult, spins: () => avail(false), sspins: () => avail(true), openSpin, ls: lsBal, realmReward, addLs: u => { const [x, o] = mine(); o.ls = (o.ls || 0) + u; put(x); hud(true); }, addSup: () => { const [x, o] = mine(); o.ss = (o.ss || 0) + 1; put(x); hud(true); }, addTk: () => { const [x, o] = mine(); o.tk = (o.tk || 0) + 1; put(x); hud(true); }, addYs: () => { const [x, o] = mine(); o.ys = (o.ys || 0) + 1; put(x); hud(true); },   /* 御時碎片（文法，2026-12-20），冒險版 credit 時放進儲物袋 */ addRb: () => { const [x, o] = mine(); o.rb = (o.rb || 0) + 1; put(x); hud(true); }, addKp: () => { const [x, o] = mine(); o.kp = (o.kp || 0) + 1; o.cg = (o.cg || 0) + 1; put(x); hud(true); },   /* addKp：小說讀完一章送 1 片鑰匙拼圖，也算練完 1 組（2026-12-20 使用者） */ addSh: k => { if (!/^(xt|rbd|xf|zf)$/.test(k)) return; const [x, o] = mine(); o[k] = (o[k] || 0) + 1; put(x); hud(true); },   /* 小說連對 20 題掉的碎片（2026-12-20 使用者）：玄鐵 xt／紅豆丹碎片 rbd／仙界 xf／字訣 zf，冒險版 credit 時加進去 */ addXf: (n, k) => { const f = k === 'zf' ? 'zf' : 'xf', [x, o] = mine(); o[f] = (o[f] || 0) + n; put(x); hud(true); } }   // addXf：仙界碎片 xf／字訣碎片 zf（小說閱讀測驗，冒險版 credit 時加進 G.xf／G.zf）   // addSup：送 1 次超高級天機寶鼎（閱讀活動 2026-12-19）
+  // 學習地圖整課走完的寶箱（2026-12-21 使用者）：機率和冒險版的寶箱一樣（game.js CHEST）；金幣記在 d，靈石 o.ls／中品走 o.pz，飼料走 o.pz，高級品 o.xt/xf/zf/rbd
+  function lmChest() {
+    const C = [[0.11, 'coin:1000'], [0.11, 'coin:2000'], [0.05, 'coin:3000'], [0.20, 'ls:1'], [0.13, 'food'], [0.20, 'ls:3'], [0.20, 'ls:10']];
+    let r = Math.random(), key = 'coin:1000'; for (const [p, k] of C) { if (r < p) { key = k; break; } r -= p; }
+    const [x, o] = mine(), t = today(), got = [];
+    if (/^coin:/.test(key)) { const n = +key.slice(5), m = x.d[dev] = x.d[dev] || {}; m[t] = (m[t] || 0) + n; got.push(`💰 ${n.toLocaleString()} 金幣`); }
+    else if (key === 'food') { (o.pz = o.pz || []).push('food'); got.push('🍤 靈魚飼料'); }
+    else if (key === 'ls:10') { (o.pz = o.pz || []).push('ls:10'); got.push('💎 1 顆中品靈石'); }
+    else { const n = +key.slice(3); o.ls = (o.ls || 0) + n; got.push(`💎 ${n} 顆下品靈石`); }
+    let q = Math.random(), hk = q < 0.5 ? 'xt' : q < 0.7 ? 'xf' : q < 0.9 ? 'zf' : 'rbd';
+    if (hk === 'xt' && rpg().lu) hk = 'xf';
+    o[hk] = (o[hk] || 0) + 1;
+    got.push({ xt: '⛏️ 1 片玄鐵碎片', xf: '✨ 1 片仙界碎片', zf: '📜 1 片字訣碎片', rbd: '🔴 1 片紅豆丹碎片' }[hk]);
+    put(x); hud();
+    return { got };
+  }
+  window.Game = GAMEON ? { lmChest, on: () => true, addCoins: n => { earn('battle-' + Date.now(), n); hud(true); }, chestProg, earn, coins: balance, hud, streak, groupDone, dailyPiece, resultHtml, bindResult, spins: () => avail(false), sspins: () => avail(true), openSpin, ls: lsBal, realmReward, addLs: u => { const [x, o] = mine(); o.ls = (o.ls || 0) + u; put(x); hud(true); }, addSup: () => { const [x, o] = mine(); o.ss = (o.ss || 0) + 1; put(x); hud(true); }, addTk: () => { const [x, o] = mine(); o.tk = (o.tk || 0) + 1; put(x); hud(true); }, addYs: () => { const [x, o] = mine(); o.ys = (o.ys || 0) + 1; put(x); hud(true); },   /* 御時碎片（文法，2026-12-20），冒險版 credit 時放進儲物袋 */ addRb: () => { const [x, o] = mine(); o.rb = (o.rb || 0) + 1; put(x); hud(true); }, addKp: () => { const [x, o] = mine(); o.kp = (o.kp || 0) + 1; o.cg = (o.cg || 0) + 1; put(x); hud(true); },   /* addKp：小說讀完一章送 1 片鑰匙拼圖，也算練完 1 組（2026-12-20 使用者） */ addSh: k => { if (!/^(xt|rbd|xf|zf)$/.test(k)) return; const [x, o] = mine(); o[k] = (o[k] || 0) + 1; put(x); hud(true); },   /* 小說連對 20 題掉的碎片（2026-12-20 使用者）：玄鐵 xt／紅豆丹碎片 rbd／仙界 xf／字訣 zf，冒險版 credit 時加進去 */ addXf: (n, k) => { const f = k === 'zf' ? 'zf' : 'xf', [x, o] = mine(); o[f] = (o[f] || 0) + n; put(x); hud(true); } }   // addXf：仙界碎片 xf／字訣碎片 zf（小說閱讀測驗，冒險版 credit 時加進 G.xf／G.zf）   // addSup：送 1 次超高級天機寶鼎（閱讀活動 2026-12-19）
     : { earn, coins: balance, hud };
 })();
