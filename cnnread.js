@@ -2166,6 +2166,7 @@
   .spk-en.live span { transition:color .15s; } .spk-en.live .ok { color:#69db7c; text-shadow:0 0 10px rgba(105,219,124,.6); } .spk-en.live .no { color:#fff; text-decoration:none; }   /* 念的時候原句即時變綠（2026-12-21 使用者） */
   .spk-st { font-size:18px; margin:2px 0 6px; }
   .spk-turn { display:inline-flex; align-items:center; gap:8px; background:#ff922b; color:#fff; font-size:26px; font-weight:900; padding:6px 22px; border-radius:999px; margin:4px 0 8px; box-shadow:0 0 0 0 rgba(255,146,43,.7); animation:spkRing 1.3s ease-out infinite; }
+  .spk-turn.wait { background:#868e96; animation:none; box-shadow:none; }
   @keyframes spkRing { 0% { box-shadow:0 0 0 0 rgba(255,146,43,.75); } 100% { box-shadow:0 0 0 18px rgba(255,146,43,0); } }
   .spk-heard { font-size:30px; line-height:1.3; font-weight:400; color:#adb5bd; margin:2px 0 10px; } .spk-heard b { color:#ced4da; font-weight:400; }   /* 自己念的字：一樣大、灰色、不粗體（2026-12-21 使用者） */
   .spk-b button.mine { background:#ffe066; color:#3b2a00; font-size:21px; padding:13px 26px; min-height:54px; border-radius:14px; box-shadow:0 3px 0 rgba(0,0,0,.3); }
@@ -2432,7 +2433,7 @@
         return;
       }
       const btns = '<div class="spk-b">' + tail;
-      show(`<div class="spk-en live" id="spkEn">${enHtml(i)}</div><div class="spk-turn"><span class="spk-mic">🎤</span> 換你念！</div><div class="spk-heard" id="spkHeard"></div>${btns}${autoBox()}`);
+      show(`<div class="spk-en live" id="spkEn">${enHtml(i)}</div><div class="spk-turn wait" id="spkTurn">⏳ 準備麥克風…</div><div class="spk-heard" id="spkHeard"></div>${btns}${autoBox()}`);
       if (S.mine) { URL.revokeObjectURL(S.mine); S.mine = null; }
       S.recUsed = false;
       await recStart();
@@ -2441,8 +2442,12 @@
       const r = new SPK_SR();
       S.rec = r;
       r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+      // 麥克風真的開始聽了才顯示「換你念！」（使用者 12-21：提示和真正開始錄的時間對不上）
+      let rdy = false;
+      const ready = () => { if (rdy || !alive(g)) return; rdy = true; const t = document.getElementById('spkTurn'); if (t) { t.classList.remove('wait'); t.innerHTML = '<span class="spk-mic">🎤</span> 換你念！'; } };
+      r.onaudiostart = ready; r.onstart = () => setTimeout(ready, 700); setTimeout(ready, 2500);
       const dur = d.sents[i][2] - d.sents[i][1];
-      const timer = setTimeout(() => { try { r.stop(); } catch (e) { /* */ } }, Math.max(6000, dur * 2500 + 4000));
+      const timer = setTimeout(() => { try { r.stop(); } catch (e) { /* */ } }, Math.max(8000, dur * 2500 + 6000));
       const score = txt => { const m = spkMatch(tw, spkWords(txt)); if (m[0] > best[0] || !best[1]) { best = m; heard = txt; } };
       r.onresult = e => {
         const rs = [...e.results];
