@@ -81,9 +81,10 @@
       const J = new Map([...(window.WORDS || []), ...(window.EXTRA_WORDS || [])].map(w => [w.id, w]));
       for (const d of Object.values(D)) for (const x of d.words || []) {
         const w = x.j && J.get(x.j);
-        if (w) { if (x.kk == null) x.kk = w.kk || ''; if (x.zh == null) x.zh = w.zh || ''; if (x.pos == null) x.pos = w.pos || ''; }
+        if (w) { if (x.kk == null) x.kk = wfO(w, 'kk') || ''; if (x.zh == null) x.zh = wfO(w, 'zh') || ''; if (x.pos == null) x.pos = wfO(w, 'pos') || ''; }   // 原本的值（單字修正表另外套）
       }
     }
+    wfAll();   // 單字修正表（2026-12-21）
     return D;
   };
   // 大字庫的檔案：檔名含內容雜湊，放在 audio/（離線快取跨版本保留，內容沒變就不用重新下載）
@@ -101,18 +102,20 @@
   const deckList = () => { const e = Object.entries(DECKS()), k = localStorage.getItem('cnnDeck') || ''; return e.sort((a, b) => (b[0] === k) - (a[0] === k)); };
   let _dwK = null;
   function deckWord(lemma) {
+    DECKS();   // 先套好單字修正表（DECKS 裡會 wfAll），下面建 _dw 的時候就不會被清掉
     if (_dw && _dwK !== (localStorage.getItem('cnnDeck') || '')) _dw = null;
     if (!_dw) {
       _dw = new Map(); _dwK = localStorage.getItem('cnnDeck') || '';
       for (const [did, d] of deckList()) for (const x of d.words || []) if (!_dw.has(x.w)) {
         const u = (f, dflt) => /^https?:/.test(f || '') ? f : d.audio + (f || dflt);   // 補充包：發音直接指到別的字庫的檔
-        _dw.set(x.w, { did, x, au: x.j || x.t ? '' : u(x.a, x.w + '.mp3'), ax: !x.ex || (x.j && !x.ax) || (d.id === 'sup' && !x.ax) || (d.noax && !x.ax) ? '' : u(x.ax, x.w + '_ex.mp3'), j: x.j || 0, tts: x.t ? 1 : 0 });
+        _dw.set(x.w, { did, x, au: x.j || x.t ? '' : u(x.a, x.w + '.mp3'), ax: x._nax || !x.ex || (x.j && !x.ax) || (d.id === 'sup' && !x.ax) || (d.noax && !x.ax) ? '' : u(x.ax, x.w + '_ex.mp3'), j: x.j || 0, tts: x.t ? 1 : 0 });
       }
     }
     return _dw.get(lemma);
   }
   // 所有的字＝CNN 的字＋在手機版從字庫加的字（電腦版還沒同步上來的）
   function allW() {
+    wfAll();
     const base = (window.CNN && window.CNN.words) || [];
     const raw = localStorage.getItem(KEY) || '';
     if (_aw && raw === _awRaw && base === _awBase && _awJ === JCLIP) return _aw;
@@ -154,6 +157,141 @@
   const EX_PER = 50;
   const lesOf = (x, i, n) => x.les || `第 ${Math.floor(i / EX_PER) * EX_PER + 1}–${Math.min(n, Math.floor(i / EX_PER) * EX_PER + EX_PER)} 字`;
   let _ap = null, _apW = null, _apK = null;
+
+  /* ---------- 單字修正表（2026-12-21 使用者：用自己的帳號在網頁上修單字，不用靠電腦版） ----------
+     雲端 /wordfix：{ t, fix: { 字: { zh, pos, ex, exzh, kk, t, by } } }，只有管理員能寫，所有人都會讀。
+     這台存一份（localStorage），開網頁先套上，再問雲端有沒有新的（since＝上次的 t）。
+     直接改在字的資料上（單字王 words.js、CNN、各字庫），原本的值記在 WFO，改回原本的時候還原。
+     例句改了：原本的例句錄音不對了，就不播。內容當成文字：< > " & 換成全形，不會變成網頁的標籤。 */
+  const WF_API = 'https://jhvocab-pron.s41335.workers.dev/wordfix', WF_K = 'cnr-wordfix', WF_F = ['zh', 'pos', 'ex', 'exzh', 'kk'];
+  const WF_N = { zh: '中文', pos: '詞性', ex: '例句（英文）', exzh: '例句（中文）', kk: 'KK 音標' };
+  const wfSafe = v => String(v ?? '').replace(/[<>"&]/g, c => ({ '<': '＜', '>': '＞', '"': '＂', '&': '＆' }[c]));
+  let WF = { t: 0, fix: {} }, WFV = 1, wfLast = 0;
+  try { const c = JSON.parse(localStorage.getItem(WF_K) || 'null'); if (c && c.fix && typeof c.fix === 'object') WF = { t: +c.t || 0, fix: c.fix }; } catch (e) { /* */ }
+  const WFO = new WeakMap(), WFA = new WeakMap();   // 字的物件 → 原本的值；陣列 → 套到第幾版
+  function wfO(o, k) { const g = WFO.get(o); return g && k in g ? g[k] : o[k]; }   // 原本的值
+  function wfArr(arr) {
+    if (!Array.isArray(arr) || WFA.get(arr) === WFV) return false;
+    WFA.set(arr, WFV);
+    for (const o of arr) {
+      if (!o || typeof o !== 'object') continue;
+      const g = WFO.get(o);
+      if (g) { for (const [k, v] of Object.entries(g)) { if (v === undefined) delete o[k]; else o[k] = v; } WFO.delete(o); }
+      const f = typeof o.w === 'string' && Object.prototype.hasOwnProperty.call(WF.fix, o.w) ? WF.fix[o.w] : null;
+      if (!f || typeof f !== 'object') continue;
+      const keep = {};
+      for (const k of WF_F) if (typeof f[k] === 'string' && f[k] !== '') { keep[k] = o[k]; o[k] = wfSafe(f[k]); }
+      if ('ex' in keep) { keep.ax = o.ax; keep._nax = o._nax; o.ax = ''; o._nax = 1; }
+      if (Object.keys(keep).length) WFO.set(o, keep);
+    }
+    return true;
+  }
+  function wfAll() {
+    let ch = false;
+    for (const a of [window.WORDS, window.EXTRA_WORDS, window.CNN && window.CNN.words]) if (wfArr(a)) ch = true;
+    for (const d of Object.values((window.CNN && window.CNN.decks) || {})) if (d && wfArr(d.words)) ch = true;
+    if (ch) { _dw = null; _aw = null; _ap = null; }
+    return ch;
+  }
+  function wfTake(fixIn, t, full) {   // 合併雲端給的修正：欄位是 "" 就是改回原本的；full＝雲端整份表（since=0），整份換掉
+    const fix = full ? {} : { ...WF.fix };
+    let n = 0;
+    for (const [w, v] of Object.entries(fixIn || {})) {
+      if (!v || typeof v !== 'object') continue;
+      const o = { ...(fix[w] || {}) };
+      for (const k of WF_F) if (k in v) { if (typeof v[k] === 'string' && v[k] !== '') o[k] = v[k]; else delete o[k]; }
+      if (v.t) o.t = +v.t || 0;
+      if (WF_F.some(k => o[k])) fix[w] = o; else delete fix[w];
+      n++;
+    }
+    const nt = Math.max(+t || 0, WF.t || 0);
+    if (!n && nt === WF.t && !(full && Object.keys(WF.fix).length)) return false;
+    WF = { t: nt, fix }; WFV++;
+    try { localStorage.setItem(WF_K, JSON.stringify(WF)); } catch (e) { /* */ }
+    wfAll();
+    return true;
+  }
+  function wfPull() {
+    if (Date.now() - wfLast < 60000) return Promise.resolve(false);   // 雲端本來就快取 60 秒
+    wfLast = Date.now();
+    const since = WF.t || 0;
+    return fetch(WF_API + '?since=' + since).then(r => (r.ok ? r.json() : null))
+      .then(j => (j && j.fix && typeof j.fix === 'object' ? wfTake(j.fix, j.t, !since) : false)).catch(() => false);
+  }
+  DECKS();   // 先用單字王的資料補好國中字庫的中文、音標，再套修正表（改回原本時才還原得回來）
+  setTimeout(wfPull, 0);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wfPull(); });
+  // 管理員的 ✏：改中文、詞性、例句、音標，寫進雲端（所有人都看得到）
+  function wfEdit(w, done) {
+    const acc = cvAcc();
+    if (!acc) return alert('請先登入管理員的代號。');
+    const old = document.getElementById('wfEd'); if (old) old.remove();
+    const ov = document.createElement('div'); ov.id = 'wfEd';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:12px';
+    const bx = document.createElement('div');
+    bx.style.cssText = 'background:#fff;color:#1d2433;border-radius:14px;padding:14px 16px;width:min(520px,100%);max-height:92vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.3)';
+    const h = document.createElement('h3'); h.style.margin = '0 0 4px'; h.textContent = `✏️ 修正「${w.w}」`;
+    const p = document.createElement('p'); p.style.cssText = 'margin:0 0 10px;font-size:13px;color:#667';
+    p.textContent = '存了之後所有人下次打開就看得到（最多約 1 分鐘）。清空一格＝那一格改回原本的。';
+    bx.append(h, p);
+    const src = allW().find(x => x.w === w.w) || w;   // 現在顯示的值（已套修正）
+    const cur = (WF.fix[w.w] || {});
+    const inp = {};
+    for (const k of WF_F) {
+      const lb = document.createElement('label'); lb.style.cssText = 'display:block;margin:6px 0 2px;font-weight:600;font-size:14px';
+      lb.textContent = WF_N[k] + (cur[k] ? '（已修正過）' : '');
+      const el = document.createElement(k === 'ex' || k === 'exzh' ? 'textarea' : 'input');
+      el.style.cssText = 'width:100%;box-sizing:border-box;font-size:16px;padding:6px 8px;border:1px solid #c8cdd8;border-radius:8px';
+      if (el.tagName === 'TEXTAREA') el.rows = 3;
+      el.maxLength = 300;
+      el.value = cur[k] || src[k] || '';
+      el.placeholder = '（空白＝原本的）';
+      inp[k] = el; bx.append(lb, el);
+    }
+    const msg = document.createElement('p'); msg.style.cssText = 'margin:8px 0 0;font-size:14px;color:#c0392b;min-height:1em';
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap';
+    const bAll = document.createElement('button'); bAll.className = 'btn'; bAll.textContent = '全部改回原本的';
+    const bNo = document.createElement('button'); bNo.className = 'btn'; bNo.textContent = '取消';
+    const bOk = document.createElement('button'); bOk.className = 'btn primary'; bOk.textContent = '儲存';
+    row.append(bAll, bNo, bOk); bx.append(msg, row); ov.append(bx); document.body.append(ov);
+    const close = () => ov.remove();
+    bNo.onclick = close;
+    ov.onclick = e => { if (e.target === ov) close(); };
+    const send = async (body, local) => {
+      bOk.disabled = bAll.disabled = true; msg.style.color = '#667'; msg.textContent = '存到雲端中…';
+      try {
+        const r = await fetch(WF_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, id: acc.id, pw: acc.pw }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          msg.style.color = '#c0392b';
+          msg.textContent = r.status === 401 ? '密碼不對，請重新登入。' : r.status === 403 ? '這個代號不是管理員，不能改。' : '沒存成功：' + (j.error || r.status) + (j.field ? '（' + (WF_N[j.field] || j.field) + '）' : '');
+          bOk.disabled = bAll.disabled = false; return;
+        }
+        wfTake({ [w.w]: { ...local, t: j.t } }, 0);   // 這台馬上套上（不改 WF.t：下次照樣從上次的時間問雲端）
+        const s = load(); if (s.zhm && s.zhm[w.w] && s.zhm[w.w][0]) { s.zhm[w.w] = ['', Date.now()]; save(s); }   // 自己的翻譯讓位給修正表
+        close(); if (done) done();
+        toast('已存到雲端，所有人都會看到');
+      } catch (e) { msg.style.color = '#c0392b'; msg.textContent = '連不上雲端，請稍後再試。'; bOk.disabled = bAll.disabled = false; }
+    };
+    bOk.onclick = () => {
+      const set = {}, local = {};
+      for (const k of WF_F) {
+        const v = inp[k].value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+        const orig = cur[k] ? null : (src[k] || '');   // 沒修正過：跟現在一樣就不送
+        if (orig !== null && (v === orig || v === '')) continue;
+        if (cur[k] && v === cur[k]) continue;
+        set[k] = v; local[k] = v;   // "" ＝改回原本的
+      }
+      if (!Object.keys(set).length) return close();
+      send({ act: 'put', w: w.w, set }, local);
+    };
+    bAll.onclick = () => {
+      if (!WF.fix[w.w]) return close();
+      if (!confirm(`「${w.w}」的修正全部拿掉，改回原本的？`)) return;
+      const local = {}; for (const k of WF_F) local[k] = '';
+      send({ act: 'del', w: w.w }, local);
+    };
+  }
   function allP() {
     const aw = allW(), dk = localStorage.getItem('cnnDeck') || '';
     if (_ap && _apW === aw && _apK === dk) return _ap;
@@ -2908,6 +3046,7 @@
       if (!e.target.closest('#cnrZhEd') || !r.cur) return;
       const w = r.cur;
       if (!r.paused) document.getElementById('cnrPause').click();
+      if (document.body.classList.contains('cnr-admin')) return wfEdit(w, () => { const nw = allP().find(x => x.w === w.w) || w; show(r, nw); });   // 管理員：改所有人的（2026-12-21）
       const v = prompt(`「${w.w}」的中文意思（全部刪掉＝改回原本的意思）`, w.zh);
       if (v === null) return;
       const s = load(); s.zhm = s.zhm || {}; s.zhm[w.w] = [v.trim(), Date.now()]; save(s);
