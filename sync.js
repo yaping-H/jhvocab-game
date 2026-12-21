@@ -106,6 +106,7 @@
       else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；只會變多的計數兩邊取大的：光陰沙用掉的份數 hgu、互動魔王得到／用掉的次數 bdg／bdu（2026-12-21）
         const w = a.t >= b.t ? a : b; let v = w.v || {};
         for (const f of ['hgu', 'bdg', 'bdu']) { const u = Math.max(+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0); if (u > (+v[f] || 0)) v = { ...v, [f]: u }; }
+        { const t = [+((a.v || {}).bdw1) || 0, +((b.v || {}).bdw1) || 0].filter(x => x > 0); const e = t.length ? Math.min(...t) : 0; if (e && e !== (+v.bdw1 || 0)) v = { ...v, bdw1: e }; }   // 互動魔王第一次打贏的時間：有就算、取最早
         out.keys[k] = v === (w.v || {}) ? w : { ...w, v };
       }
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);

@@ -257,9 +257,9 @@
       o.innerHTML = `<div class="box ${win ? 'win' : ''}"><h2>${win ? '🏆 打倒星錘霸主！' : '💫 被打倒了'}</h2>
         <p>完美閃躲 ${S.st.perfect} 次・反擊 ${S.st.counter} 次・重擊 ${S.st.heavy} 次・暴擊 ${S.st.crit} 次</p>
         <p>被打中 ${S.st.hits} 次・打了 ${S.round} 回合</p>
-        ${RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">+💰 2,000（回魔王列表時入帳）</p>' : '<p style="opacity:.7">打輸沒有金幣，下次加油！</p>')
+        ${RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">🎁 回魔王列表領獎勵<br><small>第一次打贏開寶箱，之後每次 💰 3,500</small></p>' : '<p style="opacity:.7">打輸沒有金幣，下次加油！</p>')
           : '<p style="opacity:.7">試玩版：不會存檔，角色和道具都是示範數值</p>'}
-        ${RUN ? '<button id="back2" class="b2">回魔王列表' + (win ? '・領金幣' : '') + '</button> <button id="again">再玩一次（再用 1 次）</button>'
+        ${RUN ? '<button id="back2" class="b2">回魔王列表' + (win ? '・領獎勵' : '') + '</button> <button id="again">再玩一次（再用 1 次）</button>'
           : '<button id="again">再玩一次</button>' + (RET ? ' <button id="back2" class="b2">回魔王列表</button>' : '')}</div>`;
       $('#again').onclick = () => {
         if (!RUN) { init(); loop(); return; }
@@ -306,7 +306,7 @@
   const RET = (() => { try { const r = new URLSearchParams(location.search).get('ret') || ''; return /^\/(?!\/)/.test(r) ? r : ''; } catch (e) { return ''; } })();
   if (RET) { const b = $('#back'); b.hidden = false; b.href = RET; }
   if (RUN && RET) {
-    $('#demotxt').textContent = '入場：1 次・打贏 💰 2,000';
+    $('#demotxt').textContent = '入場：1 次・打贏有獎勵';
     $('#back').addEventListener('click', e => { if (S.phase !== 'idle' && !S.over && !confirm('現在離開算放棄這一場（用掉的次數不會退回），確定嗎？')) e.preventDefault(); });
   }
   init();
