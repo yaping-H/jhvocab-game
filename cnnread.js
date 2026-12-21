@@ -3788,7 +3788,12 @@
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
-      const allM = Practice.segments(curModes(rvM)).map(x => x.card || x.quiz[0]);
+      // 選的項目不夠算完成：自動補預設的（聽寫一項就算完成，就不補；中翻英「一般／遊戲」只留一種）（2026-12-21 使用者）
+      const want = wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, cntM = m => !/^(spell|retry|duel|snipe)/.test(m), M0 = curModes(rvM), addM = [];
+      if (!M0.some(m => /^spell/.test(m))) for (const m of DEF_MODES) { if (M0.filter(cntM).length + addM.length >= want) break; if (!M0.includes(m) && !(m === 'listen' && M0.includes('snipe'))) addM.push(m); }
+      const runM = M0.concat(addM);
+      if (addM.length && !r.fillTold) { r.fillTold = 1; const NM = { flash: '閃卡', listen: '中翻英', zh: '看英選中', vowel: '母音填空' }; toast(`練習項目不到 ${want} 項，這次自動加上：${addM.map(m => NM[m] || m).join('、')}`, 4000); }
+      const allM = Practice.segments(runM).map(x => x.card || x.quiz[0]);
       const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel|snipe)/.test(m)).length);   // 錯題重作、遊戲版不算一項
       const finish = (sg, all) => {
         if (marked) return;
@@ -3804,7 +3809,7 @@
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
       r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv); setTimeout(qxCheck, 0); };
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
-      const segs = Practice.segments(curModes(rvM));
+      const segs = Practice.segments(runM);
       let act = 'next', first = true;
       const s0 = Math.min(r.seg0 || 0, segs.length - 1); r.seg0 = 0;
       for (let si = s0; si < segs.length; si++) {
@@ -3863,6 +3868,12 @@
           if (!alive(r)) return;
           if (x === 'stop') { r.settle(); lmOpen(r.p.lm.d, r.p.lm.l); return; }
         }
+        if (!r.gst.marked) {   // 還沒算讀完：接著練今天還沒做的項目，不退回地圖（2026-12-21 使用者「明明都答對過不去」）
+          let L0 = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L0 = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ }
+          const k2 = segs.findIndex(sg => { const m = sg.card || sg.quiz[0]; return cntM(m) && !L0.includes(m); });
+          if (k2 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 3) { toast(`這一組還要再練 ${Math.max(1, need - L0.length)} 項才算讀完，接著練`, 3000); r.seg0 = k2; r.i = 0; continue; }
+        }
+        r.lmMore = 0;
         const lm = r.p.lm, ok = r.gst.marked; stopRun();
         if (ok) lmGo(lm.d, lm.l); else { lmClearAt(lm.d, lm.l); toast('這一組還沒算讀完，下次從頭練這一組', 2500); lmOpen(lm.d, lm.l); }   // 位置清掉，免得每次都從最後一項開始、永遠算不完
         return;
