@@ -476,3 +476,9 @@ table.words .zh-cell { word-break: break-word; }
 #topbar .tank-hud { flex:none; display:inline-flex; align-items:center; justify-content:center; width:34px; height:30px; border-radius:999px; border:1.5px solid #9fd3f0; background:#e8f6ff; font-size:17px; line-height:1; text-decoration:none; cursor:pointer; padding:0; }
 #topbar .tank-hud[hidden] { display:none; }
 @media (max-width:480px) { #homeBtn:not([hidden]) + #title { display:none; } }
+
+/* 2026-12-21 平板：上排分頁不要折行變高（「③ 今日任務」換行讓整排變 72px）。只動 481px 以上，手機規則不變 */
+@media (min-width: 481px) {
+  .cnr-tabs.lm6 .btn { white-space: nowrap; padding-left: 6px; padding-right: 6px; min-width: 0; }
+  .cnr-tabs.lm6 .btn[data-tab="today"] { flex-grow: 1.4; }
+}
