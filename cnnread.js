@@ -1932,7 +1932,7 @@
       return new Set(dk ? (dk.words || []).filter(x => x.les === wh.ls.les).map(x => String(x.w).toLowerCase()) : []);
     })();
     let spkH = null;   // 🎤 口說跟讀（spkSetup）：跟讀中影片播完不要跳片尾，念完才跳
-    const spkAuto = !!(sp && sp.auto) && localStorage.getItem(SPK_KEY) !== '0';
+    const spkAuto = !!(sp && sp.tv) || (!!(sp && sp.auto) && localStorage.getItem(SPK_KEY) !== '0');   // 今天的影片：一定用跟讀
     if (sp && sp.k0 != null && d.sents[sp.k0] && !spkAuto) sp.rt = d.sents[sp.k0][1];   // 學習地圖：接著上次那一句（跟讀關著時從那一句播）
     makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => { if (spkH && spkH.busy()) return; ownEnd(id, me); } : undefined);
     if (sp && (sp.auto || sp.v.t0 > 0 || sp.rt)) {   // 完整版分段：從這一組開始的地方播；練完上一組：自動播
@@ -2071,7 +2071,10 @@
   .cv-vid.spk-on .cv-cap { display:none !important; }
   .spk-hg { position:fixed; inset:0; z-index:9999; background:rgba(10,8,30,.72); display:flex; align-items:center; justify-content:center; padding:16px; }
   .spk-hg-c { background:linear-gradient(160deg,#2b2350,#4a3a12); color:#fff; border:2px solid #ffd43b; border-radius:18px; padding:22px 26px; text-align:center; max-width:340px; box-shadow:0 0 40px rgba(255,212,59,.45); animation:spkPop .5s cubic-bezier(.2,1.6,.4,1) both; }
-  .spk-hg-i { font-size:64px; line-height:1; animation:spkGlow 1.6s ease-in-out infinite; } .spk-hg-t { font-size:24px; font-weight:900; color:#ffe066; margin:10px 0 6px; } .spk-hg-d { font-size:15px; line-height:1.6; color:#e9ecef; margin-bottom:14px; }`;
+  .spk-hg-i { font-size:64px; line-height:1; animation:spkGlow 1.6s ease-in-out infinite; } .spk-hg-t { font-size:24px; font-weight:900; color:#ffe066; margin:10px 0 6px; } .spk-hg-d { font-size:15px; line-height:1.6; color:#e9ecef; margin-bottom:14px; }
+  .cnr-tv { display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; padding:10px 14px; border-radius:14px; border:2px solid #ff922b; background:linear-gradient(135deg,#fff4e6,#ffe8cc); color:#7a3e00; text-decoration:none; cursor:pointer; font:inherit; }
+  .cnr-tv b { font-size:17px; } .cnr-tv small { font-size:13px; color:#8a5a2b; } .cnr-tv.done { border-color:#69db7c; background:#ebfbee; color:#2b8a3e; } .cnr-tv.done small { color:#2f9e44; }
+  .cnr-tv.hi { animation:spkRing 1.3s ease-out 4; }`;
   // 金錢聲（叮鈴：兩個方波音，像撿到金幣）
   let spkAC = null;
   function spkCoinSnd(big) {
@@ -2150,6 +2153,44 @@
   const spkPassOK = (got, n) => n > 0 && (got / n >= 0.8 || (n >= 3 && n <= 5 && n - got <= 1));
   const SPK_SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
+  /* 今日任務「🎬 今天的影片跟讀」（2026-12-21 使用者：加分項，念完算 1 組，不算清心印）
+     單字術：挑一段短影片（今天要複習的字出現最多的那一課，沒有的話挑下一段還沒念完的），存 tv = { d: 日期, id: 短片id } 讓同一天都是同一段
+     冒險版／一般版：自己的影片在單字術，卡片連過去 */
+  const TV_URL = 'https://wordshu.pages.dev/?tv=1';
+  async function tvPick(p) {
+    const st = load(), D = ymd();
+    const cat = await ownLoad(), L = [];
+    for (const lv of cat.levels || []) for (const bk of lv.books || []) for (const ls of bk.lessons || []) if (spSegs(ls).length) L.push({ ls, deck: lv.deck || (lv.id === 'jh' ? 'jhh' : '') });
+    if (!L.length) return null;
+    const segOf = id => { for (const x of L) { const v = spSegs(x.ls).find(v => v.id === id); if (v) return { x, v, no: spSegs(x.ls).indexOf(v) + 1 }; } return null; };
+    if (st.tv && st.tv.d === D) { const r = segOf(st.tv.id); if (r) return r; }
+    const byId = new Map(allP().map(w => [w.id, w])), rv = p.groups.filter(g => !(g.b.fresh || g.b.stage === 1)), src = rv.length ? rv : p.groups, want = new Set();
+    for (const g of src) for (const id of g.ids) { const w = byId.get(id); if (w) want.add(String(w.w).toLowerCase()); }
+    const hg = st.hg || {}, open = x => spSegs(x.ls).find(v => !hg[v.id]);
+    let best = null, bs = 0;
+    for (const x of L) {
+      const dk = DECKS()[x.deck]; if (!dk || !want.size) continue;
+      const n = (dk.words || []).filter(w => w.les === x.ls.les && want.has(String(w.w).toLowerCase())).length;
+      if (n > bs) { bs = n; best = x; }
+    }
+    const x = best || L.find(open) || L[0], v = open(x) || spSegs(x.ls)[0];
+    st.tv = { d: D, id: v.id }; save(st);
+    return { x, v, no: spSegs(x.ls).indexOf(v) + 1 };
+  }
+  async function tvCard(p) {
+    const el = document.getElementById('cnrTv'); if (!el) return;
+    if (!document.getElementById('spkCss')) { const st = document.createElement('style'); st.id = 'spkCss'; st.textContent = SPK_CSS; document.head.appendChild(st); }
+    const done = load().tvd === ymd();
+    if (!OWN) {   // 冒險版／一般版：連到單字術
+      el.innerHTML = `<a class="cnr-tv${done ? ' done' : ''}" href="${TV_URL}" target="_blank" rel="noopener"><b>🎬 今天的影片跟讀${done ? ' ✓' : ''}</b><small>約 1–2 分鐘・在單字術念，念完算 1 組（加分）</small></a>`;
+      return;
+    }
+    let r = null; try { r = await tvPick(p); } catch (e) { /* */ }
+    if (!r || !el.isConnected) return;
+    el.innerHTML = `<button class="cnr-tv${done ? ' done' : ''}" id="cnrTvGo"><b>🎬 今天的影片跟讀${done ? ' ✓' : ''}</b><small>${esc(r.x.ls.name)}｜${esc(r.x.ls.title)}・第 ${r.no} 段・約 1–2 分鐘・${done ? '今天完成了，可以再念' : '念完算 1 組（加分）'}</small></button>`;
+    if (!done && /[?&]tv=1/.test(location.search) && !sessionStorage.getItem('tvHi')) { sessionStorage.setItem('tvHi', '1'); el.firstChild.classList.add('hi'); el.scrollIntoView({ block: 'center' }); }
+    const go = el.querySelector('#cnrTvGo'); if (go) go.onclick = () => { Speech.unlock(); spFsReq(); spPlay(r.v.id, false, true); };
+  }
   // 拿到光陰沙漏的小視窗
   function spkHgPop() {
     const w = document.createElement('div'); w.className = 'spk-hg';
@@ -2169,7 +2210,7 @@
     const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'spk-tg'; tg.id = 'spkTg';
     const p = document.createElement('div'); p.className = 'spk-p'; p.id = 'spkP'; p.hidden = true;
     box.appendChild(tg); box.appendChild(p);
-    const S = { on: localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false };
+    const S = { on: !!(sp && sp.tv) || localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false };
     const alive = g => me === tok && box.isConnected && (g == null || g === S.gen);
     const drawTg = () => { tg.textContent = S.on ? '🎤 跟讀：開' : '🎤 跟讀：關'; tg.classList.toggle('on', S.on); };
     const stopRec = () => { const r = S.rec; S.rec = null; if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
@@ -2346,6 +2387,22 @@
           if (all.length && !st.hg[d.id] && all.every(j => a.includes(j))) { st.hg[d.id] = 1; save(st); Game.addHg(); setTimeout(spkHgPop, 700); }
         } catch (e) { /* */ }
       }
+      // 今天的影片跟讀（2026-12-21 使用者：加分項）：這一段每一句都念對過 → 今天算 1 組（每天一次；不送活動券、不算天機寶鼎題數、不算複習組）
+      if (sp && sp.tv) {
+        let tvMsg = '';
+        try {
+          const st = load(), a = (st.spk || {})[d.id] || [];
+          if (st.tvd !== ymd() && S.passed >= Math.ceil(idx.length * 0.8) && idx.every(j => a.includes(j))) {
+            st.tvd = ymd(); save(st);
+            const r = typeof Game !== 'undefined' && Game.groupDone ? Game.groupDone(0, true, false) || {} : {};
+            tvMsg = `🎬 今天的影片完成！算 1 組${r.kp ? `・得到 ${r.kp} 片鑰匙拼圖` : ''}${r.sup ? '・特級天機寶鼎 +1' : ''}${r.t2 ? '・特級活動券 +1' : ''}`;
+          } else if (st.tvd === ymd()) tvMsg = '🎬 今天的影片已經完成了';
+          else tvMsg = '還有沒念對的句子，全部念對才算完成今天的影片';
+        } catch (e) { /* */ }
+        show(`<div class="spk-pass">👏 全部念完了！念對 ${S.passed} 句${S.coins ? `，得到 ${S.coins.toLocaleString()} 金幣` : ''}</div>${tvMsg ? `<div class="spk-st">${esc(tvMsg)}</div>` : ''}
+          <div class="spk-b"><button class="main" data-s="tvback">✓ 回今日任務</button><button data-s="tvlearn">📖 練這段單字</button><button data-s="restart">🔁 再念一次</button></div>`);
+        return;
+      }
       show(`<div class="spk-pass">👏 全部念完了！念對 ${S.passed} 句${S.coins ? `，得到 ${S.coins.toLocaleString()} 金幣` : ''}</div>
         <div class="spk-b"><button class="main" data-s="restart">🔁 從頭再念一次</button></div>`);
       // 單字術：接原本的片尾（開始練習這段單字／下一段…，3 秒自動開始）
@@ -2371,6 +2428,8 @@
       const a = b.dataset.s, i = idx[S.k];
       if (a === 'go') return start(sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0);   // 學習地圖：從上次念到的那一句接著
       if (a === 'restart') return start(0);
+      if (a === 'tvback') { halt(); spMode = null; return toList('', 'today'); }
+      if (a === 'tvlearn') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.tv = false; sp.stopped = true; spEnd(sp, me); } return; }
       if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); } return; }
       if (a === 'mine') {   // 聽自己剛剛念的：先不要自動往下（下一句／再聽再念按鈕留著）
         clearTimeout(S.autoT); S.autoMine = false;
@@ -2694,7 +2753,8 @@
     if (spMode && spMode.lm) spMode = null;   // 學習地圖的跟讀那一步結束了：之後從清單開影片是一般模式
     loadJclip();
     stopRun();
-    tab = tab || localStorage.getItem(TABKEY) || (guideStep() ? 'vid' : 'today');   // 第一次來的人：先到跟讀（第一步，2026-12-21 使用者）；老用戶停在上次的分頁／今日任務
+    tab = tab || localStorage.getItem(TABKEY) || (guideStep() ? 'vid' : 'today');
+    if (OWN && /[?&]tv=1/.test(location.search) && !sessionStorage.getItem('tvRt')) { sessionStorage.setItem('tvRt', '1'); tab = 'today'; }   // 從冒險版／一般版的「今天的影片」卡片過來：先到今日任務   // 第一次來的人：先到跟讀（第一步，2026-12-21 使用者）；老用戶停在上次的分頁／今日任務
     localStorage.setItem(TABKEY, tab);
     if (tab === 'novel' && !OWN) tab = 'today';
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
@@ -2737,6 +2797,7 @@
         <div class="cnr-st"><div><span>📖 新字</span><b>${nwD} / ${p.goal}</b></div><i><u style="width:${pct(nwD, p.goal)}%"></u></i></div>
         <div class="cnr-st"><div><span>🔁 複習</span><b>${rv.length ? (rv.length - rvD ? `還有 ${rv.length - rvD} 組` : '完成 ✓') : '今天沒有'}</b></div><i><u style="width:${pct(rvD, rv.length)}%"></u></i></div></div>${qxLine(rv.length, rvD)}</div>`;
       setTimeout(qxCheck, 0);   // 今天的複習之前就做完了（例如另一台）：補發
+      top += '<div id="cnrTv"></div>';   // 今天的影片跟讀（加分項）
       top += left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
         : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
@@ -2812,6 +2873,7 @@
     </div>`, { crumb: '看影片學單字' });
     bindHead();
     introFold(tab);
+    if (tab === 'today') tvCard(p);
     { const gl = document.querySelector('#cnrGoalRow .cnr-goal'), sh = document.querySelector('.cnr-today .cnr-sumh');   // 「目標新字」放到「今日學習」標題右邊（2026-12-17 使用者）
       if (gl && sh) { sh.classList.add('has-goal'); sh.appendChild(gl); } }
     let mrow = null;
@@ -4244,7 +4306,7 @@
   let spLearnBusy = false;   // 「開始練習」按兩下不要開兩次
   // 點一段：用原本的影片頁播（下面有可以點的導讀字幕、⛶ 全螢幕），影片和字幕中間多一排這段的字卡
   let spMode = null;
-  async function spPlay(id, auto) {
+  async function spPlay(id, auto, tv) {
     const L = await spLessons();
     let segs = [];
     try { for (const ls of L) segs = segs.concat(await spLesSegs(ls)); } catch (e) { toast('讀不到這一段，等一下再試'); return; }
@@ -4252,7 +4314,7 @@
     if (!v) return;
     let W;
     try { W = await spWords(id); } catch (e) { toast('讀不到這一段，等一下再試'); return; }
-    spMode = { v, ws: W.words, nx, auto: !!auto };
+    spMode = { v, ws: W.words, nx, auto: !!auto, tv: !!tv };   // tv：今日任務「今天的影片跟讀」打開的（2026-12-21）
     const go = () => openVid(v.vid);
     if (spEl) { spAfter = go; history.back(); } else go();
   }
