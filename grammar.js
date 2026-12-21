@@ -1406,8 +1406,10 @@ window.Gram = (() => {
     const S = SP(); if (!S) return say(f.ex.map(e => e[0]).join(' '));
     try { S.stop(); } catch (e) { /* */ }
     const glow = on => root && root.classList.toggle('gr-glow', on);   // 2026-12-20 使用者：念上面時，例句裡的主角先亮起來
-    if (what !== 'ex') { glow(true); for (let n = 0; n < 3; n++) { if (!(await S.say(zhTxt(f.n), 1, null, true))) return; if (!(await S.wait(300))) return; }   // 2026-12-20 使用者：第一行是重點，念三次（原本兩次，小孩玩太快）
-      if (!(await S.say(zhTxt(f.p), 1, null, true))) return; if (what === 'p') return; if (!(await S.wait(2000))) return; }   // 2026-12-20 使用者：念完上面先停一下消化，再念例句
+    // 2026-12-21 使用者「主要重點念兩次＋說明再念兩次 下面例句不念 等一兩秒後 直接跑問題」（例句只有按 🔊 才念）
+    if (what !== 'ex') { glow(true); for (let n = 0; n < 2; n++) { if (!(await S.say(zhTxt(f.n), 1, null, true))) return; if (!(await S.wait(300))) return; }
+      for (let n = 0; n < 2; n++) { if (!(await S.say(zhTxt(f.p), 1, null, true))) return; if (n === 0 && !(await S.wait(600))) return; }
+      glow(false); return what === 'p' ? undefined : true; }
     glow(false);
     const hl = k => root && root.querySelectorAll('[data-exk]').forEach(el => el.classList.toggle('gr-on', +el.dataset.exk === k));
     try { for (let k = 0; k < f.ex.length; k++) { hl(k); if (!(await S.say(f.ex[k][0], 0.85))) return; if (!(await S.wait(900))) return; } } finally { hl(-1); }
@@ -1514,7 +1516,7 @@ window.Gram = (() => {
       <button class="btn big" id="grRev" style="width:100%;margin-top:10px">🌀 直接總複習</button>`;
     root.querySelector('#grBack').onclick = home;
     root.querySelector('#grStart').onclick = () => { queue = null; form(m, 0); };
-    root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => form(m, +b.dataset.f, true)));   // 總覽點一式：練完那一式就回總覽
+    root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => { queue = null; form(m, +b.dataset.f); }));   // 2026-12-21 使用者「練完一式自動滾下一式 不要停」：從列表點哪一式，就從那一式一路往下練到總複習
     root.querySelector('#grRev').onclick = () => { solo = false; review(m); };
     window.scrollTo(0, 0);
   }
@@ -1632,7 +1634,7 @@ window.Gram = (() => {
     window.scrollTo(0, 0);
     clearTimeout(autoT);
     // 2026-12-20 使用者「不要等按」：字卡念完就自動開始練習（按 🔊 重聽不會自動跳）
-    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const done = await sayCard(f); if (go.isConnected) autoT = setTimeout(() => { if (go.isConnected) go.click(); }, done ? 1200 : 6000); }, 400);
+    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const done = await sayCard(f); if (go.isConnected) autoT = setTimeout(() => { if (go.isConnected) go.click(); }, done ? 1500 : 6000); }, 400);
   }
   // 一串題目：一題一題做，做完呼叫 onEnd(答對數)
   function quiz(m, qs, k, fi, onEnd, ok = 0, review) {
@@ -1716,8 +1718,7 @@ window.Gram = (() => {
     const on = qm(), all = MODES.map(z => z[0]).filter(t => on[t] && t !== 'order').flatMap(t => P[t]).filter(q => q[1] !== wrongQ[1]);
     const extra = shuf(all.length ? all : P.mc).slice(0, 2).map(q => Object.assign(q.slice(), { extra: 1, fi: i }));
     root.innerHTML = `${bar(m, i / (m.forms.length + 1), `第 ${i + 1} 式・再看一次法卡`)}
-      <div class="gr-card"><div class="gr-cn">答錯了，再看一次第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)}</div><div class="gr-cp">${f.p}</div>
-      ${f.ex.map(e => `<div class="gr-ce"><div><div class="gr-cen">${kwHtml(f, e[0])}</div><div class="gr-cez">${esc(e[1])}</div></div></div>`).join('')}</div>
+      <div class="gr-card"><div class="gr-cn">答錯了，再看一次第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)}</div><div class="gr-cp">${f.p}</div></div>
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 再答 ${extra.length} 題</button>`;
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); quiz(m, extra, 0, i, cont, 0, false); };
     window.scrollTo(0, 0); clearTimeout(autoT);
