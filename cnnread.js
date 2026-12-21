@@ -2637,9 +2637,10 @@
   const TABKEY = KEY + ':tab';
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
   const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell', 'retry', 'duel', 'snipe'];
+  const DEF_REV = ['flash', 'zh', 'vowel'];   // 今天的複習組預設少「聽音選字」（2026-12-21 使用者）；自己設定過練習模式的照自己的
   const DEF_MODES = ['flash', 'listen', 'zh', 'vowel'];   // 沒自己改過的人：閃卡 → 聽音選字 → 看英選中 → 母音填空（2026-12-17 使用者）
-  const curModes = () => {
-    const s = load(), m = (s.modes || []).filter(x => MODE_KEYS.includes(x)), out = m.length ? m : DEF_MODES.slice();
+  const curModes = rvm => {
+    const s = load(), m = (s.modes || []).filter(x => MODE_KEYS.includes(x)), out = m.length ? m : (rvm ? DEF_REV : DEF_MODES).slice();
     // 聽寫遊戲（2026-12-18 使用者）：每個人的練習最後都加上；自己在練習模式拿掉的就不再加
     // 2026-12-19 使用者：聽寫遊戲先從練習步驟拿掉，改成結算畫面的「🎮 聽寫遊戲挑戰」按鈕（想玩再按）
     // 2026-12-19 使用者：遊戲（聽寫遊戲、單字狙擊手）放回練習模式，預設不勾。以前自動加進去的聽寫遊戲先拿掉，之後自己勾的才算（g2）
@@ -3722,6 +3723,7 @@
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
+      const rvM = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1;   // 今天的複習組（練習模式預設不同）
       // rv：今天到期的複習組、而且今天還沒練完過（2026-12-21：重練、單字庫裡的舊組不算今天的組數，免得刷鑰匙拼圖）
       const rv = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1 && (() => { const dn = (load().done || {})[`${ymd()}|${gr.b.date}|${gr.g}`]; return dn == null || (dn !== true && dn < gr.ids.length); })();
       r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, rv, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
@@ -3729,7 +3731,7 @@
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
-      const allM = Practice.segments(curModes()).map(x => x.card || x.quiz[0]);
+      const allM = Practice.segments(curModes(rvM)).map(x => x.card || x.quiz[0]);
       const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel|snipe)/.test(m)).length);   // 錯題重作、遊戲版不算一項
       const finish = (sg, all) => {
         if (marked) return;
@@ -3745,7 +3747,7 @@
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
       r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv); setTimeout(qxCheck, 0); };
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
-      const segs = Practice.segments(curModes());
+      const segs = Practice.segments(curModes(rvM));
       let act = 'next', first = true;
       const s0 = Math.min(r.seg0 || 0, segs.length - 1); r.seg0 = 0;
       for (let si = s0; si < segs.length; si++) {
