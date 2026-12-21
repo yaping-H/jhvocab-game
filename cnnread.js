@@ -2189,7 +2189,7 @@
     };
     const head = () => `第 ${S.k + 1}／${idx.length} 句`;
     const intro = () => show(`<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}</div>
-      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只看影片</button></div>`);
+      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只看影片</button></div>${autoBox()}`);
     // 播一句：從這句開頭播到結尾（多留 0.2 秒，不超過下一句），停住
     async function playSeg(g) {
       if (!player) await Promise.race([playerReady, sleep(8000)]);
@@ -2236,7 +2236,9 @@
     const mineBtn = () => S.mine ? '<button class="mine" data-s="mine">🎧 聽我剛剛念的</button>' : '';
     // 自動回放自己的錄音（2026-12-21 使用者）：勾了就錄完先播一次自己念的，播完才往下；記在這台裝置
     const AUTOK = 'spkAutoMine', autoMine = () => localStorage.getItem(AUTOK) === '1';
-    const autoBox = () => recOK() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() ? ' checked' : ''}> 自動回放我的錄音</label>` : '';
+    // 自動回放的勾選框：只要這台能錄音就一直顯示（2026-12-21 使用者找不到）；之前錄不到被關掉的，勾了就再試一次
+    const recCan = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    const autoBox = () => recCan() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() && recOK() ? ' checked' : ''}> 🎧 自動回放我的錄音${recOK() ? '' : '（這台剛才錄不到，勾選再試一次）'}</label>` : '';
     const playMine = () => new Promise(res => {   // 播自己剛剛念的；播完（或 15 秒）才 resolve
       if (!S.mine) return res(false);
       try { player.pauseVideo(); } catch (e) { /* */ }
@@ -2249,7 +2251,7 @@
       if (autoMine() && S.mine) { S.autoMine = true; playMine().then(() => { if (alive(g) && S.autoMine) S.autoT = setTimeout(() => { if (alive(g)) then(); }, wait); }); }
       else S.autoT = setTimeout(() => { if (alive(g)) then(); }, wait0);
     };
-    p.addEventListener('change', e => { if (e.target.id === 'spkAutoMine') { try { localStorage.setItem(AUTOK, e.target.checked ? '1' : '0'); } catch (er) { /* */ } } });
+    p.addEventListener('change', e => { if (e.target.id === 'spkAutoMine') { try { localStorage.setItem(AUTOK, e.target.checked ? '1' : '0'); if (e.target.checked) { localStorage.removeItem('spkNoRec'); S.noRecord = false; } } catch (er) { /* */ } } });
     const gone = setInterval(() => { if (!box.isConnected || me !== tok) { clearInterval(gone); recOff(); if (S.mine) { URL.revokeObjectURL(S.mine); S.mine = null; } stopRec(); } }, 1500);
     async function listen(g) {
       const i = idx[S.k], tw = spkWords(d.sents[i][3]);
@@ -2299,7 +2301,7 @@
       const msg = !heard ? '沒聽到聲音，大聲一點再念一次' : '差一點！再聽一次，跟著念';
       const auto = S.fails < 3;
       // 沒聽到聲音：多半是他還沒開始念，或這台一邊錄音一邊辨識有問題（Android）→ 連兩次就不錄了
-      if (!heard && S.recUsed && recOK() && /Android/i.test(navigator.userAgent) && ++S.silent >= 2) { recOff(); S.noRecord = true; try { localStorage.setItem('spkNoRec', '1'); } catch (e) { /* */ } }
+      if (!heard && S.recUsed && recOK() && /Android/i.test(navigator.userAgent) && ++S.silent >= 2) { recOff(); S.noRecord = true; }   // 只關這一次（不記住），下次進來會再試錄音
       if (heard) S.silent = 0;
       show(`<div class="spk-en">${enHtml(i, best[1] || new Array(tw.length).fill(false))}</div><div class="spk-st">${msg}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}
         <div class="spk-b">${auto ? '' : '<button class="main" data-s="replay">🔁 再聽再念</button><button data-s="again">🎤 直接再念</button>'}${mineBtn()}<button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>${autoBox()}`);
