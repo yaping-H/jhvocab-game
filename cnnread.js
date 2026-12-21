@@ -4417,6 +4417,22 @@
       if (j !== lmLast) { lmLast = j; lmSetAt(d, l, at); }
     }, 2000);
   }
+  // 文法站：招式列表出來後自動開始練（清心印的恭喜畫面還開著就等「收下清心印」）；有練過的式就從第一個還沒練的式接著（2026-12-21 使用者）
+  let lmGA = 0;
+  function lmGramAuto(el) {
+    clearInterval(lmGA); let idle = 0;
+    lmGA = setInterval(() => {
+      if (!el.isConnected) return clearInterval(lmGA);
+      if (document.querySelector('.qx-ok')) { idle = 0; return; }
+      const st = el.querySelector('#grStart');
+      if (!st) { if (++idle > 12) clearInterval(lmGA); return; }   // 不是列表（例如直接接著練）：不管
+      clearInterval(lmGA);
+      const fm = [...el.querySelectorAll('[data-f]')], left = fm.find(b => !b.querySelector('.gr-ok'));
+      const b = left && fm.some(x => x.querySelector('.gr-ok')) ? left : st;
+      b.classList.add('cnr-glow');
+      setTimeout(() => { if (el.isConnected && b.isConnected) b.click(); }, 1500);
+    }, 300);
+  }
   // 開始（或接著做）某一步
   async function lmRun(d, l, st) {
     const s = lmSt(), R = lmRec(s, d, l), at = R.at && R.at.k === st.k ? R.at : null;
@@ -4457,11 +4473,12 @@
           box.innerHTML = `<button class="btn primary big" id="lmGx" style="width:100%">${done ? '📍 回學習地圖，接下一步 ▶' : nx ? '▶ 這課的下一招' : '📍 先回學習地圖（這招練熟才算過關）'}</button><p class="muted small center" id="lmGcd" style="margin:4px 0 0"></p>`;
           root.appendChild(box);
           let busy = false;
-          const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (done) lmGo(d, l); else if (nx) Gram.open(el, Gram._O(), nx); else lmOpen(d, l); };
+          const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (done) lmGo(d, l); else if (nx) { Gram.open(el, Gram._O(), nx); lmGramAuto(el); } else lmOpen(d, l); };
           box.querySelector('#lmGx').onclick = go;
-          let c = 5; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (c <= 0) return go(); e2.textContent = `${c} 秒後自動繼續`; c--; lmGT = setTimeout(tk, 1000); };
+          let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (c <= 0) return go(); e2.textContent = `${c} 秒後${done ? '回學習地圖' : '接著練下一招'}`; c--; lmGT = setTimeout(tk, 1000); };
           if (pass) tk();   // 沒過：停在這裡讓他選重考或往下
         } }, first);
+      lmGramAuto(el);
     }
     lmWatch(d, l, st.k);
   }
@@ -4512,7 +4529,7 @@
 .lm-end svg{display:block;margin:0 auto 2px;filter:drop-shadow(0 4px 0 #0002)}
 .lm-end.open svg{animation:lmPop .7s cubic-bezier(.2,1.6,.4,1) both}
 .lm-tip{font-size:13px;color:#8a6d4b;text-align:center;margin:8px 0 0}
-.lm-foot{position:sticky;bottom:0;z-index:6;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#fff0,var(--bg,#f6f7fb) 35%)}
+.lm-foot.lm-two{display:flex;gap:10px}.lm-foot.lm-two .lm-go{flex:1;font-size:18px;padding:12px 6px}.lm-go.lm-again{background:linear-gradient(180deg,#74c0fc,#1c7ed6);box-shadow:0 6px 0 #1864ab}.lm-foot{position:sticky;bottom:0;z-index:6;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#fff0,var(--bg,#f6f7fb) 35%)}
 .lm-go{display:block;width:100%;border:0;border-radius:20px;background:linear-gradient(180deg,#ffa94d,#f76707);color:#fff;font:inherit;font-size:21px;font-weight:900;padding:13px 10px;box-shadow:0 6px 0 #c2410c;cursor:pointer}
 .lm-go:active{transform:translateY(3px);box-shadow:0 3px 0 #c2410c}.lm-go small{display:block;font-size:14px;font-weight:700;opacity:.95;margin-top:2px}
 .lm-fin{position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 40%,#fff3bfee,#1b1a2ee6 72%);display:flex;align-items:center;justify-content:center;padding:18px}
@@ -4576,6 +4593,7 @@
     const DEC = ['🌳', '🌷', '🍄', '🌲', '🌼', '🪨', '🌻', '🐞', '🌳', '🦋'];
     const decs = pts.map((p, i) => `<span class="lm-dec" style="left:calc(${p[0] < 50 ? 78 + (i % 3) * 5 : 6 + (i % 3) * 4}% - 13px);top:${p[1] - 20 + (i % 2) * 26}px">${DEC[i % DEC.length]}</span>`).join('');
     const pipAt = ni < 0 ? endP : pts[ni];
+    const nxL = LL[LL.indexOf(l) + 1] || '';   // 下一課
     root.innerHTML = `
       <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
         <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>
@@ -4596,7 +4614,7 @@
         <div class="lm-end ${ni < 0 ? 'open' : ''}" style="top:${endP[1] - 26}px">${lmChest(ni < 0)}${ni < 0 ? '本課完成！' : '本課終點'}</div>
       </div>
       <p class="lm-tip">點任何一關可以先做那一關，做完會回到還沒做完的地方 🐾</p>
-      <div class="lm-foot"><button class="lm-go" id="lmGo">${ni < 0 ? '🔁 這一課再走一次<small>從第 1 關重新走（背過的字、複習排程不會變）</small>' : `▶ ${nDone || R.at ? '繼續' : '開始'}第 ${ni + 1} 關：${esc(nx.name)}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub ? `<small>${esc(nx.sub)}</small>` : ''}`}</button></div>`;
+      <div class="lm-foot${ni < 0 && nxL ? ' lm-two' : ''}"><button class="lm-go${ni < 0 ? ' lm-again' : ''}" id="lmGo">${ni < 0 ? `🔁 這一課再走一次<small>${nxL ? '從第 1 關重新走' : '從第 1 關重新走（背過的字、複習排程不會變）'}</small>` : `▶ ${nDone || R.at ? '繼續' : '開始'}第 ${ni + 1} 關：${esc(nx.name)}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub ? `<small>${esc(nx.sub)}</small>` : ''}`}</button>${ni < 0 && nxL ? `<button class="lm-go" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`;
     // 皮皮那一關捲到畫面中間
     if (ni > 1) setTimeout(() => { const n = root.querySelector('.lm-n.now'); if (n && n.isConnected) window.scrollTo({ top: window.scrollY + n.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); }, 250);
     root.querySelector('#lmD').onchange = e => { const v = e.target.value, L2 = lmLesList(v), s = lmSt(), c = s.lmap.cur || {}; const ls = L2.includes(localStorage.getItem('cnrJhLes:' + v)) ? localStorage.getItem('cnrJhLes:' + v) : L2[0]; s.lmap.cur = { d: v, l: ls, t: c.t || 0 }; save(s); lmShow(head); };
@@ -4605,6 +4623,7 @@
       if (ni < 0) { if (!confirm('這一課要重新走一次嗎？（背過的字、複習排程都不會變）')) return; const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.s = {}; delete R2.at; R2.t = R2.r = Date.now(); save(s2); return lmShow(head); }
       lmRun(d, l, nx);
     };
+    { const nb = root.querySelector('#lmNx'); if (nb) nb.onclick = () => lmOpen(d, nxL); }
     root.querySelector('#lmMap').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const st = steps.find(x => x.k === b.dataset.k); if (st) lmRun(d, l, st); };
     if (lmFinP) { const o = lmFinP; lmFinP = null; lmCeremony(l, o); }
     else if (ni < 0 && !R.fin && !lmFinBusy) { lmFinBusy = true; setTimeout(() => { lmFinBusy = false; lmFinish(d, l, steps); }, 300); }   // 最後一步在別的分頁做完（例如文法頁練熟）：在這裡補完成畫面和寶箱
