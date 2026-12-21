@@ -2715,6 +2715,7 @@
     setTimeout(() => { if (el.isConnected && el.classList.contains('cnr-flash')) { el.hidden = true; el.classList.remove('cnr-flash'); t.classList.remove('on'); } }, 8000);
   }
   function bindHead() {
+    tmHead();   // 分頁徽章、閱讀繼續鈕的外觀（tm 區塊）
     document.querySelectorAll('.cnr-tabs [data-tab]').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
     // 右上角：我的單字量（上面那條已經有「今天 NN%」，這裡不再重複；2026-12-14 使用者要的）
     let rb = document.getElementById('hdRealm');
@@ -3029,6 +3030,7 @@
       const gr0 = document.getElementById('cnrGoalRow'), mh = document.getElementById('cnrModes'), sb = document.querySelector('.cnr-today .cnr-sum');
       if (gr0 && sb) { sb.after(gr0); if (mh) gr0.after(mh); gr0.classList.add('cnr-gr-up'); }
     }   // 今日任務：「設定練習模式」放在目標新字同一行的右邊（2026-12-17 使用者）
+    if (tab === 'today') tmMap(p);   // 今日任務地圖＋上方卡片整理（tm 區塊）
     const bar = document.getElementById('cnrBar');
     if (bar) bar.onclick = e => {
       const b = e.target.closest('.cnr-tg'); if (!b) return;
@@ -4865,6 +4867,271 @@
     f.querySelector('#lmFinOk').onclick = () => f.remove();
   }
   // 影片看完（學習地圖的跟讀那一步）：這一步算完成，蓋在影片上「下一步」，3 秒沒選就自動接下一步
+  // ── 今日任務地圖（2026-12-21 使用者「我覺得地圖頁面太可愛了今日任務是不是應該也要一樣可愛」）──
+  // 只改今日任務「組別」的樣子：showList 畫完今日任務後呼叫 tmMap(p)，把原本的 .cnr-batch／.cnr-groups 換成跟學習地圖一樣的小路。
+  // 每組原本的按鈕（data-i、✂ 劃字、字表）原封不動搬到路上，點擊照舊由 showList 綁（play／pickNew），規則、排程、完成判定都沒動。
+  // 終點：有到期複習 → 清心印（做完前只寫「有特殊機遇」）＋寶箱；沒有到期複習 → 終點旗子。🧩 只在有 Game（冒險版／單字術）時出現，一般版不會有金幣／拼圖元素。
+  const TM_CSS = `#cnrList .tm-map{padding:54px 0 18px;margin-top:4px}
+.tm-row{position:relative;z-index:1;padding:8px 0}
+.tm-sign{position:relative;z-index:2;margin:8px auto 4px;max-width:88%;width:fit-content;background:#fff8e6;border:3px solid #e0b072;border-radius:16px;padding:6px 14px 7px;text-align:center;font-weight:900;color:#7a4b12;font-size:16px;box-shadow:0 4px 0 #c98f45}
+.tm-sign span{display:block;font-size:12.5px;font-weight:700;color:#8a6d4b;margin-top:2px;line-height:1.45}
+.tm-sign:before{content:'📖 '}.tm-sign.tm-new:before{content:'🌱 '}
+.tm-sign.tm-new{background:#ebfbee;border-color:#8ce99a;box-shadow:0 4px 0 #51cf66;color:#2b8a3e}
+#cnrList .tm-map .cnr-g.tm-n{display:flex;flex-direction:column;align-items:center;width:176px;margin-left:calc(var(--x) - 88px);padding:0!important;border:0;background:none;box-shadow:none;border-radius:0;text-align:center;position:relative;-webkit-tap-highlight-color:transparent}
+.tm-n{--c1:#d0bfff;--c2:#845ef7}.tm-n.tm-new{--c1:#b2f2bb;--c2:#37b24d}.tm-n.tm-r2{--c1:#a5d8ff;--c2:#339af0}.tm-n.tm-r4{--c1:#d0bfff;--c2:#845ef7}.tm-n.tm-r7{--c1:#fcc2d7;--c2:#e64980}.tm-n.tm-r15{--c1:#ffd8a8;--c2:#f76707}
+.tm-k{order:0;font-size:12px;font-weight:900;color:#fff;background:var(--c2);border-radius:999px;padding:1px 9px;margin-bottom:5px;white-space:nowrap;box-shadow:0 2px 0 #0002}
+.tm-c{order:1;width:68px;height:68px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:30px;position:relative;background:var(--c1);border:4px solid #fff;box-shadow:0 6px 0 var(--c2),0 8px 12px #0002;transition:transform .15s}
+.tm-n:active .tm-c{transform:translateY(3px);box-shadow:0 3px 0 var(--c2)}
+.tm-n.todo .tm-c{filter:saturate(.3) brightness(1.06);opacity:.8;background:#fff;border-style:dashed;border-color:var(--c1)}
+.tm-n.done .tm-c:after{content:'✓';position:absolute;top:-8px;width:26px;height:26px;border-radius:50%;background:#40c057;color:#fff;font-size:16px;font-weight:900;display:flex;align-items:center;justify-content:center;border:3px solid #fff}
+.tm-L.done .tm-c:after{right:-9px}.tm-R.done .tm-c:after{left:-9px}
+.tm-n.done .tm-c:before{content:'⭐';position:absolute;bottom:-6px;font-size:17px}.tm-L.done .tm-c:before{left:-10px}.tm-R.done .tm-c:before{right:-10px}
+.tm-n.now .tm-c{width:78px;height:78px;font-size:35px;animation:lmPulse 1.6s ease-in-out infinite}
+#cnrList .tm-map .tm-n b{order:2;margin-top:8px;font-size:15px;font-weight:800;background:#fff;border-radius:999px;padding:2px 11px;white-space:nowrap;color:#5c3b0b;box-shadow:0 2px 0 #0000000f;line-height:1.5}
+.tm-n.now b{background:#ff922b!important;color:#fff!important}
+.tm-n b .cnr-tag{display:block;margin:1px auto 2px;font-size:11px;width:fit-content}
+.tm-cnt{order:3;font-size:12px;color:#6b7c5a;font-weight:800;margin-top:2px}
+#cnrList .tm-map .tm-n small{order:4;margin-top:3px;font-size:12.5px;line-height:1.4;color:#4b5563;background:#ffffffc0;border-radius:10px;padding:2px 8px;max-width:176px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#cnrList .tm-map .tm-n .cnr-cut{top:24px;font-size:15px;padding:5px 7px;background:#fff;box-shadow:0 2px 0 #0001;z-index:2}
+.tm-L .cnr-cut{right:auto!important;left:6px}.tm-R .cnr-cut{right:6px}
+.tm-map .lm-dec{z-index:0}
+.tm-endr{padding-top:16px;text-align:center}
+.tm-end{display:inline-flex;flex-direction:column;align-items:center;position:relative;z-index:2;font-weight:900;color:#5c3b0b;font-size:14.5px;line-height:1.45}
+.tm-endc{display:flex;align-items:flex-end;justify-content:center;gap:2px;filter:drop-shadow(0 4px 0 #0002)}
+.tm-end .tm-ex{display:block;margin-top:3px;background:#fff;border-radius:999px;padding:2px 12px;box-shadow:0 2px 0 #0000000f}
+.tm-end.ok .tm-ex{background:#ebfbee;color:#2b8a3e}
+.tm-end:not(.ok) .tm-ex b{color:#e8590c}
+.tm-seal{animation:none}.tm-end.ok .tm-seal{animation:tmStamp .7s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes tmStamp{0%{transform:scale(2.2) rotate(-30deg);opacity:0}100%{transform:scale(1) rotate(-12deg);opacity:1}}
+.tm-end.ok .lm-chest-o{animation:lmPop .7s cubic-bezier(.2,1.6,.4,1) both}
+.tm-q{animation:tmQ 2.2s ease-in-out infinite}@keyframes tmQ{50%{transform:translateY(-3px)}}
+.tm-map .lm-bub{z-index:4;margin-left:0}.tm-map .lm-bub:before{display:none}
+@media (max-width:370px){#cnrList .tm-map .cnr-g.tm-n{width:158px;margin-left:calc(var(--x) - 79px)}#cnrList .tm-map .tm-n small{max-width:158px}}`;
+  const TM_XS = [30, 70, 36, 64, 28, 72, 40, 60];
+  const TM_DEC = ['🌳', '🌷', '🍄', '🌲', '🌼', '🌸', '🌻', '🐞', '🦋', '🌿'];
+  const TM_ST = ['', 'tm-new', 'tm-r2', 'tm-r4', 'tm-r7', 'tm-r15'];
+  const TM_KN = ['', '🌱 新單字', '複習・第二天', '複習・第四天', '複習・第七天', '複習・第十五天'];
+  // 清心印：on＝今天已經蓋了（紅色印章）；沒蓋＝虛線圓圈「？」
+  const tmSeal = on => on
+    ? `<svg class="tm-seal" viewBox="0 0 60 60" width="54" height="54" style="transform:rotate(-12deg)"><circle cx="30" cy="30" r="26" fill="#fff5f5" stroke="#e03131" stroke-width="4"/><circle cx="30" cy="30" r="20" fill="none" stroke="#e03131" stroke-width="1.5"/><text x="30" y="27" font-size="13" font-weight="900" fill="#e03131" text-anchor="middle">清心</text><text x="30" y="42" font-size="11" font-weight="900" fill="#e03131" text-anchor="middle">之印</text></svg>`
+    : `<svg class="tm-seal tm-q" viewBox="0 0 60 60" width="50" height="50"><circle cx="30" cy="30" r="25" fill="#fffdf5" stroke="#c9a46a" stroke-width="3" stroke-dasharray="6 5"/><text x="30" y="39" font-size="26" font-weight="900" fill="#c9a46a" text-anchor="middle">?</text></svg>`;
+  const tmFlag = `<svg viewBox="0 0 50 60" width="46" height="56"><rect x="9" y="6" width="4" height="50" rx="2" fill="#8d6e63"/><path d="M13 8 h28 l-7 9 l7 9 h-28z" fill="#ff6b6b" stroke="#c92a2a" stroke-width="1.5"/><ellipse cx="11" cy="56" rx="9" ry="3" fill="#0002"/></svg>`;
+  // ── v2（2026-12-21 使用者「把今日練習的上面那邊美化也簡化…很多訊息都重複、太多文字，能收就收、能短就短，顏色協調可愛一點」「這也有重複的」）──
+  // 只改外觀和排列：原本的元素（id、按鈕、下拉選單、點擊）全部原封不動，只搬位置、縮短字、收起來。獎勵、排程、完成判定都沒動。
+  // 今日學習卡：🌼 標題＋❓（原本分頁下的「這頁怎麼用」）→ 新字／複習兩格（複習格裡放「有特殊機遇」，不再另外一條）→ ▶ 開始複習 → 影片跟讀一行 → 小膠囊（練習模式、每天新字、活動）。
+  const TM_CSS2 = `#cnrList .cnr-today.tm-top{background:linear-gradient(180deg,#fffaf0,#fff3dc);border:3px solid #f3dfb6;border-radius:24px;box-shadow:0 5px 0 #ecd29f,0 10px 20px #c98f4520;padding:12px 12px 14px;gap:10px}
+#cnrList .tm-top .cnr-sum{display:flex;flex-direction:column;gap:9px}
+#cnrList .tm-top .cnr-sumh{display:flex!important;align-items:center;justify-content:space-between;border:0!important;padding:0!important;margin:0;font-size:20px!important;font-weight:900!important;color:#7a4b12}
+.tm-top .tm-ttl:before{content:'🌼';margin-right:6px}
+#cnrList .tm-top .tm-help{width:30px;height:30px;flex:none;border-radius:50%;background:#fff;border:2px solid #f0d6a4;color:#b07a2a;font-size:14px;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 0 #ecd29f;cursor:pointer}
+#cnrList .tm-top .tm-help.on{background:#fff3bf}
+#cnrList .tm-top #cnrIntro{background:#fff;border-radius:14px;padding:8px 11px;color:#8a6d4b;font-size:13px;line-height:1.55}
+#cnrList .tm-top .cnr-sumg{gap:8px}
+#cnrList .tm-top .cnr-st{border:2px solid var(--bd)!important;background:var(--bg)!important;border-radius:18px!important;padding:8px 10px 9px;gap:6px;color:var(--fg);box-shadow:0 3px 0 var(--sd)}
+.tm-top .tm-sn{--bg:#ebfbee;--bd:#b2f2bb;--sd:#8ce99a;--bar:#51cf66;--trk:#d3f9d8;--fg:#2b8a3e}
+.tm-top .tm-sr{--bg:#f3f0ff;--bd:#d0bfff;--sd:#b197fc;--bar:#845ef7;--trk:#e5dbff;--fg:#5f3dc4}
+#cnrList .tm-top .cnr-st > div:first-child{flex-direction:row!important;align-items:baseline!important;justify-content:space-between;gap:4px}
+#cnrList .tm-top .cnr-st > div:first-child > span{font-size:15px;font-weight:800;color:inherit}
+#cnrList .tm-top .cnr-st > div:first-child > b{font-size:18px!important;font-weight:900;color:inherit}
+#cnrList .tm-top .cnr-st i{height:10px;background:var(--trk)}
+#cnrList .tm-top .tm-click{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .1s}
+#cnrList .tm-top .tm-click:active{transform:translateY(2px);box-shadow:0 1px 0 var(--sd)}
+#cnrList .tm-top .tm-go.tm-go2{border-color:#b197fc;color:#6741d9;margin-top:6px}
+@media (hover:hover){#cnrList .tm-top .tm-click:hover .tm-go2{background:#e5dbff}}
+#cnrList .tm-top .tm-go small{font-size:11px;font-weight:700;margin-left:5px;opacity:.8}
+#cnrList .tm-top #cnrTopUp[hidden]{display:none!important}
+#cnrList .tm-top .tm-go{display:block;align-self:flex-end;margin-top:auto;background:#fff;border:1.5px solid #8ce99a;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:800;color:#2b8a3e;white-space:nowrap}
+@media (hover:hover){#cnrList .tm-top .tm-click:hover{filter:brightness(1.03)}#cnrList .tm-top .tm-click:hover .tm-go{background:#d3f9d8}}
+#cnrList .tm-top .cnr-st u{background:var(--bar)}
+#cnrList .tm-top .cnr-st > .tm-qx{display:block!important;margin:0;padding:1px 6px;border-radius:999px;background:#fff0f6;border:1.5px dashed #faa2c1;color:#c2255c;font-size:12px!important;font-weight:800;overflow:hidden;text-overflow:ellipsis;text-align:center;white-space:nowrap;line-height:1.5;animation:tmTw 2.2s ease-in-out infinite}
+#cnrList .tm-top .tm-qx b{font-size:inherit!important;display:inline;color:#d6336c}
+#cnrList .tm-top .tm-qx.done{background:#fff;border:1.5px solid #ffc9c9;color:#e03131;animation:none}
+@keyframes tmTw{50%{transform:scale(1.04)}}
+#cnrList .tm-top .btn.big{border:0;border-radius:18px;background:linear-gradient(180deg,#ffa94d,#ff8a1f);color:#fff;font-size:21px;font-weight:900;padding:13px;letter-spacing:1px;box-shadow:0 5px 0 #e8590c,0 9px 16px #f7670733;transition:transform .1s}
+#cnrList .tm-top .btn.big:active{transform:translateY(3px);box-shadow:0 2px 0 #e8590c}
+#cnrList .tm-top .btn.big:disabled{background:#d3f9d8;color:#2b8a3e;box-shadow:0 4px 0 #8ce99a;opacity:1}
+#cnrList .tm-top .cnr-tv{flex-direction:row;align-items:center;gap:8px;padding:8px 12px;border:2px solid #ffd8a8;border-radius:16px;background:#fff;color:#d9480f;box-shadow:0 3px 0 #ffe8cc}
+#cnrList .tm-top .cnr-tv b{font-size:15px;white-space:nowrap;flex:none}
+#cnrList .tm-top .cnr-tv small{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:#a0714a}
+#cnrList .tm-top .cnr-tv.done{border-color:#b2f2bb;box-shadow:0 3px 0 #d3f9d8;color:#2b8a3e}
+#cnrList .tm-top .cnr-goalrow{display:flex;flex-wrap:wrap!important;gap:8px;justify-content:center;border:0!important;padding:0!important;margin:0}
+#cnrList .tm-top .cnr-goalrow .pm-sum{margin:0!important;order:0}
+#cnrList .tm-top .pm-edit{background:#fff!important;border:2px solid #d0bfff!important;color:#7048e8!important;padding:5px 12px!important;font-size:14px!important;font-weight:800;border-radius:999px}
+#cnrList .tm-top .pm-e1{font-size:0}
+#cnrList .tm-top .pm-e1:before{content:'✎ 練習模式 ▾';font-size:14px}
+#cnrList .tm-top .cnr-goal{order:1;display:inline-flex;align-items:center;gap:0;background:#fff;border:2px solid #b2f2bb;border-radius:999px;padding:0 4px 0 12px;color:#2b8a3e;font-size:14px!important;font-weight:800!important;white-space:nowrap;margin:0}
+#cnrList .tm-top .cnr-goal select{border:0;background:transparent;font-size:14px!important;font-weight:800;color:#2b8a3e;padding:5px 2px!important;min-width:0;width:auto;box-shadow:none}
+#cnrList .tm-top .tri-tip{flex:0 0 auto;order:2;margin:0;border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:800;white-space:nowrap}
+#cnrList .tm-top .pm-row.pm-out.fold{display:none!important}
+#cnrList .tm-top .pm-row.pm-out:not(.fold){background:#fff;border:2px solid #e5dbff;border-radius:16px;padding:8px 10px;margin:0}
+#cnrList .tm-top .pm-chip.on{background:#845ef7!important;border-color:#845ef7!important;color:#fff!important}
+#cnrList .tm-top .pm-mtxt{font-size:14px;color:#6741d9}
+#cnrList .tm-top #cnrTopUp{background:#fff!important;border:2px dashed #8ce99a!important;border-radius:999px!important;color:#2b8a3e!important;font-size:14px!important;font-weight:800;padding:6px 12px!important;box-shadow:none!important}
+#cnrList .tm-top #cnrToNew{background:none;border:0;box-shadow:none;color:#a0714a;font-size:13px;padding:0 4px;text-decoration:underline dotted;text-underline-offset:3px}
+.cnr-dlg{align-items:flex-start!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 0;touch-action:pan-y}
+.cnr-dlg .cnr-dbox{max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:auto 0;padding-bottom:0!important;border-radius:20px!important}
+.cnr-dlg .cnr-dbtn{position:sticky;bottom:0;z-index:2;margin:10px -18px 0!important;padding:10px 18px 14px;background:var(--card,#fff);border-top:1px solid var(--line,#eee)}
+.cnr-dlg .cnr-dt{position:sticky;top:-16px;z-index:2;background:var(--card,#fff);padding:4px 0 6px}
+.cnr-dlg p.muted.small{font-size:13px;line-height:1.45;margin:4px 0}
+.cnr-dlg .cnr-drow{padding:6px 9px;margin:5px 0;flex-wrap:wrap;gap:2px 8px;border-radius:12px}
+.cnr-dlg .cnr-drow .muted.small{margin-left:auto;font-size:12px}
+.cnr-tabs:has(.qx-b){margin-top:8px!important}
+.qx-b .nqe-tag{bottom:auto!important;top:-10px;right:-8px!important;padding:1px 7px!important;border-radius:999px!important;font:800 11.5px/1.35 sans-serif!important;animation:none!important;background:#ff6b6b!important;border:2px solid #fff;box-shadow:0 2px 5px #0003!important}
+.qx-b .nqe-tag:after{display:none!important}
+.qx-b.ok .nqe-tag{background:#51cf66!important}
+#novelGate.tm-ng{display:flex;flex-wrap:nowrap!important;align-items:center;gap:5px 7px!important;background:#fff8e6!important;color:#7a4b12!important;border:2.5px solid #ffc078!important;box-shadow:0 4px 0 #ffa94d!important;animation:none!important;padding:7px 9px!important;margin-top:12px!important}
+#novelGate.tm-ng .ng-play{width:34px;height:34px;font-size:16px;padding-left:3px;background:linear-gradient(180deg,#ffa94d,#ff8a1f);color:#fff;box-shadow:0 2px 0 #e8590c}
+#novelGate.tm-ng b{font-size:16px;font-weight:900;color:#7a4b12;flex:none}
+#novelGate.tm-ng .tm-bdgs{display:flex;gap:4px;flex-wrap:wrap;min-width:0;margin-left:auto;justify-content:flex-end}
+#novelGate.tm-ng .tm-bdg{background:#fff;border:1.5px solid #ffd8a8;border-radius:999px;padding:1px 6px;font-size:12px;font-weight:800;color:#d9480f;white-space:nowrap}`;
+  function tmCssOn() { if (!document.getElementById('tmCss')) { const st = document.createElement('style'); st.id = 'tmCss'; st.textContent = TM_CSS + '\n' + TM_CSS2; document.head.appendChild(st); } }
+  // 今日學習卡：重排＋縮短（showList 綁完所有按鈕之後才跑，所以只搬節點、不換節點）
+  function tmTop(p) {
+    const card = document.querySelector('#cnrList .cnr-today');
+    if (!card || card.classList.contains('tm-top')) return;
+    tmCssOn(); card.classList.add('tm-top');
+    const sum = card.querySelector('.cnr-sum'), sh = card.querySelector('.cnr-sumh'), gl = card.querySelector('.cnr-goal'), gr = document.getElementById('cnrGoalRow');
+    if (sh) {
+      [...sh.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
+      sh.classList.remove('has-goal'); sh.insertAdjacentHTML('afterbegin', '<span class="tm-ttl">今日學習</span>');
+      const it = document.getElementById('cnrIntroT');   // ℹ️ 這頁怎麼用 → 標題右邊的 ❓（點法一樣，打開下面那段說明）
+      if (it) { const box = it.parentElement; it.textContent = '❓'; it.classList.add('tm-help'); sh.appendChild(it); if (box && box.classList.contains('cnr-ihelp')) box.hidden = true; }
+      const intro = document.getElementById('cnrIntro'); if (intro) sh.after(intro);
+    }
+    // 兩格進度：新字／複習（「今日複習 x/y 組」「還有 n 組」合成一個 x/y；「有特殊機遇」放進複習格）
+    const rv = qxRv(p), M = rv.length, D = rv.filter(g => g.done).length, nwD = Math.min(p.doneNew, p.goal);
+    const st = card.querySelectorAll('.cnr-st'), set = (c, a, b) => { const x = c.querySelector('span'), y = c.querySelector('b'); if (x) x.textContent = a; if (y) y.textContent = b; };
+    if (st[0]) { st[0].classList.add('tm-sn'); set(st[0], '🌱 新字', `${nwD}/${p.goal}${p.goal && nwD >= p.goal ? ' ✓' : ''}`); }
+    if (st[0]) {   // v3（使用者「按新字那裏可以進去篩選新字嗎」）：整格可點 → 單字分頁目前的字庫，直接打開原本的「篩選要背的字」
+      st[0].classList.add('tm-click'); st[0].setAttribute('role', 'button'); st[0].title = '篩選新字：認得的劃掉，不認得的才排進來背';
+      // v4（使用者「改寫成 +補充新字」）：原本另一顆「＋ 補充新字（今天還差 N 個字）」併進來（按鈕留在畫面裡但藏起來，點新字格就是按它）
+      const tu0 = document.getElementById('cnrTopUp'), m = tu0 && /差 (\d+) 個/.exec(tu0.textContent);
+      if (tu0) tu0.hidden = true;
+      st[0].insertAdjacentHTML('beforeend', `<span class="tm-go">＋補充新字${m ? `<small>差 ${m[1]} 個</small>` : ''}</span>`);
+      st[0].onclick = () => { const t = document.getElementById('cnrTopUp'); if (t) t.click(); else tmScreen(); };   // 新字還沒滿：開原本的補充新字視窗；滿了：tmScreen
+    }
+    if (st[1]) {
+      st[1].classList.add('tm-sr'); set(st[1], '📖 複習', M ? (D < M ? `${D}/${M} 組` : '完成 ✓') : '今天沒有');
+      const qx = card.querySelector('.cnr-qx');
+      if (qx) { qx.classList.add('tm-qx'); qx.innerHTML = qx.classList.contains('done') ? qx.innerHTML.replace(/今日清心印 ✓\s*共/, '清心印 ✓ 共') : '✨ 全做完<b>有特殊機遇</b>'; st[1].appendChild(qx); }
+      // v5（使用者「右上那個複習設計成點進去就開始複習」）：還有沒做的複習組 → 整格可點，從第一個沒做的複習組開始（跟原本點那一組一樣呼叫 play）
+      const rk = p.groups.findIndex(g => !(g.b.fresh || g.b.stage === 1) && !g.done);
+      if (rk >= 0) {
+        st[1].classList.add('tm-click'); st[1].setAttribute('role', 'button'); st[1].title = '從還沒做的複習組開始';
+        st[1].insertAdjacentHTML('beforeend', '<span class="tm-go tm-go2">▶ 開始複習</span>');
+        st[1].onclick = () => { Speech.unlock(); play(p, rk); };
+      }
+    }
+    card.querySelectorAll('p.muted').forEach(x => { if (/新字目標.*達成了/.test(x.textContent)) x.hidden = true; });   // 新字格已經有 ✓
+    // v5：大按鈕＝整個今日任務（新字組＋複習組，照地圖順序）。原本的 onclick 本來就是「第一個還沒做的組」，只改字
+    const go = document.getElementById('cnrGo'); if (go) go.textContent = '▶ 繼續今日任務';
+    const fin = card.querySelector('.btn.big[disabled]'); if (fin) fin.textContent = '🎉 今日任務完成';
+    const tu = document.getElementById('cnrTopUp'); if (tu) tu.textContent = tu.textContent.replace(/補充新字（今天還差 (\d+) 個字）/, '補新字（差 $1 個）');
+    const tn = document.getElementById('cnrToNew'); if (tn) tn.textContent = tn.textContent.replace(/還有 (\d+) 個新單字排在後面.*$/, '還有 $1 個新字排隊 → 單字庫');
+    if (gr && gl) { const t = [...gl.childNodes].find(n => n.nodeType === 3); if (t) t.textContent = '🎯 每天'; gr.appendChild(gl); }   // 每日目標新字 → 小膠囊
+    const tt = gr && gr.querySelector('.tri-tip'); if (tt) { tt.title = tt.textContent; tt.textContent = `🔥 金幣×3・到 ${TRI.end().split(' ')[0]}`; }   // 點了一樣打開活動說明
+    const big = card.querySelector('.btn.big') || [...card.children].find(x => x.tagName === 'P' && !x.hidden && x !== document.getElementById('cnrIntro'));
+    const order = [sum, big, document.getElementById('cnrTv'), gr, document.getElementById('cnrModes')].filter(Boolean);
+    [...order, ...[...card.children].filter(x => !order.includes(x))].forEach(x => card.appendChild(x));
+  }
+  // 新字格 → 篩新字（用原本的流程，不改篩選規則）：
+  // ① 單字分頁目前選的字庫有「＋ 篩選要背的字」（國中課本、會考、托福…有分課／分卷的）或「＋ 篩新字，加一組」→ 直接打開它（篩完回單字分頁）
+  // ② 目前是「自選影片單字」或這個字庫篩完了 → 回今日任務，打開「補充新字」的選字庫視窗（topUp：選字庫 → 篩字 → 回今日任務）
+  // ③ 連補充的字庫都沒有 → 停在單字分頁，打開「📖 全部生字」
+  function tmScreen() {
+    showList('', 'new');
+    const b = document.getElementById('cnrScrGo') || document.getElementById('cnrDeckGo');
+    if (b) return b.click();
+    if (deckInfo().some(d => d.left && !isJH(d.id))) {
+      showList('', 'today');
+      const p = plan(), need = Math.max(SIZE, p.goal - p.doneNew - p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0));
+      return topUp(need);
+    }
+    const t = document.querySelector('.cnr-tg[data-t="cnrPanAll"]'), pan = document.getElementById('cnrPanAll');
+    if (t && pan && pan.hidden) t.click();
+    if (typeof toast === 'function') toast('新字都篩完了，下面是全部的組');
+  }
+  // 每個分頁都跑（bindHead）：今日任務分頁上的「完成今日複習 有特殊機遇」改成角落小徽章；閱讀分頁「繼續上次的探險」改成一行＋小徽章
+  function tmHead() {
+    tmCssOn();
+    const tg = document.querySelector('.cnr-tabs .qx-b .nqe-tag');
+    if (tg) { let q = null; try { q = qxInfo(); } catch (e) { /* */ }
+      const ok = tg.parentElement.classList.contains('ok');
+      tg.parentElement.title = ok ? '今日清心印 ✓' : '完成今日複習，有特殊機遇';
+      tg.textContent = ok ? '🌸✓' : q ? `✨ ${q.D}/${q.M}` : '✨'; }
+    setTimeout(() => {
+      const k = document.getElementById('novelGate');
+      if (!k || !k.classList.contains('ng-cont') || k.classList.contains('tm-ng')) return;
+      const ps = [...k.querySelectorAll('.ng-p')].map(x => x.textContent.trim());
+      const sh = ps.map(t => t.replace(/^✨ 已找到 (\d+) 片碎片$/, '✨ 碎片$1').replace(/^🧩 鑰匙拼圖 (\d+) \/ (\d+)$/, '🧩 $1/$2').replace(/^再答對 (\d+) 題掉 1 片$/, '📝 $1題→1片'));
+      k.classList.add('tm-ng'); k.title = ps.join('・');
+      k.innerHTML = `<span class="ng-play">▶</span><b>繼續探險</b><span class="tm-bdgs">${sh.map(t => `<span class="tm-bdg">${esc(t)}</span>`).join('')}</span>`;   // onclick 綁在按鈕本身，照舊
+    }, 0);
+  }
+  function tmMap(p) {
+    try { tmTop(p); } catch (e) { /* 上方卡片排不好就維持原樣 */ }
+    const list = document.getElementById('cnrList');
+    const bats = list ? [...list.children].filter(x => x.classList.contains('cnr-batch')) : [];
+    if (!bats.length) return;   // 今天沒有組：保留原本的空狀態文字
+    lmCssOn(); tmCssOn();
+    const map = document.createElement('div'); map.className = 'lm-map tm-map'; map.id = 'tmMap';
+    map.innerHTML = '<svg class="lm-road" id="tmRoad"></svg><div class="lm-cloud" style="left:8%;top:14px"></div><div class="lm-cloud" style="left:64%;top:28px;animation-delay:-6s;transform:scale(.8)"></div>';
+    bats[0].before(map);
+    let r = 0, ni = -1, k = 0;
+    for (const bt of bats) {
+      const gw = bt.nextElementSibling && bt.nextElementSibling.classList.contains('cnr-groups') ? bt.nextElementSibling : null;
+      const bs = gw ? [...gw.querySelectorAll('.cnr-g')] : [];
+      const g0 = bs.length ? p.groups[+bs[0].dataset.i] : null;
+      const st = g0 ? (g0.b.fresh ? 1 : g0.b.stage || 1) : 1;
+      const sign = document.createElement('div'); sign.className = 'tm-sign' + (st === 1 ? ' tm-new' : '');
+      sign.innerHTML = bt.innerHTML;   // 原本的標題＋說明（日期、第幾次、字數、今天目標…）原樣搬過來
+      if (st === 1) { const sp = sign.querySelector('span'); if (sp) sp.textContent = sp.textContent.replace(/^今天目標 \d+ 個新字(，已背 \d+ 個)?・/, '');  }   // v2：目標／已背幾個上面「新字」格已經有了，這裡只留規則
+      map.appendChild(sign);
+      for (const b of bs) {
+        const gr = p.groups[+b.dataset.i] || { ids: [] }, x = TM_XS[r % TM_XS.length], L = x < 50;
+        const row = document.createElement('div'); row.className = 'tm-row';
+        row.innerHTML = `<span class="lm-dec" style="left:calc(${L ? 80 + (r % 3) * 5 : 5 + (r % 3) * 4}% - 13px);top:${18 + (r % 2) * 30}px">${TM_DEC[r % TM_DEC.length]}</span>`;
+        const done = b.classList.contains('done'), now = !done && ni < 0;
+        if (now) ni = k;
+        b.classList.add('tm-n', TM_ST[st], L ? 'tm-L' : 'tm-R', done ? 'done' : now ? 'now' : 'todo');
+        b.style.setProperty('--x', x + '%');
+        b.insertAdjacentHTML('afterbegin', `<span class="tm-k">${TM_KN[st]}・${gr.ids.length} 字</span><span class="tm-c">${done ? (st === 1 ? '📗' : '💜') : st === 1 ? '🌱' : '📖'}</span>`);
+        row.appendChild(b); map.appendChild(row);
+        r++; k++;
+      }
+      bt.remove(); if (gw) gw.remove();
+    }
+    // 終點
+    const rv = qxRv(p), M = rv.length, D = rv.filter(g => g.done).length, allDone = ni < 0;
+    let sealed = false; try { sealed = !!(load().qxd || {})[ymd()]; } catch (e) { /* */ }
+    sealed = M > 0 && (sealed || D >= M);
+    const game = typeof Game !== 'undefined';
+    const end = document.createElement('div'); end.className = 'tm-row tm-endr';
+    end.innerHTML = M ? `<div class="tm-end ${sealed ? 'ok' : ''}"><span class="tm-endc">${tmSeal(sealed)}<span class="${allDone ? 'lm-chest-o' : ''}">${lmChest(allDone)}</span>${sealed && game ? '<span style="font-size:26px">🧩</span>' : ''}</span>
+        <span class="tm-ex">${sealed ? `🌸 今日清心印 ✓${allDone ? '　今日任務完成！' : ''}` : `終點：完成今日複習<br><b>✨ 有特殊機遇</b>`}</span></div>`
+      : `<div class="tm-end ${allDone ? 'ok' : ''}"><span class="tm-endc">${tmFlag}</span><span class="tm-ex">${allDone ? '今日任務完成！🎉' : '今日終點'}</span></div>`;
+    map.appendChild(end);
+    const pip = document.createElement('div'); pip.className = 'lm-pip'; pip.innerHTML = LM_PIP; map.appendChild(pip);
+    const bub = document.createElement('div'); bub.className = 'lm-bub'; bub.textContent = k > 1 && ni > 0 ? '接著走！' : '從這組開始！'; if (allDone) bub.hidden = true; map.appendChild(bub);
+    const draw = () => {
+      if (!map.isConnected) return;
+      const R = map.getBoundingClientRect(), W = R.width, H = map.scrollHeight;
+      const P = [...map.querySelectorAll('.tm-c, .tm-endc')].map(c => { const b = c.getBoundingClientRect(); return [b.left - R.left + b.width / 2, b.top - R.top + b.height / 2]; });
+      const cv = Q => Q.map((q, i) => i ? `C ${Q[i - 1][0]} ${(Q[i - 1][1] + q[1]) / 2}, ${q[0]} ${(Q[i - 1][1] + q[1]) / 2}, ${q[0]} ${q[1]}` : `M ${q[0]} ${q[1]}`).join(' ');
+      const dP = allDone ? P : P.slice(0, ni + 1), svg = map.querySelector('#tmRoad');
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+      svg.innerHTML = `<path d="${cv(P)}" fill="none" stroke="#e9d3a6" stroke-width="30" stroke-linecap="round"/><path d="${cv(P)}" fill="none" stroke="#f8ebcf" stroke-width="22" stroke-linecap="round"/>
+        <path d="${cv(P)}" fill="none" stroke="#d9bf8c" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/>${dP.length > 1 ? `<path d="${cv(dP)}" fill="none" stroke="#8ce99a" stroke-width="14" stroke-linecap="round" opacity=".85"/>` : ''}`;
+      const at = allDone ? P[P.length - 1] : P[ni];
+      if (!at) return;
+      const side = at[0] < W / 2 ? 1 : -1;
+      const px = allDone ? at[0] - 100 : at[0] + side * 70, py = at[1] - (allDone ? 50 : 34);
+      pip.style.left = px + 'px'; pip.style.top = py + 'px';
+      bub.style.left = Math.min(W - bub.offsetWidth - 4, Math.max(4, px - bub.offsetWidth / 2 + side * (33 + bub.offsetWidth / 2))) + 'px'; bub.style.top = (py + 8) + 'px';
+    };
+    requestAnimationFrame(draw); setTimeout(draw, 350);
+    if (window.ResizeObserver) new ResizeObserver(draw).observe(map); else window.addEventListener('resize', draw);
+  }
   function lmVidEnd(sp, me) {
     const box = document.getElementById('cvEnd'); if (!box) return;
     const { d, l, k } = sp.lm;
