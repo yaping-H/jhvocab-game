@@ -1269,7 +1269,7 @@ const Game = (() => {
       ${shopSwitch('auc')}
       <h3 style="margin:4px 0 0">🔨 稀有拍賣品</h3>
       <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}字訣術練到第 10 層以後，放進 ${ZJ_NEED} 片字訣碎片就能突破成「字訣術・圓滿」。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
-      <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（用一顆少一顆）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
+      <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（每場最多用 1 顆，打完會收回背包，不會少）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div id="mkBox"></div>
       <h3 style="margin:8px 0 0">💰 賣給商店</h3>
       <div class="g-item"><div class="g-item-txt"><b>📦 重複的獎品</b><span class="muted">天機寶鼎抽到已經有的東西，可以賣掉換金幣（半價）。現在有 <b>${dupCount()}</b> 件</span></div><button class="btn small-btn" id="gAucDup" ${dupCount() ? '' : 'disabled'}>去賣</button></div>
@@ -1587,7 +1587,7 @@ const Game = (() => {
   }
 
   /* ---------------- 開打前：選擇要帶的道具（2026-12-20 使用者「重要的丹藥要問他們要用什麼」）----------------
-     紅豆丹、葉療茶、火種都是用掉就沒了的：預設都不帶，勾了才會在這一場用（紅豆丹、葉療茶還是血少一半才會用，沒用到就不會扣）
+     葉療茶、火種是用掉就沒了的；紅豆丹打完會收回背包（2026-12-21 使用者選「每場都還回來」）：預設都不帶，勾了才會在這一場用（紅豆丹、葉療茶還是血少一半才會用，沒用到就不會扣）
      木鈴、霧隱衣、河靈石是永久的，照舊自動生效。身上沒有消耗品就直接開打 */
   // 魔王出場白（2026-12-20 使用者）：每隻魔王第一次出場跳出一段英文＋中文台詞，用英文念出來；看過記在 G.bi
   const BOSS_LINE = {
@@ -1661,14 +1661,14 @@ const Game = (() => {
   }
   function pickCarry(foeName, isBoss, back, go) {
     const L = [];
-    if ((G.rbp || 0) > 0) L.push({ k: 'rb', e: '🔴', n: '紅豆丹', have: G.rbp, d: '血少一半時回 10% 血，戰力約 ×1.1（本來就贏得輕鬆就不會用掉）' });
+    if ((G.rbp || 0) > 0) L.push({ k: 'rb', e: '🔴', n: '紅豆丹', have: G.rbp, d: '血少一半時回 10% 血，戰力約 ×1.1（打完會收回背包，不會少）' });
     if (nit('tea') > 0) L.push({ k: 'tea', e: '🍃', n: '葉療茶', have: nit('tea'), d: '快輸的時候喝一杯，回 5% 血（贏得輕鬆就不會用掉）' });
     if (isBoss && nit('fire') > 0) L.push({ k: 'fire', e: '🔥', n: '火種', have: nit('fire'), d: '開打就吃：攻擊力 ×1.3，可是今天就不能再對戰' });
     if (!L.length) return go({});
     const perm = NIT.filter(x => !x.n0 && nit(x.k)).map(x => x.e + ' ' + x.n).join('、');
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>🎒 要帶什麼道具？</h2></div>
-      <p class="muted small" style="margin:0">對手：<b>${esc(foeName)}</b>。下面這些用掉就沒了，<b>勾了才會帶</b>，沒勾的不會被用掉。</p>
+      <p class="muted small" style="margin:0">對手：<b>${esc(foeName)}</b>。<b>勾了才會帶</b>。葉療茶、火種用掉就沒了；紅豆丹打完會收回背包。</p>
       <div class="g-shop">${L.map(x => `<label class="g-item" style="cursor:pointer"><div class="g-item-pic" style="font-size:34px;display:flex;align-items:center;justify-content:center">${x.e}</div>
         <div class="g-item-txt"><b>${x.n}</b><span class="muted">${x.d}</span><span class="g-price">你有 ${x.have} 個</span></div>
         <input type="checkbox" data-carry="${x.k}" style="width:28px;height:28px;flex-shrink:0"></label>`).join('')}</div>
@@ -1737,7 +1737,7 @@ const Game = (() => {
     // 紅豆丹（2026-12-19 使用者）：帶在身上，打鬥中血量低於 50% 自動回 10% 血一次，用掉就沒了。
     // 本來就贏得輕鬆（血沒掉到一半）就不會用掉；回滿血＝多大約一半的血，所以戰力算 1.5 倍
     const pot = me.eq === G.eq && me.rb && (G.rbp || 0) > 0 && !(win && left(pb / pa) >= 50);   // 2026-12-20 使用者：要玩家開打前自己選要帶，才會用
-    if (pot) { win = pa * RBP_X * la > pb * lb || (stone && pa * RBP_X >= pb); G.rbp--; save(true); }   // 一開打就扣（跳過動畫或關掉頁面也算用掉）
+    if (pot) { win = pa * RBP_X * la > pb * lb || (stone && pa * RBP_X >= pb); }   // 2026-12-21 使用者選「每場都還回來」：紅豆丹不扣數量（不是先扣再還，關掉頁面也不會少）
     const pe = pot ? pa * RBP_X : pa;
     // 劇本：輸的一方 HP 歸零，贏的一方剩下的 HP 跟戰力差有關
     const ratio = win ? pb / pe : pe / pb;
@@ -1926,7 +1926,7 @@ const Game = (() => {
         const box = document.createElement('div');
         box.className = 'g-over ' + (win ? 'win' : 'lose');
         box.innerHTML = `<h2>${win ? '🏆 勝利！' : '💫 這次輸了'}</h2><p>${esc(msg)}</p>
-          <p class="muted small">你的戰力 ${fmt(Math.round(pa * ysMult))}　對手戰力 ${fmt(pb)}</p>${ysUsed ? `<p class="muted small">⏳ 這場施放了 ${ysUsed} 次${yc.name}</p>` : ''}${pot ? `<p class="muted small">🔴 這場用掉 1 顆紅豆丹（還有 ${G.rbp || 0} 顆）</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🪨 河靈石讓你穩住了運氣</p>' : ''}
+          <p class="muted small">你的戰力 ${fmt(Math.round(pa * ysMult))}　對手戰力 ${fmt(pb)}</p>${ysUsed ? `<p class="muted small">⏳ 這場施放了 ${ysUsed} 次${yc.name}</p>` : ''}${pot ? `<p class="muted small">🔴 紅豆丹已收回背包（還有 ${G.rbp || 0} 顆）</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🪨 河靈石讓你穩住了運氣</p>' : ''}
           <div class="row" style="justify-content:center"><button class="btn primary" id="gOk">好</button></div>`;
         $('.g-battle').appendChild(box);
         hud();

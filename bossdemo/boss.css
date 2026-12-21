@@ -108,3 +108,5 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .demo { position: relative; }
 .back { position: absolute; left: 0; top: -2px; color: #ffd43b; font-weight: 700; text-decoration: none; font-size: 13px; }
 .over button.b2 { background: #495057; }
+
+.demonote{margin:4px 0 2px;text-align:center;font-size:13px;font-weight:700;color:#ffd43b}
