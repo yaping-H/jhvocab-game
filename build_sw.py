@@ -2,7 +2,8 @@
 import hashlib, json, os
 SITE = os.path.dirname(os.path.abspath(__file__))
 core = ['./', 'index.html', 'app.js', 'sync.js', 'game.js', 'fish.js', 'pron.js', 'pron.css', 'cnnread.js', 'practice.js', 'battle.js', 'growth.js', 'placement_bank.js', 'placement.js', 'style.css', 'game.css', 'words.js', 'textbooks.js', 'audio_index.js',
-        'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
+        'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+        'bossdemo/', 'bossdemo/index.html', 'bossdemo/boss.js', 'bossdemo/boss.css']   # ¤¬°ÊÅ]¤ý¸Õª±¡]2026-12-21¡^
 if os.path.exists(os.path.join(SITE, 'cnn.js')):
     core.append('cnn.js')
 packs = sorted(f for f in os.listdir(os.path.join(SITE, 'audio')) if f.endswith('.bin') or (f.startswith('deck_') and f.endswith('.js'))) if os.path.isdir(os.path.join(SITE, 'audio')) else []

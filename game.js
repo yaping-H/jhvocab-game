@@ -1464,6 +1464,12 @@ const Game = (() => {
         <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${CB.name}</button>${BOSSES().slice(0, bossTop() + 1).filter(b => b !== CB).map(b => `<button class="btn ghost small-btn g-bosssw" data-bi="${BOSSES().indexOf(b)}">${BOSSES().indexOf(b) === bossTop() ? '→ 回去挑戰' : '↺ 改打'}${b.name}</button>`).join('')}
         <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
       </div>
+      <div class="card g-boss g-bossdemo"><!-- 互動魔王試玩（2026-12-21 使用者「先不要取代上面的，直接放在下面，這樣我能找人玩」）：所有人都能玩，不讀寫存檔、不給獎勵 -->
+        <div class="g-boss-pic">${bossPic(BOSS, 3)}</div>
+        <div><b>⚔ 互動魔王・星錘霸主（試玩）</b><p class="muted small" style="margin:4px 0">新玩法：看地上紅色範圍滑動閃躲、蓄力重擊、抓破綻、自己按道具，不考英文。</p>
+        <p class="small" style="margin:2px 0 6px;color:#ffd43b;font-weight:700">試玩・不影響存檔與獎勵（用示範角色和道具）</p>
+        <a class="btn gbtn fight" id="gBossDemo" style="display:block;text-align:center;text-decoration:none" href="bossdemo/?ret=${encodeURIComponent(location.pathname + location.search + '#char')}">⚔ 進入互動魔王戰</a></div>
+      </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">
         ${Tank.preview()}
         <div class="g-tc-label">🐠 我的靈魚池${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去看靈魚池，按商店買第一條</span>'}</div>

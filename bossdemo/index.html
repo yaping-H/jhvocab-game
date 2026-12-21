@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>互動魔王戰・試玩版</title>
+<link rel="stylesheet" href="boss.css">
+</head>
+<body>
+<!-- 互動魔王戰試玩版（2026-12-21 使用者「魔王不要再有英文練習，純粹靠賺的道具、技巧去贏；前後左右閃躲」）：
+     獨立的試玩頁，沒有任何入口連結，不讀寫任何存檔；角色、道具都是固定的示範數值。 -->
+<div id="app">
+  <div class="top">
+    <div class="demo"><a id="back" class="back" hidden>← 回魔王列表</a>試玩・不影響存檔與獎勵</div>
+    <div class="bars">
+      <div class="bar bme"><span>你</span><div class="hp"><i id="hpMe"></i></div><b id="hpMeN"></b></div>
+      <div class="bar bfoe"><span>星錘霸主</span><div class="hp"><i id="hpFoe"></i></div><b id="hpFoeN"></b></div>
+    </div>
+  </div>
+  <div class="arena" id="arena">
+    <div class="stars"></div>
+    <div class="boss" id="boss"><div class="bossIn" id="bossIn"></div></div>
+    <div class="grid" id="grid">
+      <div class="cell" data-k="u"></div><div class="cell" data-k="l"></div><div class="cell" data-k="c"></div><div class="cell" data-k="r"></div><div class="cell" data-k="d"></div>
+      <div class="me" id="me"></div>
+    </div>
+    <div id="fx"></div>
+    <div class="pill" id="pill" hidden></div>
+    <div class="big" id="big" hidden></div>
+  </div>
+  <div class="panel">
+    <div class="log" id="log">準備好了嗎？</div>
+    <div class="act" id="act"></div>
+    <div class="items" id="items"></div>
+  </div>
+  <div class="over" id="over" hidden></div>
+</div>
+<script src="boss.js"></script>
+</body>
+</html>
