@@ -3,12 +3,13 @@ import hashlib, json, os
 SITE = os.path.dirname(os.path.abspath(__file__))
 core = ['./', 'index.html', 'app.js', 'sync.js', 'game.js', 'fish.js', 'pron.js', 'pron.css', 'cnnread.js', 'practice.js', 'battle.js', 'report.js', 'growth.js', 'placement_bank.js', 'placement.js', 'style.css', 'game.css', 'words.js', 'textbooks.js', 'audio_index.js',
         'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
-        'bossdemo/', 'bossdemo/index.html', 'bossdemo/boss.js', 'bossdemo/boss.css']   # �����]���ժ��]2026-12-21�^
+        'bossdemo/', 'bossdemo/index.html', 'bossdemo/boss.js', 'bossdemo/boss.css']   # 互動魔王試玩（2026-12-21）
 if os.path.exists(os.path.join(SITE, 'cnn.js')):
     core.append('cnn.js')
 packs = sorted(f for f in os.listdir(os.path.join(SITE, 'audio')) if f.endswith('.bin') or (f.startswith('deck_') and f.endswith('.js'))) if os.path.isdir(os.path.join(SITE, 'audio')) else []
 h = hashlib.sha1()
 for c in core[1:]:
+    if c.endswith('/'): continue   # bossdemo/ 是資料夾網址（快取給導航用），不算雜湊
     h.update(open(os.path.join(SITE, c), 'rb').read())
 h.update(json.dumps(packs).encode())
 ver = h.hexdigest()[:10]
