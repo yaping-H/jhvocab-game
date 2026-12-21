@@ -3613,7 +3613,7 @@
     const box = document.getElementById('cnrWord'); if (!box || !Speech.letter) return true;
     const word = String(w.w || ''), chars = [...box.querySelectorAll('.ch[data-i]')];
     if (!/[A-Za-z]/.test(word) || word.replace(/[^A-Za-z]/g, '').length > 16) return true;   // 很長的片語不拼
-    const lr = (((typeof Store !== 'undefined' && Store.data && Store.data.settings) || {}).letterRate || 1.2) * 3;   // 2026-12-18 使用者：拼字再快一倍
+    const lr = (((typeof Store !== 'undefined' && Store.data && Store.data.settings) || {}).letterRate || 1.2) * 6;   // 2026-12-18 使用者：拼字再快一倍；2026-12-21 使用者：閃卡的拼音再快兩倍
     const off = () => chars.forEach(c => c.classList.remove('on'));
     for (const sg of box.querySelectorAll('.syl0, .syl1')) {
       for (const el of sg.querySelectorAll('.ch[data-i]')) {
