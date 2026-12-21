@@ -141,7 +141,7 @@ const Tank = (() => {
   const full = f => Math.max(0, Math.min(1, 1 - (Date.now() - (f.ft || 0)) / (EMPTY_H * 36e5)));
   const hp = f => full(f) > 0 ? full(f) : 0;               // 0 = 餓到躺在缸底
   const hungry = () => { autoTick(); return T.fish.filter(f => full(f) < 0.5).length; };   // 首頁顯示「幾條餓了」（自動餵食器開著時先幫忙餵）
-  // 自動餵食器（2026-12-21 使用者）：花 1 張活動券，台灣日期的「今天」魚一餓（半飽以下）就自動餵一次；魚照進度長大。
+  // 自動餵食器（2026-12-21 使用者）：花 1 張活動券，台灣日期的「今天」魚只要不是全飽就自動餵飽（靈魚池開著時每 30 秒看一次）；魚照進度長大。
   // 存檔只新增 T.af = 'YYYY-MM-DD'（哪一天有效）、T.afAt = 啟用的時間。隔天就失效，要再用一張券。
   const twDay = (t = Date.now()) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
   const afOn = () => T.af === twDay();
@@ -708,11 +708,15 @@ const Tank = (() => {
     if (!T.af || !T.fish.length) return null;
     const s = Date.parse(T.af + 'T00:00:00+08:00'), e = s + 864e5, now = Date.now(), half = EMPTY_H * 36e5 / 2;
     if (!(s > 0)) return null;
-    const out = { grown: [], evolved: [], gems: 0, n: 0 };
-    T.fish.forEach(f => {
+    const out = { grown: [], evolved: [], gems: 0, n: 0 }, got = new Set();
+    T.fish.forEach(f => {   // 網站沒開著時：補算魚變半飽的那一刻被餵了
       const h = (f.ft || 0) + half, t = Math.max(h, s, T.afAt || 0);
-      if (h < e && t <= now) { feedFish(f, t, out); out.n++; }
+      if (h < e && t <= now) { feedFish(f, t, out); got.add(f); }
     });
+    // 2026-12-21 使用者「自動餵食器 是不是應該能餵就要餵了 我剛進去魚沒有全飽」：有效的那天，只要不是全飽（跟手動「能餵」一樣 < 95%）就馬上餵到全飽。
+    //   長大／掉寶照 feedFish 原本「一天第一次餵才算」，多餵幾次不會多長大、多掉寶；不扣飼料
+    if (now >= s && now < e) T.fish.forEach(f => { if (full(f) < 0.95) { feedFish(f, now, out); got.add(f); } });
+    out.n = got.size;
     if (!out.n) return null;
     save();
     return out;
