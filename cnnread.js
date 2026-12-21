@@ -158,6 +158,16 @@
   const EX_PER = 50;
   const lesOf = (x, i, n) => x.les || `第 ${Math.floor(i / EX_PER) * EX_PER + 1}–${Math.min(n, Math.floor(i / EX_PER) * EX_PER + EX_PER)} 字`;
   let _ap = null, _apW = null, _apK = null;
+  // 選擇題的干擾選項：生字庫加過的字；不夠（新帳號、剛開始背）就從現在的字庫補（2026-12-21 使用者：國中中翻英只有一個選項）
+  function optPool(n = 300) {
+    const a = allW().filter(w => w.added && w.zh);
+    if (a.length >= 40) return a;
+    const seen = new Set(a.map(w => w.w));
+    const dk = localStorage.getItem('cnnDeck') || '', rest = allP().filter(w => w.zh && !seen.has(w.w));
+    const same = rest.filter(w => w.deck === dk);   // 先用同一個字庫的字（國中就出國中的字）
+    return a.concat(shuffleArr(same.length >= 40 ? same : rest).slice(0, n));
+  }
+  const shuffleArr = arr => { const b = arr.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
   /* ---------- 單字修正表（2026-12-21 使用者：用自己的帳號在網頁上修單字，不用靠電腦版） ----------
      雲端 /wordfix：{ t, fix: { 字: { zh, pos, ex, exzh, kk, t, by } } }，只有管理員能寫，所有人都會讀。
@@ -3904,7 +3914,7 @@
     const game = Sniper.open({
       title: gName(gr), closeLabel: last ? '完成 ✓' : '繼續 ▶',
       words: wobj.map(w => ({ en: w.w, zh: z1(w) })),
-      pool: allW().filter(w => w.added).slice(0, 200).map(w => ({ en: w.w, zh: z1(w) })),
+      pool: optPool().slice(0, 200).map(w => ({ en: w.w, zh: z1(w) })),
       say: en => { const w = wobj.find(x => x.w === en); try { Speech.stop(); return w ? sayW(w) : Speech.say(en, 0.85); } catch (e) { return null; } },
       reward: hasG ? '分數就是金幣：射中 700，連擊每次多 175，射錯扣 700，提早射完每秒加 140（打贏才拿，每組每天一次）' : '',
       onEnd: res => {
@@ -4062,7 +4072,7 @@
       example: pw => { const w = pw.src || {}; return w.ex ? { en: w.ex, zh: w.exzh, form: w.form, clip: null } : null; }, cloze: false,
       canWord: t => { const b = t.toLowerCase(); return !!((b.length > 2 && lemmaOf(b)) || (exInfo(t) || {}).id); },
       onWord: (t, el, pw) => { const bare = t.toLowerCase(); wordPop(lemmaOf(bare) || (exInfo(t) || {}).lem || bare, el, pw.src); },
-      pool: allW().filter(w => w.added).map(toP),
+      pool: optPool().map(toP),
       speak: x => sayW(x.src),
       hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
