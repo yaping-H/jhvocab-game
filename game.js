@@ -1420,7 +1420,47 @@ const Game = (() => {
     }
     return `<div class="g-grow"><b>💪 怎麼變強</b><ul>${L.join('')}</ul>${nitSlots()}</div>`;
   }
+  /* ---------------- 互動魔王（2026-12-21）：bossdemo/ 是獨立頁，不碰存檔；入場扣券和發金幣都在這裡做 ----------------
+     次數：G.bdg 得到的總次數、G.bdu 用掉的總次數（兩個都只增，同步時各取大的），剩下＝bdg − bdu，不會過期
+     每次入場給一個一次性的 G.bdRun.id；打完 bossdemo 把 {run, win} 放在 sessionStorage，回到這裡對上 id 才發金幣，領過就作廢 */
+  const BD_REWARD = 2000;   // 跟打小怪一樣
+  const bdLeft = () => Math.max(0, (G.bdg || 0) - (G.bdu || 0));
+  function bdGo() {
+    G.bdu = (G.bdu || 0) + 1;
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    G.bdRun = { id, t: Date.now() }; save(true);
+    location.assign('bossdemo/?run=' + id + '&ret=' + encodeURIComponent(location.pathname + location.search + '#char'));
+  }
+  function bdLaunch(back) {
+    if (bdLeft()) {
+      if (!confirm(`進入互動魔王戰會用掉 1 次（你還剩 ${bdLeft()} 次）。\n打輸或中途離開也算 1 次。`)) return;
+      return bdGo();
+    }
+    const n1 = tkLeft(), n2 = G.ticket2 || 0;
+    if (!n1 && !n2) { toast('需要 1 張活動券：學完一組新單字可得 1 張', 2800); return; }
+    screen(`<div class="stack g-page">
+      <div class="g-head"><h2>⚔ 互動魔王・入場</h2></div>
+      <p class="muted small" style="margin:0">打贏得 💰 ${fmt(BD_REWARD)}，打輸沒有。打輸或中途離開也算用掉 1 次。</p>
+      <button class="btn primary big" id="gBd1" ${n1 ? '' : 'disabled'}>🎟️ 用 1 張活動券（玩 1 次）<br><small>你有 ${n1} 張</small></button>
+      <button class="btn primary big" id="gBd3" ${n2 ? '' : 'disabled'}>🎫 用 1 張特級活動券（玩 3 次）<br><small>你有 ${n2} 張・剩下的次數會留著，隔天也能玩</small></button>
+      <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
+    </div>`, { crumb: '互動魔王' });
+    $('#gBack').onclick = back;
+    $('#gBd1').onclick = () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return; t.u = today(); t.us = 'bossdemo'; G.bdg = (G.bdg || 0) + 1; bdGo(); };
+    $('#gBd3').onclick = () => { if (!((G.ticket2 || 0) > 0)) return; G.ticket2--; G.bdg = (G.bdg || 0) + 3; bdGo(); };
+  }
+  function bdClaim() {
+    let r = null;
+    try { r = JSON.parse(sessionStorage.getItem('bd:res') || 'null'); sessionStorage.removeItem('bd:res'); } catch (e) { r = null; }
+    if (!r || !G.bdRun || r.run !== G.bdRun.id) return null;
+    G.bdRun = null;
+    if (r.win) addCoins(BD_REWARD);
+    save(true);
+    setTimeout(() => toast(r.win ? `🏆 打倒星錘霸主！+💰 ${fmt(BD_REWARD)}` : '💫 這次輸了，多練練閃躲和蓄力，再來！', 3000), 200);
+    return r;
+  }
   function showChar(back) {
+    { const bdr = bdClaim(); if (bdr && bdr.again) setTimeout(() => bdLaunch(() => showChar(back)), 400); }
     setTimeout(calcWordLv, 0);
     founder();
     const s = stats(G.eq);
@@ -1464,11 +1504,12 @@ const Game = (() => {
         <button class="btn gbtn fight" id="gBoss" ${G.accHist.length ? '' : 'disabled'}>👑 挑戰${CB.name}</button>${BOSSES().slice(0, bossTop() + 1).filter(b => b !== CB).map(b => `<button class="btn ghost small-btn g-bosssw" data-bi="${BOSSES().indexOf(b)}">${BOSSES().indexOf(b) === bossTop() ? '→ 回去挑戰' : '↺ 改打'}${b.name}</button>`).join('')}
         <div class="muted small" style="margin-top:6px">${G.accHist.length ? "輸了不會扣任何東西，一天可以挑戰一次。" : "先學完一組單字才能挑戰。"}</div></div>
       </div>
-      <div class="card g-boss g-bossdemo"><!-- 互動魔王試玩（2026-12-21 使用者「先不要取代上面的，直接放在下面，這樣我能找人玩」）：所有人都能玩，不讀寫存檔、不給獎勵 -->
+      <div class="card g-boss g-bossdemo"><!-- 互動魔王（2026-12-21 使用者「現在就改成用活動卷是玩就可以了」「特殊活動卷可以玩三次」）：活動券＝1 次、特級活動券＝3 次，打贏 💰 2,000 -->
         <div class="g-boss-pic">${bossPic(BOSS, 3)}</div>
-        <div><b>⚔ 互動魔王・星錘霸主（試玩）</b><p class="muted small" style="margin:4px 0">新玩法：看地上紅色範圍滑動閃躲、蓄力重擊、抓破綻、自己按道具，不考英文。</p>
-        <p class="small" style="margin:2px 0 6px;color:#ffd43b;font-weight:700">試玩・不影響存檔與獎勵（用示範角色和道具）</p>
-        <a class="btn gbtn fight" id="gBossDemo" style="display:block;text-align:center;text-decoration:none" href="bossdemo/?ret=${encodeURIComponent(location.pathname + location.search + '#char')}">⚔ 進入互動魔王戰</a></div>
+        <div><b>⚔ 互動魔王・星錘霸主</b><p class="muted small" style="margin:4px 0">新玩法：看地上紅色範圍閃躲、蓄力重擊、抓破綻、自己按道具，不考英文。打贏得 💰 ${fmt(BD_REWARD)}。</p>
+        <p class="small" style="margin:2px 0 6px;color:#ffd43b;font-weight:700">入場：1 張活動券＝1 次、1 張特級活動券＝3 次${bdLeft() ? `・你還剩 ${bdLeft()} 次` : ''}</p>
+        ${bdLeft() || tkLeft() || (G.ticket2 || 0) > 0 ? '' : '<p class="muted small" style="margin:0 0 6px">需要 1 張活動券：學完一組新單字可得 1 張；每天累計練完 3 組（有複習）送特級活動券。</p>'}
+        <button class="btn gbtn fight" id="gBossDemo" style="display:block;width:100%">⚔ 進入互動魔王戰${bdLeft() ? `（剩 ${bdLeft()} 次）` : ''}</button></div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">
         ${Tank.preview()}
@@ -1509,6 +1550,7 @@ const Game = (() => {
     else document.querySelector('.g-mine-test').hidden = true;
     { const pb = document.getElementById('gPrologue'); if (pb) pb.onclick = () => showIntro(() => showChar(back)); }
     $('#gBag').onclick = () => showBag(() => showChar(back));
+    $('#gBossDemo').onclick = () => bdLaunch(() => showChar(back));
     $('#gBoss').onclick = () => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }

@@ -103,9 +103,10 @@
         ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergeYs(a.v, b.v) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
-      else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；光陰沙用掉的份數 hgu 只會變多，兩邊取大的（2026-12-21）
-        const w = a.t >= b.t ? a : b, u = Math.max(+((a.v || {}).hgu) || 0, +((b.v || {}).hgu) || 0);
-        out.keys[k] = u > (+((w.v || {}).hgu) || 0) ? { ...w, v: { ...w.v, hgu: u } } : w;
+      else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；只會變多的計數兩邊取大的：光陰沙用掉的份數 hgu、互動魔王得到／用掉的次數 bdg／bdu（2026-12-21）
+        const w = a.t >= b.t ? a : b; let v = w.v || {};
+        for (const f of ['hgu', 'bdg', 'bdu']) { const u = Math.max(+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0); if (u > (+v[f] || 0)) v = { ...v, [f]: u }; }
+        out.keys[k] = v === (w.v || {}) ? w : { ...w, v };
       }
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
