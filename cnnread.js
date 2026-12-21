@@ -1930,7 +1930,10 @@
   .cv-s.spk-done .cv-play-btn { background:#d3f9d8; border-color:#69db7c; color:#2b8a3e; }
   @media (max-width:480px) { .spk-en { font-size:23px; } .spk-turn { font-size:21px; padding:5px 16px; } .spk-heard { font-size:23px; } .cnr-vid > div.spk-p:not(.mini) { padding:40px 8px 8px; } .spk-b button { font-size:15px; padding:8px 11px; } .spk-b button.main { font-size:16px; padding:9px 16px; } .spk-tg { font-size:13px; padding:5px 10px; } }
   .cv-vid:fullscreen .spk-en { font-size:40px; } .cv-vid:fullscreen .spk-heard { font-size:40px; }
-  .cv-vid.spk-on .cv-cap { display:none !important; }`;
+  .cv-vid.spk-on .cv-cap { display:none !important; }
+  .spk-hg { position:fixed; inset:0; z-index:9999; background:rgba(10,8,30,.72); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .spk-hg-c { background:linear-gradient(160deg,#2b2350,#4a3a12); color:#fff; border:2px solid #ffd43b; border-radius:18px; padding:22px 26px; text-align:center; max-width:340px; box-shadow:0 0 40px rgba(255,212,59,.45); animation:spkPop .5s cubic-bezier(.2,1.6,.4,1) both; }
+  .spk-hg-i { font-size:64px; line-height:1; animation:spkGlow 1.6s ease-in-out infinite; } .spk-hg-t { font-size:24px; font-weight:900; color:#ffe066; margin:10px 0 6px; } .spk-hg-d { font-size:15px; line-height:1.6; color:#e9ecef; margin-bottom:14px; }`;
   // 金錢聲（叮鈴：兩個方波音，像撿到金幣）
   let spkAC = null;
   function spkCoinSnd(big) {
@@ -2009,6 +2012,14 @@
   const spkPassOK = (got, n) => n > 0 && (got / n >= 0.8 || (n >= 3 && n <= 5 && n - got <= 1));
   const SPK_SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
+  // 拿到光陰沙漏的小視窗
+  function spkHgPop() {
+    const w = document.createElement('div'); w.className = 'spk-hg';
+    w.innerHTML = `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">得到「光陰沙漏」×1</div><div class="spk-hg-d">整部影片每一句都跟讀過了！<br>光陰沙漏放在「我的角色」的儲物袋，<br>似乎和時間的力量有關……</div><button type="button" class="btn primary">收下</button></div>`;
+    w.onclick = e => { if (e.target === w || e.target.closest('button')) w.remove(); };
+    (document.fullscreenElement || document.body).appendChild(w);
+    try { spkCoinSnd(true); } catch (e) { /* */ }
+  }
   function spkSetup(o) {
     const { d, id, me, sp, box, sents, auto } = o;
     if (!box || !d || !(d.sents || []).length) return null;
@@ -2186,6 +2197,15 @@
     }
     function finish(g) {
       S.active = false;
+      // 光陰沙漏（2026-12-21 使用者）：一部影片每一句都念對過（可以分好幾次念完）→ 第一次送 1 個，放進「我的角色」儲物袋；存檔 hg = { 影片id: 1 }
+      if (SPK_COIN && S.passed && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on())) {
+        try {
+          const st = load(), a = (st.spk || {})[d.id] || [];
+          const all = d.sents.map((s, j) => j).filter(j => spkWords(d.sents[j][3]).length);
+          st.hg = st.hg || {};
+          if (all.length && !st.hg[d.id] && all.every(j => a.includes(j))) { st.hg[d.id] = 1; save(st); Game.addHg(); setTimeout(spkHgPop, 700); }
+        } catch (e) { /* */ }
+      }
       show(`<div class="spk-pass">👏 全部念完了！念對 ${S.passed} 句${S.coins ? `，得到 ${S.coins.toLocaleString()} 金幣` : ''}</div>
         <div class="spk-b"><button class="main" data-s="restart">🔁 從頭再念一次</button></div>`);
       // 單字術：接原本的片尾（開始練習這段單字／下一段…，3 秒自動開始）
@@ -2333,8 +2353,8 @@
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
     const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
-    const TB = [['vid', OWN ? '口說' : '口說・影片選字'], ['today', (nb ? '② ' : '') + '今日任務'], ['new', (nb ? '① ' : '') + '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
-    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], ['novel', '閱讀'], ['gram', '文法'], TB[0]]   /* 2026-12-20 使用者：小說改叫「閱讀」，影片放最後（還沒做完） */ : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0], ['gram', '文法']] : TB.concat([['gram', '文法']]))   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : k === 'today' && qxTabOn() ? qxTab(tab === k, t) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
+    const TB = [['vid', (nb ? '① ' : '') + (OWN ? '跟讀' : '跟讀・影片選字')], ['today', (nb ? '③ ' : '') + '今日任務'], ['new', (nb ? '② ' : '') + '單字']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
+    return `<div class="cnr-tabs">${(OWN ? [TB[0], TB[2], TB[1], ['gram', '文法'], ['novel', '閱讀']] : [TB[0], TB[2], TB[1], ['gram', '文法']])   /* 2026-12-21 使用者：跟讀放第一、文法在閱讀前面（三個版本：① 跟讀 ② 單字 ③ 今日任務） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : k === 'today' && qxTabOn() ? qxTab(tab === k, t) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -2506,7 +2526,7 @@
     document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide'); spFsExit();
     loadJclip();
     stopRun();
-    tab = tab || localStorage.getItem(TABKEY) || (guideStep() ? 'new' : 'today');   // 第一次來的人：先到單字庫（第一步），今日任務是第二步
+    tab = tab || localStorage.getItem(TABKEY) || (guideStep() ? 'vid' : 'today');   // 第一次來的人：先到跟讀（第一步，2026-12-21 使用者）；老用戶停在上次的分頁／今日任務
     localStorage.setItem(TABKEY, tab);
     if (tab === 'novel' && !OWN) tab = 'today';
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
