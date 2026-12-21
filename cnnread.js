@@ -770,13 +770,14 @@
   // 得印時的畫面：每天都有（印格＋今天的獎品總結）；剛好升層，關掉後接升層儀式
   function qxShow(n, coins, items) {
     const L = qxLvOf(n), up = L > qxLvOf(n - 1) ? L : 0, nx = QX_LV.find(q => n < q[0]);
-    const fxOf = k => [`對戰時受到的傷害少 ${Math.round(QX_LV[k - 1][1] * 100)}%`, ...(k === 2 ? ['靈魚池送你一隻稀有的彩虹魚 🌈'] : k === 3 ? ['不再怕幽冥霧：打幽冥鬼王不會被削弱'] : k === 4 ? ['得到專屬稱號「清心真人」'] : [])];
+    const plain = !qxGame();   // 一般版（沒有對戰、靈魚池、稱號）：升層只寫心境，不提對戰（2026-12-21）
+    const fxOf = k => plain ? [['心境更穩，背單字更專注', '心更靜了，複習更有耐心', '心如明鏡，越來越不怕難字', '清心術練成，心如止水'][k - 1]] : [`對戰時受到的傷害少 ${Math.round(QX_LV[k - 1][1] * 100)}%`, ...(k === 2 ? ['靈魚池送你一隻稀有的彩虹魚 🌈'] : k === 3 ? ['不再怕幽冥霧：打幽冥鬼王不會被削弱'] : k === 4 ? ['得到專屬稱號「清心真人」'] : [])];
     const sumItems = [...(coins ? [`💰 今日複習加碼 <b>${coins.toLocaleString()}</b> 金幣`] : []), ...(items || []), '🌸 清心印 +1'];
-    const lvLine = L ? `${nx ? `清心術${QX_LV[L - 1][2]}，離${nx[2]}還差 <b>${nx[0] - n}</b> 枚` : '清心術已經練成，稱號「清心真人」'}` : `清心術：再 <b>${QX_LV[0][0] - n}</b> 枚練成第一層`;
+    const lvLine = L ? `${nx ? `清心術${QX_LV[L - 1][2]}，離${nx[2]}還差 <b>${nx[0] - n}</b> 枚` : (plain ? '清心術已經練成' : '清心術已經練成，稱號「清心真人」')}` : `清心術：再 <b>${QX_LV[0][0] - n}</b> 枚練成第一層`;
     const levelUp = () => qxRite({ n, up, lvName: QX_LV[up - 1][2], sub: `累積 <b>${n}</b> 枚清心印，清心術${up >= 4 ? '大成' : '更上一層'}。`, fx: fxOf(up),
       note: nx ? `再 ${nx[0] - n} 枚清心印升下一層` : '清心術已經練成了，清心印會繼續累積' });
     return qxRite({ n, grid: qxGrid(n), items: sumItems,
-      sub: (n === 1 ? '今日複習全部完成，清心術開始修練！<br><small>清心術：對戰時受到的傷害會減少，層數越高減越多。</small><br>' : '今日複習全部完成，心更靜了一點。<br>') + lvLine,
+      sub: (n === 1 ? (plain ? '今日複習全部完成，清心術開始修練！<br><small>每天做完複習就得 1 枚清心印，集滿就升層。</small><br>' : '今日複習全部完成，清心術開始修練！<br><small>清心術：對戰時受到的傷害會減少，層數越高減越多。</small><br>') : '今日複習全部完成，心更靜了一點。<br>') + lvLine,
       note: up ? '🌟 清心術要突破了……' : '每天把到期的複習做完，就能再得 1 枚（不用背新字）', onClose: up ? () => setTimeout(levelUp, 400) : null });
   }
   window.QxRite = { show: qxShow, rite: qxRite, lv: qxLvOf, LV: QX_LV };
