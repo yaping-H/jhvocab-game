@@ -716,9 +716,30 @@
     }
     return { today: t, learned, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
              known: Object.values(s.decks || {}).reduce((a, v) => a + Object.keys(v.known || {}).length, 0),
-             hist: s.ghis || {}, cfg: Object.assign({ base: defBase(), add: 5000 }, s.gcfg || {}), group: SIZE,
+             xp: (() => { try { return ptInfo(s); } catch (e) { return null; } })(), hist: s.ghis || {}, cfg: Object.assign({ base: defBase(), add: 5000 }, s.gcfg || {}), group: SIZE,
              // 修為境界的門檻：托福、雅思字庫背過（加進來背）或篩成認得的字數
              gate: Object.fromEntries(deckInfo().filter(d => d.id === 'toefl' || d.id === 'ielts').map(d => [d.id, { total: d.total, done: d.total - d.left }])) };
+  }
+  // 練習點（PTS20261221，2026-12-21 使用者）：跟讀、文法、閱讀也算點。每台裝置各記各的（pt[裝置][日期]{s 跟讀句, gf 文法新式, gr 文法複習式}），同步時每格取大的，不會因兩台同時練而少算
+  const PTDEV = (() => { try { let v = localStorage.getItem('ptdev'); if (!v) { v = Math.random().toString(36).slice(2, 8) || 'x'; localStorage.setItem('ptdev', v); } return v; } catch (e) { return 'x'; } })();
+  function ptAdd(k, n) { try { const st = load(), p = st.pt = st.pt || {}, dv = p[PTDEV] = p[PTDEV] || {}, d = ymd(), o = dv[d] = dv[d] || {}; o[k] = (+o[k] || 0) + (+n || 0); save(st); } catch (e) { /* */ } }
+  // 累積：跟讀念過的句子、文法練完的式、閱讀第一次答對的題目都從存檔直接數（以前做過的也算）；文法複習只從上線那天開始記
+  // 本週：照日期（跟讀、文法看 pt；閱讀看 novelq 的日期）
+  function ptInfo(s) {
+    s = s || load();
+    const day = {}, add = (d, v) => { if (d && v) day[d] = (day[d] || 0) + v; };
+    let spk = 0; for (const v of Object.values(s.spk || {})) if (Array.isArray(v)) spk += v.length;
+    const fd = (s.gram || {}).fd || {}, gf = Object.keys(fd).filter(k => fd[k]).length;
+    let gr = 0;
+    for (const dv of Object.values(s.pt || {})) for (const [d, o] of Object.entries(dv || {})) { if (!o) continue; add(d, (+o.s || 0) + 2 * (+o.gf || 0) + (+o.gr || 0)); gr += +o.gr || 0; }
+    const skc = c => (/^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null);
+    const nqd = {}; for (const [k, v] of Object.entries(s.novelq || {})) nqd[k] = (v && v.d) || ''; for (const [k, v] of Object.entries(s.nqp || {})) if (!nqd[k] || (v && v < nqd[k])) nqd[k] = v || '';   // nqp：第一次答對就記（沒拿到金幣也算）
+    const ents = Object.entries(nqd).map(([k, d]) => { const m = k.match(/^novelq:(.+):(\d+)$/); return m ? { c: m[1], d } : null; }).filter(Boolean);
+    const chD = {}; for (const e of ents) if (!(e.c in chD) || e.d < chD[e.c]) chD[e.c] = e.d;
+    const first = {}; for (const c of Object.keys(chD).sort()) { const k = skc(c); if (k && (!first[k] || chD[c] < chD[first[k]])) first[k] = c; }   // 同一課最早讀的版本算全分
+    let nq = 0; for (const e of ents) { const k = skc(e.c), v = !k || first[k] === e.c ? 2.5 : 1.25; nq += v; add(e.d, v); }
+    const gm = (s.gram || {}).m || {}, mv = Object.keys(gm).filter(k => (gm[k] || {}).ok).length;
+    return { tot: spk + 2 * gf + gr + nq, day, spk, gf, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv };
   }
   function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）
     const s = load(), h = (s.ghis = s.ghis || {});
@@ -2506,11 +2527,12 @@
           const st = load(); st.spk = st.spk || {};
           const a = st.spk[d.id] = st.spk[d.id] || [];
           const first = !a.includes(i);
-          if (first) { a.push(i); save(st); }
+          if (first) { a.push(i); save(st); ptAdd('s', 1); }
           got = Game.earn((first ? 'spk:' : 'spk2:') + d.id + ':' + i, (first ? SPK_FIRST : SPK_AGAIN) * (combo ? 2 : 1)) || 0;   // 同一句每天算一次
           S.coins += got;
         } catch (e) { /* */ }
       }
+      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', 1); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（練習點）
       if (got || !manual || combo) spkCoinSnd(combo);
       const el = sentEl(i); if (el) el.classList.add('spk-done');
       S.silent = 0;
@@ -3496,6 +3518,7 @@
       // 2026-12-20 使用者「其他版本福利跟第一次一樣，只是全部都算 1/2」：別的版本已經答完這一課 → 金幣一半、累計算半題、讀完的獎勵各 50% 機會
       const skc = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
       const rev = !!skc(d.chapter) && Object.keys(st.novelqd || {}).some(k => k !== d.chapter && skc(k) === skc(d.chapter));
+      if (!(st.nqp = st.nqp || {})[key] && !st.novelq[key]) { st.nqp[key] = ymd(); save(st); }   // 練習點：第一次答對（PTS20261221）
       if (!given[key] && !st.novelq[key]) {
         got = window.Game && Game.earn ? Game.earn(key, (NQE.on() ? 3000 * NQE.x : 3000) / (rev ? 2 : 1)) || 0 : 0;   // 活動期間 ×3
         if (got) { given[key] = 1; localStorage.setItem('cnr-novelq', JSON.stringify(given)); st.novelq[key] = { d: ymd(), n: got }; save(st); }
@@ -5222,5 +5245,5 @@
     } catch (e) { /* */ }
     return out;
   }
-  window.CnnRead = { openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  window.CnnRead = { ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();

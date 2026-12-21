@@ -80,7 +80,7 @@
     const last14 = rows.slice(-14);
     const pace = last14.reduce((a, r) => a + r.n, 0) / Math.max(1, last14.length);
     return { today, rows, freeze, mastered, owe, pace, waiting: I.waiting || 0, totalNew: cn, totalTarget: ct,
-             totalRev: rows.reduce((a, r) => a + r.r, 0), known: I.known || 0, cfg: { base: 0, add: 5000, ...(I.cfg || {}) } };
+             totalRev: rows.reduce((a, r) => a + r.r, 0), known: I.known || 0, xp: I.xp || null, cfg: { base: 0, add: 5000, ...(I.cfg || {}) } };
   }
 
   const startOf = (c) => (c.hb != null ? +c.hb : +c.base);   // 做過實力測驗：起點固定是第一次的結果，之後只靠背熟的字往上
@@ -158,6 +158,10 @@
   .gw-leg i.rt { height:0; border-top:2px solid #8e5bd6; border-radius:0; width:14px; vertical-align:3px; }
   .gw-det { font-size:14px; margin-top:8px; min-height:20px; }
   .gw-det b { font-weight:700; }
+  .gw-pt .gw-pth { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .gw-pt .gw-ptl { margin-top:10px; display:grid; gap:6px; }
+  .gw-pt .gw-ptr { display:grid; grid-template-columns:4.6em 1fr auto; gap:8px; align-items:center; background:var(--card,#fff); border:1px solid var(--line,#e3e7f0); border-radius:10px; padding:7px 10px; font-size:14px; }
+  .gw-pt .gw-ptr b { font-size:15px; } .gw-pt .gw-ptr .gw-pp { color:#2f6fde; font-weight:700; white-space:nowrap; }
   .gw-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
   .gw-st { background:var(--card,#fff); border:1px solid var(--line,#e3e7f0); border-radius:12px; padding:9px 11px; }
   .gw-st .gw-v { font-size:20px; }
@@ -341,6 +345,22 @@
 
   function addDaysText(k) { return k == null || !isFinite(k) ? "—" : `${ymd(Date.now() + Math.ceil(k) * 864e5).replace(/-/g, "/")}（約 ${Math.ceil(k)} 天）`; }
 
+  // 學習成長頁的「練習點」卡（PTS20261221，2026-12-21 使用者）
+  function ptCard(R) {
+    const x = R.xp || { spk: 0, gf: 0, gr: 0, nq: 0, nqN: 0, ch: 0, mv: 0 }, w = wordPts(R), f = (n) => (Math.round(n * 10) / 10).toLocaleString();
+    const row = (ic, n, t, p) => `<div class="gw-ptr"><b>${ic} ${n}</b><span>${t}</span><span class="gw-pp">+${f(p)} 點</span></div>`;
+    return `<div class="gw-card gw-pt">
+        <div class="gw-pth"><div><div class="gw-k">累積練習點（修為榜）</div><div class="gw-v">${practiceOf(R).toLocaleString()} <small>點</small></div></div>
+          <div><div class="gw-k">本週練習點（試煉榜）</div><div class="gw-v">${(weekOf(R).week || 0).toLocaleString()} <small>點</small></div></div></div>
+        <div class="gw-ptl">
+          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次`, w)}
+          ${row("🎤", "跟讀", `念過 ${x.spk.toLocaleString()} 句`, x.spk)}
+          ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${x.gf.toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr)}
+          ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq)}
+        </div>
+        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）。遊戲只給金幣，不算點。</div>
+      </div>`;
+  }
   function render(box, R, opts) {
     const c = R.cfg, est = startOf(c) + R.mastered + R.known;
     const towards = Math.min(1, R.totalNew / Math.max(1, c.add));
@@ -359,6 +379,7 @@
         <div><div class="gw-k">欠的複習</div><div class="gw-v ${R.owe ? "gw-owe" : "gw-ok"}">${R.owe}</div>
           <div class="gw-k">${R.owe ? "先複習完再背新字" : "今天的複習都做完了"}</div></div>
       </div>
+      ${ptCard(R)}
       <div class="gw-card">
         <div class="gw-tabs">
           <button class="gw-tab ${S.mode === "day" ? "on" : ""}" data-m="day">每日</button>
@@ -540,14 +561,18 @@
   const HERO_OFF = "realmHeroOff";
   const defNick = (c) => "修士" + String(1000 + (Math.floor(+c.hb_at || 0) % 9000));
   // 本週（台灣時間週一 00:00 起）新字＋複習：週中途才登榜的人，雲端用這個算這週到今天的字數（2026-12-18 使用者）
-  const wkOf = (R) => { try { const t = new Date(R.today + "T00:00:00"), mon = new Date(t - ((t.getDay() + 6) % 7) * 864e5), m = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, "0")}-${String(mon.getDate()).padStart(2, "0")}`;
+  const wkOf = (R) => { try { return weekOf(R); } catch (e) { return {}; } };
+  const wkOf0 = (R) => { try { const t = new Date(R.today + "T00:00:00"), mon = new Date(t - ((t.getDay() + 6) % 7) * 864e5), m = `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, "0")}-${String(mon.getDate()).padStart(2, "0")}`;
     const wk = (R.rows || []).filter((r) => r.d >= m); return { week: wk.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0), week_new: wk.reduce((a, r) => a + (r.n || 0), 0) }; } catch (e) { return {}; } };
   const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
-  const practiceOf = (R) => (R.rows || []).reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0);   // 試煉榜：新字＋排進今日任務的複習（和「今日學習」那一排同一套）
+  // 練習點（PTS20261221，2026-12-21 使用者）：單字點（新字＋複習，1 字 1 點）＋跟讀、文法、閱讀（R.xp，cnnread ptInfo 算）
+  const wordPts = (R) => (R.rows || []).reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0);
+  const practiceOf = (R) => Math.floor(wordPts(R) + (R.xp ? +R.xp.tot || 0 : 0));   // 試煉榜：新字＋排進今日任務的複習（和「今日學習」那一排同一套）
   // 本週（週一開始）新字＋複習：送給雲端當試煉榜的本週起點，第一次登榜前這週背的字也算（2026-12-18 使用者）
   const weekOf = (R) => { const t = new Date(R.today + "T00:00:00"), mon = addDays(R.today, -((t.getDay() + 6) % 7)); const w = (R.rows || []).filter((r) => r.d >= mon);
-    return { week: w.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
+    const xd = (R.xp && R.xp.day) || {}, xw = Object.keys(xd).filter((d) => d >= mon && d <= R.today).reduce((a, d) => a + (+xd[d] || 0), 0);
+    return { week: Math.floor(w.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0) + xw), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
   async function heroAuto(R, opts) {
     // 沒做過實力測驗的人：自己按過「登榜」（這台記得暱稱）就照樣自動更新修為榜、試煉榜（2026-12-18：以前只更新測過的人，數字會停在登榜那天）
     if (!opts.hero || (R.cfg.hb == null && !lsGet(HERO_NICK)) || lsGet(HERO_OFF) || Date.now() - heroSent < 60000) return;
@@ -561,7 +586,7 @@
         nick = t.me.nick;
         lsSet(HERO_NICK, nick);
       }
-      await opts.hero({ act: "submit", nick, ...wkOf(R), ...(R.cfg.hb != null ? { hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0 } : {}), mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
+      await opts.hero({ act: "submit", nick, ...wkOf(R), ...(R.cfg.hb != null ? { hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0 } : {}), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
     } catch (e) {}
   }
   // 首頁打開時也同步一次（只更新已經登錄過的人）
@@ -587,19 +612,19 @@
     // 手機一頁三格，每格前三名；點一格放大看整份
     const BOARDS = [
       { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的靈根", v: (x) => +x.est, sub: (x) => rootOf(x.est).n },
-      { k: "total", n: "修為榜", ic: "📜", d: "累積背過的字", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
-      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週新字＋複習・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
+      { k: "total", n: "修為榜", ic: "📜", d: "累積練習點（單字、跟讀、文法、閱讀）", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
+      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週練習點・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
     ];
     const got = {};
     let first = null;
     // 我自己在每個榜的數字（2026-12-18 使用者：每個榜都要明顯看到自己的）：本機算，不用等雲端
     const mon = (() => { const t = new Date(R.today + "T00:00:00"); const k = (t.getDay() + 6) % 7; return addDays(R.today, -k); })();
     const wk = (R.rows || []).filter((r) => r.d >= mon);
-    const MY = { talent: est, total: R.totalNew || 0, week: wk.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0), week_new: wk.reduce((a, r) => a + (r.n || 0), 0) };
+    const MY = { talent: est, total: practiceOf(R), ...weekOf(R) };
     const myBar = (b, r) => {
       const v = MY[b.k], rk = r && r.status === 200 && r.me && r.me.rank;
       if (b.k === "talent" && v == null) return "";
-      const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "字（累積背過）" : `字（本週，新字 ${MY.week_new.toLocaleString()}）`;
+      const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "練習點（累積）" : `練習點（本週，新字 ${MY.week_new.toLocaleString()}）`;
       // 還沒上榜：直接在這一行取暱稱、按「登榜」（2026-12-18 使用者）
       // 登榜成功了，但這個榜雲端還沒開放（修為榜、試煉榜等新的 worker）：不要寫「還沒上榜」（2026-12-18 使用者）
       const subd = !rk && lsGet("realmHeroSub") && (!r || r.status !== 200);
@@ -640,7 +665,7 @@
           if (nick.length < 2) { m.textContent = "暱稱至少 2 個字。"; return; }
           lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
           bt.disabled = true; m.textContent = "上傳中…";
-          let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
+          let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
           bt.disabled = false;
           if (x && x.status === 200) { lsSet("realmHeroSub", "1"); return load(); }
           m.textContent = x && x.status === 404 ? "這個榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請重新登入。"
@@ -689,7 +714,7 @@
         if (nick.length < 2) { msg.textContent = "暱稱至少 2 個字。"; return; }
         lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
         sb.disabled = true; msg.textContent = "上傳中…";
-        let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
+        let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
         sb.disabled = false;
         if (x && x.status === 200) return load();
         msg.textContent = x && x.status === 404 ? "英雄榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請到「☁ 同步」重新登入。"
@@ -806,7 +831,7 @@
       try {
         const I = await load(), R = compute(I), est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
         try {   // 單字庫用來挑「建議」的包；變了（例如登入後雲端存檔進來）就通知單字庫重畫
-          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"), hbv0 = localStorage.getItem(SEEN + ":hbv"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":hb", R.cfg && R.cfg.hb != null ? "1" : ""); localStorage.setItem(SEEN + ":hbv", R.cfg && R.cfg.hb != null ? String(+R.cfg.hb) : ""); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":pts", String((R.rows || []).reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0)));   /* 累積練習＋複習點數（試煉榜同一套算法，不分週）：冒險版一階淬鍊用 */ localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
+          const was = localStorage.getItem(SEEN + ":est") + "|" + localStorage.getItem(SEEN + ":rn"), hbv0 = localStorage.getItem(SEEN + ":hbv"); localStorage.setItem(SEEN + ":est", String(est)); localStorage.setItem(SEEN + ":hb", R.cfg && R.cfg.hb != null ? "1" : ""); localStorage.setItem(SEEN + ":hbv", R.cfg && R.cfg.hb != null ? String(+R.cfg.hb) : ""); localStorage.setItem(SEEN + ":ri", String(m.i)); localStorage.setItem(SEEN + ":pts", String(practiceOf(R))); localStorage.setItem(SEEN + ":wpts", String(wordPts(R)));   /* 累積練習＋複習點數（試煉榜同一套算法，不分週）：冒險版一階淬鍊用 */ localStorage.setItem(SEEN + ":rn", rlabel(m)); localStorage.setItem(SEEN + ":lv", String(lvOf(Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est))));   // ri＝第幾個大境界（冒險版角色特效、淬鍊用）
           if (was !== String(est) + "|" + rlabel(m) || hbv0 !== localStorage.getItem(SEEN + ":hbv")) window.dispatchEvent(new CustomEvent("gw-est", { detail: est }));   // 靈根變了（第一次算出來）也通知角色頁重畫
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
@@ -866,5 +891,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
+  window.Growth = { rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
 })();

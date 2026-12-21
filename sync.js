@@ -100,7 +100,7 @@
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
-        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergeYs(a.v, b.v) }, t: Math.max(a.t, b.t) };
+        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergePt(a.v.pt, b.v.pt), ...mergeYs(a.v, b.v) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；只會變多的計數兩邊取大的：光陰沙用掉的份數 hgu、互動魔王得到／用掉的次數 bdg／bdu（2026-12-21）
@@ -145,9 +145,19 @@
   }
   // 小說（2026-12-20 使用者：小說獎品重複拿、進度每次回到第一章）：以前同步時這些都被丟掉
   //   novelq 每題金幣拿過了、novelqd 每章答完拿過獎品了（兩邊聯集，留比較早的）；novelqp 每章測驗讀到第幾頁（頁數取大、答過的題目聯集）；novelLast 最後讀的章（誰後讀用誰的）
+  // 練習點（PTS20261221）：pt[裝置][日期]{s, gf, gr}，每格只會變多 → 取大的
+  function mergePt(x, y) {
+    if (!x && !y) return {};
+    const o = {};
+    for (const src of [x || {}, y || {}]) for (const [dev, days] of Object.entries(src)) {
+      const od = o[dev] = o[dev] || {};
+      for (const [d, v] of Object.entries(days || {})) { if (!v) continue; const t = od[d] = od[d] || {}; for (const k of Object.keys(v)) if ((+v[k] || 0) > (t[k] || 0)) t[k] = +v[k]; }
+    }
+    return { pt: o };
+  }
   function mergeNovel(x, y) {
     const out = {};
-    for (const f of ['novelq', 'novelqd']) {
+    for (const f of ['novelq', 'novelqd', 'nqp']) {
       const m = { ...((y || {})[f] || {}) };
       for (const [k, v] of Object.entries((x || {})[f] || {})) if (!(k in m) || JSON.stringify(v) < JSON.stringify(m[k])) m[k] = v;
       if (Object.keys(m).length) out[f] = m;
