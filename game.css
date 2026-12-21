@@ -682,4 +682,4 @@ main { padding-bottom: 96px; }
 .fk-fish.fk-jump .fk-body { animation:fkJump .7s ease-in-out 4; }
 @keyframes fkRb { 0% { opacity:0; transform:translateX(-50%) scale(.9); } 15%,75% { opacity:1; transform:translateX(-50%) scale(1); } 100% { opacity:0; } }
 @keyframes fkJump { 0%,100% { transform:translateY(0) rotate(0); } 45% { transform:translateY(-46px) rotate(-12deg); } 60% { transform:translateY(-40px) rotate(8deg); } }
-.g-home:has(.g-qxbar) { flex-wrap: wrap; } .g-home > .g-qxbar { order: 9; flex: 1 0 100%; margin: 0; }   /* 首頁清心印提示：自己一整行放最下面（2026-12-21） */
+.g-home { flex-wrap: wrap; } .g-home > .g-qxbar { order: 9; flex: 1 0 100%; margin: 0; }   /* 首頁清心印提示：自己一整行放最下面（2026-12-21） */

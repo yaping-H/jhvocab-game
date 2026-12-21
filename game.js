@@ -179,10 +179,8 @@ const Game = (() => {
   function qxSync() {
     if (!G.on) return;
     const L = qxLv();
-    if (L <= (G.qxL || 0)) return;
-    G.qxL = L;
-    if (L >= 2 && !G.qxFish && typeof Tank !== 'undefined' && Tank.giftFish) { if (Tank.giftFish('rainbow', 0, 0)) { G.qxFish = 1; setTimeout(() => { try { toast('🌈 清心術第二層：彩虹魚住進你的靈魚池了！', 3500); } catch (e) { /* */ } }, 1800); } }
-    save(true);
+    if (L > (G.qxL || 0)) { G.qxL = L; save(true); }
+    if (L >= 2 && !G.qxFish && typeof Tank !== 'undefined' && Tank.giftFish) { if (Tank.giftFish('rainbow', 0, 0)) { G.qxFish = 1; save(true); setTimeout(() => { try { toast('🌈 清心術第二層：彩虹魚住進你的靈魚池了！', 3500); } catch (e) { /* */ } }, 1800); } }
   }
   // cnnread 呼叫：今天剛拿到第 n 枚清心印（M＝今天的複習組數）→ 每組 2,000 金幣（最多 10 組）、魚缸慶祝、恭喜畫面
   function qxSeal(M, day, n) {
@@ -627,11 +625,11 @@ const Game = (() => {
     save(true);
     return r;
   }
-  function groupDone(q, wasNew) {
+  function groupDone(q, wasNew, isRv) {   // isRv：cnnread 傳來，今天第一次練完的到期複習組（2026-12-21：重練舊組不算今天的組數，免得刷）
     fishNudge();
     const r = { spin: 0, sup: 0, reason: '' };
     if (!G.on) return r;
-    Object.assign(r, dayGroup(!wasNew));
+    if (wasNew || isRv) Object.assign(r, dayGroup(!wasNew));
     if (!chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } else if (G.chq === CH_N - 1) setTimeout(() => chestFound(true), 1500); save(true); }
     xtTick(1);
     if (!wasNew) { r.reason = '這組之前練過了，再練一次不算天機寶鼎的題數（答對新的題目一樣有金幣）。'; return r; }
@@ -1410,7 +1408,7 @@ const Game = (() => {
     founder();
     const s = stats(G.eq);
     const sk = G.accHist.length ? avg(G.accHist) : null;
-    const CB = curBoss(), bp = Math.round(power(G.eq, bossSkill() || 0.75) * zjMult() * sxMult() * fogM(CB)), bossP = bossPow(CB);
+    const CB = curBoss(), bp = Math.round(power(G.eq, bossSkill() || 0.75) * zjMult() * sxMult() * qxMult() * fogM(CB)), bossP = bossPow(CB);
     const h = Tank.hungry(), n = Tank.count();
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>

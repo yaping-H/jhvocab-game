@@ -627,7 +627,6 @@
     } else if (!gr.b.all) s.done[`${t}|${gr.b.date}|${gr.g}`] = gr.ids.length;
     save(s);
     gr.done = true;
-    setTimeout(qxCheck, 0);
   }
   /* 清心印（2026-12-21 使用者「促銷今日複習」）：今天到期的複習組全部練完 → 1 枚清心印（每天最多 1 枚，累計不歸零，存在這個存檔 qxd = { 日期: 組數 }，
      冒險版和單字術是同一份存檔，不會重複拿）。冒險版／單字術另外送每組 2,000 金幣（最多 10 組）；印數累計練成清心術（game.js）。今天沒有到期的複習組就不給 */
@@ -3320,7 +3319,9 @@
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       const wasNew = !!(gr.newIds && gr.newIds.length);
-      r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
+      // rv：今天到期的複習組、而且今天還沒練完過（2026-12-21：重練、單字庫裡的舊組不算今天的組數，免得刷鑰匙拼圖）
+      const rv = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1 && (() => { const dn = (load().done || {})[`${ymd()}|${gr.b.date}|${gr.g}`]; return dn == null || (dn !== true && dn < gr.ids.length); })();
+      r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, rv, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
       let marked = false;
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
@@ -3339,7 +3340,7 @@
         marked = true; r.gst.marked = true; markDone(gr); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       };
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
-      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew); };
+      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv); setTimeout(qxCheck, 0); };
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
       const segs = Practice.segments(curModes());
       let act = 'next', first = true;
@@ -3683,10 +3684,11 @@
         const battleOffer = () => { if (battleOn) Battle.offer(words, gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP)); };
         const duelBtn = false ? '<div style="text-align:center;margin:8px 0"><button class="btn" id="duelGo" style="font-size:17px;padding:10px 18px;border-color:#e0a526;background:#fff4d6;font-weight:700">🎮 聽寫遊戲挑戰</button></div>' : '';
         const duelBind = () => { const b = document.getElementById('duelGo'); if (b) b.onclick = () => duelSeg(r, gr, byId, 'result'); };
+        setTimeout(qxCheck, 900);   // 清心印：等這組的獎品都發完、結算畫面出來再看（2026-12-21）
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
           // 2026-12-19 使用者「遊戲只練了一題怎麼送拉霸」：這一組的練習真的做完（算讀完）才算天機寶鼎、連續三組、活動券；只玩遊戲不算
-          if (!g.gd) g.gd = g.marked && Game.groupDone ? Game.groupDone(g.q, !!g.wasNew) : { spin: 0, sup: 0, reason: g.marked ? '' : '這一組還沒練完（只玩遊戲不算），天機寶鼎和活動券要練完練習題才算。' };
+          if (!g.gd) g.gd = g.marked && Game.groupDone ? Game.groupDone(g.q, !!g.wasNew, !!g.rv) : { spin: 0, sup: 0, reason: g.marked ? '' : '這一組還沒練完（只玩遊戲不算），天機寶鼎和活動券要練完練習題才算。' };
           battleOffer();
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, ...g.gd });
           // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；天機寶鼎留在上面，之後再拉
