@@ -4593,7 +4593,7 @@
 .lm-end svg{display:block;margin:0 auto 2px;filter:drop-shadow(0 4px 0 #0002)}
 .lm-end.open svg{animation:lmPop .7s cubic-bezier(.2,1.6,.4,1) both}
 .lm-tip{font-size:13px;color:#8a6d4b;text-align:center;margin:8px 0 0}
-.lm-foot.lm-two{display:flex;gap:10px}.lm-foot.lm-two .lm-go{flex:1;font-size:18px;padding:12px 6px}.lm-go.lm-again{background:linear-gradient(180deg,#74c0fc,#1c7ed6);box-shadow:0 6px 0 #1864ab}.lm-foot{position:sticky;bottom:0;z-index:6;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#fff0,var(--bg,#f6f7fb) 35%)}
+.lm-foot.lm-two{display:flex;gap:10px}.lm-foot.lm-two .lm-go{flex:1;font-size:16px;padding:12px 4px;white-space:nowrap}.lm-foot.lm-two .lm-go small{white-space:normal}.lm-go.lm-again{background:linear-gradient(180deg,#74c0fc,#1c7ed6);box-shadow:0 6px 0 #1864ab}.lm-foot{position:sticky;bottom:0;z-index:6;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#fff0,var(--bg,#f6f7fb) 35%)}
 .lm-go{display:block;width:100%;border:0;border-radius:20px;background:linear-gradient(180deg,#ffa94d,#f76707);color:#fff;font:inherit;font-size:21px;font-weight:900;padding:13px 10px;box-shadow:0 6px 0 #c2410c;cursor:pointer}
 .lm-go:active{transform:translateY(3px);box-shadow:0 3px 0 #c2410c}.lm-go small{display:block;font-size:14px;font-weight:700;opacity:.95;margin-top:2px}
 .lm-fin{position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 40%,#fff3bfee,#1b1a2ee6 72%);display:flex;align-items:center;justify-content:center;padding:18px}
