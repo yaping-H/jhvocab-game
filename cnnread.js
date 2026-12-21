@@ -1909,10 +1909,11 @@
   .cnr-vid > div.spk-p:not(.mini) { inset:0; max-height:none; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; padding:44px 14px 12px; }
   .spk-en { font-size:30px; line-height:1.3; font-weight:700; margin:2px 0 6px; max-width:100%; }
   .spk-en .ok { color:#8ce99a; } .spk-en .no { color:#ffa8a8; text-decoration:underline wavy #ff6b6b; }
+  .spk-en.live span { transition:color .15s; } .spk-en.live .ok { color:#69db7c; text-shadow:0 0 10px rgba(105,219,124,.6); } .spk-en.live .no { color:#fff; text-decoration:none; }   /* 念的時候原句即時變綠（2026-12-21 使用者） */
   .spk-st { font-size:18px; margin:2px 0 6px; }
   .spk-turn { display:inline-flex; align-items:center; gap:8px; background:#ff922b; color:#fff; font-size:26px; font-weight:900; padding:6px 22px; border-radius:999px; margin:4px 0 8px; box-shadow:0 0 0 0 rgba(255,146,43,.7); animation:spkRing 1.3s ease-out infinite; }
   @keyframes spkRing { 0% { box-shadow:0 0 0 0 rgba(255,146,43,.75); } 100% { box-shadow:0 0 0 18px rgba(255,146,43,0); } }
-  .spk-heard { font-size:30px; line-height:1.3; font-weight:700; color:#fff; margin:2px 0 10px; } .spk-heard b { color:#ffe066; }
+  .spk-heard { font-size:30px; line-height:1.3; font-weight:400; color:#adb5bd; margin:2px 0 10px; } .spk-heard b { color:#ced4da; font-weight:400; }   /* 自己念的字：一樣大、灰色、不粗體（2026-12-21 使用者） */
   .spk-b button.mine { background:#ffe066; color:#3b2a00; }
   .spk-auto { display:inline-flex; align-items:center; gap:6px; font-size:15px; color:#e3e9f7; margin-top:8px; cursor:pointer; } .spk-auto input { width:18px; height:18px; }
   .spk-b { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
@@ -2109,7 +2110,7 @@
         return;
       }
       const btns = '<div class="spk-b">' + tail;
-      show(`<div class="spk-en">${enHtml(i)}</div><div class="spk-turn"><span class="spk-mic">🎤</span> 換你念！</div><div class="spk-heard" id="spkHeard"></div>${btns}${autoBox()}`);
+      show(`<div class="spk-en live" id="spkEn">${enHtml(i)}</div><div class="spk-turn"><span class="spk-mic">🎤</span> 換你念！</div><div class="spk-heard" id="spkHeard"></div>${btns}${autoBox()}`);
       if (S.mine) { URL.revokeObjectURL(S.mine); S.mine = null; }
       S.recUsed = false;
       await recStart();
@@ -2126,6 +2127,7 @@
         const alts = Math.max(...rs.map(x => x.length));
         for (let a = 0; a < alts; a++) score(rs.map(x => (x[a] || x[0]).transcript).join(' '));
         const h = document.getElementById('spkHeard'); if (h) h.textContent = '你說：' + heard;
+        const en = document.getElementById('spkEn'); if (en && best[1]) en.innerHTML = enHtml(i, best[1]);   // 一邊念，原句念到的字一邊變綠
         if (spkPassOK(best[0], tw.length)) { done = true; clearTimeout(timer); stopRec(); setTimeout(() => recStop().then(() => judge(g, i, tw, best, heard)), 350); }   // 多錄 0.35 秒，最後一個字不會被切掉   // 已經對了：不用等他停
       };
       r.onerror = e => {
