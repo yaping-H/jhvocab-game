@@ -176,7 +176,10 @@ const Battle = (() => {
     if (!words.length || words.length + padW.length < 4) { if (typeof toast === 'function') toast('這組的字太少，不能對戰'); return; }
     const st = hasGame() && Game.heroStats ? Game.heroStats() : { atk: 0, def: 0 };
     const maxHp = 100 + 2 * st.def;
-    F = { words, pad: padW, pool: [], mob, foeHp: mob.hp, hp: maxHp, maxHp, atk: 10 + st.atk, def: st.def, streak: 0, best: 0, items: TRIAL(), busy: false, over: false, q: null, t0: 0, taps: 0, combo: false };
+    // 御時術（2026-12-21 使用者）：敵人變慢 5／10／15／20% → 快攻、連擊的時間變長，敵人反擊也慢一點（cnnread.js CnnRead.yushi 從存檔算）
+    let Y = null; try { Y = window.CnnRead && CnnRead.yushi ? CnnRead.yushi() : null; } catch (e) { /* */ }
+    const slow = Y && Y.slow > 0 ? Y.slow : 0;
+    F = { words, pad: padW, pool: [], mob, foeHp: mob.hp, hp: maxHp, maxHp, atk: 10 + st.atk, def: st.def, streak: 0, best: 0, items: TRIAL(), busy: false, over: false, q: null, t0: 0, taps: 0, combo: false, slow, sk: 1 / (1 - slow), ysName: slow ? Y.ysName : '' };
     const el = document.createElement('div');
     el.id = 'btWrap';
     el.innerHTML = `
@@ -203,6 +206,7 @@ const Battle = (() => {
     $('#btArena').addEventListener('pointerdown', tap);
     bars(); items();
     say(`${mob.name}擋住了你的去路！答對單字就能出招。`);
+    if (F.slow) { const s2 = document.createElement('div'); s2.className = 'bt-say small'; s2.style.color = '#4dabf7'; s2.textContent = `⏳ ${F.ysName}：${mob.name}的動作變慢 ${Math.round(F.slow * 100)}%`; $('#btQ').appendChild(s2); }
     setTimeout(ask, 900);
   }
 
@@ -243,7 +247,7 @@ const Battle = (() => {
     F.busy = true;
     const { w, opts } = F.q;
     const ok = opts[i] === w;
-    const fast = Date.now() - F.t0 < 3000;
+    const fast = Date.now() - F.t0 < 3000 * F.sk;   // 御時術：快攻的時間變長
     for (const b of document.querySelectorAll('.bt-opt')) { b.disabled = true; if (opts[+b.dataset.i] === w) b.classList.add('ok'); }
     if (ok) {
       F.streak++; F.best = Math.max(F.best, F.streak);
@@ -260,7 +264,7 @@ const Battle = (() => {
         const d = Math.max(2, Math.round(F.mob.atk - F.def / 2));
         hit('foe', d, '', F.mob.lines[Math.floor(Math.random() * F.mob.lines.length)]);
         setTimeout(() => (F.hp <= 0 ? end(false) : ask()), 1100);
-      }, 700);
+      }, Math.round(700 * F.sk));
     }
     bars();
   }
@@ -301,7 +305,7 @@ const Battle = (() => {
       F.combo = false; $('#btCombo').hidden = true;
       if (F.taps) pop('onfoe', `${F.taps} 連擊！`, '');
       F.foeHp <= 0 ? end(true) : ask();
-    }, COMBO_MS);
+    }, Math.round(COMBO_MS * F.sk));   // 御時術：連擊的時間變長
   }
   function tap(e) {
     if (!F || !F.combo || F.over || F.taps >= COMBO_MAX) return;

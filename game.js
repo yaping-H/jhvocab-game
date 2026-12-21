@@ -226,7 +226,7 @@ const Game = (() => {
       S < 10 ? `再讀 ${sxLeft()} 章小說，神識就能再升一層` : S === 10 ? '讀到九上第 2 課，拿到「比武小本子」就能突破成「神識・圓滿」' : '', '#0b2a4a');
   }
   function celebrate(icon, title, body, next, bg) {
-    const d = document.createElement('div');
+    const d = document.createElement('div'); d.className = 'g-celeb';
     d.style.cssText = `position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle,${bg || '#4a3500'}f0,#000e);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px`;
     d.innerHTML = `<div style="font-size:72px;line-height:1;animation:gzjpop .6s ease-out">${icon}</div>
       <div style="font-size:1.6em;font-weight:800;color:#ffd666;text-shadow:0 0 14px #f2c94c;margin:12px 0 6px">${title}</div>${body}
@@ -1442,6 +1442,7 @@ const Game = (() => {
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
+          ${yzTxt() ? `<div class="g-statline">📜 ${yzTxt()}</div>` : ''}${ysTxt() ? `<div class="g-statline">⏳ ${ysTxt()}</div>` : ''}
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
           <!-- 2026-12-20 使用者：寶箱、玄鐵爐分成兩顆圖片按鈕（沒找到寶箱／還沒有爐子就是灰的），按進去才去開、去煉 -->
           <div class="g-tiles"><button class="g-tile ${chf() ? 'on' : ''}" id="gMineChest"><span class="g-tile-pic">${CHEST_SVG}</span><b>${chf() ? (keys() ? '🎁 可以打開了！' : '🎁 找到寶箱') : '再練 ' + chLeft() + ' 組找到寶箱'}</b><small>🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</small></button><button class="g-tile ${G.lu ? 'on' : ''}" id="gMineFurn"><span class="g-tile-pic">${LU_PIC}</span><b>${G.lu ? '🔥 玄鐵爐・去煉' : '還沒有玄鐵爐'}</b><small>${G.lu ? `📜${G.zf || 0}・🔴${G.rbd || 0}・✨${G.xf || 0}` : `⛏️ 玄鐵碎片 ${G.xt || 0}/${XT_NEED}`}</small></button></div>
@@ -1605,6 +1606,13 @@ const Game = (() => {
     $('#gBiGo').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { /* */ } (G.bi = G.bi || {})[id] = 1; save(true); go(); };
     $('#gBack').onclick = () => { try { speechSynthesis.cancel(); } catch (e) { /* */ } back(); };
   }
+  // 光陰沙（2026-12-21 使用者，原名光陰沙漏）：可用＝拿到的 G.hg − 用掉的 G.hgu（新欄位，在靈魚池撒）
+  const hgLeft = () => Math.max(0, (G.hg || 0) - (G.hgu || 0));
+  // 御字術、御時術、御時碎片、龜石：由 cnnread.js 從存檔即時算（CnnRead.yushi）
+  const YS = () => { try { return (window.CnnRead && CnnRead.yushi && CnnRead.yushi()) || { frag: G.ys || 0, stone: 0, ys: 0, yz: 0 }; } catch (e) { return { frag: G.ys || 0, stone: 0, ys: 0, yz: 0 }; } };
+  const ysTxt = () => { try { return (window.CnnRead && CnnRead.ysLine && CnnRead.ysLine()) || ''; } catch (e) { return ''; } };
+  const yzTxt = () => { try { return (window.CnnRead && CnnRead.yzLine && CnnRead.yzLine()) || ''; } catch (e) { return ''; } };
+  const gsPic = () => { try { return `<span style="display:inline-block;width:1.5em;line-height:0">${CnnRead.gsPic()}</span>`; } catch (e) { return '🪨'; } };
   // 🎒 儲物袋（2026-12-20 使用者「應該要有一個寶物空間」「每個寶物也可以有描述」）：機緣道具、丹藥材料、法寶三格
   function showBag(back) {
     const got = t => nit(t.k) || (G.itg || {})[t.k];
@@ -1619,8 +1627,8 @@ const Game = (() => {
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
       ['🎟️', '活動券', tkLeft(), '參加活動用。'],
       ['🎫', '特級活動券', G.ticket2 || 0, '參加靈魚池音樂會用。每天累計練完 3 組（要有複習）送 1 張。'],
-      ...(G.ys ? [['⏳', '御時碎片', G.ys, '？？？ 似乎與時間有關…']] : []),
-      ...(G.hg ? [['⌛', '光陰沙漏', G.hg, '跟讀念完一整部影片得到的。似乎和時間的力量有關…']] : []),
+      ...(YS().frag ? [['⏳', '御時碎片', YS().frag, `文法練時態，每一式第一次練完得 1 片（不會消耗）。${ysTxt()}`]] : []),
+      ...(G.hg ? [['⌛', '光陰沙', hgLeft(), `跟讀念完一整部影片得 1 份（已得 ${G.hg} 份、用掉 ${G.hgu || 0} 份）。到靈魚池按「⌛ 撒一份光陰沙」，整缸的魚 24 小時長得更快。`]] : []),
     ];
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
     const treas = [
@@ -1628,13 +1636,15 @@ const Game = (() => {
       card('🌸', qxLv() ? qxName(qxLv()) : '清心術', null, qxTxt(), !qxLv()),
       sxLv() ? card('👂', sxName(sxLv()), null, sxTxt(sxLv()) + '。' + (sxLv() < 10 ? `再讀 ${sxLeft()} 章小說升一層。` : sxLv() === 10 ? '讀到九上第 2 課拿到「比武小本子」就能突破成神識・圓滿。' : '')) : card('👂', '神識', null, '還沒有：讀完小說第 1 章就能領悟。', true),
       zjLv() ? card('📜', zjName(zjLv()), null, zjTxt(zjLv()) + '。' + (zjLv() < 10 ? `再 ${zjLeft().toLocaleString()} 單字點升一層。` : zjLv() === 10 ? `放 ${ZJ_NEED} 片字訣碎片進玄鐵爐，突破成字訣術・圓滿。` : '')) : card('📜', '字訣術', null, '還沒有：讀完小說第 1 章，拿到「父親的書」就能學會。', true),
+      (Y => card('📜', Y.yz ? (Y.yz >= 10 ? '御字術・圓滿' : `御字術 第 ${Y.yz} 層`) : '御字術', null, yzTxt() || '在「文法」練熟招式就能修練。', !Y.yz))(YS()),
+      (Y => card('⏳', Y.ys ? `御時術 第${'一二三四'[Y.ys - 1]}層` : '御時術', null, Y.ys ? ysTxt() : Y.stone ? `集滿 10 片御時碎片就能領悟（現在 ${Y.frag} 片）。` : Y.frag ? '御時碎片似乎還缺一個契機……' : '？？？ 似乎與時間有關……', !Y.ys))(YS()),
       ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`)),
     ];
     screen(`<div class="stack g-page">
       <h2 style="margin:0">🎒 儲物袋</h2>
       <h3 style="margin:6px 0 0">📖 機緣道具 ${NIT.filter(got).length} / ${NIT.length}</h3>
       <p class="muted small" style="margin:0">${NIT.every(got) ? '全部找到了！' : '機緣藏在小說裡……讀完故事裡出現它的那一課，它就會來找你。'}</p>
-      <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}</div>
+      <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}${YS().stone ? card(gsPic(), '龜石', null, '溫潤又沉穩的石頭，能讓時間的碎片聚在一起（御時術的契機）。永久持有，不會消耗。') : ''}</div>
       <h3 style="margin:6px 0 0">💊 丹藥和材料</h3>
       <div class="g-shop">${mats.map(x => card(...x, x[2] ? false : 'fade')).join('')}</div>
       <h3 style="margin:6px 0 0">🏺 法寶</h3>
@@ -2081,7 +2091,7 @@ const Game = (() => {
     save(true); hud();
     return { got };
   }
-  return { lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); },   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); }, hgLeft: () => hgLeft(), useHg: () => { if (hgLeft() <= 0) return false; G.hgu = (G.hgu || 0) + 1; save(true); hud(); return true; },   /* 光陰沙：靈魚池撒一份（2026-12-21） */   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

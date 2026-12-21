@@ -2096,16 +2096,13 @@ window.Gram = (() => {
   const GAP = [1, 3, 7, 15, 30];   // 練熟以後隔幾天複習
   let O = null, root = null;
   const st = () => { const g = O.get() || {}; g.m = g.m || {}; return g; };
-  // 御字術層數（2026-12-20 使用者「一開始比較容易晉層，後來比較難」）：照所選版本「整課練熟」的課數
-  // 第 1、2 層各 1 課，第 3、4 層各 2 課，第 5、6 層各 3 課，第 7、8 層各 4 課，第 9、10 層各 5 課（共 30 課）；跳著練也算
-  const LV_NEED = [1, 2, 4, 6, 9, 12, 16, 20, 25, 30];
-  function lessonsDone() {
-    const g = st(), v = g.ver || 'k', les = {};
-    for (const x of LIST) { if (!x[v]) continue; const k = x[v].join('-'); (les[k] = les[k] || []).push(x); }
-    return Object.values(les).filter(xs => xs.every(x => x.id && (g.m[x.id] || {}).ok)).length;
-  }
-  const lvl = () => { const n = lessonsDone(); return LV_NEED.filter(t => n >= t).length; };
-  const nextNeed = () => { const n = lessonsDone(), t = LV_NEED.find(t => n < t); return t ? t - n : 0; };
+  // 御字術層數（2026-12-21 使用者定案，取代「練成幾課」）：累計練熟的招數（國中＋高中、所有課本版本合計，不同招各算一次）
+  // 門檻 5/12/22/35/50/64（第 1～6 層，國中 64 招）、95/130/165/199（第 7～10 層，高中）；第 10 層＝御字術・圓滿。每次即時算，不另外存
+  const LV_NEED = [5, 12, 22, 35, 50, 64, 95, 130, 165, 199];
+  const movesDone = () => { const g = st(); return MOVES.filter(m => (g.m[m.id] || {}).ok).length; };
+  const lvl = () => { const n = movesDone(); return LV_NEED.filter(t => n >= t).length; };
+  const nextNeed = () => { const n = movesDone(), t = LV_NEED.find(t => n < t); return t ? t - n : 0; };
+  const lvName = L => (L >= 10 ? '御字術・圓滿' : `御字術第 ${L} 層`);
   const due = m => m && m.ok && m.next && today() >= m.next;
   const say = t => { try { if (O.say) O.say(t); } catch (e) { /* */ } };
   // 整張卡念出來（2026-12-20 使用者「上面才是最重要的反而更需要念」）：標題＋說明用中文（台灣）語音念（中英混合照念），再用英文念例句
@@ -2162,29 +2159,21 @@ window.Gram = (() => {
 .gr-why{margin-top:10px;padding:8px 10px;border-radius:10px;background:#f4f6fa}.gr-bar{height:6px;border-radius:3px;background:#e6e9ef;overflow:hidden}.gr-bar i{display:block;height:100%;background:#f2c94c}`;
     document.head.appendChild(s);
   }
-  /* 御時碎片（2026-12-20 使用者「先鋪陳…唸到跟時態相關的就送 御時碎片？先不解釋」）：每一招「時態」第一次練熟就送 1 片（2026-12-20 使用者「送的時機應該是每個訣」，國中共 8 片），
-     說明只寫「？？？ 似乎與時間有關…」，目前沒有作用（之後做讓敵人變慢、自己變快的時間能力）。記在文法存檔 g.ys（片數）、g.ysm（哪幾招送過）（只加不改），
-     冒險版／單字術另外放進儲物袋（Game.addYs）；一般版沒有儲物袋，就顯示在文法頁上面 */
-  const TENSE = ['g7a_ing', 'g7b_pres', 'g7b_past', 'g7b_irr', 'g8a_pastprog', 'g8a_will', 'g8b_used', 'g9a_perf'];   // g9a_perf＝現在完成式（九上）
-  function ysCheck(pop) {
-    const g = st();
-    g.ysm = g.ysm || {};
-    const nw = TENSE.filter(id => (g.m[id] || {}).ok && !g.ysm[id]);
-    if (!nw.length) return;
-    nw.forEach(id => { g.ysm[id] = 1; g.ys = (g.ys || 0) + 1; try { if (typeof Game !== 'undefined' && Game.addYs) Game.addYs(); } catch (e) { /* */ } });
-    O.set(g);
-    if (!pop) return;
+  /* 御時碎片（2026-12-21 使用者定案，取代「每練熟一招時態送 1 片」）：8 個時態招（TENSE）裡，每一「式」第一次真正練完（跳過的不算）＝1 片，約 47 片。
+     就是 g.fd["招:式"] 的第一次完成紀錄，片數由 cnnread.js 的 CnnRead.yushi() 即時算（舊的 g.ys／冒險版 G.ys 取大的，不扣）；碎片不會被用掉。
+     舊的 g.ys、g.ysm 欄位留著不刪，也不再加。御時術（要先有龜石）在 cnnread.js */
+  const TENSE = ['g7a_ing', 'g7b_pres', 'g7b_past', 'g7b_irr', 'g8a_pastprog', 'g8a_will', 'g8b_used', 'g9a_perf'];   // g9a_perf＝現在完成式（九上）；被動不算
+  const YI = () => { try { return window.CnnRead && CnnRead.yushi ? CnnRead.yushi() : null; } catch (e) { return null; } };
+  function ysPop(f0) {   // 不擋畫面的小提示：「獲得御時碎片 ×1」（舊存檔片數比較多、這一式沒讓總數變多就不跳）
+    const Y = YI(); if (Y && f0 != null && Y.frag <= f0) return;
     const el = document.createElement('div');
-    el.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px';
-    el.innerHTML = `<div style="background:#1d2433;color:#fff;border-radius:18px;padding:20px;max-width:340px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)">
-      <div style="font-size:64px;line-height:1.1">⏳</div><h2 style="margin:8px 0;font-size:22px">得到 ${nw.length} 片「御時碎片」</h2><div class="small" style="color:#c9d3ff">（你有 ${g.ys} 片）</div>
-      <p style="margin:6px 0 14px;line-height:1.6;color:#c9d3ff">？？？<br>似乎與時間有關…</p>
-      <button class="btn primary" type="button" style="font-size:18px;padding:10px 16px;width:100%">收下</button></div>`;
+    el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:9997;background:linear-gradient(135deg,#1c3f8a,#4dabf7);color:#fff;border-radius:16px;padding:12px 18px;box-shadow:0 8px 28px rgba(28,63,138,.45);font-weight:800;font-size:18px;text-align:center;pointer-events:none;transition:opacity .4s,transform .4s;opacity:0';
+    el.innerHTML = `⏳ 獲得御時碎片 ×1${Y ? `<div style="font-size:13px;font-weight:600;opacity:.9;margin-top:2px">共 ${Y.frag} 片${Y.stone ? '' : '・似乎還缺一個契機……'}</div>` : ''}`;
     document.body.appendChild(el);
-    el.querySelector('button').onclick = () => el.remove();
+    requestAnimationFrame(() => { el.style.opacity = '1'; el.style.transform = 'translateX(-50%) translateY(-6px)'; });
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 2200);
   }
   function home() {
-    ysCheck(true);
     const g = st(), L = lvl(), v = g.ver || 'k';
     const rows = LIST.filter(x => x[v]).sort((a, b) => a[v][0] - b[v][0] || a[v][1] - b[v][1] || a[v][2] - b[v][2] || LIST.indexOf(a) - LIST.indexOf(b));
     let last = '', html = '';
@@ -2197,8 +2186,8 @@ window.Gram = (() => {
       html += `<button class="gr-mv" data-i="${i}"><span class="gr-ic">${m.ic || ['🗣️', '📯', '💪', '⏳'][i] || '📜'}</span><span><b>${m.name}</b>${tag}<br><span class="small">${esc(m.sub)}</span></span></button>`;
     }
     root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>
-      <div class="gr-yu small">每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。一課的招式全部練熟，這一課就練成了；練成的課越多，<b>御字術</b>層數越高（前面升得快、後面慢，效果之後開放）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>御字術第 ${L} 層</b>（已練成 ${lessonsDone()} 課${L < 10 ? `，再練成 ${nextNeed()} 課升下一層` : ''}）</div>
-      ${g.ys ? `<div class="small" style="margin:4px 0;color:#6b5bd6">⏳ 御時碎片 × ${g.ys}　<span class="muted">？？？ 似乎與時間有關…</span></div>` : ''}
+      <div class="gr-yu small">每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。練熟的招越多，<b>御字術</b>層數越高（國中 64 招到第 6 層，高中練完才走完 10 層）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>${lvName(L)}</b>（已練熟 ${movesDone()} 招${L < 10 ? `，下一層需 ${LV_NEED[L]} 招，還差 ${nextNeed()} 招` : ''}）</div>
+      ${(() => { const Y = YI(), t = Y && window.CnnRead && CnnRead.ysLine ? CnnRead.ysLine() : ''; return t ? `<div class="small" style="margin:4px 0;color:#1c3f8a">⏳ ${t}</div>` : ''; })()}
       <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="gr-qm"><span class="small muted">練習模式</span><br>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
       <div class="stack" style="gap:8px">${html}</div>
@@ -2299,9 +2288,10 @@ window.Gram = (() => {
   const FGRP = 6;
   const hasGame = () => typeof Game !== 'undefined' && Game.groupDone && Game.resultHtml && !(Game.on && !Game.on());
   function formCount(m, i, q0, ok0, c0, cb) {
-    if (!hasGame()) return cb();
     const g = st(), key = m.id + ':' + i; g.fd = g.fd || {};
     if (g.fd[key]) return cb();
+    if (TENSE.includes(m.id)) { const f0 = (YI() || {}).frag; setTimeout(() => ysPop(f0), 300); }   // 御時碎片 ×1（2026-12-21：時態的每一式第一次練完）
+    if (!hasGame()) { g.fd[key] = 1; O.set(g); return cb(); }   // 一般版：只記「練過這一式」（御時碎片用），沒有一組的獎勵
     const dq = Math.max(0, run.q - q0), dok = Math.max(0, run.ok - ok0), dc = Math.max(0, run.coins - c0);
     run.q -= dq; run.ok -= dok; run.coins -= dc;
     g.fd[key] = 1; g.fc = (g.fc || 0) + 1; g.fq = (g.fq || 0) + dq; g.fok = (g.fok || 0) + dok; g.fcn = (g.fcn || 0) + dc;
@@ -2473,7 +2463,7 @@ window.Gram = (() => {
     const L = lvl();
     root.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:48px">${pass ? '🎉' : '💪'}</div>
       <h3 class="gr-h">${m.name}・總複習：答對 ${ok} / ${n}</h3>
-      <p>${pass ? (was ? `複習過關！下次 ${GAP[r.n]} 天後再複習。` : (L > L0 ? `練熟了！這一課練成，<b>御字術升到第 ${L} 層</b>！` : `練熟了！${L < 10 ? `再練成 ${nextNeed()} 課，御字術升第 ${L + 1} 層。` : ''}`)) : `要答對 ${need} 題才算練熟${skipped ? '（有跳過的式，要 9 成）' : ''}。${revWrong.size ? `先回去練答錯的 ${revWrong.size} 式，再做一次總複習！` : '再練一次吧！'}`}</p>
+      <p>${pass ? (was ? `複習過關！下次 ${GAP[r.n]} 天後再複習。` : (L > L0 ? `練熟了！<b>${lvName(L)}</b>！` : `練熟了！${L < 10 ? `再練熟 ${nextNeed()} 招，御字術升第 ${L + 1} 層。` : ''}`)) : `要答對 ${need} 題才算練熟${skipped ? '（有跳過的式，要 9 成）' : ''}。${revWrong.size ? `先回去練答錯的 ${revWrong.size} 式，再做一次總複習！` : '再練一次吧！'}`}</p>
       <div class="stack" style="gap:8px">${!pass && revWrong.size ? `<button class="btn primary big" id="grWrong">📖 練答錯的 ${revWrong.size} 式 → 重考</button>` : ''}<button class="btn ${!pass && revWrong.size ? '' : 'primary big'}" id="grAgain" ${!pass && revWrong.size ? 'hidden' : ''}>${pass ? '再練一次' : '從第 1 式再練一次'}</button>${pass || revWrong.size ? '' : '<button class="btn" id="grRev">直接再做一次總複習</button>'}<button class="btn" id="grHome">回招式列表</button></div></div>`;
     root.querySelector('#grAgain').onclick = () => form(m, 0);
     const rv = root.querySelector('#grRev'); if (rv) rv.onclick = () => review(m);
@@ -2482,7 +2472,6 @@ window.Gram = (() => {
     const wb = root.querySelector('#grWrong'); if (wb) wb.onclick = () => { clearTimeout(autoT); const L2 = [...revWrong].sort((a, b) => a - b); queue = L2.slice(1); form(m, L2[0]); }; if (rv) rv.onclick = () => { clearTimeout(autoT); review(m); };
     if (pass && !was && L > L0 && O.levelUp) O.levelUp(L);
     const rw = pass ? reward(m, !was, !was) : (run = { q: 0, ok: 0, coins: 0 }, {});   // 整招獎勵只在總複習過關時給（2026-12-20 使用者）
-    if (pass && !was && TENSE.includes(m.id)) setTimeout(() => ysCheck(true), 800);
     if (O.lm) { clearTimeout(autoT); O.lm(m, pass, root); return; }   // 學習地圖：這課還有下一招就接，沒有就回地圖（cnnread.js lmRun）
     const nm = nextMove(m); clearTimeout(autoT);
     // 2026-12-20 使用者「可以讓他選要不要去重考 不然有些人只想趕進度」：沒過也可以先往下一招（這招保持沒練熟、沒獎勵，之後再回來考）

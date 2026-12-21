@@ -145,6 +145,13 @@ const Tank = (() => {
   // 存檔只新增 T.af = 'YYYY-MM-DD'（哪一天有效）、T.afAt = 啟用的時間。隔天就失效，要再用一張券。
   const twDay = (t = Date.now()) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
   const afOn = () => T.af === twDay();
+  /* 光陰沙（2026-12-21 使用者）：魚缸按「⌛ 撒一份光陰沙」用掉 1 份（冒險版 G.hgu＋1），整缸的魚 24 小時長大加速：
+     倍率照御時術層數 ×1.5／2／2.5／3（還沒有御時術 ×1.5）；加速中再撒＝從結束時間往後再加 24 小時。
+     撒下時，卡在「靈氣已滿・缺契機」的魚馬上進化到二階（這就是契機）。存檔只新增 T.hgs（開始）、T.hgb（結束）。魚缸不會產出任何「術」的道具。 */
+  const HG_MS = 24 * 36e5;
+  const hgOn = (t = Date.now()) => (+T.hgb || 0) > t && t >= (+T.hgs || 0);
+  const hgMult = () => { try { const Y = window.CnnRead && CnnRead.yushi && CnnRead.yushi(); return (Y && Y.fish) || 1.5; } catch (e) { return 1.5; } };
+  const hgLeft = () => { try { return typeof Game !== 'undefined' && Game.hgLeft ? Game.hgLeft() : 0; } catch (e) { return 0; } };
   const dayNo = t => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 864e5);   // 跟 app.js 的 today() 一樣，只是可以算別的時間
   const canEat = () => T.fish.some(f => full(f) < 0.95);        // 不是全飽就可以餵
   const count = () => T.fish.length;
@@ -258,7 +265,7 @@ const Tank = (() => {
     const col = CL[T.color] || COLORS[0];
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">
         <div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
-        <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${f.ad}/${EVO_DAYS[f.e]}`) : `👑 ${EVO[f.sp][1]}`}</div>
+        <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${Math.floor(f.ad)}/${EVO_DAYS[f.e]}`) : `👑 ${EVO[f.sp][1]}`}</div>
         <div class="fk-drop">吐 ${dropIcons(f.sp)}</div>
         <div class="fk-body">${f.e ? CROWN : ''}${fishSvg(f.sp, Math.round(Math.min(innerWidth * 0.36, (f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * 2 * (innerWidth >= 900 ? 1.35 : 1) * SCALE[f.g] * EVO_SCALE[f.e]) * FISH_K), f.col)}</div></div>`).join('');
     const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${g.k ? dropIcon(g, 24) : gemSvg(g.sp)}</div>`).join('');
@@ -276,6 +283,7 @@ const Tank = (() => {
         ${fishHtml}
         ${T.up.includes('bubbles') ? '<div class="fk-machine"></div>' : ''}
         ${afOn() ? FEEDER : ''}
+        ${hgOn() ? `<div class="fk-hgfx" aria-hidden="true"><i></i><i></i><i></i></div><button class="fk-hgt" id="fkHgT" type="button">⌛ <b>${hgLeftTxt()}</b>　×${hgMult()}</button>` : ''}
         <div class="fk-sand"></div>
         <div id="fkFx"></div>
         ${T.fish.length ? '' : '<div class="fk-empty">靈魚池還是空的～<br>去「靈魚池商店」買第一條魚吧！</div>'}
@@ -286,6 +294,7 @@ const Tank = (() => {
         <span class="fk-sp"><span class="fk-gems" id="fkGems">${gemBar()}</span></span>
         <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
         ${T.spring ? `<button class="fk-mini" id="fkSpring" ${T.fish.length ? '' : 'disabled'}>💧 靈泉 ${T.spring}</button>` : ''}
+        ${hgLeft() > 0 ? `<button class="fk-mini fk-hgb" id="fkHg" ${T.fish.length ? '' : 'disabled'}>⌛ 撒一份光陰沙（${hgLeft()}）</button>` : ''}
         ${canEdit ? '<button class="fk-mini" id="fkEdit">🛠️ 布置</button>' : ''}
         <button class="fk-mini" id="fkBox">📦 收納 ${T.box.length}</button>
         <button class="fk-mini" id="fkShop">🛒 商店</button>
@@ -298,6 +307,9 @@ const Tank = (() => {
     $('#fkFeed').onclick = () => feed();
     $('#fkBox').onclick = () => showBox();
     const spb = document.getElementById('fkSpring'); if (spb) spb.onclick = useSpring;
+    const hgb = document.getElementById('fkHg'); if (hgb) hgb.onclick = useHg;
+    const hgt = document.getElementById('fkHgT'); if (hgt) hgt.onclick = () => toast(`⌛ 光陰沙加速中：魚長大 ×${hgMult()}，還有 ${hgLeftTxt()}`, 2600);
+    hgCss(); hgWatch();
     $$('.fk-fish').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); poke(+el.dataset.i, el); }));
     $$('.fk-decor').forEach(el => dragDecor(el));
     const eb = document.getElementById('fkEdit');
@@ -676,14 +688,15 @@ const Tank = (() => {
   // 餵一條魚（t = 餵的時間）：一天第一次餵才算長大／進化／吐寶物的進度
   function feedFish(f, t, out) {
     const day = dayNo(t), alive = 1 - (t - (f.ft || 0)) / (EMPTY_H * 36e5) > 0, wasAdult = f.g >= 3;
+    const inc = hgOn(t) ? hgMult() : 1;   // 光陰沙加速中：這一天算 1.5～3 天
     if (f.ld !== day) {
       if (wasAdult) {
-        f.ad = (f.ad || 0) + 1;
+        f.ad = (f.ad || 0) + inc;
         // 第二次進化不會自動發生（2026-12-21 使用者「總之不能讓他們升 要說還缺契機」）：滿 30 天只顯示「靈氣已滿…還缺一個契機」；已經進化過的魚不變
         if (f.e < 1 && f.ad >= EVO_DAYS[0]) { f.e++; out.evolved.push(f); }
         if (alive) for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); out.gems++; }
       }
-      f.st = alive ? (f.st || 0) + 1 : 1;   // 沒有餓到躺平就算連續
+      f.st = alive ? (f.st || 0) + inc : 1;   // 沒有餓到躺平就算連續
       f.ld = day;
       if (f.g < 3 && f.st >= GROW_DAYS) { f.g++; f.st = 0; out.grown.push(f); }
       if (f.g >= 3) f.st = 0;
@@ -854,6 +867,64 @@ const Tank = (() => {
     return true;
   }
 
+  const hgLeftTxt = () => { const ms = Math.max(0, (+T.hgb || 0) - Date.now()), h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4); return h >= 24 ? `${Math.floor(h / 24)} 天 ${h % 24} 小時` : `${h}:${String(m).padStart(2, '0')}`; };
+  function hgCss() {
+    if (document.getElementById('fkHgCss')) return;
+    const st = document.createElement('style'); st.id = 'fkHgCss';
+    st.textContent = `.fk-hgfx{position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 35%,rgba(255,214,90,.30),transparent 70%);box-shadow:inset 0 0 50px rgba(255,200,60,.45);animation:fkHgGlow 4s ease-in-out infinite alternate}
+.fk-hgfx i{position:absolute;left:50%;top:45%;width:30%;aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,220,110,.85);box-shadow:0 0 12px rgba(255,214,90,.6);transform:translate(-50%,-50%) scale(.2);opacity:0;animation:fkHgRip 4.5s ease-out infinite}
+.fk-hgfx i:nth-child(2){animation-delay:1.5s}.fk-hgfx i:nth-child(3){animation-delay:3s}
+.fk-hgt{position:absolute;right:8px;top:calc(64px + env(safe-area-inset-top));z-index:6;border:1.5px solid rgba(255,214,90,.85);background:rgba(40,28,0,.55);color:#ffe8a3;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;cursor:pointer}
+.fk-hgt b{font-variant-numeric:tabular-nums}.fk-mini.fk-hgb{background:linear-gradient(#fff3c4,#ffd43b);border-color:#d4a017;color:#4a3500;font-weight:800}
+.fk-sandfall{position:absolute;top:-8px;width:4px;height:4px;border-radius:50%;background:#ffd43b;box-shadow:0 0 6px 2px rgba(255,214,90,.8);pointer-events:none;z-index:7;animation:fkSandFall linear forwards}
+.fk-evo{position:fixed;inset:0;z-index:2147483050;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:24px;background:radial-gradient(ellipse at 50% 42%,#5a4300 0%,#1d1500 45%,#000 85%);animation:fkEvoIn .5s ease-out;cursor:pointer}
+.fk-evo .fk-evo-f{animation:fkEvoPop 1.1s ease-out;filter:drop-shadow(0 0 18px #ffd43b)}.fk-evo h2{margin:14px 0 4px;font-size:clamp(24px,7vw,36px);color:#ffe08a;text-shadow:0 0 16px #f2c94c}
+.fk-evo p{margin:4px 0;opacity:.92;line-height:1.6}.fk-evo button{margin-top:16px;padding:10px 30px;border:0;border-radius:999px;font-weight:800;font-size:17px;color:#3b2500;background:linear-gradient(#ffe9a6,#f2b632);cursor:pointer}
+@keyframes fkHgGlow{from{opacity:.55}to{opacity:1}}@keyframes fkHgRip{0%{opacity:.9;transform:translate(-50%,-50%) scale(.2)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
+@keyframes fkSandFall{to{transform:translateY(var(--fy,300px));opacity:0}}@keyframes fkEvoIn{from{opacity:0}to{opacity:1}}@keyframes fkEvoPop{0%{transform:scale(.3) rotate(-15deg);opacity:0}60%{transform:scale(1.25)}100%{transform:none;opacity:1}}`;
+    document.head.appendChild(st);
+  }
+  let hgTimer = 0;
+  function hgWatch() {   // 倒數：每 30 秒更新；時間到就重畫（波紋消失）
+    clearInterval(hgTimer);
+    if (!hgOn()) return;
+    hgTimer = setInterval(() => {
+      const el = document.getElementById('fkHgT');
+      if (!el) return clearInterval(hgTimer);
+      if (!hgOn()) { clearInterval(hgTimer); if (curBack) show(curBack, true); return; }
+      el.querySelector('b').textContent = hgLeftTxt();
+    }, 30000);
+  }
+  function evoRite(list, done) {   // 二階進化儀式（一條一條）
+    if (!list.length) return done && done();
+    const f = list[0], d = document.createElement('div'); d.className = 'fk-evo';
+    d.innerHTML = `<div class="fk-evo-f">${CROWN.replace('width="18" height="13"', 'width="54" height="39"')}<br>${fishSvg(f.sp, Math.min(220, innerWidth * 0.55), f.col)}</div>
+      <h2>${SP[f.sp].n}進化成「${EVO[f.sp][1]}」！</h2><p>光陰沙落進水裡，靈氣終於找到了出口。</p><p class="small" style="opacity:.75">（二階進化：每天吐的寶物更多）</p><button type="button">太好了！</button>`;
+    document.body.appendChild(d);
+    try { tone2([[523, 0, 0.14], [659, 0.14, 0.14], [784, 0.28, 0.14], [1047, 0.42, 0.18], [1319, 0.6, 0.4]]); } catch (e) { /* */ }
+    const t0 = Date.now();
+    d.onclick = () => { if (Date.now() - t0 < 900) return; d.remove(); evoRite(list.slice(1), done); };
+  }
+  function useHg() {
+    if (!T.fish.length || hgLeft() <= 0) return;
+    const on = hgOn(), x = hgMult();
+    if (!confirm(`要撒一份「光陰沙」到靈魚池嗎？\n整缸的魚 24 小時內長大 ×${x}${on ? '\n（現在還在加速中：再往後延長 24 小時）' : ''}\n還在等「契機」的魚會馬上進化。（還有 ${hgLeft()} 份）`)) return;
+    if (!(typeof Game !== 'undefined' && Game.useHg && Game.useHg())) { toast('光陰沙不夠了'); return; }
+    const now = Date.now();
+    if (on) T.hgb = (+T.hgb || now) + HG_MS; else { T.hgs = now; T.hgb = now + HG_MS; }
+    const evo = T.fish.filter(f => f.g >= 3 && f.e === 1 && (f.ad || 0) >= EVO_DAYS[1]);
+    evo.forEach(f => { f.e = 2; });
+    save();
+    const tank = document.getElementById('fkTank');
+    if (tank) { const W = tank.clientWidth, H = tank.clientHeight;
+      for (let i = 0; i < 40; i++) { const g = document.createElement('i'); g.className = 'fk-sandfall'; g.style.left = (Math.random() * W) + 'px'; g.style.setProperty('--fy', (H * (0.6 + Math.random() * 0.4)) + 'px'); g.style.animationDuration = (1.4 + Math.random() * 1.6) + 's'; g.style.animationDelay = (Math.random() * 0.8) + 's'; tank.appendChild(g); setTimeout(() => g.remove(), 4000); } }
+    try { tone2([[880, 0, 0.1], [1175, 0.12, 0.1], [1568, 0.24, 0.25]]); } catch (e) { /* */ }
+    setTimeout(() => {
+      if (curBack && document.getElementById('fkTank')) show(curBack, true);
+      toast(`⌛ 光陰沙撒下去了！整缸的魚 ${on ? '加速再延長 24 小時' : '24 小時長大'} ×${x}`, 2800);
+      evoRite(evo, () => { if (evo.length && curBack && document.getElementById('fkTank')) show(curBack, true); });
+    }, 1800);
+  }
   // 上古靈泉（2026-12-16 使用者）：滴一滴在水裡，全部的魚一起有效：還在長大的魚長大一級，大魚馬上吐一次寶物
   const SPRING_LS = 10;   // 一滴＝1 顆中品靈石（以下品算 10）
   function useSpring() {

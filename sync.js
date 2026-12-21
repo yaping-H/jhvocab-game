@@ -100,9 +100,13 @@
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
-        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap) }, t: Math.max(a.t, b.t) };
+        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergeYs(a.v, b.v) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
+      else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；光陰沙用掉的份數 hgu 只會變多，兩邊取大的（2026-12-21）
+        const w = a.t >= b.t ? a : b, u = Math.max(+((a.v || {}).hgu) || 0, +((b.v || {}).hgu) || 0);
+        out.keys[k] = u > (+((w.v || {}).hgu) || 0) ? { ...w, v: { ...w.v, hgu: u } } : w;
+      }
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
     return out;
@@ -114,8 +118,10 @@
     const id = f => f.u || `${f.sp}|${(f.col || [])[0]}|${f.n}`;
     const have = new Set([...(N.fish || []), ...(N.box || [])].map(id));   // 收納箱（2026-12-19）：收起來／拿出來的魚不會因為合併又多一條
     const add = (O.fish || []).filter(f => !have.has(id(f))), addB = (O.box || []).filter(f => !have.has(id(f)));
-    if (!add.length && !addB.length) return N;
-    return { ...N, fish: [...(N.fish || []), ...add], box: [...(N.box || []), ...addB], seq: Math.max(N.seq || 0, O.seq || 0) };
+    // 光陰沙的加速（2026-12-21）：hgs 開始、hgb 結束時間，用結束比較晚的那份
+    const hg = (+O.hgb || 0) > (+N.hgb || 0) ? { hgs: O.hgs, hgb: O.hgb } : null;
+    if (!add.length && !addB.length) return hg ? { ...N, ...hg } : N;
+    return { ...N, fish: [...(N.fish || []), ...add], box: [...(N.box || []), ...addB], seq: Math.max(N.seq || 0, O.seq || 0), ...(hg || {}) };
   }
   // 其他網站賺的金幣 {d: {裝置: {日期: 金幣}}}：每台每天只會變多，兩邊取大的（不會因為同時存而少算）
   function mergeCoinx(x, y) {
@@ -190,7 +196,23 @@
       const o = m[id];
       m[id] = !o ? r : { ...o, ...r, best: Math.max(+o.best || 0, +r.best || 0) };
     }
-    return { gram: { ...gy, ...gx, m } };
+    // 2026-12-21：每一式第一次練完（fd，御時碎片照這個算）兩台聯集；舊的御時碎片 ys 取大的、ysm 聯集（以前只留這台的）
+    const fd = { ...(gy.fd || {}), ...(gx.fd || {}) }, ysm = { ...(gy.ysm || {}), ...(gx.ysm || {}) };
+    const extra = { ...(Object.keys(fd).length ? { fd } : {}), ...(Object.keys(ysm).length ? { ysm } : {}), ...((gx.ys != null || gy.ys != null) ? { ys: Math.max(+gx.ys || 0, +gy.ys || 0) } : {}) };
+    return { gram: { ...gy, ...gx, m, ...extra } };
+  }
+  // 龜石、御時術、御字術（2026-12-21）：龜石 gs 留比較早拿到的那一份（gsw 跟著它）、gss 儀式看過任一台就算；
+  //   御時術看過的層 yshs 聯集（留早的時間）；御字術看過的層 yzs 取大的
+  function mergeYs(x, y) {
+    x = x || {}; y = y || {};
+    const out = {}, gx = +x.gs || 0, gy = +y.gs || 0;
+    if (gx || gy) { const w = !gx ? y : !gy ? x : gx <= gy ? x : y; out.gs = +w.gs; if (w.gsw) out.gsw = w.gsw; }
+    if (x.gss || y.gss) out.gss = Math.max(+x.gss || 0, +y.gss || 0) || 1;
+    const h = { ...(y.yshs || {}) };
+    for (const [k, v] of Object.entries(x.yshs || {})) if (!h[k] || (+v && +v < +h[k])) h[k] = v;
+    if (Object.keys(h).length) out.yshs = h;
+    if (x.yzs != null || y.yzs != null) out.yzs = Math.max(+x.yzs || 0, +y.yzs || 0);
+    return out;
   }
   // 看影片學生字加的字 {字: {d: 日期, …}}：兩邊聯集，同一個字留比較早的（和電腦版 webpub.merge_vadd 一樣）
   function mergeVadd(x, y) {

@@ -57,6 +57,7 @@
     const cut = ymd(new Date(Date.now() - 60 * 86400000));
     for (const k of Object.keys(s.done)) if (k.slice(0, 10) < cut) delete s.done[k];
     localStorage.setItem(KEY, JSON.stringify(s));
+    ysSoon();   // 龜石、御時術、御字術：存檔一變就看看有沒有新的（2026-12-21）
   }
   const words = () => allW().filter(w => w.added);
   /* ---------- 太簡單、不再複習的字（第一天的新單字清單裡劃掉的）----------
@@ -872,20 +873,20 @@
   // o = { n 第幾枚, need 下一層要幾枚, up 升到第幾層（0＝沒升層）, lvName, fx [效果], coins, note }
   function qxRite(o) {
     qxRiteCss();
-    const d = document.createElement('div'); d.className = 'qx-rite' + (o.up ? ' up' : ' day');
+    const d = document.createElement('div'); d.className = 'qx-rite' + (o.up ? ' up' : ' day') + (o.cls ? ' ' + o.cls : '');
     const dots = Array.from({ length: 22 }, (_, i) => `<i class="qx-dot ${i % 3 ? '' : 't'}" style="left:${(i * 47) % 100}%;animation-duration:${5 + (i * 7) % 6}s;animation-delay:${(i * 0.37) % 4}s;transform:scale(${0.6 + (i % 4) * 0.2})"></i>`).join('');
     let t = 1.55; const at = () => (t += 0.35).toFixed(2) + 's';
-    const title = o.up ? (o.up >= 4 ? '清心術・練成' : '清心術 突破') : `獲得第 ${o.n} 枚清心印`;
+    const title = o.title || (o.up ? (o.up >= 4 ? '清心術・練成' : '清心術 突破') : `獲得第 ${o.n} 枚清心印`);
     d.innerHTML = `<div class="qx-mist"></div><div class="qx-rays"></div>${dots}
-      <div class="qx-stage">${o.up ? `<div class="qx-circle">${QX_CIRCLE}</div>` : ''}<div class="qx-ink"></div><div class="qx-ring"></div><div class="qx-ring b"></div><div class="qx-seal">${QX_SEAL}</div></div>
+      <div class="qx-stage">${o.up ? `<div class="qx-circle">${QX_CIRCLE}</div>` : ''}<div class="qx-ink"></div><div class="qx-ring"></div><div class="qx-ring b"></div><div class="qx-seal">${o.seal || QX_SEAL}</div></div>
       <div class="qx-title">${title}</div>
-      ${o.up ? `<div class="qx-lv">${o.lvName}</div>` : ''}
+      ${o.up && o.lvName ? `<div class="qx-lv">${o.lvName}</div>` : ''}
       ${o.grid ? o.grid : ''}
       ${o.sub ? `<div class="qx-sub" style="animation-delay:${at()}">${o.sub}</div>` : ''}
       ${o.fx && o.fx.length ? `<ul class="qx-fx">${o.fx.map(x => `<li style="animation-delay:${at()}">${x}</li>`).join('')}</ul>` : ''}
       ${o.items && o.items.length ? `<div class="qx-sum" style="animation-delay:${at()}"><b class="h">🎁 今天拿到的獎品</b>${o.items.map(x => `<div>${x}</div>`).join('')}</div>`
         : o.coins ? `<div class="qx-coin" style="animation-delay:${at()}">💰 今日複習加碼 ${o.coins.toLocaleString()} 金幣</div>` : ''}
-      <button class="qx-ok" type="button" style="animation-delay:${at()}">${o.up ? '心神清明！' : '收下清心印'}</button>
+      <button class="qx-ok" type="button" style="animation-delay:${at()}">${o.ok || (o.up ? '心神清明！' : '收下清心印')}</button>
       ${o.note ? `<div class="qx-hint" style="animation-delay:${at()}">${o.note}</div>` : ''}`;
     document.body.appendChild(d);
     qxSound();
@@ -919,6 +920,109 @@
       note: up ? '🌟 清心術要突破了……' : '每天把到期的複習做完，就能再得 1 枚（不用背新字）', onClose: up ? () => setTimeout(levelUp, 400) : null });
   }
   window.QxRite = { show: qxShow, rite: qxRite, lv: qxLvOf, LV: QX_LV };
+  /* ---------- 御字術・御時術・龜石（2026-12-21 使用者定案，三個網站共用） ----------
+     御字術：累計練熟的文法招數（國中＋高中、所有課本版本合計，以不同招 id 計）共 10 層，門檻 5/12/22/35/50/64（國中）、95/130/165/199（高中）；第 10 層＝御字術・圓滿。
+       層數每次由存檔即時算（文法存檔 gram.m[招].ok）；看過幾層的儀式記在 yzs（只會變大）。
+     御時碎片：8 個時態招（TENSE）裡，每一「式」第一次真正練完（gram.fd["招:式"]，跳過的不算）＝1 片；舊存檔的 gram.ys／冒險版 G.ys 取大的，不扣。碎片不會消耗。
+     龜石（gs＝拿到的時間，永久一顆）：第一次念完整部跟讀影片（hg）、走完學習地圖一課（lmap fin）、第一次拿到清心印（qxd）、讀完康軒第 24 章（novelqd kangxuan_8b_l06），先發生的就給；gss＝儀式看過了。
+     御時術：要有龜石，碎片 10／25／40 片＝第 1～3 層，全部時態式練完＝第 4 層；對戰敵人變慢 5／10／15／20%；靈魚池撒光陰沙 ×1.5／2／2.5／3。看過的層記在 yshs {層: 時間}。 */
+  const YZ_NEED = [5, 12, 22, 35, 50, 64, 95, 130, 165, 199];
+  const YS_FORMS = { g7a_ing: 7, g7b_pres: 8, g7b_past: 8, g7b_irr: 8, g8a_pastprog: 4, g8a_will: 4, g8b_used: 2, g9a_perf: 6 };   // grammar.js 還沒載入時用（載入後照 Gram.MOVES 算）
+  const YS_NEED = [10, 25, 40], YS_SLOW = [0, 0.05, 0.10, 0.15, 0.20], YS_FISH = [1.5, 1.5, 2, 2.5, 3];
+  const YS_LVN = ['', '第一層', '第二層', '第三層', '第四層'];
+  const GS_CH = 'kangxuan_8b_l06';   // 康軒版小說第 24 章
+  function ysForms() {
+    const M = window.Gram && Gram.MOVES; if (!M) return YS_FORMS;
+    const o = {}; for (const id of Object.keys(YS_FORMS)) { const m = M.find(x => x.id === id); o[id] = m ? m.forms.length : YS_FORMS[id]; } return o;
+  }
+  function yushi(s) {
+    s = s || load();
+    const g = s.gram || {}, m = g.m || {}, fd = g.fd || {}, F = ysForms();
+    const ids = window.Gram && Gram.MOVES ? new Set(Gram.MOVES.map(x => x.id)) : null;
+    const yzN = Object.keys(m).filter(id => (m[id] || {}).ok && (!ids || ids.has(id))).length;
+    const yz = YZ_NEED.filter(t => yzN >= t).length, yzNext = YZ_NEED.find(t => yzN < t) || 0;
+    let fdN = 0;
+    for (const k of Object.keys(fd)) { if (!fd[k]) continue; const i = k.lastIndexOf(':'), id = k.slice(0, i), n = +k.slice(i + 1); if (F[id] && n >= 0 && n < F[id]) fdN++; }
+    let leg = +g.ys || 0;
+    try { leg = Math.max(leg, +((JSON.parse(localStorage.getItem(VER + ':rpg') || 'null') || {}).ys) || 0); } catch (e) { /* */ }
+    const tot = Object.values(F).reduce((a, b) => a + b, 0), frag = Math.max(fdN, leg), stone = +s.gs || 0;
+    const ys = !stone ? 0 : frag >= tot ? 4 : YS_NEED.filter(t => frag >= t).length;
+    return { yzN, yz, yzNext, yzName: yz >= 10 ? '御字術・圓滿' : `御字術 第 ${yz} 層`, frag, tot, stone, ys, ysNext: ys >= 4 ? 0 : ys === 3 ? tot : YS_NEED[ys],
+      ysName: ys ? `御時術 ${YS_LVN[ys]}` : '御時術', slow: YS_SLOW[ys], fish: YS_FISH[ys], fishOn: VER === 'jhvocab-game' };
+  }
+  // 文法頁、我的角色用的一行字
+  function yzLine(Y) {
+    Y = Y || yushi();
+    return `${Y.yz ? Y.yzName : '御字術 第 0 層'}（已練熟 ${Y.yzN} 招${Y.yzNext ? `，下一層需 ${Y.yzNext} 招，還差 ${Y.yzNext - Y.yzN} 招` : ''}）`;
+  }
+  function ysLine(Y) {
+    Y = Y || yushi();
+    if (!Y.frag && !Y.stone) return '';
+    if (!Y.stone) return `御時碎片 ${Y.frag} 片・還缺一個契機……`;
+    if (!Y.ys) return `御時碎片 ${Y.frag} / ${YS_NEED[0]} 片，集滿就能領悟御時術`;
+    return `${Y.ysName}：對戰時敵人變慢 ${Math.round(Y.slow * 100)}%${Y.fishOn ? `、光陰沙讓魚長大 ×${Y.fish}` : ''}（御時碎片 ${Y.frag} 片${Y.ysNext ? `，下一層需 ${Y.ysNext} 片` : '，時態全部練完'}）`;
+  }
+  function gsWhy(s) {
+    if (Object.keys(s.hg || {}).length) return 'hg';
+    if (Object.values(((s.lmap || {}).L) || {}).some(x => x && x.fin)) return 'lm';
+    if (Object.keys(s.qxd || {}).length) return 'qx';
+    if ((s.novelqd || {})[GS_CH]) return 'nv';
+    return '';
+  }
+  const GS_TXT = { hg: '你第一次把一整部影片從頭到尾跟讀完了。', lm: '你第一次走完了學習地圖的一整課。', qx: '你第一次把今日複習全部做完了。', nv: '你讀完了小說第 24 章。' };
+  // 龜石：深綠色的石頭，上面有龜甲紋（原創幾何圖）
+  const GS_PIC = (() => {
+    const hex = (cx, cy, r) => Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3 + Math.PI / 6; return `${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
+    const cells = [[60, 64]].concat(Array.from({ length: 6 }, (_, i) => { const a = i * Math.PI / 3; return [60 + Math.cos(a) * 24, 64 + Math.sin(a) * 21]; }));
+    return `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><radialGradient id="gsG" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#b6e8cc"/><stop offset=".55" stop-color="#3f8a69"/><stop offset="1" stop-color="#173b2e"/></radialGradient></defs>
+      <ellipse cx="60" cy="68" rx="52" ry="42" fill="url(#gsG)" stroke="#ffe9a8" stroke-width="2.4"/>
+      <g fill="none" stroke="rgba(255,240,190,.8)" stroke-width="2">${cells.map(([x, y]) => `<polygon points="${hex(x, y, 12)}"/>`).join('')}</g>
+      <ellipse cx="42" cy="48" rx="15" ry="7" fill="#fff" opacity=".28"/></svg>`;
+  })();
+  // 御時、御字的方印（和清心印同一種做法，顏色不同）
+  const ysSeal = (a, b, c1, c2, id) => `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><filter id="${id}R"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="5"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter>
+    <radialGradient id="${id}C" cx=".45" cy=".4" r=".75"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs>
+    <g filter="url(#${id}R)"><rect x="6" y="6" width="108" height="108" rx="10" fill="url(#${id}C)"/><rect x="14" y="14" width="92" height="92" rx="5" fill="none" stroke="#fff6dc" stroke-width="3.4"/>
+    <text x="60" y="58" text-anchor="middle" font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,Noto Serif TC,serif" font-size="40" font-weight="700" fill="#fffaf0">${a}</text>
+    <text x="60" y="99" text-anchor="middle" font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,Noto Serif TC,serif" font-size="40" font-weight="700" fill="#fffaf0">${b}</text></g></svg>`;
+  function ysSoon(ms) { clearTimeout(ysSoon.t); ysSoon.t = setTimeout(ysTick, ms || 1800); }
+  // 別的畫面（清心印、光陰沙、寶箱、對戰、進化…）還開著就等一下再跳
+  const ysBusy = () => document.hidden || !!document.querySelector('.qx-rite, .spk-hg, .g-celeb, .fk-evo, #btWrap, #grFgOk');
+  function ysTick() {
+    let s; try { s = load(); } catch (e) { return; }
+    let dirty = false;
+    if (!s.gs) { const w = gsWhy(s); if (w) { s.gs = Date.now(); s.gsw = w; dirty = true; } }   // 舊存檔已經符合：下次打開時補發
+    if (dirty) { localStorage.setItem(KEY, JSON.stringify(s)); if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0); }
+    const Y = yushi(s), yshs = s.yshs || {};
+    const want = s.gs && !s.gss ? 'gs' : Y.ys && !yshs[Y.ys] ? 'ys' : Y.yz > (+s.yzs || 0) ? 'yz' : '';
+    if (!want) return;
+    if (ysBusy()) return ysSoon(2500);
+    const mark = f => { const x = load(); f(x); localStorage.setItem(KEY, JSON.stringify(x)); if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0); };
+    const after = () => ysSoon(700);
+    if (want === 'gs') {
+      mark(x => { x.gss = Date.now(); });
+      qxRite({ up: 1, cls: 'ys', title: '獲得龜石', seal: GS_PIC, ok: '收下龜石',
+        sub: `${GS_TXT[s.gsw || gsWhy(s)] || ''}<br>一顆溫潤的龜石落在你手心，很慢、很穩，<br>好像能讓流走的時間停下來。`,
+        fx: ['永久持有，不會消耗（放在儲物袋）', Y.frag >= YS_NEED[0] ? `你的 ${Y.frag} 片御時碎片開始發光……` : `集滿 ${YS_NEED[0]} 片御時碎片（文法練時態），就能領悟御時術`],
+        note: '御時碎片：在「文法」練時態的招，每一式第一次練完得 1 片', onClose: after });
+      return;
+    }
+    if (want === 'ys') {
+      const L = Y.ys;
+      mark(x => { x.yshs = x.yshs || {}; for (let k = 1; k <= L; k++) if (!x.yshs[k]) x.yshs[k] = Date.now(); });
+      qxRite({ up: L, cls: 'ys', title: L === 1 ? '領悟御時術' : '御時術 突破', lvName: YS_LVN[L], seal: ysSeal('御', '時', '#4dabf7', '#1c3f8a', 'ysT'), ok: '時間站在我這邊！',
+        sub: `龜石把 <b>${Y.frag}</b> 片御時碎片聚在一起，時間在你身邊慢了下來。`,
+        fx: [`對戰時敵人變慢 ${Math.round(Y.slow * 100)}%`, ...(Y.fishOn ? [`在靈魚池撒一份光陰沙，整缸魚 24 小時長大 ×${Y.fish}`] : [])],
+        note: Y.ysNext ? (L === 3 ? `把時態的每一式都練完（${Y.frag}/${Y.tot}），御時術就到第四層` : `再 ${Y.ysNext - Y.frag} 片御時碎片升下一層`) : '御時術已經到最高層了', onClose: after });
+      return;
+    }
+    const L = Y.yz;
+    mark(x => { x.yzs = Math.max(+x.yzs || 0, L); });
+    qxRite({ up: L, cls: 'ys', title: L >= 10 ? '御字術・圓滿' : L === 1 ? '領悟御字術' : '御字術 突破', lvName: L >= 10 ? '圓滿' : `第 ${L} 層`, seal: ysSeal('御', '字', '#f2c94c', '#9a5b00', 'yzT'), ok: '繼續修練！',
+      sub: `已經練熟 <b>${Y.yzN}</b> 招文法。`, fx: [L >= 10 ? '國中、高中的文法都練熟了' : `下一層需練熟 ${Y.yzNext} 招（還差 ${Y.yzNext - Y.yzN} 招）`],
+      note: L <= 6 ? '國中文法 64 招練熟＝第 6 層；高中文法練完才能走完 10 層' : '', onClose: after });
+  }
+  setTimeout(ysTick, 3500);   // 打開網站：舊存檔補發龜石、補看儀式
   (() => { const st = document.createElement('style'); st.textContent = '.cnr-qx{margin-top:8px;padding:7px 10px;border-radius:10px;background:#fff7e0;border:1.5px solid #ffd166;color:#7a4b00;font-size:14px;line-height:1.5}.cnr-qx.done{background:#eefbf3;border-color:#8ce0b0;color:#1c6b43}.cnr-qxb{display:inline-block;margin-right:4px;padding:1px 8px;border-radius:999px;background:#ff8f1f;color:#fff;font-weight:800;animation:cnrQx 1.3s ease-in-out infinite}@keyframes cnrQx{0%,100%{box-shadow:0 0 0 0 rgba(255,143,31,.7)}50%{box-shadow:0 0 0 6px rgba(255,143,31,0)}}'; (document.head || document.documentElement).appendChild(st); })();
   function qxLine(M, D) {
     if (!M) return '';
@@ -1716,7 +1820,7 @@
     const go = () => { const el = document.getElementById('gramRoot'); if (!el || !window.Gram) return;
       Gram.render(el, { get: () => load().gram, set: g => { const st = load(); st.gram = g; save(st); },
         say: t => { try { Speech.stop(); Speech.say(t, 0.85); } catch (e) { /* */ } },
-        levelUp: L => toast(`📜 練成一課！御字術升到第 ${L} 層`, 3000) }); };
+        levelUp: () => ysSoon(600) }); };   // 御字術升層：儀式畫面（2026-12-21）
     if (window.Gram) return go();
     lmGramLoad().then(() => { if (window.Gram) return go(); const el = document.getElementById('gramRoot'); if (el) el.innerHTML = '<p class="muted">載入失敗，請檢查網路後再按一次「文法」。</p>'; });   // 和學習地圖共用（只載一次）
   }
@@ -2191,10 +2295,10 @@
     if (!done && /[?&]tv=1/.test(location.search) && !sessionStorage.getItem('tvHi')) { sessionStorage.setItem('tvHi', '1'); el.firstChild.classList.add('hi'); el.scrollIntoView({ block: 'center' }); }
     const go = el.querySelector('#cnrTvGo'); if (go) go.onclick = () => { Speech.unlock(); spFsReq(); spPlay(r.v.id, false, true); };
   }
-  // 拿到光陰沙漏的小視窗
+  // 拿到光陰沙的小視窗（2026-12-21 使用者：「光陰沙漏」改名「光陰沙」）
   function spkHgPop() {
     const w = document.createElement('div'); w.className = 'spk-hg';
-    w.innerHTML = `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">得到「光陰沙漏」×1</div><div class="spk-hg-d">整部影片每一句都跟讀過了！<br>光陰沙漏放在「我的角色」的儲物袋，<br>似乎和時間的力量有關……</div><button type="button" class="btn primary">收下</button></div>`;
+    w.innerHTML = `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">得到「光陰沙」×1 份</div><div class="spk-hg-d">整部影片每一句都跟讀過了！<br>光陰沙放在「我的角色」的儲物袋，<br>撒進靈魚池，魚會長得更快……</div><button type="button" class="btn primary">收下</button></div>`;
     w.onclick = e => { if (e.target === w || e.target.closest('button')) w.remove(); };
     (document.fullscreenElement || document.body).appendChild(w);
     try { spkCoinSnd(true); } catch (e) { /* */ }
@@ -2378,13 +2482,20 @@
     }
     function finish(g) {
       S.active = false;
-      // 光陰沙漏（2026-12-21 使用者）：一部影片每一句都念對過（可以分好幾次念完）→ 第一次送 1 個，放進「我的角色」儲物袋；存檔 hg = { 影片id: 1 }
+      // 光陰沙（2026-12-21 使用者，原名光陰沙漏）：一部影片每一句都念對過（可以分好幾次念完）→ 第一次送 1 個，放進「我的角色」儲物袋；存檔 hg = { 影片id: 1 }
       if (SPK_COIN && S.passed && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on())) {
         try {
           const st = load(), a = (st.spk || {})[d.id] || [];
           const all = d.sents.map((s, j) => j).filter(j => spkWords(d.sents[j][3]).length);
           st.hg = st.hg || {};
           if (all.length && !st.hg[d.id] && all.every(j => a.includes(j))) { st.hg[d.id] = 1; save(st); Game.addHg(); setTimeout(spkHgPop, 700); }
+        } catch (e) { /* */ }
+      } else if (!SPK_COIN && S.passed) {   // 一般版（沒有光陰沙）：只記「這部念完了」，龜石用（2026-12-21）
+        try {
+          const st = load(), a = (st.spk || {})[d.id] || [];
+          const all = d.sents.map((s, j) => j).filter(j => spkWords(d.sents[j][3]).length);
+          st.hg = st.hg || {};
+          if (all.length && !st.hg[d.id] && all.every(j => a.includes(j))) { st.hg[d.id] = 1; save(st); }
         } catch (e) { /* */ }
       }
       // 今天的影片跟讀（2026-12-21 使用者：加分項）：這一段每一句都念對過 → 今天算 1 組（每天一次；不送活動券、不算天機寶鼎題數、不算複習組）
@@ -4532,7 +4643,7 @@
       const ids = st.ids, first = ids.find(id => !(((load().gram || {}).m || {})[id] || {}).ok) || ids[0];
       Gram.open(el, { get: () => load().gram, set: g => { const x = load(); x.gram = g; save(x); },
         say: t => { try { Speech.stop(); Speech.say(t, 0.85); } catch (e) { /* */ } },
-        levelUp: L => toast(`📜 練成一課！御字術升到第 ${L} 層`, 3000),
+        levelUp: () => ysSoon(600),
         // 一招做完（總複習）：還有這課的下一招就接著練，都做完就回地圖接下一步
         lm: (m, pass, root) => {
           const nx = ids.find(id => id !== m.id && !(((load().gram || {}).m || {})[id] || {}).ok);
@@ -4755,5 +4866,5 @@
     } catch (e) { /* */ }
     return out;
   }
-  window.CnnRead = { openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  window.CnnRead = { openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();
