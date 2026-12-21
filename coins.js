@@ -472,13 +472,13 @@
   // 靈石：不寫字，每一級畫一顆不同顏色的靈石，數字標在上面（下品 白、中品 綠、上品 藍、極品 紫；2026-12-15 使用者）
   const LCOL = { 下品: ['#eef2f6', '#9aa5b1'], 中品: ['#7bd88f', '#2f9e44'], 上品: ['#74c0fc', '#1c64d9'], 極品: ['#d0a6ff', '#7b2cbf'] };
   const lsGems = u => { const o = []; let r = u; for (const [k, v] of [['極品', 1000], ['上品', 100], ['中品', 10], ['下品', 1]]) { const c = Math.floor(r / v); if (c) { o.push(`<span class="ls-g" title="${c} 顆${k}靈石">${ICON(LCOL[k], 17)}<b>${c}</b></span>`); r -= c * v; } } return o.join(''); };
-  function spinHud() {
+  function spinHud() {   // 2026-12-21 使用者：上方的靈石（寶石）數拿掉了（我的角色裡看得到），只留天機寶鼎次數
     if (!GAMEON) return;
     const bar = document.getElementById('topbar'), cb = document.getElementById('coinHud'); if (!bar || !cb) return;
     let el = document.getElementById('spinHud');
     if (!el) { el = document.createElement('span'); el.id = 'spinHud'; cb.after(el); el.onclick = e => { const b = e.target.closest('[data-sp]'); if (b) openSpin(b.dataset.sp === '1'); }; }
     const n = avail(false), s = avail(true), ls = lsBal();
-    const html = (ls ? `<a class="tank-hud ls-hud" href="${SHOP}?ret=${encodeURIComponent(location.origin + location.pathname + '#cnr')}#mine" title="我的靈石（在冒險版「我的角色」可以看、可以兌換）">${lsGems(ls)}</a>` : '')
+    const html = (false && ls ? `<a class="tank-hud ls-hud" href="${SHOP}?ret=${encodeURIComponent(location.origin + location.pathname + '#cnr')}#mine" title="我的靈石（在冒險版「我的角色」可以看、可以兌換）">${lsGems(ls)}</a>` : '')
       + (n ? `<button class="tank-hud sp-hud" data-sp="0" title="天機寶鼎 ${n} 次"><span class="ls-g">🎰<b>${n}</b></span></button>` : '') + (s ? `<button class="tank-hud sp-hud sup" data-sp="1" title="超高級天機寶鼎 ${s} 次"><span class="ls-g">🌟<b>${s}</b></span></button>` : '');
     if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
   }

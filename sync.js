@@ -86,6 +86,8 @@
       if (!a || !b) { if (a || b) out.keys[k] = a || b; continue; }
       if (k === MAIN) out.keys[k] = { v: mergeMain(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':cnnread')) out.keys[k] = { v: {   // CNN 跟讀複習：兩台讀過的都算
+        // 2026-12-21：下面沒列到的欄位（文法 gram、以後新加的…）先整份留著（這台的優先），以前一合併就被丟掉
+        ...(b.v || {}), ...(a.v || {}), ...mergeGram(a.v, b.v),
         days: [...new Set([...(a.v.days || []), ...(b.v.days || [])])].sort(),
         done: { ...(b.v.done || {}), ...(a.v.done || {}) },
         studio: !!(a.v.studio || b.v.studio),   // 和電腦版連線的代號
@@ -156,6 +158,17 @@
     const l = !lx ? ly : !ly ? lx : ((lx.t || 0) >= (ly.t || 0) ? lx : ly);
     if (l) out.novelLast = l;
     return out;
+  }
+  // 文法（2026-12-21）：每一式的進度兩邊都留，最好成績取大的，其他（做到第幾題、略過）用這台的；設定（題型、版本）用這台的
+  function mergeGram(x, y) {
+    const gx = (x || {}).gram, gy = (y || {}).gram;
+    if (!gx || !gy) return (gx || gy) ? { gram: gx || gy } : {};
+    const m = { ...(gy.m || {}) };
+    for (const [id, r] of Object.entries(gx.m || {})) {
+      const o = m[id];
+      m[id] = !o ? r : { ...o, ...r, best: Math.max(+o.best || 0, +r.best || 0) };
+    }
+    return { gram: { ...gy, ...gx, m } };
   }
   // 看影片學生字加的字 {字: {d: 日期, …}}：兩邊聯集，同一個字留比較早的（和電腦版 webpub.merge_vadd 一樣）
   function mergeVadd(x, y) {

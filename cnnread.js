@@ -1405,9 +1405,61 @@
     sc.onerror = () => { const el = document.getElementById('gramRoot'); if (el) el.innerHTML = '<p class="muted">載入失敗，請檢查網路後再按一次「文法」。</p>'; };
     document.head.appendChild(sc);
   }
+  // 閱讀入口（2026-12-21 使用者「讓不小心點進來的可以留住」）：發光寶箱＋「進入探險，尋找碎片和特殊寶物」＋收集進度；沒讀過的顯示第 1 章多久能拿
+  function novelGate() {
+    const wrap = document.querySelector('.novel-wrap'); if (!wrap || document.getElementById('novelGate')) return;
+    if (!document.getElementById('ngCss')) { const st = document.createElement('style'); st.id = 'ngCss';
+      st.textContent = `#novelGate{position:fixed;right:10px;top:42%;z-index:60;width:172px;cursor:pointer;touch-action:none;-webkit-touch-callout:none;text-align:center;color:#fff;background:linear-gradient(160deg,#ff922b,#f76707);border-radius:16px;padding:10px 10px 9px;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:ngBob 2.4s ease-in-out infinite;user-select:none}
+  #novelGate:after{content:'';position:absolute;left:-9px;top:30px;border:5px solid transparent;border-right-color:#f76707;border-width:6px 9px 6px 0}
+  #novelGate .ng-ic{display:block;font-size:40px;line-height:1.1;filter:drop-shadow(0 0 10px #ffe066)}
+  #novelGate b{display:block;font-size:15px;line-height:1.3}#novelGate .ng-s{display:block;margin-top:5px;font-size:12.5px;line-height:1.4;font-weight:600}
+  #novelGate .ng-p{display:block;margin-top:4px;background:#fff3;border-radius:999px;padding:1px 6px;font-size:12px;font-weight:700}
+  #novelGate .ng-go{cursor:pointer;display:block;margin-top:7px;background:#fff;color:#d9480f;border-radius:10px;padding:4px 6px;font-weight:800;font-size:13.5px}
+  #novelGate .ng-x{cursor:pointer;position:absolute;top:2px;right:6px;font-size:14px;opacity:.85}
+  #novelGate.ng-drag{transform:scale(1.08);cursor:grabbing;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+  body.novel-on #novelGate{display:none}
+  #novelGate.ng-cont{position:static;grid-column:1 / -1;width:100%;max-width:1100px;margin:0 auto 10px;display:flex;gap:12px;align-items:center;text-align:left;font:inherit;color:#fff;border:0;border-radius:16px;padding:10px 14px;animation:ngPulse 2s ease-in-out infinite;cursor:pointer}
+  #novelGate.ng-cont:after{display:none}#novelGate .ng-play{flex:none;display:flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:50%;background:#fff;color:#f76707;font-size:32px;padding-left:5px;box-shadow:0 2px 8px rgba(0,0,0,.2)}#novelGate.ng-cont b{font-size:17px}#novelGate.ng-cont .ng-p{display:inline-block;margin:4px 6px 0 0}
+  @keyframes ngPulse{0%,100%{box-shadow:0 0 0 0 rgba(247,103,7,.6)}50%{box-shadow:0 0 0 10px rgba(247,103,7,0)}}
+  @keyframes ngBob{50%{transform:translateY(-5px)}}
+  @media (max-width:560px){#novelGate{width:138px;right:6px;top:auto;bottom:90px}#novelGate:after{display:none}#novelGate .ng-ic{font-size:32px}}`;
+      document.head.appendChild(st); }
+    const sv = load(), done = Object.keys(sv.novelqd || {}).length, cp = window.Game && Game.chestProg ? Game.chestProg() : null;
+    const left = Math.max(1, Math.ceil(20 - (+sv.nqs || 0)));
+    const prog = done ? `<span class="ng-p">📖 已探險 ${done} 章</span>${cp ? `<span class="ng-p">🧩 鑰匙拼圖 ${cp.kp} / ${cp.kpn}</span>` : ''}<span class="ng-p">✨ 再答對 ${left} 題掉 1 片碎片</span>`
+      : `<span class="ng-s">第 1 章約 10 分鐘<br>讀完答題就拿 🧩 鑰匙拼圖<br>湊 4 片開寶箱拿碎片</span>`;
+    if (done) {   // 2026-12-21 使用者決定：讀過的人不跳浮動牌子，改成「繼續上次」發光＋已找到幾片碎片
+      const last = (sv.novelLast || {}).u || '', found = Math.floor(Object.keys(sv.novelq || {}).length / 20);
+      const k = document.createElement('button'); k.type = 'button'; k.id = 'novelGate'; k.className = 'ng-cont';
+      k.innerHTML = `<span class="ng-play">▶</span><span><b>繼續上次的探險 🎁</b><span class="ng-p">✨ 已找到 ${found} 片碎片</span>${cp ? `<span class="ng-p">🧩 鑰匙拼圖 ${cp.kp} / ${cp.kpn}</span>` : ''}<span class="ng-p">再答對 ${left} 題掉 1 片</span></span>`;
+      k.onclick = () => { const f = document.getElementById('novelFrame'); if (!f) return; if (last && last.indexOf(NOVEL_URL + '/') === 0) f.src = last; f.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      wrap.parentElement.insertBefore(k, wrap); return;
+    }
+    const g = document.createElement('div'); g.id = 'novelGate'; g.setAttribute('role', 'button');
+    g.innerHTML = `<span class="ng-x" title="收起來">✕</span><span class="ng-ic">🎁</span><b>進入探險<br>尋找碎片和特殊寶物</b>${prog}<span class="ng-go">▶ ${done ? '繼續探險' : '開始探險'}</span>`;   // 2026-12-21 使用者：做成浮在右邊空中的訊息
+    // 2026-12-21 使用者「長按拉它可以移動」：點一下＝進入探險；長按（約半秒，牌子變大）再拖＝移到別的地方；位置記在這台裝置；✕ 收起來
+    const place = o => { ['left', 'right', 'top', 'bottom'].forEach(k => (g.style[k] = o[k] || 'auto')); g.style.animation = 'none'; };
+    let pos = null; try { pos = JSON.parse(localStorage.getItem('cnr-ngpos') || 'null'); } catch (e) { /* */ }
+    if (pos) place(pos);
+    const go = () => { const f = document.getElementById('novelFrame'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    let dn = null, armed = false, moved = false, tm = 0;
+    g.addEventListener('pointerdown', e => { if (e.target.closest('.ng-x')) return; const r = g.getBoundingClientRect(); dn = { x: e.clientX, y: e.clientY, l: r.left, t: r.top }; armed = moved = false;
+      try { g.setPointerCapture(e.pointerId); } catch (e2) { /* */ }
+      clearTimeout(tm); tm = setTimeout(() => { if (dn) { armed = true; g.classList.add('ng-drag'); try { navigator.vibrate && navigator.vibrate(30); } catch (e2) { /* */ } } }, 450); });
+    g.addEventListener('pointermove', e => { if (!dn) return; const dx = e.clientX - dn.x, dy = e.clientY - dn.y;
+      if (!armed) { if (Math.hypot(dx, dy) > 10) { clearTimeout(tm); dn = null; } return; }
+      moved = true; const l = Math.min(innerWidth - g.offsetWidth - 4, Math.max(4, dn.l + dx)), t = Math.min(innerHeight - g.offsetHeight - 4, Math.max(4, dn.t + dy)); place({ left: l + 'px', top: t + 'px' }); });
+    const up = () => { clearTimeout(tm); if (!dn) return; dn = null; g.classList.remove('ng-drag');
+      if (moved) { pos = { left: g.style.left, top: g.style.top }; localStorage.setItem('cnr-ngpos', JSON.stringify(pos)); } else if (!armed) go(); };
+    g.addEventListener('pointerup', up); g.addEventListener('pointercancel', () => { clearTimeout(tm); dn = null; g.classList.remove('ng-drag'); });
+    g.addEventListener('contextmenu', e => e.preventDefault());
+    g.querySelector('.ng-x').onclick = e => { e.stopPropagation(); g.remove(); };
+    wrap.parentElement.appendChild(g);
+  }
   function showNovel(head) {
     screen(`<div class="stack" id="cnrList">${head}<div class="novel-wrap"><button class="novel-fs" id="novelFs" type="button">⛶ 全螢幕</button><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '閱讀' });
     bindHead('novel');
+    novelGate();
     // 全螢幕看小說（2026-12-18 使用者）：小說框蓋滿整個畫面，右上角「✕ 結束全螢幕」；電腦和 Android 另外叫瀏覽器全螢幕，iPhone 只蓋滿畫面
     const fsB = document.getElementById('novelFs'), wrap = fsB && fsB.parentElement;
     if (fsB) {
@@ -2030,7 +2082,7 @@
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
     const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
     const TB = [['vid', OWN ? '影片' : '影片選字'], ['today', (nb ? '② ' : '') + '今日任務'], ['new', (nb ? '① ' : '') + '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
-    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], ['novel', '閱讀'], ['gram', '文法'], TB[0]]   /* 2026-12-20 使用者：小說改叫「閱讀」，影片放最後（還沒做完） */ : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0], ['gram', '文法']] : TB.concat([['gram', '文法']]))   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && window.NQE && NQE.on() ? nqeTab(tab === k) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
+    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], ['novel', '閱讀'], ['gram', '文法'], TB[0]]   /* 2026-12-20 使用者：小說改叫「閱讀」，影片放最後（還沒做完） */ : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0], ['gram', '文法']] : TB.concat([['gram', '文法']]))   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -2741,7 +2793,7 @@
   //   活動期間：閱讀測驗答對 ×3（3,000 → 9,000）
   //   一章的題目全部答完（對錯都算）：送 1 片「仙界碎片」或「字訣碎片」（各一半機會），每章只送一次，不限活動期間（2026-12-19 使用者：拉霸改成碎片、隨機給仙界碎片或字訣碎片）
   const NQE = { from: Date.parse('2026-12-19T18:00:00+08:00'), to: Date.parse('2026-12-27T00:00:00+08:00'), x: 3,
-    on() { const t = Date.now(); return OWN && t >= this.from && t < this.to; }, end: '12/26（六）晚上 12 點' };
+    on() { return OWN; } /* 2026-12-21 使用者：以後閱讀都維持促銷後的給分（不再限時） */, end: '12/26（六）晚上 12 點' };
   window.NQE = NQE;
   function novelMsg(e) {
     if (e.origin !== NOVEL_URL) return;   // 只接受小說網站
@@ -2768,7 +2820,7 @@
       } catch (e2) { /* */ }
       // 2026-12-20 使用者「每次回去都回到第一章」：記住最後讀的那一章（跟著帳號），下次打開小說直接到那一章
       try { if (typeof d.url === 'string' && d.url.indexOf(NOVEL_URL + '/') === 0) { const sv = load(); sv.novelLast = { u: d.url.split('#')[0], t: Date.now() }; save(sv); } } catch (e2) { /* */ }
-      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, nqs: +(load().nqs) || 0, prog, ev: NQE.on() ? { x: NQE.x, end: NQE.end } : null }, NOVEL_URL); } catch (e2) { /* */ } });
+      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, nqs: +(load().nqs) || 0, prog, ev: null }   /* 2026-12-21 使用者：閃爍的限時活動訊息關掉 */, NOVEL_URL); } catch (e2) { /* */ } });
     } else if (d.type === 'wordshu-novel-quiz-prog' && d.chapter) {   // 小說測驗翻頁／答題：進度存進存檔（2026-12-20）
       const sv = load(); sv.novelqp = sv.novelqp || {};
       const o = sv.novelqp[d.chapter] || { page: 0, ans: {} }, a = d.ans && typeof d.ans === 'object' ? d.ans : {};
