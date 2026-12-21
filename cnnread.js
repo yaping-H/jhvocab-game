@@ -3789,7 +3789,9 @@
          例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
       // 選的項目不夠算完成：自動補預設的（聽寫一項就算完成，就不補；中翻英「一般／遊戲」只留一種）（2026-12-21 使用者）
-      const want = wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, cntM = m => !/^(spell|retry|duel|snipe)/.test(m), M0 = curModes(rvM), addM = [];
+      const want = wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, cntM = m => !/^(spell|retry|duel|snipe)/.test(m), addM = [];
+      // 中翻英遊戲只在第一次學的時候玩；複習的組改成中翻英（一般）（2026-12-21 使用者：遊戲不用出現在複習）
+      const M0 = (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
       if (!M0.some(m => /^spell/.test(m))) for (const m of (rvM ? DEF_REV : DEF_MODES)) { if (M0.filter(cntM).length + addM.length >= want) break; if (!M0.includes(m) && !(m === 'listen' && M0.includes('snipe'))) addM.push(m); }
       const runM = addM.includes('flash') ? ['flash', ...M0, ...addM.filter(m => m !== 'flash')] : M0.concat(addM);   // 補閃卡：放最前面先練（2026-12-21 使用者）
       if (addM.length && !r.fillTold) { r.fillTold = 1; const NM = { flash: '閃卡', listen: '中翻英', zh: '看英選中', vowel: '母音填空' }; toast(`練習項目不到 ${want} 項，這次自動加上：${addM.map(m => NM[m] || m).join('、')}`, 4000); }
@@ -3974,7 +3976,7 @@
      贏了：新字的組 5,000 金幣、複習的組 3,000 金幣，同一組每天只送一次；一般版沒有金幣，只能玩 */
   function loadSniper() {
     if (window.Sniper) return Promise.resolve(true);
-    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261221a'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
+    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261221b'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
   }
   async function snipeSeg(r, gr, byId, last) {
     const fin = async () => (last ? practice(r, gr, byId, [], null, true) : 'next');   // 最後一步：照樣出這一組的結算

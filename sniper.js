@@ -31,6 +31,9 @@
   #snpOv *{box-sizing:border-box}
   #snpOv .sp-top{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(0,0,0,.35);font-size:15px}
   #snpOv .sp-top .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:#ffd98a}
+  #snpOv .sp-ps{font:inherit;padding:5px 12px;border-radius:999px;border:1px solid #5a6a99;background:#1a2346;color:#fff;cursor:pointer}
+  #snpOv .sp-ps:disabled{opacity:.4;cursor:default}
+  #snpOv.sp-paused .sp-tg,#snpOv.sp-paused .sp-ask .zh{visibility:hidden}
   #snpOv .sp-x{font:inherit;padding:5px 12px;border-radius:999px;border:1px solid #5a6a99;background:#1a2346;color:#fff;cursor:pointer}
   #snpOv .snp-hud{display:flex;justify-content:space-around;padding:6px 8px;font-size:15px}
   #snpOv .snp-hud b{color:#ffd98a;font-size:18px}
@@ -46,7 +49,7 @@
     font:700 clamp(17px,5vw,24px)/1.2 system-ui,sans-serif;color:#fff;text-align:center;word-break:break-word;
     background:#2a1f45;border:2px solid #d9b864;border-top:8px solid #c9a24a;text-shadow:0 1px 2px #000;box-shadow:0 4px 18px rgba(0,0,0,.5),0 0 16px rgba(217,184,100,.25);
     animation:spFloat 3.2s ease-in-out infinite}
-  #snpOv .sp-tg:before{content:"符";position:absolute;left:6px;top:10px;font-size:12px;color:#d9b864;opacity:.8}
+  #snpOv .sp-tg:before{content:attr(data-n);position:absolute;left:6px;top:10px;font-size:12px;color:#d9b864;opacity:.8}
   #snpOv .sp-tg.bad{animation:spShake .35s;border-color:#ff6b6b;opacity:.45;pointer-events:none}
   #snpOv .sp-tg.hit{animation:spHit .45s forwards;pointer-events:none}
   @keyframes spFloat{0%,100%{margin-top:0}50%{margin-top:-10px}}
@@ -88,7 +91,7 @@
     const old = document.getElementById('snpOv'); if (old) old.remove();
     const ov = document.createElement('div'); ov.id = 'snpOv';
     ov.innerHTML = `<style>${CSS}</style>
-      <div class="sp-top"><span class="t">🎯 中翻英遊戲${opts.title ? '：' + esc(opts.title) : ''}</span><button class="sp-x">✕ 關閉</button></div>
+      <div class="sp-top"><span class="t">🎯 中翻英遊戲${opts.title ? '：' + esc(opts.title) : ''}</span><button class="sp-ps" title="暫停（空白鍵）" disabled>⏸ 暫停</button><button class="sp-x">✕ 關閉</button></div>
       <div class="snp-hud"><span>⏱ <b class="h-t">${TIME}</b> 秒</span><span>✔ <b class="h-n">0</b>／${words.length}</span><span>🔥 連擊 <b class="h-c">0</b></span><span>分數 <b class="h-s">0</b></span></div>
       <div class="sp-bar"><i style="width:100%"></i></div>
       <div class="sp-ask"><small>射中這個意思的英文</small><div class="zh">—</div></div>
@@ -121,7 +124,7 @@
       const spots = shuffle(SPOTS);
       opts4.forEach((w, i) => {
         const b = document.createElement('button');
-        b.className = 'sp-tg'; b.textContent = w.en;
+        b.className = 'sp-tg'; b.textContent = w.en; b.dataset.n = i + 1;   // 鍵盤 1～4 直接射（2026-12-21 使用者）
         b.style.left = spots[i][0] + '%'; b.style.top = spots[i][1] + '%';
         b.style.animationDelay = (-Math.random() * 3).toFixed(2) + 's';
         b.onclick = ev => shoot(b, w, tgt, ev);
@@ -154,6 +157,7 @@
 
     function finish(won) {
       if (!st || st.over) return;
+      ov.classList.remove('sp-paused'); $('.sp-ps').disabled = true;
       st.over = true; clearInterval(timer); tone(won ? 'win' : 'lose');
       field.querySelectorAll('.sp-tg').forEach(e => e.remove());
       const bonus = won ? st.left * 140 : 0;   // 2026-12-19 使用者：剩一秒 200，再打七折 st.score += bonus; hud();
@@ -181,7 +185,8 @@
       st = { left: TIME, score: 0, combo: 0, cleared: 0, misses: 0, wrong: [], queue: shuffle(words), over: false, firstTry: true };
       hud(); round();
       clearInterval(timer);
-      timer = setInterval(() => { if (!st || st.over) return; st.left--; hud(); if (st.left <= 0) finish(false); }, 1000);
+      const ps = $('.sp-ps'); ps.disabled = false; ps.textContent = '⏸ 暫停';
+      timer = setInterval(() => { if (!st || st.over || st.paused) return; st.left--; hud(); if (st.left <= 0) finish(false); }, 1000);
     }
 
     function close(res) {
@@ -191,6 +196,22 @@
       done(res || Object.assign({ won: false }, (st && st.last) || {}, { closed: true }));
     }
     $('.sp-x').onclick = () => close(st && st.last);
+    // 暫停：隨時可以暫停，暫停時題目和符靶藏起來（2026-12-21 使用者）
+    function pause() {
+      const b = $('.sp-ps'); if (!st || st.over || b.disabled) return;
+      st.paused = !st.paused; ov.classList.toggle('sp-paused', st.paused); b.textContent = st.paused ? '▶ 繼續' : '⏸ 暫停';
+    }
+    $('.sp-ps').onclick = pause;
+    const onKey = e => {
+      if (!document.body.contains(ov)) return document.removeEventListener('keydown', onKey);
+      if (e.key === ' ' && st && !st.over) { e.preventDefault(); return pause(); }
+      if (!/^[1-4]$/.test(e.key) || !st || st.over || st.paused) return;
+      const b = field.querySelector(`.sp-tg[data-n="${e.key}"]`); if (!b || b.classList.contains('bad') || b.classList.contains('hit')) return;
+      e.preventDefault();
+      const rc = b.getBoundingClientRect();
+      b.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: rc.left + rc.width / 2, clientY: rc.top + rc.height / 2 }));
+    };
+    document.addEventListener('keydown', onKey);
 
     // 開場說明（第一次看到）
     const intro = document.createElement('div'); intro.className = 'sp-end sp-start';
