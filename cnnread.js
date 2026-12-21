@@ -1935,7 +1935,7 @@
     const spkAuto = !!(sp && sp.auto) && localStorage.getItem(SPK_KEY) !== '0';
     if (sp && sp.k0 != null && d.sents[sp.k0] && !spkAuto) sp.rt = d.sents[sp.k0][1];   // 學習地圖：接著上次那一句（跟讀關著時從那一句播）
     makePlayer(document.getElementById('cnrVid'), d.yt, OWN ? () => { if (spkH && spkH.busy()) return; ownEnd(id, me); } : undefined);
-    if (sp && (sp.auto || sp.v.t0 > 0)) {   // 完整版分段：從這一組開始的地方播；練完上一組：自動播
+    if (sp && (sp.auto || sp.v.t0 > 0 || sp.rt)) {   // 完整版分段：從這一組開始的地方播；練完上一組：自動播
       const au = sp.auto && !spkAuto; sp.auto = false;   // 跟讀開著：由跟讀一句一句播
       Promise.race([playerReady, sleep(3000)]).then(() => { if (me !== tok) return; try { if (sp.rt) player.seekTo(sp.rt, true); else if (sp.v.t0 > 0) player.seekTo(sp.v.t0, true); if (au) player.playVideo(); } catch (e) { /* */ } });
     }   // 練完上一段：下一段自動播（2026-12-16 使用者）
@@ -4197,10 +4197,24 @@
     const deck = (ws[0] && ws[0].w.deck) || 'jhh';
     const gr = { b: { all: true, jh: true, deck, les: `${v.les.name} 第 ${v.no} ${v.vid !== v.id ? '組' : '段'}`, n: 1, spName: v.vid !== v.id ? `${v.les.name}・影片第 ${v.no} 組` : `${v.les.name}・短片第 ${v.no} 段「${v.title}」` },
       g: 0, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length, dueToday: false, done: false };
-    const p = { mode: 'all', groups: [gr], sp: { id: v.id, next: nx ? nx.id : '' } };
-    const go = () => { try { Speech.unlock(); } catch (e) { /* */ } play(p, 0); };
+    // 用「單字」分頁同一課的第 N 組（同一份進度、同樣的完成標記）；字對不上或找不到，才用這一段的字自己組一組（2026-12-21 使用者）
+    let dk = deck;
+    for (const lv of (ownCat && ownCat.levels) || []) for (const b of lv.books || []) for (const x of b.lessons || []) if (v.les && x.id === v.les.id) dk = lv.deck || (lv.id === 'jh' ? 'jhh' : dk);   // 字庫看影片清單，不看字（國中翰林、康軒有同名的課）
+    const go = async () => {
+      if (spLearnBusy) return; spLearnBusy = true; setTimeout(() => { spLearnBusy = false; }, 4000);
+      try { Speech.unlock(); } catch (e) { /* */ }
+      let real = null;
+      try {
+        await loadDecks();
+        const g = v.les && v.les.les ? jhGroups(dk, plan()).filter(x => x.b.les === v.les.les)[v.no - 1] : null;
+        const have = new Set(ids), same = g ? g.ids.filter(id => have.has(id)).length : 0;
+        if (g && same >= 0.8 * Math.max(g.ids.length, ids.length)) real = g;
+      } catch (e) { real = null; }
+      play({ mode: 'all', groups: [real || gr], sp: { id: v.id, next: nx ? nx.id : '' } }, 0);
+    };
     if (spEl) { spAfter = go; history.back(); } else go();
   }
+  let spLearnBusy = false;   // 「開始練習」按兩下不要開兩次
   // 點一段：用原本的影片頁播（下面有可以點的導讀字幕、⛶ 全螢幕），影片和字幕中間多一排這段的字卡
   let spMode = null;
   async function spPlay(id, auto) {
@@ -4367,7 +4381,7 @@
     lmTimer = setInterval(() => {
       let at = null;
       if (run && run.p && run.p.lm && run.p.lm.k === k) at = { k, si: run.si || 0, i: run.i || 0 };
-      else if (spMode && spMode.lm && spMode.lm.k === k && document.getElementById('cvSents')) { const el = document.querySelector('#cvSents .cv-s.on'); at = { k, sn: el ? +el.dataset.i : 0 }; }
+      else if (spMode && spMode.lm && spMode.lm.k === k && document.getElementById('cvSents')) { const el = document.querySelector('#cvSents .cv-s.on'); if (!el) return; at = { k, sn: +el.dataset.i }; }   // 還沒開始念：不要把記住的句子洗成 0
       else if (k === 'gram' && document.getElementById('lmGramHd')) at = { k };
       if (!at) { clearInterval(lmTimer); return; }   // 離開這一步了
       const j = JSON.stringify(at);
