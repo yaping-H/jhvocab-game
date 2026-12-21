@@ -1642,7 +1642,7 @@ window.Gram = (() => {
     const x = qs[k], label = x.extra ? `第 ${fi + 1} 式・補練 ${k + 1} / ${qs.length}` : review ? `總複習 第 ${k + 1} / ${qs.length} 題` : `第 ${fi + 1} 式・練習 ${k + 1} / ${qs.length}`;
     const nf = m.forms.length + 1, doneN = review ? (nf - 1 + k / qs.length) / nf : (fi + k / qs.length) / nf;
     const pf = m.forms[review ? x.fi || 0 : fi];   // 2026-12-20 使用者：作答時要能回去看法卡（展開看，不影響進度）
-    const peek = pf ? `<details class="gr-peek"><summary>📖 返回看法卡（第 ${(review ? x.fi || 0 : fi) + 1} 式）</summary><div class="gr-ct">${esc(pf.n)}</div><div class="gr-cp">${pf.p}</div>${pf.ex.map((e, k) => `<div data-exk="${k}"><div class="gr-cen" style="font-size:1em">${kwHtml(pf, e[0])}</div><div class="gr-cez">${esc(e[1])}</div></div>`).join('')}</details>` : '';
+    const peek = pf ? `<details class="gr-peek"><summary>📖 看法訣（第 ${(review ? x.fi || 0 : fi) + 1} 式）</summary><div class="gr-ct">${esc(pf.n)}</div><div class="gr-cp">${pf.p}</div></details>` : '';
     const shell = (t, body) => { root.innerHTML = `${bar(m, doneN, label)}<div class="gr-qt">${{ '選選看': '✅ 選對', '排句子': '🧩 排句子', '抓錯字': '🔍 選錯', '是非': '⭕ 是非' }[t] || t}</div>${body}${peek}<div id="grFb"></div>`; window.scrollTo(0, 0);
       const pk = root.querySelector('.gr-peek'); if (pk) pk.ontoggle = () => { if (pk.open) sayCard(pf); else try { SP() && SP().stop(); } catch (e) { /* */ } };   // 打開就照字卡的方式再念一次
     };   // 2026-12-20 使用者：題型大字、整頁字放大
@@ -1718,7 +1718,8 @@ window.Gram = (() => {
     const on = qm(), all = MODES.map(z => z[0]).filter(t => on[t] && t !== 'order').flatMap(t => P[t]).filter(q => q[1] !== wrongQ[1]);
     const extra = shuf(all.length ? all : P.mc).slice(0, 2).map(q => Object.assign(q.slice(), { extra: 1, fi: i }));
     root.innerHTML = `${bar(m, i / (m.forms.length + 1), `第 ${i + 1} 式・再看一次法卡`)}
-      <div class="gr-card"><div class="gr-cn">答錯了，再看一次第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)}</div><div class="gr-cp">${f.p}</div></div>
+      <div class="gr-card"><div class="gr-cn">答錯了，再看一次第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)}</div><div class="gr-cp">${f.p}</div>
+      ${f.ex.map(e => `<div class="gr-ce"><div><div class="gr-cen">${kwHtml(f, e[0])}</div><div class="gr-cez">${esc(e[1])}</div></div></div>`).join('')}</div>
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 再答 ${extra.length} 題</button>`;
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); quiz(m, extra, 0, i, cont, 0, false); };
     window.scrollTo(0, 0); clearTimeout(autoT);
