@@ -29,7 +29,17 @@
     { n: '橫劈！', d: ['l', 'c', 'r'] },
     { n: '星錘震地！', slam: 1 }   // 整片，只留一格
   ];
-  const YS = { s: 0.35, q: 4 }, PERFECT = 300;
+  const YS = { s: 0.35, q: 4, fr: 1 }, PERFECT = 300;
+  // 從遊戲入場（?run=）：用玩家自己的數值和背包裡的戰鬥道具（遊戲那邊唯讀交過來的 bd:me，這頁不寫存檔，用了不扣）
+  const RUN0 = (() => { try { const r = new URLSearchParams(location.search).get('run') || ''; return /^[a-z0-9]{4,32}$/.test(r) ? r : ''; } catch (e) { return ''; } })();
+  const MY = (() => { try { const m = JSON.parse(sessionStorage.getItem('bd:me') || 'null'); return m && RUN0 && m.run === RUN0 ? m : null; } catch (e) { return null; } })();
+  const X = { red: 0, zj: 0, crit: 0 };
+  if (MY) {
+    ME.hp = +MY.hp || 100; ME.atk = +MY.atk || 20; X.red = Math.min(0.6, +MY.red || 0); X.zj = +MY.zj || 0; X.crit = +MY.crit || 0;
+    ITEMS.length = 0; (MY.items || []).forEach(x => ITEMS.push({ k: x.k, ic: x.ic, n: x.n, q: +x.q || 1, d: x.d, v: +x.v || 0 }));
+    if (MY.ys) { YS.s = +MY.ys.s || 0.2; YS.q = +MY.ys.q || 3; YS.fr = MY.ys.fr ? 1 : 0; }
+  }
+  const HEALS = { rb: '🔴 紅豆丹', heal: '🌿 回春丹', tea: '🍃 葉療茶' };
 
   let S, TOK = 0, raf = 0;
   const timers = new Set();
@@ -64,22 +74,25 @@
   function place() { const [x, y] = CELLS[S.pos]; const m = $('#me'); m.style.left = x * 74 + 'px'; m.style.top = y * 74 + 'px'; }
   function pop(cls, txt, tag) { const d = document.createElement('div'); d.className = 'dmg ' + cls; d.innerHTML = (tag ? `<small>${tag}</small>` : '') + txt; $('#fx').appendChild(d); setTimeout(() => d.remove(), 900); }
   function items() {
-    $('#demonote').textContent = S.ready ? '🎒 示範道具（不是你的背包，用了不會少你的東西）' : '🎒 示範道具・開戰後才能用（不是你的背包）';
+    $('#demonote').textContent = MY ? (S.ready ? '🎒 你的戰鬥道具（用了不會少）' : '🎒 你的戰鬥道具・開戰後才能用') : S.ready ? '🎒 示範道具（不是你的背包，用了不會少你的東西）' : '🎒 示範道具・開戰後才能用（不是你的背包）';
     $('#items').classList.toggle('pre', !S.ready);
-    $('#items').innerHTML = ITEMS.map(x => { const on = x.k === 'ys' && S.ysOn > 0; return `<button class="it ${x.k === 'ys' ? 'ys' : ''} ${on ? 'on' : ''}" data-k="${x.k}" ${!S.ready || S.over || !S.it[x.k] || on || (x.k === 'cloak' && S.cloak) || (x.k === 'rb' && S.hp >= ME.hp) ? 'disabled' : ''} title="${x.d}"><span class="ic">${x.ic}</span>${x.n}<span class="q">${on ? `剩 ${S.ysOn} 回合` : '×' + S.it[x.k]}</span></button>`; }).join('');
+    $('#items').innerHTML = ITEMS.map(x => { const on = x.k === 'ys' && S.ysOn > 0; return `<button class="it ${x.k === 'ys' ? 'ys' : ''} ${on ? 'on' : ''}" data-k="${x.k}" ${!S.ready || S.over || !S.it[x.k] || on || (x.k === 'cloak' && S.cloak) || (HEALS[x.k] && S.hp >= ME.hp) ? 'disabled' : ''} title="${x.d}"><span class="ic">${x.ic}</span>${x.n}<span class="q">${on ? `剩 ${S.ysOn} 回合` : '×' + S.it[x.k]}</span></button>`; }).join('');
     document.querySelectorAll('.it').forEach(b => (b.onclick = e => { e.stopPropagation(); use(b.dataset.k); }));
   }
   function shake() { const a = $('#arena'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
   function bossAnim(c) { const b = $('#boss'); b.classList.remove('slam', 'hurt', 'wind'); void b.offsetWidth; if (c) b.classList.add(c); }
 
   /* ---------- 傷害 ---------- */
-  function hitBoss(n, tag) {
+  function hitBoss(n, tag, plain) {
     if (S.fireN > 0) { n = Math.round(n * 1.3); S.fireN--; tag = (tag ? tag + '・' : '') + '🔥火種'; }
+    if (!plain && X.crit && Math.random() < X.crit) { n = Math.round(n * 1.5); tag = (tag ? tag + '・' : '') + '👂神識暴擊'; }
+    if (!plain && X.zj && Math.random() < X.zj) { const e = Math.max(1, Math.round(n * 0.5)); n += e; tag = (tag ? tag + '・' : '') + '📜字訣多一擊'; }
     S.bhp -= n; bars(); bossAnim('hurt'); pop('foe', '-' + n, tag || '');
     const m = $('#me'); m.classList.remove('atk'); void m.offsetWidth; m.classList.add('atk');
     if (S.bhp <= 0) end(true);
   }
   function hitMe(n, why) {
+    if (X.red) n = Math.max(1, Math.round(n * (1 - X.red)));
     S.hp -= n; S.st.hits++; bars(); shake(); pop('me', '-' + n, why || '');
     const m = $('#me'); m.classList.remove('hit'); void m.offsetWidth; m.classList.add('hit');
     if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* */ }
@@ -213,16 +226,16 @@
   /* ---------- 道具 ---------- */
   function use(k) {
     if (!S.ready || S.over || !S.it[k]) return;
-    if (k === 'rb') { if (S.hp >= ME.hp) return; S.hp = Math.min(ME.hp, S.hp + 10); bars(); pop('me good', '+10', '🔴 紅豆丹'); }
-    else if (k === 'tl') { hitBoss(15, '⚡ 掌心雷'); }
+    if (HEALS[k]) { if (S.hp >= ME.hp) return; const it = ITEMS.find(x => x.k === k), v = (it && it.v) || 10; S.hp = Math.min(ME.hp, S.hp + v); bars(); pop('me good', '+' + v, HEALS[k]); }
+    else if (k === 'tl') { hitBoss(15, '⚡ 掌心雷', true); }
     else if (k === 'fire') { S.fireN = 3; log('🔥 吃下火種，接下來 3 擊 ×1.3！'); }
     else if (k === 'cloak') { if (S.cloak) return; S.cloak = true; $('#me').classList.add('mist'); log('🌫️ 披上霧隱衣，下一擊會自動閃過'); }
     else if (k === 'ys') {
       if (S.ysOn > 0) return;
-      S.ysOn = YS.q; const fr = S.ysFirst; S.ysFirst = false; if (fr) S.frz = true;
+      S.ysOn = YS.q; const fr = S.ysFirst && YS.fr; S.ysFirst = false; if (fr) S.frz = true;
       const a = $('#arena'); a.classList.add('ys'); a.style.setProperty('--k', 1 / (1 - YS.s));
       const bu = document.createElement('div'); bu.className = 'burst'; bu.innerHTML = '<i></i><i></i><i></i><b>⌛</b>'; a.appendChild(bu); setTimeout(() => bu.remove(), 1500);
-      log(`⏳ 御時術！星錘霸主的動作慢了 35%（${YS.q} 回合）${fr ? '，下一回合還會被定住！' : ''}`);
+      log(`⏳ 御時術！星錘霸主的動作慢了 ${Math.round(YS.s * 100)}%（${YS.q} 回合）${fr ? '，下一回合還會被定住！' : ''}`);
       pill();
     }
     S.it[k]--; items();
@@ -257,7 +270,7 @@
       o.innerHTML = `<div class="box ${win ? 'win' : ''}"><h2>${win ? '🏆 打倒星錘霸主！' : '💫 被打倒了'}</h2>
         <p>完美閃躲 ${S.st.perfect} 次・反擊 ${S.st.counter} 次・重擊 ${S.st.heavy} 次・暴擊 ${S.st.crit} 次</p>
         <p>被打中 ${S.st.hits} 次・打了 ${S.round} 回合</p>
-        ${RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">🎁 回魔王列表領獎勵<br><small>第一次打贏開寶箱，之後每次 💰 3,500</small></p>' : '<p style="opacity:.7">打輸沒有金幣，下次加油！</p>')
+        ${RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">🎁 回魔王列表領獎勵<br><small>第一次打贏開寶箱，之後每次 💰 3,500</small></p>' : '<p style="opacity:.7">打輸沒有獎勵，下次加油！</p>')
           : '<p style="opacity:.7">試玩版：不會存檔，角色和道具都是示範數值</p>'}
         ${RUN ? '<button id="back2" class="b2">回魔王列表' + (win ? '・領獎勵' : '') + '</button> <button id="again">再玩一次（再用 1 次）</button>'
           : '<button id="again">再玩一次</button>' + (RET ? ' <button id="back2" class="b2">回魔王列表</button>' : '')}</div>`;
@@ -306,7 +319,7 @@
   const RET = (() => { try { const r = new URLSearchParams(location.search).get('ret') || ''; return /^\/(?!\/)/.test(r) ? r : ''; } catch (e) { return ''; } })();
   if (RET) { const b = $('#back'); b.hidden = false; b.href = RET; }
   if (RUN && RET) {
-    $('#demotxt').textContent = '入場：1 次・打贏有獎勵';
+    $('#demotxt').textContent = '入場：1 次・打贏有獎勵'; document.title = '互動魔王戰';
     $('#back').addEventListener('click', e => { if (S.phase !== 'idle' && !S.over && !confirm('現在離開算放棄這一場（用掉的次數不會退回），確定嗎？')) e.preventDefault(); });
   }
   init();
