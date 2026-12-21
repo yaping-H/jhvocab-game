@@ -1614,6 +1614,8 @@ window.Gram = (() => {
     try { if (Game.bindResult) Game.bindResult(() => { if (!gone) { gone = true; el.remove(); } if (window.CnnRead && CnnRead.open) CnnRead.open('', 'gram'); else if (root && root.isConnected) home(); }); } catch (e) { /* */ }
   }
   function form(m, i, one) {
+    // 法卡念到一半就按「練習這一式」（或 Enter）：先停掉念的聲音，再出題（2026-12-21 使用者）
+    if (!root._grStop) { root._grStop = 1; root.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#grGo')) { clearTimeout(autoT); try { SP() && SP().stop(); } catch (er) { /* */ } } }, true); }
     solo = !!one; remDone = new Set();
     const q0 = run.q, ok0 = run.ok, c0 = run.coins;
     const f = m.forms[i];
