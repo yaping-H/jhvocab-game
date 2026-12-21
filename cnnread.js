@@ -3790,7 +3790,7 @@
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
       // 選的項目不夠算完成：自動補預設的（聽寫一項就算完成，就不補；中翻英「一般／遊戲」只留一種）（2026-12-21 使用者）
       const want = wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, cntM = m => !/^(spell|retry|duel|snipe)/.test(m), M0 = curModes(rvM), addM = [];
-      if (!M0.some(m => /^spell/.test(m))) for (const m of DEF_MODES) { if (M0.filter(cntM).length + addM.length >= want) break; if (!M0.includes(m) && !(m === 'listen' && M0.includes('snipe'))) addM.push(m); }
+      if (!M0.some(m => /^spell/.test(m))) for (const m of (rvM ? DEF_REV : DEF_MODES)) { if (M0.filter(cntM).length + addM.length >= want) break; if (!M0.includes(m) && !(m === 'listen' && M0.includes('snipe'))) addM.push(m); }
       const runM = addM.includes('flash') ? ['flash', ...M0, ...addM.filter(m => m !== 'flash')] : M0.concat(addM);   // 補閃卡：放最前面先練（2026-12-21 使用者）
       if (addM.length && !r.fillTold) { r.fillTold = 1; const NM = { flash: '閃卡', listen: '中翻英', zh: '看英選中', vowel: '母音填空' }; toast(`練習項目不到 ${want} 項，這次自動加上：${addM.map(m => NM[m] || m).join('、')}`, 4000); }
       const allM = Practice.segments(runM).map(x => x.card || x.quiz[0]);
@@ -3860,6 +3860,12 @@
       if (act === 'stop') { r.settle(); if (r.p.lm) lmOpen(r.p.lm.d, r.p.lm.l); else if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
       if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next, true); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
       if (act === 'redo') { r.i = 0; continue; }
+      if (!r.gst.marked && !r.p.sp) {   // 還沒算讀完：接著練今天還沒做的項目（新單字、複習、地圖都一樣）（2026-12-21 使用者）
+        let L1 = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L1 = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ }
+        const k3 = segs.findIndex(sg => { const m = sg.card || sg.quiz[0]; return cntM(m) && !L1.includes(m); });
+        if (k3 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 3) { toast(`這一組還要再練 ${Math.max(1, need - L1.length)} 項才算讀完，接著練`, 3000); r.seg0 = k3; r.i = 0; continue; }
+      }
+      r.lmMore = 0;
       if (r.p.lm && r.p.lm.k !== 'rev') {   // 學習地圖：這一組做完 → 接下一步（還沒算讀完就回地圖）
         if (act === 'card') await sleep(1000);   // 最後是閃卡：等 1 秒（多按的「下一個」不要卡住）
         if (!alive(r)) return;
