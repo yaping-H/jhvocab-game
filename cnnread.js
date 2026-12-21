@@ -3632,6 +3632,31 @@
     }).join('');
   }
   // 拼一次：一個字母一個字母念，念到的字母亮黃放大；音節之間停一下
+  // 拼字的字母音：Speech.clip 的速度最多 2 倍，而且每個字母都要重新解開音檔 → 這裡自己播：
+  // 字母音檔先解開一次留著，播放速度最多到 3 倍（2026-12-21 使用者：閃卡拼字 f-e-r 要再快）
+  const _lu = {}, _la = [];   // 兩個播放器輪流：上一個字母的尾音（靜音）還在播，下一個字母就開始
+  let _lk = 0;
+  async function letterFast(c, rate) {
+    const k = 'l_' + String(c).toLowerCase();
+    if (typeof Packs === 'undefined' || !Speech.useAI || !Speech.useAI()) return Speech.letter(c, rate);
+    const tok = Speech.token;
+    let url = _lu[k];
+    if (!url) { try { url = _lu[k] = await Packs.url(k); } catch (e) { url = null; } }
+    if (!url) { delete _lu[k]; return Speech.letter(c, rate); }
+    if (tok !== Speech.token) return false;
+    const a = _la[_lk] = _la[_lk] || new Audio(); _lk = 1 - _lk;
+    const r = Math.min(3, Math.max(0.5, rate || 1));
+    return new Promise(res => {
+      let done = false, t2 = 0;
+      const fin = v => { if (done) return; done = true; clearTimeout(t); clearTimeout(t2); a.onended = a.onerror = a.onplaying = null; res(v === 'err' ? 'err' : tok === Speech.token); };
+      const t = setTimeout(() => fin(true), 2500);
+      a.onended = () => fin(true); a.onerror = () => fin('err');
+      // 字母音檔後面約 70 毫秒是靜音：播到那裡就換下一個字母
+      a.onplaying = () => { const d = (a.duration && isFinite(a.duration) ? a.duration * 1000 : 350) - 70; t2 = setTimeout(() => fin(true), Math.max(50, d / r)); };
+      a.src = url; a.preservesPitch = true; a.webkitPreservesPitch = true; a.defaultPlaybackRate = r; a.playbackRate = r;
+      const p = a.play(); if (p) p.then(() => { a.playbackRate = r; }).catch(() => fin('err'));
+    }).then(v => (v === 'err' ? Speech.letter(c, rate) : v));
+  }
   async function spellW(r, w) {
     const box = document.getElementById('cnrWord'); if (!box || !Speech.letter) return true;
     const word = String(w.w || ''), chars = [...box.querySelectorAll('.ch[data-i]')];
@@ -3642,7 +3667,7 @@
       for (const el of sg.querySelectorAll('.ch[data-i]')) {
         if (!ok(r)) { off(); return false; }
         off(); el.classList.add('on');
-        if (!(await Speech.letter(word[+el.dataset.i], lr)) && !ok(r)) { off(); return false; }
+        if (!(await letterFast(word[+el.dataset.i], lr)) && !ok(r)) { off(); return false; }
       }
       if (!(await wait(r, 40))) { off(); return false; }
     }
