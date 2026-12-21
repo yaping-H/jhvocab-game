@@ -2530,28 +2530,53 @@
   #chestFloat .cf-i { font-size:30px; line-height:1; }
   #chestFloat .cf-t { font-size:11px; font-weight:700; color:#8a6d3b; }
   #chestFloat.found { border-color:#ffb703; box-shadow:0 0 12px rgba(255,183,3,.6); }
-  @media (max-width: 700px) { #chestFloat { padding:4px 6px 3px; border-radius:12px; } #chestFloat .cf-i { font-size:22px; } #chestFloat .cf-t { display:none; } }`;
+  @media (max-width: 700px) { #chestFloat { padding:4px 6px 3px; border-radius:12px; } #chestFloat .cf-i { font-size:22px; } #chestFloat .cf-t { display:none; } }
+  #chestFloat { touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  #chestFloat .cf-x { position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; background:#6b6f7a; color:#fff; font:700 11px/16px sans-serif; text-align:center; border:2px solid #fff; box-sizing:border-box; }
+  #chestFloat.drag { opacity:.9; box-shadow:0 10px 24px rgba(0,0,0,.3); transform:scale(1.08); cursor:grabbing; }`;
     document.head.appendChild(st);
     let el = null, last = '';
+    // 2026-12-21 使用者「寶箱禮物的那個幅再右邊的紐 要能夠長按移動 或讓人打x」：長按 0.4 秒可以拖到別的地方（位置記在這台）；按 ✕ 今天先不顯示，明天或寶箱有新狀況（找到寶箱、有鑰匙）再出現
+    const CF_POS = 'jhvocab:cfPos', CF_HIDE = 'jhvocab:cfHide';
+    const cfLS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } return null; };
+    const cfDay = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);   // 台灣日期
+    const cfSig = p => `${p && p.found ? 1 : 0}|${(p && p.keys) || 0}`;
+    let cfOn = false, cfHeld = false;
+    const cfClamp = (x, y) => [Math.max(4, Math.min(innerWidth - (el.offsetWidth || 56) - 4, x)), Math.max(4, Math.min(innerHeight - (el.offsetHeight || 56) - 4, y))];
+    function cfDrag() {
+      let t = 0, id = null, sx = 0, sy = 0, ox = 0, oy = 0;
+      el.addEventListener('pointerdown', e => { if (e.target.closest('.cf-x')) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; const r = el.getBoundingClientRect(); ox = sx - r.left; oy = sy - r.top; cfHeld = false; clearTimeout(t);
+        t = setTimeout(() => { cfOn = cfHeld = true; el.classList.add('drag'); try { el.setPointerCapture(id); } catch (_) { /* */ } try { navigator.vibrate && navigator.vibrate(15); } catch (_) { /* */ } }, 400); });
+      el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (!cfOn) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(t); return; }
+        e.preventDefault(); const [x, y] = cfClamp(e.clientX - ox, e.clientY - oy); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; });
+      const end = e => { if (e.pointerId !== id) return; clearTimeout(t); id = null; if (cfOn) { cfOn = false; el.classList.remove('drag'); cfLS(CF_POS, { x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 }); } };
+      el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('contextmenu', e => e.preventDefault());
+    }
     const tick = () => {
       const nov = document.querySelector('.novel-wrap');   // 2026-12-20 使用者：讀小說時右側也要有浮起來的寶箱
       const play = document.querySelector('.cnr-play') || (nov && nov.offsetParent ? nov : null);
       const p = play && typeof Game !== 'undefined' && Game.chestProg ? Game.chestProg() : null;
       if (!p) { if (el) el.style.display = 'none'; return; }
+      const hd = cfLS(CF_HIDE); if (hd && hd.d === cfDay() && hd.s === cfSig(p)) { if (el) el.style.display = 'none'; return; }
       if (!el) {
         el = document.createElement('div'); el.id = 'chestFloat'; document.body.appendChild(el);
-        el.onclick = () => { const q = Game.chestProg(); if (!q) return; toast(q.found ? `寶箱已經是你的了！新單字每 2 組 1 片鑰匙拼圖（一天最多 5 片）、複習每 3 組 1 片，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組就會發現寶箱（單字新字、複習一組，或讀完一章小說都算 1 組）`, 3200); };
+        cfDrag();
+        el.onclick = e => { if (cfHeld) { cfHeld = false; return; }   // 長按拖過就不算點
+          if (e && e.target.closest && e.target.closest('.cf-x')) { cfLS(CF_HIDE, { d: cfDay(), s: cfSig(Game.chestProg()) }); el.style.display = 'none'; toast('今天先不顯示寶箱，明天或寶箱有新進度會再出現'); return; }
+          const q = Game.chestProg(); if (!q) return; toast(q.found ? `寶箱已經是你的了！新單字每 2 組 1 片鑰匙拼圖（一天最多 5 片）、複習每 3 組 1 片，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組就會發現寶箱（單字新字、複習一組，或讀完一章小說都算 1 組）`, 3200); };
       }
       const k = JSON.stringify(p);
       if (k !== last) {
         last = k;
         el.classList.toggle('found', p.found);
-        el.innerHTML = p.found ? `<span class="cf-i">🎁</span><span>🧩 ${p.kp}/${p.kpn}</span><span class="cf-t">鑰匙拼圖</span>`
-          : `<span class="cf-i">🎁</span><span>${p.n}/${p.need}</span><span class="cf-t">寶箱進度</span>`;
+        el.innerHTML = '<span class="cf-x" title="今天先不顯示">✕</span>' + (p.found ? `<span class="cf-i">🎁</span><span>🧩 ${p.kp}/${p.kpn}</span><span class="cf-t">鑰匙拼圖</span>`
+          : `<span class="cf-i">🎁</span><span>${p.n}/${p.need}</span><span class="cf-t">寶箱進度</span>`);
         el.title = p.found ? '找到寶箱了：鑰匙拼圖' : '再練幾組會發現寶箱';
       }
       el.style.display = '';
       triFloat(el);
+      if (cfOn) return;   // 正在拖
+      const sp = cfLS(CF_POS); if (sp) { const [x, y] = cfClamp(sp.x, sp.y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; return; }   // 拖過：放在記住的位置
       const r = play.getBoundingClientRect(), w = el.offsetWidth || 56;
       if (play === nov) { el.style.left = ''; el.style.right = '6px'; el.style.bottom = ''; el.style.top = Math.max(r.top + 110, Math.round(innerHeight * 0.42)) + 'px'; }   // 小說：放在右邊中間，不擋上面的朗讀列和右下角的播放鈕
       else if (innerWidth - r.right >= w + 16) { el.style.left = (r.right + 12) + 'px'; el.style.right = ''; el.style.top = Math.max(80, Math.min(innerHeight - 140, r.top + 120)) + 'px'; el.style.bottom = ''; }
