@@ -252,8 +252,8 @@ const Game = (() => {
   const NIT = [
     { k: 'bell', e: '🔔', n: '靜心木鈴', les: '7a_l05', d: '挑戰魔王時先響一聲提醒，魔王的第一擊傷害減半' },
     { k: 'cloak', e: '🌫️', n: '霧隱衣', les: '7b_l03', d: '每天第一場戰鬥，自動閃過敵人一次攻擊' },
-    { k: 'tea', e: '🍃', n: '葉療茶', les: '8a_l01', d: '戰鬥中自動喝一杯回 5% 的血（用一杯少一杯，可以跟紅豆丹一起用）', n0: 3 },
-    { k: 'fire', e: '🔥', n: '火種', les: '8a_l05', d: '挑戰魔王前可以吃一顆：這一場攻擊力 ×1.3，吃了今天就很累、不能再對戰', n0: 3 },
+    { k: 'tea', e: '🍃', n: '葉療茶', les: '8a_l01', d: '戰鬥中自動喝一杯回 5% 的血（打完會收回背包，不會少；可以跟紅豆丹一起用）', n0: 3 },
+    { k: 'fire', e: '🔥', n: '火種', les: '8a_l05', d: '挑戰魔王前可以吃一顆：這一場攻擊力 ×1.3，吃了今天就很累、不能再對戰（打完會收回背包，不會少）', n0: 3 },
     { k: 'stone', e: '🪨', n: '河靈石', les: '8b_l03', d: '戰鬥運氣變穩：本來就打得贏的仗，不會因為運氣差而輸' }];
   const nit = k => (G.it || {})[k] || 0;   // 永久道具 1／消耗品剩幾個
   // 故事道具格（2026-12-20 使用者）：5 格，還沒拿到是灰色剪影＋「傳說藏在小說裡……」，拿到的亮起來（不寫哪一課，保留驚喜）
@@ -1516,7 +1516,7 @@ const Game = (() => {
       if (!(G.bi || {})[curBoss().id || 'b1']) { bossIntro(curBoss(), () => { showChar(back); setTimeout(() => { const b = document.getElementById('gBoss'); if (b) b.click(); }, 0); }, () => showChar(back)); return; }   // 第一次出場：先說出場白
       pickCarry(curBoss().name, true, () => showChar(back), cr => {
       const fire = !!cr.fire;
-      if (fire) { G.it.fire--; G.fireDay = today(); }
+      if (fire) { G.fireDay = today(); }   // 2026-12-21 使用者「商店賣的丹藥、符籙這才會不見」：火種不扣數量，打完收回背包
       G.bossDay = today(); save(true);
       const B = curBoss(), bi = BOSSES().indexOf(B), first = !bossWins(B), next = BOSSES()[bi + 1];
       const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill(), fire, rb: !!cr.rb, tea: !!cr.tea };
@@ -1587,7 +1587,7 @@ const Game = (() => {
   }
 
   /* ---------------- 開打前：選擇要帶的道具（2026-12-20 使用者「重要的丹藥要問他們要用什麼」）----------------
-     葉療茶、火種是用掉就沒了的；紅豆丹打完會收回背包（2026-12-21 使用者選「每場都還回來」）：預設都不帶，勾了才會在這一場用（紅豆丹、葉療茶還是血少一半才會用，沒用到就不會扣）
+     2026-12-21 使用者「只有商店賣的丹藥、符籙才會不見」：紅豆丹、葉療茶、火種打完都收回背包，不扣數量；預設都不帶，勾了才會在這一場用（紅豆丹、葉療茶還是血少一半才會用，沒用到就不會扣）
      木鈴、霧隱衣、河靈石是永久的，照舊自動生效。身上沒有消耗品就直接開打 */
   // 魔王出場白（2026-12-20 使用者）：每隻魔王第一次出場跳出一段英文＋中文台詞，用英文念出來；看過記在 G.bi
   const BOSS_LINE = {
@@ -1662,13 +1662,13 @@ const Game = (() => {
   function pickCarry(foeName, isBoss, back, go) {
     const L = [];
     if ((G.rbp || 0) > 0) L.push({ k: 'rb', e: '🔴', n: '紅豆丹', have: G.rbp, d: '血少一半時回 10% 血，戰力約 ×1.1（打完會收回背包，不會少）' });
-    if (nit('tea') > 0) L.push({ k: 'tea', e: '🍃', n: '葉療茶', have: nit('tea'), d: '快輸的時候喝一杯，回 5% 血（贏得輕鬆就不會用掉）' });
+    if (nit('tea') > 0) L.push({ k: 'tea', e: '🍃', n: '葉療茶', have: nit('tea'), d: '快輸的時候喝一杯，回 5% 血（打完會收回背包，不會少）' });
     if (isBoss && nit('fire') > 0) L.push({ k: 'fire', e: '🔥', n: '火種', have: nit('fire'), d: '開打就吃：攻擊力 ×1.3，可是今天就不能再對戰' });
     if (!L.length) return go({});
     const perm = NIT.filter(x => !x.n0 && nit(x.k)).map(x => x.e + ' ' + x.n).join('、');
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>🎒 要帶什麼道具？</h2></div>
-      <p class="muted small" style="margin:0">對手：<b>${esc(foeName)}</b>。<b>勾了才會帶</b>。葉療茶、火種用掉就沒了；紅豆丹打完會收回背包。</p>
+      <p class="muted small" style="margin:0">對手：<b>${esc(foeName)}</b>。<b>勾了才會帶</b>。這些道具打完都會收回背包，不會少。</p>
       <div class="g-shop">${L.map(x => `<label class="g-item" style="cursor:pointer"><div class="g-item-pic" style="font-size:34px;display:flex;align-items:center;justify-content:center">${x.e}</div>
         <div class="g-item-txt"><b>${x.n}</b><span class="muted">${x.d}</span><span class="g-price">你有 ${x.have} 個</span></div>
         <input type="checkbox" data-carry="${x.k}" style="width:28px;height:28px;flex-shrink:0"></label>`).join('')}</div>
@@ -1729,7 +1729,8 @@ const Game = (() => {
       if (r() < Math.min(0.9, sxCrit(S) * 4)) notes.push({ at: 3, t: `👂 ${sxName(S)}：聽出破綻！暴擊，這一下傷害 ×1.5` });
       if (r() < Math.min(0.9, sxDodge(S) * 6)) notes.push({ at: 6, t: `👂 ${sxName(S)}：你早聽到它要出手，閃過了！` }); }
     let pa = Math.round(power(me.eq, me.skill) * zjm * mult);
-    if (mine && me.tea && nit('tea') && !(pa > pb && left(pb / pa) >= 50)) { G.it.tea--; save(true); pa = Math.round(pa * 1.05); notes.push({ at: 4, heal: 5, t: `🍃 你喝了一杯葉療茶，回了 5% 的血！（還有 ${G.it.tea} 杯）` }); }
+    let teaUsed = false;
+    if (mine && me.tea && nit('tea') && !(pa > pb && left(pb / pa) >= 50)) { teaUsed = true; pa = Math.round(pa * 1.05); notes.push({ at: 4, heal: 5, t: '🍃 你喝了一杯葉療茶，回了 5% 的血！' }); }   // 2026-12-21：不扣數量，打完收回背包
     const stone = mine && nit('stone');   // 河靈石：戰力本來就比較高就一定贏
     // 結果：戰力比 × 一點點運氣（±6%）
     const la = 0.94 + r() * 0.12, lb = 0.94 + r() * 0.12;
@@ -1926,7 +1927,7 @@ const Game = (() => {
         const box = document.createElement('div');
         box.className = 'g-over ' + (win ? 'win' : 'lose');
         box.innerHTML = `<h2>${win ? '🏆 勝利！' : '💫 這次輸了'}</h2><p>${esc(msg)}</p>
-          <p class="muted small">你的戰力 ${fmt(Math.round(pa * ysMult))}　對手戰力 ${fmt(pb)}</p>${ysUsed ? `<p class="muted small">⏳ 這場施放了 ${ysUsed} 次${yc.name}</p>` : ''}${pot ? `<p class="muted small">🔴 紅豆丹已收回背包（還有 ${G.rbp || 0} 顆）</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🪨 河靈石讓你穩住了運氣</p>' : ''}
+          <p class="muted small">你的戰力 ${fmt(Math.round(pa * ysMult))}　對手戰力 ${fmt(pb)}</p>${ysUsed ? `<p class="muted small">⏳ 這場施放了 ${ysUsed} 次${yc.name}</p>` : ''}${pot || teaUsed || (mine && me.fire) ? `<p class="muted small">🎒 ${[pot && '🔴 紅豆丹', teaUsed && '🍃 葉療茶', mine && me.fire && '🔥 火種'].filter(Boolean).join('、')} 已收回背包</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🪨 河靈石讓你穩住了運氣</p>' : ''}
           <div class="row" style="justify-content:center"><button class="btn primary" id="gOk">好</button></div>`;
         $('.g-battle').appendChild(box);
         hud();
