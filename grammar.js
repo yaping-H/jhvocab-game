@@ -1495,7 +1495,7 @@ window.Gram = (() => {
       <p class="muted small" style="margin:0">照${VERS[v]}的課次排。</p>`;
     // 2026-12-20 使用者：第一次練直接進第 1 式的字卡；練完一次以後才出現總覽（複習、選式）
     root.querySelectorAll('.gr-mv[data-i]').forEach(b => (b.onclick = () => openMove(MOVES[+b.dataset.i])));   // 2026-12-20：中途離開，下次從那一式接著練
-    root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; O.set(g2); home(); }));
+    root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; g2.qmv = 2; O.set(g2); home(); }));
     root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; O.set(g2); home(); }));
   }
   function openMove(m) { const r = st().m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
@@ -1521,8 +1521,8 @@ window.Gram = (() => {
     window.scrollTo(0, 0);
   }
   // 2026-12-20 使用者：每一式「選對、選錯、是非」各 2 題（預設），排句子在練習模式裡勾；答對自動下一題、+800 金幣
-  const MODES = [['mc', '✅ 選對'], ['fix', '🔍 選錯'], ['tf', '⭕ 是非'], ['order', '🧩 排句子']];
-  const qm = () => Object.assign({ mc: 1, fix: 1, tf: 1, order: 0 }, st().qm || {});
+  const MODES = [['mc', '✅ 選對'], ['tf', '⭕ 是非'], ['order', '🧩 排句子'], ['fix', '🔍 選錯']];   // 2026-12-21 使用者：預設選對 2 題＋是非 1 題；選錯移到後面，要自己打開
+  const qm = () => { const g = st(); if (g.qm && g.qmv !== 2) { g.qm.fix = 0; if (!Object.values(g.qm).some(Boolean)) g.qm.mc = 1; g.qmv = 2; O.set(g); } return Object.assign({ mc: 1, fix: 0, tf: 1, order: 0 }, g.qm || {}); };   // 舊的設定：選錯一律先關掉一次（使用者 12-21）
   const fill = (q, o) => (o[0] === "'" ? q.replace(' ___', o) : q.replace('___', o));
   const CJK = /[\u3400-\u9fff]/;
   const wrong1 = opts => opts.slice(1).find(o => o[0] !== "'");
@@ -1565,7 +1565,7 @@ window.Gram = (() => {
     const P = pools(m, f), on = m.ord ? Object.assign({}, qm(), { order: 1 }) : qm(), out = [];
     P.fix = P.fix.filter(x => x[2] < 9);   // 一鍵作答：錯字要在 1～9 之內
     // 2026-12-20 使用者「連對 3 題才跳過」：題型輪流排（選對、選錯、是非、選對、選錯、是非…），前 3 題剛好各一種
-    const per = MODES.filter(([k]) => on[k]).map(([k]) => (k === 'tf' ? shuf(P.tf) : P[k]).slice(0, k === 'order' && !m.ord ? 1 : 2));
+    const per = MODES.filter(([k]) => on[k]).map(([k]) => (k === 'tf' ? shuf(P.tf) : P[k]).slice(0, (k === 'order' && !m.ord) || k === 'tf' ? 1 : 2));   // 是非每式 1 題
     for (let i = 0; i < 2; i++) per.forEach(a => { if (a[i]) out.push(a[i]); });
     return out.length ? out : P.mc.slice(0, 2);
   }
