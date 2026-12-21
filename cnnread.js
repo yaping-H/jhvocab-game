@@ -1906,6 +1906,7 @@
   async function openVid(id) {
     stopRun();
     const sp = spMode && spMode.v.vid === id ? spMode : (spMode = null);   // 短影片試做：下面多一排這段的字卡
+    if (sp && !document.getElementById('spCss')) { const st = document.createElement('style'); st.id = 'spCss'; st.textContent = SP_CSS; document.head.appendChild(st); }   // 從學習地圖直接進來也要有跟讀的版面
     document.body.classList.toggle('sp-vid', !!sp);
     document.body.classList.toggle('sp-wide', !!(sp && sp.v.vid !== sp.v.id));   // 完整版是橫的：影片框照 16:9，下面字幕多一點空間
     if (sp && sp.v.vid !== sp.v.id) document.body.style.setProperty('--spH', Math.min(innerWidth * 9 / 16 + 56, innerHeight * 0.5) + 'px');   // 短影片：收起最上面那排，影片大一點
@@ -2366,7 +2367,8 @@
     p.onclick = e => {
       const b = e.target.closest('[data-s]'); if (!b) return;
       const a = b.dataset.s, i = idx[S.k];
-      if (a === 'go' || a === 'restart') return start(0);
+      if (a === 'go') return start(sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0);   // 學習地圖：從上次念到的那一句接著
+      if (a === 'restart') return start(0);
       if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); } return; }
       if (a === 'mine') {   // 聽自己剛剛念的：先不要自動往下（下一句／再聽再念按鈕留著）
         clearTimeout(S.autoT); S.autoMine = false;
@@ -4381,7 +4383,7 @@
     const lm = { d, l, k: st.k };
     if (st.t === 'spk') {
       let W; try { W = await spWords(st.seg.id); } catch (e) { toast('讀不到這一段影片，等一下再試'); return lmOpen(d, l); }
-      spMode = { v: st.seg, ws: W.words, nx: null, auto: true, lm, k0: at && at.sn != null ? at.sn : null };
+      spMode = { v: st.seg, ws: W.words, nx: null, auto: false, lm, k0: at && at.sn != null ? at.sn : null };
       spFsReq();
       openVid(st.seg.vid);
     } else if (st.t === 'word') {
