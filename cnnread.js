@@ -4279,6 +4279,10 @@
   // 影片看完：和原本短片一樣蓋在影片上（開始練習這段單字／下一段／再看一次），3 秒沒選就自動開始
   function spEnd(sp, me) {
     if (sp.lm) return lmVidEnd(sp, me);   // 學習地圖的跟讀那一步
+    if (me !== tok) return;
+    { const fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) { /* */ } }
+    toast('跟讀完成 👏 接著練這一段的單字', 2000);
+    return spLearn(sp.v, sp.ws, sp.nx);   // 直接導入單字同一組，不用再按（2026-12-21 使用者）
     const box = document.getElementById('cvEnd'); if (!box) return;
     const { v, ws, nx } = sp;
     const U = v.vid !== v.id ? '組' : '段';   // 完整版分組／短片分段
@@ -4606,6 +4610,8 @@
     const box = document.getElementById('cvEnd'); if (!box) return;
     const { d, l, k } = sp.lm;
     lmMark(d, l, k);
+    if (me !== tok) return;
+    spFsExit(); toast('跟讀完成 ✓ 接著練這一段的單字', 2000); stopRun(); return lmGo(d, l);   // 直接走下一步，不用再按（2026-12-21 使用者）
     box.innerHTML = `<button class="cv-end-main" data-e="go">▶ 下一步<small>這一段跟讀完成 ✓</small><small id="cvEndCd"></small></button>
       <div class="cv-end-row"><button data-e="map">📍 學習地圖<small>看整課路線</small></button><button data-e="again">🔁 再看一次<small>從頭播</small></button></div>`;
     box.hidden = false;
