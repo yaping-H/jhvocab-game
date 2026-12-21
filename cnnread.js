@@ -2459,7 +2459,7 @@
         for (let a = 0; a < alts; a++) score(rs.map(x => (x[a] || x[0]).transcript).join(' '));
         const h = document.getElementById('spkHeard'); if (h) h.textContent = '你說：' + heard;
         const en = document.getElementById('spkEn'); if (en && best[1]) en.innerHTML = enHtml(i, best[1]);   // 一邊念，原句念到的字一邊變綠
-        if (spkPassOK(best[0], tw.length)) { done = true; clearTimeout(timer); stopRec(); setTimeout(() => recStop().then(() => judge(g, i, tw, best, heard)), 350); }   // 多錄 0.35 秒，最後一個字不會被切掉   // 已經對了：不用等他停
+        if (spkPassOK(best[0], tw.length)) { const all = best[1] && best[1].every(Boolean); clearTimeout(S.passT); S.passT = setTimeout(() => { if (done || !alive(g)) return; done = true; clearTimeout(timer); stopRec(); setTimeout(() => recStop().then(() => judge(g, i, tw, best, heard)), 700); }, all ? 800 : 1600); }   /* 12-21 使用者：念得比影片慢會被截掉 → 已經算對也等他念完（全部字都對等 0.6 秒，否則停 1.6 秒沒新字才收） */   // 多錄 0.35 秒，最後一個字不會被切掉   // 已經對了：不用等他停
       };
       r.onerror = e => {
         if (done || !alive(g)) return;
