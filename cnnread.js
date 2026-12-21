@@ -3645,7 +3645,7 @@
     if (!url) { delete _lu[k]; return Speech.letter(c, rate); }
     if (tok !== Speech.token) return false;
     const a = _la[_lk] = _la[_lk] || new Audio(); _lk = 1 - _lk;
-    const r = Math.min(3, Math.max(0.5, rate || 1));
+    const r = Math.min(1.45, Math.max(0.5, rate || 1));   // 2026-12-21 使用者：3 倍太快，約原本的 1.25 倍（1.45 實測每個字母 0.18 秒）（每個字母約 0.18 秒）
     return new Promise(res => {
       let done = false, t2 = 0;
       const fin = v => { if (done) return; done = true; clearTimeout(t); clearTimeout(t2); a.onended = a.onerror = a.onplaying = null; res(v === 'err' ? 'err' : tok === Speech.token); };
