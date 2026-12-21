@@ -2244,8 +2244,8 @@ window.Gram = (() => {
     for (const x of mcs) { const [, q, opts, why] = x; if (CJK.test(q)) continue; if (q.includes('___')) { T.push([fill(q, opts[0]), why]); const wr = wrong1(opts); if (wr && !f.nogen) F.push([fill(q, wr), why, fill(q, opts[0])]); } else { T.push([opts[0], why]); F.push([opts[1], why, opts[0]]); } }
     for (const x of fixs) { const [, sent, bad, cor0, why] = x, cor = cor0.replace(/[.?!]$/, ''), ws = sent.split(' '); const fx = cor[0] === '（' ? ws.filter((_, j) => j !== bad).join(' ') : ws.map((w, j) => (j === bad ? cor + ((w.match(/[.?!]$/) || [''])[0]) : w)).join(' '); F.push([sent, why, fx]); T.push([fx, why]); }
     for (const x of ords) T.push([x[1], x[2]]);
-    const t = shuf(T), fl = shuf(F);
-    if (t[0]) P.tf.push(['tf', t[0][0], true, t[0][1], '']); if (fl[0]) P.tf.push(['tf', fl[0][0], false, fl[0][1], fl[0][2]]);
+    // 2026-12-21 使用者「複習的時候避免用一樣的題目」：是非題把所有對句、錯句都放進題庫，再挑沒做過的
+    for (const z of T) P.tf.push(['tf', z[0], true, z[1], '']); for (const z of F) P.tf.push(['tf', z[0], false, z[1], z[2]]);
     if (!P.order.length && f.ex[0]) P.order.push(['order', f.ex[0][0].split(/(?<=[.?!]) /)[0], '照英文的順序排。']);
     return P;
   }
@@ -2260,17 +2260,26 @@ window.Gram = (() => {
     while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
     return b.map((w, k) => (k >= i && k < b.length - j ? `<mark class="gr-mk">${esc(w)}</mark>` : esc(w))).join(' ');
   }
-  function buildQs(m, f) {   // 一式的練習：照題型順序，每種 2 題（自己寫的題目優先）
-    const P = pools(m, f), on = m.ord ? Object.assign({}, qm(), { order: 1 }) : qm(), out = [];
+  /* 2026-12-21 使用者「複習的時候避免用一樣的題目」：記住每一式做過哪些題（g.sn["招:式"]＝題目代碼，舊→新），
+     出題先挑沒做過的（隨機），都做過了就從最久以前做的開始輪 */
+  const qh = x => { const t = x[0] + '|' + x[1] + '|' + (x[0] === 'mc' ? x[2][0] : x[0] === 'tf' ? x[2] : ''); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+  const seenOf = (mid, fi) => ((st().sn || {})[mid + ':' + fi] || '').split(' ').filter(Boolean);
+  function markSeen(mid, fi, x) { try { const g = st(), k = mid + ':' + fi, h = qh(x); g.sn = g.sn || {}; const a = (g.sn[k] || '').split(' ').filter(z => z && z !== h); a.push(h); g.sn[k] = a.slice(-40).join(' '); O.set(g); } catch (e) { /* */ } }
+  const fresh = (arr, seen, n) => shuf(arr).map(x => [x, seen.indexOf(qh(x))]).sort((a, b) => a[1] - b[1]).map(z => z[0]).slice(0, n);   // 沒做過的（-1）排前面，再來最久以前做的
+  function buildQs(m, f, fi) {   // 一式的練習：照題型順序，每種 2 題（沒做過的優先）
+    const P = pools(m, f), on = m.ord ? Object.assign({}, qm(), { order: 1 }) : qm(), out = [], seen = seenOf(m.id, fi);
     P.fix = P.fix.filter(x => x[2] < 9);   // 一鍵作答：錯字要在 1～9 之內
     // 2026-12-20 使用者「連對 3 題才跳過」：題型輪流排（選對、選錯、是非、選對、選錯、是非…），前 3 題剛好各一種
-    const per = MODES.filter(([k]) => on[k]).map(([k]) => (k === 'tf' ? shuf(P.tf) : P[k]).slice(0, (k === 'order' && !m.ord) || k === 'tf' ? 1 : 2));   // 是非每式 1 題
+    const per = MODES.filter(([k]) => on[k]).map(([k]) => fresh(P[k], seen, (k === 'order' && !m.ord) || k === 'tf' ? 1 : 2));   // 是非每式 1 題
     for (let i = 0; i < 2; i++) per.forEach(a => { if (a[i]) out.push(a[i]); });
-    return out.length ? out : P.mc.slice(0, 2);
+    return out.length ? out : fresh(P.mc, seen, 2);
   }
-  function reviewQ(m, f) {   // 總複習每式 1 題：留下來的那題，題型沒勾就換一題勾了的
-    const on = m.ord ? Object.assign({}, qm(), { order: 1 }) : qm(); if (on[f.r[0]]) return f.r;
-    const P = pools(m, f), ks = MODES.map(x => x[0]).filter(k => on[k] && P[k].length); return ks.length ? P[ks[0]][P[ks[0]].length - 1] : f.r;
+  function reviewQ(m, f, fi) {   // 總複習每式 1 題：從勾了的題型裡挑最沒做過的（留下來的那題優先）
+    const on = m.ord ? Object.assign({}, qm(), { order: 1 }) : qm(), seen = seenOf(m.id, fi);
+    if (on[f.r[0]] && !seen.includes(qh(f.r))) return f.r;
+    const P = pools(m, f); P.fix = P.fix.filter(x => x[2] < 9);
+    const all = MODES.map(x => x[0]).filter(k => on[k] && (k !== 'order' || m.ord)).flatMap(k => P[k]);
+    return fresh(all.length ? all : [f.r], seen, 1)[0] || f.r;
   }
   function bar(m, frac, label) { return `<div style="text-align:right;margin:-4px 0 4px"><button class="cnr-ib2" onclick="Gram.home()">✕ 回招式列表</button></div><div class="gr-bar"><i style="width:${Math.round(frac * 100)}%"></i></div><p class="muted small" style="margin:6px 0 0">${m.name}・${label}</p>`; }
   // 每一式的大卡片：重點＋例句，一進來就念例句
@@ -2320,7 +2329,7 @@ window.Gram = (() => {
     solo = !!one; remDone = new Set();
     const q0 = run.q, ok0 = run.ok, c0 = run.coins;
     const f = m.forms[i];
-    const qs = buildQs(m, f);
+    const qs = buildQs(m, f, i);
     root.innerHTML = `${bar(m, i / (m.forms.length + 1), `第 ${i + 1} / ${m.forms.length} 式`)}
       <div class="gr-card"><div class="gr-cn">第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)} <button class="gr-say" id="grSayP" aria-label="念這一式的重點">🔊</button></div><div class="gr-cp">${f.p}</div>
       ${f.ex.map((e, k) => `<div class="gr-ce" data-exk="${k}"><button class="gr-say" data-k="${k}" aria-label="念出來">🔊</button><div><div class="gr-cen">${kwHtml(f, e[0])}</div><div class="gr-cez">${esc(e[1])}${e[2] ? `　<span class="gr-tag gr-new">小說・第 ${e[2]} 課</span>` : ''}</div></div></div>`).join('')}</div>
@@ -2356,6 +2365,7 @@ window.Gram = (() => {
       const go = () => (skip ? onEnd(2) : quiz(m, qs, k + 1, fi, onEnd, ok + (right ? 1 : 0), review));
       // 2026-12-20 使用者：答錯就回法卡只念重點和說明（不念例句），再補答 2 題；同一式只補一次，補答又錯就給正確答案往下
       const cfi = review ? x.fi || 0 : fi, need = !right && !x.extra && !remDone.has(cfi);
+      markSeen(m.id, x.extra ? x.fi : cfi, x);   // 記住做過這題（下次先出沒做過的）
       if (need) { remDone.add(cfi); nx.textContent = '📖 回法卡再看一次'; }
       nx.onclick = () => { clearTimeout(autoT); need ? remedy(m, cfi, x, go) : go(); };
       run.q++; if (right) run.ok++;
@@ -2419,7 +2429,7 @@ window.Gram = (() => {
     const f = m.forms[i];
     const P = pools(m, f); P.fix = P.fix.filter(q => q[2] < 9);
     const on = qm(), all = MODES.map(z => z[0]).filter(t => on[t] && t !== 'order').flatMap(t => P[t]).filter(q => q[1] !== wrongQ[1]);
-    const extra = shuf(all.length ? all : P.mc).slice(0, 2).map(q => Object.assign(q.slice(), { extra: 1, fi: i }));
+    const extra = fresh(all.length ? all : P.mc, seenOf(m.id, i), 2).map(q => Object.assign(q.slice(), { extra: 1, fi: i }));
     root.innerHTML = `${bar(m, i / (m.forms.length + 1), `第 ${i + 1} 式・再看一次法卡`)}
       <div class="gr-card"><div class="gr-cn">答錯了，再看一次第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)}</div><div class="gr-cp">${f.p}</div>
       ${f.ex.map(e => `<div class="gr-ce"><div><div class="gr-cen">${kwHtml(f, e[0])}</div><div class="gr-cez">${esc(e[1])}</div></div></div>`).join('')}</div>
@@ -2431,7 +2441,7 @@ window.Gram = (() => {
   // 總複習：每一式留下來的那一題（沒練過），打亂；答對 8 成算練熟
   function review(m) {
     root.innerHTML = `${bar(m, m.forms.length / (m.forms.length + 1), '總複習')}<div class="gr-card" style="text-align:center"><div class="gr-ct">🌀 總複習</div><div class="gr-cp">${m.forms.length} 式全部混在一起，每式 1 題（跳過的式也會考）。<br>答對 ${needOf(m)} 題以上就算<b>練熟</b>${skips(m) ? '（有跳過，要 9 成）' : ''}！</div></div><button class="btn primary big" id="grGo" style="width:100%">開始總複習</button>`;
-    root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); remDone = new Set(); revWrong = new Set(); quiz(m, shuf(m.forms.map((f, i) => Object.assign(reviewQ(m, f).slice(), { fi: i }))), 0, 0, ok => done(m, ok), 0, true); };
+    root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); remDone = new Set(); revWrong = new Set(); quiz(m, shuf(m.forms.map((f, i) => Object.assign(reviewQ(m, f, i).slice(), { fi: i }))), 0, 0, ok => done(m, ok), 0, true); };
     window.scrollTo(0, 0); clearTimeout(autoT); autoT = setTimeout(() => { const go = root.querySelector('#grGo'); if (go) go.click(); }, 2500);   // 不用按，自動開始
   }
   /* 每一招練完＝練完一組單字的獎勵（2026-12-20 使用者「獎勵比照單字組練完一組」）：
