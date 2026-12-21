@@ -1,0 +1,203 @@
+/* 📮 回報問題（2026-12-21 使用者）
+   - 右邊浮一顆「📮 回報問題」：跟寶箱一樣，長按 0.4 秒可以拖（位置記在這台），按 ✕ 今天先不顯示（明天再出現）。
+     點一下展開小框打字送出；自動附上代號、哪一頁、手機或電腦、時間、哪個版本。
+   - 管理員：首頁（有「開始」按鈕的那一頁）最下面多一格「📮 問題回報」，直接列出回報，可標已處理、刪除。
+     是不是管理員由雲端回答（名單不寫在網頁裡）。
+   - 雲端：自己另開的 worker wordshu-report（不動 jhvocab-pron）。 */
+(function () {
+  'use strict';
+  if (window.Report) return;
+  const API = 'https://wordshu-report.s41335.workers.dev/report';
+  const POS = 'jhvocab:rpPos', HIDE = 'jhvocab:rpHide', DRAFT = 'jhvocab:rpDraft', ADM = 'jhvocab:rpAdmin';
+  const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } return null; };
+  const day = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);   // 台灣日期
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const acct = () => { const a = LS('jhvocab-sync'); return a && a.id && a.pw ? a : null; };
+  function site() {
+    if (window.SITE && SITE.own) return '單字術';
+    if (window.WS_PLAY || /wordshu\.pages\.dev$/i.test(location.hostname)) return '單字術（遊戲頁）';
+    const s = document.querySelector('script[data-ver]'), v = s ? s.dataset.ver : '';
+    return v === 'jhvocab-game' ? '冒險版' : v === 'jhvocab' ? '一般版' : (v || location.hostname);
+  }
+  function dev() {
+    const u = navigator.userAgent;
+    const ipad = /iPad/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const kind = ipad ? 'iPad' : /iPhone|iPod/.test(u) ? 'iPhone' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Android 手機' : 'Android 平板') : /Windows/.test(u) ? 'Windows 電腦' : /Mac/.test(u) ? 'Mac 電腦' : '其他';
+    const br = /Line\//.test(u) ? 'LINE' : /FBAN|FBAV|Instagram/.test(u) ? 'FB/IG' : /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? 'Samsung' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox/.test(u) ? 'Firefox' : /Safari/.test(u) ? 'Safari' : '其他';
+    const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '・主畫面App' : '';
+    return `${kind}・${br}${app}・${innerWidth}×${innerHeight}`;
+  }
+  function page() {
+    const tab = document.querySelector('.cnr-tabs [data-tab].primary');
+    const home = !!document.getElementById('startBtn'), h = home ? null : document.querySelector('#app h2, main h2');
+    const bits = [home ? '首頁' : '', tab && tab.textContent.trim(), h && h.textContent.trim()].filter(Boolean).map(s => s.slice(0, 40));
+    return (bits.length ? bits.join('／') + '｜' : '') + location.pathname + location.hash;
+  }
+  async function call(body) {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    let j = null; try { j = await r.json(); } catch (e) { j = null; }
+    return { ok: r.ok, status: r.status, j: j || {} };
+  }
+
+  const css = document.createElement('style');
+  css.textContent = `#rpFloat { position:fixed; z-index:60; display:flex; flex-direction:column; align-items:center; gap:2px; background:rgba(255,255,255,.94); border:2px solid #8fb3e8; border-radius:14px; padding:5px 7px 4px; box-shadow:0 4px 12px rgba(0,0,0,.12); font:700 11px/1.1 sans-serif; color:#2f5fa8; cursor:pointer; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+#rpFloat .rp-i { font-size:24px; line-height:1; }
+#rpFloat .rp-x { position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; background:#6b6f7a; color:#fff; font:700 11px/16px sans-serif; text-align:center; border:2px solid #fff; box-sizing:border-box; }
+#rpFloat.drag { opacity:.9; box-shadow:0 10px 24px rgba(0,0,0,.3); transform:scale(1.08); cursor:grabbing; }
+@media (max-width:700px) { #rpFloat { padding:4px 5px 3px; border-radius:12px; font-size:10px; } #rpFloat .rp-i { font-size:20px; } }
+#rpBox { position:fixed; z-index:9000; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:12px; }
+@media (max-width:700px) { #rpBox { align-items:flex-start; padding-top:10vh; } }
+#rpBox .rp-card { background:#fff; color:#222; border-radius:16px; width:min(440px,100%); padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.3); font:16px/1.5 sans-serif; }
+#rpBox h3 { margin:0 0 6px; font-size:18px; }
+#rpBox textarea { width:100%; box-sizing:border-box; min-height:130px; font:16px/1.5 sans-serif; padding:8px; border:1px solid #bbb; border-radius:10px; resize:vertical; }
+#rpBox .rp-row { display:flex; gap:8px; justify-content:flex-end; align-items:center; margin-top:10px; }
+#rpBox .rp-row .rp-n { margin-right:auto; color:#888; font-size:13px; }
+#rpBox button { font:700 16px sans-serif; border-radius:10px; padding:9px 16px; border:1px solid #bbb; background:#f3f3f3; color:#333; cursor:pointer; }
+#rpBox button.rp-go { background:#2f6fde; border-color:#2f6fde; color:#fff; }
+#rpBox button:disabled { opacity:.5; }
+#rpBox .rp-msg { margin-top:8px; font-size:14px; min-height:1em; }
+#rpBox .rp-msg.err { color:#c0392b; } #rpBox .rp-msg.ok { color:#1e8449; font-weight:700; }
+#rpBox .rp-tip { color:#777; font-size:13px; margin:0 0 8px; }
+#rpAdmin { margin:14px auto; max-width:640px; text-align:left; }
+#rpAdmin h3 { margin:0 0 8px; display:flex; align-items:center; gap:8px; font-size:18px; }
+#rpAdmin .rp-badge { background:#e74c3c; color:#fff; border-radius:999px; font-size:13px; padding:1px 8px; }
+#rpAdmin .rp-badge.zero { background:#aaa; }
+#rpAdmin .rp-it { border-top:1px solid #e3e3e3; padding:8px 0; }
+#rpAdmin .rp-it.done { opacity:.45; }
+#rpAdmin .rp-meta { font-size:12px; color:#777; word-break:break-all; }
+#rpAdmin .rp-txt { white-space:pre-wrap; word-break:break-word; margin:4px 0; font-size:15px; }
+#rpAdmin .rp-act { display:flex; gap:6px; }
+#rpAdmin .rp-act button { font-size:13px; padding:4px 10px; }
+#rpAdmin .rp-more { font-size:12px; color:#2f6fde; background:none; border:0; padding:0; cursor:pointer; }`;
+  document.head.appendChild(css);
+
+  /* ---------- 浮動按鈕 ---------- */
+  let el = null, held = false, dragging = false;
+  const clamp = (x, y) => [Math.max(4, Math.min(innerWidth - (el.offsetWidth || 50) - 4, x)), Math.max(4, Math.min(innerHeight - (el.offsetHeight || 50) - 4, y))];
+  function place() {
+    if (!el || dragging) return;
+    const sp = LS(POS);
+    if (sp) { const [x, y] = clamp(sp.x, sp.y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; return; }
+    el.style.left = ''; el.style.right = '6px'; el.style.top = ''; el.style.bottom = Math.round(innerHeight * 0.18) + 'px';   // 右邊偏下：寶箱在上面，不重疊
+  }
+  function bindDrag() {
+    let t = 0, id = null, sx = 0, sy = 0, ox = 0, oy = 0;
+    el.addEventListener('pointerdown', e => { if (e.target.closest('.rp-x')) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; const r = el.getBoundingClientRect(); ox = sx - r.left; oy = sy - r.top; held = false; clearTimeout(t);
+      t = setTimeout(() => { dragging = held = true; el.classList.add('drag'); try { el.setPointerCapture(id); } catch (_) { /* */ } try { navigator.vibrate && navigator.vibrate(15); } catch (_) { /* */ } }, 400); });
+    el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (!dragging) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(t); return; }
+      e.preventDefault(); const [x, y] = clamp(e.clientX - ox, e.clientY - oy); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; });
+    const end = e => { if (e.pointerId !== id) return; clearTimeout(t); id = null; if (dragging) { dragging = false; el.classList.remove('drag'); LS(POS, { x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 }); } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  function hiddenToday() { const h = LS(HIDE); return h && h.d === day(); }
+  function mount() {
+    if (!document.body) return;
+    if (hiddenToday()) { if (el) el.style.display = 'none'; return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'rpFloat'; el.title = '回報問題（長按可以移動）';
+      el.innerHTML = '<span class="rp-x" title="今天先不顯示">✕</span><span class="rp-i">📮</span><span>回報問題</span>';
+      document.body.appendChild(el); bindDrag();
+      el.onclick = e => {
+        if (held) { held = false; return; }   // 長按拖過就不算點
+        if (e.target.closest('.rp-x')) { LS(HIDE, { d: day() }); el.style.display = 'none'; tip('今天先不顯示「回報問題」，明天會再出現'); return; }
+        open();
+      };
+    }
+    el.style.display = '';
+    place();
+  }
+  function tip(s) {
+    if (typeof window.toast === 'function') { try { window.toast(s, 2600); return; } catch (e) { /* */ } }
+    const d = document.createElement('div'); d.textContent = s;
+    d.style.cssText = 'position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:10px;z-index:9999;font:15px sans-serif;max-width:86vw;text-align:center';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
+  }
+
+  /* ---------- 展開打字 ---------- */
+  function open() {
+    if (document.getElementById('rpBox')) return;
+    const a = acct();
+    const box = document.createElement('div'); box.id = 'rpBox';
+    box.innerHTML = `<div class="rp-card" role="dialog" aria-label="回報問題">
+      <h3>📮 回報問題</h3>
+      <p class="rp-tip">哪裡怪怪的、哪個字不對、哪個按鈕按不了，都可以寫。會一起送出：${a ? '你的代號' : '（訪客）'}、現在這一頁、${esc(dev().split('・').slice(0, 2).join('・'))}。</p>
+      <textarea maxlength="1000" placeholder="例如：今日任務第 3 組，按「下一題」沒反應"></textarea>
+      <div class="rp-msg"></div>
+      <div class="rp-row"><span class="rp-n">0 / 1000</span><button type="button" class="rp-no">取消</button><button type="button" class="rp-go">送出</button></div>
+    </div>`;
+    document.body.appendChild(box);
+    const ta = box.querySelector('textarea'), n = box.querySelector('.rp-n'), msg = box.querySelector('.rp-msg'), go = box.querySelector('.rp-go');
+    ta.value = LS(DRAFT) || '';
+    const cnt = () => { n.textContent = ta.value.length + ' / 1000'; };
+    cnt();
+    ta.oninput = () => { cnt(); LS(DRAFT, ta.value || null); };
+    const close = () => box.remove();
+    box.querySelector('.rp-no').onclick = close;
+    box.addEventListener('click', e => { if (e.target === box) close(); });
+    go.onclick = async () => {
+      const text = ta.value.trim();
+      if (!text) { msg.className = 'rp-msg err'; msg.textContent = '請先寫下遇到的問題'; ta.focus(); return; }
+      go.disabled = true; go.textContent = '送出中…'; msg.className = 'rp-msg'; msg.textContent = '';
+      const ac = acct();
+      try {
+        const r = await call({ act: 'send', text, meta: { id: ac ? ac.id : '', site: site(), page: page(), dev: dev(), ua: navigator.userAgent } });
+        if (!r.ok) throw new Error(r.status === 429 ? 'limit' : 'fail');
+        LS(DRAFT, null); ta.value = '';
+        msg.className = 'rp-msg ok'; msg.textContent = '已收到，謝謝！';
+        setTimeout(close, 1400);
+      } catch (e) {
+        msg.className = 'rp-msg err'; msg.textContent = e.message === 'limit' ? '今天送太多次了，明天再試' : '送出失敗，請稍後再試';
+        go.disabled = false; go.textContent = '送出';
+      }
+    };
+    setTimeout(() => ta.focus(), 50);
+  }
+
+  /* ---------- 管理員：首頁最下面的「📮 問題回報」 ---------- */
+  let admBusy = false;
+  const fmt = t => { const d = new Date(t + 8 * 36e5); return d.toISOString().slice(5, 16).replace('T', ' '); };
+  async function adminCard() {
+    const start = document.getElementById('startBtn');
+    if (!start || document.getElementById('rpAdmin') || admBusy) return;
+    const a = acct(); if (!a) return;
+    const c = LS(ADM);
+    if (c && c.id === a.id && !c.ok && Date.now() - (c.t || 0) < 86400000) return;   // 不是管理員：一天問一次
+    admBusy = true;
+    let r = null;
+    try { r = await call({ act: 'list', id: a.id, pw: a.pw }); } catch (e) { r = null; }
+    admBusy = false;
+    if (r && (r.ok || r.status === 403)) LS(ADM, { id: a.id, ok: r.ok, t: Date.now() });
+    if (!r || !r.ok) return;
+    const st2 = document.getElementById('startBtn');
+    if (!st2 || document.getElementById('rpAdmin')) return;
+    const host = st2.closest('#app, main, .screen') || st2.parentElement.parentElement;
+    const card = document.createElement('div'); card.id = 'rpAdmin'; card.className = 'card';
+    host.appendChild(card);
+    render(card, r.j);
+  }
+  function render(card, j) {
+    const items = j.items || [];
+    const open = items.filter(x => !x.done).length;
+    card.innerHTML = `<h3>📮 問題回報 <span class="rp-badge${open ? '' : ' zero'}">${open} 未處理</span><button type="button" class="btn rp-rf" style="margin-left:auto;font-size:13px;padding:3px 10px">重新整理</button></h3>
+      ${items.length ? '' : '<p class="muted">目前沒有回報。</p>'}
+      ${items.map(x => `<div class="rp-it${x.done ? ' done' : ''}" data-rid="${esc(x.rid)}">
+        <div class="rp-meta">${esc(fmt(x.t))}・<b>${esc(x.id)}</b>・${esc(x.site)}・${esc(x.dev)}</div>
+        <div class="rp-txt">${esc(x.text)}</div>
+        <div class="rp-meta">📄 ${esc(x.page)}</div>
+        <div class="rp-act"><button type="button" class="btn rp-done">${x.done ? '↩ 改回未處理' : '✓ 已處理'}</button><button type="button" class="btn rp-del">刪除</button></div>
+      </div>`).join('')}`;
+    const reload = async () => { const a = acct(); if (!a) return; const r = await call({ act: 'list', id: a.id, pw: a.pw }).catch(() => null); if (r && r.ok) render(card, r.j); else tip('讀不到回報，請稍後再試'); };
+    card.querySelector('.rp-rf').onclick = reload;
+    card.querySelectorAll('.rp-it').forEach(it => {
+      const rid = it.dataset.rid, x = items.find(y => y.rid === rid);
+      it.querySelector('.rp-done').onclick = async () => { const a = acct(); const r = await call({ act: 'done', id: a.id, pw: a.pw, rid, done: !x.done }).catch(() => null); if (r && r.ok) reload(); else tip('沒改成功，請再試一次'); };
+      it.querySelector('.rp-del').onclick = async () => { if (!confirm('確定要刪掉這則回報嗎？刪了就找不回來。')) return; const a = acct(); const r = await call({ act: 'del', id: a.id, pw: a.pw, rid }).catch(() => null); if (r && r.ok) reload(); else tip('沒刪成功，請再試一次'); };
+    });
+  }
+
+  function tick() { mount(); adminCard(); }
+  window.addEventListener('resize', place);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
+  setInterval(tick, 1500);
+  window.Report = { open };
+})();
