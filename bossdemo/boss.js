@@ -51,7 +51,7 @@
     S = { hp: ME.hp, bhp: BOSS.hp, pos: 'c', phase: 'idle', it: Object.fromEntries(ITEMS.map(x => [x.k, x.q])), fireN: 0, cloak: false, ysOn: 0, ysFirst: true, frz: false, over: false, ready: false,
       danger: null, strikeAt: 0, lastMove: 0, onHold: null, onRelease: null, onTap: null, round: 0, st: { perfect: 0, heavy: 0, crit: 0, counter: 0, hits: 0 } };
     $('#over').hidden = true; $('#boss').className = 'boss'; $('#arena').className = 'arena'; $('#arena').style.setProperty('--k', 1);
-    $('#bossIn').innerHTML = svg(SPR.boss); $('#me').innerHTML = svg(SPR.me); $('#me').className = 'me';
+    $('#bossIn').innerHTML = svg(SPR.boss); $('#me').innerHTML = MY && /^\s*<svg[\s>]/.test(MY.pic || '') ? MY.pic : svg(SPR.me); $('#me').className = MY && MY.pic ? 'me mine' : 'me';
     $('#fx').innerHTML = ''; $('#pill').hidden = true; $('#big').hidden = true;
     document.querySelectorAll('.cell').forEach(c => (c.className = 'cell'));
     place(); bars(); items();

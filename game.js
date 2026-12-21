@@ -1443,7 +1443,7 @@ const Game = (() => {
     try { const Y = window.CnnRead && CnnRead.yushi && CnnRead.yushi(); if (Y && Y.ys && Y.cast) ys = { n: Y.cast.n, s: Y.cast.s, q: Y.cast.q, fr: Y.cast.fr, name: Y.ysName || '御時術' }; } catch (e) { /* */ }
     if (ys) items.push({ k: 'ys', ic: '⏳', n: ys.name, q: ys.n, d: `變慢 ${Math.round(ys.s * 100)}%、${ys.q} 回合${ys.fr ? '，第一次還會定住 1 回合' : ''}` });
     return { g: Math.round(g * 100) / 100, hp, atk: Math.round(BD_A[0] + BD_A[1] * g), red: Math.round((BD_R * g + qxRed(qxLv())) * 100) / 100,
-      zj: zjRate(), crit: sxCrit(sxLv()), ys, items };
+      zj: zjRate(), crit: sxCrit(sxLv()), ys, items, pic: (() => { try { return avatar(G.eq, G.look, 2); } catch (e) { return ''; } })() };   // 2026-12-21 使用者：戰鬥裡的小人換成自己角色的樣子
   }
   function bdGo() {
     G.bdu = (G.bdu || 0) + 1;
