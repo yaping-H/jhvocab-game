@@ -302,6 +302,9 @@ const Tank = (() => {
     if (T.floor.some(g => g.n)) { T.floor.forEach(g => delete g.n); save(); }
     swim();
     const fdb = document.getElementById('fkFeeder'); if (fdb) fdb.onclick = feederTip;
+    // 今日複習全部完成（清心印，2026-12-21）：之後第一次打開靈魚池，出現彩虹、魚跳起來慶祝（只播一次）
+    try { const qp = localStorage.getItem('jhvocab-game:qxparty');
+      if (qp && qp === twDay() && localStorage.getItem('jhvocab-game:qxseen') !== qp) { localStorage.setItem('jhvocab-game:qxseen', qp); setTimeout(qxParty, 600); } } catch (e) { /* */ }
     afWatch();
     if (afFed && fdb) { afFed.auto = 1; setTimeout(() => feederPour(afFed), 700); }
   }
@@ -750,6 +753,14 @@ const Tank = (() => {
     }
   }
 
+  function qxParty() {
+    const tank = document.getElementById('fkTank'); if (!tank) return;
+    const rb = document.createElement('div'); rb.className = 'fk-rainbow'; tank.appendChild(rb); setTimeout(() => rb.remove(), 7200);
+    $$('.fk-fish', tank).forEach((el, k) => setTimeout(() => { el.classList.add('fk-jump'); setTimeout(() => el.classList.remove('fk-jump'), 3000); }, k * 150));
+    (tank._fish || []).forEach(o => fx(o.x + 20, o.y, ['🎉', '✨', '🌈']));
+    if (canHear()) tone2([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.4], [1319, 0.65, 0.5]]);
+    toast('🌸 今日複習全部完成！魚兒們跳起來為你慶祝！', 3500);
+  }
   /* ---------------- 仙級餵食器（自動餵食器啟用的那一天，靈魚池左邊浮著；2026-12-21 使用者） ---------------- */
   const FEEDER = `<button class="fk-feeder" id="fkFeeder" type="button" aria-label="仙級餵食器"><span class="fd-halo"></span>
     <svg viewBox="0 0 64 70" aria-hidden="true"><defs>

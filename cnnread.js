@@ -627,6 +627,185 @@
     } else if (!gr.b.all) s.done[`${t}|${gr.b.date}|${gr.g}`] = gr.ids.length;
     save(s);
     gr.done = true;
+    setTimeout(qxCheck, 0);
+  }
+  /* 清心印（2026-12-21 使用者「促銷今日複習」）：今天到期的複習組全部練完 → 1 枚清心印（每天最多 1 枚，累計不歸零，存在這個存檔 qxd = { 日期: 組數 }，
+     冒險版和單字術是同一份存檔，不會重複拿）。冒險版／單字術另外送每組 2,000 金幣（最多 10 組）；印數累計練成清心術（game.js）。今天沒有到期的複習組就不給 */
+  // 今日任務上面那一行：複習全部完成可以拿什麼（2026-12-21）
+  /* 清心印的恭喜畫面（2026-12-21 使用者「畫面要好 才有儀式感」）：暗幕＋仙氣光芒、朱紅印章從上方蓋下（震動、墨暈、光環）、
+     書法標題、光點飄散，鐘磬聲＋蓋印聲；升層版多一個旋轉法陣、層數大字、效果一行一行浮現。三個網站共用（window.QxRite） */
+  function qxRiteCss() {
+    if (document.getElementById('qxRiteCss')) return;
+    const st = document.createElement('style'); st.id = 'qxRiteCss';
+    st.textContent = `
+.qx-rite{position:fixed;inset:0;z-index:2147483100;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:24px 18px calc(24px + env(safe-area-inset-bottom));text-align:center;color:#f4fff9;background:radial-gradient(ellipse at 50% 42%,#0f4a41 0%,#082a26 38%,#020c0b 78%);animation:qxIn .5s ease-out;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qx-rite.up{background:radial-gradient(ellipse at 50% 40%,#3d3208 0%,#123b33 40%,#020c0b 80%)}
+.qx-rays{position:absolute;left:50%;top:40%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;background:repeating-conic-gradient(from 0deg,rgba(150,255,220,.10) 0deg 6deg,rgba(0,0,0,0) 6deg 18deg);animation:qxSpin 40s linear infinite;pointer-events:none;-webkit-mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.6) 30%,transparent 62%);mask:radial-gradient(circle,#000 0%,rgba(0,0,0,.6) 30%,transparent 62%)}
+.qx-rite.up .qx-rays{background:repeating-conic-gradient(from 0deg,rgba(255,220,120,.16) 0deg 5deg,rgba(0,0,0,0) 5deg 15deg)}
+.qx-mist{position:absolute;inset:-10%;background:radial-gradient(ellipse at 20% 80%,rgba(120,255,210,.16),transparent 45%),radial-gradient(ellipse at 85% 25%,rgba(255,215,120,.14),transparent 40%);animation:qxMist 9s ease-in-out infinite alternate;pointer-events:none}
+.qx-dot{position:absolute;bottom:-10px;width:6px;height:6px;border-radius:50%;background:#fff3b0;box-shadow:0 0 8px 3px rgba(255,220,120,.8);animation:qxRise linear infinite;pointer-events:none}
+.qx-dot.t{background:#b8fff0;box-shadow:0 0 8px 3px rgba(110,255,210,.75)}
+.qx-stage{position:relative;width:min(64vw,250px);height:min(64vw,250px);display:flex;align-items:center;justify-content:center;flex:none}
+.qx-circle{position:absolute;inset:-14%;opacity:0;animation:qxCircle 1s .2s ease-out forwards}
+.qx-circle svg{width:100%;height:100%;animation:qxSpin 24s linear infinite}
+.qx-circle .rev{animation:qxSpinR 16s linear infinite;transform-origin:50% 50%}
+.qx-ring{position:absolute;left:50%;top:50%;width:60%;height:60%;margin:-30% 0 0 -30%;border-radius:50%;border:3px solid rgba(255,226,140,.9);opacity:0;animation:qxRing 1.3s .95s ease-out forwards}
+.qx-ring.b{border-color:rgba(140,255,220,.8);animation-delay:1.1s}
+.qx-ink{position:absolute;left:50%;top:50%;width:70%;height:70%;margin:-35% 0 0 -35%;border-radius:46% 54% 50% 50%;background:radial-gradient(circle,rgba(200,20,30,.55),rgba(160,10,20,.25) 55%,transparent 72%);filter:blur(6px);opacity:0;transform:scale(.6);animation:qxInk 1.6s .95s ease-out forwards}
+.qx-seal{position:relative;width:62%;aspect-ratio:1;opacity:0;transform:translateY(-70vh) scale(2.6) rotate(-14deg);animation:qxStamp .55s .45s cubic-bezier(.55,0,.75,.2) forwards;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+.qx-seal svg{width:100%;height:100%;display:block}
+.qx-rite.shake .qx-stage{animation:qxShake .42s ease-out}
+.qx-title{position:relative;margin:18px 0 4px;font-family:"Kaiti TC","BiauKai","DFKai-SB","STKaiti","KaiTi","Noto Serif TC","PMingLiU",serif;font-size:clamp(28px,8.4vw,46px);font-weight:700;letter-spacing:.08em;color:#ffe9a8;text-shadow:0 0 18px rgba(255,210,90,.75),0 2px 0 #5a3a00;opacity:0;animation:qxUp .7s 1.25s ease-out forwards}
+.qx-sub{position:relative;font-size:clamp(15px,4.3vw,19px);line-height:1.65;max-width:24em;color:#dffcf2;opacity:0;animation:qxUp .6s ease-out forwards}
+.qx-sub b{color:#ffe08a}
+.qx-lv{position:relative;font-family:"Kaiti TC","BiauKai","DFKai-SB","STKaiti","KaiTi",serif;font-size:clamp(40px,13vw,72px);font-weight:700;color:#fff;letter-spacing:.12em;text-shadow:0 0 22px #ffd24a,0 0 6px #fff;opacity:0;animation:qxLv .8s 1.2s ease-out forwards}
+.qx-fx{position:relative;margin:4px 0 0;padding:0;list-style:none;font-size:clamp(15px,4.2vw,18px);line-height:1.7}
+.qx-fx li{opacity:0;animation:qxUp .55s ease-out forwards}
+.qx-fx li:before{content:"✦ ";color:#ffd24a}
+.qx-coin{position:relative;margin-top:10px;display:inline-block;padding:6px 16px;border-radius:999px;background:rgba(255,215,90,.16);border:1.5px solid rgba(255,215,90,.6);color:#ffe8a3;font-weight:800;font-size:clamp(15px,4.2vw,18px);opacity:0;animation:qxUp .6s ease-out forwards}
+.qx-ok{position:relative;margin-top:18px;padding:11px 34px;border:0;border-radius:999px;font-size:18px;font-weight:800;color:#3b2500;background:linear-gradient(#ffe9a6,#f2b632);box-shadow:0 0 18px rgba(255,200,80,.6);cursor:pointer;opacity:0;animation:qxUp .5s ease-out forwards}
+.qx-hint{position:relative;margin-top:8px;font-size:13px;opacity:0;color:#9fd8c8;animation:qxUp .5s ease-out forwards}
+@keyframes qxIn{from{opacity:0}to{opacity:1}}
+@keyframes qxSpin{to{transform:rotate(360deg)}}
+@keyframes qxSpinR{to{transform:rotate(-360deg)}}
+@keyframes qxMist{from{transform:translate(-2%,1%) scale(1)}to{transform:translate(2%,-2%) scale(1.08)}}
+@keyframes qxRise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-105vh) scale(1.1);opacity:0}}
+@keyframes qxStamp{0%{opacity:0;transform:translateY(-70vh) scale(2.6) rotate(-14deg)}60%{opacity:1}100%{opacity:1;transform:translateY(0) scale(1) rotate(-6deg)}}
+@keyframes qxShake{0%,100%{transform:none}20%{transform:translate(-7px,5px)}40%{transform:translate(6px,-5px)}60%{transform:translate(-4px,3px)}80%{transform:translate(2px,-2px)}}
+@keyframes qxRing{0%{opacity:.95;transform:scale(.6)}100%{opacity:0;transform:scale(2.5)}}
+@keyframes qxInk{0%{opacity:0;transform:scale(.6)}30%{opacity:1}100%{opacity:.55;transform:scale(1.45)}}
+@keyframes qxCircle{from{opacity:0;transform:scale(.4) rotate(-90deg)}to{opacity:1;transform:none}}
+@keyframes qxUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes qxLv{0%{opacity:0;transform:scale(2.4);filter:blur(8px)}100%{opacity:1;transform:none;filter:none}}
+.qx-rite.day .qx-stage{width:min(36vw,150px);height:min(36vw,150px)}
+.qx-rite.day .qx-title{margin-top:10px}
+.qx-grid{position:relative;display:grid;grid-template-columns:repeat(10,1fr);gap:5px;width:min(92vw,400px);margin:12px auto 2px;opacity:0;animation:qxUp .6s 1.35s ease-out forwards}
+.qx-cell{position:relative;aspect-ratio:1;border-radius:6px;border:1.5px dashed rgba(190,255,230,.35);background:rgba(255,255,255,.04)}
+.qx-cell.ms{border:1.5px solid rgba(255,214,102,.85);box-shadow:0 0 8px rgba(255,214,102,.35)}
+.qx-cell.ms:after{content:attr(data-l);position:absolute;left:50%;bottom:-15px;transform:translateX(-50%);font-size:10px;white-space:nowrap;color:#ffd666}
+.qx-cell i{position:absolute;inset:8%;border-radius:4px;background:radial-gradient(circle at 40% 38%,#ec3b40,#a5101b);box-shadow:inset 0 0 0 1.5px rgba(255,235,225,.75)}
+.qx-cell i:before{content:"清";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 clamp(9px,2.6vw,14px)/1 "Kaiti TC","BiauKai","DFKai-SB","STKaiti","KaiTi",serif;color:#fff3ec}
+.qx-cell.now i{opacity:0;transform:translateY(-40px) scale(2.4);animation:qxCell .7s 1.9s cubic-bezier(.55,0,.75,.2) forwards}
+.qx-cell.now{animation:qxGlow 1.6s 2.5s ease-out 2}
+.qx-gcap{position:relative;margin-top:16px;font-size:14px;color:#bfeee0;opacity:0;animation:qxUp .5s 1.4s ease-out forwards}
+.qx-sum{position:relative;margin:10px auto 0;padding:8px 14px;width:min(92vw,400px);box-sizing:border-box;border-radius:14px;background:rgba(0,0,0,.28);border:1px solid rgba(255,214,102,.35);text-align:left;opacity:0;animation:qxUp .6s ease-out forwards}
+.qx-sum b.h{display:block;margin-bottom:2px;color:#ffd666;font-size:15px}
+.qx-sum div{font-size:clamp(14px,3.9vw,16px);line-height:1.6}
+@keyframes qxCell{0%{opacity:0;transform:translateY(-40px) scale(2.4)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes qxGlow{0%{box-shadow:0 0 0 0 rgba(255,214,102,.9)}100%{box-shadow:0 0 0 14px rgba(255,214,102,0)}}
+@media (max-height:700px){.qx-stage{width:min(46vw,170px);height:min(46vw,170px)}.qx-rite.day .qx-stage{width:110px;height:110px}.qx-grid{gap:4px}.qx-title{margin-top:10px}.qx-ok{margin-top:10px}}`;
+    (document.head || document.documentElement).appendChild(st);
+  }
+  // 朱紅方印：「清心」兩個字（原創設計，文字用系統字型）
+  const QX_SEAL = `<svg viewBox="0 0 120 120" aria-hidden="true"><defs><filter id="qxRough"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+    <radialGradient id="qxRed" cx=".45" cy=".4" r=".75"><stop offset="0" stop-color="#e8343a"/><stop offset="1" stop-color="#a50f1a"/></radialGradient></defs>
+    <g filter="url(#qxRough)"><rect x="6" y="6" width="108" height="108" rx="10" fill="url(#qxRed)"/><rect x="14" y="14" width="92" height="92" rx="5" fill="none" stroke="#ffe9e0" stroke-width="3.4"/>
+    <text x="60" y="58" text-anchor="middle" font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,Noto Serif TC,serif" font-size="40" font-weight="700" fill="#fff3ec">清</text>
+    <text x="60" y="99" text-anchor="middle" font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,Noto Serif TC,serif" font-size="40" font-weight="700" fill="#fff3ec">心</text></g></svg>`;
+  // 法陣（升層版）：同心圓、刻度、八個小符點，原創幾何圖
+  const QX_CIRCLE = `<svg viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="rgba(255,222,130,.85)">
+    <circle cx="100" cy="100" r="96" stroke-width="1.6"/><circle cx="100" cy="100" r="88" stroke-width=".8" stroke-dasharray="3 5"/>
+    ${Array.from({ length: 36 }, (_, i) => { const a = i * Math.PI / 18, r1 = i % 3 ? 82 : 76; return `<line x1="${100 + Math.cos(a) * r1}" y1="${100 + Math.sin(a) * r1}" x2="${100 + Math.cos(a) * 88}" y2="${100 + Math.sin(a) * 88}" stroke-width="1.2"/>`; }).join('')}
+    <g class="rev"><circle cx="100" cy="100" r="66" stroke="rgba(140,255,220,.8)" stroke-width="1.2"/><polygon points="${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4 - Math.PI / 2; return `${100 + Math.cos(a) * 66},${100 + Math.sin(a) * 66}`; }).join(' ')}" stroke="rgba(140,255,220,.7)" stroke-width="1"/>
+    ${Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<circle cx="${100 + Math.cos(a) * 74}" cy="${100 + Math.sin(a) * 74}" r="3.2" fill="rgba(255,230,150,.95)" stroke="none"/>`; }).join('')}</g></g></svg>`;
+  // 鐘磬聲＋蓋印聲（網頁自己合成，沒有音檔）
+  function qxSound() {
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), t0 = ac.currentTime + 0.05, out = ac.createGain();
+      out.gain.value = 0.9; out.connect(ac.destination);
+      const dl = ac.createDelay(); dl.delayTime.value = 0.28; const fb = ac.createGain(); fb.gain.value = 0.32; dl.connect(fb); fb.connect(dl); dl.connect(out);
+      const bell = (f0, at, v) => [[1, 1], [2.76, 0.45], [5.4, 0.25], [8.9, 0.12]].forEach(([m, a]) => {
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f0 * m;
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v * a, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0008, at + 2.6 / Math.sqrt(m));
+        o.connect(g); g.connect(out); g.connect(dl); o.start(at); o.stop(at + 2.8); });
+      bell(523, t0, 0.16);   // 開場一聲磬
+      // 蓋印：低沉的「咚」＋短短的紙張摩擦聲（印章落下的時間）
+      const hit = t0 + 1.0, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(140, hit); o.frequency.exponentialRampToValueAtTime(48, hit + 0.25);
+      g.gain.setValueAtTime(0, hit); g.gain.linearRampToValueAtTime(0.55, hit + 0.006); g.gain.exponentialRampToValueAtTime(0.001, hit + 0.35);
+      o.connect(g); g.connect(out); o.start(hit); o.stop(hit + 0.4);
+      const len = Math.floor(ac.sampleRate * 0.12), buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      const ns = ac.createBufferSource(), nf = ac.createBiquadFilter(), ng = ac.createGain(); ns.buffer = buf; nf.type = 'lowpass'; nf.frequency.value = 1800; ng.gain.value = 0.35;
+      ns.connect(nf); nf.connect(ng); ng.connect(out); ns.start(hit);
+      bell(784, hit + 0.35, 0.12); bell(1046, hit + 0.75, 0.08);   // 餘韻
+      setTimeout(() => { try { ac.close(); } catch (e) { /* */ } }, 6000);
+    } catch (e) { /* 沒有聲音也沒關係 */ }
+  }
+  // o = { n 第幾枚, need 下一層要幾枚, up 升到第幾層（0＝沒升層）, lvName, fx [效果], coins, note }
+  function qxRite(o) {
+    qxRiteCss();
+    const d = document.createElement('div'); d.className = 'qx-rite' + (o.up ? ' up' : ' day');
+    const dots = Array.from({ length: 22 }, (_, i) => `<i class="qx-dot ${i % 3 ? '' : 't'}" style="left:${(i * 47) % 100}%;animation-duration:${5 + (i * 7) % 6}s;animation-delay:${(i * 0.37) % 4}s;transform:scale(${0.6 + (i % 4) * 0.2})"></i>`).join('');
+    let t = 1.55; const at = () => (t += 0.35).toFixed(2) + 's';
+    const title = o.up ? (o.up >= 4 ? '清心術・練成' : '清心術 突破') : `獲得第 ${o.n} 枚清心印`;
+    d.innerHTML = `<div class="qx-mist"></div><div class="qx-rays"></div>${dots}
+      <div class="qx-stage">${o.up ? `<div class="qx-circle">${QX_CIRCLE}</div>` : ''}<div class="qx-ink"></div><div class="qx-ring"></div><div class="qx-ring b"></div><div class="qx-seal">${QX_SEAL}</div></div>
+      <div class="qx-title">${title}</div>
+      ${o.up ? `<div class="qx-lv">${o.lvName}</div>` : ''}
+      ${o.grid ? o.grid : ''}
+      ${o.sub ? `<div class="qx-sub" style="animation-delay:${at()}">${o.sub}</div>` : ''}
+      ${o.fx && o.fx.length ? `<ul class="qx-fx">${o.fx.map(x => `<li style="animation-delay:${at()}">${x}</li>`).join('')}</ul>` : ''}
+      ${o.items && o.items.length ? `<div class="qx-sum" style="animation-delay:${at()}"><b class="h">🎁 今天拿到的獎品</b>${o.items.map(x => `<div>${x}</div>`).join('')}</div>`
+        : o.coins ? `<div class="qx-coin" style="animation-delay:${at()}">💰 今日複習加碼 ${o.coins.toLocaleString()} 金幣</div>` : ''}
+      <button class="qx-ok" type="button" style="animation-delay:${at()}">${o.up ? '心神清明！' : '收下清心印'}</button>
+      ${o.note ? `<div class="qx-hint" style="animation-delay:${at()}">${o.note}</div>` : ''}`;
+    document.body.appendChild(d);
+    qxSound();
+    setTimeout(() => { d.classList.add('shake'); try { navigator.vibrate && navigator.vibrate(40); } catch (e) { /* */ } }, 1000);
+    const t0 = Date.now();
+    const close = () => { if (Date.now() - t0 < 1200) return; d.style.transition = 'opacity .35s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 360); if (o.onClose) try { o.onClose(); } catch (e) { /* */ } };
+    d.addEventListener('click', close);
+    return d;
+  }
+  // 清心術層數（3、7、15、30 印；2026-12-21 使用者）：三個網站一起用
+  const QX_LV = [[3, 0.03, '第一層'], [7, 0.06, '第二層'], [15, 0.10, '第三層'], [30, 0.15, '練成']];
+  const qxLvOf = n => QX_LV.filter(q => n >= q[0]).length;
+  // 印格：30 格（3、7、15、30 是升層的格子），蓋過的顯示朱紅印章，今天的那一格最後浮現蓋下；超過 30 枚就顯示練成＋總數
+  function qxGrid(n) {
+    const ms = { 3: '第一層', 7: '第二層', 15: '第三層', 30: '練成' }, N = Math.min(n, 30);
+    const cells = Array.from({ length: 30 }, (_, k) => { const c = k + 1;
+      return `<div class="qx-cell ${ms[c] ? 'ms' : ''} ${c === N && n <= 30 ? 'now' : ''}" ${ms[c] ? `data-l="${ms[c]}"` : ''}>${c <= N ? '<i></i>' : ''}</div>`; }).join('');
+    return `<div class="qx-gcap">清心印 <b style="color:#ffe08a">${n}</b> 枚${n > 30 ? '（30 格已經蓋滿，清心術練成）' : ''}</div><div class="qx-grid">${cells}</div>`;
+  }
+  // 得印時的畫面：每天都有（印格＋今天的獎品總結）；剛好升層，關掉後接升層儀式
+  function qxShow(n, coins, items) {
+    const L = qxLvOf(n), up = L > qxLvOf(n - 1) ? L : 0, nx = QX_LV.find(q => n < q[0]);
+    const fxOf = k => [`對戰時受到的傷害少 ${Math.round(QX_LV[k - 1][1] * 100)}%`, ...(k === 2 ? ['靈魚池送你一隻稀有的彩虹魚 🌈'] : k === 3 ? ['不再怕幽冥霧：打幽冥鬼王不會被削弱'] : k === 4 ? ['得到專屬稱號「清心真人」'] : [])];
+    const sumItems = [...(coins ? [`💰 今日複習加碼 <b>${coins.toLocaleString()}</b> 金幣`] : []), ...(items || []), '🌸 清心印 +1'];
+    const lvLine = L ? `${nx ? `清心術${QX_LV[L - 1][2]}，離${nx[2]}還差 <b>${nx[0] - n}</b> 枚` : '清心術已經練成，稱號「清心真人」'}` : `清心術：再 <b>${QX_LV[0][0] - n}</b> 枚練成第一層`;
+    const levelUp = () => qxRite({ n, up, lvName: QX_LV[up - 1][2], sub: `累積 <b>${n}</b> 枚清心印，清心術${up >= 4 ? '大成' : '更上一層'}。`, fx: fxOf(up),
+      note: nx ? `再 ${nx[0] - n} 枚清心印升下一層` : '清心術已經練成了，清心印會繼續累積' });
+    return qxRite({ n, grid: qxGrid(n), items: sumItems,
+      sub: (n === 1 ? '今日複習全部完成，清心術開始修練！<br><small>清心術：對戰時受到的傷害會減少，層數越高減越多。</small><br>' : '今日複習全部完成，心更靜了一點。<br>') + lvLine,
+      note: up ? '🌟 清心術要突破了……' : '每天把到期的複習做完，就能再得 1 枚（不用背新字）', onClose: up ? () => setTimeout(levelUp, 400) : null });
+  }
+  window.QxRite = { show: qxShow, rite: qxRite, lv: qxLvOf, LV: QX_LV };
+  (() => { const st = document.createElement('style'); st.textContent = '.cnr-qx{margin-top:8px;padding:7px 10px;border-radius:10px;background:#fff7e0;border:1.5px solid #ffd166;color:#7a4b00;font-size:14px;line-height:1.5}.cnr-qx.done{background:#eefbf3;border-color:#8ce0b0;color:#1c6b43}.cnr-qxb{display:inline-block;margin-right:4px;padding:1px 8px;border-radius:999px;background:#ff8f1f;color:#fff;font-weight:800;animation:cnrQx 1.3s ease-in-out infinite}@keyframes cnrQx{0%,100%{box-shadow:0 0 0 0 rgba(255,143,31,.7)}50%{box-shadow:0 0 0 6px rgba(255,143,31,0)}}'; (document.head || document.documentElement).appendChild(st); })();
+  function qxLine(M, D) {
+    if (!M) return '';
+    let n = 0, got = false; try { const qd = load().qxd || {}; n = Object.keys(qd).length; got = !!qd[ymd()]; } catch (e) { /* */ }
+    if (got || D >= M) return `<div class="cnr-qx done">🌸 今日清心印 ✓　共 <b>${n}</b> 枚</div>`;
+    return `<div class="cnr-qx"><span class="cnr-qxb">今日複習 ${D}/${M} 組</span> ✨ 全部完成，有特殊機遇</div>`;   // 2026-12-21 使用者：先不說是什麼，完成才揭曉
+  }
+  const qxRv = p => p.groups.filter(g => !(g.b.fresh || g.b.stage === 1));
+  function qxInfo() {
+    const s = load(), p = plan(), rv = qxRv(p), qd = s.qxd || {};
+    return { M: rv.length, D: rv.filter(g => g.done).length, n: Object.keys(qd).length, got: !!qd[ymd()] };
+  }
+  const QX_COIN = 2000, QX_MAXG = 10;
+  const qxGame = () => typeof Game !== 'undefined' && Game.qxSeal && !(Game.on && !Game.on());
+  function qxCheck() {
+    let q; try { q = qxInfo(); } catch (e) { return; }
+    if (!q.M || q.D < q.M || q.got) return;
+    const s = load(), t = ymd();
+    s.qxd = s.qxd || {}; if (s.qxd[t]) return;
+    s.qxd[t] = q.M; save(s);
+    if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0);
+    const n = Object.keys(s.qxd).length;
+    if (qxGame()) { try { Game.qxSeal(q.M, t, n); return; } catch (e) { /* */ } }
+    // 一般版（沒有金幣）：一樣跳清心印的畫面，只是沒有金幣
+    setTimeout(() => qxShow(n, 0), 900);
   }
   // 今天的複習：第幾次讀 → 從第一次背那天算起的第幾天
   const STAGE_NAME = ['', '第一天', '第二天', '第四天', '第七天', '第十五天'];
@@ -2082,7 +2261,7 @@
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
     const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
     const TB = [['vid', OWN ? '影片' : '影片選字'], ['today', (nb ? '② ' : '') + '今日任務'], ['new', (nb ? '① ' : '') + '單字庫']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
-    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], ['novel', '閱讀'], ['gram', '文法'], TB[0]]   /* 2026-12-20 使用者：小說改叫「閱讀」，影片放最後（還沒做完） */ : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0], ['gram', '文法']] : TB.concat([['gram', '文法']]))   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
+    return `<div class="cnr-tabs">${(OWN ? [TB[2], TB[1], ['novel', '閱讀'], ['gram', '文法'], TB[0]]   /* 2026-12-20 使用者：小說改叫「閱讀」，影片放最後（還沒做完） */ : VER === 'jhvocab-game' ? [TB[2], TB[1], TB[0], ['gram', '文法']] : TB.concat([['gram', '文法']]))   /* 冒險版：① 單字庫 ② 今日任務 影片選字；一般版不變（2026-12-18 使用者） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : k === 'today' && qxTabOn() ? qxTab(tab === k, t) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -2128,7 +2307,7 @@
       if (!p) { if (el) el.style.display = 'none'; return; }
       if (!el) {
         el = document.createElement('div'); el.id = 'chestFloat'; document.body.appendChild(el);
-        el.onclick = () => { const q = Game.chestProg(); if (!q) return; toast(q.found ? `已經找到寶箱了！完成「今日任務」拿鑰匙拼圖，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組就會發現寶箱（單字新字、複習一組，或讀完一章小說都算 1 組）`, 3200); };
+        el.onclick = () => { const q = Game.chestProg(); if (!q) return; toast(q.found ? `寶箱已經是你的了！新單字每 2 組 1 片鑰匙拼圖（一天最多 5 片）、複習每 3 組 1 片，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組就會發現寶箱（單字新字、複習一組，或讀完一章小說都算 1 組）`, 3200); };
       }
       const k = JSON.stringify(p);
       if (k !== last) {
@@ -2294,7 +2473,8 @@
       const pct = (a, b) => b ? Math.round(a * 100 / b) : 100;
       top = `<div class="cnr-sum"><div class="cnr-sumh">今日學習</div><div class="cnr-sumg">
         <div class="cnr-st"><div><span>📖 新字</span><b>${nwD} / ${p.goal}</b></div><i><u style="width:${pct(nwD, p.goal)}%"></u></i></div>
-        <div class="cnr-st"><div><span>🔁 複習</span><b>${rv.length ? (rv.length - rvD ? `還有 ${rv.length - rvD} 組` : '完成 ✓') : '今天沒有'}</b></div><i><u style="width:${pct(rvD, rv.length)}%"></u></i></div></div></div>`;
+        <div class="cnr-st"><div><span>🔁 複習</span><b>${rv.length ? (rv.length - rvD ? `還有 ${rv.length - rvD} 組` : '完成 ✓') : '今天沒有'}</b></div><i><u style="width:${pct(rvD, rv.length)}%"></u></i></div></div>${qxLine(rv.length, rvD)}</div>`;
+      setTimeout(qxCheck, 0);   // 今天的複習之前就做完了（例如另一台）：補發
       top += left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
         : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
@@ -3320,6 +3500,17 @@
     mark(gr) { let x = {}; try { x = JSON.parse(localStorage.getItem('cnr-tri') || '{}'); } catch (e) { /* */ } if (x.d !== ymd()) x = { d: ymd(), k: {} }; x.k[this.key(gr)] = 1; localStorage.setItem('cnr-tri', JSON.stringify(x)); },
     end() { return '12/22 中午 12:00'; },
   };
+  // 今日複習活動（2026-12-21 使用者「每日任務那邊框起來 highlight 提醒，類似上次對小說那樣」「說完成有特殊機遇」）：
+  // 今天有到期的複習組：今日任務分頁發亮＋小牌子「完成今日複習，有特殊機遇」；完成後不閃，牌子改「今日清心印 ✓」。沒有到期複習就不顯示
+  let qxTabQ = null;
+  function qxTabOn() { try { qxTabQ = qxInfo(); } catch (e) { qxTabQ = null; } return !!(qxTabQ && qxTabQ.M); }
+  function qxTab(cur, t) {
+    nqeTab(false);   // 借用閱讀活動的樣式
+    const q = qxTabQ, ok = q.got || q.D >= q.M;
+    if (!document.getElementById('qxTabCss')) { const st = document.createElement('style'); st.id = 'qxTabCss';
+      st.textContent = '.qx-b.ok{animation:none;border-color:#2f9e6a !important}.qx-b.ok .nqe-tag{background:linear-gradient(160deg,#51cf66,#2f9e6a)}.qx-b.ok .nqe-tag:after{border-top-color:#2f9e6a}'; document.head.appendChild(st); }
+    return `<button class="btn nqe-b qx-b ${ok ? 'ok' : ''} ${cur ? 'primary' : ''}" data-tab="today"><span class="nqe-tag">${ok ? '<b>🌸 今日清心印 ✓</b>' : `<b>✨ 完成今日複習</b><br>有特殊機遇（${q.D}/${q.M}）`}</span>${t}</button>`;
+  }
   // 閱讀活動：小說分頁的按鈕發亮，上面浮一個小牌子（2026-12-19 使用者）
   function nqeTab(cur) {
     if (!document.getElementById('nqeCss')) {
@@ -3860,5 +4051,5 @@
     } catch (e) { /* */ }
     return out;
   }
-  window.CnnRead = { recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  window.CnnRead = { qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();

@@ -164,7 +164,45 @@ const Game = (() => {
   const sxCalc = () => { const r = zjRead(); if (!r.book) return 0; const L = Math.min(10, 1 + Math.floor((r.u - 1) / 5)); return L >= 10 && sxBook() ? 11 : L; };   // 2026-12-20 使用者：每 5 章升一層
   const sxLeft = () => { const r = zjRead(), L = sxLv(); return L && L < 10 ? Math.max(0.5, 5 * L + 1 - r.u) : 0; };
   const fog8 = () => { try { return Object.keys((JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {}).some(c => /_8a_l06$/.test(c)); } catch (e) { return false; } };
-  const fogM = B => (B && B.fog && !fog8() ? 0.85 : 1);   // 幽冥霧：沒讀完八上，打鬼王戰力 ×0.85
+  // 清心術（2026-12-21 使用者）：今日複習全部完成那天得 1 枚清心印（cnnread 存檔 qxd {日期: 組數}，冒險版和單字術同一份）
+  //   3 印第一層 受傷 −3%｜7 印第二層 −6%＋彩虹魚｜15 印第三層 −10%＋擋住幽冥霧｜30 印練成 −15%＋稱號「清心真人」
+  const QX = [[3, 0.03, '第一層'], [7, 0.06, '第二層'], [15, 0.10, '第三層'], [30, 0.15, '練成']];
+  const qxN = () => { try { return Object.keys((JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).qxd || {}).length; } catch (e) { return 0; } };
+  const qxLv = (n = qxN()) => QX.filter(q => n >= q[0]).length;
+  const qxRed = L => (L ? QX[L - 1][1] : 0);
+  const qxMult = () => 1 / (1 - qxRed(qxLv()));   // 受到的傷害少 x% → 戰力換算成 1/(1−x)（跟神識閃避一樣）
+  const qxName = L => (L >= 4 ? '清心術・練成' : `清心術${QX[L - 1][2]}`);
+  const qxNext = n => { const q = QX.find(q => n < q[0]); return q ? q[0] - n : 0; };
+  const qxTxt = () => { const n = qxN(), L = qxLv(n), nx = qxNext(n);
+    return `清心印 ${n} 枚・${L ? `${qxName(L)}：對戰受到的傷害少 ${Math.round(qxRed(L) * 100)}%${L >= 3 ? '，不怕幽冥霧' : ''}` : '清心術還沒入門'}${nx ? `（再 ${nx} 枚升${L ? '下一層' : '第一層'}）` : ''}。今日複習全部完成，每天得 1 枚。`; };
+  // 升層的獎勵（不管在哪個網站得到印，打開冒險版／我的角色時補發）：第二層送彩虹魚（只送一次）
+  function qxSync() {
+    if (!G.on) return;
+    const L = qxLv();
+    if (L <= (G.qxL || 0)) return;
+    G.qxL = L;
+    if (L >= 2 && !G.qxFish && typeof Tank !== 'undefined' && Tank.giftFish) { if (Tank.giftFish('rainbow', 0, 0)) { G.qxFish = 1; setTimeout(() => { try { toast('🌈 清心術第二層：彩虹魚住進你的靈魚池了！', 3500); } catch (e) { /* */ } }, 1800); } }
+    save(true);
+  }
+  // cnnread 呼叫：今天剛拿到第 n 枚清心印（M＝今天的複習組數）→ 每組 2,000 金幣（最多 10 組）、魚缸慶祝、恭喜畫面
+  function qxSeal(M, day, n) {
+    if (!G.on) return 0;
+    const coins = earn('qxy:' + day, 2000 * Math.min(10, M || 1)) || 0;
+    try { localStorage.setItem('jhvocab-game:qxparty', day); } catch (e) { /* */ }
+    qxSync();
+    let bao = 0;   // 保底（2026-12-21 使用者「完成今日複習也送一片…不重疊」）：今天還沒從複習拿到拼圖 → 送 1 片
+    try { const d = twDay(), w = wsDay(d); if (!G.dg || G.dg.d !== d) G.dg = { d, n: 0, r: 0 }; if (!((G.dg.kr || 0) + w.kr)) { G.dg.kr = 1; G.kp = (G.kp || 0) + 1; bao = 1; save(true); } } catch (e) { /* */ }
+    const items = [];   // 今天實際拿到的其他獎品（獎品總結）
+    try { const d = twDay(), w = wsDay(d), g = G.dg && G.dg.d === d ? G.dg : {};
+      if (g.t2 || w.t2) items.push('🎫 特級活動券 1 張');
+      if (g.ss || w.ss) items.push('🌟 特級天機寶鼎 1 次');
+      const kp = (g.kn || 0) + (g.kr || 0) + w.kn + w.kr; if (kp) items.push(`🧩 鑰匙拼圖 ${kp} 片${bao ? '（含完成今日複習 1 片）' : ''}`); } catch (e) { /* */ }
+    if (window.QxRite) window.QxRite.show(n, coins, items); else toast(`🌸 今日複習全部完成！得到第 ${n} 枚清心印，加碼 ${coins.toLocaleString()} 金幣`, 4000);
+    hud();
+    return coins;
+  }
+  const fogFree = () => fog8() || qxLv() >= 3;   // 清心術第三層也擋得住幽冥霧
+  const fogM = B => (B && B.fog && !fogFree() ? 0.85 : 1);   // 幽冥霧：沒讀完八上（也沒有清心術第三層），打鬼王戰力 ×0.85
   function zjSync(show = true) {
     const old = zjLv(), leg = { 1: 1, 2: 5, 3: 10 }[G.zj] || 0;
     const L = old >= 11 ? 11 : Math.max(old, zjCalc(), leg);
@@ -430,18 +468,20 @@ const Game = (() => {
   // 發現寶箱（2026-12-16 使用者）：練完 3 組新單字才「發現」一個寶箱（跳出來一次），角色畫面才有待開的寶箱；開掉之後再練 3 組才會發現下一個
   //   存檔：G.chf＝有沒有待開的寶箱（1／0），G.chq＝這次已經練了幾組。舊資料：手上已經有鑰匙的，直接算有一個待開
   const CH_N = 3;
-  const chf = () => { if (G.chf == null) { G.chf = keys() ? 1 : 0; G.chq = 0; } return G.chf; };
+  // 2026-12-21 使用者「寶箱以後找到一次後就固定留在我的角色理..  固定用鑰匙開啟」：G.chOwn＝找到過（只新增的欄位），之後永遠有寶箱，有鑰匙就能開
+  const chf = () => { if (G.chf == null) { G.chf = keys() ? 1 : 0; G.chq = 0; } if (G.chf && !G.chOwn) G.chOwn = 1; return G.chOwn ? 1 : G.chf; };
   const chLeft = () => Math.max(1, CH_N - (G.chq || 0));
   const chTease = () => '咦？前方疑似有寶箱……再繼續往前可能可以找到';   // 2026-12-16 使用者的用字（不寫數字）
   function chestFound(tease) {   // tease：練完第 2 組先跳「咦？前方疑似有寶箱」（2026-12-16 使用者）
     const el = document.createElement('div'); el.className = 'chest-dlg'; el.className = 'g-found';
     el.innerHTML = tease ? `<div class="g-found-box"><div class="g-chest-stage g-ch-none" style="height:170px"><div class="g-ch-q">？</div>${CHEST_SVG}</div><h2>咦？</h2><p>前方疑似有寶箱……<br>再繼續往前可能可以找到！</p><button class="btn primary big" type="button">繼續前進！</button></div>`
-      : `<div class="g-found-box">${CHEST_SVG}<h2>🎁 發現寶箱！</h2><p>練完 ${CH_N} 組單字，你找到一個寶箱！<br>完成「今日任務」拿鑰匙拼圖，湊滿 ${KP} 片就能打開。<br><span class="muted small">寶箱放在「我的角色」裡</span></p><button class="btn primary big" type="button">好！</button></div>`;
+      : `<div class="g-found-box">${CHEST_SVG}<h2>🎁 發現寶箱！</h2><p>練完 ${CH_N} 組單字，你找到一個寶箱！<br>練單字、做複習都會拿到鑰匙拼圖，湊滿 ${KP} 片就能打開。<br><span class="muted small">寶箱會一直留在「我的角色」裡，以後每湊到 1 把鑰匙就能再開一次</span></p><button class="btn primary big" type="button">好！</button></div>`;
     document.body.appendChild(el);
     try { buySound(); } catch (e) { /* */ }
     el.querySelector('button').onclick = () => el.remove();
   }
   function dailyPiece() {   // cnnread.js：今日任務都完成時呼叫；今天拿過就回 null
+    return null;   // 2026-12-21 使用者：鑰匙拼圖改成「每練完 2 組送 1 片」（dayGroup），今日任務不再另外送
     if (!G.on) return null;
     const d = today();
     if (G.kpd === d) return null;
@@ -468,10 +508,10 @@ const Game = (() => {
       ${inShop ? shopSwitch('chest') : ''}
       <div class="g-head"><h2>🎁 寶箱</h2></div>
       <div id="gKp">${kpHtml()}</div>
-      <p class="muted small" style="margin:0">每天完成「今日任務」、或讀完一章小說，各送 1 片鑰匙拼圖。湊滿 ${KP} 片變成 1 把鑰匙。練完 3 組（單字一組、或小說一章都算）會找到 1 個寶箱，用 1 把鑰匙打開。拼圖不能用金幣或靈石買。寶箱內可能有金幣、靈石、魚飼料、各式碎片（集滿可做玄鐵爐）或紅豆丹。</p>
+      <p class="muted small" style="margin:0">鑰匙拼圖：新單字每 2 組 1 片（一天最多 5 片）、複習每 3 組 1 片，完成今日複習至少 1 片，讀完一章小說也送 1 片。湊滿 ${KP} 片變成 1 把鑰匙。練完 3 組會找到寶箱，找到一次就永遠留著，之後每有 1 把鑰匙就能開一次。拼圖不能用金幣或靈石買。寶箱內可能有金幣、靈石、魚飼料、各式碎片（集滿可做玄鐵爐）或紅豆丹。</p>
       <div class="g-chest-stage ${chf() ? '' : 'g-ch-none'}" id="gChStage">${chf() ? '' : '<div class="g-ch-q">？</div>'}${CHEST_SVG}<div class="g-ch-glow"></div><div class="g-ch-prize" id="gChPrize"></div></div>
       <div id="gChRes" class="g-slot-res"></div>
-      <div class="row" style="justify-content:center"><button class="btn g-spinbtn g-chestgo big" id="gChGo" ${keys() && chf() ? '' : 'disabled'}>${!chf() ? chTease() : keys() ? '🔑 用鑰匙打開寶箱！' : '寶箱待開：完成今日任務拿拼圖'}</button></div>
+      <div class="row" style="justify-content:center"><button class="btn g-spinbtn g-chestgo big" id="gChGo" ${keys() && chf() ? '' : 'disabled'}>${!chf() ? chTease() : keys() ? '🔑 用鑰匙打開寶箱！' : '寶箱待開：練單字、複習拿拼圖'}</button></div>
       <div class="row"><button class="btn ghost" id="gBack">← 返回</button></div>
     </div>`, { crumb: '寶箱' });
     if (inShop) bindShopSwitch(back);
@@ -481,7 +521,7 @@ const Game = (() => {
     go.onclick = () => {
       if (busy || !keys() || !chf()) return;
       busy = true; go.disabled = true;
-      G.kp -= KP; G.chf = 0; G.chq = 0; const key = chestPick(); save(true);
+      G.kp -= KP; G.chf = 0; G.chq = 0; G.chOwn = 1; const key = chestPick(); save(true);
       $('#gKp').innerHTML = kpHtml();
       stage.classList.remove('open'); stage.classList.add('shake');
       setTimeout(() => {
@@ -503,7 +543,7 @@ const Game = (() => {
         $('#gChRes').innerHTML = msg;
         try { buySound(); } catch (e) { /* */ }
         hud();
-        setTimeout(() => { busy = false; go.disabled = true; go.textContent = chTease();
+        setTimeout(() => { busy = false; go.disabled = !keys(); go.textContent = keys() ? '🔑 再開一個寶箱！' : '寶箱還在：練單字、複習拿拼圖';
           const sw = document.getElementById('swChest'); if (sw) sw.textContent = `🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}`; }, 700);
       }, 900);
     };
@@ -540,6 +580,7 @@ const Game = (() => {
       ${res.q ? `<div class="g-result-row"><span>🎯 第一次就答對：${res.ok} / ${res.q} 題（${pct}%）</span></div>` : ''}
       ${(() => { const up = bestAffordable(); return up ? `<p class="g-canbuy">🛒 金幣夠了，可以換「${up.n}」！</p>` : ''; })()}
       ${res.t2 ? `<p class="g-spin-note sup">🎫 今天累計練完 ${res.dn} 組（有複習），這組送你 1 張特級活動券（可以參加靈魚池音樂會）！</p>` : res.ticket && res.ticket !== true ? `<p class="g-spin-note">🎟️ 學完一組新單字，得到 1 張活動券（可以參加靈魚池活動或拉天機寶鼎一次）！現在有 ${G.tickets.filter(t => !t.u).length} 張</p>` : ''}
+      ${res.kp ? `<p class="g-spin-note">🧩 今天累計練完 ${res.dn} 組，送你 ${res.kp} 片鑰匙拼圖！（${(G.kp || 0) % KP || KP} / ${KP}${(G.kp || 0) % KP ? '' : '，湊成 1 把鑰匙了，去寶箱打開吧'}）</p>` : res.kpTip ? `<p class="muted small" style="margin:0">🧩 ${res.kpTip}</p>` : ''}
       ${res.spin ? '<p class="g-spin-note">🎉 答滿 20 題，送你 1 次天機寶鼎！</p>' : res.reason ? `<p class="muted small" style="margin:0">${res.reason}</p>` : ''}
       ${res.sup ? '<p class="g-spin-note sup">🌟 今天累計練完 3 組，送你 1 次特級天機寶鼎！</p>' : res.dn && res.dn < DAY_N ? `<p class="muted small" style="margin:0">今天累計練完 ${res.dn} / ${DAY_N} 組（新單字＋複習都算），第 ${DAY_N} 組送特級天機寶鼎${res.drv ? '和特級活動券' : ''}。</p>` : ''}
       ${spinBtn('gSpin')}
@@ -553,13 +594,13 @@ const Game = (() => {
      - 2026-12-21 使用者：每天（台灣日期）累計練完 3 組（新單字＋複習都算，不用連續）送 1 次特級天機寶鼎（以前叫特級，連續 3 組才送）
      - 2026-12-21 使用者：每天累計 3 組、而且其中有複習組時，達成的那一組改送 1 張特級活動券（那組不送一般活動券）；每天 1 張
      - 不能用金幣買 */
-  const SPIN_Q = 20, DAY_N = 3;
+  const SPIN_Q = 20, DAY_N = 3, KP_NEW = 5;
   const twDay = () => +new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10).replace(/-/g, '');   // 台灣日期 20261221
   // 今天在單字術（其他裝置）練完的組數、複習組數、有沒有已經送過（記在 coinx 帳本 s[裝置].dgn／dgr／dgt2／dgss）
   function wsDay(d) {
-    const out = { n: 0, r: 0, t2: 0, ss: 0 }, day = v => Math.floor((v || 0) / 100) === d ? (v || 0) % 100 : 0;   // 單字術存 dgn = 日期×100＋組數
+    const out = { n: 0, r: 0, t2: 0, ss: 0, nn: 0, rr: 0, kn: 0, kr: 0 }, day = v => Math.floor((v || 0) / 100) === d ? (v || 0) % 100 : 0;   // 單字術存 dgn = 日期×100＋組數
     try { const x = JSON.parse(localStorage.getItem('jhvocab-game:coinx') || 'null');
-      for (const o of Object.values((x && x.s) || {})) { if (!o) continue; out.n += day(o.dgn); out.r += day(o.dgr); if (o.dgt2 === d) out.t2 = 1; if (o.dgss === d) out.ss = 1; } } catch (e) { /* */ }
+      for (const o of Object.values((x && x.s) || {})) { if (!o) continue; out.n += day(o.dgn); out.r += day(o.dgr); out.nn += day(o.dgnn); out.rr += day(o.dgrr); out.kn += day(o.dgkn); out.kr += day(o.dgkr); if (o.dgt2 === d) out.t2 = 1; if (o.dgss === d) out.ss = 1; } } catch (e) { /* */ }
     return out;
   }
   // 練完一組：今天的組數 +1（G.dg = { d 台灣日期數字, n 組數, r 複習組數, t2 送過特級活動券, ss 送過特級天機寶鼎 }，只新增的欄位）
@@ -569,6 +610,16 @@ const Game = (() => {
     const k = G.dg; k.n++; if (isReview) k.r++;
     const w = wsDay(d), n = k.n + w.n, rv = k.r + w.r;
     r.dn = n; r.drv = rv;
+    // 鑰匙拼圖（2026-12-21 使用者「我怕的是她們去刷超簡單的單字」「複習要不要每3組才送1片」「新單字一天最多5片吧」）：冒險版＋單字術合起來算、不重複
+    //   新單字（第一次練的新組）：今天每 2 組 1 片，一天最多 KP_NEW 片；複習：今天每 3 組 1 片、沒有上限；完成今日複習還沒拿過複習拼圖 → 保底 1 片（qxSeal）
+    //   只新增的欄位：k.nn 新組數、k.rr 複習組數、k.kn／k.kr 送了幾片（單字術記在 dgnn／dgrr／dgkn／dgkr＝日期×100＋數字）
+    { const kp0 = G.kp || 0; if (isReview) k.rr = (k.rr || 0) + 1; else k.nn = (k.nn || 0) + 1;
+      const nn = (k.nn || 0) + w.nn, rr = (k.rr || 0) + w.rr;
+      const dn = Math.min(KP_NEW, Math.floor(nn / 2)) - (k.kn || 0) - w.kn; if (dn > 0) { k.kn = (k.kn || 0) + dn; G.kp = (G.kp || 0) + dn; }
+      const dr = Math.floor(rr / 3) - (k.kr || 0) - w.kr; if (dr > 0) { k.kr = (k.kr || 0) + dr; G.kp = (G.kp || 0) + dr; }
+      if (G.kp > kp0) r.kp = G.kp - kp0;
+      const knT = (k.kn || 0) + w.kn;
+      r.kpTip = isReview ? `複習再 ${3 - rr % 3} 組得 1 片鑰匙拼圖（複習每 3 組 1 片）` : knT >= KP_NEW ? `新單字今天的鑰匙拼圖已經拿滿 ${KP_NEW} / ${KP_NEW} 片了，複習還可以拿` : `新單字再 ${2 - nn % 2} 組得 1 片鑰匙拼圖（今天 ${knT} / ${KP_NEW} 片）`; }
     if (n >= DAY_N && !k.ss && !w.ss) { k.ss = 1; G.sspins = (G.sspins || 0) + 1; r.sup = 1; }
     if (n >= DAY_N && !k.t2 && !w.t2) {
       if (rv > 0) { k.t2 = 1; G.ticket2 = (G.ticket2 || 0) + 1; r.t2 = 1; r.ticket = true; }   // ticket = true：文法那邊就不會再補一般活動券
@@ -836,6 +887,10 @@ const Game = (() => {
           ${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gSpinHS">🌟 特級 ×${G.sspins}</button>` : ''}
         </div>
       </div>
+      ${(() => { let q = null; try { q = window.CnnRead && CnnRead.qxInfo && CnnRead.qxInfo(); } catch (e) { /* */ }
+        if (!q || !q.M) return '';
+        return q.got || q.D >= q.M ? `<button class="g-qxbar done" id="gQxH">🌸 今日清心印 ✓（共 ${q.n} 枚）</button>`
+          : `<button class="g-qxbar" id="gQxH"><b>今日複習 ${q.D}/${q.M} 組</b><span>✨ 完成今日複習，有特殊機遇</span></button>`; })()}
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gTankH" aria-label="我的靈魚池">
         ${Tank.preview()}
         <div class="g-tc-label">🐠 我的靈魚池${h ? `<span>🍤 ${h} 條餓了</span>` : ''}</div>
@@ -848,6 +903,7 @@ const Game = (() => {
     document.getElementById('gCharH').onclick = () => showChar(back);
     document.getElementById('gChar').onclick = () => showChar(back);
     document.getElementById('gTankH').onclick = () => Tank.show(back);
+    { const qb = document.getElementById('gQxH'); if (qb) qb.onclick = () => { if (window.CnnRead && CnnRead.open) CnnRead.open('', 'today'); }; }   // 今日複習進度 → 今日任務
     const sp = document.getElementById('gSpinH');
     if (sp) sp.onclick = () => showSpin(back);
     const sps = document.getElementById('gSpinHS');
@@ -1337,11 +1393,12 @@ const Game = (() => {
     if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} 片（每件 3 片＋1 顆極品靈石）`);
     ok(!!sxLv(), sxLv() ? sxName(sxLv()) + (sxLv() < 10 ? `（再讀 ${sxLeft()} 章小說升一層）` : sxLv() === 10 ? '（讀到九上第 2 課拿到比武小本子就能突破）' : '') : '神識：讀完小說第 1 章就能領悟');
     ok(!!zjLv(), zjLv() ? zjName(zjLv()) + (zjLv() < 10 ? `（再 ${zjLeft().toLocaleString()} 單字點升一層）` : zjLv() === 10 ? `（${ZJ_NEED} 片字訣碎片可以突破成字訣術・圓滿）` : '') : '字訣術：讀完小說第 1 章，拿到「父親的書」就能學會');
+    { const n = qxN(), L = qxLv(n); ok(L > 0, L ? `${qxName(L)}：受到的傷害少 ${Math.round(qxRed(L) * 100)}%${qxNext(n) ? `（再 ${qxNext(n)} 枚清心印升一層）` : ''}` : `清心術：今日複習全部完成得清心印，${QX[0][0]} 枚練成第一層（現在 ${n} 枚）`); }
     if (G.rbp) ok(true, `紅豆丹 ${G.rbp} 顆（血少一半時自動回血）`);
     for (const t of NIT) if (nit(t.k)) ok(true, `${t.e} ${t.n}${t.n0 ? ` ${nit(t.k)} 個` : ''}（${t.d}）`);
     if (G.accHist.length) {
-      const cur = bossSkill(), gp = gearPower(G.eq) * zjMult() * sxMult() * fogM(CB);
-      if (CB.fog) ok(fog8(), fog8() ? '讀完小說八上：神識聽得穿幽冥霧' : `${CB.name}藏在幽冥霧裡：讀完小說八上（第 18 章）神識才聽得穿，不然攻擊常常落空`);
+      const cur = bossSkill(), gp = gearPower(G.eq) * zjMult() * sxMult() * qxMult() * fogM(CB);
+      if (CB.fog) ok(fogFree(), fog8() ? '讀完小說八上：神識聽得穿幽冥霧' : qxLv() >= 3 ? '清心術第三層：幽冥霧對你沒用' : `${CB.name}藏在幽冥霧裡：讀完小說八上（第 18 章）神識才聽得穿，不然攻擊常常落空`);
       const need = gp > 0 ? Math.pow(bossP * 2 / gp, 2 / 3) : 9;
       const c = Math.round(cur * 100), n = Math.ceil(need * 100);
       ok(cur >= need, need > 1 ? `答對率 ${c}%：就算 100% 也還差一點，先把上面的變強，或帶紅豆丹` : cur >= need ? `答對率 ${c}%，已經夠打${CB.name}（要 ${n}%）` : `答對率 ${c}%，要 ${n}% 才打得過${CB.name}`);
@@ -1366,7 +1423,7 @@ const Game = (() => {
           <div class="g-slots">${SLOTS.map(sl => `<label class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${eff(ITEM[id]).n}</option>`).join('')}</select></label>`).join('')}</div>
         </div>
         <div class="g-char-info">
-          <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${ptsLine()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}</div>
+          <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${ptsLine()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${qxLv() >= 4 ? '　<span class="g-title">🌸 清心真人</span>' : ''}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
@@ -1552,6 +1609,7 @@ const Game = (() => {
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
     const treas = [
       G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true),
+      card('🌸', qxLv() ? qxName(qxLv()) : '清心術', null, qxTxt(), !qxLv()),
       sxLv() ? card('👂', sxName(sxLv()), null, sxTxt(sxLv()) + '。' + (sxLv() < 10 ? `再讀 ${sxLeft()} 章小說升一層。` : sxLv() === 10 ? '讀到九上第 2 課拿到「比武小本子」就能突破成神識・圓滿。' : '')) : card('👂', '神識', null, '還沒有：讀完小說第 1 章就能領悟。', true),
       zjLv() ? card('📜', zjName(zjLv()), null, zjTxt(zjLv()) + '。' + (zjLv() < 10 ? `再 ${zjLeft().toLocaleString()} 單字點升一層。` : zjLv() === 10 ? `放 ${ZJ_NEED} 片字訣碎片進玄鐵爐，突破成字訣術・圓滿。` : '')) : card('📜', '字訣術', null, '還沒有：讀完小說第 1 章，拿到「父親的書」就能學會。', true),
       ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`)),
@@ -1601,7 +1659,9 @@ const Game = (() => {
     if (mine && nit('bell') && foe.boss) { mult *= 1.05; notes.push({ at: 0, t: `🔔 靜心木鈴響了一聲……你早有準備，${foe.name}的第一擊只剩一半！` }); }
     if (mine && nit('cloak') && G.cloakDay !== today()) { G.cloakDay = today(); save(true); mult *= 1.06; notes.push({ at: 1, t: '🌫️ 霧隱衣！你一閃身，躲過了這一擊！' }); }
     // 幽冥霧（2026-12-20 使用者「八上結束才能贏」）：小說八上最後一課（任一版本的 8a_l06）還沒讀完 → 聽不出鬼王在哪，攻擊落空，戰力 ×0.85
-    if (mine && foe.fog && !Object.keys(((() => { try { return JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}; } catch (e) { return {}; } })()).novelqd || {}).some(c => /_8a_l06$/.test(c))) { mult *= 0.85; notes.push({ at: 0, t: `🌫️ ${foe.name}躲在幽冥霧裡……你聽不出牠在哪裡，攻擊常常落空！（讀完小說八上，神識才聽得穿）` }); }
+    if (mine && foe.fog && qxLv() < 3 && !Object.keys(((() => { try { return JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}; } catch (e) { return {}; } })()).novelqd || {}).some(c => /_8a_l06$/.test(c))) { mult *= 0.85; notes.push({ at: 0, t: `🌫️ ${foe.name}躲在幽冥霧裡……你聽不出牠在哪裡，攻擊常常落空！（讀完小說八上，神識才聽得穿）` }); }
+    if (mine && qxLv()) { const Q = qxLv(); mult *= qxMult(); notes.push({ at: 2, t: `🌸 ${qxName(Q)}：心神清明，受到的傷害少 ${Math.round(qxRed(Q) * 100)}%` });
+      if (Q >= 3 && foe.fog) notes.push({ at: 0, t: `🌸 清心術第三層：心如止水，${foe.name}的幽冥霧對你沒用！` }); }
     if (mine && sxLv()) { mult *= sxMult(); const S = sxLv();   // 神識：看穿破綻（暴擊、閃避換算成戰力倍數；動畫裡照機率跳說明）
       if (r() < Math.min(0.9, sxCrit(S) * 4)) notes.push({ at: 3, t: `👂 ${sxName(S)}：聽出破綻！暴擊，這一下傷害 ×1.5` });
       if (r() < Math.min(0.9, sxDodge(S) * 6)) notes.push({ at: 6, t: `👂 ${sxName(S)}：你早聽到它要出手，閃過了！` }); }
@@ -1887,6 +1947,7 @@ const Game = (() => {
   // 在其他網站（單字術-影音互動）賺的金幣：同步下來的「jhvocab-game:coinx」總數比上次算過的多，就把差的加進來
   function credit() {
     try { zjSync(); } catch (e) { /* */ }
+    try { qxSync(); } catch (e) { /* */ }
     try {   // 小說故事道具：單字術存檔 novelqd 裡有那一課答完 → 送（每個版本各一次）
       const qd = (JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {};
       const done = Object.keys(qd).map(c => c.replace(/^[a-z0-9]+_/, ''));
@@ -1987,7 +2048,7 @@ const Game = (() => {
   setTimeout(() => claimGifts().catch(() => {}), 6000);
   setInterval(() => claimGifts().catch(() => {}), 60000);   // 剛登入、雲端存檔剛載入完也會送到
   const chestProg = () => (G.on ? { found: !!chf(), n: G.chq || 0, need: CH_N, kp: (G.kp || 0) % KP, kpn: KP, keys: keys() } : null);
-  return { zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); },   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); },   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();

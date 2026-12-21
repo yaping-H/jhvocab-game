@@ -90,6 +90,7 @@
         ...(b.v || {}), ...(a.v || {}), ...mergeGram(a.v, b.v),
         days: [...new Set([...(a.v.days || []), ...(b.v.days || [])])].sort(),
         done: { ...(b.v.done || {}), ...(a.v.done || {}) },
+        qxd: { ...(b.v.qxd || {}), ...(a.v.qxd || {}) },   // 清心印：哪幾天拿過（2026-12-21，兩台的聯集）
         studio: !!(a.v.studio || b.v.studio),   // 和電腦版連線的代號
         learn: mergeLearn(a.v.learn, b.v.learn),
         // 練習模式：誰後改就用誰的
