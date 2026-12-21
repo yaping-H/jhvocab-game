@@ -69,7 +69,12 @@ const Tank = (() => {
   const lsGrade = a => a >= 10 ? '中品' : '下品';
   const dropIcon = (g, w) => g.k === 'coin' ? COINSVG(w) : (window.LS && LS.icon ? LS.icon(lsGrade(g.a), w) : '💎');
   const dropName = (k, a) => k === 'coin' ? '金幣' : lsGrade(a);
-  const dropText = sp => [...new Set((DROP[sp] || []).map(([k, a]) => dropName(k, a)))].join('/');
+  // 淬鍊用的寶石（2026-12-21 使用者「要升級一階武器 應該還需一些這邊的石頭」）：小丑魚、藍倒吊、水母撿到掉落物時，另外送 1 顆自己的寶石（珊瑚石／藍寶石／紫水晶），
+  //   存在 T.gems（原本的寶石欄位），一樣可以換金幣（使用者：可以換金幣、也可以賣），也可以拿去一階淬鍊（game.js 用 Tank.useGems 扣）；不能拿來練「術」
+  // 撿到的新寶石換金幣只值 1/10（T.gemN 記新撿的有幾顆；以前留下的舊寶石照原價），不然魚缸金幣收入會變好幾倍（2026-12-21 審查）
+  const gemCoin = sp => { const n = Math.max(0, T.gems[sp] || 0), nw = Math.min(n, (T.gemN || {})[sp] || 0); return (n - nw) * GEM[sp][1] + nw * Math.round(GEM[sp][1] / 10); };
+  const TGEM = { gold: 1, clown: 1, angel: 1, tang: 1, puffer: 1, jelly: 1 };   // 武器：珊瑚石／藍寶石／紫水晶；護具：金幣石／月光石／琥珀
+  const dropText = sp => [...new Set((DROP[sp] || []).map(([k, a]) => dropName(k, a)))].join('/') + (TGEM[sp] ? '＋' + GEM[sp][0] : '');
   const dropIcons = (sp, w = 12) => [...new Set((DROP[sp] || []).map(([k, a]) => k + lsGrade(a)))].map(x => x.startsWith('coin') ? COINSVG(w) : (window.LS && LS.icon ? LS.icon(x.slice(2), w) : '')).join('');
   const MAX_GEMS_FLOOR = 30;
   function gemSvg(sp, w = 22) {
@@ -253,7 +258,7 @@ const Tank = (() => {
     const col = CL[T.color] || COLORS[0];
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">
         <div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
-        <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${f.ad}/${EVO_DAYS[f.e]}` : `👑 ${EVO[f.sp][1]}`}</div>
+        <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${[0, 1, 2].map(k => k < f.st ? '●' : '○').join('')}` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${f.ad}/${EVO_DAYS[f.e]}`) : `👑 ${EVO[f.sp][1]}`}</div>
         <div class="fk-drop">吐 ${dropIcons(f.sp)}</div>
         <div class="fk-body">${f.e ? CROWN : ''}${fishSvg(f.sp, Math.round(Math.min(innerWidth * 0.36, (f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * 2 * (innerWidth >= 900 ? 1.35 : 1) * SCALE[f.g] * EVO_SCALE[f.e]) * FISH_K), f.col)}</div></div>`).join('');
     const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${g.k ? dropIcon(g, 24) : gemSvg(g.sp)}</div>`).join('');
@@ -582,9 +587,11 @@ const Tank = (() => {
     if (g.k) {   // 新的掉落：按了才收，直接進錢包／靈石，叮噹一聲
       if (g.k === 'coin') Game.addCoins(g.a); else Game.addLs(g.a);
       T.gemAll[g.sp] = (T.gemAll[g.sp] || 0) + 1;
+      if (TGEM[g.sp]) { T.gems[g.sp] = (T.gems[g.sp] || 0) + 1; (T.gemN = T.gemN || {})[g.sp] = (T.gemN[g.sp] || 0) + 1; }   // 淬鍊用寶石（新撿的）
       save();
       const r = el.getBoundingClientRect(), t = $('#fkTank').getBoundingClientRect();
-      fx(r.left - t.left, r.top - t.top - 10, [g.k === 'coin' ? `+${fmt(g.a)}` : `+1 ${lsGrade(g.a)}`]);
+      fx(r.left - t.left, r.top - t.top - 10, [g.k === 'coin' ? `+${fmt(g.a)}` : `+1 ${lsGrade(g.a)}`, ...(TGEM[g.sp] ? [`+1 ${GEM[g.sp][0]}`] : [])]);
+      if (TGEM[g.sp]) { const gb = $('#fkGems'); if (gb) gb.innerHTML = gemBar(); }
       el.remove();
       if (g.k === 'coin') tone2([[1568, 0, 0.07], [2093, 0.07, 0.18]]); else tone2([[1319, 0, 0.1], [1760, 0.1, 0.12], [2637, 0.22, 0.3]]);
       if (Game.hud) Game.hud();
@@ -672,7 +679,8 @@ const Tank = (() => {
     if (f.ld !== day) {
       if (wasAdult) {
         f.ad = (f.ad || 0) + 1;
-        if (f.e < 2 && f.ad >= EVO_DAYS[f.e]) { f.e++; out.evolved.push(f); }
+        // 第二次進化不會自動發生（2026-12-21 使用者「總之不能讓他們升 要說還缺契機」）：滿 30 天只顯示「靈氣已滿…還缺一個契機」；已經進化過的魚不變
+        if (f.e < 1 && f.ad >= EVO_DAYS[0]) { f.e++; out.evolved.push(f); }
         if (alive) for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); out.gems++; }
       }
       f.st = alive ? (f.st || 0) + 1 : 1;   // 沒有餓到躺平就算連續
@@ -880,7 +888,7 @@ const Tank = (() => {
         if (i >= T.unl) return `<div class="g-item fk-locked"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, ['#b9bec7', '#d5d9e0'])}<span class="fk-q">？</span></div>
         <div class="g-item-txt"><b>？？？</b><span class="muted">還沒解鎖：先買到上面最貴的魚，就會再開放兩種</span></div></div>`;
         return `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, [v.c, v.c2])}</div>
-        <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">吐：${dropText(s.id)} ${dropIcons(s.id, 14)}<br>能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
+        <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">吐：${dropText(s.id)} ${dropIcons(s.id, 14)}<br>能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}（第二次進化還缺一個契機）</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
         ${btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('');
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
         <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>
@@ -890,10 +898,10 @@ const Tank = (() => {
     else if (tab === 'decor') rows = DECOR.map(d => `<div class="g-item"><div class="g-item-pic fk-pic">${decorSvg(d.id, 40)}</div>
         <div class="g-item-txt"><b>${d.n}</b><span class="muted">放進靈魚池後可以拖到喜歡的位置，點一下會動</span><span class="g-price">💰 ${fmt(d.p)}</span></div>${btn('decor:' + d.id, d.p, T.decor.includes(d.id))}</div>`).join('');
     else if (tab === 'gems') {
-      const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0), tls = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][2], 0);
-      rows = '<p class="muted small" style="margin:0 0 4px">大魚每天餵飽後會在缸底留下寶石（進化後掉更多），點一下就能撿起來。一般的魚吐寶石，可以換金幣；鯊魚寶寶和彩虹魚吐下品靈石！</p>'
+      const total = SPECIES.reduce((a, sp) => a + gemCoin(sp.id), 0), tls = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][2], 0);
+      rows = '<p class="muted small" style="margin:0 0 4px">大魚每天餵飽後會在缸底留下寶石（進化後掉更多），點一下就能撿起來。一般的魚吐寶石，可以換金幣；鯊魚寶寶和彩虹魚吐下品靈石！<br>🔨 金幣石、珊瑚石、月光石、藍寶石、琥珀、紫水晶也可以拿去<b>淬鍊裝備</b>（我的角色 → 裝備商店），換成金幣之前想一想要不要留著。</p>'
         + SPECIES.map(sp => `<div class="g-item"><div class="g-item-pic fk-pic">${gemSvg(sp.id, 34)}</div>
-        <div class="g-item-txt"><b>${GEM[sp.id][0]}</b><span class="muted">${sp.n}吐的</span><span class="g-price">${GEM[sp.id][2] ? `${LS.icon('下品', 16)} ${GEM[sp.id][2]} 顆下品靈石` : `💰 ${fmt(GEM[sp.id][1])}`} ／顆</span></div>
+        <div class="g-item-txt"><b>${GEM[sp.id][0]}</b><span class="muted">${sp.n}吐的</span><span class="g-price">${GEM[sp.id][2] ? `${LS.icon('下品', 16)} ${GEM[sp.id][2]} 顆下品靈石` : `💰 ${fmt(GEM[sp.id][1])}`} ／顆${TGEM[sp.id] ? `（新撿的 💰 ${fmt(Math.round(GEM[sp.id][1] / 10))}）` : ''}</span></div>
         <b style="font-size:20px">× ${T.gems[sp.id] || 0}</b></div>`).join('')
         + `<div class="row" style="justify-content:center"><button class="btn primary" id="fkSell" ${total || tls ? '' : 'disabled'}>全部收起來（${[total ? `+💰 ${fmt(total)}` : '', tls ? `+${LS.html(tls)}` : ''].filter(Boolean).join('、') || '還沒有'}）</button></div>`;
     }
@@ -925,9 +933,9 @@ const Tank = (() => {
     $$('[data-color]').forEach(b => (b.onclick = () => { T.color = b.dataset.color; save(); showShop(back, tab); }));
     const sell = $('#fkSell');
     if (sell) sell.onclick = () => {
-      const total = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][1], 0), tls = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][2], 0);
-      if ((!total && !tls) || !confirm('要把撿到的寶石換成金幣、靈石收進靈石袋嗎？')) return;
-      if (total) Game.addCoins(total); if (tls) Game.addLs(tls); T.gems = {}; save();
+      const total = SPECIES.reduce((a, sp) => a + gemCoin(sp.id), 0), tls = SPECIES.reduce((a, sp) => a + (T.gems[sp.id] || 0) * GEM[sp.id][2], 0);
+      if ((!total && !tls) || !confirm('要把撿到的寶石全部換成金幣、靈石嗎？\n⚠️ 淬鍊裝備要用的寶石也會一起換掉。')) return;
+      if (total) Game.addCoins(total); if (tls) Game.addLs(tls); T.gems = {}; T.gemN = {}; save();
       tone2([[523, 0, 0.1], [784, 0.1, 0.1], [1047, 0.2, 0.25]]);
       toast([total ? `💰 +${fmt(total)}` : '', tls ? `💎 +${LS.full(tls)}` : ''].filter(Boolean).join('　'));
       showShop(back, tab);
@@ -1014,5 +1022,8 @@ const Tank = (() => {
   }
   setTimeout(() => { try { if (typeof Game !== 'undefined' && Game.credit) Game.credit(); } catch (e) { /* */ } }, 0);
   setTimeout(() => { try { autoTick(); } catch (e) { /* */ } }, 0);   // 自動餵食器：網站打開時補餵（今天變餓的魚）   // 單字術拉到的靈魚池獎品：Tank 好了再發一次
-  return { show, showShop, hungry, count, stop, preview, prizePool, grantPrize, giftFish, sellFish, takeFish, putFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
+  // 淬鍊用寶石（game.js 一階淬鍊）：gems(種類) 有幾顆；useGems(種類, n) 夠才扣、存檔、回 true
+  const gems = sp => Math.max(0, Math.floor(T.gems[sp] || 0));
+  const useGems = (sp, n) => { if (!TGEM[sp] || !(n > 0) || gems(sp) < n) return false; T.gems[sp] = gems(sp) - n; if (T.gemN && T.gemN[sp]) T.gemN[sp] = Math.max(0, T.gemN[sp] - n); save(); return true; };
+  return { gems, useGems, show, showShop, hungry, count, stop, preview, prizePool, grantPrize, giftFish, sellFish, takeFish, putFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
 })();

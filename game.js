@@ -110,6 +110,13 @@ const Game = (() => {
      原本的裝備不收走；淬鍊後兩種外觀隨時切換。要到某個境界才能淬鍊（單字量），已經買的裝備都不鎖。
      cost＝幾顆下品靈石（10＝1 中品）；ri＝要到第幾個大境界（1 築基、2 結丹、3 元嬰） */
   const RTIER = { iron: { n: '玄鐵', m: 'xuan', ri: 1, pt: 200, cost: 2 }, diamond: { n: '青冥', m: 'qing', ri: 2, pt: 600, cost: 5 }, star: { n: '紫霄', m: 'zixiao', ri: 3, pt: 1200, cost: 10 } };
+  // 一階淬鍊還要靈魚池的寶石（2026-12-21 使用者「要升級一階武器 應該還需一些這邊的石頭?或1顆碎仙晶?」）：鐵→3 顆珊瑚石、鑽石→3 顆藍寶石、星耀→3 顆紫水晶；
+  //   寶石不夠可以改用 1 片仙界碎片代替那 3 顆寶石。寶石存在靈魚池存檔（fish.js Tank.gems／Tank.useGems）
+  //   護具（武器以外）：玄鐵級 3 顆金幣石、青冥級 3 顆月光石、紫霄級 3 顆琥珀（2026-12-21 使用者「護具呢」）。只是額外材料：練字點數不夠就不能淬鍊
+  const RGEM_W = { iron: 'clown', diamond: 'tang', star: 'jelly' }, RGEM_A = { iron: 'gold', diamond: 'angel', star: 'puffer' }, RGEM_N = 3, RGEM_XF = 1;
+  const rgemOf = it => (it.s === 'weapon' ? RGEM_W : RGEM_A)[it.m];
+  const RGEM_NM = { clown: ['珊瑚石', '養小丑魚，每天餵飽在缸底撿'], tang: ['藍寶石', '養藍倒吊，每天餵飽在缸底撿'], jelly: ['紫水晶', '養水母，每天餵飽在缸底撿'], gold: ['金幣石', '養金魚，每天餵飽在缸底撿'], angel: ['月光石', '養神仙魚，每天餵飽在缸底撿'], puffer: ['琥珀', '養河豚，每天餵飽在缸底撿'] };
+  const tankGems = sp => { try { return typeof Tank !== 'undefined' && Tank.gems ? Tank.gems(sp) : null; } catch (e) { return null; } };   // null＝靈魚池還沒載入
   const RNOUN = { sword: '靈劍', hammer: '靈錘', helmet: '冠', chest: '法袍', legs: '護腿', boots: '雲靴', shield: '靈盾', cape: '披風', wings: '飛翼' };
   const REALM_N = ['練氣', '築基', '結丹', '元嬰', '化神', '煉虛', '合體', '大乘', '渡劫'];
   const myRi = () => { try { return window.Growth && Growth.ri ? Growth.ri() : 0; } catch (e) { return 0; } };
@@ -1327,9 +1334,12 @@ const Game = (() => {
     }));
     $$('[data-eq]').forEach(b => (b.onclick = () => { const it = ITEM[b.dataset.eq]; G.eq[it.s] = it.id; save(true); toast(`換上「${it.n}」`); showShop(back, slot); }));
     $$('[data-rf]').forEach(b => (b.onclick = () => {
-      const it = ITEM[b.dataset.rf], t = RTIER[it.m];
-      if (!G.owned.includes(it.id) || myPts() < t.pt || (G.ls || 0) < t.cost) return;
-      if (!confirm(`要花 ${LS.full(t.cost)}靈石，把「${it.n}」淬鍊成「${refName(it)}」嗎？\n原本的樣子不會不見，之後可以隨時切換。`)) return;
+      const it = ITEM[b.dataset.rf], t = RTIER[it.m], useXf = b.dataset.via === 'xf', gk = rgemOf(it), gn = RGEM_NM[gk][0];
+      if (!G.owned.includes(it.id) || (G.rf || {})[it.id] || myPts() < t.pt || (G.ls || 0) < t.cost) return;
+      if (useXf ? (G.xf || 0) < RGEM_XF : !((tankGems(gk) || 0) >= RGEM_N)) return;
+      if (!confirm(`要花 ${LS.full(t.cost)}靈石＋${useXf ? `${RGEM_XF} 片仙界碎片` : `${RGEM_N} 顆${gn}`}，把「${it.n}」淬鍊成「${refName(it)}」嗎？\n原本的樣子不會不見，之後可以隨時切換。`)) return;
+      if (useXf ? (G.xf || 0) < RGEM_XF : !Tank.useGems(gk, RGEM_N)) return;   // 先確定材料扣得到（寶石扣在靈魚池存檔），才淬鍊
+      if (useXf) G.xf -= RGEM_XF;
       G.ls -= t.cost; (G.rf = G.rf || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
       save(true); hud(); buySound(); toast(`✨ 淬鍊成功！「${refName(it)}」`, 2600);
       showShop(back, slot);
@@ -1359,14 +1369,21 @@ const Game = (() => {
     if (done) { note = (G.rfOff || {})[it.id] ? '已淬鍊・現在用原本的樣子' : '已淬鍊・現在用淬鍊的樣子'; right = `<button class="btn small-btn" data-rft="${it.id}">切換外觀</button>`; }
     else if (pts < t.pt) { note = `🔒 練習＋複習點數要累積到 ${t.pt.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）`; right = '<button class="btn ghost small-btn" disabled>點數不足</button>'; }
     else if (!own) { note = `先買到「${it.n}」才能淬鍊`; right = '<button class="btn ghost small-btn" disabled>還沒擁有</button>'; }
-    else { note = `花 ${LS.full(t.cost)}靈石`; right = `<button class="btn primary small-btn" data-rf="${it.id}" ${(G.ls || 0) >= t.cost ? '' : 'disabled'}>${(G.ls || 0) >= t.cost ? '淬鍊' : '靈石不夠'}</button>`; }
+    else {   // 材料清單：有 X / 需 Y，缺的標紅＋寫怎麼拿（2026-12-21）
+      const gk = rgemOf(it), [gn, gHow] = RGEM_NM[gk], gh = tankGems(gk), xf = G.xf || 0, lsOk = (G.ls || 0) >= t.cost, gOk = gh != null && gh >= RGEM_N, xOk = xf >= RGEM_XF;
+      const m = (ok, txt) => `<span class="g-mat ${ok ? 'ok' : 'no'}">${ok ? '✓' : '✗'} ${txt}</span>`;
+      note = [m(true, `練字點數 ${pts.toLocaleString()} / ${t.pt.toLocaleString()}`), m(lsOk, `下品靈石 有 ${G.ls || 0} / 需 ${t.cost}`),
+        m(gOk, `${gn} 有 ${gh == null ? '…' : gh} / 需 ${RGEM_N}${gOk ? '' : `（${gHow}）`}`),
+        `<span class="g-mat ${xOk ? 'ok' : 'alt'}">或用 1 片仙界碎片代替寶石：有 ${xf} 片${xOk ? '' : '（開寶箱、讀小說有機會拿到）'}</span>`].join('');
+      right = `<div class="g-rfbtns">${gOk || !xOk ? `<button class="btn primary small-btn" data-rf="${it.id}" data-via="gem" ${lsOk && gOk ? '' : 'disabled'}>${!lsOk ? '靈石不夠' : gOk ? `淬鍊（用${gn}）` : `${gn}不夠`}</button>` : ''}`
+        + `${xOk ? `<button class="btn ${gOk ? '' : 'primary '}small-btn" data-rf="${it.id}" data-via="xf" ${lsOk ? '' : 'disabled'}>${lsOk ? '淬鍊（用仙界碎片）' : '靈石不夠'}</button>` : ''}</div>`; }
     let row2 = '';
     if (done) {   // 第二階淬鍊（仙界碎片）
       const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), pt2 = t.pt * 3, ok = G.lu && pts >= pt2 && xf >= need && (G.ls || 0) >= XF_LS;
       const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
       row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `把 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆極品靈石放進玄鐵爐淬鍊。練習＋複習點數要累積到 ${pt2.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）。${G.lu ? '' : '<b>要先有玄鐵爐</b>。'}仙界碎片：單字術小說連續答對 20 題、或開寶箱，有機會掉`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : pts < pt2 ? '點數不足' : xf < need ? '碎片不夠' : '靈石不夠'}</button>`}</div>`;
     }
-    return `<div class="g-item g-rf ${done ? 'done' : pts < t.pt ? 'locked' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
+    return `<div class="g-item g-rf ${done ? 'done' : pts < t.pt ? 'locked' : ''} ${right.includes('g-rfbtns') ? 'g-rfm' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
   }
   // 商店小圖：只畫這件裝備（穿在灰色人形上）
   const shopPic = it => avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 2.2);
@@ -1384,7 +1401,7 @@ const Game = (() => {
     const L = [], ok = (d, t) => L.push(`<li class="${d ? 'ok' : ''}">${d ? '✓' : '○'} ${t}</li>`);
     const eqd = SLOTS.filter(sl => G.eq[sl]), rf1 = eqd.filter(sl => (G.rf || {})[G.eq[sl]]).length, rf2 = eqd.filter(sl => (G.rf2 || {})[G.eq[sl]]).length;
     ok(eqd.length >= SLOTS.length, `裝備：穿了 ${eqd.length} / ${SLOTS.length} 個部位（商店買更好的）`);
-    if (eqd.length) ok(rf1 >= eqd.length, `一階淬鍊：身上裝備 ${rf1} / ${eqd.length} 件（練字點數 ${myPts().toLocaleString()}）`);   // 2026-12-20 改看練字點數
+    if (eqd.length) ok(rf1 >= eqd.length, `一階淬鍊：身上裝備 ${rf1} / ${eqd.length} 件（練字點數 ${myPts().toLocaleString()}；每件還要 3 顆靈魚池寶石或 1 片仙界碎片）`);   // 2026-12-20 改看練字點數
     if (G.lu) ok(true, '玄鐵爐');
     else if ((G.xt || 0) >= XT_NEED) ok(false, `玄鐵爐：碎片集滿了，再練 ${Math.max(0, XT_Q - (G.xtq || 0))} 組單字（${G.xtq || 0} / ${XT_Q}）`);
     else ok(false, `玄鐵碎片 ${G.xt || 0} / ${XT_NEED}（集滿可以做玄鐵爐）`);
