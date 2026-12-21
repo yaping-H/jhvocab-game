@@ -61,7 +61,7 @@
   #snpOv .sp-pop.bad{color:#ff8a8a}
   @keyframes spPop{0%{margin-top:0;opacity:1}100%{margin-top:-50px;opacity:0}}
   #snpOv .sp-end{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,20,.82);padding:16px}
-  #snpOv .sp-card{width:min(420px,100%);max-height:100%;overflow:auto;padding:18px 16px;border-radius:18px;background:#1a2146;border:1px solid #5a6a99;text-align:center}
+  #snpOv .sp-card{display:block;flex:0 1 auto;gap:0;scroll-snap-align:none;width:min(420px,100%);max-height:100%;overflow:auto;padding:18px 16px;border-radius:18px;background:#1a2146;border:1px solid #5a6a99;text-align:center}
   #snpOv .sp-card h2{margin:0 0 6px;font-size:24px}
   #snpOv .sp-card p{margin:6px 0;font-size:16px;color:#d6ddf7}
   #snpOv .sp-card ul{list-style:none;padding:0;margin:8px 0;text-align:left;font-size:16px}

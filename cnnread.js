@@ -3900,7 +3900,7 @@
      贏了：新字的組 5,000 金幣、複習的組 3,000 金幣，同一組每天只送一次；一般版沒有金幣，只能玩 */
   function loadSniper() {
     if (window.Sniper) return Promise.resolve(true);
-    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261219g'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
+    return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261221a'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
   }
   async function snipeSeg(r, gr, byId, last) {
     const fin = async () => (last ? practice(r, gr, byId, [], null, true) : 'next');   // 最後一步：照樣出這一組的結算
@@ -3918,7 +3918,7 @@
       words: wobj.map(w => ({ en: w.w, zh: z1(w) })),
       pool: optPool().slice(0, 200).map(w => ({ en: w.w, zh: z1(w) })),
       say: en => { const w = wobj.find(x => x.w === en); try { Speech.stop(); return w ? sayW(w) : Speech.say(en, 0.85); } catch (e) { return null; } },
-      reward: hasG ? '分數就是金幣：射中 700，連擊每次多 175，射錯扣 700，提早射完每秒加 140（打贏才拿，每組每天一次）' : '',
+      reward: hasG ? '分數就是金幣：射中 700，連擊、提早射完再加分，射錯扣 700（打贏才拿，每組每天一次）' : '',
       onEnd: res => {
         if (r.gst) r.gst.did.add('snipe');
         if (!res.won || !hasG) return '';
