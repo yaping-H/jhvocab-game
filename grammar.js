@@ -1408,7 +1408,7 @@ window.Gram = (() => {
     const glow = on => root && root.classList.toggle('gr-glow', on);   // 2026-12-20 使用者：念上面時，例句裡的主角先亮起來
     // 2026-12-21 使用者「主要重點念兩次＋說明再念兩次 下面例句不念 等一兩秒後 直接跑問題」（例句只有按 🔊 才念）
     if (what !== 'ex') { glow(true); for (let n = 0; n < 2; n++) { if (!(await S.say(zhTxt(f.n), 1, null, true))) return; if (!(await S.wait(300))) return; }
-      for (let n = 0; n < 2; n++) { if (!(await S.say(zhTxt(f.p), 1, null, true))) return; if (n === 0 && !(await S.wait(600))) return; }
+      if (!(await S.say(zhTxt(f.p), 1, null, true))) return;   // 2026-12-21 使用者：說明念一次
       glow(false); return what === 'p' ? undefined : true; }
     glow(false);
     const hl = k => root && root.querySelectorAll('[data-exk]').forEach(el => el.classList.toggle('gr-on', +el.dataset.exk === k));
