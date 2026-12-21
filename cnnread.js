@@ -2171,6 +2171,7 @@
   .spk-heard { font-size:30px; line-height:1.3; font-weight:400; color:#adb5bd; margin:2px 0 10px; } .spk-heard b { color:#ced4da; font-weight:400; }   /* 自己念的字：一樣大、灰色、不粗體（2026-12-21 使用者） */
   .spk-b button.mine { background:#ffe066; color:#3b2a00; font-size:21px; padding:13px 26px; min-height:54px; border-radius:14px; box-shadow:0 3px 0 rgba(0,0,0,.3); }
   .spk-auto { display:inline-flex; align-items:center; gap:10px; font-size:18px; font-weight:600; color:#fff; margin-top:10px; padding:9px 16px; border-radius:12px; background:rgba(255,255,255,.14); cursor:pointer; } .spk-auto input { width:26px; height:26px; accent-color:#ffe066; cursor:pointer; }
+  .spk-auto { font-size:20px; padding:10px 18px; gap:12px; } .spk-auto input { -webkit-appearance:none; appearance:none; width:36px; height:36px; margin:0; flex:0 0 auto; border:3px solid #fff; border-radius:9px; background:rgba(0,0,0,.3); display:grid; place-content:center; } .spk-auto input:checked { background:#ffe066; border-color:#ffe066; } .spk-auto input:checked::after { content:'✓'; color:#3b2a00; font-size:26px; font-weight:900; line-height:1; }
   .spk-b { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
   .spk-b button { border:0; border-radius:12px; font:inherit; font-size:16px; font-weight:700; padding:9px 14px; cursor:pointer; background:#fff; color:#1d2433; }
   .spk-b button.main { background:#2f6fe4; color:#fff; font-size:18px; padding:10px 22px; }
