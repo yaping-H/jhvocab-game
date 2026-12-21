@@ -3703,7 +3703,7 @@
       for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
       // 今天的都讀過了（重新複習）：照順序接下一組
       if (nx < 0 && r.again && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
-      if (nx < 0 && r.p.lm) { const lm = r.p.lm; toast('今天的複習都做完了 👏', 3000); lmMark(lm.d, lm.l, 'rev'); stopRun(); lmGo(lm.d, lm.l); return; }   // 學習地圖：複習都做完 → 下一步
+      if (nx < 0 && r.p.lm) { const lm = r.p.lm; let m = '今天的複習都做完了 👏'; try { if (plan().groups.every(g => g.done)) m = doneMsg(); } catch (e) { /* */ } toast(m, 4500); lmMark(lm.d, lm.l, 'rev'); stopRun(); lmGo(lm.d, lm.l); return; }   // 學習地圖：複習都做完 → 下一步
       if (nx < 0) { toList(doneMsg(), 'today'); return; }
       r.k = nx; r.i = 0;
     }
