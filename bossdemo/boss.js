@@ -38,7 +38,7 @@
 
   function init() {
     TOK++; timers.forEach(clearTimeout); timers.clear(); cancelAnimationFrame(raf);
-    S = { hp: ME.hp, bhp: BOSS.hp, pos: 'c', phase: 'idle', it: Object.fromEntries(ITEMS.map(x => [x.k, x.q])), fireN: 0, cloak: false, ysOn: 0, ysFirst: true, frz: false, over: false,
+    S = { hp: ME.hp, bhp: BOSS.hp, pos: 'c', phase: 'idle', it: Object.fromEntries(ITEMS.map(x => [x.k, x.q])), fireN: 0, cloak: false, ysOn: 0, ysFirst: true, frz: false, over: false, ready: false,
       danger: null, strikeAt: 0, lastMove: 0, onHold: null, onRelease: null, onTap: null, round: 0, st: { perfect: 0, heavy: 0, crit: 0, counter: 0, hits: 0 } };
     $('#over').hidden = true; $('#boss').className = 'boss'; $('#arena').className = 'arena'; $('#arena').style.setProperty('--k', 1);
     $('#bossIn').innerHTML = svg(SPR.boss); $('#me').innerHTML = svg(SPR.me); $('#me').className = 'me';
@@ -46,7 +46,11 @@
     document.querySelectorAll('.cell').forEach(c => (c.className = 'cell'));
     place(); bars(); items();
     log('星錘霸主擋在山頂。這一場不考英文，靠技巧和道具！');
-    $('#act').innerHTML = `<div class="hint">魔王出招前，地上會亮<b>紅色</b>：滑動（電腦用方向鍵／WASD）閃到安全的格子。<br>輪到你：按住 ⚔ 蓄力，指針到<b style="color:#e8590c">金色</b>放開＝重擊。</div><button class="start" id="go">開始</button>`;
+    // 2026-12-21 使用者「還沒開始的時候為什麼有一排道具已經可以用了?」：開戰前道具變灰不能按，先看玩法
+    $('#act').innerHTML = `<div class="hint how"><div>🏃 <b>閃躲</b>：地上亮紅色＝要被打到，滑動（電腦用方向鍵／WASD）閃到安全的格子</div>
+      <div>⚔ <b>蓄力</b>：輪到你時按住 ⚔，指針到<b style="color:#e8590c">金色</b>放開＝重擊</div>
+      <div>🎯 <b>破綻</b>：魔王露出破綻時，快點金色的點＝暴擊</div>
+      <div>🎒 <b>道具</b>：開戰後，下面的示範道具才能按</div></div><button class="start" id="go">開始</button>`;
     $('#go').onclick = () => loop();
   }
 
@@ -59,7 +63,9 @@
   function place() { const [x, y] = CELLS[S.pos]; const m = $('#me'); m.style.left = x * 74 + 'px'; m.style.top = y * 74 + 'px'; }
   function pop(cls, txt, tag) { const d = document.createElement('div'); d.className = 'dmg ' + cls; d.innerHTML = (tag ? `<small>${tag}</small>` : '') + txt; $('#fx').appendChild(d); setTimeout(() => d.remove(), 900); }
   function items() {
-    $('#items').innerHTML = ITEMS.map(x => { const on = x.k === 'ys' && S.ysOn > 0; return `<button class="it ${x.k === 'ys' ? 'ys' : ''} ${on ? 'on' : ''}" data-k="${x.k}" ${S.over || !S.it[x.k] || on || (x.k === 'cloak' && S.cloak) || (x.k === 'rb' && S.hp >= ME.hp) ? 'disabled' : ''} title="${x.d}"><span class="ic">${x.ic}</span>${x.n}<span class="q">${on ? `剩 ${S.ysOn} 回合` : '×' + S.it[x.k]}</span></button>`; }).join('');
+    $('#demonote').textContent = S.ready ? '🎒 示範道具（不是你的背包，用了不會少你的東西）' : '🎒 示範道具・開戰後才能用（不是你的背包）';
+    $('#items').classList.toggle('pre', !S.ready);
+    $('#items').innerHTML = ITEMS.map(x => { const on = x.k === 'ys' && S.ysOn > 0; return `<button class="it ${x.k === 'ys' ? 'ys' : ''} ${on ? 'on' : ''}" data-k="${x.k}" ${!S.ready || S.over || !S.it[x.k] || on || (x.k === 'cloak' && S.cloak) || (x.k === 'rb' && S.hp >= ME.hp) ? 'disabled' : ''} title="${x.d}"><span class="ic">${x.ic}</span>${x.n}<span class="q">${on ? `剩 ${S.ysOn} 回合` : '×' + S.it[x.k]}</span></button>`; }).join('');
     document.querySelectorAll('.it').forEach(b => (b.onclick = e => { e.stopPropagation(); use(b.dataset.k); }));
   }
   function shake() { const a = $('#arena'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
@@ -87,7 +93,7 @@
     try {
       $('#act').innerHTML = ''; S.phase = 'wait';
       for (const n of ['3', '2', '1']) { big(n); await wait(550); }
-      big('');
+      big(''); S.ready = true; items();
       while (!S.over && tok === TOK) {
         await bossTurn();
         if (S.over) break;
@@ -205,7 +211,7 @@
 
   /* ---------- 道具 ---------- */
   function use(k) {
-    if (S.over || !S.it[k]) return;
+    if (!S.ready || S.over || !S.it[k]) return;
     if (k === 'rb') { if (S.hp >= ME.hp) return; S.hp = Math.min(ME.hp, S.hp + 10); bars(); pop('me good', '+10', '🔴 紅豆丹'); }
     else if (k === 'tl') { hitBoss(15, '⚡ 掌心雷'); }
     else if (k === 'fire') { S.fireN = 3; log('🔥 吃下火種，接下來 3 擊 ×1.3！'); }
