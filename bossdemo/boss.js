@@ -47,10 +47,11 @@
     place(); bars(); items();
     log('星錘霸主擋在山頂。這一場不考英文，靠技巧和道具！');
     // 2026-12-21 使用者「還沒開始的時候為什麼有一排道具已經可以用了?」：開戰前道具變灰不能按，先看玩法
-    $('#act').innerHTML = `<div class="hint how"><div>🏃 <b>閃躲</b>：地上亮紅色＝要被打到，滑動（電腦用方向鍵／WASD）閃到安全的格子</div>
+    $('#act').innerHTML = `<div class="hint how"><div>🔁 <b>輪流打</b>：魔王先出招 → 你閃躲 → 輪到你攻擊一次 → 再換魔王</div>
+      <div>🏃 <b>閃躲</b>：地上亮紅色＝要被打到，按右下角 <b>✚ 方向鍵</b>（或在畫面上滑動；電腦用方向鍵／WASD）閃到安全的格子</div>
       <div>⚔ <b>蓄力</b>：輪到你時按住 ⚔，指針到<b style="color:#e8590c">金色</b>放開＝重擊</div>
-      <div>🎯 <b>破綻</b>：魔王露出破綻時，快點金色的點＝暴擊</div>
-      <div>🎒 <b>道具</b>：開戰後，下面的示範道具才能按</div></div><button class="start" id="go">開始</button>`;
+      <div>🎯 <b>破綻</b>：魔王出完招後有時會閃光，1 秒內點金色的 ✦＝暴擊</div>
+      <div>🎒 <b>道具</b>：開戰後隨時都能按（掌心雷＝馬上打魔王 15 點）</div></div><button class="start" id="go">開始</button>`;
     $('#go').onclick = () => loop();
   }
 
@@ -115,7 +116,7 @@
     }
     const rage = S.bhp < BOSS.hp * 0.5, n = Math.random() < (rage ? 0.6 : 0.3) ? 2 : 1;
     log(rage ? '星錘霸主發怒了，舉起星錘……' : '星錘霸主舉起了星錘……');
-    $('#act').innerHTML = '<div class="hint">👆 看紅色的地方，<b>滑動</b>閃開！（電腦：方向鍵／WASD）</div>';
+    $('#act').innerHTML = '<div class="hint">👆 看紅色的地方，按 <b>✚ 方向鍵</b>或<b>滑動</b>閃開！（電腦：方向鍵／WASD）</div>';
     bossAnim('wind');
     await wait(450 * K());
     let perfect = false;
@@ -268,6 +269,8 @@
     const k = AT(x + d[0], y + d[1]); if (!k) return;
     S.pos = k; S.lastMove = performance.now(); place();
   }
+  // 十字方向鍵（2026-12-21 使用者「用手機打怪要怎麼左右閃躲?」）：按了＝往那邊滑一下
+  document.querySelectorAll('#pad button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); move(b.dataset.d); b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 150); }));
   const arena = $('#arena'); let sx = 0, sy = 0, sid = null;
   arena.addEventListener('pointerdown', e => { sid = e.pointerId; sx = e.clientX; sy = e.clientY; if (S.phase === 'counter' && S.onTap) S.onTap(); });
   arena.addEventListener('pointermove', e => {

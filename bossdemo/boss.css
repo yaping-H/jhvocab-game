@@ -114,3 +114,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .hint.how{text-align:left;line-height:1.55;font-size:14px}
 .hint.how div{margin:2px 0}
 .hint.how b{color:#1d2433}
+.pad{position:absolute;right:8px;bottom:8px;width:150px;height:150px;z-index:6;display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px);touch-action:none}
+.pad button{width:50px;height:50px;border-radius:12px;border:2px solid rgba(255,255,255,.75);background:rgba(255,255,255,.22);color:#fff;font-size:22px;font-weight:800;padding:0;touch-action:none;-webkit-user-select:none;user-select:none}
+.pad button.on{background:rgba(255,212,59,.7)}
+.pad [data-d=up]{grid-column:2;grid-row:1}.pad [data-d=left]{grid-column:1;grid-row:2}.pad [data-d=right]{grid-column:3;grid-row:2}.pad [data-d=down]{grid-column:2;grid-row:3}

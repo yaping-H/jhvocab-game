@@ -252,8 +252,8 @@ const Game = (() => {
   const NIT = [
     { k: 'bell', e: '🔔', n: '靜心木鈴', les: '7a_l05', d: '挑戰魔王時先響一聲提醒，魔王的第一擊傷害減半' },
     { k: 'cloak', e: '🌫️', n: '霧隱衣', les: '7b_l03', d: '每天第一場戰鬥，自動閃過敵人一次攻擊' },
-    { k: 'tea', e: '🍃', n: '葉療茶', les: '8a_l01', d: '戰鬥中自動喝一杯回 5% 的血（打完會收回背包，不會少；可以跟紅豆丹一起用）', n0: 3 },
-    { k: 'fire', e: '🔥', n: '火種', les: '8a_l05', d: '挑戰魔王前可以吃一顆：這一場攻擊力 ×1.3，吃了今天就很累、不能再對戰（打完會收回背包，不會少）', n0: 3 },
+    { k: 'tea', e: '🍃', n: '葉療茶', les: '8a_l01', d: '快輸時自動喝一杯回 5% 的血。戰鬥中可用，打完不會少。', n0: 3 },
+    { k: 'fire', e: '🔥', n: '火種', les: '8a_l05', d: '挑戰魔王時吃一顆，這一場攻擊力 ×1.3。戰鬥中可用，打完不會少。', n0: 3 },
     { k: 'stone', e: '🪨', n: '河靈石', les: '8b_l03', d: '戰鬥運氣變穩：本來就打得贏的仗，不會因為運氣差而輸' }];
   const nit = k => (G.it || {})[k] || 0;   // 永久道具 1／消耗品剩幾個
   // 故事道具格（2026-12-20 使用者）：5 格，還沒拿到是灰色剪影＋「傳說藏在小說裡……」，拿到的亮起來（不寫哪一課，保留驚喜）
@@ -1269,7 +1269,7 @@ const Game = (() => {
       ${shopSwitch('auc')}
       <h3 style="margin:4px 0 0">🔨 稀有拍賣品</h3>
       <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}字訣術練到第 10 層以後，放進 ${ZJ_NEED} 片字訣碎片就能突破成「字訣術・圓滿」。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
-      <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次（每場最多用 1 顆，打完會收回背包，不會少）。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
+      <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次。戰鬥中可用，打完不會少。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div id="mkBox"></div>
       <h3 style="margin:8px 0 0">💰 賣給商店</h3>
       <div class="g-item"><div class="g-item-txt"><b>📦 重複的獎品</b><span class="muted">天機寶鼎抽到已經有的東西，可以賣掉換金幣（半價）。現在有 <b>${dupCount()}</b> 件</span></div><button class="btn small-btn" id="gAucDup" ${dupCount() ? '' : 'disabled'}>去賣</button></div>
@@ -1512,11 +1512,10 @@ const Game = (() => {
     $('#gBoss').onclick = () => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
-      if (G.fireDay === today()) { toast('🔥 你今天吃過火種，全身好累……明天再來挑戰吧！', 2600); return; }
       if (!(G.bi || {})[curBoss().id || 'b1']) { bossIntro(curBoss(), () => { showChar(back); setTimeout(() => { const b = document.getElementById('gBoss'); if (b) b.click(); }, 0); }, () => showChar(back)); return; }   // 第一次出場：先說出場白
       pickCarry(curBoss().name, true, () => showChar(back), cr => {
       const fire = !!cr.fire;
-      if (fire) { G.fireDay = today(); }   // 2026-12-21 使用者「商店賣的丹藥、符籙這才會不見」：火種不扣數量，打完收回背包
+      // 2026-12-21 使用者「這個遊戲應該都不要扣任何東西」：戰鬥道具都不扣數量，火種也拿掉「今天不能再對戰」
       G.bossDay = today(); save(true);
       const B = curBoss(), bi = BOSSES().indexOf(B), first = !bossWins(B), next = BOSSES()[bi + 1];
       const me = { name: '你', eq: G.eq, look: G.look, skill: bossSkill(), fire, rb: !!cr.rb, tea: !!cr.tea };
@@ -1573,7 +1572,6 @@ const Game = (() => {
     $('#gToShop').onclick = () => showShop(() => showArena(back));
     $('#gToChar').onclick = () => showChar(() => showArena(back));
     $('#gGo').onclick = () => {
-      if (G.fireDay === today()) { toast('🔥 你今天吃過火種，全身好累……明天再來吧！', 2600); return; }
       pickCarry(foe.name, false, () => showArena(back), cr => {
       const me = { name: '你', eq: G.eq, look: G.look, skill, rb: !!cr.rb, tea: !!cr.tea };
       battle(me, foe, t.id + ':' + G.wins + ':' + G.losses, win => {
@@ -1624,7 +1622,7 @@ const Game = (() => {
     const got = t => nit(t.k) || (G.itg || {})[t.k];
     const card = (e, n, cnt, d, dim) => `<div class="g-item" style="${dim ? 'opacity:.55' : ''}"><div class="g-item-pic" style="font-size:2em;display:flex;align-items:center;justify-content:center;${dim === true ? 'filter:grayscale(1) brightness(0);opacity:.35' : ''}">${e}</div><div class="g-item-txt"><b>${n}${cnt != null ? `　<span style="color:#b26a00">× ${cnt}</span>` : ''}</b><span class="muted">${d}</span></div></div>`;
     const mats = [
-      ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前要在「要帶什麼道具」勾選才會帶，一場最多用 1 顆。'],
+      ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前在「要帶什麼道具」勾選。戰鬥中可用，打完不會少。'],
       ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`],
       ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片＋1 顆極品靈石。'],
       ['📜', '字訣碎片', G.zf || 0, zjLv() >= 11 ? '已經突破成字訣術・圓滿了。' : `字訣術練到第 10 層以後，放 ${ZJ_NEED} 片進玄鐵爐突破成字訣術・圓滿。`],
@@ -1661,14 +1659,14 @@ const Game = (() => {
   }
   function pickCarry(foeName, isBoss, back, go) {
     const L = [];
-    if ((G.rbp || 0) > 0) L.push({ k: 'rb', e: '🔴', n: '紅豆丹', have: G.rbp, d: '血少一半時回 10% 血，戰力約 ×1.1（打完會收回背包，不會少）' });
-    if (nit('tea') > 0) L.push({ k: 'tea', e: '🍃', n: '葉療茶', have: nit('tea'), d: '快輸的時候喝一杯，回 5% 血（打完會收回背包，不會少）' });
-    if (isBoss && nit('fire') > 0) L.push({ k: 'fire', e: '🔥', n: '火種', have: nit('fire'), d: '開打就吃：攻擊力 ×1.3，可是今天就不能再對戰' });
+    if ((G.rbp || 0) > 0) L.push({ k: 'rb', e: '🔴', n: '紅豆丹', have: G.rbp, d: '血少一半時回 10% 血。戰鬥中可用，打完不會少。' });
+    if (nit('tea') > 0) L.push({ k: 'tea', e: '🍃', n: '葉療茶', have: nit('tea'), d: '快輸的時候喝一杯，回 5% 血。戰鬥中可用，打完不會少。' });
+    if (isBoss && nit('fire') > 0) L.push({ k: 'fire', e: '🔥', n: '火種', have: nit('fire'), d: '開打就吃：攻擊力 ×1.3。戰鬥中可用，打完不會少。' });
     if (!L.length) return go({});
     const perm = NIT.filter(x => !x.n0 && nit(x.k)).map(x => x.e + ' ' + x.n).join('、');
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>🎒 要帶什麼道具？</h2></div>
-      <p class="muted small" style="margin:0">對手：<b>${esc(foeName)}</b>。<b>勾了才會帶</b>。這些道具打完都會收回背包，不會少。</p>
+      <p class="muted small" style="margin:0">對手：<b>${esc(foeName)}</b>。<b>勾了才會帶</b>。戰鬥中可用，打完不會少。</p>
       <div class="g-shop">${L.map(x => `<label class="g-item" style="cursor:pointer"><div class="g-item-pic" style="font-size:34px;display:flex;align-items:center;justify-content:center">${x.e}</div>
         <div class="g-item-txt"><b>${x.n}</b><span class="muted">${x.d}</span><span class="g-price">你有 ${x.have} 個</span></div>
         <input type="checkbox" data-carry="${x.k}" style="width:28px;height:28px;flex-shrink:0"></label>`).join('')}</div>
