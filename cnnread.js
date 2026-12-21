@@ -2168,8 +2168,8 @@
   .spk-turn { display:inline-flex; align-items:center; gap:8px; background:#ff922b; color:#fff; font-size:26px; font-weight:900; padding:6px 22px; border-radius:999px; margin:4px 0 8px; box-shadow:0 0 0 0 rgba(255,146,43,.7); animation:spkRing 1.3s ease-out infinite; }
   @keyframes spkRing { 0% { box-shadow:0 0 0 0 rgba(255,146,43,.75); } 100% { box-shadow:0 0 0 18px rgba(255,146,43,0); } }
   .spk-heard { font-size:30px; line-height:1.3; font-weight:400; color:#adb5bd; margin:2px 0 10px; } .spk-heard b { color:#ced4da; font-weight:400; }   /* 自己念的字：一樣大、灰色、不粗體（2026-12-21 使用者） */
-  .spk-b button.mine { background:#ffe066; color:#3b2a00; }
-  .spk-auto { display:inline-flex; align-items:center; gap:6px; font-size:15px; color:#e3e9f7; margin-top:8px; cursor:pointer; } .spk-auto input { width:18px; height:18px; }
+  .spk-b button.mine { background:#ffe066; color:#3b2a00; font-size:21px; padding:13px 26px; min-height:54px; border-radius:14px; box-shadow:0 3px 0 rgba(0,0,0,.3); }
+  .spk-auto { display:inline-flex; align-items:center; gap:10px; font-size:18px; font-weight:600; color:#fff; margin-top:10px; padding:9px 16px; border-radius:12px; background:rgba(255,255,255,.14); cursor:pointer; } .spk-auto input { width:26px; height:26px; accent-color:#ffe066; cursor:pointer; }
   .spk-b { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
   .spk-b button { border:0; border-radius:12px; font:inherit; font-size:16px; font-weight:700; padding:9px 14px; cursor:pointer; background:#fff; color:#1d2433; }
   .spk-b button.main { background:#2f6fe4; color:#fff; font-size:18px; padding:10px 22px; }
@@ -2392,7 +2392,7 @@
     const recOff = () => { try { if (S.mr && S.mr.state !== 'inactive') S.mr.stop(); } catch (e) { /* */ } S.mr = null; if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; } };
     const mineBtn = () => S.mine ? '<button class="mine" data-s="mine">🎧 聽我剛剛念的</button>' : '';
     // 自動回放自己的錄音（2026-12-21 使用者）：勾了就錄完先播一次自己念的，播完才往下；記在這台裝置
-    const AUTOK = 'spkAutoMine', autoMine = () => localStorage.getItem(AUTOK) === '1';
+    const AUTOK = 'spkAutoMine', autoMine = () => localStorage.getItem(AUTOK) !== '0';   // 預設打勾（使用者 12-21）
     // 自動回放的勾選框：只要這台能錄音就一直顯示（2026-12-21 使用者找不到）；之前錄不到被關掉的，勾了就再試一次
     const recCan = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     const autoBox = () => recCan() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() && recOK() ? ' checked' : ''}> 🎧 自動回放我的錄音${recOK() ? '' : '（這台剛才錄不到，勾選再試一次）'}</label>` : '';
