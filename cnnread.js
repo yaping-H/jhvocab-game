@@ -925,10 +925,12 @@
        層數每次由存檔即時算（文法存檔 gram.m[招].ok）；看過幾層的儀式記在 yzs（只會變大）。
      御時碎片：8 個時態招（TENSE）裡，每一「式」第一次真正練完（gram.fd["招:式"]，跳過的不算）＝1 片；舊存檔的 gram.ys／冒險版 G.ys 取大的，不扣。碎片不會消耗。
      龜石（gs＝拿到的時間，永久一顆）：第一次念完整部跟讀影片（hg）、走完學習地圖一課（lmap fin）、第一次拿到清心印（qxd）、讀完康軒第 24 章（novelqd kangxuan_8b_l06），先發生的就給；gss＝儀式看過了。
-     御時術：要有龜石，碎片 10／25／40 片＝第 1～3 層，全部時態式練完＝第 4 層；對戰敵人變慢 5／10／15／20%；靈魚池撒光陰沙 ×1.5／2／2.5／3。看過的層記在 yshs {層: 時間}。 */
+     御時術：要有龜石，碎片 10／25／40 片＝第 1～3 層，全部時態式練完＝第 4 層；對戰時按「⏳ 御時術」施放（YS_CAST：每場次數、變慢、持續題數；第四層第一次施放定住敵人 1 回合；2026-12-21 使用者改成主動施放，拿掉常駐變慢）；靈魚池撒光陰沙 ×1.5／2／2.5／3。看過的層記在 yshs {層: 時間}。 */
   const YZ_NEED = [5, 12, 22, 35, 50, 64, 95, 130, 165, 199];
   const YS_FORMS = { g7a_ing: 7, g7b_pres: 8, g7b_past: 8, g7b_irr: 8, g8a_pastprog: 4, g8a_will: 4, g8b_used: 2, g9a_perf: 6 };   // grammar.js 還沒載入時用（載入後照 Gram.MOVES 算）
-  const YS_NEED = [10, 25, 40], YS_SLOW = [0, 0.05, 0.10, 0.15, 0.20], YS_FISH = [1.5, 1.5, 2, 2.5, 3];
+  const YS_NEED = [10, 25, 40], YS_SLOW = [0, 0, 0, 0, 0], YS_FISH = [1.5, 1.5, 2, 2.5, 3];
+  const YS_CAST = [null, { n: 1, s: 0.20, q: 3, fr: 0 }, { n: 2, s: 0.25, q: 3, fr: 0 }, { n: 2, s: 0.30, q: 4, fr: 0 }, { n: 2, s: 0.35, q: 4, fr: 1 }];   // n＝每場次數、s＝變慢、q＝持續題數（魔王戰：回合）、fr＝第一次施放定住 1 回合
+  const ysCastTxt = c => c ? `對戰時按「⏳ 御時術」施放，每場 ${c.n} 次，敵人變慢 ${Math.round(c.s * 100)}%、持續 ${c.q} 題${c.fr ? '，第一次施放還能定住敵人 1 回合' : ''}` : '';
   const YS_LVN = ['', '第一層', '第二層', '第三層', '第四層'];
   const GS_CH = 'kangxuan_8b_l06';   // 康軒版小說第 24 章
   function ysForms() {
@@ -948,7 +950,7 @@
     const tot = Object.values(F).reduce((a, b) => a + b, 0), frag = Math.max(fdN, leg), stone = +s.gs || 0;
     const ys = !stone ? 0 : frag >= tot ? 4 : YS_NEED.filter(t => frag >= t).length;
     return { yzN, yz, yzNext, yzName: yz >= 10 ? '御字術・圓滿' : `御字術 第 ${yz} 層`, frag, tot, stone, ys, ysNext: ys >= 4 ? 0 : ys === 3 ? tot : YS_NEED[ys],
-      ysName: ys ? `御時術 ${YS_LVN[ys]}` : '御時術', slow: YS_SLOW[ys], fish: YS_FISH[ys], fishOn: VER === 'jhvocab-game' };
+      ysName: ys ? `御時術 ${YS_LVN[ys]}` : '御時術', slow: YS_SLOW[ys], cast: YS_CAST[ys], castTxt: ysCastTxt(YS_CAST[ys]), fish: YS_FISH[ys], fishOn: VER === 'jhvocab-game' };
   }
   // 文法頁、我的角色用的一行字
   function yzLine(Y) {
@@ -960,7 +962,7 @@
     if (!Y.frag && !Y.stone) return '';
     if (!Y.stone) return `御時碎片 ${Y.frag} 片・還缺一個契機……`;
     if (!Y.ys) return `御時碎片 ${Y.frag} / ${YS_NEED[0]} 片，集滿就能領悟御時術`;
-    return `${Y.ysName}：對戰時敵人變慢 ${Math.round(Y.slow * 100)}%${Y.fishOn ? `、光陰沙讓魚長大 ×${Y.fish}` : ''}（御時碎片 ${Y.frag} 片${Y.ysNext ? `，下一層需 ${Y.ysNext} 片` : '，時態全部練完'}）`;
+    return `${Y.ysName}：${Y.castTxt}${Y.fishOn ? `；光陰沙讓魚長大 ×${Y.fish}` : ''}（御時碎片 ${Y.frag} 片${Y.ysNext ? `，下一層需 ${Y.ysNext} 片` : '，時態全部練完'}）`;
   }
   function gsWhy(s) {
     if (Object.keys(s.hg || {}).length) return 'hg';
@@ -1012,7 +1014,7 @@
       mark(x => { x.yshs = x.yshs || {}; for (let k = 1; k <= L; k++) if (!x.yshs[k]) x.yshs[k] = Date.now(); });
       qxRite({ up: L, cls: 'ys', title: L === 1 ? '領悟御時術' : '御時術 突破', lvName: YS_LVN[L], seal: ysSeal('御', '時', '#4dabf7', '#1c3f8a', 'ysT'), ok: '時間站在我這邊！',
         sub: `龜石把 <b>${Y.frag}</b> 片御時碎片聚在一起，時間在你身邊慢了下來。`,
-        fx: [`對戰時敵人變慢 ${Math.round(Y.slow * 100)}%`, ...(Y.fishOn ? [`在靈魚池撒一份光陰沙，整缸魚 24 小時長大 ×${Y.fish}`] : [])],
+        fx: [Y.castTxt, ...(Y.fishOn ? [`在靈魚池撒一份光陰沙，整缸魚 24 小時長大 ×${Y.fish}`] : [])],
         note: Y.ysNext ? (L === 3 ? `把時態的每一式都練完（${Y.frag}/${Y.tot}），御時術就到第四層` : `再 ${Y.ysNext - Y.frag} 片御時碎片升下一層`) : '御時術已經到最高層了', onClose: after });
       return;
     }

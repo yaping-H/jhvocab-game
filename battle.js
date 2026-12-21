@@ -176,10 +176,11 @@ const Battle = (() => {
     if (!words.length || words.length + padW.length < 4) { if (typeof toast === 'function') toast('這組的字太少，不能對戰'); return; }
     const st = hasGame() && Game.heroStats ? Game.heroStats() : { atk: 0, def: 0 };
     const maxHp = 100 + 2 * st.def;
-    // 御時術（2026-12-21 使用者）：敵人變慢 5／10／15／20% → 快攻、連擊的時間變長，敵人反擊也慢一點（cnnread.js CnnRead.yushi 從存檔算）
+    // 御時術（2026-12-21 使用者改成主動施放）：按「⏳ 御時術」→ 敵人變慢、持續幾題（快攻、連擊的時間變長，敵人反擊也慢一點）；
+    // 每場次數用完就沒了，施放中不能再按；第四層第一次施放還會定住敵人 1 回合（下一次答錯牠不反擊）。表在 cnnread.js YS_CAST
     let Y = null; try { Y = window.CnnRead && CnnRead.yushi ? CnnRead.yushi() : null; } catch (e) { /* */ }
-    const slow = Y && Y.slow > 0 ? Y.slow : 0;
-    F = { words, pad: padW, pool: [], mob, foeHp: mob.hp, hp: maxHp, maxHp, atk: 10 + st.atk, def: st.def, streak: 0, best: 0, items: TRIAL(), busy: false, over: false, q: null, t0: 0, taps: 0, combo: false, slow, sk: 1 / (1 - slow), ysName: slow ? Y.ysName : '' };
+    const yc = Y && Y.ys && Y.cast ? Y.cast : null;
+    F = { words, pad: padW, pool: [], mob, foeHp: mob.hp, hp: maxHp, maxHp, atk: 10 + st.atk, def: st.def, streak: 0, best: 0, items: TRIAL(), busy: false, over: false, q: null, t0: 0, taps: 0, combo: false, slow: 0, sk: 1, yc, ysLeft: yc ? yc.n : 0, ysq: 0, ysAns: false, frz: 0, ysFirst: true, ysName: yc ? Y.ysName : '' };
     const el = document.createElement('div');
     el.id = 'btWrap';
     el.innerHTML = `
@@ -193,7 +194,7 @@ const Battle = (() => {
         <div class="bt-foebar"><span>${esc(mob.name)}</span><div class="bt-bar"><i id="btFoeHp"></i></div><b id="btFoeN"></b></div>
         <div class="bt-foe" id="btFoe"><div class="bt-flip">${mob.pic(6)}</div></div>
         <div class="bt-hero" id="btHero">${hasGame() && Game.heroPic ? Game.heroPic(5) : villagerPic(5)}</div>
-        <div class="bt-items" id="btItems"></div>
+        <div class="bt-items" id="btItems"></div>${yc ? '<button class="bt-ys" id="btYs"></button>' : ''}
         <div class="bt-herobar"><span>你</span><div class="bt-bar me"><i id="btHp"></i></div><b id="btHpN"></b></div>
         <div id="btFx"></div>
         <div class="bt-combo" id="btCombo" hidden>👆 狂點！<span id="btComboN"></span></div>
@@ -206,7 +207,7 @@ const Battle = (() => {
     $('#btArena').addEventListener('pointerdown', tap);
     bars(); items();
     say(`${mob.name}擋住了你的去路！答對單字就能出招。`);
-    if (F.slow) { const s2 = document.createElement('div'); s2.className = 'bt-say small'; s2.style.color = '#4dabf7'; s2.textContent = `⏳ ${F.ysName}：${mob.name}的動作變慢 ${Math.round(F.slow * 100)}%`; $('#btQ').appendChild(s2); }
+    if (yc) { $('#btYs').onclick = e => { e.stopPropagation(); cast(); }; ysBtn(); }
     setTimeout(ask, 900);
   }
 
@@ -231,7 +232,8 @@ const Battle = (() => {
     return F.pool.pop();
   }
   function ask() {
-    if (F.over) return;
+    if (!F || F.over) return;
+    if (F.ysq > 0 && F.ysAns) { F.ysAns = false; if (--F.ysq <= 0) ysEnd(); else ysBtn(); }   // 御時術：答完一題算一題
     const w = nextWord();
     const others = shuf(F.words.concat(F.pad || []).filter(x => x.w !== w.w)).slice(0, 3);   // 錯的選項：先從這一組的字裡挑
     const opts = shuf([w, ...others]);
@@ -245,6 +247,7 @@ const Battle = (() => {
   function pick(i, btn) {
     if (F.busy || F.over || !F.q) return;
     F.busy = true;
+    if (F.ysq > 0) F.ysAns = true;
     const { w, opts } = F.q;
     const ok = opts[i] === w;
     const fast = Date.now() - F.t0 < 3000 * F.sk;   // 御時術：快攻的時間變長
@@ -260,6 +263,11 @@ const Battle = (() => {
     } else {
       btn.classList.add('bad');
       F.streak = 0;
+      if (F.frz) {   // 御時術第四層：被定住，這一回合不反擊
+        F.frz = 0; const fo = $('#btFoe'); fo.classList.remove('bt-frz');
+        const s2 = document.createElement('div'); s2.className = 'bt-say small bt-ysay'; s2.textContent = `⏳ ${F.mob.name}被時間定住了，這一回合沒辦法反擊！`; $('#btQ').appendChild(s2);
+        setTimeout(() => ask(), 1300); bars(); return;
+      }
       setTimeout(() => {
         const d = Math.max(2, Math.round(F.mob.atk - F.def / 2));
         hit('foe', d, '', F.mob.lines[Math.floor(Math.random() * F.mob.lines.length)]);
@@ -307,9 +315,42 @@ const Battle = (() => {
       F.foeHp <= 0 ? end(true) : ask();
     }, Math.round(COMBO_MS * F.sk));   // 御時術：連擊的時間變長
   }
+  /* 御時術：施放／按鈕／結束（沙漏碎掉） */
+  function ysBtn() {
+    const b = $('#btYs'); if (!b || !F) return;
+    const on = F.ysq > 0;
+    b.classList.toggle('on', on);
+    b.disabled = F.over || on || F.ysLeft <= 0;
+    b.innerHTML = on ? `⏳ 御時術・剩 <b>${F.ysq}</b> 題` : `⏳ 御時術 <b>×${F.ysLeft}</b>`;
+  }
+  function cast() {
+    if (!F || F.over || !F.yc || F.ysLeft <= 0 || F.ysq > 0) return;
+    const c = F.yc, fr = c.fr && F.ysFirst;
+    F.ysLeft--; F.ysFirst = false; F.ysq = c.q; F.ysAns = false; F.slow = c.s; F.sk = 1 / (1 - c.s);
+    if (fr) { F.frz = 1; $('#btFoe').classList.add('bt-frz'); }
+    $('#btArena').classList.add('bt-slow');
+    pop('onfoe', `變慢 ${Math.round(c.s * 100)}%`, '⏳ 御時術！');
+    const s2 = document.createElement('div'); s2.className = 'bt-say small bt-ysay';
+    s2.textContent = `⏳ ${F.ysName}：${F.mob.name}的動作變慢 ${Math.round(c.s * 100)}%，持續 ${c.q} 題${fr ? '，而且被定住 1 回合！' : ''}`;
+    $('#btQ').appendChild(s2);
+    sfx('ys'); ysBtn();
+  }
+  function ysEnd() {
+    F.slow = 0; F.sk = 1; F.frz = 0; $('#btFoe').classList.remove('bt-frz');   // 定住只在這段時間內有效
+    const a = $('#btArena'); a.classList.remove('bt-slow');
+    const g = document.createElement('div'); g.className = 'bt-ysbreak'; g.textContent = '⌛'; a.appendChild(g);
+    setTimeout(() => {
+      if (!a.isConnected) return;
+      for (let k = 0; k < 10; k++) { const sh = document.createElement('i'); sh.className = 'bt-shard'; const ang = k / 10 * Math.PI * 2; sh.style.setProperty('--dx', Math.round(Math.cos(ang) * 90) + 'px'); sh.style.setProperty('--dy', Math.round(Math.sin(ang) * 70) + 'px'); a.appendChild(sh); setTimeout(() => sh.remove(), 900); }
+      sfx('ysend');
+    }, 320);
+    setTimeout(() => g.remove(), 1000);
+    pop('onfoe', '時間恢復了', '');
+    ysBtn();
+  }
   function tap(e) {
     if (!F || !F.combo || F.over || F.taps >= COMBO_MAX) return;
-    if (e.target.closest('.bt-item, .bt-flee')) return;
+    if (e.target.closest('.bt-item, .bt-flee, .bt-ys')) return;
     F.taps++;
     const d = Math.max(1, Math.round(F.atk * 0.1));
     F.foeHp -= d; bars();
@@ -344,12 +385,12 @@ const Battle = (() => {
 
   function flee() {
     if (!F || F.over) return close();
-    F.over = true;
+    F.over = true; ysBtn(); $('#btArena').classList.remove('bt-slow');
     over('🏃 你逃走了', '這次沒有獎勵，也沒有任何損失。', false);
   }
   function end(win) {
     if (F.over) return;
-    F.over = true; F.combo = false; $('#btCombo').hidden = true;
+    F.over = true; F.combo = false; $('#btCombo').hidden = true; ysBtn(); $('#btArena').classList.remove('bt-slow');
     (win ? $('#btFoe') : $('#btHero')).classList.add('down');
     if (win) {
       const pay = coinsOn(); if (pay) Game.addCoins(REWARD); sfx('win');
@@ -381,10 +422,10 @@ const Battle = (() => {
   function sfx(k) {
     try {
       ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-      const notes = k === 'win' ? [[523, 0, .15], [659, .15, .15], [784, .3, .15], [1047, .45, .4]] : k === 'tap' ? [[600 + Math.random() * 300, 0, .05]] : [[140, 0, .12], [90, .04, .15]];
+      const notes = k === 'ys' ? [[1047, 0, .25], [784, .18, .3], [523, .4, .5]] : k === 'ysend' ? [[1400, 0, .05], [1000, .05, .06], [700, .11, .1]] : k === 'win' ? [[523, 0, .15], [659, .15, .15], [784, .3, .15], [1047, .45, .4]] : k === 'tap' ? [[600 + Math.random() * 300, 0, .05]] : [[140, 0, .12], [90, .04, .15]];
       for (const [f, t, d] of notes) {
         const o = ac.createOscillator(), g = ac.createGain();
-        o.type = k === 'hit' ? 'sawtooth' : 'square'; o.frequency.value = f;
+        o.type = k === 'hit' ? 'sawtooth' : k === 'ys' ? 'triangle' : 'square'; o.frequency.value = f;
         g.gain.setValueAtTime(.07, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + t + d);
         o.connect(g); g.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + d + .02);
       }
@@ -451,6 +492,18 @@ body.bt-lock{overflow:hidden}
 .bt-say{text-align:center;font-size:18px;padding:16px 0 4px;font-weight:700}.bt-say.small{font-size:15px;color:#c92a2a;padding:6px 0 0}
 .bt-over{position:absolute;left:6%;right:6%;top:22%;background:#fff;color:#1d2433;border:4px solid #1d2433;border-radius:14px;padding:18px;text-align:center;z-index:5;box-shadow:0 8px 0 rgba(0,0,0,.3)}
 .bt-over.win{background:#fff9e6;border-color:#c98a00}.bt-over h2{margin:0 0 8px}
+.bt-ys{position:absolute;left:10px;top:48px;z-index:3;background:linear-gradient(#fff3bf,#f5b700);color:#3b2a00;border:2px solid #000;border-radius:10px;padding:6px 10px;font-size:15px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.4)}
+.bt-ys b{color:#c92a2a}.bt-ys:disabled{opacity:.45}.bt-ys.on{opacity:1;animation:btYsGlow .9s infinite alternate}
+@keyframes btYsGlow{to{box-shadow:0 0 16px 5px #ffd43b}}
+.bt-arena.bt-slow::before{content:'';position:absolute;inset:-20%;pointer-events:none;z-index:1;background:repeating-radial-gradient(circle at 62% 38%,rgba(255,212,59,0) 0 34px,rgba(255,212,59,.30) 36px 40px,rgba(255,212,59,0) 42px 70px);animation:btRip 2.2s linear infinite}
+.bt-arena.bt-slow::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 40px 8px rgba(255,200,40,.45)}
+@keyframes btRip{from{transform:scale(.85);opacity:.9}to{transform:scale(1.25);opacity:.35}}
+.bt-arena.bt-slow .bt-foe{filter:sepia(.55) saturate(1.5)}.bt-foe.bt-frz{filter:grayscale(.4) hue-rotate(170deg) brightness(1.15)!important}
+.bt-say.bt-ysay{color:#b07d00}
+.bt-ysbreak{position:absolute;left:50%;top:40%;font-size:60px;z-index:4;pointer-events:none;animation:btBreak 1s forwards}
+@keyframes btBreak{0%{transform:translate(-50%,-50%) scale(.5);opacity:0}30%{transform:translate(-50%,-50%) scale(1.2);opacity:1}50%{transform:translate(-50%,-50%) rotate(-14deg) scale(1.1)}100%{transform:translate(-50%,-50%) rotate(24deg) scale(1.6);opacity:0;filter:blur(4px)}}
+.bt-shard{position:absolute;left:50%;top:40%;width:9px;height:9px;background:#ffd43b;border:1px solid #8a6d00;z-index:4;pointer-events:none;animation:btShard .85s ease-out forwards}
+@keyframes btShard{to{transform:translate(var(--dx),var(--dy)) rotate(220deg);opacity:0}}
 @media (min-width:900px){.bt-hero svg{width:130px}.bt-foe svg{width:160px}.bt-bar{width:200px}}`;
     document.head.appendChild(s);
   }

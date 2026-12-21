@@ -1675,7 +1675,25 @@ const Game = (() => {
   }
 
   /* ---------------- 自動戰鬥動畫（約 12 秒，可跳過） ---------------- */
+  // 御時術（對戰中按鈕施放）的畫面效果
+  function ysCss() {
+    if (document.getElementById('gYsCss')) return;
+    const s = document.createElement('style'); s.id = 'gYsCss';
+    s.textContent = `.g-ysbtn{background:linear-gradient(#fff3bf,#f5b700);color:#3b2a00;border:2px solid #1d2433;font-weight:800}
+.g-ysbtn:disabled{opacity:.45}.g-ysbtn.on{opacity:1;animation:gYsGlow .9s infinite alternate}
+@keyframes gYsGlow{to{box-shadow:0 0 16px 5px #ffd43b}}
+.g-arena.g-slow::before{content:'';position:absolute;inset:-20%;pointer-events:none;z-index:3;background:repeating-radial-gradient(circle at 62% 45%,rgba(255,212,59,0) 0 34px,rgba(255,212,59,.32) 36px 40px,rgba(255,212,59,0) 42px 70px);animation:gRip 2.2s linear infinite}
+.g-arena.g-slow::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:3;box-shadow:inset 0 0 40px 8px rgba(255,200,40,.5)}
+@keyframes gRip{from{transform:scale(.85);opacity:.9}to{transform:scale(1.25);opacity:.35}}
+.g-arena.g-slow #fB{filter:sepia(.55) saturate(1.5)}.g-arena #fB.g-frz{filter:grayscale(.4) hue-rotate(170deg) brightness(1.15)}
+.g-ysbreak{position:absolute;left:50%;top:45%;font-size:60px;z-index:4;pointer-events:none;animation:gBreak 1s forwards}
+@keyframes gBreak{0%{transform:translate(-50%,-50%) scale(.5);opacity:0}30%{transform:translate(-50%,-50%) scale(1.2);opacity:1}50%{transform:translate(-50%,-50%) rotate(-14deg) scale(1.1)}100%{transform:translate(-50%,-50%) rotate(24deg) scale(1.6);opacity:0;filter:blur(4px)}}
+.g-shard{position:absolute;left:50%;top:45%;width:9px;height:9px;background:#ffd43b;border:1px solid #8a6d00;z-index:4;pointer-events:none;animation:gShard .85s ease-out .3s forwards;opacity:0}
+@keyframes gShard{0%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(220deg);opacity:0}}`;
+    document.head.appendChild(s);
+  }
   function battle(me, foe, seed, onEnd, after) {
+    ysCss();
     const r = rng(seed);
     const zj = me.eq === G.eq ? zjRate() : 0, zjm = me.eq === G.eq ? zjMult() : 1, pb = power(foe.eq, foe.skill) + (foe.beastP || 0);
     const left = q => Math.max(8, Math.min(85, Math.round((1 - q) * 120 + 12)));
@@ -1704,7 +1722,7 @@ const Game = (() => {
     const pe = pot ? pa * RBP_X : pa;
     // 劇本：輸的一方 HP 歸零，贏的一方剩下的 HP 跟戰力差有關
     const ratio = win ? pb / pe : pe / pb;
-    const winnerLeft = left(ratio); let finLeft = winnerLeft;
+    let winnerLeft = left(ratio), finLeft = winnerLeft;
     const rounds = 8;
     const lossW = 100 - winnerLeft; // 贏家總共被扣的血
     const dmgFor = (total, n) => {
@@ -1718,8 +1736,9 @@ const Game = (() => {
     const toLoser = dmgFor(100, rounds / 2), toWinner = dmgFor(lossW, rounds / 2);
     // 輸家先攻、贏家後攻，所以最後一擊一定是贏家
     let hits = Array.from({ length: rounds }, (_, i) => (i % 2 === 0 ? { by: L, d: toWinner[i >> 1] } : { by: W, d: toLoser[i >> 1] }));
+    let potCap = 100;
     if (pot) {   // 有用紅豆丹：你先被打到一半以下 → 回滿 → 再打完
-      const pre = 52 + Math.floor(r() * 8), aft = 100 - pre + RBP_H, wl = Math.min(winnerLeft, aft - 4); if (win) finLeft = wl;
+      const pre = 52 + Math.floor(r() * 8), aft = 100 - pre + RBP_H, wl = Math.min(winnerLeft, aft - 4); potCap = aft - 4; if (win) finLeft = wl;
       const toMe = [...dmgFor(pre, 3), ...dmgFor(win ? aft - wl : aft, 3)], toFoe = dmgFor(win ? 100 : 100 - winnerLeft, 6);
       const first = win ? 'b' : 'a'; let na = 0, nb = 0; hits = [];
       for (let k = 0; k < 12; k++) {
@@ -1733,6 +1752,10 @@ const Game = (() => {
     }
     if (stone && win && pa * la <= pb * lb) notes.push({ end: 1 });
     let hpA = 100, hpB = 100;
+    // 御時術（2026-12-21 使用者）：對戰中按「⏳ 御時術」→ 對手變慢（接下來幾個回合）；每場次數用完就沒了，施放中不能再按。
+    // 自動對戰：每施放一次，戰力 ×(1 + 變慢 × 回合 ÷ 8)，第四層第一次施放定住對手 1 回合（再 ×1.125）；剩下的回合照新的勝負重排
+    const yc = mine ? (() => { try { const Y = window.CnnRead && CnnRead.yushi && CnnRead.yushi(); return Y && Y.ys && Y.cast ? { ...Y.cast, name: Y.ysName } : null; } catch (e) { return null; } })() : null;
+    let ysLeft = yc ? yc.n : 0, ysOn = 0, ysFirst = true, ysMult = 1, ysUsed = 0, frz = 0, needRe = false;
 
     screen(`<div class="g-battle">
       <div class="g-bars">
@@ -1747,9 +1770,53 @@ const Game = (() => {
         <div id="gFx"></div>
       </div>
       <div class="g-log" id="gLog">對戰開始！</div>
-      <div class="row" style="justify-content:center"><button class="btn ghost" id="gSkip">跳過動畫 ⏭</button></div>
+      <div class="row" style="justify-content:center">${yc ? '<button class="btn g-ysbtn" id="gYs"></button>' : ''}<button class="btn ghost" id="gSkip">跳過動畫 ⏭</button></div>
     </div>`, { crumb: '對戰中', home: false });
     let i = 0, ended = false, timer = null;
+    const arr = (d, c) => {
+      if (c <= 0) return []; if (d <= 0) return Array(c).fill(0); if (d < c) return [...Array(c - d).fill(0), ...Array(d).fill(1)];
+      const out = dmgFor(d, c);
+      while (out[c - 1] < 1) { const k = out.findIndex(x => x > 1); if (k < 0) break; out[k]--; out[c - 1]++; }   // 最後一擊至少 1
+      return out;
+    };
+    const replan = () => {   // 御時術施放後：照新的戰力重算勝負，剩下的回合重排（道具說明、紅豆丹照留）
+      needRe = false;
+      const pa2 = pa * ysMult, pe2 = pot ? pa2 * RBP_X : pa2;
+      win = pe2 * la > pb * lb || (stone && pe2 >= pb);
+      for (let k = notes.length - 1; k >= 0; k--) if (notes[k].end) notes.splice(k, 1);
+      if (stone && win && pe2 * la <= pb * lb) notes.push({ end: 1 });   // 河靈石說明照新的結果
+      const rest = hits.slice(i), keep = rest.filter(h => h.note || h.heal);
+      const healAdd = keep.reduce((t, h) => t + (h.note ? h.heal || 0 : RBP_H), 0);
+      winnerLeft = left(win ? pb / pe2 : pe2 / pb); finLeft = win && pot ? Math.min(winnerLeft, potCap) : winnerLeft;
+      if (win) finLeft = Math.max(1, Math.min(finLeft, Math.round(hpA + healAdd) - 1)); else winnerLeft = Math.max(1, Math.min(winnerLeft, Math.round(hpB) - 1));   // 剩的血不會比現在多（不會倒下又復活）
+      const n = Math.max(2, rest.length - keep.length), Wn = win ? 'a' : 'b', Ln = win ? 'b' : 'a';
+      const seq = Array.from({ length: n }, (_, k) => ({ by: (n - 1 - k) % 2 === 0 ? Wn : Ln, d: 0 }));
+      const cnt = x => seq.filter(h => h.by === x).length;
+      const dA = arr(Math.round(hpA + healAdd - (win ? finLeft : 0)), cnt('b')), dB = arr(Math.round(hpB - (win ? 0 : winnerLeft)), cnt('a'));
+      let ia = 0, ib = 0; for (const h of seq) h.d = h.by === 'b' ? dA[ib++] : dB[ia++];
+      if (frz) {   // 定住 1 回合：對手下一次出手換成「被定住」，那一下的傷害平均分到牠之後幾擊
+        frz = 0; const fi = seq.findIndex(h => h.by === 'b');
+        if (fi >= 0) { const nb = seq.findIndex((h, k) => k > fi && h.by === 'b'); const fz = { note: 1, frz: 1, t: `⏳ ${foe.name}被時間定住了，這一回合不能動！` }; if (nb >= 0) { const later = seq.filter((h, k) => k > fi && h.by === 'b'); later.forEach((h, k) => { h.d += Math.floor(seq[fi].d / later.length) + (k < seq[fi].d % later.length ? 1 : 0); }); seq[fi] = fz; } else seq.splice(fi, 0, fz); }
+      }
+      const out = []; let q = 0;   // 道具說明、紅豆丹留在原本的相對位置
+      for (const h of rest) { if (h.note || h.heal) out.push(h); else if (q < seq.length) out.push(seq[q++]); }
+      hits = hits.slice(0, i).concat(out, seq.slice(q));
+    };
+    const ysBtn = () => { const b = $('#gYs'); if (!b) return; b.disabled = ended || ysOn > 0 || ysLeft <= 0 || hpA <= 0 || hpB <= 0; b.classList.toggle('on', ysOn > 0 && !ended); b.innerHTML = ysOn > 0 && !ended ? `⏳ 御時術・剩 ${ysOn} 回合` : `⏳ 御時術 ×${ysLeft}`; };
+    const ysEnd = () => {   // 效果結束：沙漏碎掉
+      const a = document.querySelector('.g-battle .g-arena'); if (!a) return; a.classList.remove('g-slow');
+      const g = document.createElement('div'); g.className = 'g-ysbreak'; g.textContent = '⌛'; a.appendChild(g); setTimeout(() => g.remove(), 1000);
+      for (let k = 0; k < 10; k++) { const sh = document.createElement('i'); sh.className = 'g-shard'; const an = k / 10 * Math.PI * 2; sh.style.setProperty('--dx', Math.round(Math.cos(an) * 90) + 'px'); sh.style.setProperty('--dy', Math.round(Math.sin(an) * 70) + 'px'); a.appendChild(sh); setTimeout(() => sh.remove(), 1300); }
+    };
+    const cast = () => {
+      if (ended || !yc || ysLeft <= 0 || ysOn > 0 || hpA <= 0 || hpB <= 0 || i >= hits.length) return;
+      const fr = yc.fr && ysFirst; ysLeft--; ysUsed++; ysFirst = false; ysOn = yc.q;
+      ysMult *= 1 + yc.s * yc.q / 8; if (fr) { frz = 1; ysMult *= 1.125; }
+      needRe = true;
+      document.querySelector('.g-battle .g-arena').classList.add('g-slow'); buySound();
+      $('#gLog').textContent = `⏳ ${yc.name}！${foe.name}的動作慢了 ${Math.round(yc.s * 100)}%（接下來 ${yc.q} 回合）${fr ? '，還被定住 1 回合！' : ''}`;
+      ysBtn();
+    };
     const lines = { a: ['你揮出一擊！', '你使出旋風斬！', '你跳起來重擊！', '你看準空檔出手！'], b: [`${foe.name}反擊！`, `${foe.name}衝過來了！`, `${foe.name}用力一揮！`, `${foe.name}發動猛攻！`] };
     const show = () => {
       $('#hpA').style.width = Math.max(0, hpA) + '%';
@@ -1757,8 +1824,10 @@ const Game = (() => {
     };
     const step = () => {
       if (ended) return;
+      if (needRe) replan();
       if (i >= hits.length) return end();
       const h = hits[i++];
+      if (h.frz) { const fb = $('#fB'); fb.classList.add('g-frz'); setTimeout(() => fb.classList.remove('g-frz'), 1400); buySound(); $('#gLog').textContent = h.t; timer = setTimeout(step, 1500); return; }
       if (h.note) {   // 小說故事道具生效
         if (h.heal) { hpA = Math.min(100, hpA + h.heal); show(); const fx = document.createElement('div'); fx.className = 'g-dmg ona g-dmg-heal'; fx.textContent = `+${h.heal}%`; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); }
         $('#fA').classList.add('g-heal'); setTimeout(() => $('#fA') && $('#fA').classList.remove('g-heal'), 1100);
@@ -1771,16 +1840,18 @@ const Game = (() => {
         buySound(); $('#gLog').textContent = `🔴 紅豆丹生效！回了 ${RBP_H}% 的血！`;
         timer = setTimeout(step, 1300); return;
       }
-      if (h.by === 'b' && foe.beast && $('#fBeast')) {
+      const ysHit = ysOn > 0, slowB = h.by === 'b' && ysHit, T = slowB ? 1 / (1 - yc.s) : 1;   // 御時術：對手變慢（回合＝你和對手各出手一次都算）
+      if (ysHit) { ysOn--; ysBtn(); if (!ysOn) setTimeout(() => { if (!ended) ysEnd(); }, 1000); }
+      if (h.by === 'b' && h.d > 0 && foe.beast && $('#fBeast')) {
         const roll = r(), bz = $('#fBeast'), boss = $('#fB'), me2 = $('#fA');
         const one = (el, d, txt, cls) => { el.classList.remove('lunge', 'bite'); void el.offsetWidth; el.classList.add(cls); setTimeout(() => { if (ended) return; me2.classList.remove('hurt'); void me2.offsetWidth; me2.classList.add('hurt'); hpA -= d; show(); const fx = document.createElement('div'); fx.className = 'g-dmg ona'; fx.textContent = '-' + d; $('#gFx').appendChild(fx); setTimeout(() => fx.remove(), 900); hitSound(); $('#gLog').textContent = txt + `（-${d}）`; }, 260); };
         if (roll < 0.34 && h.d >= 2) {   // 兩個連著打
           const d1 = Math.ceil(h.d * 0.55), d2 = h.d - d1;
           one(boss, d1, `${foe.name}和${foe.beast}一起出手！`, 'lunge');
           setTimeout(() => { if (!ended) one(bz, d2, `${foe.name}和${foe.beast}一起出手！`, 'bite'); }, 560);
-          timer = setTimeout(step, 1750); return;
+          timer = setTimeout(step, Math.round(1750 * T)); return;
         }
-        if (roll < 0.67) { one(bz, h.d, `${foe.beast}撲了上來！`, 'bite'); timer = setTimeout(step, 1300); return; }
+        if (roll < 0.67) { one(bz, h.d, `${foe.beast}撲了上來！`, 'bite'); timer = setTimeout(step, Math.round(1300 * T)); return; }
       }
       if (h.by === 'a' && zj && h.d >= 2 && r() < zj) {   // 字訣術：連擊兩次
         const fa = $('#fA'), fb = $('#fB'), d1 = Math.ceil(h.d / 2), d2 = h.d - d1;
@@ -1799,17 +1870,18 @@ const Game = (() => {
         show();
         const fx = document.createElement('div');
         fx.className = 'g-dmg ' + (h.by === 'a' ? 'onb' : 'ona');
-        fx.textContent = '-' + h.d;
+        fx.textContent = h.d > 0 ? '-' + h.d : '擋';
         $('#gFx').appendChild(fx);
         setTimeout(() => fx.remove(), 900);
         hitSound();
-        $('#gLog').textContent = lines[h.by][Math.floor(r() * 4)] + `（-${h.d}）`;
+        $('#gLog').textContent = h.d > 0 ? lines[h.by][Math.floor(r() * 4)] + `（-${h.d}）${slowB ? '⏳ 動作變慢了' : ''}` : h.by === 'a' ? `${foe.name}擋開了你的攻擊！` : `你擋開了${foe.name}的攻擊！`;
       }, 260);
-      timer = setTimeout(step, 1300);
+      timer = setTimeout(step, Math.round(1300 * T));
     };
     const end = () => {
       if (ended) return;
-      ended = true; clearTimeout(timer);
+      if (needRe) replan();
+      ended = true; clearTimeout(timer); ysBtn(); { const ga = document.querySelector('.g-battle .g-arena'); if (ga) ga.classList.remove('g-slow'); }
       hpA = win ? finLeft : 0; hpB = win ? 0 : winnerLeft; show();
       (win ? $('#fB') : $('#fA')).classList.add('down'); if (win && $('#fBeast')) $('#fBeast').classList.add('down');
       const msg = onEnd(win);
@@ -1818,7 +1890,7 @@ const Game = (() => {
         const box = document.createElement('div');
         box.className = 'g-over ' + (win ? 'win' : 'lose');
         box.innerHTML = `<h2>${win ? '🏆 勝利！' : '💫 這次輸了'}</h2><p>${esc(msg)}</p>
-          <p class="muted small">你的戰力 ${fmt(pa)}　對手戰力 ${fmt(pb)}</p>${pot ? `<p class="muted small">🔴 這場用掉 1 顆紅豆丹（還有 ${G.rbp || 0} 顆）</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🪨 河靈石讓你穩住了運氣</p>' : ''}
+          <p class="muted small">你的戰力 ${fmt(Math.round(pa * ysMult))}　對手戰力 ${fmt(pb)}</p>${ysUsed ? `<p class="muted small">⏳ 這場施放了 ${ysUsed} 次${yc.name}</p>` : ''}${pot ? `<p class="muted small">🔴 這場用掉 1 顆紅豆丹（還有 ${G.rbp || 0} 顆）</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🪨 河靈石讓你穩住了運氣</p>' : ''}
           <div class="row" style="justify-content:center"><button class="btn primary" id="gOk">好</button></div>`;
         $('.g-battle').appendChild(box);
         hud();
@@ -1826,6 +1898,7 @@ const Game = (() => {
       }, 500);
     };
     $('#gSkip').onclick = end;
+    if (yc) { $('#gYs').onclick = cast; ysBtn(); }
     setTimeout(step, 700);
   }
 
