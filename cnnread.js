@@ -2375,7 +2375,7 @@
     }
     // 換你念：語音辨識（沒有就等「我念過了」）
     // 錄自己念的（2026-12-21 使用者）：只留最後一句，給「🎧 聽我剛剛念的」；不上傳、不存
-    const recOK = () => !S.noRecord && localStorage.getItem('spkNoRec') !== '1' && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    const recOK = () => autoMine() && !S.noRecord && localStorage.getItem('spkNoRec') !== '1' && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     async function recStart() {
       if (!recOK()) return;
       try {
@@ -2408,10 +2408,10 @@
     const recOff = () => { try { if (S.mr && S.mr.state !== 'inactive') S.mr.stop(); } catch (e) { /* */ } S.mr = null; if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; } };
     const mineBtn = () => S.mine ? '<button class="mine" data-s="mine">🎧 聽我剛剛念的</button>' : '';
     // 自動回放自己的錄音（2026-12-21 使用者）：勾了就錄完先播一次自己念的，播完才往下；記在這台裝置
-    const AUTOK = 'spkAutoMine', autoMine = () => localStorage.getItem(AUTOK) !== '0';   // 預設打勾（使用者 12-21）
+    const AUTOK = 'spkAutoMine2', autoMine = () => localStorage.getItem(AUTOK) === '1';   // 預設不勾、不錄音（使用者 12-21 晚：開錄音辨識變差）
     // 自動回放的勾選框：只要這台能錄音就一直顯示（2026-12-21 使用者找不到）；之前錄不到被關掉的，勾了就再試一次
     const recCan = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-    const autoBox = () => recCan() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() && recOK() ? ' checked' : ''}> 🎧 自動回放我的錄音${recOK() ? '' : localStorage.getItem('spkNoRec') === '1' ? '（這台邊錄音會聽不到你念，所以先關掉；勾了會再試）' : '（這台剛才錄不到，勾選再試一次）'}</label>` : '';
+    const autoBox = () => recCan() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() && recOK() ? ' checked' : ''}> 🎧 自動回放我的錄音${recOK() || !autoMine() ? '' : localStorage.getItem('spkNoRec') === '1' ? '（這台邊錄音會聽不到你念，所以先關掉；勾了會再試）' : '（這台剛才錄不到，勾選再試一次）'}</label>` : '';
     const playMine = () => new Promise(res => {   // 播自己剛剛念的；播完（或 15 秒）才 resolve
       if (!S.mine) return res(false);
       try { player.pauseVideo(); } catch (e) { /* */ }
