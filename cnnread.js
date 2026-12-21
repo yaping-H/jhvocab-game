@@ -2384,6 +2384,20 @@
         mr.start(); S.mr = mr; S.recUsed = true;
       } catch (e) { S.noRecord = true; }
     }
+    // 錄音裡有沒有人聲（約 0.25 秒以上夠大聲）
+    async function spkLoud(url) {
+      try {
+        const ab = await (await fetch(url)).arrayBuffer();
+        const C = window.AudioContext || window.webkitAudioContext; if (!C) return false;
+        const ac = new C();
+        const buf = await new Promise((res, rej) => { const p = ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+        try { ac.close(); } catch (e) { /* */ }
+        const x = buf.getChannelData(0), w = Math.max(1, Math.round(buf.sampleRate * 0.02));
+        let n = 0;
+        for (let a = 0; a + w <= x.length; a += w) { let q = 0; for (let k = a; k < a + w; k += 2) q += x[k] * x[k]; if (Math.sqrt(q / (w / 2)) > 0.03) n++; }
+        return n >= 12;
+      } catch (e) { return false; }
+    }
     async function recStop() {
       const mr = S.mr; S.mr = null;
       if (!mr) return;
@@ -2395,7 +2409,7 @@
     const AUTOK = 'spkAutoMine', autoMine = () => localStorage.getItem(AUTOK) !== '0';   // 預設打勾（使用者 12-21）
     // 自動回放的勾選框：只要這台能錄音就一直顯示（2026-12-21 使用者找不到）；之前錄不到被關掉的，勾了就再試一次
     const recCan = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-    const autoBox = () => recCan() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() && recOK() ? ' checked' : ''}> 🎧 自動回放我的錄音${recOK() ? '' : '（這台剛才錄不到，勾選再試一次）'}</label>` : '';
+    const autoBox = () => recCan() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() && recOK() ? ' checked' : ''}> 🎧 自動回放我的錄音${recOK() ? '' : localStorage.getItem('spkNoRec') === '1' ? '（這台邊錄音會聽不到你念，所以先關掉；勾了會再試）' : '（這台剛才錄不到，勾選再試一次）'}</label>` : '';
     const playMine = () => new Promise(res => {   // 播自己剛剛念的；播完（或 15 秒）才 resolve
       if (!S.mine) return res(false);
       try { player.pauseVideo(); } catch (e) { /* */ }
@@ -2447,7 +2461,14 @@
           S.noSR = true; toast('這個瀏覽器不能用麥克風聽，改成念完按「我念過了」'); listen(g);
         } else if (e.error === 'network') { done = true; clearTimeout(timer); S.rec = null; S.noSR = true; toast('語音辨識連不上網路，改成念完按「我念過了」'); listen(g); }
       };
-      r.onend = () => { if (done || !alive(g)) return; done = true; clearTimeout(timer); S.rec = null; recStop().then(() => judge(g, i, tw, best, heard)); };
+      r.onend = () => { if (done || !alive(g)) return; done = true; clearTimeout(timer); S.rec = null; recStop().then(async () => {
+        if (!heard && S.recUsed && S.mine && !S.noRecord && await spkLoud(S.mine)) {   // 錄音裡有聲音、辨識卻沒聽到：這台不能一邊錄一邊聽
+          if (!alive(g)) return;
+          recOff(); S.noRecord = true; try { localStorage.setItem('spkNoRec', '1'); } catch (e) { /* */ }
+          toast('這台不能一邊錄音一邊聽你念，先把錄音關掉，請再念一次'); listen(g); return;
+        }
+        judge(g, i, tw, best, heard);
+      }); };
       try { r.start(); } catch (e) { done = true; clearTimeout(timer); S.rec = null; S.noSR = true; listen(g); }
     }
     function judge(g, i, tw, best, heard) {
