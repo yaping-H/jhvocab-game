@@ -351,7 +351,7 @@
     kickedOn = true; frozen = true; clearTimeout(timer); timer = null;
     const d = document.createElement('div');
     d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(20,24,40,.6);padding:20px';
-    d.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px 20px;max-width:360px;text-align:center;line-height:1.6;color:#222"><b style="font-size:19px">這個帳號剛剛在別的地方玩過</b><p style="margin:10px 0 16px">（另一台裝置，或單字術／冒險版另一邊）一個帳號不能兩邊同時玩，這一頁先停止存檔，免得把新的進度蓋掉。</p><button class="btn primary" style="font-size:18px;padding:10px 18px">載入最新的進度</button></div>';
+    d.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px 20px;max-width:360px;text-align:center;line-height:1.6;color:#222"><b style="font-size:19px">這個帳號剛剛在別的地方玩過</b><p style="margin:10px 0 16px">' + (window.SITE && SITE.own || window.WS_PLAY ? '（另一台裝置，或另一個分頁、網站）' : '（另一台裝置，或單字術／冒險版另一邊）') + '一個帳號不能兩邊同時玩，這一頁先停止存檔，免得把新的進度蓋掉。</p><button class="btn primary" style="font-size:18px;padding:10px 18px">載入最新的進度</button></div>';
     d.querySelector('button').onclick = () => location.reload();
     document.body.appendChild(d);
   }
