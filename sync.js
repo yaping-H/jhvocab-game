@@ -93,6 +93,8 @@
         qxd: { ...(b.v.qxd || {}), ...(a.v.qxd || {}) },
         ...mergeRv(a.v, b.v),   // 每一組自己的複習時鐘（2026-12-22）
         hg: { ...(b.v.hg || {}), ...(a.v.hg || {}) },
+        hg3: { ...(b.v.hg3 || {}), ...(a.v.hg3 || {}) },   // 光陰沙新規則（2026-12-22，每 3 支 1 份）：新規則後念完的影片＝聯集
+        hgG: Math.max(+a.v.hgG || 0, +b.v.hgG || 0),   // 新規則已經給了幾份：取大的（不會重複給）
         ...((a.v.tvd || b.v.tvd) ? { tvd: [a.v.tvd || '', b.v.tvd || ''].sort().pop() } : {}),   // 今天的影片：哪天算過（2026-12-21，取比較晚的日期，兩台不重複算）   // 光陰沙漏：哪幾部影片送過（2026-12-21，兩台的聯集）
         spk: (() => { const x = a.v.spk || {}, y = b.v.spk || {}, o = {}; for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) o[k] = [...new Set([...(Array.isArray(x[k]) ? x[k] : []), ...(Array.isArray(y[k]) ? y[k] : [])])]; return o; })(),   // 跟讀：每部影片念對過的句子（兩台的聯集）   // 清心印：哪幾天拿過（2026-12-21，兩台的聯集）
         studio: !!(a.v.studio || b.v.studio),   // 和電腦版連線的代號
@@ -106,7 +108,7 @@
       else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；只會變多的計數兩邊取大的：光陰沙用掉的份數 hgu、互動魔王得到／用掉的次數 bdg／bdu（2026-12-21）
         const w = a.t >= b.t ? a : b; let v = w.v || {};
-        for (const f of ['hgu', 'bdg', 'bdu', 'bdtw']) { const u = Math.max(+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0); if (u > (+v[f] || 0)) v = { ...v, [f]: u }; }
+        for (const f of ['hg', 'hgu', 'bdg', 'bdu', 'bdtw']) { const u = Math.max(+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0); if (u > (+v[f] || 0)) v = { ...v, [f]: u }; }
         for (const f of ['bdw1', 'bdrw1', 'bdTitle', 'bdPicked']) { const t = [+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0].filter(x => x > 0); const e = t.length ? Math.min(...t) : 0; if (e && e !== (+v[f] || 0)) v = { ...v, [f]: e }; }   // 互動魔王第一次打贏（試玩／真實）、稱號、首勝獎勵選過的時間：有就算、取最早（2026-12-22 加真實魔王）
         { const o = (w === a ? b : a).v || {}; if (!v.shopSeen && o.shopSeen) v = { ...v, shopSeen: o.shopSeen }; }   // 商店新商品看過了（2026-12-22）：任一邊看過就算
         out.keys[k] = v === (w.v || {}) ? w : { ...w, v };

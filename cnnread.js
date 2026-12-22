@@ -2684,9 +2684,23 @@
     const go = el.querySelector('#cnrTvGo'); if (go) go.onclick = () => { Speech.unlock(); spFsReq(); spPlay(r.v.id, false, true); };
   }
   // 拿到光陰沙的小視窗（2026-12-21 使用者：「光陰沙漏」改名「光陰沙」）
-  function spkHgPop() {
+  // 2026-12-22 使用者「每念完3整支跟讀影片 才給」：新規則開始後念完的影片記在 hg3（各裝置合併＝聯集），每 HG_PER 支給 1 份；hgG＝新規則已經給了幾份（合併取大的，不會重複給）
+  //   改規則前念完的影片（只在 hg 裡）不算進新進度、之前拿到的也不扣
+  const HG_PER = 3;
+  const hgProg = () => { try { return Object.keys(load().hg3 || {}).length % HG_PER; } catch (e) { return 0; } };
+  // 別台念完的影片同步過來後湊滿 3 支、但還沒給 → 打開跟讀時補給（先存 hgG 再給，不會重複）
+  function hgSettle() {
+    try {
+      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()))) return;
+      const st = load(), n3 = Object.keys(st.hg3 || {}).length, t = Math.floor(n3 / HG_PER), give = t - (st.hgG || 0);
+      if (give <= 0) return;
+      st.hgG = t; save(st); for (let i = 0; i < give; i++) Game.addHg(); setTimeout(() => spkHgPop(give, n3 % HG_PER), 700);
+    } catch (e) { /* */ }
+  }
+  function spkHgPop(give, k) {
     const w = document.createElement('div'); w.className = 'spk-hg';
-    w.innerHTML = `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">得到「光陰沙」×1 份</div><div class="spk-hg-d">整部影片每一句都跟讀過了！<br>光陰沙放在「我的角色」的儲物袋，<br>撒進靈魚池，魚會長得更快……</div><button type="button" class="btn primary">收下</button></div>`;
+    w.innerHTML = give ? `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">得到「光陰沙」×${give} 份</div><div class="spk-hg-d">${give > 1 ? `跟讀影片湊滿 ${give * HG_PER} 支了！` : `又念完 ${HG_PER} 支跟讀影片了！`}<br>光陰沙放在「我的角色」的儲物袋，<br>撒進靈魚池，魚會長得更快……<br><small>每念完 ${HG_PER} 支跟讀影片得 1 份</small></div><button type="button" class="btn primary">收下</button></div>`
+      : `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">⌛ 光陰沙 ${k}/${HG_PER}</div><div class="spk-hg-d">這支影片每一句都跟讀過了！<br>再念完 ${HG_PER - k} 支跟讀影片，就得 1 份光陰沙</div><button type="button" class="btn primary">好</button></div>`;
     w.onclick = e => { if (e.target === w || e.target.closest('button')) w.remove(); };
     (document.fullscreenElement || document.body).appendChild(w);
     try { spkCoinSnd(true); } catch (e) { /* */ }
@@ -2721,8 +2735,8 @@
       }).join('');
     };
     const head = () => `第 ${S.k + 1}／${idx.length} 句`;
-    const intro = () => show(`<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}</div>
-      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只看影片</button></div>${autoBox()}`);
+    const intro = () => (hgSettle(), show(`<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：每念完 ${HG_PER} 支跟讀影片（每一句都念過）得 1 份` : ''}</div>
+      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只看影片</button></div>${autoBox()}`));
     // 播一句：從這句開頭播到結尾（多留 0.2 秒，不超過下一句），停住
     async function playSeg(g) {
       if (!player) await Promise.race([playerReady, sleep(8000)]);
@@ -2896,13 +2910,18 @@
     }
     function finish(g) {
       S.active = false;
-      // 光陰沙（2026-12-21 使用者，原名光陰沙漏）：一部影片每一句都念對過（可以分好幾次念完）→ 第一次送 1 個，放進「我的角色」儲物袋；存檔 hg = { 影片id: 1 }
+      // 光陰沙（2026-12-21 使用者，原名光陰沙漏；2026-12-22 改成每念完 3 支給 1 份，見 HG_PER）：一部影片每一句都念對過（可以分好幾次念完）→ 第一次送 1 個，放進「我的角色」儲物袋；存檔 hg = { 影片id: 1 }
       if (SPK_COIN && S.passed && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on())) {
         try {
           const st = load(), a = (st.spk || {})[d.id] || [];
           const all = d.sents.map((s, j) => j).filter(j => spkWords(d.sents[j][3]).length);
           st.hg = st.hg || {};
-          if (all.length && !st.hg[d.id] && all.every(j => a.includes(j))) { st.hg[d.id] = 1; save(st); Game.addHg(); setTimeout(spkHgPop, 700); }
+          if (all.length && !st.hg[d.id] && all.every(j => a.includes(j))) {
+            st.hg[d.id] = 1; st.hg3 = { ...(st.hg3 || {}), [d.id]: 1 };   // 龜石照舊看 hg（第一次念完整支就給）
+            const n3 = Object.keys(st.hg3).length, t = Math.floor(n3 / HG_PER), give = Math.max(0, t - (st.hgG || 0));
+            if (give) st.hgG = t;
+            save(st); for (let i = 0; i < give; i++) Game.addHg(); setTimeout(() => spkHgPop(give, n3 % HG_PER), 700);
+          }
         } catch (e) { /* */ }
       } else if (!SPK_COIN && S.passed) {   // 一般版（沒有光陰沙）：只記「這部念完了」，龜石用（2026-12-21）
         try {
