@@ -5348,9 +5348,80 @@
     if (!lmGramP) lmGramP = new Promise(res => { const sc = document.createElement('script'); sc.src = 'grammar.js?v=' + Date.now().toString(36).slice(0, -3); sc.onload = () => res(); sc.onerror = () => { lmGramP = null; res(); }; document.head.appendChild(sc); });   // 文法分頁也用這一個（只載一次）
     return lmGramP;
   }
+  // ── 托福・小說版（tfn）──
+  const LM_TFN = { tfn: { dir: 'tfn', name: '托福進階1' }, tfn2: { dir: 'tfn2', name: '托福進階2' } };   // 托福進階1《最後一個字》、托福進階2《我還沒寫的自白書》（資料還沒放上去的那本不會出現）
+  Object.keys(LM_TFN).forEach(k => (LM_DECKS[k] = { novel: 1 }));
+  const lmTfnC = {}, isTfn = d => !!LM_TFN[d];
+  const lmTfnOn = () => OWN && !!document.body && document.body.classList.contains('cnr-admin');
+  const lmTfnN = l => +((/^第 (\d+) 章$/.exec(l || '') || [])[1] || 0);
+  async function lmTfnLoad(d) {
+    if (!lmTfnOn() || !LM_TFN[d]) return null;
+    if (d in lmTfnC) return lmTfnC[d];
+    const dir = LM_TFN[d].dir;
+    try {
+      const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(u); return r.json(); };
+      const ix = await get(`${dir}/index.json`), ch = {};
+      await Promise.all((ix.ch || []).map(async c => { try { ch[c.n] = await get(`${dir}/ch${String(c.n).padStart(2, '0')}.json`); } catch (e) { /* 還沒好的章先略過 */ } }));
+      ix.ch = (ix.ch || []).filter(c => ch[c.n]);
+      lmTfnC[d] = ix.ch.length ? { ix, ch } : null;
+    } catch (e) { lmTfnC[d] = null; }
+    return lmTfnC[d];
+  }
+  function lmTfnGr(d, l, tag, ws) {   // 這一段的 10 個字：用托福字庫的同一個字（找不到再找別的字庫）
+    const A = allP(), toe = new Map(A.filter(w => w.deck === 'toefl').map(w => [w.w.toLowerCase(), w.id])), any = new Map(A.map(w => [w.w.toLowerCase(), w.id])), p = plan();
+    const ids = [...new Set(ws.map(w => { const k = String(w).toLowerCase(); return toe.get(k) || any.get(k); }).filter(Boolean))]; if (!ids.length) return null;
+    const b = { all: true, deck: 'toefl', jh: true, les: `${LM_TFN[d].name}・${l}・${tag}`, n: 1, capx: 1 }, newIds = ids.filter(id => !p.seen.has(id));
+    return { b, g: 0, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length, dueToday: ids.some(id => p.dueIds.has(id)), done: false };
+  }
+  // 粗體字不在這一段的 words／more 裡：直接到托福字庫找（含 -s/-es/-ed/-ing/-ly 變化），找到就當「其他托福字」
+  function lmTfnDeckW(byW, k) {
+    const c = [k, k.replace(/s$/, ''), k.replace(/es$/, ''), k.replace(/ed$/, ''), k.replace(/d$/, ''), k.replace(/ing$/, ''), k.replace(/ing$/, 'e'), k.replace(/ied$/, 'y'), k.replace(/ies$/, 'y'), k.replace(/ly$/, ''), k.replace(/ily$/, 'y')];
+    for (const x of c) { const w = byW.get(x); if (w) return [w.w, String(w.zh || '').split(/\n|；/)[0], 0]; }
+    return null;
+  }
+  async function lmTfnRoute(d, l) {
+    const T = await lmTfnLoad(d), c = T && T.ch[lmTfnN(l)]; if (!c) throw new Error('tfn');
+    { const R = (lmSt().lmap.L || {})[lmKey(d, l)]; if (R && R.pk && R.pk.on) return lmTfnPickRoute(d, l, R); }
+    const steps = [];
+    (c.segs || []).forEach((sg, i) => {
+      const gr = lmTfnGr(d, l, `第 ${i + 1} 段`, sg.words || []);
+      steps.push({ k: 'rd' + (i + 1), t: 'read', seg: sg, no: i + 1, name: `讀故事第 ${i + 1} 段`, ic: '📕', sub: `${(sg.words || []).length} 個新字在裡面`, day: i + 1 });
+      if (gr) steps.push({ k: 'word' + (i + 1), t: 'word', capx: 1, gr, name: `單字第 ${i + 1} 組`, ic: '📖', sub: `${gr.ids.length} 個字`, day: i + 1 });
+      steps.push({ k: 'rev' + (i + 1), t: 'rev', name: '今日複習', ic: '🔁', day: i + 1 });
+    });
+    return steps;
+  }
+  // ── 自己選字 ──
+  const lmTfnPk = R => { const pk = (R && R.pk) || {}; return { on: pk.on ? 1 : 0, w: pk.w || [], kn: pk.kn || [], p: pk.p || 0, end: pk.end ? 1 : 0 }; };
+  function lmTfnPkSet(d, l, f) { const s = lmSt(), R = lmRec(s, d, l), pk = lmTfnPk(R); f(pk); R.pk = pk; R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s); return pk; }
+  function lmTfnPickRoute(d, l, R) {
+    const pk = lmTfnPk(R), steps = []; let i = 0;
+    for (; ; i++) {
+      const k = i + 1, b = pk.w.slice(10 * i, 10 * i + 10), marked = !!R.s['pr' + k];
+      if (!marked) {   // 還在選的這一組
+        if (!pk.end || b.length) steps.push({ k: 'pr' + k, t: 'pick', no: k, name: `讀故事・選第 ${k} 組字`, ic: '📕', sub: `已選 ${Math.min(10, b.length)}/10`, day: k });
+        break;
+      }
+      const gr = lmTfnGr(d, l, `自選 ${k}`, b);
+      steps.push({ k: 'pr' + k, t: 'pick', no: k, name: `讀故事・選第 ${k} 組字`, ic: '📕', sub: `${b.length} 個字`, day: k });
+      if (gr) steps.push({ k: 'pw' + k, t: 'word', capx: 1, gr, name: `自選第 ${k} 組`, ic: '📖', sub: `${gr.ids.length} 個字`, day: k });
+      steps.push({ k: 'revp' + k, t: 'rev', name: '今日複習', ic: '🔁', day: k });
+    }
+    return steps;
+  }
+  const lmTfnModeHtml = (d, l) => { const on = lmTfnPk((lmSt().lmap.L || {})[lmKey(d, l)]).on; return `<span class="tfn-mode" data-d="${d}" data-l="${esc(l)}"><button data-m="0" class="${on ? '' : 'on'}">排好的字</button><button data-m="1" class="${on ? 'on' : ''}">自己選字</button></span>`; };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.tfn-mode button'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const l = b.parentNode.dataset.l, d = b.parentNode.dataset.d, on = +b.dataset.m;
+    lmTfnPkSet(d, l, pk => { pk.on = on; });
+    toast(on ? '改成自己選字：讀故事時點粗體字，「＋ 要背」選滿 10 個就開始背' : '改成用排好的字（每段 10 個）', 3000);
+    lmOpen(d, l);
+  }, true);
   // 這一課有哪幾步（每次重算：影片、分組、文法都可能更新）
   async function lmRoute(d, l) {
     await loadDecks();
+    if (isTfn(d)) return lmTfnRoute(d, l);
     await lmGramLoad();
     const groups = jhGroups(d, plan()).filter(g => g.b.les === l);
     let segs = [];
@@ -5466,6 +5537,8 @@
   // 一站大約幾分鐘：單字 0.6 分／字、複習 3 分、文法 1.5 分／式（加總複習 2 分）
   function lmMin(st) {
     if (st.t === 'word') return ((st.gr || {}).ids || []).length * 0.6;
+    if (st.t === 'read') return 3;
+    if (st.t === 'pick') return 5;
     if (st.t === 'rev') return 3;
     if (st.t === 'spk') return 4;
     if (st.t === 'anim') return 8;   // 短文：讀＋答題約 8 分鐘   // 跟讀一段約 4 分鐘
@@ -5552,6 +5625,25 @@
   const lmAway = R => { const t = R && R.t; if (!t || !Object.keys(R.s || {}).length) return 0; return Math.round((new Date(ymd()) - new Date(ymd(new Date(t)))) / 86400000); };
   // 今天到期、還沒做完的複習組（不含第一天：新單字、今天剛背的）
   const LM_RV_MAX = 3;   // 地圖的「今日複習」：今天複習完幾組就過（待補很多時不用一次補完，2026-12-22）
+  // 還可以多複習幾組：到期還沒做的＋被每天上限排到之後的
+  const lmRvLeft = () => { try { const { p, gs } = lmRevGroups(); return gs.filter(g => !g.done).length + ((p.cap || {}).n || 0); } catch (e) { return 0; } };
+  function lmRvMoreHtml(R, steps) {
+    const t = ymd(), ok = steps.some(x => x.t === 'rev' && R.s[x.k] && ymd(new Date(R.s[x.k])) === t);
+    const n = ok ? lmRvLeft() : 0;
+    return n ? `<button class="lm-rvmore" id="lmRvMore">＋ 再多複習一組<small>（還有 ${n} 組）</small></button>` : '';
+  }
+  function lmRvMore(d, l) {
+    let { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done);
+    if (!left.length && (p.cap || {}).n) {   // 都是排到之後的：跟今日任務一樣，今天上限 +1
+      const s = load(), t = ymd(), m = Array.isArray(s.rvmore) && s.rvmore[0] === t ? +s.rvmore[1] || 0 : 0;
+      s.rvmore = [t, m + 1]; save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+      ({ p, gs } = lmRevGroups()); left = gs.filter(g => !g.done);
+    }
+    if (!left.length) { toast('今天的複習都做完了 👏', 2500); lmOpen(d, l); return; }
+    try { Speech.unlock(); } catch (e) { /* */ }
+    p.groups = [left[0]]; p.lm = { d, l, k: 'revx' }; p.i0 = 0;
+    play(p, 0, 0);
+  }
   const lmRevGroups = () => { const p = plan(); return { p, gs: p.groups.filter(g => !g.b.fresh && g.b.stage !== 1) }; };
   // 地圖文法分式：這幾式都練過（地圖記在 R.gf），或那一招已經練熟；有總複習的要練熟才算
   const lmGPartDone = (R, p) => lmGramDone([p.id]) || (!p.rev && p.fs.every(i => (R.gf || {})[p.id + ':' + i]));
@@ -5620,6 +5712,87 @@
       if (!left.length || !need) { lmMark(d, l, st.k); toast(!gs.length ? '今天沒有到期的複習，這一步自動完成 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); return lmGo(d, l); }
       p.groups = left.slice(0, need); p.lm = lm; p.i0 = at ? at.i || 0 : 0;
       play(p, 0, at ? at.si || 0 : 0);
+    } else if (st.t === 'pick') {   // 托福小說・自己選字：整章一路往下讀，點粗體字選要背的字
+      if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
+      const c = lmTfnC[d].ch[lmTfnN(l)], SEEN = plan().seen, A = allP(), byW = new Map(A.filter(w => w.deck === 'toefl').map(w => [w.w.toLowerCase(), w]));
+      const ML = [], seenW = new Set();
+      (c.segs || []).forEach(sg => { (sg.words || []).forEach((w, i) => { if (!seenW.has(w)) { seenW.add(w); ML.push([w, (sg.mean || [])[i] || '', 1]); } }); (sg.more || []).forEach(m => { if (!seenW.has(m[0])) { seenW.add(m[0]); ML.push([m[0], m[1] || '', 0]); } }); });
+      const stem = w => w.toLowerCase().replace(/(e|y|ed|es|s|ing|ly)$/, '').slice(0, Math.max(3, w.length - 3));
+      const find = t => { const k = String(t).toLowerCase(); return ML.find(m => m[0].toLowerCase() === k) || ML.find(m => k.startsWith(stem(m[0])) || m[0].toLowerCase().startsWith(stem(k))) || lmTfnDeckW(byW, k); };
+      const zh1 = x => String((x && x.zh) || '').split(/\n|；/)[0];
+      const meanOf = w => { const m = ML.find(x => x[0] === w); return (m && m[1]) || zh1(byW.get(w.toLowerCase())); };
+      const i0 = st.no - 1;
+      let pk = lmTfnPk(lmRec(lmSt(), d, l));
+      const isSeen = w => { const x = byW.get(w.toLowerCase()); return !!(x && SEEN.has(x.id)) && !pk.w.includes(w); };   // 之前背過（這本前面的組、或另一本）
+      const cur = () => pk.w.slice(10 * i0), old = () => pk.w.slice(0, 10 * i0);
+      let pi = 0;
+      const hl = t => esc(t).replace(/\*\*([^*]+)\*\*/g, (_, w) => { const m = find(w); return m ? `<b class="tfn-w${m[2] ? '' : ' tfn-m'}" data-w="${esc(m[0])}">${w}</b>` : `<b>${w}</b>`; });
+      const paras = (c.segs || []).map(sg => (sg.en || []).map((p, i) => `<p class="tfn-en" data-pi="${pi++}">${hl(p)}</p>${(sg.zh || [])[i] ? `<details class="tfn-zh"><summary>中文</summary><p>${esc(sg.zh[i]).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')}</p></details>` : ''}`).join('')).join('');
+      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・自己選字</b></div>
+        <p class="muted small" style="margin:0">點<b class="tfn-w" style="cursor:default">粗體字</b>看意思，按「＋ 要背」選起來；選滿 10 個就可以開始背。綠色＝已選，灰色＝已經背過（這本前面的組或另一本）。</p>
+        <div class="tfn-rd" id="tfnRd">${paras}<div class="tfn-endh">— 這一章到這裡 —</div><div id="tfnEnd"></div></div>
+        <div class="tfn-bar" id="tfnBar"></div><div class="tfn-pop" id="tfnPop" hidden></div></div>`, { crumb: '學習地圖' });
+      document.getElementById('lmBk').onclick = () => lmOpen(d, l);
+      const pop = document.getElementById('tfnPop');
+      const upd = () => {
+        const C = cur(), O = new Set(old()), Cs = new Set(C);
+        document.querySelectorAll('#tfnRd .tfn-w[data-w]').forEach(b => { b.classList.toggle('tfn-on', Cs.has(b.dataset.w)); b.classList.toggle('tfn-old', O.has(b.dataset.w) || isSeen(b.dataset.w)); });
+        const n = Math.min(10, C.length), extra = Math.max(0, C.length - 10);
+        document.getElementById('tfnBar').innerHTML = `<div class="tfn-bt"><b>已選 ${n}/10</b>${extra ? `<small>　另外 ${extra} 個排到下一組</small>` : ''}<button class="tfn-sw" id="tfnSw">改用排好的字</button></div>
+          <div class="tfn-chs">${C.slice(0, 10).map(w => `<button class="tfn-ch" data-w="${esc(w)}">${esc(w)} ✕</button>`).join('') || '<span class="muted small">還沒選，往下讀，點粗體字</span>'}</div>
+          <button class="btn primary big" id="tfnStart" style="width:100%" ${C.length >= 10 ? '' : 'disabled'}>${C.length >= 10 ? '開始背這 10 個 ▶' : `再選 ${10 - C.length} 個就可以開始背`}</button>`;
+        document.querySelectorAll('.tfn-ch').forEach(b => (b.onclick = () => tog(b.dataset.w)));
+        document.getElementById('tfnSw').onclick = () => { lmTfnPkSet(d, l, p => { p.on = 0; }); lmOpen(d, l); };
+        document.getElementById('tfnStart').onclick = () => { if (cur().length < 10) return; lmMark(d, l, st.k); lmGo(d, l); };
+        // 章末：這章的新字（卷 6/7）還沒選、也還沒說會了的，一個一個決定
+        const all = new Set(pk.w), kn = new Set(pk.kn), left = ML.filter(m => m[2] && !all.has(m[0]) && !kn.has(m[0]) && !isSeen(m[0]));
+        document.getElementById('tfnEnd').innerHTML = `<div class="tfn-el"><b>這一章還沒選的新字（${left.length}）</b><small class="muted">每個點「會了」或「要背」，沒有字會被漏掉</small>
+          ${left.map(m => `<div class="tfn-er"><span><b>${esc(m[0])}</b> <small>${esc(m[1])}</small></span><button data-k="${esc(m[0])}">會了</button><button data-a="${esc(m[0])}" class="tfn-add">要背</button></div>`).join('')}
+          ${pk.kn.length ? `<small class="muted">已點會了：${pk.kn.map(esc).join('、')}　<a href="#" id="tfnKnR">全部還原</a></small>` : ''}
+          <button class="btn big" id="tfnEndB" style="width:100%;margin-top:8px" ${left.length ? 'disabled' : ''}>${left.length ? `還有 ${left.length} 個字沒決定` : C.length ? `這章讀完了，背最後這 ${C.length} 個 ▶` : '這章讀完了 ✓'}</button></div>`;
+        document.querySelectorAll('.tfn-er [data-k]').forEach(b => (b.onclick = () => { pk = lmTfnPkSet(d, l, p => { p.kn.push(b.dataset.k); }); upd(); }));
+        document.querySelectorAll('.tfn-er [data-a]').forEach(b => (b.onclick = () => tog(b.dataset.a)));
+        const kr = document.getElementById('tfnKnR'); if (kr) kr.onclick = e => { e.preventDefault(); pk = lmTfnPkSet(d, l, p => { p.kn = []; }); upd(); };
+        document.getElementById('tfnEndB').onclick = () => { if (left.length) return; pk = lmTfnPkSet(d, l, p => { p.end = 1; }); if (cur().length) lmMark(d, l, st.k); lmGo(d, l); };
+      };
+      const tog = w => {
+        if (old().includes(w) || isSeen(w)) { toast('這個字已經背過了', 1800); return; }
+        pk = lmTfnPkSet(d, l, p => { const i = p.w.indexOf(w); if (i >= 0) p.w.splice(i, 1); else { p.w.push(w); p.kn = p.kn.filter(x => x !== w); } });
+        pop.hidden = true; upd();
+      };
+      document.getElementById('tfnRd').onclick = e => {
+        const b = e.target.closest('.tfn-w[data-w]'); if (!b) return;
+        const w = b.dataset.w, x = byW.get(w.toLowerCase()), on = pk.w.includes(w), isOld = old().includes(w) || isSeen(w);
+        if (x) try { sayW(x); } catch (er) { /* */ }
+        pop.innerHTML = `<div><b>${esc(w)}</b>${x && x.kk ? ` <small class="muted">${esc(x.kk)}</small>` : ''}<br><span>${esc(meanOf(w))}</span></div>
+          ${isOld ? '<span class="muted small">已經背過了</span>' : `<button class="btn ${on ? '' : 'primary'}" id="tfnTog">${on ? '✓ 已選・取消' : '＋ 要背'}</button>`}<button class="tfn-x" id="tfnPx">✕</button>`;
+        pop.hidden = false;
+        const t = document.getElementById('tfnTog'); if (t) t.onclick = () => tog(w);
+        document.getElementById('tfnPx').onclick = () => (pop.hidden = true);
+      };
+      upd();
+      // 記住讀到哪一段（換裝置也接著讀）
+      { const el = document.querySelector(`#tfnRd [data-pi="${pk.p}"]`); if (el && pk.p) setTimeout(() => el.scrollIntoView({ block: 'start' }), 50); }
+      let svT = 0; const sv = () => { if (!document.getElementById('tfnRd')) { window.removeEventListener('scroll', sv); return; } clearTimeout(svT); svT = setTimeout(() => { const ps = [...document.querySelectorAll('#tfnRd [data-pi]')]; const v = ps.find(p => p.getBoundingClientRect().bottom > 80); if (v && +v.dataset.pi !== pk.p) pk = lmTfnPkSet(d, l, p => { p.p = +v.dataset.pi; }); }, 1200); };
+      window.addEventListener('scroll', sv, { passive: true });
+    } else if (st.t === 'read') {   // 托福小說：讀這一段故事（新字粗體，點一下看意思、聽發音），中文一段一段可以打開
+      if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
+      const sg = st.seg || {}, W = sg.words || [], A = allP(), byW = new Map(A.filter(w => w.deck === 'toefl').map(w => [w.w.toLowerCase(), w]));
+      const ML = W.map((w, i) => [w, (sg.mean || [])[i] || '', 1]).concat((sg.more || []).map(m => [m[0], m[1] || '', 0]));   // [字, 故事裡的意思, 是不是這組要背的]
+      const stem = w => w.toLowerCase().replace(/(e|y|ed|es|s|ing|ly)$/, '').slice(0, Math.max(3, w.length - 3));
+      const find = t => { const k = String(t).toLowerCase(); return ML.find(m => m[0].toLowerCase() === k) || ML.find(m => k.startsWith(stem(m[0])) || m[0].toLowerCase().startsWith(stem(k))) || lmTfnDeckW(byW, k); };
+      const zh1 = x => String((x && x.zh) || '').split(/\n|；/)[0];
+      const hl = t => esc(t).replace(/\*\*([^*]+)\*\*/g, (_, w) => { const m = find(w); return `<b class="${m && !m[2] ? 'tfn-w tfn-m' : 'tfn-w'}">${w}</b>`; });
+      const meanOf = w => { const m = ML.find(x => x[0] === w); return (m && m[1]) || zh1(byW.get(w.toLowerCase())); };
+      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・第 ${st.no} 段</b></div>
+        <div class="tfn-rd">${(sg.en || []).map((p, i) => `<p class="tfn-en">${hl(p)}</p>${(sg.zh || [])[i] ? `<details class="tfn-zh"><summary>中文</summary><p>${hl(sg.zh[i])}</p></details>` : ''}`).join('')}</div>
+        <div class="tfn-ws"><div class="muted small" style="width:100%">這一段的 ${W.length} 個新字（點一下聽發音）</div>${W.map(w => { const x = byW.get(w.toLowerCase()); const sn = x && plan().seen.has(x.id); return `<button class="tfn-c${sn ? ' tfn-cs' : ''}" data-w="${esc(w)}"><b>${esc(w)}${sn ? ' <i>已背過</i>' : ''}</b><small>${esc(meanOf(w))}</small></button>`; }).join('')}</div>
+        <button class="btn primary big" id="tfnGo" style="width:100%">讀完了，背這 ${W.length} 個字 ▶</button></div>`, { crumb: '學習地圖' });
+      document.getElementById('lmBk').onclick = () => lmOpen(d, l);
+      const rd = document.querySelector('.tfn-rd');
+      rd.onclick = e => { const b = e.target.closest('.tfn-w'); if (!b) return; const m = find(b.textContent); if (!m) return; const x = byW.get(m[0].toLowerCase()); toast(`${m[0]}：${m[1] || zh1(x)}`, 2500); if (x) try { sayW(x); } catch (er) { /* */ } };
+      document.querySelectorAll('.tfn-c').forEach(b => (b.onclick = () => { const x = byW.get(b.dataset.w.toLowerCase()); if (x) try { sayW(x); } catch (er) { /* */ } }));
+      document.getElementById('tfnGo').onclick = () => { lmMark(d, l, st.k); lmGo(d, l); };
     } else if (st.t === 'anim') {
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
       screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${/^ltshort_/.test(st.aid) ? 'hs/' + st.aid.replace(/^ltshort_/, '') : 'anim/' + st.aid.replace(/^anim_/, '')}" title="短文" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
@@ -5712,7 +5885,7 @@
     try { if (first && typeof Game !== 'undefined' && Game.lmChest && (!Game.on || Game.on())) chest = Game.lmChest(); } catch (e) { /* */ }
     const spin = first && lmPer() ? lmSup() : false;   // 最後一段也送特級天機寶鼎（加上寶箱）
     let bonus = 0; try { const D = Math.max(1, ...steps.map(x => x.day || 1)); if (first && D > 1) bonus = lmStreak(d, l, D); } catch (e) { /* */ }
-    const T = { spk: '跟讀', word: '單字', rev: '複習', gram: '文法', anim: '閱讀' };
+    const T = { spk: '跟讀', read: '故事', pick: '故事', word: '單字', rev: '複習', gram: '文法', anim: '閱讀' };
     lmOpen(d, l, { fin: true, chest, spin, bonus, d, n: steps.length, what: [...new Set(steps.map(x => T[x.t]))].join('、') });
   }
   /* ---------- 地圖分頁（最前面的「地圖」）：可愛的關卡小路，皮皮站在現在這一步；點任何一關可以跳過去 ---------- */
@@ -5735,8 +5908,24 @@
 .lm-time{position:absolute;left:10px;top:10px;z-index:3;background:#fffdf5;border:2px solid #f1d7b0;border-radius:14px;padding:4px 10px;font-size:14px;font-weight:800;color:#8a5a14;box-shadow:0 3px 0 #e9d3a6}.lm-time b{font-size:22px;color:#e8590c}
 .lm-rw{margin:4px auto 0;display:inline-block;background:#fff9db;border:2px solid #fcc419;border-radius:12px;padding:3px 8px;font-size:13px;line-height:1.5;color:#8a5a14;white-space:nowrap}
 .lm-skp{position:absolute;margin-left:30px;z-index:3;border:2px solid #ffc078;background:#fff4e6;color:#d9480f;border-radius:12px;padding:3px 9px;font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #ffd8a8}
+.lm-rvmore{display:block;margin:-2px auto 8px;border:2px dashed #b197fc;background:#f8f5ff;color:#6741d9;border-radius:14px;padding:6px 14px;font:inherit;font-size:15px;font-weight:800;cursor:pointer}.lm-rvmore small{font-weight:600;color:#7950f2}
 .lm-foot .lm-go{font-size:15px;padding:8px 6px;min-height:0;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.18)}.lm-foot .lm-go small{display:none}
 .lm-kbd{display:none;font:700 10px/1 system-ui,sans-serif;background:#fff3;border:1px solid #fff8;border-radius:5px;padding:2px 4px;margin-right:6px;vertical-align:2px}@media (hover:hover) and (pointer:fine){.lm-kbd{display:inline-block}.lm-n:hover .lm-c{transform:scale(1.08)}}.lm-n[data-t="anim"]{--c1:#d3f9d8;--c2:#40c057}
+.lm-n[data-t="pick"]{--c1:#ffc9c9;--c2:#fa5252}
+.tfn-mode{display:flex;gap:0;margin:4px 0 2px;width:max-content;border:2px solid #ffd8a8;border-radius:12px;overflow:hidden}.tfn-mode button{border:0;background:#fff;font:inherit;font-size:13px;font-weight:800;color:#a0672a;padding:3px 10px;cursor:pointer}.tfn-mode button.on{background:#ff922b;color:#fff}
+.tfn-on{color:#2b8a3e!important;background:#d3f9d8!important;outline:2px solid #69db7c}.tfn-old{color:#868e96!important;background:#f1f3f5!important}
+.tfn-bar{position:sticky;bottom:0;z-index:5;background:#fff;border:2px solid #ffd8a8;border-radius:16px 16px 0 0;padding:8px 10px;box-shadow:0 -4px 12px #0001;display:flex;flex-direction:column;gap:6px}.tfn-bt{display:flex;align-items:center;gap:6px}.tfn-bt b{font-size:17px;color:#e8590c}.tfn-sw{margin-left:auto;border:0;background:none;color:#1c7ed6;font:inherit;font-size:13px;cursor:pointer}
+.tfn-chs{display:flex;flex-wrap:wrap;gap:4px}.tfn-ch{border:1px solid #8ce99a;background:#ebfbee;color:#2b8a3e;border-radius:10px;padding:2px 8px;font:inherit;font-size:14px;cursor:pointer}
+.tfn-pop{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;z-index:50;width:min(92vw,420px);background:#fff;border:2px solid #ffc078;border-radius:16px;padding:10px 12px;box-shadow:0 8px 24px #0003;display:flex;align-items:center;gap:10px}.tfn-pop>div{flex:1;font-size:17px;line-height:1.4}.tfn-pop[hidden]{display:none}.tfn-x{border:0;background:none;font-size:18px;color:#999;cursor:pointer}
+.tfn-endh{text-align:center;color:#aaa;font-size:14px;margin:18px 0 6px}.tfn-el{display:flex;flex-direction:column;gap:6px;font-size:16px}.tfn-er{display:flex;align-items:center;gap:6px;border-bottom:1px dashed #eee;padding:3px 0}.tfn-er span{flex:1}.tfn-er small{color:#888}.tfn-er button{border:1px solid #ced4da;background:#fff;border-radius:10px;padding:3px 10px;font:inherit;font-size:14px;cursor:pointer}.tfn-er .tfn-add{border-color:#ff922b;color:#e8590c}
+.lm-n[data-t="read"]{--c1:#ffc9c9;--c2:#fa5252}
+.tfn-rd{background:#fffdf7;border:1px solid #f1e3c6;border-radius:16px;padding:6px 16px 10px;font-size:19px;line-height:1.75;color:#2b2b2b}
+.tfn-en{margin:12px 0 4px}.tfn-w{color:#c92a2a;background:#fff0f0;border-radius:5px;padding:0 3px;cursor:pointer}
+.tfn-cs{opacity:.75}.tfn-cs i{font-style:normal;font-size:11px;color:#2b8a3e;background:#d3f9d8;border-radius:6px;padding:0 4px}
+.tfn-m{color:#1c7ed6;background:#eef6ff;font-weight:600}
+.tfn-zh{margin:0 0 6px;font-size:16px;color:#555}.tfn-zh summary{font-size:13px;color:#999;cursor:pointer;list-style:none}.tfn-zh summary::before{content:'▸ '}.tfn-zh[open] summary::before{content:'▾ '}.tfn-zh p{margin:4px 0 0}
+.tfn-ws{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.tfn-c{display:flex;flex-direction:column;align-items:flex-start;border:1px solid #f1d7b0;background:#fff;border-radius:12px;padding:6px 10px;font:inherit;cursor:pointer}.tfn-c b{font-size:16px}.tfn-c small{font-size:12px;color:#888}
+@media (min-width:900px){.tfn-rd{font-size:20px;padding:10px 28px 14px}}
 .lm-hd{display:flex;align-items:center;gap:10px;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 3px 0 #f1d7b0;border:2px solid #ffe8cc}
 .lm-hd b{font-size:20px;color:#5c3b0b}.lm-hd small{display:block;color:#8a6d4b;font-size:13px;margin-top:1px}
 .lm-pc{margin-left:auto;display:flex;gap:3px;align-items:center}.lm-pc i{width:12px;height:12px;border-radius:50%;background:#eadfcf;display:block}.lm-pc i.on{background:#51cf66;box-shadow:0 0 0 2px #d3f9d8}
@@ -5812,7 +6001,7 @@
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
     toList('', 'map');
   }
-  const lmLesList = d => { const L = [...new Set(((DECKS()[d] || {}).words || []).map(x => x.les).filter(x => (d === 'hsg' ? /(第 \d+ 課|Review \d+)$/ : /第 \d+ 課$/).test(x || '')))]; return d === 'hsg' ? L.sort((a, b) => lmHsCh(a) - lmHsCh(b)) : L; };
+  const lmLesList = d => { if (isTfn(d)) return lmTfnC[d] ? (lmTfnC[d].ix.ch || []).map(c => `第 ${c.n} 章`) : []; const L = [...new Set(((DECKS()[d] || {}).words || []).map(x => x.les).filter(x => (d === 'hsg' ? /(第 \d+ 課|Review \d+)$/ : /第 \d+ 課$/).test(x || '')))]; return d === 'hsg' ? L.sort((a, b) => lmHsCh(a) - lmHsCh(b)) : L; };
   // 高中龍騰：照小說章節排（每冊 12 章：L1–3、R1、L4–6、R2、L7–9、R3），一章一課（2026-12-22 使用者）
   const lmHsCh = l => { const M = String(l).match(/^高([一二三])([上下]) (?:第 (\d+) 課|Review (\d+))$/); if (!M) return 999; const b = '一二三'.indexOf(M[1]) * 2 + (M[2] === '上' ? 0 : 1), n = M[3] ? +M[3] : 0, r = M[4] ? +M[4] : 0; return b * 12 + (n ? n + Math.floor((n - 1) / 3) : r * 4); };
   // 有進行中（走過、還沒走完）的課
@@ -5826,7 +6015,8 @@
     const root = document.getElementById('lmRoot'); if (!root) return;
     const cur = (lmSt().lmap.cur) || {};
     const dk0 = localStorage.getItem('cnnDeck');
-    const d = LM_DECKS[cur.d] && DECKS()[cur.d] ? cur.d : LM_DECKS[dk0] ? dk0 : 'jhh';
+    if (lmTfnOn()) for (const k of Object.keys(LM_TFN)) await lmTfnLoad(k);
+    const d = LM_DECKS[cur.d] && (DECKS()[cur.d] || lmTfnC[cur.d]) ? cur.d : LM_DECKS[dk0] && !isTfn(dk0) ? dk0 : 'jhh';
     const LL = lmLesList(d);
     const l = LL.includes(cur.l) && cur.d === d ? cur.l : LL.includes(localStorage.getItem('cnrJhLes:' + d)) ? localStorage.getItem('cnrJhLes:' + d) : LL[0];
     if (!l) { root.innerHTML = '<p class="muted center">這個字庫還沒有課次。</p>'; return; }
@@ -5845,7 +6035,7 @@
     const ni = nx && !rest ? vs.indexOf(nx) : -1;
     const dayFin = x => steps.filter(s => (s.day || 1) === x).every(s => lmOpt(s) || dnA[steps.indexOf(s)]);
     const lastDay = vd === D, away = per && nx ? lmAway(R) : 0;
-    const deckName = k => ((DECKS()[k] || {}).name || k).replace(/^(國中|高中)・/, '$1 ');
+    const deckName = k => LM_TFN[k] ? LM_TFN[k].name : ((DECKS()[k] || {}).name || k).replace(/^(國中|高中)・/, '$1 ');
     const noVid = !steps.some(st => st.t === 'spk');
     const rowH = 112, top0 = 112, xs = [26, 64, 34, 72, 40, 66, 28, 60], H = top0 + vs.length * rowH + 110;
     const pts = vs.map((st, i) => [xs[i % xs.length], top0 + i * rowH]);
@@ -5863,10 +6053,10 @@
     const bub = !isToday ? '' : ni >= 0 ? (vs[ni].old ? '可以補念' : vs[ni].t === 'spk' ? '先跟讀！' : vs[ni].t === 'anim' ? '來閱讀！' : nDone ? '接著走！' : vd > 1 ? `${vd}/${D}，出發！` : '出發囉！') : '';
     const spkSub = st => sk[st.k] && !dnA[steps.indexOf(st)] ? '已跳過' : '看影片念出來';
     root.innerHTML = `
-      <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
+      <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k] || lmTfnC[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
         <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>
       ${away > 3 ? `<div class="lm-away">⏰ 已經 ${away} 天沒來了，先把今日複習做完再往下 💪<button id="lmAwayGo">先複習</button></div>` : ''}
-      <div class="lm-hd"><div><b>${esc(l)}</b><small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　（每次念 1/${D} 課）` : noVid ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : '跟讀 → 單字，一段一段走'}</small></div>
+      <div class="lm-hd"><div><b>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : '跟讀 → 單字，一段一段走'}</small></div>
         ${per && D > 1 ? `<div class="lm-days">${Array.from({ length: D }, (_, i) => i + 1).map(n => `<button data-day="${n}" class="${n === vd ? 'on ' : ''}${dayFin(n) ? 'ok' : n === today ? 'now' : ''}">${dayFin(n) ? '✓' : n}</button>`).join('')}</div>`
           : `<div class="lm-pc" title="${nDone} / ${vs.length}">${vs.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div>`}</div>
       <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}${lmStampHtml()}
@@ -5884,12 +6074,13 @@
         ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 55}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
         <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${lmIf.gift(endP[1] - 70)}
       </div>
-      <p class="lm-tip">${per && D > 1 ? '右上的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>
+      <p class="lm-tip">${per && D > 1 ? '右上的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>${lmRvMoreHtml(R, steps)}
       ${rest ? `<div class="lm-foot"><div class="lm-rest">🏕 今天的份完成！明天再來<small>明天：第 ${nx.day} 天</small></div><button class="lm-more" id="lmMore">還想多走一段 ▶</button></div>`
         : fin && steps.some(x => x.t === 'anim' && !lmIsDone(R, x)) ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmAnimGo"><kbd class="lm-kbd">Enter</kbd>▶ 繼續：閱讀<small>讀短文、答題</small></button>${nxL ? `<button class="lm-go lm-again" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
         : fin ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go lm-again" id="lmGo">🔁 這一課再走一次<small>${nxL ? '從第 1 關重新走' : '從第 1 關重新走（背過的字、複習排程不會變）'}</small></button>${nxL ? `<button class="lm-go" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
         : `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmGo"><kbd class="lm-kbd">Enter</kbd>▶ ${Object.keys(R.s || {}).length || R.at || Object.keys(R.sk || {}).length ? '繼續' : '開始'}：${esc(nx.name)}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub && !lmOpt(nx) ? `<small>${esc(nx.sub)}</small>` : ''}</button>${nxL ? `<button class="lm-go lm-again" id="${nx.t === 'anim' ? 'lmNxA' : 'lmNx'}">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`}`;
     if (ni > 1) setTimeout(() => { const n = root.querySelector('.lm-n.now'); if (n && n.isConnected) window.scrollTo({ top: window.scrollY + n.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); }, 250);
+    { const b = root.querySelector('#lmRvMore'); if (b) b.onclick = () => lmRvMore(d, l); }
     { const g = root.querySelector('#lmGift'); if (g) g.onclick = () => toast('🎁 完成這一段可以得到：' + lmIf.rw.join('、'), 3500); }
     root.querySelector('#lmD').onchange = e => { const v = e.target.value, L2 = lmLesList(v), s = lmSt(), c = s.lmap.cur || {}; const ls = L2.includes(localStorage.getItem('cnrJhLes:' + v)) ? localStorage.getItem('cnrJhLes:' + v) : L2[0]; s.lmap.cur = { d: v, l: ls, t: c.t || 0 }; save(s); lmVD = null; lmShow(head); };
     root.querySelector('#lmL').onchange = e => { const s = lmSt(), c = s.lmap.cur || {}; s.lmap.cur = { d, l: e.target.value, t: c.t || 0 }; save(s); lmVD = null; lmShow(head); };
