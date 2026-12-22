@@ -5006,7 +5006,7 @@
      存檔（跟著代號同步，只加欄位）：st.lmap = { cur: { d, l, t }, L: { "字庫|課": { s: { 步驟: 完成時間 }, at: { k, si, i, sn, t }, fin, t } } }
        s＝做完的步驟（spk1/word1/…/rev/gram），at＝上次做到哪（步驟、練習第幾項、第幾個字、影片第幾句），fin＝整課完成的時間。
      整塊在這裡（lm 開頭）；外面只有幾個掛鉤：spEnd、openVid、play、loop、spkSetup、文法 Gram.open、sync.js mergeLmap */
-  const LM_DECKS = { jhh: { gram: 'h' }, jhk: { gram: 'k' } };   // 第一階段：國中翰林（有影片）、國中康軒；以後高中、托福照這個格式加
+  const LM_DECKS = { jhh: { gram: 'h' }, jhk: { gram: 'k' }, hsg: { gram: 'l' } };   // 2026-12-22 加高中龍騰（文法照龍騰課次）   // 第一階段：國中翰林（有影片）、國中康軒；以後高中、托福照這個格式加
   let lmTimer = 0, lmLast = '', lmGramP = null;
   const lmKey = (d, l) => `${d}|${l}`;
   const lmSt = () => { const s = load(); s.lmap = s.lmap || {}; s.lmap.L = s.lmap.L || {}; return s; };
@@ -5024,9 +5024,9 @@
   }
   // 課名 → 文法課次：「八上 第 5 課」→ [8, 0, 5]；七上第 1 課也包含 Starter／Get Ready（第 0 課）
   function lmGramIds(d, l) {
-    const v = (LM_DECKS[d] || {}).gram, M = String(l).match(/^([七八九])([上下]) 第 (\d+) 課$/);
+    const v = (LM_DECKS[d] || {}).gram, M = String(l).match(/^(高?)([七八九一二三])([上下]) 第 (\d+) 課$/);
     if (!v || !M || !window.Gram) return [];
-    const a = ['七八九'.indexOf(M[1]) + 7, M[2] === '上' ? 0 : 1, +M[3]];
+    const a = [M[1] ? '一二三'.indexOf(M[2]) + 10 : '七八九'.indexOf(M[2]) + 7, M[3] === '上' ? 0 : 1, +M[4]];   // 高一上 第 3 課 → [10, 0, 3]
     return (Gram.LIST || []).filter(x => x.id && x[v] && x[v][0] === a[0] && x[v][1] === a[1] && (x[v][2] === a[2] || (a[0] === 7 && a[1] === 0 && a[2] === 1 && x[v][2] === 0)))
       .filter(x => (Gram.MOVES || []).some(m => m.id === x.id)).map(x => x.id);
   }
@@ -5074,14 +5074,43 @@
         for (const u of us) { let p = parts[parts.length - 1]; if (!p || p.id !== u.id) parts.push(p = { id: u.id, fs: [], rev: false }); p.fs.push(u.i); if (u.last) p.rev = true; }
         steps.push({ k: 'gram' + (dI + 1), t: 'gram', ids: parts.map(p => p.id), parts, name: `文法 ${us.length} 式`, ic: '📜', sub: parts.map(p => gName(p.id) + (p.rev ? '＋總複習' : '')).join('、'), day: dI + 1 });
       }
+      // 每段最後：會考加強（國中兩版；課比 3 組少、只分 2 段時，3 份平均併進去）
+      const cx = /^jh[hk]$/.test(d) && LM_CAPX[l];
+      if (cx) {
+        const gr = lmCapGr(d, l, cx.slice(Math.round(3 * dI / D), Math.round(3 * (dI + 1) / D)).flat()), RR = lmRec(lmSt(), d, l);
+        if (gr) steps.push({ k: 'cap' + (dI + 1), t: 'word', capx: 1, gr, name: '會考加強', ic: '🎯', sub: `${gr.ids.length} 個字`, day: dI + 1, old: !!(RR.fin || (RR.pz || {})[dI + 1]) });   // old：加這一站以前就念完的段，不變回未完成
+      }
     }
+    const aid = OWN && (d === 'jhh' ? lmAnimId(l) : d === 'hsg' ? lmHsAnimId(l) : '');
+    if (aid) { const RR = lmRec(lmSt(), d, l); steps.push({ k: 'anim', t: 'anim', aid, name: '閱讀', ic: '📗', sub: '讀短文、答題', day: D, old: !!RR.fin }); }
     return steps;
+  }
+  // 國中翰林短文（動畫故事）：七上 1–6、七下 1–6、八上 1,2,4,5,6、八下 1–5、九上 1–6（單字術 /anim/h7a_l05，讀完 7 成以上記在 st.animd）
+  const LM_ANIM = { '七上': [1, 2, 3, 4, 5, 6], '七下': [1, 2, 3, 4, 5, 6], '八上': [1, 2, 4, 5, 6], '八下': [1, 2, 3, 4, 5], '九上': [1, 2, 3, 4, 5, 6] };
+  // 高中龍騰短文：高一上=b1 … 高三上=b5；課 l01、Review r01（單字術 /hs/b1_l01）
+  function lmHsAnimId(l) {
+    const M = String(l).match(/^高([一二三])([上下]) (?:第 (\d+) 課|Review (\d+))$/); if (!M) return '';
+    const b = '一二三'.indexOf(M[1]) * 2 + (M[2] === '上' ? 1 : 2); if (b > 5) return '';
+    return `ltshort_b${b}_${M[3] ? 'l' + String(M[3]).padStart(2, '0') : 'r' + String(M[4]).padStart(2, '0')}`;
+  }
+  function lmAnimId(l) {
+    const M = String(l).match(/^([七八九])([上下]) 第 (\d+) 課$/); if (!M || !(LM_ANIM[M[1] + M[2]] || []).includes(+M[3])) return '';
+    return `anim_h${'七八九'.indexOf(M[1]) + 7}${M[2] === '上' ? 'a' : 'b'}_l${String(M[3]).padStart(2, '0')}`;
+  }
+  // 會考加強：會考 1993 字 − 兩版課本都教的 − 國小字 = 981 字，照常見度分到 34 課、每課 3 段（字庫那邊整理，兩版共用）
+  const LM_CAPX = {"七上 第 1 課":[["of","to","would","all","about","up","them","me","people","out"],["him","could","other","its","new","use","us","down","after"],["over","state","high","another","leave","let","seem","might","show","against"]],"七上 第 2 課":[["such","again","few","company","system","right","government","number","off","hold"],["next","room","fact","job","word","though","little","provide","away"],["power","end","among","law","meet","include","continue","least","president","information"]],"七上 第 3 課":[["social","follow","parent","create","public","level","add","office","person","war"],["history","result","himself","moment","offer","education","across","although","toward"],["able","consider","human","serve","sense","stay","nation","cut","college","course"]],"七上 第 4 課":[["local","yeah","suggest","control","care","former","major","themselves","role","effort"],["possible","leader","voice","whole","police","pull","return","less","decision"],["develop","road","difference","receive","value","international","building","action","full","model"]],"七上 第 5 課":[["society","position","especially","record","pick","space","form","support","event","center"],["couple","project","base","activity","court","produce","itself","phone","describe"],["patient","worker","movie","certain","personal","catch","step","attention","film","nearly"]],"七上 第 6 課":[["cause","century","culture","energy","realize","period","available","likely","term","single"],["population","current","fire","anyone","increase","myself","board","seek","officer"],["private","throw","goal","fill","focus","blood","upon","store","note","movement"]],"七下 第 1 課":[["natural","concern","similar","dead","shoot","artist","scene","central","beyond","protect"],["thought","pressure","accept","left","success","argue","amount","indicate","character"],["degree","herself","television","everybody","trade","lay","general","feeling","message","forward"]],"七下 第 2 課":[["section","skill","professor","operation","crime","compare","design","act","gun","station"],["discuss","truth","song","example","check","environment","rather","guess","hang"],["manager","final","memory","avoid","imagine","yourself","charge","traditional","direction","peace"]],"七下 第 3 課":[["pain","wide","measure","shake","weight","discover","production","affect","style","adult"],["edge","necessary","fear","sea","improve","method","somebody","magazine","purpose"],["exist","pattern","skin","owner","machine","gas","ahead","address","cancer","coach"]],"七下 第 4 課":[["beat","discussion","partner","positive","scientist","nor","score","vote","travel","debate"],["none","front","assume","wind","alone","customer","speech","university","forest"],["video","judge","opinion","safety","income","basic","strike","freedom","object","perfect"]],"七下 第 5 課":[["therefore","conversation","spirit","afternoon","am","department","beginning","sorry","complete","hole"],["stone","introduce","driver","spot","lack","ice","boat","distance","wood"],["truck","handle","tradition","village","refuse","gain","hide","gold","club","farm"]],"七下 第 6 課":[["independent","contract","crowd","express","guard","deliver","wild","flight","quick","earn"],["guest","sample","tiny","title","count","marry","path","principle","survive"],["lift","gather","limit","fit","insist","comment","responsible","regular","spread","ignore"]],"八上 第 1 課":[["anybody","review","speed","influence","female","youth","broad","suit","blow","shoe"],["hey","promise","bone","active","remind","victory","internet","negative","depend"],["direct","daily","fair","pair","hire","search","primary","progress","lady","damage"]],"八上 第 2 課":[["male","alive","football","theater","army","shut","extra","welcome","danger","rain"],["desire","respect","nod","leaf","engine","importance","metal","fat","disappear"],["enemy","soul","impossible","meaning","married","instrument","temperature","belong","advice","empty"]],"八上 第 3 課":[["novel","storm","mark","difficulty","bridge","accident","cash","beauty","unique","link"],["select","appreciate","hardly","file","duty","sheet","mix","slow","wake"],["ourselves","guide","snow","steal","blame","golf","crazy","branch","ancient","manner"]],"八上 第 4 課":[["silence","golden","motion","solve","fee","equal","hall","host","trust","ocean"],["mirror","complain","secret","rare","tank","anywhere","master","wing","beer"],["tear","doubt","hero","cloud","winner","pepper","aim","dish","everywhere","divide"]],"八上 第 5 課":[["upper","rush","employ","match","emphasize","proud","waste","mass","bomb","wheel"],["cable","narrow","cream","succeed","reject","talent","campus","plus","hi"],["passenger","knock","journalist","climate","childhood","emotion","universe","recover","factory","roof"]],"八上 第 6 課":[["diet","shout","silent","wedding","bother","desert","shall","double","sand","print"],["formal","album","arrange","lock","stream","sale","hello","potato","elect"],["ordinary","glad","iron","priest","inspire","kiss","symbol","bean","usual","anger"]],"八下 第 1 課":[["command","nervous","pray","tower","toy","coast","silver","flag","gentleman","corn"],["throat","dig","pan","poem","grandmother","stomach","mail","false","channel"],["tube","quit","speaker","advise","onion","highway","hip","valuable","minor","vacation"]],"八下 第 2 課":[["yell","distant","drama","sweep","ceiling","button","super","fence","furniture","string"],["electric","assistant","latter","chart","detect","salad","pause","valley","platform"],["god","sink","fault","confident","sudden","tongue","rub","entrance","net","deer"]],"八下 第 3 課":[["pollution","oven","pale","musician","ill","shelf","grandfather","gesture","custom","satisfy"],["pile","trace","meter","hunter","ski","painful","friendship","mall","humor"],["tent","asleep","menu","helicopter","curious","downtown","principal","cotton","yours","nut"]],"八下 第 4 課":[["wound","garage","brush","ease","shore","powder","admire","turkey","mouse","rope"],["chase","brick","painter","courage","slice","captain","tunnel","decrease","gentle"],["invent","interrupt","magic","physics","rent","pump","evil","pleased","secondary","midnight"]],"八下 第 5 課":[["curve","closet","greet","excuse","classical","confuse","airplane","swallow","trap","plain"],["burst","monster","bitter","forgive","basement","maximum","broadcast","curtain","wrist"],["railroad","peaceful","behave","alarm","intelligent","praise","apologize","thumb","horrible","pleasant"]],"八下 第 6 課":[["exit","altogether","needle","ankle","doll","jazz","hers","hug","punish","repair"],["generous","cancel","servant","chin","angel","toilet","precious","dawn","silly"],["pillow","fool","diamond","elder","genius","invitation","treasure","ours","carpet","sail"]],"九上 第 1 課":[["nest","steam","cage","shrimp","wolf","cartoon","bless","calm","ruin","exam"],["biology","whale","terrific","puzzle","mathematics","mechanic","dessert","waist","decorate"],["diary","soap","purse","liquid","bicycle","coin","upstairs","stove","alike","shark"]],"九上 第 2 課":[["instant","colorful","textbook","kingdom","robot","lightning","cure","hunger","regret","carrot"],["vendor","lid","dumb","calendar","beard","straw","chemistry","crowded","fantastic"],["cruel","grape","balloon","homework","prince","rubber","bucket","daddy","brave","zero"]],"九上 第 3 課":[["till","fog","diplomat","butterfly","overseas","clever","loser","worm","thief","locker"],["sailor","cowboy","rob","dragon","crab","vinegar","fancy","soda","goodness"],["geography","ink","backward","comic","sour","slim","dinosaur","excite","pronounce","subway"]],"九上 第 4 課":[["skinny","tub","theirs","strawberry","semester","downstairs","jam","ambulance","supper","absent"],["frighten","poison","omit","vocabulary","goodbye","lamb","triangle","mat","hop"],["flu","umbrella","mosquito","obey","aloud","skate","ma'am","foolish","recycle","ant"]],"九上 第 5 課":[["revise","bark","castle","microwave","printer","lick","advertisement","humble","bundle","princess"],["halloween","dial","kindergarten","cereal","scarf","pumpkin","cough","honesty","hammer"],["jealous","sore","nephew","freezing","flashlight","backpack","underwear","slender","necklace","blouse"]],"九上 第 6 課":[["lettuce","grandson","vest","rude","clap","deaf","barbecue","puppy","seafood"],["sincere","loaf","marvelous","chess","cabbage","eve","cafeteria","fry","metro","trousers"],["sneakers","energetic","embarrass","napkin","freezer","burger","glue","selfish","sleepy"]],"九下 第 1 課":[["niece","bathe","oneself","fashionable","surf","pardon","volleyball","bowling","china"],["pigeon","bill","thunder","softball","dolphin","scenery","frank","weekday","buffet","jog"],["lantern","railway","haircut","handkerchief","envy","dresser","granddaughter","minus","heater"]],"九下 第 2 課":[["dizzy","flute","beginner","greedy","trumpet","pajamas","pineapple","barber","spaghetti"],["alphabet","pollute","drugstore","fridge","magician","doughnut","donkey","mango","jeep","dryer"],["mommy","underline","armchair","humorous","careless","kitten","parrot","rectangle","snail"]],"九下 第 3 課":[["tofu","thirsty","humid","faucet","saucer","watermelon","hanger","liter","swan"],["stormy","ketchup","childish","skillful","crayon","dishonest","bookcase","naughty","foggy","teapot"],["childlike","swimsuit","brunch","cockroach","toothbrush","stairs","chubby","diligent","dumpling"]],"九下 第 4 課":[["stationery","panda","raincoat","kangaroo","housework","papaya","sneaky","considerate","talkative"],["cola","homesick","bye","stingy","tangerine","toothache","stomachache","queen","eagle","america"],["an","congratulation","kilometer","latest","ox","s","sports","woods","yourselves"]]};
+  // 這一段的會考加強組：用字串對 allP()（大小寫不分），字庫記在會考（cap）；已經學過的字不算新字
+  function lmCapGr(d, l, ws) {
+    const idOf = new Map(allP().map(w => [w.w.toLowerCase(), w.id])), p = plan();
+    const ids = [...new Set(ws.map(w => idOf.get(String(w).toLowerCase())).filter(Boolean))]; if (!ids.length) return null;
+    const b = { all: true, deck: 'cap', jh: true, les: l + '・會考加強', n: 1, capx: 1 }, newIds = ids.filter(id => !p.seen.has(id));
+    return { b, g: 0, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length, dueToday: ids.some(id => p.dueIds.has(id)), done: false };
   }
   // 一課分 3 段走（2026-12-21 使用者：固定 1/3 課，不給選；想多念就直接按「繼續念下一段」）
   const lmPer = () => 1;
-  const lmPN = (l, n, D) => `${String(l).replace(/^[七八九][上下] /, '')}-${n}/${D}`;   // 「第 5 課-1/3」
+  const lmPN = (l, n, D) => `${String(l).replace(/^(高[一二三]|[七八九])[上下] /, '')}-${n}/${D}`;   // 「第 5 課-1/3」
   // 跟讀＝加分站（2026-12-21 使用者）：可以跳過（R.sk），跳過照樣過關；過關只看單字、複習、文法
-  const lmOpt = st => st.t === 'spk';
+  const lmOpt = st => st.t === 'spk' || !!st.old;
   const lmFinAll = (R, steps) => steps.every(st => lmOpt(st) || lmIsDone(R, st));
   const lmNext = (R, steps) => steps.find(st => !lmIsDone(R, st) && !(lmOpt(st) && (R.sk || {})[st.k]));
   // 今天的份走完了：前一天的每一步都做完、而且是今天做完的，還沒按「還想多走一段」→ 停下來（皮皮紮營）
@@ -5120,6 +5149,27 @@
     const w = st.filter(x => x.t === 'word').reduce((a, x) => a + ((x.gr || {}).ids || []).length, 0);
     const f = st.filter(x => x.t === 'gram').reduce((a, x) => a + (x.parts || []).reduce((b, p) => b + p.fs.length, 0), 0);
     return { w, f, min: Math.max(5, Math.round(w * 0.6 + f * 1.5 + 3)) };
+  }
+  // 一站大約幾分鐘：單字 0.6 分／字、複習 3 分、文法 1.5 分／式（加總複習 2 分）
+  function lmMin(st) {
+    if (st.t === 'word') return ((st.gr || {}).ids || []).length * 0.6;
+    if (st.t === 'rev') return 3;
+    if (st.t === 'spk') return 4;
+    if (st.t === 'anim') return 8;   // 短文：讀＋答題約 8 分鐘   // 跟讀一段約 4 分鐘
+    if (st.t === 'gram') return st.parts ? st.parts.reduce((a, p) => a + p.fs.length * 1.5 + (p.rev ? 2 : 0), 0) : (st.ids || []).length * 6;
+    return 0;
+  }
+  // 這一段的資訊，畫進地圖裡（2026-12-22 使用者：不要另外一張卡；時間放左上角，獎勵放終點）
+  function lmInfo(d, l, R, steps, vd, D, dnA) {
+    const vs = steps.filter(x => (x.day || 1) === vd), need = vs.filter(x => !lmOpt(x));
+    const left = Math.round(vs.filter(x => !dnA[steps.indexOf(x)] && !x.old && !(x.t === 'spk' && (R.sk || {})[x.k])).reduce((a, x) => a + lmMin(x), 0)), all = need.every(x => dnA[steps.indexOf(x)]);
+    const gm = lmGameOn(), last = vd === D, pz = (R.pz || {}), got = last ? !!R.fin : !!pz[vd];
+    const prev = pz[vd - 1], cb = gm && vd > 1 && prev && ymd(new Date(prev)) === ymd() && !(R.cb || {})[vd] ? lmCbAmt(vd) : 0;
+    const rw = got ? [] : [...(gm ? ['🎰 特級天機寶鼎 ×1'] : []), ...(last && gm ? ['🧰 寶箱'] : []), ...(cb ? [`⚡ 再送 💰${cb.toLocaleString()}`] : [])];
+    return {
+      time: `<div class="lm-time">${all ? '✓ 這段完成' : `⏱ 約 <b>${Math.max(1, left)}</b> 分鐘`}</div>`,
+      rw, gift: top => rw.length ? `<button class="lm-gift" id="lmGift" style="top:${top}px" aria-label="完成這一段的獎勵"><span>🎁</span><small>${gm ? `🎰×1${last ? '＋🧰' : ''}${cb ? `<br>+💰${cb.toLocaleString()}` : ''}` : ''}</small></button>` : ''
+    };
   }
   function lmPartDone(d, l, n, steps) {
     const s = lmSt(), R = lmRec(s, d, l); R.pz = R.pz || {}; R.pz[n] = Date.now(); R.t = Date.now(); save(s);
@@ -5165,6 +5215,7 @@
   const lmGramDone = ids => { const g = load().gram || {}, m = g.m || {}; return ids.every(id => (m[id] || {}).ok); };   // 練熟（總複習過關）才算
   function lmIsDone(R, st) {
     if (R.s[st.k]) return true;
+    if (st.t === 'anim') { try { return !!(load().animd || {})[st.aid] || !!(R.sk || {})[st.k]; } catch (e) { return false; } }
     if (st.t === 'gram' && st.parts) return st.parts.every(p => lmGPartDone(R, p));
     if (st.t === 'gram') return lmGramDone(st.ids);   // 文法：之前在文法頁練完過也算
     return false;
@@ -5218,7 +5269,7 @@
       spFsReq();
       openVid(st.seg.vid);
     } else if (st.t === 'word') {
-      const gr = jhGroups(d, plan()).find(g => g.b.les === l && g.g === st.gr.g) || st.gr;
+      const gr = st.capx ? st.gr : jhGroups(d, plan()).find(g => g.b.les === l && g.g === st.gr.g) || st.gr;
       const p = { mode: 'all', groups: [gr], lm, i0: at ? at.i || 0 : 0 };
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'rev') {
@@ -5226,6 +5277,19 @@
       if (!left.length) { lmMark(d, l, st.k); toast(gs.length ? '今天的複習已經做完了 ✓' : '今天沒有到期的複習，這一步自動完成 ✓', 2500); return lmGo(d, l); }
       p.groups = gs; p.lm = lm; p.i0 = at ? at.i || 0 : 0;
       play(p, gs.indexOf(left[0]), at ? at.si || 0 : 0);
+    } else if (st.t === 'anim') {
+      if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
+      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${/^ltshort_/.test(st.aid) ? 'hs/' + st.aid.replace(/^ltshort_/, '') : 'anim/' + st.aid.replace(/^anim_/, '')}" title="短文" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
+      document.getElementById('lmBk').onclick = () => { window.removeEventListener('message', onDone); lmOpen(d, l); };
+      const onDone = e => {
+        const x = e.data || {}; if (x.type !== 'wordshu-novel-quiz-done' || x.chapter !== st.aid) return;
+        setTimeout(() => {   // 原本的程式先記 animd，再看有沒有過 7 成
+          if (!(load().animd || {})[st.aid]) return;
+          window.removeEventListener('message', onDone); lmMark(d, l, st.k);
+          toast('📗 閱讀完成 👏 回地圖開寶箱', 2500); setTimeout(() => lmGo(d, l), 2500);
+        }, 600);
+      };
+      window.addEventListener('message', onDone);
     } else if (st.t === 'gram') {
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }   // 手機上一頁：回地圖
       screen(`<div class="stack" id="cnrList"><div class="row" id="lmGramHd" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・文法</b></div><div class="stack" id="gramRoot"><p class="muted">載入中…</p></div></div>`, { crumb: '學習地圖' });
@@ -5296,11 +5360,17 @@
     try { if (first && typeof Game !== 'undefined' && Game.lmChest && (!Game.on || Game.on())) chest = Game.lmChest(); } catch (e) { /* */ }
     const spin = first && lmPer() ? lmSup() : false;   // 最後一段也送特級天機寶鼎（加上寶箱）
     let bonus = 0; try { const D = Math.max(1, ...steps.map(x => x.day || 1)); if (first && D > 1) bonus = lmStreak(d, l, D); } catch (e) { /* */ }
-    const T = { spk: '跟讀', word: '單字', rev: '複習', gram: '文法' };
+    const T = { spk: '跟讀', word: '單字', rev: '複習', gram: '文法', anim: '閱讀' };
     lmOpen(d, l, { fin: true, chest, spin, bonus, d, n: steps.length, what: [...new Set(steps.map(x => T[x.t]))].join('、') });
   }
   /* ---------- 地圖分頁（最前面的「地圖」）：可愛的關卡小路，皮皮站在現在這一步；點任何一關可以跳過去 ---------- */
   const LM_CSS = `.lm-pick{display:flex;gap:8px;margin:2px 0 6px}.lm-pick select{font:inherit;font-size:17px;padding:8px 10px;border-radius:14px;border:2px solid #ffd8a8;background:#fffaf2;flex:1;min-width:0;font-weight:700;color:#7a4b12}
+.lm-gift{position:absolute;left:calc(50% + 58px);z-index:3;border:0;background:none;padding:0;text-align:center;cursor:pointer;animation:lmHop 1.4s ease-in-out infinite;max-width:calc(50% - 64px)}.lm-gift span{display:block;font-size:44px;line-height:1;filter:drop-shadow(0 4px 0 #0002)}.lm-gift small{display:inline-block;margin-top:2px;background:#fff9db;border:2px solid #fcc419;border-radius:10px;padding:1px 6px;font-size:12px;font-weight:800;color:#8a5a14;line-height:1.35;white-space:nowrap}.lm-gift small:empty{display:none}
+.lm-time{position:absolute;left:10px;top:10px;z-index:3;background:#fffdf5;border:2px solid #f1d7b0;border-radius:14px;padding:4px 10px;font-size:14px;font-weight:800;color:#8a5a14;box-shadow:0 3px 0 #e9d3a6}.lm-time b{font-size:22px;color:#e8590c}
+.lm-rw{margin:4px auto 0;display:inline-block;background:#fff9db;border:2px solid #fcc419;border-radius:12px;padding:3px 8px;font-size:13px;line-height:1.5;color:#8a5a14;white-space:nowrap}
+.lm-skp{position:absolute;margin-left:30px;z-index:3;border:2px solid #ffc078;background:#fff4e6;color:#d9480f;border-radius:12px;padding:3px 9px;font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #ffd8a8}
+.lm-foot .lm-go{font-size:15px;padding:8px 6px;min-height:0;white-space:nowrap;box-shadow:0 3px 0 rgba(0,0,0,.18)}.lm-foot .lm-go small{display:none}
+.lm-kbd{display:none;font:700 10px/1 system-ui,sans-serif;background:#fff3;border:1px solid #fff8;border-radius:5px;padding:2px 4px;margin-right:6px;vertical-align:2px}@media (hover:hover) and (pointer:fine){.lm-kbd{display:inline-block}.lm-n:hover .lm-c{transform:scale(1.08)}}.lm-n[data-t="anim"]{--c1:#d3f9d8;--c2:#40c057}
 .lm-hd{display:flex;align-items:center;gap:10px;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 3px 0 #f1d7b0;border:2px solid #ffe8cc}
 .lm-hd b{font-size:20px;color:#5c3b0b}.lm-hd small{display:block;color:#8a6d4b;font-size:13px;margin-top:1px}
 .lm-pc{margin-left:auto;display:flex;gap:3px;align-items:center}.lm-pc i{width:12px;height:12px;border-radius:50%;background:#eadfcf;display:block}.lm-pc i.on{background:#51cf66;box-shadow:0 0 0 2px #d3f9d8}
@@ -5376,10 +5446,12 @@
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
     toList('', 'map');
   }
-  const lmLesList = d => [...new Set(((DECKS()[d] || {}).words || []).map(x => x.les).filter(x => /第 \d+ 課$/.test(x || '')))];
+  const lmLesList = d => { const L = [...new Set(((DECKS()[d] || {}).words || []).map(x => x.les).filter(x => (d === 'hsg' ? /(第 \d+ 課|Review \d+)$/ : /第 \d+ 課$/).test(x || '')))]; return d === 'hsg' ? L.sort((a, b) => lmHsCh(a) - lmHsCh(b)) : L; };
+  // 高中龍騰：照小說章節排（每冊 12 章：L1–3、R1、L4–6、R2、L7–9、R3），一章一課（2026-12-22 使用者）
+  const lmHsCh = l => { const M = String(l).match(/^高([一二三])([上下]) (?:第 (\d+) 課|Review (\d+))$/); if (!M) return 999; const b = '一二三'.indexOf(M[1]) * 2 + (M[2] === '上' ? 0 : 1), n = M[3] ? +M[3] : 0, r = M[4] ? +M[4] : 0; return b * 12 + (n ? n + Math.floor((n - 1) / 3) : r * 4); };
   // 有進行中（走過、還沒走完）的課
   const lmActive = () => { try { const s = load(), c = (s.lmap || {}).cur, R = c && ((s.lmap.L || {})[lmKey(c.d, c.l)]); return !!(R && (!R.fin || (R.r || 0) > R.fin) && (Object.keys(R.s || {}).length || R.at)); } catch (e) { return false; } };
-  let lmVD = null;   // 地圖正在看第幾段（null＝現在那一段）
+  let lmVD = null, lmAfterFin = null;   // lmAfterFin：按了「下一課」（跳過閱讀）→ 開完寶箱到下一課   // 地圖正在看第幾段（null＝現在那一段）
   async function lmShow(head) {
     screen(`<div class="stack" id="cnrList">${head}<div id="lmRoot"><p class="muted center" style="margin-top:30px">讀取這一課的路線…</p></div></div>`, { crumb: '學習地圖' });
     bindHead('map');
@@ -5407,7 +5479,7 @@
     const ni = nx && !rest ? vs.indexOf(nx) : -1;
     const dayFin = x => steps.filter(s => (s.day || 1) === x).every(s => lmOpt(s) || dnA[steps.indexOf(s)]);
     const lastDay = vd === D, away = per && nx ? lmAway(R) : 0;
-    const deckName = k => ((DECKS()[k] || {}).name || k).replace(/^國中・/, '國中 ');
+    const deckName = k => ((DECKS()[k] || {}).name || k).replace(/^(國中|高中)・/, '$1 ');
     const noVid = !steps.some(st => st.t === 'spk');
     const rowH = 112, top0 = 112, xs = [26, 64, 34, 72, 40, 66, 28, 60], H = top0 + vs.length * rowH + 110;
     const pts = vs.map((st, i) => [xs[i % xs.length], top0 + i * rowH]);
@@ -5418,10 +5490,12 @@
     const decs = pts.map((p, i) => `<span class="lm-dec" style="left:calc(${p[0] < 50 ? 78 + (i % 3) * 5 : 6 + (i % 3) * 4}% - 13px);top:${p[1] - 20 + (i % 2) * 26}px">${DEC[(i + vd * 3) % DEC.length]}</span>`).join('');
     const showPip = isToday && (ni >= 0 || dDone);
     const pipAt = ni >= 0 ? pts[ni] : endP;
+    const pvP = ni > 0 ? pts[ni - 1] : null, pipX = ni < 0 ? 50 : Math.max(14, Math.min(80, pipAt[0] + 28 * (pvP ? (pvP[0] > pipAt[0] ? -1 : 1) : pipAt[0] < 50 ? 1 : -1)));   // 皮皮站在離上一站遠的那一邊
     const nxL = LL[LL.indexOf(l) + 1] || '';   // 下一課
-    const endHtml = lastDay ? `${lmChest(fin)}${fin ? '本課完成！' : '本課終點'}` : `<div style="font-size:46px;line-height:1">${dDone ? '🎉' : '🚩'}</div>${esc(lmPN(l, vd, D))}${dDone ? ' 完成！' : ''}`;
-    const bub = !isToday ? '' : ni >= 0 ? (lmOpt(vs[ni]) ? '加分站，可跳過' : nDone ? '接著走！' : vd > 1 ? `${vd}/${D}，出發！` : '出發囉！') : '';
-    const spkSub = st => sk[st.k] && !dnA[steps.indexOf(st)] ? '已跳過・加分站' : '加分站・可跳過';
+    const lmIf = lmInfo(d, l, R, steps, vd, D, dnA);
+    const endHtml = (lastDay ? `${lmChest(fin)}${fin ? '本課完成！' : '本課終點'}` : `<div style="font-size:46px;line-height:1">${dDone ? '🎉' : '🚩'}</div>${esc(lmPN(l, vd, D))}${dDone ? ' 完成！' : ''}`) + '';
+    const bub = !isToday ? '' : ni >= 0 ? (vs[ni].old ? '可以補念' : vs[ni].t === 'spk' ? '先跟讀！' : vs[ni].t === 'anim' ? '來閱讀！' : nDone ? '接著走！' : vd > 1 ? `${vd}/${D}，出發！` : '出發囉！') : '';
+    const spkSub = st => sk[st.k] && !dnA[steps.indexOf(st)] ? '已跳過' : '看影片念出來';
     root.innerHTML = `
       <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
         <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>
@@ -5429,7 +5503,7 @@
       <div class="lm-hd"><div><b>${esc(l)}</b><small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　（每次念 1/${D} 課）` : noVid ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : '跟讀 → 單字，一段一段走'}</small></div>
         ${per && D > 1 ? `<div class="lm-days">${Array.from({ length: D }, (_, i) => i + 1).map(n => `<button data-day="${n}" class="${n === vd ? 'on ' : ''}${dayFin(n) ? 'ok' : n === today ? 'now' : ''}">${dayFin(n) ? '✓' : n}</button>`).join('')}</div>`
           : `<div class="lm-pc" title="${nDone} / ${vs.length}">${vs.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div>`}</div>
-      <div class="lm-map" id="lmMap" style="height:${H}px">
+      <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}
         <div class="lm-cloud" style="left:8%;top:18px"></div><div class="lm-cloud" style="left:62%;top:34px;animation-delay:-6s;transform:scale(.8)"></div>
         <svg class="lm-road" viewBox="0 0 100 ${H}" preserveAspectRatio="none">
           <path d="${curve(all)}" fill="none" stroke="#e9d3a6" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:30px"/>
@@ -5438,16 +5512,19 @@
           ${doneP.length > 1 ? `<path d="${curve(doneP)}" fill="none" stroke="#8ce99a" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:14px;opacity:.85"/>` : ''}</svg>
         ${decs}
         ${vs.map((st, i) => `<button class="lm-n ${dn[i] ? 'done' : i === ni ? 'now' : 'todo'}${lmOpt(st) ? ' opt' : ''}" data-k="${esc(st.k)}" data-t="${st.t}" style="left:${pts[i][0]}%;top:${pts[i][1] - (i === ni ? 40 : 35)}px">
-          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${lmOpt(st) ? `<span class="lm-s">${dn[i] ? '加分站 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : ''}</button>`).join('')}
-        ${showPip ? `<div class="lm-pip" style="left:${pipAt[0] + (ni < 0 ? 0 : pipAt[0] < 50 ? 17 : -17)}%;top:${pipAt[1] - (ni < 0 ? 100 : 84)}px">${LM_PIP}</div>` : ''}
-        ${showPip && bub ? `<div class="lm-bub" style="left:${pipAt[0] + (ni < 0 ? 8 : pipAt[0] < 50 ? 17 : -17)}%;top:${pipAt[1] - (ni < 0 ? 98 : 82)}px">${bub}</div>` : ''}
-        <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>
+          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : ''}</button>`).join('')}
+        ${showPip ? `<div class="lm-pip" style="left:${ni < 0 ? pipAt[0] : pipX}%;top:${pipAt[1] - (ni < 0 ? 100 : 40)}px">${LM_PIP}</div>` : ''}
+        ${showPip && bub ? `<div class="lm-bub" style="${ni < 0 ? `left:${pipAt[0] + 8}%;top:${pipAt[1] - 98}px` : `left:${pipX}%;top:${pipAt[1] + 26}px;margin-left:0;transform:translateX(-50%)`}">${bub}</div>` : ''}
+        ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 60}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
+        <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${lmIf.gift(endP[1] - 70)}
       </div>
       <p class="lm-tip">${per && D > 1 ? '右上的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>
       ${rest ? `<div class="lm-foot"><div class="lm-rest">🏕 今天的份完成！明天再來<small>明天：第 ${nx.day} 天</small></div><button class="lm-more" id="lmMore">還想多走一段 ▶</button></div>`
+        : fin && steps.some(x => x.t === 'anim' && !lmIsDone(R, x)) ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmAnimGo"><kbd class="lm-kbd">Enter</kbd>▶ 繼續：閱讀<small>讀短文、答題</small></button>${nxL ? `<button class="lm-go lm-again" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
         : fin ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go lm-again" id="lmGo">🔁 這一課再走一次<small>${nxL ? '從第 1 關重新走' : '從第 1 關重新走（背過的字、複習排程不會變）'}</small></button>${nxL ? `<button class="lm-go" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
-        : `<div class="lm-foot"><button class="lm-go" id="lmGo">▶ ${lmOpt(nx) ? `${esc(nx.name)}（加分站）` : `${nDone || R.at ? '繼續' : '開始'}：${esc(nx.name)}`}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub && !lmOpt(nx) ? `<small>${esc(nx.sub)}</small>` : ''}</button>${lmOpt(nx) ? `<button class="lm-more" id="lmSkip">⏭ 跳過跟讀，直接背單字</button>` : ''}</div>`}`;
+        : `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmGo"><kbd class="lm-kbd">Enter</kbd>▶ ${Object.keys(R.s || {}).length || R.at || Object.keys(R.sk || {}).length ? '繼續' : '開始'}：${esc(nx.name)}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub && !lmOpt(nx) ? `<small>${esc(nx.sub)}</small>` : ''}</button>${nxL ? `<button class="lm-go lm-again" id="${nx.t === 'anim' ? 'lmNxA' : 'lmNx'}">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`}`;
     if (ni > 1) setTimeout(() => { const n = root.querySelector('.lm-n.now'); if (n && n.isConnected) window.scrollTo({ top: window.scrollY + n.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); }, 250);
+    { const g = root.querySelector('#lmGift'); if (g) g.onclick = () => toast('🎁 完成這一段可以得到：' + lmIf.rw.join('、'), 3500); }
     root.querySelector('#lmD').onchange = e => { const v = e.target.value, L2 = lmLesList(v), s = lmSt(), c = s.lmap.cur || {}; const ls = L2.includes(localStorage.getItem('cnrJhLes:' + v)) ? localStorage.getItem('cnrJhLes:' + v) : L2[0]; s.lmap.cur = { d: v, l: ls, t: c.t || 0 }; save(s); lmVD = null; lmShow(head); };
     root.querySelector('#lmL').onchange = e => { const s = lmSt(), c = s.lmap.cur || {}; s.lmap.cur = { d, l: e.target.value, t: c.t || 0 }; save(s); lmVD = null; lmShow(head); };
     const gb = root.querySelector('#lmGo');
@@ -5455,7 +5532,17 @@
       if (fin) { if (!confirm('這一課要重新走一次嗎？（背過的字、複習排程都不會變）')) return; const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.s = {}; delete R2.at; delete R2.sk; delete R2.gf; delete R2.more; R2.t = R2.r = Date.now(); save(s2); lmVD = null; return lmShow(head); }
       lmRun(d, l, nx);
     };
+    if (!window.lmEnterOn) { window.lmEnterOn = 1; document.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const r = document.getElementById('lmRoot'); if (!r || !r.isConnected || r.offsetParent === null) return;
+      const a = document.activeElement; if (a && a !== document.body && /^(INPUT|SELECT|TEXTAREA|BUTTON|A|IFRAME)$/.test(a.tagName)) return;
+      if (document.querySelector('.lm-fin, .modal, dialog[open], [role=dialog]')) return;
+      const b = r.querySelector('#lmAnimGo') || r.querySelector('#lmGo'); if (!b || !b.querySelector('.lm-kbd')) return;   // 再走一次沒有 Enter 標記，不會被 Enter 按到
+      e.preventDefault(); b.click();
+    }); }
     { const nb = root.querySelector('#lmNx'); if (nb) nb.onclick = () => { lmVD = null; lmOpen(d, nxL); }; }
+    { const nb = root.querySelector('#lmNxA'); if (nb) nb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.sk = R2.sk || {}; R2.sk[nx.k] = Date.now(); R2.t = Date.now(); save(s2); lmAfterFin = { d, l: nxL }; lmVD = null; lmGo(d, l); }; }
+    { const ab = root.querySelector('#lmAnimGo'); if (ab) ab.onclick = () => { const st = steps.find(x => x.t === 'anim'); if (st) lmRun(d, l, st); }; }
     { const sb = root.querySelector('#lmSkip'); if (sb) sb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.sk = R2.sk || {}; R2.sk[nx.k] = Date.now(); R2.t = Date.now(); save(s2); lmGo(d, l); }; }
     root.querySelectorAll('[data-day]').forEach(b => { b.onclick = () => { const n = +b.dataset.day; lmVD = n === today ? null : { k: lmKey(d, l), n }; lmShow(head); }; });
     { const mb = root.querySelector('#lmMore'); if (mb) mb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.more = ymd(); R2.t = Date.now(); save(s2); lmVD = null; lmGo(d, l); }; }
@@ -5487,7 +5574,7 @@
       for (let i = 0; i < 40; i++) { const cf = document.createElement('i'); cf.className = 'lm-cf'; cf.style.cssText = `left:${Math.random() * 100}vw;background:${C[i % 5]};animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * 0.6}s`; f.appendChild(cf); }
       setTimeout(() => { const b = f.querySelector('#lmFinOk'); if (b) b.hidden = false; }, 600 + got.length * 350);
     }, 1300);
-    f.querySelector('#lmFinOk').onclick = () => f.remove();
+    f.querySelector('#lmFinOk').onclick = () => { f.remove(); if (lmAfterFin) { const x = lmAfterFin; lmAfterFin = null; lmVD = null; lmOpen(x.d, x.l); } };
   }
   // 影片看完（學習地圖的跟讀那一步）：這一步算完成，蓋在影片上「下一步」，3 秒沒選就自動接下一步
   // ── 今日任務地圖（2026-12-21 使用者「我覺得地圖頁面太可愛了今日任務是不是應該也要一樣可愛」）──
