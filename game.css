@@ -685,3 +685,4 @@ main { padding-bottom: 96px; }
 .g-home { flex-wrap: wrap; } .g-home > .g-qxbar { order: 9; flex: 1 0 100%; margin: 0; }   /* 首頁清心印提示：自己一整行放最下面（2026-12-21） */
 .g-mat { display: block; font-size: 13px; line-height: 1.5; } .g-mat.ok { color: #2b8a3e; } .g-mat.no { color: #e03131; font-weight: 700; } .g-mat.alt { color: #868e96; } .g-rfbtns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }   /* 一階淬鍊材料清單（2026-12-21） */
 .g-rf.g-rfm { flex-wrap: wrap; } .g-rf.g-rfm > .g-item-txt { flex: 1 1 0; min-width: 0; } .g-rf.g-rfm > .g-rfbtns { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; } .g-rfbtns .btn { flex: 1 1 auto; } .g-rfbtns .btn:not(.primary) { border: 1px solid #adb5bd; }
+.g-bagnew { position:absolute; top:-6px; left:-6px; z-index:2; background:#e03131; color:#fff; font:800 11px/1 sans-serif; padding:3px 6px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.3); }   /* 儲物袋：沒看過的道具（預覽 2026-12-22） */

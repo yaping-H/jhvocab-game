@@ -1809,9 +1809,12 @@ const Game = (() => {
   // 🎒 儲物袋（2026-12-20 使用者「應該要有一個寶物空間」「每個寶物也可以有描述」）：機緣道具、丹藥材料、法寶三格
   function showBag(back) {
     const got = t => nit(t.k) || (G.itg || {})[t.k];
-    const card = (e, n, cnt, d, dim) => `<div class="g-item" style="${dim ? 'opacity:.55' : ''}"><div class="g-item-pic" style="font-size:2em;display:flex;align-items:center;justify-content:center;${dim === true ? 'filter:grayscale(1) brightness(0);opacity:.35' : ''}">${e}</div><div class="g-item-txt"><b>${n}${cnt != null ? `　<span style="color:#b26a00">× ${cnt}</span>` : ''}</b><span class="muted">${d}</span></div></div>`;
+    // 預覽（2026-12-22 使用者「只要買不到的應該在某個地方 裡面就會有 只是0」）：全部道具都列出來，沒有的灰色 ×0；沒看過的加「新」，點一下就消失（G.bagSeen）
+    const firstBag = !G.bagSeen; G.bagSeen = G.bagSeen || {};
+    const isNew = k => k && !G.bagSeen[k];
+    const card = (e, n, cnt, d, dim, k) => `<div class="g-item g-bagc" ${k ? `data-bk="${k}"` : ''} style="position:relative;${dim ? 'opacity:.55' : ''}">${isNew(k) ? '<span class="g-bagnew">新</span>' : ''}<div class="g-item-pic" style="font-size:2em;display:flex;align-items:center;justify-content:center;${dim === true ? 'filter:grayscale(1) brightness(0);opacity:.35' : ''}">${e}</div><div class="g-item-txt"><b>${n}${cnt != null ? `　<span style="color:#b26a00">× ${cnt}</span>` : ''}</b><span class="muted">${d}</span></div></div>`;
     const mats = [
-      ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前在「要帶什麼道具」勾選。戰鬥中可用，打完不會少。'],
+      ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前在「要帶什麼道具」勾選。戰鬥中可用，打完不會少。<br>📍 取得：玄鐵爐用紅豆丹碎片煉、拍賣區、別人送'],
       ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`],
       ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片＋1 顆極品靈石。'],
       ['📜', '字訣碎片', G.zf || 0, zjLv() >= 11 ? '已經突破成字訣術・圓滿了。' : `字訣術練到第 10 層以後，放 ${ZJ_NEED} 片進玄鐵爐突破成字訣術・圓滿。`],
@@ -1819,11 +1822,15 @@ const Game = (() => {
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
       ['🎟️', '活動券', tkLeft(), '參加活動用。'],
-      ...Object.keys(DY).filter(k => (G.dy || {})[k]).map(k => [DY[k][0], DY[k][1], G.dy[k], DY[k][2] + '。特級天機寶鼎抽到的。']),
+      ...Object.keys(DY).map(k => [DY[k][0], DY[k][1], (G.dy || {})[k] || 0, DY[k][2] + '。<br>📍 取得：特級天機寶鼎有機會抽到', undefined, 'dy:' + k]),
       ['🎫', '特級活動券', G.ticket2 || 0, '參加靈魚池音樂會用。每天累計練完 3 組（要有複習）送 1 張。'],
-      ...(YS().frag ? [['⏳', '御時碎片', YS().frag, `文法練時態，每一式第一次練完得 1 片（不會消耗）。${ysTxt()}`]] : []),
-      ...(G.hg ? [['⌛', '光陰沙', hgLeft(), `跟讀念完一整部影片得 1 份（已得 ${G.hg} 份、用掉 ${G.hgu || 0} 份）。到靈魚池按「⌛ 撒一份光陰沙」，整缸的魚 24 小時長得更快。`]] : []),
+      ['⌛', '光陰沙', hgLeft(), `到靈魚池按「⌛ 撒一份光陰沙」，整缸的魚 24 小時長得更快。${G.hg ? `（已得 ${G.hg} 份、用掉 ${G.hgu || 0} 份）` : ''}<br>📍 取得：跟讀念完一整部影片得 1 份`, undefined, 'hg'],
+      YS().frag ? ['⏳', '御時碎片', YS().frag, `文法練時態，每一式第一次練完得 1 片（不會消耗）。${ysTxt()}`, undefined, 'ys:got'] : ['⏳', '？？？', null, '似乎與時間有關……', true, 'ys'],
     ];
+    // 特殊寶石＝靈魚池寶石（存在靈魚池存檔）：一階淬鍊材料，也可以換金幣
+    const TG = [['clown', '珊瑚石', '小丑魚', '武器 鐵→玄鐵'], ['tang', '藍寶石', '藍倒吊', '武器 鑽石→青冥'], ['jelly', '紫水晶', '水母', '武器 星耀→紫霄'], ['gold', '金幣石', '金魚', '護具 玄鐵級'], ['angel', '月光石', '神仙魚', '護具 青冥級'], ['puffer', '琥珀', '河豚', '護具 紫霄級']];
+    const tg = sp => { try { return typeof Tank !== 'undefined' && Tank.gems ? Tank.gems(sp) : 0; } catch (e) { return 0; } };
+    const gemsC = TG.map(([sp, n, f, u]) => card('💎', n, tg(sp), `一階淬鍊材料（${u}，每件 3 顆），也可以在靈魚池商店換金幣。<br>📍 取得：養${f}，每天餵飽在缸底撿`, tg(sp) ? false : 'fade', 'gem:' + sp));
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
     const treas = [
       G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true),
@@ -1838,14 +1845,18 @@ const Game = (() => {
       <h2 style="margin:0">🎒 儲物袋</h2>
       <h3 style="margin:6px 0 0">📖 機緣道具 ${NIT.filter(got).length} / ${NIT.length}</h3>
       <p class="muted small" style="margin:0">${NIT.every(got) ? '全部找到了！' : '機緣藏在小說裡……讀完故事裡出現它的那一課，它就會來找你。'}</p>
-      <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}${YS().stone ? card(gsPic(), '龜石', null, '溫潤又沉穩的石頭，能讓時間的碎片聚在一起（御時術的契機）。永久持有，不會消耗。') : ''}</div>
+      <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}${YS().stone ? card(gsPic(), '龜石', null, '溫潤又沉穩的石頭，能讓時間的碎片聚在一起（御時術的契機）。永久持有，不會消耗。', false, 'stone:got') : card('🪨', '？？？', null, '傳說有一顆沉穩的石頭，能讓時間的碎片聚在一起……', true, 'stone')}</div>
       <h3 style="margin:6px 0 0">💊 丹藥和材料</h3>
-      <div class="g-shop">${mats.map(x => card(...x, x[2] ? false : 'fade')).join('')}</div>
+      <div class="g-shop">${mats.map(x => card(x[0], x[1], x[2], x[3], x[4] !== undefined ? x[4] : (x[2] ? false : 'fade'), x[5])).join('')}</div>
+      <h3 style="margin:6px 0 0">💎 特殊寶石</h3>
+      <div class="g-shop">${gemsC.join('')}</div>
       <h3 style="margin:6px 0 0">🏺 法寶</h3>
       <div class="g-shop">${treas.join('')}</div>
       <button class="btn ghost" id="gBack">← 回去</button>
     </div>`);
     $('#gBack').onclick = () => back();
+    if (firstBag) { $$('[data-bk]').forEach(c => { G.bagSeen[c.dataset.bk] = 1; const nb = c.querySelector('.g-bagnew'); if (nb) nb.remove(); }); save(true); }   // 第一次打開：現在列出的都不算新；以後新增的道具才會有「新」
+    $$('[data-bk]').forEach(c => (c.onclick = () => { const nb = c.querySelector('.g-bagnew'); if (!nb) return; nb.remove(); G.bagSeen[c.dataset.bk] = 1; save(true); }));
   }
   function pickCarry(foeName, isBoss, back, go) {
     const L = [];
