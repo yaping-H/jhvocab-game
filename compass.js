@@ -1,13 +1,14 @@
 /* 🧭 傳物羅盤的蓋章（2026-12-22 使用者「一天最多給一個章」「累積十天」）：三個網站共用同一個檔案，只管資料，不畫畫面
    - 規則的字只寫在 RULE；要幾天只寫在 NEED
-   - 蓋章：走完學習地圖一段時，地圖程式呼叫 Compass.mark()（要放在 save(s) 之後，不然會被舊的那份存檔蓋掉）
+   - 蓋章：走完學習地圖一段（地圖程式）或整個今日任務做完（cnnread.js dayStamp）時呼叫 Compass.mark()。一天一個欄位，兩邊都做完、兩台都做完也只有一章
+     （mark 要放在 save(s) 之後，不然會被舊的那份存檔蓋掉）
    - 存在看單字的存檔（<版本>:cnnread）最外層，只加欄位：每一天一個欄位 'cpd:2026-12-22' = 1，啟用是 cpa = 1
      為什麼一天一個欄位、不放在一個物件裡：各網頁和電腦版合併這份存檔時，不認識的欄位會整欄留著，兩台不同天的章自然加在一起；
      放在同一個物件裡，沒更新的網頁合併時只會留下其中一台的
    - 日期用台灣時間；沒做的日子不會歸零；啟用以後不會關掉 */
 (function () {
   if (window.Compass) return;
-  const NEED = 10, RULE = '每天走完學習地圖一段就蓋一章，累積 10 章';
+  const NEED = 10, RULE = '每天走完學習地圖一段，或做完今日任務，就蓋一章（一天最多一章），累積 10 章';
   const VER = (window.SITE && window.SITE.ver) || ((document.querySelector('script[data-ver]') || {}).dataset || {}).ver || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab');   // 和 cnnread.js 同一個算法
   const KEY = VER + ':cnnread', P = 'cpd:', RX = /^cpd:\d{4}-\d\d-\d\d$/;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
@@ -29,7 +30,8 @@
     const s = load(); s.cpa = 1; if (!save(s)) return false;
     fire(); return true;
   }
-  // 以前走完的：地圖存檔真的有記時間的才補（L[課].pz[第幾段]＝那一段走完的時間、fin＝整課走完的時間），其他不猜
+  // 以前走完的：地圖存檔真的有記時間的才補（L[課].pz[第幾段]＝那一段走完的時間、fin＝整課走完的時間），其他不猜。
+  // 今日任務以前沒有記「整個做完」的日子（清心印 qxd 只代表複習做完），所以不補
   (() => {
     const s = load(); let n = 0;
     for (const R of Object.values((s.lmap || {}).L || {})) for (const t of [...Object.values((R || {}).pz || {}), (R || {}).fin]) {

@@ -1446,7 +1446,18 @@
   }
   const QX_COIN = 2000, QX_MAXG = 10;
   const qxGame = () => typeof Game !== 'undefined' && Game.qxSeal && !(Game.on && !Game.on());
+  // 傳物羅盤的章（2026-12-22 使用者「今日任務也給，但不要重複給」）：今日任務整個做完（新字、複習、文法複習，和地圖終點「今日任務完成！」同一個條件）→ 蓋今天的章。
+  // 今天已經有章（例如先走完學習地圖一段）就不會再蓋；今天什麼都沒有要做＝不算
+  function dayStamp(onMap) {
+    try {
+      if (!window.Compass) return;
+      const p = plan(); if (p.groups.some(g => !g.done) || (!p.groups.length && !onMap)) return;
+      const go = () => { try { if (!window.Gram) return; const gv = gvPlan(p); if (p.groups.length + gv.length && gv.every(g => g.done)) Compass.mark('daily'); } catch (e) { /* */ } };
+      if (window.Gram) go(); else lmGramLoad().then(go);   // 文法複習要等文法載入才知道有沒有
+    } catch (e) { /* */ }
+  }
   function qxCheck() {
+    dayStamp();
     let q; try { q = qxInfo(); } catch (e) { return; }
     if (!q.M || q.D < q.M || q.got) return;
     const s = load(), t = ymd();
@@ -5943,6 +5954,7 @@
     }
     // 終點
     const rv = qxRv(p), M = rv.length, D = rv.filter(g => g.done).length, allDone = ni < 0;
+    if (allDone) setTimeout(() => dayStamp(true), 0);
     let sealed = false; try { sealed = !!(load().qxd || {})[ymd()]; } catch (e) { /* */ }
     sealed = M > 0 && (sealed || D >= M);
     const game = typeof Game !== 'undefined';
