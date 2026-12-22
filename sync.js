@@ -91,6 +91,7 @@
         days: [...new Set([...(a.v.days || []), ...(b.v.days || [])])].sort(),
         done: { ...(b.v.done || {}), ...(a.v.done || {}) },
         qxd: { ...(b.v.qxd || {}), ...(a.v.qxd || {}) },
+        ...mergeRv(a.v, b.v),   // 每一組自己的複習時鐘（2026-12-22）
         hg: { ...(b.v.hg || {}), ...(a.v.hg || {}) },
         ...((a.v.tvd || b.v.tvd) ? { tvd: [a.v.tvd || '', b.v.tvd || ''].sort().pop() } : {}),   // 今天的影片：哪天算過（2026-12-21，取比較晚的日期，兩台不重複算）   // 光陰沙漏：哪幾部影片送過（2026-12-21，兩台的聯集）
         spk: (() => { const x = a.v.spk || {}, y = b.v.spk || {}, o = {}; for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) o[k] = [...new Set([...(Array.isArray(x[k]) ? x[k] : []), ...(Array.isArray(y[k]) ? y[k] : [])])]; return o; })(),   // 跟讀：每部影片念對過的句子（兩台的聯集）   // 清心印：哪幾天拿過（2026-12-21，兩台的聯集）
@@ -199,6 +200,41 @@
     }
     const cx = x.cur, cy = y.cur, cur = !cx ? cy : !cy ? cx : ((cx.t || 0) >= (cy.t || 0) ? cx : cy);
     return { lmap: { ...y, ...x, L, ...(cur ? { cur } : {}) } };
+  }
+  // 每一組自己的複習時鐘（2026-12-22）：gp0＝[做過幾次, 最後日期, 下次到期]，取做得多的（一樣多取日期晚的），不會倒退；
+  // rvx＝{ s: 跳過那次的日期（聯集）, e: [太簡單 1/0, 改的時間]（誰後改用誰的） }；gpm＝改規則那天（取早的）
+  function mergeRv(x, y) {
+    const o = {}, gx = (x || {}).gp0 || {}, gy = (y || {}).gp0 || {};
+    if (Object.keys(gx).length || Object.keys(gy).length) {
+      // 兩台改規則的日子不一樣：兩邊都有的組用先改的那台（後改的那台會把中間沒做的算成做過）；其他照做得多的
+      const mx = (x || {}).gpm, my = (y || {}).gpm, first = mx && my && mx !== my ? (mx < my ? 'x' : 'y') : '';
+      const ok = v => Array.isArray(v), g = {};
+      for (const [k, v] of Object.entries(gy)) if (ok(v)) g[k] = v;
+      for (const [k, v] of Object.entries(gx)) {
+        if (!ok(v)) continue; const w = g[k];
+        if (!w) { g[k] = v; continue; }
+        if (first) { if (first === 'x') g[k] = v; continue; }
+        if ((+v[0] || 0) > (+w[0] || 0) || ((+v[0] || 0) === (+w[0] || 0) && String(v[1] || '') >= String(w[1] || ''))) g[k] = v;
+      }
+      o.gp0 = g;
+    }
+    // rvx＝單字組、rvg＝文法段（2026-12-22）：s 跳過的日期、dn 做過的日期都聯集；e 太簡單誰後改用誰的
+    for (const F of ['rvx', 'rvg']) {
+      const rx = (x || {})[F] || {}, ry = (y || {})[F] || {};
+      if (!Object.keys(rx).length && !Object.keys(ry).length) continue;
+      const r = {};
+      for (const k of new Set([...Object.keys(rx), ...Object.keys(ry)])) {
+        const u = (rx[k] && typeof rx[k] === 'object') ? rx[k] : {}, v = (ry[k] && typeof ry[k] === 'object') ? ry[k] : {}, z = {};
+        for (const L of ['s', 'dn']) { const ss = [...new Set([...(Array.isArray(u[L]) ? u[L] : []), ...(Array.isArray(v[L]) ? v[L] : [])])].sort(); if (ss.length) z[L] = ss; }
+        if ((u.f && typeof u.f === 'object') || (v.f && typeof v.f === 'object')) { const f = { ...((v.f && typeof v.f === 'object') ? v.f : {}) }; for (const [fk, fd] of Object.entries((u.f && typeof u.f === 'object') ? u.f : {})) if (!f[fk] || String(fd) > String(f[fk])) f[fk] = fd; z.f = f; }   // 文法每式上次出的日期：取晚的
+        const d1 = [u.d1, v.d1].filter(x => typeof x === 'string' && x).sort()[0]; if (d1) z.d1 = d1;   // 文法段第 1 天：取早的
+        const ue = Array.isArray(u.e) ? u.e : null, ve = Array.isArray(v.e) ? v.e : null, e = !ue ? ve : !ve ? ue : ((+ue[1] || 0) >= (+ve[1] || 0) ? ue : ve); if (e) z.e = e;
+        r[k] = z;
+      }
+      o[F] = r;
+    }
+    const gm = [(x || {}).gpm, (y || {}).gpm].filter(Boolean).sort()[0]; if (gm) o.gpm = gm;
+    return o;
   }
   // 文法（2026-12-21）：每一式的進度兩邊都留，最好成績取大的，其他（做到第幾題、略過）用這台的；設定（題型、版本）用這台的
   function mergeGram(x, y) {

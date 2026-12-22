@@ -55,6 +55,7 @@
   function save(s) {
     // 只留 60 天內的完成紀錄
     const cut = ymd(new Date(Date.now() - 60 * 86400000));
+    try { rvFold(s, cut); } catch (e) { /* */ }   // 每組複習時鐘：清掉以前先記下做過幾次（2026-12-22）
     for (const k of Object.keys(s.done)) if (k.slice(0, 10) < cut) delete s.done[k];
     localStorage.setItem(KEY, JSON.stringify(s));
     ysSoon();   // 龜石、御時術、御字術：存檔一變就看看有沒有新的（2026-12-21）
@@ -594,6 +595,319 @@
   }
   // 今天的複習：到期的批次 [{ date, dayN, stage, ids }]；背新單字：全部字照加入順序，每 10 個一組（all）
   // 和電腦版連線的人（studio）：分批＝電腦版的（CNN.drill）＋在網站讀完的；別人：自己讀完的（learn）
+  /* ── 每一組自己的複習時鐘（2026-12-22 使用者「懂了 可以」「拖了幾天才做完獎勵不要變少」「文法沒做也要等他」「也得給選項…直接跳項」）──
+     學完那天＝這組第 1 天；複習在第 2、4、7、15 天（＝學完後隔 1、3、6、14 個日曆天，OFFSETS）。
+     某次複習到期沒做：這組就停在那一次，之後每天都留在今日任務（排前面、標「待補」），做完才從做完那天往後算下一次（隔 OFFSETS 的差：1、2、3、8 天）。
+     其他組不受影響。進度從完成紀錄 done（「做的日期|學的日期|第幾組」）推出來：學完那天之後，每多一天做完＝多複習 1 次（一天最多算 1 次）。
+     s.gp0 = { '學的日期|組': [做過幾次, 最後一次的日期, 下次到期(可省)] }：
+       ① 改規則那天（s.gpm）從舊排程推出的位置（舊排程已經過了的那幾次算做過，不倒退；今天剛好到期的照樣今天做；還沒到的最早明天，不會一次湧出來）
+       ② 完成紀錄快被 60 天清掉之前先併進來（save）
+     s.rvx = { '學的日期|組': { s: [跳過那次的日期…], e: [1＝太簡單不用再複習／0＝救回來, 改的時間(ms)] } }：
+       ⏭ 跳過這次＝這次算過（時鐘從今天往後排），但不給獎勵、今天清單裡拿掉；✓ 太簡單＝這組複習全部算完，之後不出現（今日任務最下面可以救回來）
+     文法（國中高中課本字庫）之後掛在同一組、同一個 id（rvId）上，照同一個時鐘。 */
+  const RV_N = OFFSETS.length - 1, rvGap = k => OFFSETS[k + 1] - OFFSETS[k];
+  const rvAdd = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return ymd(x); };
+  const rvId = (d, g) => d + '|' + g;
+  const rvFull = (v, n) => v != null && (v === true || v >= n);
+  function rvIdx(s) {   // 'd|g' → [[做的日期, 值]…]（照日期排）；學的那天自己不算
+    const m = new Map();
+    for (const [key, v] of Object.entries(s.done || {})) {
+      const j = key.lastIndexOf('|'); if (j < 21) continue;
+      const c = key.slice(0, 10), d = key.slice(11, j); if (!(c > d)) continue;
+      const id = rvId(d, key.slice(j + 1)); let a = m.get(id); if (!a) m.set(id, (a = []));
+      a.push([c, v]);
+    }
+    for (const a of m.values()) a.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+    return m;
+  }
+  const rvEasy = (s, id) => { const e = ((s.rvx || {})[id] || {}).e; return !!(e && +e[0]); };
+  const rvOk = v => v === true || +v > 0;   // 複習的完成紀錄（markDone 寫的就是整組字數；組的字數之後變了也照樣算做過）
+  const rvSort = a => a.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+  // 舊排程（學習日第 1、2、4、7、15 天）在 mi 那個學習日時，這組走到哪：[做過幾次, 最後日期, 下次到期]
+  function rvLegacy(d, days, mi, mt) {
+    const iD = days.indexOf(d); if (iD < 0 || mi < 0) return null;
+    let k = 0; while (k < RV_N && iD + OFFSETS[k + 1] < mi) k++;   // 舊排程已經過了的那幾次算做過
+    const l = days[iD + OFFSETS[k]] || d;
+    if (k >= RV_N) return [k, l];
+    const left = iD + OFFSETS[k + 1] - mi;   // 還差幾個學習日：換成從改規則那天起的日曆天（0＝那天到期），原本分散的照樣分散
+    return [k, l, rvAdd(mt, left)];
+  }
+  // 從起點 b0 開始，把 lim 以前的完成紀錄、跳過的日期照順序算進去
+  function rvStep(b0, d, ev, lim) {
+    let k = b0 ? Math.min(RV_N, +b0[0] || 0) : 0, l = (b0 && b0[1]) || d, nx = (b0 && b0[2]) || '';
+    for (const [c, v] of ev) {
+      if (c >= lim) break;
+      if (k >= RV_N || c <= l || !rvOk(v)) continue;
+      k++; l = c; nx = '';
+    }
+    return [k, l, nx];
+  }
+  const rvEv = (s, ix, id) => { const sk = (((s.rvx || {})[id] || {}).s || []).map(c => [c, true]), h = ix.get(id) || []; return sk.length ? rvSort([...h, ...sk]) : h; };
+  const rvBase = (s, d, id, L) => {
+    const b = (s.gp0 || {})[id]; if (Array.isArray(b)) return b;
+    const x = L && d < (s.gpm || '') ? rvLegacy(d, L.days, L.mi, s.gpm) : null;
+    if (x) { (s.gp0 = s.gp0 || {})[id] = x; L.dirty = true; }   // 記下來（之後完成紀錄被清掉也不會倒退）
+    return x;
+  };
+  // 這組的時鐘：{ fin 複習完了, k 做過幾次, due 下次到期, skipT 今天按了跳過 }（只算今天以前的；今天做的在清單上打勾）
+  // L＝{ days, mi }：改規則那天以前就有、但 gp0 沒記到的組（例如之後才同步進來），照舊排程在改規則那天的位置算
+  function rvGroup(s, ix, d, g, t, L) {
+    const id = rvId(d, g);
+    if (rvEasy(s, id)) return { fin: true, easy: true };
+    const b0 = rvBase(s, d, id, L), ev = rvEv(s, ix, id);
+    if (!b0 && !ev.length && d < (s.gpm || '') && d < rvAdd(t, -60)) return { fin: true };   // 改規則以前、60 天前學的、舊排程也推不出來、什麼紀錄都沒有：當作複習完了，不要一次全跑出來（改規則以後學的組不會這樣丟掉）
+    const [k, l, nx] = rvStep(b0, d, ev, t);
+    const skipT = (((s.rvx || {})[id] || {}).s || []).includes(t);
+    if (k >= RV_N) return { fin: true, k };
+    return { k, due: nx || rvAdd(l, rvGap(k)), skipT };
+  }
+  // 舊存檔第一次用新規則：照舊的排程推出每組現在的位置，記進 s.gp0（只補沒有的）
+  function rvMigrate(s, batches, days, t, keep) {
+    const nT = days.indexOf(t); if (nT < 0) return false;
+    const gp = (s.gp0 = s.gp0 || {});
+    for (const d of Object.keys(batches)) {
+      if (!(d < t)) continue;
+      const ids = (batches[d] || []).filter(keep);
+      for (let k0 = 0, g = 0; k0 < ids.length; k0 += SIZE, g++) {
+        const id = rvId(d, g); if (gp[id]) continue;
+        const b = rvLegacy(d, days, nT, t); if (b) gp[id] = b;
+      }
+    }
+    s.gpm = t;
+    return true;
+  }
+  // 改規則那天在學習日裡的位置（那天沒讀也照樣插進去，跟改規則當時一樣）
+  function rvL(s, days) {
+    if (!s.gpm) return null;
+    const dl = days.includes(s.gpm) ? days : [...days, s.gpm].sort();
+    return { days: dl, mi: dl.indexOf(s.gpm) };
+  }
+  // 學習日（跟 plan() 同一套）：給 save() 清紀錄前併進 gp0 用
+  function rvDays(s) {
+    const t = ymd();
+    if (s.studio) return studyDays(s);
+    const set = new Set([t, ...(s.days || []), ...Object.keys(s.learn || {})]);
+    for (const k of Object.keys(s.done || {})) set.add(k.slice(0, 10));
+    return [...set].sort();
+  }
+  // 今天的複習組（排在新單字後面）：今天學的（第一天）→ 待補（越久的越前面）→ 今天到期的（照第幾次、日期）
+  function rvPlan(s, batches, t, keep, due, groups, days) {
+    const ix = rvIdx(s), list = [], B = new Map(), L = rvL(s, days);
+    const bOf = (d, stage, late) => { const key = d + '|' + stage + '|' + (late ? 1 : 0); let b = B.get(key); if (!b) { b = { date: d, stage, ids: [], late }; B.set(key, b); } return b; };
+    for (const d of Object.keys(batches).sort()) {
+      if (d > t) continue;
+      const ids = (batches[d] || []).filter(keep);
+      for (let k = 0, g = 0; k < ids.length; k += SIZE, g++) {
+        const gi = ids.slice(k, k + SIZE);
+        if (d === t) { list.push({ o: [0, '', ''], b: bOf(d, 1, false), g, ids: gi }); continue; }
+        const r = rvGroup(s, ix, d, g, t, L);
+        if (r.fin || r.skipT || r.due > t) continue;
+        const late = r.due < t;
+        list.push({ o: [late ? 1 : 2, late ? r.due : String(r.k), d], b: bOf(d, r.k + 2, late), g, ids: gi, rk: r.k, rdue: r.due });
+      }
+    }
+    list.sort((x, y) => x.o[0] - y.o[0] || (x.o[1] < y.o[1] ? -1 : x.o[1] > y.o[1] ? 1 : 0) || (x.o[2] < y.o[2] ? -1 : x.o[2] > y.o[2] ? 1 : 0) || x.g - y.g);
+    for (const x of list) {
+      if (!due.includes(x.b)) due.push(x.b);
+      x.b.ids.push(...x.ids);
+      const dn = s.done[`${t}|${x.b.date}|${x.g}`];
+      groups.push({ b: x.b, g: x.g, ids: x.ids, done: rvFull(dn, x.ids.length), rv: x.b.stage > 1 ? { id: rvId(x.b.date, x.g), k: x.rk, due: x.rdue } : null });
+    }
+    return !!(L && L.dirty);
+  }
+  // 完成紀錄要被清掉之前（60 天）：照跟 rvGroup 一樣的算法（含跳過），把 cut 以前的算進 s.gp0，時鐘不會倒退
+  function rvFold(s, cut) {
+    const ix = rvIdx(s), ids = new Set();
+    for (const [id, a] of ix) if (a.length && a[0][0] < cut) ids.add(id);
+    if (!ids.size) return;
+    const gp = (s.gp0 = s.gp0 || {});
+    let L;
+    for (const id of ids) {
+      const d = id.slice(0, 10);
+      let b0 = Array.isArray(gp[id]) ? gp[id] : null;
+      if (!b0 && d < (s.gpm || '')) { if (L === undefined) { try { L = rvL(s, rvDays(s)); } catch (e) { L = null; } } b0 = L ? rvLegacy(d, L.days, L.mi, s.gpm) : null; }   // 改規則以前的組：起點照舊排程推（跟 rvGroup 一樣）
+      const [k, l, nx] = rvStep(b0, d, rvEv(s, ix, id), cut);
+      if (!b0 || k !== (+b0[0] || 0) || l !== b0[1]) gp[id] = nx ? [k, l, nx] : [k, l];
+    }
+  }
+  // ⋯ 選單：跳過這次／這組太簡單（都先確認一次）
+  function rvMenu(gr, after) {
+    if (!gr || !gr.rv) return;
+    const id = gr.rv.id, nm = gName(gr);
+    const w = document.createElement('div'); w.className = 'cnr-dlg';
+    w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">${esc(nm)}</div>
+      <p class="muted small" style="margin:6px 0 10px">${gr.b.late ? '這組的複習在等你補。' : '這組今天要複習。'}覺得太簡單可以跳過：</p>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn" data-a="skip">⏭ 跳過這次<small style="display:block;font-weight:400;opacity:.75">這次算複習過，下一次照時間往後排；這次不給獎勵</small></button>
+        <button class="btn" data-a="easy">✓ 這組太簡單，不用再複習<small style="display:block;font-weight:400;opacity:.75">之後不再出現；今日任務最下面可以救回來</small></button>
+        <button class="btn" data-a="x">取消</button></div></div>`;
+    document.body.appendChild(w);
+    const close = () => w.remove();
+    w.onclick = e => {
+      if (e.target === w) return close();
+      const b = e.target.closest('button[data-a]'); if (!b) return;
+      const a = b.dataset.a; if (a === 'x') return close();
+      if (!confirm(a === 'skip' ? `確定跳過「${nm}」這次的複習？（這次不給獎勵）` : `確定「${nm}」太簡單，之後都不用再複習？`)) return;
+      const s = load(), x = ((s.rvx = s.rvx || {})[id] = s.rvx[id] || {}), t = ymd();
+      if (a === 'skip') { x.s = [...new Set([...(x.s || []), t])].sort(); }
+      else x.e = [1, Date.now()];
+      save(s);
+      if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0);
+      close(); toast(a === 'skip' ? '跳過這次了，下一次照時間排' : '這組不用再複習了', 2500);
+      setTimeout(qxCheck, 300);   // 剩下的都做完了：清心印照常
+      if (after) after();
+    };
+  }
+  // 標成太簡單的組：今日任務最下面列出來，可以救回來
+  function rvEasyList(s) {
+    const out = [];
+    for (const [id, x] of Object.entries(s.rvx || {})) if (x && x.e && +x.e[0]) out.push(id);
+    return out.sort();
+  }
+  function rvUnEasy(id) {
+    const s = load(), x = ((s.rvx = s.rvx || {})[id] = s.rvx[id] || {});
+    x.e = [0, Date.now()]; save(s);
+    if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0);
+  }
+  (() => { const st = document.createElement('style'); st.textContent = '.cnr-more{position:absolute;bottom:6px;right:8px;font-size:15px;line-height:1;padding:4px 9px;border-radius:999px;border:1px solid var(--line,#dde2ee);background:var(--bg,#f4f6fb);color:var(--muted,#6b7385);z-index:2}.cnr-more:hover{border-color:#7c5cff;color:#7c5cff}.tm-L .cnr-more{right:auto;left:6px}#cnrList .tm-map .tm-n .cnr-more{bottom:auto;top:62px;font-size:14px;padding:4px 7px;background:#fff;box-shadow:0 2px 0 #0001}#cnrList .tm-map .tm-L .cnr-more{left:6px;right:auto}#cnrList .tm-map .tm-R .cnr-more{right:6px;left:auto}.cnr-late{display:inline-block;margin-left:4px;padding:0 6px;border-radius:999px;background:#fff1d6;color:#9a5b00;font-size:12px;font-weight:700}.cnr-easy{margin-top:10px;font-size:13px;color:var(--muted,#6b7385)}.cnr-easy button{font-size:12px;padding:2px 8px;margin:2px 4px;border-radius:999px;border:1px solid var(--line,#dde2ee);background:#fff;cursor:pointer}'; document.head.appendChild(st); })();
+  /* ── 文法也有自己的時鐘、跟字組綁（2026-12-22 使用者「就是文法也有時鐘跟字組綁 至少國高中是這樣」「不是切3段嗎」）──
+     單位＝「字庫|課|第幾段」：一課的文法式照學習地圖同一套平均切 3 段（cut＝round(N·k/3)；組數少於 3 就切組數段），一段一份。
+     國中：Gram.LIST 的翰林／康軒課次（lmGramIds）；高中：Gram.HSMAP[字庫][課]（hsh 用 hsj 的）。會考補充、托福雅思沒有文法。
+     這一段第一次學完那天＝第 1 天：這段的單字組都背過（s.learn 裡最晚那天），或學習地圖這段的文法式都練過（gf 最晚那天），取早的。
+     之後第 2、4、7、15 天複習（跟單字同一套 OFFSETS／rvStep），沒做就留著等、可以跳過／太簡單；一段兩組字，文法只出一次。
+     複習內容：這段每一式＝法卡＋2 題沒做過的題（Gram.review），做完（沒有中途離開）就算這次做過。
+     存檔 s.rvg = { '字庫|課|段': { dn: [做過的日期…], s: [跳過的日期…], e: [1 太簡單／0 救回來, 改的時間] } }（sync.js mergeRv 合併） */
+  const GV_MAX = 3;   // 文法複習一次最多幾式
+  const gvDeckOK = did => isJH(did) ? !!LM_DECKS[did] : /^hs[a-z]$/.test(did || '');
+  function gvIds(did, les) {   // 這一課的招
+    if (!window.Gram) return [];
+    if (isJH(did)) return lmGramIds(did, les);
+    const H = Gram.HSMAP || {}, m = H[did] || (did === 'hsh' ? H.hsj : null) || {};
+    return (m[les] || []).filter(id => (Gram.MOVES || []).some(x => x.id === id));
+  }
+  function gvDecks(ids, ws) {   // 背過的字落在哪些有文法的課本字庫
+    const lw = new Set(); for (const id of ids) { const w = ws.get(id); if (w) lw.add(w.w); }
+    if (!lw.size) return [];
+    return Object.entries(DECKS()).filter(([did, d]) => gvDeckOK(did) && (d.words || []).some(x => lw.has(x.w))).map(([did]) => did);
+  }
+  // 今天要複習的文法段：[{ key, did, les, part, D, fs: [[招id, 式]…], late, k, done }]
+  let gvMemo = null;
+  function gvPlan(p) {
+    if (!window.Gram) return [];
+    const s = load(), t = ymd(), lrn = new Map();
+    let src = s.learn || {};
+    if (s.studio) { try { src = studioBatches(s).out; } catch (e) { /* */ } }   // 電腦版：跟單字組同一套學的日期
+    // 每次畫面都重算太慢（jhGroups）：同一天、學的字／地圖文法／文法紀錄／劃掉的字都沒變就用上次的
+    const gk = s => t + '|' + Object.entries(src).map(([d, a]) => d + ':' + (a || []).length).join(',') + '|' + Object.values((s.lmap || {}).L || {}).reduce((m, r) => Math.max(m, +(r && r.t) || 0), 0) + '|' + JSON.stringify(s.rvg || {}) + '|' + JSON.stringify(s.skip || {}), mk = gk(s);
+    if (gvMemo && gvMemo.k === mk) return gvMemo.v.map(x => ({ ...x }));
+    for (const d of Object.keys(src).sort()) for (const id of src[d] || []) if (id && !lrn.has(id)) lrn.set(id, d);
+    const sk = skipSet(s);
+    const ws = new Map(allP().map(w => [w.id, w])), touched = gvDecks(lrn.keys(), ws);   // 有背過字的課本字庫（影片的字沒有 deck，照英文字對）
+    const out = [], L = (s.lmap || {}).L || {}, rx = s.rvg || {}, fix = {};
+    for (const did of touched) {
+      let gs; try { gs = jhGroups(did, p); } catch (e) { gs = []; }
+      const byL = new Map(); for (const g of gs) { if (!byL.has(g.b.les)) byL.set(g.b.les, []); byL.get(g.b.les).push(g); }
+      for (const [les, lg] of byL) {
+        if (!lg.some(g => g.ids.some(id => lrn.has(id)))) continue;
+        const gi = gvIds(did, les); if (!gi.length) continue;
+        const U = [];
+        for (const id of gi) { const m = (Gram.MOVES || []).find(x => x.id === id), F = ((m || {}).forms || []).length; for (let i = 0; i < F; i++) U.push([id, i]); }
+        if (!U.length) continue;
+        const n = lg.length, D = Math.max(1, Math.min(n, 3)), cut = (N, k) => (k >= D ? N : Math.min(N, Math.round(N * k / 3)));
+        const gf = (L[lmKey(did, les)] || {}).gf || {};
+        for (let dI = 0; dI < D; dI++) {
+          const fs = U.slice(cut(U.length, dI), cut(U.length, dI + 1)); if (!fs.length) continue;
+          const key = `${did}|${les}|${dI + 1}`, x = rx[key] || {};
+          if (x.e && +x.e[0]) continue;   // 太簡單
+          // 第 1 天：這段的字都背過的那天、或地圖這段文法都練過的那天（取早的）
+          const ids = lg.slice(cut(n, dI), cut(n, dI + 1)).flatMap(g => g.ids).filter(id => !sk.has((ws.get(id) || {}).w));   // 劃掉的字不用等
+          let d1 = '';
+          if (ids.length && ids.every(id => lrn.has(id))) d1 = ids.map(id => lrn.get(id)).sort().pop();
+          const gt = fs.map(([id, i]) => gf[id + ':' + i]);
+          if (gt.every(Boolean)) { const gd = ymd(new Date(Math.max(...gt))); if (!d1 || gd < d1) d1 = gd; }
+          if (x.d1 && (!d1 || x.d1 < d1)) d1 = x.d1;   // 第 1 天記下來（地圖重走、分組變了也不會倒退）
+          if (d1 && x.d1 !== d1 && d1 < t) fix[key] = d1;
+          if (!d1 || !(d1 < t)) continue;   // 還沒學完、或今天才學（今天不用複習）
+          const ev = rvSort([...(x.dn || []).map(c => [c, true]), ...(x.s || []).map(c => [c, true])]);
+          const [k, l, nx] = rvStep(null, d1, ev, t);
+          if (k >= RV_N || (x.s || []).includes(t)) continue;
+          const due = nx || rvAdd(l, rvGap(k));
+          if (due > t) continue;
+          // 每次最多 3 式，輪流（2026-12-22 使用者）：沒出過的先、再來最久沒出的；x.f＝{ '招id:式': 上次出的日期 }
+          const fl = x.f || {}, pick = fs.map((f, i) => [f, i, fl[f[0] + ':' + f[1]] || '']).sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : a[1] - b[1])).slice(0, GV_MAX).sort((a, b) => a[1] - b[1]).map(z => z[0]);
+          out.push({ key, did, les, part: dI + 1, D, fs: pick, all: fs.length, late: due < t, k, due, done: (x.dn || []).includes(t) });
+        }
+      }
+    }
+    if (Object.keys(fix).length) { const s2 = load(), r = (s2.rvg = s2.rvg || {}); for (const [k, d] of Object.entries(fix)) { r[k] = r[k] || {}; if (!r[k].d1 || d < r[k].d1) r[k].d1 = d; } save(s2); }
+    out.sort((a, b) => (b.late ? 1 : 0) - (a.late ? 1 : 0) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || (a.key < b.key ? -1 : 1));
+    gvMemo = { k: gk(load()), v: out };   // 上面可能剛記下第 1 天：用存完的狀態當 key
+    return out.map(x => ({ ...x }));
+  }
+  const gvName = g => `${lesTx(g.les)}${g.D > 1 ? `・文法 ${g.part}/${g.D}` : '・文法'}`;
+  function gvHtml(gv) {
+    if (!gv.length) return '';
+    const late = gv.some(g => g.late && !g.done);
+    let h = `<div class="cnr-batch">📘 ${late ? '⏳ ' : ''}文法複習<span>跟著那段單字的時鐘・每一式看法卡＋2 題${late ? '・沒做的留著等你' : ''}</span></div><div class="cnr-groups">`;
+    for (const g of gv) h += `<button class="cnr-g cnr-gc cnr-gram ${g.done ? 'done' : ''}" data-gv="${esc(g.key)}" data-n="${g.fs.length}">${g.done ? '' : '<span class="cnr-more" role="button" title="跳過這次／太簡單">⋯</span>'}<b>${esc(gvName(g))} ${g.done ? '✓' : ''}${g.late && !g.done ? '<span class="cnr-late">待補</span>' : ''}</b><small>${g.fs.length} 式・${STAGE_NAME[g.k + 2] || ''}</small></button>`;
+    return h + '</div>';
+  }
+  function gvRec(key, f) { const s = load(), r = (s.rvg = s.rvg || {}), x = (r[key] = r[key] || {}); f(x); save(s); if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0); }
+  // 開始複習這一段文法
+  async function gvPlay(g) {
+    if (!g) return;
+    if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
+    screen(`<div class="stack" id="gvWrap"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="gvBk">← 今日任務</button><b>${esc(gvName(g))}</b></div><div class="stack" id="gramRoot"><p class="muted">載入中…</p></div></div>`, { crumb: '文法複習' });
+    const back = () => { const r = document.getElementById('gramRoot'); if (r && r.isConnected) toList('', 'today'); };
+    document.getElementById('gvBk').onclick = () => { try { Gram.reviewStop(); } catch (e) { /* */ } back(); };
+    await lmGramLoad();
+    const el = document.getElementById('gramRoot');
+    if (!el || !window.Gram || !Gram.review) { if (el) el.innerHTML = '<p class="muted">文法載入失敗，請檢查網路。</p>'; return; }
+    const store = { get: () => load().gram, set: x => { const st = load(); st.gram = x; save(st); }, say: tx => { try { Speech.stop(); Speech.say(tx, 0.85); } catch (e) { /* */ } }, levelUp: Lv => toast(`📜 御字術升到第 ${Lv} 層`, 3000) };
+    Gram.review(g.fs, r => {
+      if (!r || r.partial) return back();   // 中途離開（✕ 先停在這裡）：這次不算，留著等；回今日任務
+      gvRec(g.key, x => { const t = ymd(); x.dn = [...new Set([...(x.dn || []), t])].sort(); x.f = x.f || {}; for (const [id, i] of g.fs) x.f[id + ':' + i] = t; });
+      toast(`📘 文法複習完成（答對 ${r.ok}/${r.n}）`, 2500);
+      setTimeout(back, 1200);
+    }, { el, store });
+  }
+  // ⋯：跳過這次／這段太簡單
+  function gvMenu(g) {
+    if (!g) return;
+    const nm = gvName(g), w = document.createElement('div'); w.className = 'cnr-dlg';
+    w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">${esc(nm)}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+        <button class="btn" data-a="skip">⏭ 跳過這次<small style="display:block;font-weight:400;opacity:.75">這次算複習過，下一次照時間往後排；這次不給獎勵</small></button>
+        <button class="btn" data-a="easy">✓ 這段文法太簡單，不用再複習<small style="display:block;font-weight:400;opacity:.75">之後不再出現；今日任務最下面可以救回來</small></button>
+        <button class="btn" data-a="x">取消</button></div></div>`;
+    document.body.appendChild(w);
+    w.onclick = e => {
+      if (e.target === w) return w.remove();
+      const b = e.target.closest('button[data-a]'); if (!b) return;
+      const a = b.dataset.a; if (a === 'x') return w.remove();
+      if (!confirm(a === 'skip' ? `確定跳過「${nm}」這次的複習？（這次不給獎勵）` : `確定「${nm}」太簡單，之後都不用再複習？`)) return;
+      gvRec(g.key, x => { if (a === 'skip') x.s = [...new Set([...(x.s || []), ymd()])].sort(); else x.e = [1, Date.now()]; });
+      w.remove(); toast(a === 'skip' ? '跳過這次了' : '這段文法不用再複習了', 2500); showList('', 'today');
+    };
+  }
+  const gvEasyList = s => Object.entries(s.rvg || {}).filter(([, x]) => x && x.e && +x.e[0]).map(([k]) => k).sort();
+  // 今日任務：畫文法複習（要等 grammar.js 載入：沒載入就先載，載好再畫一次）
+  let gvTried = false;
+  function gvFor(p) {
+    if (window.Gram) return gvPlan(p);
+    if (!gvTried) {   // 有背過國高中課本字才去載 grammar.js（字庫還沒載好就先等字庫），載好再畫一次
+      gvTried = true;
+      const redraw = () => { if (window.Gram && document.getElementById('cnrList') && localStorage.getItem(TABKEY) === 'today') showList('', 'today'); };
+      Promise.resolve(loadDecks()).catch(() => {}).then(() => {
+        const s = load(), ws = new Map(allP().map(w => [w.id, w]));
+        const any = gvDecks(Object.values(s.studio ? studioBatches(s).out : s.learn || {}).flat(), ws).length > 0;
+        if (any) return lmGramLoad().then(redraw);
+        gvTried = false;   // 還沒背過課本字：之後再看
+      }).catch(() => { gvTried = false; });
+    }
+    return [];
+  }
+  let gvNow = [];   // 今日任務畫面上的文法段
   function plan() {
     const s = load(), t = ymd();
     let batches, seen, days;
@@ -620,20 +934,8 @@
       const ids = fresh.slice(k, k + SIZE);
       groups.push({ b: fb, g, ids, newIds: ids.slice(), isNew: true, done: false });
     }
-    OFFSETS.forEach((off, i) => {
-      const n = nToday - off;
-      if (n < 1) return;
-      const d = days[n - 1];
-      const ids = (batches[d] || []).filter(keep);
-      if (ids.length) due.push({ date: d, dayN: n, stage: i + 1, ids });
-    });
-    for (const b of due) {
-      for (let k = 0, g = 0; k < b.ids.length; k += SIZE, g++) {
-        const ids = b.ids.slice(k, k + SIZE);
-        const dn = s.done[`${t}|${b.date}|${g}`];
-        groups.push({ b, g, ids, done: dn != null && (dn === true || dn >= ids.length) });
-      }
-    }
+    if (!s.gpm && rvMigrate(s, batches, days, t, keep)) save(s);   // 舊存檔第一次用每組時鐘：照舊排程記下每組現在的位置（2026-12-22）
+    if (rvPlan(s, batches, t, keep, due, groups, days)) save(s);   // 每一組自己的複習時鐘（2026-12-22 使用者）
     // 背新單字：全部字（新加的接在最後），已經讀過、排進複習的組打記號
     const dueIds = new Set(groups.filter(g => !g.b.fresh).flatMap(g => g.ids));
     const order = words().slice().sort(ordW).map(w => w.id);
@@ -1133,7 +1435,7 @@
   // 今天的複習：第幾次讀 → 從第一次背那天算起的第幾天
   const STAGE_NAME = ['', '第一天', '第二天', '第四天', '第七天', '第十五天'];
   const gNo = gr => (gr.no != null ? gr.no : gr.g) + 1;
-  const gName = gr => gr.b.spName ? gr.b.spName : gr.b.jh ? `${gr.b.les}・第 ${gr.g + 1} 組` : gr.b.all ? `單字庫・第 ${gr.g + 1} 組` : gr.b.fresh ? `第一天・第 ${gNo(gr)} 組` : `${STAGE_NAME[gr.b.stage]}・第 ${gNo(gr)} 組`;
+  const gName = gr => gr.b.spName ? gr.b.spName : gr.b.jh ? `${gr.b.les}・第 ${gr.g + 1} 組` : gr.b.all ? `單字庫・第 ${gr.g + 1} 組` : gr.b.fresh ? `第一天・第 ${gNo(gr)} 組` : `${gr.b.late ? '待補・' : ''}${STAGE_NAME[gr.b.stage]}・第 ${gNo(gr)} 組`;
 
   /* ---------- YouTube（只播那一句） ---------- */
   let ytReady = null, player = null, playerReady = null, ytFailed = false;
@@ -3007,13 +3309,14 @@
       }
       for (const b of p.due) {
         if (b.stage === 1) continue;
-        html += `<div class="cnr-batch">${STAGE_NAME[b.stage]}的單字<span>${esc(b.date.slice(5).replace('-', '/'))} 第一次背・${b.stage === 5 ? '最後一次複習' : `第 ${b.stage} 次`}・${b.ids.length} 個字</span></div><div class="cnr-groups">`;
+        html += `<div class="cnr-batch">${b.late ? '⏳ 待補・' : ''}${STAGE_NAME[b.stage]}的單字<span>${esc(b.date.slice(5).replace('-', '/'))} 第一次背・${b.stage === 5 ? '最後一次複習' : `第 ${b.stage} 次`}・${b.ids.length} 個字${b.late ? '・之前沒做，留著等你' : ''}</span></div><div class="cnr-groups">`;
         for (const gr of p.groups.filter(x => x.b === b)) {
-          html += `<button class="cnr-g cnr-gc ${gr.done ? 'done' : ''}" data-i="${idx}"><span class="cnr-cut" role="button" title="劃掉太簡單的字">✂</span><b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
+          html += `<button class="cnr-g cnr-gc ${gr.done ? 'done' : ''}" data-i="${idx}"><span class="cnr-cut" role="button" title="劃掉太簡單的字">✂</span>${gr.rv && !gr.done ? '<span class="cnr-more" role="button" title="跳過這次／太簡單">⋯</span>' : ''}<b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}${b.late ? '<span class="cnr-late">待補</span>' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
           idx++;
         }
         html += '</div>';
       }
+      gvNow = gvFor(p); html += gvHtml(gvNow);   // 文法複習（跟著那段單字的時鐘，2026-12-22）
       const left = p.groups.filter(g => !g.done).length;
       // 今日學習：新字、複習兩格進度（2026-12-17 介面整理）
       const rv = p.groups.filter(g => !(g.b.fresh || g.b.stage === 1)), rvD = rv.filter(g => g.done).length, nwD = Math.min(p.doneNew, p.goal);
@@ -3085,7 +3388,7 @@
     screen(`<div class="stack" id="cnrList">
       ${headHtml(tab)}
       <p class="muted small" id="cnrIntro" style="margin:0" hidden>${tab === 'today'
-        ? `今天是你的第 ${p.nToday} 個學習日。今天背的字算「第一天」，之後在第二、四、七、十五天各複習一次（從第一次背的那天算起；天數只算有上來讀的日子）。`
+        ? `每一組各算各的：背完那天算「第一天」，之後在第二、四、七、十五天各複習一次（照日曆天算）。哪一組某次沒做，就留在這裡等你（標「待補」），做完才從那天往後排下一次；覺得太簡單可以按組上的 ⋯ 跳過。`
         : hasLes(deckSel()) ? `選一課，按「▶ 開始背單字」，從那課還沒背的組開始（每組最多 ${SIZE} 個）。有課文影片可以先看，看完會自動開始背。${isJH(deckSel()) ? '' : '也可以先「篩新字」，認得的就不用背。'}`
         : isFix(deckSel()) ? `選一段（每段 ${EX_PER} 個字），按「▶ 開始背單字」，從還沒背的組開始（每組最多 ${SIZE} 個）。也可以先「篩新字」，認得的就不用背。`
         : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日任務」。'}</p>
@@ -3252,7 +3555,9 @@
       if (k >= 0) play(list, k);
     };
     // 今日任務：每組右上角「✂ 劃字」，點了才先列出單字劃掉太簡單的；點組的其他地方就直接開始
-    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = e => { Speech.unlock(); if (e.target.closest('.cnr-cut')) pickNew(list, +b.dataset.i); else if (tab === 'new' && deckSel() === 'sup') pickNew(list, +b.dataset.i, 'new'); else play(list, +b.dataset.i); }));   // 補充包：點組先看字、可以劃掉（2026-12-15 使用者）
+    if (tab === 'today') { try { const ez = gvEasyList(load()); if (ez.length) { const box = document.createElement('div'); box.className = 'cnr-easy'; box.innerHTML = `🚫 標成太簡單的文法：${ez.map(k => `<button data-gk="${esc(k)}">${esc((((DECKS()[k.split('|')[0]] || {}).name) || k.split('|')[0]) + ' ' + lesTx(k.split('|')[1]))} 第 ${k.split('|')[2]} 段 ↩︎</button>`).join('')}`; (document.getElementById('cnrList') || document.body).appendChild(box); box.querySelectorAll('button[data-gk]').forEach(x => (x.onclick = () => { if (!confirm('把這段文法救回來，照時間繼續複習？')) return; gvRec(x.dataset.gk, r => { r.e = [0, Date.now()]; }); showList('', 'today'); })); } } catch (e) { /* */ } }
+    if (tab === 'today') { try { const ez = rvEasyList(load()); if (ez.length) { const box = document.createElement('div'); box.className = 'cnr-easy'; box.innerHTML = `🚫 標成太簡單、不再複習的組：${ez.map(id => `<button data-rv="${esc(id)}">${esc(id.slice(5, 10).replace('-', '/'))} 第 ${+id.slice(11) + 1} 組 ↩︎</button>`).join('')}`; (document.getElementById('cnrList') || document.body).appendChild(box); box.querySelectorAll('button[data-rv]').forEach(x => (x.onclick = () => { if (!confirm('把這組救回來，照時間繼續複習？')) return; rvUnEasy(x.dataset.rv); showList('', 'today'); })); } } catch (e) { /* */ } }
+    document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = e => { Speech.unlock(); if (b.dataset.gv) { const g = gvNow.find(x => x.key === b.dataset.gv); if (e.target.closest('.cnr-more')) gvMenu(g); else gvPlay(g); return; } if (e.target.closest('.cnr-more')) { rvMenu(list.groups[+b.dataset.i], () => showList('', 'today')); return; } if (e.target.closest('.cnr-cut')) pickNew(list, +b.dataset.i); else if (tab === 'new' && deckSel() === 'sup') pickNew(list, +b.dataset.i, 'new'); else play(list, +b.dataset.i); }));   // 補充包：點組先看字、可以劃掉（2026-12-15 使用者）
     if (tab === 'new') {   // 捲到第一組還沒背的
       const k = allF.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
       if (k > 0 && el) el.scrollIntoView({ block: 'center' });
@@ -5400,7 +5705,7 @@
       const gw = bt.nextElementSibling && bt.nextElementSibling.classList.contains('cnr-groups') ? bt.nextElementSibling : null;
       const bs = gw ? [...gw.querySelectorAll('.cnr-g')] : [];
       const g0 = bs.length ? p.groups[+bs[0].dataset.i] : null;
-      const st = g0 ? (g0.b.fresh ? 1 : g0.b.stage || 1) : 1;
+      const gvB = !!(bs.length && bs[0].dataset.gv), st = gvB ? 2 : g0 ? (g0.b.fresh ? 1 : g0.b.stage || 1) : 1;   // 📘 文法複習站用複習的顏色
       const sign = document.createElement('div'); sign.className = 'tm-sign' + (st === 1 ? ' tm-new' : '');
       sign.innerHTML = bt.innerHTML;   // 原本的標題＋說明（日期、第幾次、字數、今天目標…）原樣搬過來
       if (st === 1) { const sp = sign.querySelector('span'); if (sp) sp.textContent = sp.textContent.replace(/^今天目標 \d+ 個新字(，已背 \d+ 個)?・/, '');  }   // v2：目標／已背幾個上面「新字」格已經有了，這裡只留規則
@@ -5413,7 +5718,7 @@
         if (now) ni = k;
         b.classList.add('tm-n', TM_ST[st], L ? 'tm-L' : 'tm-R', done ? 'done' : now ? 'now' : 'todo');
         b.style.setProperty('--x', x + '%');
-        b.insertAdjacentHTML('afterbegin', `<span class="tm-k">${TM_KN[st]}・${gr.ids.length} 字</span><span class="tm-c">${done ? (st === 1 ? '📗' : '💜') : st === 1 ? '🌱' : '📖'}</span>`);
+        b.insertAdjacentHTML('afterbegin', b.dataset.gv ? `<span class="tm-k">📘 文法・${b.dataset.n} 式</span><span class="tm-c">${done ? '💙' : '📘'}</span>` : `<span class="tm-k">${TM_KN[st]}・${gr.ids.length} 字</span><span class="tm-c">${done ? (st === 1 ? '📗' : '💜') : st === 1 ? '🌱' : '📖'}</span>`);
         row.appendChild(b); map.appendChild(row);
         r++; k++;
       }
