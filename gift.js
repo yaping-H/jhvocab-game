@@ -14,7 +14,7 @@
   // 這台按過「收下」但沒等到回應的禮物（斷線）：再按一次伺服器會說「收過了」，這種才可以補放進存檔；別台收過的不放（不會變兩份）
   const TRY = 'gift-try';
   const tries = () => parse(localStorage.getItem(TRY)) || {};
-  const setTry = (gid, g) => { const o = tries(); if (g) o[gid] = { id: acc().id, g }; else delete o[gid]; try { localStorage.setItem(TRY, JSON.stringify(o)); } catch (e) { /* */ } };
+  const setTry = (gid, g) => { const o = tries(); if (g) o[gid] = { id: acc().id, g, t: Date.now() }; else delete o[gid]; try { localStorage.setItem(TRY, JSON.stringify(o)); } catch (e) { /* */ } };
   const parse = s => { try { return JSON.parse(s); } catch (e) { return null; } };
   const acc = () => parse(localStorage.getItem('jhvocab-sync')) || {};
   const login = () => { const a = acc(); return !!(a.id && a.pw); };
@@ -181,7 +181,7 @@
     const o = tries(), out = list.slice(), G = api() && api().G();
     for (const [k, x] of Object.entries(o)) {
       if (+k === taking || !x || !x.g || x.id !== acc().id) continue;
-      if (list.some(y => y.gid === +k)) { if (since > lastTake) setTry(k, null); }
+      if (list.some(y => y.gid === +k)) { if (since > lastTake && since > (+x.t || 0) + 60000) setTry(k, null); }   // 1 分鐘內可能還在路上，也可能是別的分頁正在收：先留著
       else if (G) { if ((G.gin || []).includes(+k)) setTry(k, null); else out.push(x.g); }
     }
     return out;
@@ -206,6 +206,8 @@
     const bk = document.getElementById('gfBack'); if (bk) bk.onclick = () => giveBack(g);
     document.getElementById('gfLater').onclick = () => { snoozed[g.gid] = 1; bar(); };
   }
+  // 收下以前先看放不放得下：存到一半才滿，東西會多或少
+  const room = n => { const k = 'gift-room'; try { localStorage.setItem(k, 'x'.repeat(n)); return true; } catch (e) { return false; } finally { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
   async function take(g) {
     const A = api(); if (!A || taking) return;
     const btn = document.getElementById('gfTake'); if (btn) { btn.disabled = true; btn.textContent = '收下中…'; }
@@ -214,10 +216,10 @@
     let cur = false; try { cur = !!A.same && await ready({ id: acc().id }); } catch (e) { /* 當成不確定 */ }
     if (!cur) { taking = 0; bar(); alert('現在確認不了這一頁是不是最新的（別台或別的分頁可能剛玩過，或網路太慢），還沒收下。請重新整理再收，禮物還在。'); return; }
     const mine = !!tries()[g.gid]; setTry(g.gid, g);
-    if (!tries()[g.gid]) { taking = 0; bar(); alert('這台的空間滿了，存不進去，還沒收下。禮物還在，先清一點空間再收。'); return; }   // 記不下「正在收」：回應斷掉就補不回來
+    if (!tries()[g.gid] || !room((g.body || '').length + 8000)) { if (!mine) setTry(g.gid, null); taking = 0; bar(); alert('這台的空間滿了，存不進去，還沒收下。禮物還在，先清一點空間再收。'); return; }   // 記不下「正在收」：回應斷掉就補不回來
     const who = acc().id, r = await call({ act: 'take', gid: g.gid, dv: DEV }); lastTake = Date.now();
     // 等回應的時候別台也可能玩過：再確認一次。不是最新的就先不放進存檔，「正在收」的紀錄留著，重新整理後再按一次就會拿到
-    if (r.status === 200 && r.body) { cur = false; try { cur = await ready({ id: who }); } catch (e) { /* 當成不確定 */ } if (!cur) { taking = 0; bar(); alert('別台或別的分頁剛玩過，或網路太慢，禮物還沒放進來。請重新整理，再按一次「收下」就會拿到。'); return; } }
+    if (r.status === 200 && r.body) { cur = false; try { cur = await ready({ id: who }); } catch (e) { /* 當成不確定 */ } if (!cur) { if (r.again && !mine) setTry(g.gid, null); taking = 0; bar(); alert('別台或別的分頁剛玩過，或網路太慢，禮物還沒放進來。請重新整理，再按一次「收下」就會拿到。'); return; } }
     taking = 0;
     if (!mine && r.status > 0 && r.status < 500 && r.status !== 200) setTry(g.gid, null);   // 伺服器明確說沒收成
     if (r.status !== 200 || !r.body) {
@@ -229,7 +231,7 @@
     }
     const G = A.G();
     G.gin = G.gin || [];
-    let msg = ''; const was = JSON.stringify(G);
+    let msg = ''; const was = JSON.stringify(G), tk = window.Tank || (typeof Tank !== 'undefined' ? Tank : null), wasT = tk && tk._dbg ? JSON.stringify(tk._dbg.T()) : '';
     if (G.gin.includes(g.gid) || (r.again && !mine)) msg = '這份禮物之前已經收過了（可能在另一台裝置）。';
     else {
       const b = parse(r.body) || {};
@@ -249,7 +251,9 @@
       G.gin.push(g.gid); if (G.gin.length > 300) G.gin = G.gin.slice(-300);
       A.save(true);
       if (!((parse(localStorage.getItem('jhvocab-game:rpg')) || {}).gin || []).includes(g.gid)) {   // 沒存進去：畫面還原、紀錄留著，之後可以再收
-        for (const k in G) delete G[k]; Object.assign(G, JSON.parse(was)); bar(); alert('這台存不進去（可能空間滿了），禮物還沒放進來。清一點空間、重新整理，再按一次「收下」就會拿到。'); return; }
+        for (const k in G) delete G[k]; Object.assign(G, JSON.parse(was)); A.save(true);
+        if (wasT && JSON.stringify(tk._dbg.T()) !== wasT) tk._dbg.set(JSON.parse(wasT));   // 魚池也還原，不然再收一次會多一條魚
+        bar(); alert('這台存不進去（可能空間滿了），禮物還沒放進來。清一點空間、重新整理，再按一次「收下」就會拿到。'); return; }
       A.hud();
       msg = `🎉 收到 ${g.from} 的禮物：\n${got.join('\n') || '（空的）'}`;
     }

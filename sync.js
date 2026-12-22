@@ -455,7 +455,8 @@
     const p = await pull(8000);
     if (!p || busy || frozen || kickedOn || pendingSince || document.hidden) return false;
     const k = 'jhvocab-game:rpg', L = snap(), v = x => JSON.stringify((x.keys[k] || {}).v || null);   // 結清只寫遊戲存檔，只比這一份
-    if (p.t !== meta.cloudT && v(L) !== v(p.C)) return false;   // 雲端有新的上傳：遊戲存檔不一樣才算這一頁是舊的（別的分頁只背單字、上次上傳的回應斷掉都不算）
+    const tk = x => JSON.stringify((x.keys['jhvocab-game:tank'] || {}).v || null);
+    if (p.t !== meta.cloudT && (v(L) !== v(p.C) || tk(L) !== tk(p.C))) return false;   // 雲端有新的上傳：遊戲存檔或魚池不一樣才算這一頁是舊的（別的分頁只背單字、上次上傳的回應斷掉都不算）
     return v(L) === v(merge(L, p.C));
   }
   function waitHomeThenReload() {
