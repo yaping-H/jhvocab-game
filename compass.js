@@ -1,0 +1,42 @@
+/* 🧭 傳物羅盤的蓋章（2026-12-22 使用者「一天最多給一個章」「累積十天」）：三個網站共用同一個檔案，只管資料，不畫畫面
+   - 規則的字只寫在 RULE；要幾天只寫在 NEED
+   - 蓋章：走完學習地圖一段時，地圖程式呼叫 Compass.mark()（要放在 save(s) 之後，不然會被舊的那份存檔蓋掉）
+   - 存在看單字的存檔（<版本>:cnnread）最外層，只加欄位：每一天一個欄位 'cpd:2026-12-22' = 1，啟用是 cpa = 1
+     為什麼一天一個欄位、不放在一個物件裡：各網頁和電腦版合併這份存檔時，不認識的欄位會整欄留著，兩台不同天的章自然加在一起；
+     放在同一個物件裡，沒更新的網頁合併時只會留下其中一台的
+   - 日期用台灣時間；沒做的日子不會歸零；啟用以後不會關掉 */
+(function () {
+  if (window.Compass) return;
+  const NEED = 10, RULE = '每天走完學習地圖一段就蓋一章，累積 10 章';
+  const VER = (window.SITE && window.SITE.ver) || ((document.querySelector('script[data-ver]') || {}).dataset || {}).ver || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab');   // 和 cnnread.js 同一個算法
+  const KEY = VER + ':cnnread', P = 'cpd:', RX = /^cpd:\d{4}-\d\d-\d\d$/;
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
+  const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } };   // sync.js 看到存檔有改，會自己上傳
+  const tw = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 10);
+  const fire = () => { try { window.dispatchEvent(new CustomEvent('compass:change', { detail: { count: count(), activated: activated() } })); } catch (e) { /* */ } };
+  const days = () => { const s = load(); return Object.keys(s).filter(k => RX.test(k) && s[k]).map(k => k.slice(P.length)).sort(); };
+  const count = () => days().length;
+  const activated = () => !!load().cpa;
+  const earned = () => activated() || count() >= NEED;
+  function mark() {   // 今天蓋章；今天已經有了就回 false
+    const s = load(), k = P + tw(Date.now()); if (s[k]) return false;
+    s[k] = 1; if (!save(s)) return false;
+    fire(); return true;
+  }
+  function activate() {
+    if (activated()) return true;
+    if (!earned()) return false;
+    const s = load(); s.cpa = 1; if (!save(s)) return false;
+    fire(); return true;
+  }
+  // 以前走完的：地圖存檔真的有記時間的才補（L[課].pz[第幾段]＝那一段走完的時間、fin＝整課走完的時間），其他不猜
+  (() => {
+    const s = load(); let n = 0;
+    for (const R of Object.values((s.lmap || {}).L || {})) for (const t of [...Object.values((R || {}).pz || {}), (R || {}).fin]) {
+      if (!(+t > 1.7e12 && +t <= Date.now())) continue;
+      const k = P + tw(+t); if (!s[k]) { s[k] = 1; n++; }
+    }
+    if (n) save(s);
+  })();
+  window.Compass = { need: NEED, ruleText: RULE, days, count, mark, earned, activated, activate };
+})();
