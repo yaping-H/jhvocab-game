@@ -2289,7 +2289,7 @@ window.Gram = (() => {
   /* 2026-12-20 使用者「這組文法太簡單可以在字卡那裡按跳過…有跳的話要答對9成」：法卡上可以按「跳過」；跳過的式記在 r.sk（標「略過」，總複習那題不給金幣）；
      有跳過任何一式，總複習要 9 成（沒跳過 8 成）；整招的獎勵（活動券、練熟加碼、御時碎片）只在總複習過關時給；
      沒過：回去練總複習答錯的那幾式（queue），練完再總複習 */
-  let queue = null, revWrong = new Set();
+  let queue = null, revWrong = new Set(), partCb = null, partEnd = false;   // partCb：學習地圖只練幾式，練完呼叫（不進總複習）
   const skips = m => Object.keys(((st().m[m.id] || {}).sk) || {}).length;
   const needOf = m => Math.ceil(m.forms.length * (skips(m) ? 0.9 : 0.8));
   let solo = false, remDone = new Set();   // remDone：這一輪已經補練過的式（同一式只補一次）
@@ -2340,9 +2340,9 @@ window.Gram = (() => {
       ${solo || queue ? '' : `<button class="btn" id="grSkip" style="width:100%;margin-top:8px">⏭ 太簡單，跳過這一式<br><span class="small muted">跳過的式不算金幣；有跳過，總複習要答對 9 成</span></button>`}`;
     root.querySelectorAll('.gr-say[data-k]').forEach(b => (b.onclick = () => say(f.ex[+b.dataset.k][0])));
     root.querySelector('#grSayP').onclick = () => sayCard(f, 'p');
-    const next = () => (queue ? (queue.length ? form(m, queue.shift()) : (queue = null, review(m))) : i + 1 < m.forms.length ? form(m, i + 1) : review(m));
+    const next = () => { if (partEnd) return; if (queue && !queue.length && partCb) { const c = partCb; queue = null; partCb = null; partEnd = true; return c(); } return (queue ? (queue.length ? form(m, queue.shift()) : (queue = null, review(m))) : i + 1 < m.forms.length ? form(m, i + 1) : review(m)); };
     const unskip = () => { const g = st(), r = g.m[m.id]; if (r && r.sk && r.sk[i]) { delete r.sk[i]; O.set(g); } };   // 真的練過了：拿掉「略過」
-    root.querySelector('#grGo').onclick = () => quiz(m, qs, 0, i, () => (unskip(), solo || queue ? 0 : saveAt(m, i + 1), formCount(m, i, q0, ok0, c0, () => (solo ? learn(m) : next()))));
+    root.querySelector('#grGo').onclick = () => quiz(m, qs, 0, i, () => (unskip(), (O.lmForm && O.lmForm(m.id, i)), solo || queue ? 0 : saveAt(m, i + 1), formCount(m, i, q0, ok0, c0, () => (solo ? learn(m) : next()))));
     const sk = root.querySelector('#grSkip');
     if (sk) sk.onclick = () => { clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
       const g = st(), r = g.m[m.id] = g.m[m.id] || { best: 0 }; r.sk = r.sk || {}; r.sk[i] = 1; O.set(g); saveAt(m, i + 1); next(); };
@@ -2503,6 +2503,11 @@ window.Gram = (() => {
       if (b && !b.disabled && !b.classList.contains('used')) { e.preventDefault(); b.click(); } return; }
     if (e.key === 'Enter' || e.key === ' ') { const b = root.querySelector('#grNext') || root.querySelector('#grGo'); if (b) { e.preventDefault(); b.click(); } }
   });
-  return { MOVES, LIST, home: () => home(), level: lvl, render(el, opts) { O = opts; root = el; css(); home(); },
-    open(el, opts, id) { O = opts; root = el; css(); const m = MOVES.find(x => x.id === id); if (m) openMove(m); else home(); }, _O: () => O };   // 學習地圖：直接打開某一招
+  return { MOVES, LIST, home: () => home(), level: lvl, render(el, opts) { O = opts; root = el; css(); partCb = null; partEnd = false; queue = null; home(); },
+    open(el, opts, id) { O = opts; root = el; css(); partCb = null; partEnd = false; queue = null; const m = MOVES.find(x => x.id === id); if (m) openMove(m); else home(); }, _O: () => O,
+    // 學習地圖每天幾式：照 fs 的順序練這幾式；rev＝這招最後一式在今天 → 接著總複習（結果走 O.lm），不然練完呼叫 cb
+    part(el, opts, id, fs, rev, cb) { O = opts; root = el; css(); const m = MOVES.find(x => x.id === id); queue = null; partCb = null; partEnd = false; solo = false;
+      if (!m) return cb();
+      if (!fs.length) return rev ? review(m) : cb();
+      partCb = rev ? null : cb; queue = fs.slice(1); form(m, fs[0]); } };   // 學習地圖：直接打開某一招
 })();

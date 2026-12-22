@@ -382,14 +382,21 @@
     if (window.PRIZES) return Promise.resolve(window.PRIZES);
     return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'prizes.js?v=' + ((window.SITE && window.SITE.pv) || '1'); s.onload = () => ok(window.PRIZES); s.onerror = bad; document.head.appendChild(s); });
   }
-  const ODDS = { n: [[0.30, 'coin:1000'], [0.60, 'ls:1']], s: [[0.30, 'coin:2000'], [0.60, 'ls:1'], [0.70, 'ls:10'], [0.71, 'ls:100']] };
+  const ODDS = { n: [[0.30, 'coin:1000'], [0.60, 'ls:1']], s: [[0.10, 'coin:2000'], [0.25, 'ls:1'], [0.33, 'ls:10'], [0.34, 'ls:100'], [0.46, 'dy:heal:1'], [0.51, 'dy:atk:3'], [0.56, 'dy:def:3'], [0.61, 'dy:spd:3'], [0.66, 'dy:arm:1'], [0.80, 'gem']] };
+
+  // 丹藥（先收進儲物袋，之後戰鬥可以用）和魚缸寶石（魚吐的那種，存在靈魚池的寶石）：特級天機寶鼎的獎品（2026-12-22 使用者「讓它比較多元」）
+  const DY = { heal: ['💊', '補血丹', '戰鬥中回血（之後開放使用）'], atk: ['💪', '狂力丹', '戰鬥中攻擊變強（之後開放使用）'], def: ['🛡️', '金剛丹', '戰鬥中受傷變少（之後開放使用）'], spd: ['💨', '疾風丹', '戰鬥中比較會閃（之後開放使用）'], arm: ['🪬', '護體符', '給身上的護具加持：一場戰鬥少受傷，用一次就沒了（之後開放使用）'] };
+  const GEMS = { gold: ['金幣石', 1000, 2], clown: ['珊瑚石', 2500, 2], angel: ['月光石', 4000, 1], tang: ['藍寶石', 5000, 1], puffer: ['琥珀', 6000, 1], jelly: ['紫水晶', 7500, 1] };   // [名稱, 價值, 一次幾顆]：越貴越難抽
+  const pickGem = () => { const L = Object.entries(GEMS), tot = L.reduce((a, [, g]) => a + 1 / g[1], 0); let r = Math.random() * tot; for (const [k, g] of L) { r -= 1 / g[1]; if (r <= 0) return `gem:${k}:${g[2]}`; } return 'gem:gold:2'; };
   function special(k) {
-    const [a, v] = k.split(':'), n = +v;
+    const [a, v, c] = k.split(':'), n = +v;
+    if (a === 'dy') return { key: k, n: `${DY[v][1]} ×${c}`, svg: `<span class="g-sl-emo">${DY[v][0]}</span>` };
+    if (a === 'gem') return v ? { key: k, n: `${GEMS[v][0]} ×${c}`, svg: '<span class="g-sl-emo">💎</span>' } : { key: k, n: '魚缸寶石（隨機一種，便宜的一次 2 顆）', svg: '<span class="g-sl-emo">💎</span>' };
     return a === 'coin' ? { key: k, n: `${fmt(n)} 金幣`, svg: '<span class="g-sl-emo">💰</span>' } : { key: k, n: `1 顆${LSV[n]}靈石`, svg: ICON(LSCOL[n], 44) };
   }
   function pick(P, sup) {
     const r = Math.random();
-    for (const [p, k] of ODDS[sup ? 's' : 'n']) if (r < p) return special(k);
+    for (const [p, k] of ODDS[sup ? 's' : 'n']) if (r < p) return special(k === 'gem' ? pickGem() : k);
     const pool = (Math.random() < 0.5 ? P.gear : P.tank).filter(x => x.p > 0);   // 送的東西（價錢 0）不放進獎池（2026-12-17）
     const tot = pool.reduce((a, x) => a + 1 / x.p, 0);
     let q = Math.random() * tot;
@@ -421,7 +428,7 @@
     box.innerHTML = `<div class="cx-sp-card g-slot-page ${sup ? 'sup' : ''}">
       <div class="cx-sp-h"><b>${sup ? '🌟 超高級天機寶鼎' : '🎰 天機寶鼎'}</b><span>還有 <b id="cxLeft">${avail(sup)}</b> 次</span></div>
       ${avail(false) > 0 && avail(true) > 0 ? `<div class="cx-sp-sw"><button class="${sup ? '' : 'on'}" data-s="0">🎰 天機寶鼎 ×${avail(false)}</button><button class="${sup ? 'on' : ''}" data-s="1">🌟 超高級 ×${avail(true)}</button></div>` : ''}
-      <p class="muted small" style="margin:0">${sup ? '30% 2,000 金幣、30% 下品靈石、10% 中品、1% 上品，其他是商店的東西。' : '30% 1,000 金幣、30% 下品靈石，其他是裝備和靈魚池的東西（越貴越難抽到）。'}一定會中獎，獎品放進冒險版（同一個帳號）。</p>
+      <p class="muted small" style="margin:0">${sup ? '金幣、靈石、補血丹、各式丹藥、魚缸寶石、裝備、靈魚池的東西都有機會（機率看下面）。' : '30% 1,000 金幣、30% 下品靈石，其他是裝備和靈魚池的東西（越貴越難抽到）。'}一定會中獎，獎品放進冒險版（同一個帳號）。</p>
       <div class="g-slotm"><div class="g-reel"></div><div class="g-reel"></div><div class="g-reel"></div></div>
       <div id="cxRes" class="g-slot-res"></div>
       <div class="cx-sp-btns"><button class="btn g-spinbtn ${sup ? 'sup' : ''}" id="cxGo">${avail(sup) > 0 ? '🎰 拉下去！' : '沒有次數了'}</button>${sup ? '' : `<a class="btn gbtn" id="cxPay" href="${goGame('#spin')}">🎟️ 用活動券或 3 顆下品靈石拉</a>`}<button class="btn ghost" id="cxClose">關閉</button></div>
@@ -457,7 +464,7 @@
       function done() {
         const g = rpg(), [k, id] = prize.key.split(':');
         const have = (k === 'gear' && (g.owned || []).includes(id));
-        const msg = /^(coin|ls)$/.test(k) ? `🎉 抽到 <b>${prize.n}</b>！` : have ? `抽到「${prize.n}」！你已經有了，會放進冒險版的「📦 重複的獎品」，可以到商店賣（半價）`
+        const msg = /^(coin|ls)$/.test(k) ? `🎉 抽到 <b>${prize.n}</b>！` : /^(dy|gem)$/.test(k) ? `🎉 抽到 <b>${prize.n}</b>！打開冒險版就會收到` : have ? `抽到「${prize.n}」！你已經有了，會放進冒險版的「📦 重複的獎品」，可以到商店賣（半價）`
           : `🎉 抽到「${prize.n}」！打開冒險版就會收到`;
         box.querySelector('#cxRes').innerHTML = `<div class="g-slot-prize ${have ? 'dup' : ''}"><div class="g-slot-pic">${prize.svg}</div><div>${msg}</div></div>`;
         win(); hud(true);

@@ -1076,6 +1076,7 @@ const Tank = (() => {
   }
 
   // 補送的魚（2026-12-18 使用者：補送給弄丟的人）：vi＝第幾個顏色，g＝大小（3＝大魚）
+  function addGem(sp, n) { if (!SP[sp]) return false; T.gems[sp] = (T.gems[sp] || 0) + n; T.gemAll[sp] = (T.gemAll[sp] || 0) + n; save(); return true; }   // 天機寶鼎抽到的魚缸寶石（2026-12-22）
   function giftFish(id, vi = 0, g = 3) {
     if (!SP[id]) return false;
     const v = SP[id].vs[vi] || SP[id].vs[0];
@@ -1100,5 +1101,5 @@ const Tank = (() => {
   // 淬鍊用寶石（game.js 一階淬鍊）：gems(種類) 有幾顆；useGems(種類, n) 夠才扣、存檔、回 true
   const gems = sp => Math.max(0, Math.floor(T.gems[sp] || 0));
   const useGems = (sp, n) => { if (!TGEM[sp] || !(n > 0) || gems(sp) < n) return false; T.gems[sp] = gems(sp) - n; if (T.gemN && T.gemN[sp]) T.gemN[sp] = Math.max(0, T.gemN[sp] - n); save(); return true; };
-  return { gems, useGems, show, showShop, hungry, count, stop, preview, prizePool, grantPrize, giftFish, sellFish, takeFish, putFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
+  return { gems, useGems, show, showShop, hungry, count, stop, preview, prizePool, grantPrize, addGem, giftFish, sellFish, takeFish, putFish, _dbg: { T: () => T, set: x => { T = x; save(); } } };
 })();
