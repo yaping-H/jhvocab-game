@@ -236,6 +236,22 @@
       o[F] = r;
     }
     const gm = [(x || {}).gpm, (y || {}).gpm].filter(Boolean).sort()[0]; if (gm) o.gpm = gm;
+    // 每天最多複習幾組（2026-12-22）：誰後改用誰的；今天多做幾組 rvmore＝[日期, n]：日期晚的，同一天取大的
+    { const cx = x || {}, cy = y || {}; if (cx.rvcap_t || cy.rvcap_t) { const w = (+cx.rvcap_t || 0) >= (+cy.rvcap_t || 0) ? cx : cy; o.rvcap = +w.rvcap || 0; o.rvcap_t = +w.rvcap_t || 0; }
+      const mm = [cx.rvmore, cy.rvmore].filter(v => Array.isArray(v) && typeof v[0] === 'string').sort((u, v) => (u[0] < v[0] ? 1 : u[0] > v[0] ? -1 : (+v[1] || 0) - (+u[1] || 0)))[0]; if (mm) o.rvmore = [mm[0], +mm[1] || 0]; }
+    // 文法總測驗（2026-12-22）：每一式 rvf＝{ k, l, d, e }：上次答對晚的那份（一樣晚取 k 大的；再一樣取到期晚的）；e 太簡單誰後改用誰的
+    { const fx = (x || {}).rvf || {}, fy = (y || {}).rvf || {}; if (Object.keys(fx).length || Object.keys(fy).length) { const r = {};
+        for (const k of new Set([...Object.keys(fx), ...Object.keys(fy)])) {
+          const u = fx[k] && typeof fx[k] === 'object' ? fx[k] : null, v = fy[k] && typeof fy[k] === 'object' ? fy[k] : null;
+          let w = !u ? v : !v ? u : (String(u.l || '') !== String(v.l || '') ? (String(u.l || '') > String(v.l || '') ? u : v) : (+u.k || 0) !== (+v.k || 0) ? ((+u.k || 0) > (+v.k || 0) ? u : v) : (String(u.d || '') >= String(v.d || '') ? u : v));
+          if (!w) continue;
+          const ue = u && Array.isArray(u.e) ? u.e : null, ve = v && Array.isArray(v.e) ? v.e : null, e = !ue ? ve : !ve ? ue : ((+ue[1] || 0) >= (+ve[1] || 0) ? ue : ve);
+          w = { ...w }; if (e) w.e = e; else delete w.e; r[k] = w;
+        } o.rvf = r; }
+      // 哪天做完／跳過文法總測驗：聯集，同一天做完（d）勝過跳過（s）
+      const qx = (x || {}).gqd || {}, qy = (y || {}).gqd || {}; if (Object.keys(qx).length || Object.keys(qy).length) { const q = { ...qy };
+        for (const [d, v] of Object.entries(qx)) { if (!Array.isArray(v)) continue; const w = q[d]; if (!Array.isArray(w) || (v[0] === 'd' && w[0] !== 'd') || (v[0] === w[0] && (+v[1] || 0) > (+w[1] || 0))) q[d] = v; }
+        o.gqd = q; } }
     return o;
   }
   // 文法（2026-12-21）：每一式的進度兩邊都留，最好成績取大的，其他（做到第幾題、略過）用這台的；設定（題型、版本）用這台的
