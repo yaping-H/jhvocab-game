@@ -5402,9 +5402,21 @@
     for (const x of c) { const w = byW.get(x); if (w) return [w.w, String(w.zh || '').split(/\n|；/)[0], 0]; }
     return null;
   }
+  // 讀故事要幾分鐘：英文字數 ÷ 120（托福字多，讀慢一點）
+  const lmTfnWc = sg => [].concat(sg.en || []).join(' ').replace(/\*\*/g, '').split(/\s+/).filter(Boolean).length;
+  function lmTfnMin(c, steps) {
+    try {
+      const segs = c.segs || [], all = segs.reduce((a, sg) => a + lmTfnWc(sg), 0), core = segs.reduce((a, sg) => a + (sg.words || []).length, 0) || 1;
+      steps.forEach(x => {
+        if (x.t === 'read' && x.seg) x.min = Math.max(2, Math.round(lmTfnWc(x.seg) / 120));
+        if (x.t === 'pick') x.min = Math.max(2, Math.round(all / 120 / Math.max(1, Math.ceil(core / 10))));
+      });
+    } catch (e) { /* */ }
+    return steps;
+  }
   async function lmTfnRoute(d, l) {
     const T = await lmTfnLoad(d), c = T && T.ch[lmTfnN(l)]; if (!c) throw new Error('tfn');
-    { const R = (lmSt().lmap.L || {})[lmKey(d, l)]; if (R && R.pk && R.pk.on) return lmTfnPickRoute(d, l, R); }
+    { const R = (lmSt().lmap.L || {})[lmKey(d, l)]; if (R && R.pk && R.pk.on) return lmTfnMin(c, lmTfnPickRoute(d, l, R)); }
     const steps = [];
     (c.segs || []).forEach((sg, i) => {
       const gr = lmTfnGr(d, l, `第 ${i + 1} 段`, sg.words || []);
@@ -5412,7 +5424,7 @@
       if (gr) steps.push({ k: 'word' + (i + 1), t: 'word', capx: 1, gr, name: `單字第 ${i + 1} 組`, ic: '📖', sub: `${gr.ids.length} 個字`, day: i + 1 });
       steps.push({ k: 'rev' + (i + 1), t: 'rev', name: '今日複習', ic: '🔁', day: i + 1 });
     });
-    return steps;
+    return lmTfnMin(c, steps);
   }
   // ── 自己選字 ──
   const lmTfnPk = R => { const pk = (R && R.pk) || {}; return { on: pk.on ? 1 : 0, w: pk.w || [], kn: pk.kn || [], p: pk.p || 0, end: pk.end ? 1 : 0 }; };
@@ -5559,6 +5571,7 @@
   }
   // 一站大約幾分鐘：單字 0.6 分／字、複習 3 分、文法 1.5 分／式（加總複習 2 分）
   function lmMin(st) {
+    if (st.min) return st.min;
     if (st.t === 'word') return ((st.gr || {}).ids || []).length * 0.6;
     if (st.t === 'read') return 3;
     if (st.t === 'pick') return 5;
@@ -5795,9 +5808,11 @@
       };
       upd();
       // 記住讀到哪一段（換裝置也接著讀）
-      { const el = document.querySelector(`#tfnRd [data-pi="${pk.p}"]`); if (el && pk.p) setTimeout(() => el.scrollIntoView({ block: 'start' }), 50); }
+      { const el = document.querySelector(`#tfnRd [data-pi="${pk.p}"]`); if (el && pk.p) { setTimeout(() => el.scrollIntoView({ block: 'start' }), 50); setTimeout(() => { const t = el.getBoundingClientRect().top; if (Math.abs(t) > 120) el.scrollIntoView({ block: 'start' }); }, 700); } }
       let svT = 0; const sv = () => { if (!document.getElementById('tfnRd')) { window.removeEventListener('scroll', sv); return; } clearTimeout(svT); svT = setTimeout(() => { const ps = [...document.querySelectorAll('#tfnRd [data-pi]')]; const v = ps.find(p => p.getBoundingClientRect().bottom > 80); if (v && +v.dataset.pi !== pk.p) pk = lmTfnPkSet(d, l, p => { p.p = +v.dataset.pi; }); }, 1200); };
       window.addEventListener('scroll', sv, { passive: true });
+      { const rdEl = document.getElementById('tfnRd'), svNow = () => { if (!rdEl || document.getElementById('tfnRd') !== rdEl) return; const ps = [...document.querySelectorAll('#tfnRd [data-pi]')]; const v = ps.find(p => p.getBoundingClientRect().bottom > 80); if (v && +v.dataset.pi !== pk.p) pk = lmTfnPkSet(d, l, p => { p.p = +v.dataset.pi; }); };   // 重新整理／切走時立刻存讀到哪
+        window.addEventListener('pagehide', svNow); document.addEventListener('visibilitychange', () => { if (document.hidden) svNow(); }); }
     } else if (st.t === 'read') {   // 托福小說：讀這一段故事（新字粗體，點一下看意思、聽發音），中文一段一段可以打開
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
       const sg = st.seg || {}, W = sg.words || [], A = allP(), byW = new Map(A.filter(w => w.deck === 'toefl').map(w => [w.w.toLowerCase(), w]));
@@ -6079,7 +6094,7 @@
       <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k] || lmTfnC[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
         <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>
       ${away > 3 && (() => { try { return lmRevGroups().gs.some(g => !g.done); } catch (e) { return true; } })() ? `<div class="lm-away">⏰ 這一課已經 ${away} 天沒走了，先把今日複習做完再往下 💪<button id="lmAwayGo">先複習</button></div>` : ''}
-      <div class="lm-hd"><div><b>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : '跟讀 → 單字，一段一段走'}</small></div>
+      <div class="lm-hd"><div><b>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : isTfn(d) ? '讀故事 → 單字 → 複習，一段一段走' : '跟讀 → 單字，一段一段走'}</small></div>
         ${per && D > 1 ? `<div class="lm-days">${Array.from({ length: D }, (_, i) => i + 1).map(n => `<button data-day="${n}" class="${n === vd ? 'on ' : ''}${dayFin(n) ? 'ok' : n === today ? 'now' : ''}">${dayFin(n) ? '✓' : n}</button>`).join('')}</div>`
           : `<div class="lm-pc" title="${nDone} / ${vs.length}">${vs.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div>`}</div>
       <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}${lmStampHtml()}
