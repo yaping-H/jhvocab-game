@@ -926,7 +926,7 @@ const Game = (() => {
   // 商店最上面：「裝備商店｜靈魚池商店」兩個按鈕切換
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
-    try { localStorage.setItem('jhvocab-game:shopseen', SHOP_NEW); } catch (e) { /* */ } const ct = document.getElementById('coinHud'); if (ct) ct.classList.remove('shopnew'); const sh = document.getElementById('shopTip'); if (sh) sh.remove();   // 進過商店：新商品看過了
+    shopSeenNow(); const ct = document.getElementById('coinHud'); if (ct) ct.classList.remove('shopnew'); const sh = document.getElementById('shopTip'); if (sh) sh.remove();   // 進過商店：新商品看過了
     return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'auc' ? 'on' : ''}" id="swAuc">🔨 拍賣區</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 天機寶鼎${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
@@ -1071,12 +1071,18 @@ const Game = (() => {
   const SHOP_NEW = 'lu1';
   const SHOP_NEW_N = '玄鐵爐';   // 提示寫出新商品名稱（2026-12-18 使用者：「xxx 上架了，快來體驗」）   // 縮放液、彩液
   let shopTipGone = false;
+  // 看過新商品：除了這台（localStorage），也記進帳號存檔 G.shopSeen（2026-12-22 使用者「玄鐵爐上架了 是不是只要點進去商店就該消失了」）→ 換裝置、冒險版↔單字術都不會再跳
+  function shopSeenNow() {
+    try { localStorage.setItem('jhvocab-game:shopseen', SHOP_NEW); } catch (e) { /* */ }
+    if (G.on && G.shopSeen !== SHOP_NEW) { G.shopSeen = SHOP_NEW; save(true); }
+  }
   function shopNewHint(el) {
     let seen = ''; try { seen = localStorage.getItem('jhvocab-game:shopseen') || ''; } catch (e) { /* */ }
+    if (G.shopSeen === SHOP_NEW && seen !== SHOP_NEW) { seen = SHOP_NEW; try { localStorage.setItem('jhvocab-game:shopseen', SHOP_NEW); } catch (e) { /* */ } }   // 帳號裡看過了
     const on = G.on && seen !== SHOP_NEW;
     el.classList.toggle('shopnew', on);
     // 點過 💰 或提示：算看過了，不再閃，等下一批新商品（2026-12-18 使用者）
-    const seenNow = () => { try { localStorage.setItem('jhvocab-game:shopseen', SHOP_NEW); } catch (e) { /* */ } el.classList.remove('shopnew'); const x = document.getElementById('shopTip'); if (x) x.remove(); shopTipGone = true; };
+    const seenNow = () => { shopSeenNow(); el.classList.remove('shopnew'); const x = document.getElementById('shopTip'); if (x) x.remove(); shopTipGone = true; };
     if (!el.dataset.sn) { el.dataset.sn = '1'; el.addEventListener('click', () => { if (el.classList.contains('shopnew')) seenNow(); }, true); }
     let t = document.getElementById('shopTip');
     if (!on || shopTipGone || (window.Practice && Practice.active)) { if (t) t.remove(); return; }
