@@ -5555,7 +5555,7 @@
     const st = steps.filter(x => x.day === n);
     const w = st.filter(x => x.t === 'word').reduce((a, x) => a + ((x.gr || {}).ids || []).length, 0);
     const f = st.filter(x => x.t === 'gram').reduce((a, x) => a + (x.parts || []).reduce((b, p) => b + p.fs.length, 0), 0);
-    return { w, f, min: Math.max(5, Math.round(w * 0.6 + f * 1.5 + 3)) };
+    return { w, f, min: Math.max(5, Math.round(st.filter(x => !x.old).reduce((a, x) => a + lmMin(x), 0))) };   // 跟地圖牌子同一個算法（2026-12-22）
   }
   // 一站大約幾分鐘：單字 0.6 分／字、複習 3 分、文法 1.5 分／式（加總複習 2 分）
   function lmMin(st) {
@@ -6078,7 +6078,7 @@
     root.innerHTML = `
       <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k] || lmTfnC[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
         <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>
-      ${away > 3 ? `<div class="lm-away">⏰ 已經 ${away} 天沒來了，先把今日複習做完再往下 💪<button id="lmAwayGo">先複習</button></div>` : ''}
+      ${away > 3 && (() => { try { return lmRevGroups().gs.some(g => !g.done); } catch (e) { return true; } })() ? `<div class="lm-away">⏰ 這一課已經 ${away} 天沒走了，先把今日複習做完再往下 💪<button id="lmAwayGo">先複習</button></div>` : ''}
       <div class="lm-hd"><div><b>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : '跟讀 → 單字，一段一段走'}</small></div>
         ${per && D > 1 ? `<div class="lm-days">${Array.from({ length: D }, (_, i) => i + 1).map(n => `<button data-day="${n}" class="${n === vd ? 'on ' : ''}${dayFin(n) ? 'ok' : n === today ? 'now' : ''}">${dayFin(n) ? '✓' : n}</button>`).join('')}</div>`
           : `<div class="lm-pc" title="${nDone} / ${vs.length}">${vs.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div>`}</div>
