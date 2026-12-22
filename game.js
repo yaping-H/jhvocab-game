@@ -897,6 +897,7 @@ const Game = (() => {
         <div class="g-home-btns">
           <button class="btn gbtn ${up ? 'glow' : ''}" id="gShopH">🛒 商店</button>
           <button class="btn gbtn" id="gCharH">🧍 角色</button>
+          ${window.Gift ? '<button class="btn gbtn" id="gGiftH">💝 送禮物</button>' : ''}
           ${G.spins > 0 ? `<button class="btn gbtn g-spinmini" id="gSpinH">🎰 天機寶鼎 ×${G.spins}</button>` : ''}
           ${G.sspins > 0 ? `<button class="btn gbtn g-spinmini sup" id="gSpinHS">🌟 特級 ×${G.sspins}</button>` : ''}
         </div>
@@ -915,6 +916,7 @@ const Game = (() => {
     if (!G.on) return;
     document.getElementById('gShopH').onclick = () => showShop(back);
     document.getElementById('gCharH').onclick = () => showChar(back);
+    { const gh = document.getElementById('gGiftH'); if (gh) gh.onclick = () => Gift.show(back); }   // 送禮物（2026-12-22 使用者：找不到在哪裡）
     document.getElementById('gChar').onclick = () => showChar(back);
     document.getElementById('gTankH').onclick = () => Tank.show(back);
     { const qb = document.getElementById('gQxH'); if (qb) qb.onclick = () => { if (window.CnnRead && CnnRead.open) CnnRead.open('', 'today'); }; }   // 今日複習進度 → 今日任務
@@ -927,7 +929,7 @@ const Game = (() => {
   // 金幣已經顯示在畫面最上面，這裡不再重複；right 可放右上角的按鈕（例如「返回靈魚池」）
   function shopSwitch(on, right) {
     shopSeenNow(); const ct = document.getElementById('coinHud'); if (ct) ct.classList.remove('shopnew'); const sh = document.getElementById('shopTip'); if (sh) sh.remove();   // 進過商店：新商品看過了
-    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'auc' ? 'on' : ''}" id="swAuc">🔨 拍賣區</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 天機寶鼎${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button></div>${right || ''}</div>`;
+    return `<div class="g-head"><div class="g-switch"><button class="${on === 'gear' ? 'on' : ''}" id="swGear">🛡️ 裝備商店</button><button class="${on === 'auc' ? 'on' : ''}" id="swAuc">🔨 拍賣區</button><button class="${on === 'tank' ? 'on' : ''}" id="swTank">🐠 靈魚池商店</button><button class="${on === 'ls' ? 'on' : ''}" id="swLs">💎 靈石換金幣</button><button class="${on === 'chest' ? 'on' : ''}" id="swChest">🎁 寶箱${keys() ? ` 🔑${keys()}` : ''}</button><button class="${on === 'spin' ? 'on' : ''}" id="swSpin">🎰 天機寶鼎${(G.spins || 0) + (G.sspins || 0) ? ` ×${(G.spins || 0) + (G.sspins || 0)}` : ''}</button>${window.Gift ? `<button class="${on === 'gift' ? 'on' : ''}" id="swGift">💝 送禮物</button>` : ''}</div>${right || ''}</div>`;
   }
   function bindShopSwitch(back) {
     $('#swGear').onclick = () => showShop(back);
@@ -935,6 +937,7 @@ const Game = (() => {
     $('#swTank').onclick = () => Tank.showShop(back);
     $('#swLs').onclick = () => showExchange(back, true);
     $('#swSpin').onclick = () => showSpin(back, false, true);
+    { const gb = document.getElementById('swGift'); if (gb) gb.onclick = () => Gift.show(back); }   // 送禮物（gift.js，2026-12-18 使用者）
     $('#swChest').onclick = () => showChest(back, true);   // 商店裡的天機寶鼎分頁（2026-12-16 使用者）；次數一樣只能練單字賺，不能買   // 商店裡的靈石兌換（2026-12-15 使用者）
   }
   const spend = n => { if (G.coins < n) return false; G.coins -= n; save(true); hud(); return true; };
@@ -1633,6 +1636,7 @@ const Game = (() => {
       <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
       <button class="btn gbtn" id="gBag" style="display:block;width:100%;margin:6px 0">🎒 儲物袋・機緣道具 <b>${NIT.filter(t => nit(t.k) || (G.itg || {})[t.k]).length}</b> / ${NIT.length}</button>   <!-- 2026-12-20 使用者「應該要有一個寶物空間」：寶物都收進儲物袋，每樣有描述 -->
+      ${window.Gift ? '<button class="btn gbtn" id="gMineGift" style="display:block;width:100%;margin:6px 0">💝 送禮物給朋友</button>' : ''}
       <div class="g-mine-char">
         <div class="g-char-top">
           <div class="g-char-left"><div class="g-stage">${aura(avatar(G.eq, G.look, 6))}</div>
@@ -1688,6 +1692,7 @@ const Game = (() => {
     $$('[data-lk]').forEach(b => (b.onclick = () => { const k = b.dataset.lk, n = { skin: SKINS, shirt: SHIRTS, hair: HAIRS }[k].length; G.look[k] = ((G.look[k] || 0) + 1) % n; save(true); me(); hud(); }));
     $('#gBack').onclick = back;
     $('#gToShop').onclick = () => showShop(me);
+    if (document.getElementById('gMineGift')) $('#gMineGift').onclick = () => Gift.show(me);   // 送禮物（2026-12-22）
     $('#gMineTank').onclick = () => Tank.show(me);
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false, true);
     $('#gMineChest').onclick = () => showChest(me, true);
@@ -2421,6 +2426,7 @@ const Game = (() => {
     return { got };
   }
   return { bdMe, lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, addSup: () => { if (!G.on) return; G.sspins = (G.sspins || 0) + 1; save(true); hud(); }, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); }, hgLeft: () => hgLeft(), useHg: () => { if (hgLeft() <= 0) return false; G.hgu = (G.hgu || 0) + 1; save(true); hud(); return true; },   /* 光陰沙：靈魚池撒一份（2026-12-21） */   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+    _gift: { G: () => G, save, hud, grant, prizeOf, ITEM, buySound, shopSwitch, bindShopSwitch, screen: (h, o) => screen(h, o), toast: (m, ms) => toast(m, ms) },   // 送禮物（gift.js）用
     _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
