@@ -109,7 +109,7 @@
       else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；只會變多的計數兩邊取大的：光陰沙用掉的份數 hgu、互動魔王得到／用掉的次數 bdg／bdu（2026-12-21）
         const w = a.t >= b.t ? a : b; let v = w.v || {};
         for (const f of ['hg', 'hgu', 'bdg', 'bdu', 'bdtw']) { const u = Math.max(+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0); if (u > (+v[f] || 0)) v = { ...v, [f]: u }; }
-        for (const f of ['bdw1', 'bdrw1', 'bdTitle', 'bdPicked']) { const t = [+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0].filter(x => x > 0); const e = t.length ? Math.min(...t) : 0; if (e && e !== (+v[f] || 0)) v = { ...v, [f]: e }; }   // 互動魔王第一次打贏（試玩／真實）、稱號、首勝獎勵選過的時間：有就算、取最早（2026-12-22 加真實魔王）
+        for (const f of ['bdw1', 'bdrw1', 'bdTitle', 'bdPicked', 'bdl2w1', 'bdTitle2']) { const t = [+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0].filter(x => x > 0); const e = t.length ? Math.min(...t) : 0; if (e && e !== (+v[f] || 0)) v = { ...v, [f]: e }; }   // 互動魔王第一次打贏（試玩／真實）、稱號、首勝獎勵選過的時間：有就算、取最早（2026-12-22 加真實魔王）
         { const o = (w === a ? b : a).v || {}; if (!v.shopSeen && o.shopSeen) v = { ...v, shopSeen: o.shopSeen }; }   // 商店新商品看過了（2026-12-22）：任一邊看過就算
         out.keys[k] = v === (w.v || {}) ? w : { ...w, v };
       }

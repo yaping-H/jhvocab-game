@@ -42,6 +42,18 @@
   // 2026-12-22 使用者「贏了可以說 你要挑戰真實魔王嗎 會真的扣」「試玩魔王不是他 真實魔王才是他的玩偶」：
   // MODE＝phantom（試玩：魔王的幻影、白天練功場）／real（真實魔王：暗紅、登場動畫、用掉的背包道具回遊戲那邊才扣）；沒開預覽＝''（照舊）
   const MODE = MY && (MY.mode === 'real' || MY.mode === 'phantom') ? MY.mode : '';
+  // 第二層（2026-12-22 使用者「互動魔王推出第二層 讓他難度要變難 太容易過關」）：一樣不考英文，只靠機制變難
+  //   血 ×2.3、出招 ×1.3、紅色預警變短、新招（三格範圍、假動作、連環掃）、每 3 回合大招「天崩星錘」、30% 血以下暴走、破綻和反擊的時間變短
+  //   從遊戲進來：bd:me 的 layer＝2；直接開試玩頁：?layer=2
+  const L2 = MY ? +MY.layer === 2 : (() => { try { return new URLSearchParams(location.search).get('layer') === '2'; } catch (e) { return false; } })();
+  const LV = L2 ? { hp: 2.3, hit: 1.3, tel: 0.7, weakT: 650, weakP: 0.3, ctrT: 850, enr: 0.3, bigN: 3, bigX: 1.7 } : { tel: 1, weakT: 1000, weakP: 0.4, ctrT: 1200, enr: 0 };
+  if (L2) { BOSS.hp = Math.round(BOSS.hp * LV.hp); BOSS.hit = Math.round(BOSS.hit * LV.hit); BOSS.slam = Math.round(BOSS.slam * LV.hit); }
+  const PATS2 = [
+    { n: '星錘迴旋！', d: ['u', 'l', 'r'] },          // 只剩中間和後面
+    { n: '雙錘齊落！', d: ['l', 'r', 'd'] },
+    { n: '假動作！', fake: 1 },                          // 先亮一邊，一半的時間突然換邊
+    { n: '星錘連環掃！', sweep: 1 }                      // 左→右連掃兩下
+  ];
   const REALK = { rb: 1, tea: 1, fire: 1, dyheal: 1, dyatk: 1, dydef: 1, dyspd: 1, dyarm: 1 };   // 真實魔王會扣的消耗品（每場送的掌心雷、回春丹不扣；霧隱衣是衣服、御時術是功法，都不扣）
   const HEALS = { rb: '🔴 紅豆丹', heal: '🌿 回春丹', tea: '🍃 葉療茶', dyheal: '💊 補血丹' };
   const HEALK = { rb: 1, tea: 1, dyheal: 1 };   // 傷藥（打贏要不要還，看 MY.refund：none 都不還／heal 只還傷藥／all 全部還）
@@ -57,7 +69,7 @@
   function init() {
     TOK++; timers.forEach(clearTimeout); timers.clear(); cancelAnimationFrame(raf);
     S = { hp: ME.hp, bhp: BOSS.hp, pos: 'c', phase: 'idle', it: Object.fromEntries(ITEMS.map(x => [x.k, x.q])), fireN: 0, atkX: 1, defN: 0, armX: 1, cloak: false, ysOn: 0, ysFirst: true, frz: false, over: false, ready: false,
-      used: {}, danger: null, strikeAt: 0, lastMove: 0, onHold: null, onRelease: null, onTap: null, round: 0, st: { perfect: 0, heavy: 0, crit: 0, counter: 0, hits: 0 } };
+      used: {}, enr: false, danger: null, strikeAt: 0, lastMove: 0, onHold: null, onRelease: null, onTap: null, round: 0, st: { perfect: 0, heavy: 0, crit: 0, counter: 0, hits: 0 } };
     $('#over').hidden = true; $('#boss').className = 'boss'; $('#arena').className = 'arena'; $('#arena').style.setProperty('--k', 1);
     $('#bossIn').innerHTML = svg(SPR.boss); $('#me').innerHTML = MY && /^\s*<svg[\s>]/.test(MY.pic || '') ? MY.pic : svg(SPR.me); $('#me').className = MY && MY.pic ? 'me mine' : 'me';
     $('#fx').innerHTML = ''; $('#pill').hidden = true; $('#big').hidden = true;
@@ -65,6 +77,7 @@
     place(); bars(); items();
     log(MODE === 'phantom' ? '練功場上出現了星錘霸主的幻影。先跟幻影練練手！' : MODE === 'real' ? '真正的星錘霸主降臨了！' + (REFUND === 'all' ? '打贏的話用掉的道具全部還你，輸了或逃跑才會扣。' : '這一場用掉的道具會扣。') : '星錘霸主擋在山頂。這一場不考英文，靠技巧和道具！');
     if (MODE) { document.body.classList.add(MODE); $('#foeName').textContent = MODE === 'phantom' ? '星錘霸主・幻影（試玩）' : '星錘霸主'; }
+    if (L2) { document.body.classList.add('l2'); $('#foeName').textContent = '星錘霸主・第二層' + (MODE === 'phantom' ? '（幻影）' : ''); log('第二層：覺醒的星錘霸主！出招更快、招式更多，血少的時候會暴走。'); }
     if (MODE === 'phantom' && !$('#dojo')) $('#arena').insertAdjacentHTML('afterbegin', '<div class="dojo" id="dojo"><i class="post p1"></i><i class="post p2"></i><i class="post p3"></i><span class="flag f1">🚩</span><span class="flag f2">🚩</span></div>');
     if (MODE === 'real') { const b = $('#boss'); b.classList.add('enter'); setTimeout(() => { b.classList.remove('enter'); shake(); }, 1100); const bg = $('#big'); bg.classList.add('rw'); big('真實挑戰・道具會消耗'); setTimeout(() => { if (bg.textContent === '真實挑戰・道具會消耗') { big(''); bg.classList.remove('rw'); } }, 2200); }
     // 2026-12-21 使用者「還沒開始的時候為什麼有一排道具已經可以用了?」：開戰前道具變灰不能按，先看玩法
@@ -72,8 +85,8 @@
       <div>🏃 <b>閃躲</b>：地上亮紅色＝要被打到，按右下角 <b>✚ 方向鍵</b>（或在畫面上滑動；電腦用方向鍵／WASD）閃到安全的格子</div>
       <div>⚔ <b>蓄力</b>：輪到你時按住 ⚔，指針到<b style="color:#e8590c">金色</b>放開＝重擊</div>
       <div>🎯 <b>破綻</b>：魔王出完招後有時會閃光，1 秒內點金色的 ✦＝暴擊</div>
-      <div>🎒 <b>道具</b>：開戰後隨時都能按（掌心雷＝馬上打魔王 15 點）</div></div><button class="start" id="go">開始</button>`;
-    $('#go').onclick = () => { if (MODE === 'real') stMark(); loop(); };
+      <div>🎒 <b>道具</b>：開戰後隨時都能按（掌心雷＝馬上打魔王 15 點）</div>${L2 ? '<div style="color:#e8590c">🔥 <b style="color:#e8590c">第二層</b>：紅色預警更短；小心<b>假動作</b>（紅色會突然換邊）和<b>連環掃</b>；每 3 回合一次<b>天崩星錘</b>（只有一格安全、打很痛）；魔王剩 30% 血會<b>暴走</b></div>' : ''}</div><button class="start" id="go">開始</button>`;
+    $('#go').onclick = () => { if (RUN) stMark(); loop(); };   // 2026-12-22 實測「跳不出來」：每一場（試玩也一樣）開打就記下來，重新整理／上一頁不能免費重打
   }
 
   /* ---------- 畫面 ---------- */
@@ -141,32 +154,52 @@
       ck.remove(); b.classList.remove('frz'); shards(50, 28, '#d0ebff', 12);
       tickYs(); return;
     }
-    const rage = S.bhp < BOSS.hp * 0.5, n = Math.random() < (rage ? 0.6 : 0.3) ? 2 : 1;
-    log(rage ? '星錘霸主發怒了，舉起星錘……' : '星錘霸主舉起了星錘……');
+    const rage = S.bhp < BOSS.hp * 0.5, enr = L2 && S.bhp < BOSS.hp * LV.enr;
+    if (enr && !S.enr) { S.enr = true; $('#boss').classList.add('enr'); big('🔥 暴走！'); shake(); await wait(900); big(''); }
+    const bigT = L2 && S.round % LV.bigN === 0;   // 第二層：每 3 回合一次大招
+    const n = bigT ? 1 : enr ? (Math.random() < 0.5 ? 3 : 2) : Math.random() < (rage ? 0.6 : 0.3) ? 2 : 1;
+    log(bigT ? '⚠️ 星錘霸主把星錘高高舉起，集氣中……' : enr ? '星錘霸主暴走了！' : rage ? '星錘霸主發怒了，舉起星錘……' : '星錘霸主舉起了星錘……');
     $('#act').innerHTML = '<div class="hint">👆 看紅色的地方，按 <b>✚ 方向鍵</b>或<b>滑動</b>閃開！（電腦：方向鍵／WASD）</div>';
     bossAnim('wind');
     await wait(450 * K());
     let perfect = false;
+    const pool = L2 ? PATS.concat(PATS2) : PATS;
     for (let i = 0; i < n; i++) {
-      const p = PATS[Math.floor(Math.random() * PATS.length)];
-      let d = p.d;
-      if (p.slam) { const safe = ['u', 'l', 'r', 'd'][Math.floor(Math.random() * 4)]; d = Object.keys(CELLS).filter(k => k !== safe); }
-      const T = (i ? 900 : 1150) * (rage ? 0.85 : 1) * K();
-      if (await strike(p, d, T)) perfect = true;
+      const p = bigT ? { n: '⚠️ 天崩星錘！', slam: 1, bigHit: 1 } : pool[Math.floor(Math.random() * pool.length)];
+      const T = (bigT ? 1100 : (i ? 900 : 1150) * LV.tel * (rage ? 0.85 : 1) * (enr ? 0.85 : 1)) * K();
+      if (p.sweep) {   // 連環掃：左兩格 → 右兩格，第二下很快
+        if (await strike({ n: p.n }, ['l', 'c'], T, true)) perfect = true;
+        if (S.over) return;
+        if (await strike({ n: '再掃回來！' }, ['c', 'r'], Math.max(520, T * 0.75))) perfect = true;
+      } else {
+        let d = p.d;
+        if (p.slam) { const safe = ['u', 'l', 'r', 'd'][Math.floor(Math.random() * 4)]; d = Object.keys(CELLS).filter(k => k !== safe); }
+        if (p.fake) d = Math.random() < 0.5 ? ['c', 'l', 'u'] : ['c', 'r', 'u'];
+        if (await strike(p, d, T)) perfect = true;
+      }
       if (S.over) return;
     }
     bossAnim('');
     tickYs();
     if (perfect) await counter();
-    if (!S.over && Math.random() < 0.4) await weakness();
+    if (!S.over && Math.random() < LV.weakP) await weakness();
   }
   // 一招：亮紅色 T 毫秒，時間到還站在紅色格子就被打到
-  async function strike(p, d, T) {
+  async function strike(p, d, T, keepPos) {
+    if (p.fake) T = Math.max(T, 760 * K());   // 假動作：總時間至少 0.76 秒，換邊之後還有一半
     S.danger = new Set(d); S.lastMove = 0; S.strikeAt = performance.now() + T; S.phase = 'dodge';
-    document.querySelectorAll('.cell').forEach(c => c.classList.toggle('warn', S.danger.has(c.dataset.k)));
+    const paint = () => document.querySelectorAll('.cell').forEach(c => c.classList.toggle('warn', S.danger.has(c.dataset.k)));
+    paint();
     log(p.n + (p.slam ? '（只有一格安全）' : ''));
     bossAnim('wind');
-    await wait(T);
+    if (p.bigHit) $('#arena').classList.add('bigT');
+    if (p.fake) {   // 一半的時間突然換到另一邊（左右對調）
+      await wait(T * 0.45);
+      const sw = { l: 'r', r: 'l' };
+      S.danger = new Set([...S.danger].map(k => sw[k] || k)); paint(); log('是假動作！紅色換邊了！'); bossAnim('wind');
+      await wait(T * 0.55);
+    } else await wait(T);
+    $('#arena').classList.remove('bigT');
     S.phase = 'strike';
     bossAnim('slam');
     document.querySelectorAll('.cell').forEach(c => { c.classList.remove('warn'); if (S.danger.has(c.dataset.k)) c.classList.add('boom'); });
@@ -174,14 +207,14 @@
     let perfect = false;
     if (S.danger.has(S.pos)) {
       if (S.cloak) { S.cloak = false; $('#me').classList.remove('mist'); pop('me good', '閃過', S.cloakBy || '🌫️ 霧隱衣'); S.cloakBy = ''; items(); }
-      else hitMe(p.slam ? BOSS.slam : BOSS.hit, '');
+      else hitMe(Math.round((p.slam ? BOSS.slam : BOSS.hit) * (p.bigHit ? LV.bigX : 1)), p.bigHit ? '天崩星錘' : '');
     } else if (S.lastMove && S.strikeAt - S.lastMove <= PERFECT * K()) { perfect = true; S.st.perfect++; pop('me good', '完美閃躲！', ''); slowmo(); }
     else pop('me good', '閃開了', '');
     S.danger = null;
     await wait(320 * K());
     document.querySelectorAll('.cell').forEach(c => c.classList.remove('boom'));
-    S.pos = 'c'; place();
-    await wait(perfect ? 450 : 200);
+    if (!keepPos) { S.pos = 'c'; place(); }
+    await wait(perfect ? 450 : L2 ? 120 : 200);
     return perfect;
   }
   function slowmo() { const a = $('#arena'); a.classList.remove('slowmo'); void a.offsetWidth; a.classList.add('slowmo'); setTimeout(() => a.classList.remove('slowmo'), 650); }
@@ -189,7 +222,7 @@
   // 完美閃躲 → 1.2 秒內點一下畫面（或空白鍵）反擊
   async function counter() {
     S.phase = 'counter'; big('⚔ 反擊！點畫面'); log('完美閃躲！快點畫面反擊！');
-    const ok = await new Promise(res => { S.onTap = () => res(true); const t = TOK; const id = setTimeout(() => { timers.delete(id); res(false); }, 1200 * K()); timers.add(id); if (t !== TOK) res(false); });
+    const ok = await new Promise(res => { S.onTap = () => res(true); const t = TOK; const id = setTimeout(() => { timers.delete(id); res(false); }, LV.ctrT * K()); timers.add(id); if (t !== TOK) res(false); });
     S.onTap = null; big('');
     if (ok) { S.st.counter++; hitBoss(Math.round(ME.atk * 0.9), '反擊'); await wait(500); }
   }
@@ -198,7 +231,7 @@
     S.phase = 'weak'; $('#boss').classList.add('weak'); log('星錘霸主露出破綻！快點金色的點！');
     const t = document.createElement('div'); t.className = 'target'; t.textContent = '✦';
     t.style.left = (40 + Math.random() * 20) + '%'; t.style.top = (40 + Math.random() * 90) + 'px'; $('#arena').appendChild(t);
-    const ok = await new Promise(res => { t.onpointerdown = e => { e.stopPropagation(); res(true); }; const id = setTimeout(() => { timers.delete(id); res(false); }, 1000 * K()); timers.add(id); });
+    const ok = await new Promise(res => { t.onpointerdown = e => { e.stopPropagation(); res(true); }; const id = setTimeout(() => { timers.delete(id); res(false); }, LV.weakT * K()); timers.add(id); });
     t.remove(); $('#boss').classList.remove('weak');
     if (ok) { S.st.crit++; hitBoss(Math.round(ME.atk * 1.8), '💥 暴擊'); await wait(600); } else log('破綻消失了……');
   }
@@ -259,7 +292,7 @@
     S.it[k]--; items();
     if (MODE === 'real' && REALK[k]) { S.used[k] = (S.used[k] || 0) + 1; res(false, { partial: 1 }); }   // 中途離開也照已經用掉的扣
   }
-  function res(win, extra) { if (!RUN) return; const v = JSON.stringify({ run: RUN, win: !!win, real: MODE === 'real' ? 1 : 0, used: S.used, ...(extra || {}) });
+  function res(win, extra) { if (!RUN) return; const v = JSON.stringify({ run: RUN, win: !!win, real: MODE === 'real' ? 1 : 0, layer: L2 ? 2 : 1, used: S.used, ...(extra || {}) });
     try { sessionStorage.setItem('bd:res', v); } catch (e) { /* */ } try { localStorage.setItem('bd:res', v); } catch (e) { /* */ } }   // localStorage：關掉分頁也留得住，下次回遊戲照扣（沒打完＝輸）
   function pill() { const p = $('#pill'); p.hidden = !(S.ysOn > 0); p.textContent = `⏳ 御時術・剩 ${S.ysOn} 回合`; }
   function tickYs() {
@@ -291,11 +324,11 @@
       const nm = ([k, n]) => { const it = ITEMS.find(x => x.k === k); return it ? `${it.ic} ${it.n} ×${n}` : ''; }, U = Object.entries(S.used);
       const usedTxt = U.filter(([k]) => !(win && refunds(k))).map(nm).filter(Boolean).join('、'), backTxt = win ? U.filter(([k]) => refunds(k)).map(nm).filter(Boolean).join('、') : '';
       const ask = MODE === 'phantom' && win && MY.realOk;
-      o.innerHTML = `<div class="box ${win ? 'win' : ''} ${MODE}"><h2>${win ? '🏆 打倒星錘霸主！' : '💫 被打倒了'}</h2>
+      o.innerHTML = `<div class="box ${win ? 'win' : ''} ${MODE}"><h2>${win ? (L2 ? '🏆 打倒第二層星錘霸主！' : '🏆 打倒星錘霸主！') : '💫 被打倒了'}</h2>
         <p>完美閃躲 ${S.st.perfect} 次・反擊 ${S.st.counter} 次・重擊 ${S.st.heavy} 次・暴擊 ${S.st.crit} 次</p>
         <p>被打中 ${S.st.hits} 次・打了 ${S.round} 回合</p>
         ${MODE === 'real' ? `<p class="used">🎒 這場用掉：${usedTxt || (backTxt ? '沒有' : '沒有用到背包的道具')}${usedTxt ? '<br><small>（回到遊戲會從背包扣掉）</small>' : ''}${backTxt ? `<br>💚 打贏了，還給你：${backTxt}` : ''}</p>` : ''}
-        ${MODE === 'real' && win ? `<p style="font-size:20px;font-weight:800;color:#ffd43b">🎁 回魔王列表領獎勵<br><small>${MY.first ? '第一次打倒真實魔王：' + (MY.firstTxt || '大獎') + '！' : '打贏 💰 ' + (MY.realWin || 7000).toLocaleString()}</small></p>` : ''}
+        ${MODE === 'real' && win ? `<p style="font-size:20px;font-weight:800;color:#ffd43b">🎁 回魔王列表領獎勵<br><small>${MY.first ? '第一次打倒' + (L2 ? '第二層' : '真實魔王') + '：' + (MY.firstTxt || '大獎') + '！' : '打贏 💰 ' + (MY.realWin || 7000).toLocaleString()}</small></p>` : ''}
         ${ask ? '<p style="font-size:16px;font-weight:800;color:#e67700;margin:4px 0">🎁 試玩打贏 💰 3,500</p><div class="ask">⚔ 你要挑戰真實魔王嗎？<small>真實魔王戰鬥中用掉的丹藥、道具會從背包扣：' + (refundTxt() || '不管輸贏都會扣') + '（每場送的掌心雷、回春丹不扣）。也要用 1 次入場。第一次打贏有大獎！</small></div><button id="real" class="real">⚔ 挑戰真實魔王</button> <button id="back2" class="b2">先不要</button>' : ''}
         ${ask || (MODE === 'real' && win) ? '' : RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">🎁 回魔王列表領獎勵<br><small>試玩期：打贏 💰 3,500</small></p>' : '<p style="opacity:.7">打輸沒有獎勵，下次加油！</p>')
           : '<p style="opacity:.7">試玩版：不會存檔，角色和道具都是示範數值</p>'}
@@ -304,10 +337,10 @@
       $('#again').onclick = () => {
         if (!RUN) { init(); loop(); return; }
         res(win, { again: 1 });
-        location.assign(RET);   // 回遊戲那邊：先領這場的金幣，再問要不要用 1 次／1 張券
+        location.replace(RET);   // 回遊戲那邊：先領這場的金幣，再問要不要用 1 次／1 張券
       };
-      if (RET) $('#back2').onclick = () => location.assign(RET);
-      if (ask) $('#real').onclick = () => { res(win, { next: 'real' }); location.assign(RET); };
+      if (RET) $('#back2').onclick = () => location.replace(RET);
+      if (ask) $('#real').onclick = () => { res(win, { next: 'real' }); location.replace(RET); };
     }, 700);
   }
 
@@ -350,10 +383,13 @@
     $('#demotxt').textContent = '入場：1 次・打贏有獎勵'; document.title = '互動魔王戰';
     $('#back').addEventListener('click', e => { if (S.phase !== 'idle' && !S.over && !confirm('現在離開算放棄這一場（用掉的次數不會退回），確定嗎？')) e.preventDefault(); });
   }
+  if (RET) {   // 2026-12-22 實測「跳不出來」：回去用 replace，不留這一頁在上一頁的紀錄裡（不然遊戲的「← 單字術」會一直回到魔王頁）
+    $('#back').addEventListener('click', e => { if (e.defaultPrevented) return; e.preventDefault(); location.replace(RET); });
+  }
   init();
   // 真實魔王：一場只能開打一次（審查：重新整理會把用掉的道具歸零、還能無限重打）。開打時記 bd:st:<run>；再載入這一頁＝這場算結束（照已經用掉的扣）
   function stMark() { try { sessionStorage.setItem('bd:st:' + RUN, '1'); localStorage.setItem('bd:st:' + RUN, '1'); } catch (e) { /* */ } }
-  if (MODE === 'real') {
+  if (RUN) {   // 試玩、真實魔王都一樣：這一場開打過或打完了，再載入就只顯示「已經結束」
     let st = '', old = null;
     try { st = sessionStorage.getItem('bd:st:' + RUN) || localStorage.getItem('bd:st:' + RUN) || ''; } catch (e) { /* */ }
     for (const sto of [sessionStorage, localStorage]) try { const r = JSON.parse(sto.getItem('bd:res') || 'null'); if (r && r.run === RUN && !old) old = r; } catch (e) { /* */ }
@@ -361,9 +397,9 @@
       S.over = true; S.phase = 'over'; S.used = (old && old.used) || {};
       if (st !== 'done' && (!old || old.partial)) res(false);   // done＝遊戲那邊已經結算過   // 沒打完＝輸，照已經用掉的扣
       const o = $('#over'); o.hidden = false;
-      o.innerHTML = `<div class="box real"><h2>⚔ 這一場已經結束了</h2><p>真實魔王一場只能打一次，重新整理或回上一頁就算這一場結束${old && old.win ? '' : '（算輸）'}。</p>
+      o.innerHTML = `<div class="box ${MODE}"><h2>⚔ 這一場已經結束了</h2><p>每一場只能打一次，重新整理或回上一頁就算這一場結束${old && old.win ? '' : '（算輸）'}。</p>
         <button id="back2" class="b2">回魔王列表</button></div>`;
-      $('#back2').onclick = () => location.assign(RET || '../');
+      $('#back2').onclick = () => location.replace(RET || '../');
     }
   }
 })();

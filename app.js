@@ -1434,7 +1434,7 @@ async function boot() {
   const ret = new URLSearchParams(location.search).get('ret') || (window.WS_PLAY ? WS_PLAY.home + '#cnr' : '');
   const okRet = /^(https:\/\/wordshu\.pages\.dev\/|http:\/\/127\.0\.0\.1:\d+\/)/.test(ret);
   // 回單字術：能「上一頁」就用上一頁，瀏覽器會把單字術原本的畫面（練到哪裡）直接還原（2026-12-15 使用者）
-  const goBack = okRet ? () => { if (history.length > 1 && document.referrer && document.referrer.startsWith(new URL(ret).origin)) history.back(); else location.href = ret; } : () => showStart();
+  const goBack = okRet ? () => { if (history.length > 1 && document.referrer && document.referrer.startsWith(new URL(ret).origin) && !document.referrer.includes('/bossdemo/')) history.back();   /* 2026-12-22 實測：從魔王頁回來的不能 history.back（會回到魔王頁） */ else location.href = ret; } : () => showStart();
   if (okRet) {
     window.RET_LABEL = '← 回單字術'; window.RET_BACK = goBack;
     // 上方的返回鈕也回單字術（從單字術來的，就回單字術）

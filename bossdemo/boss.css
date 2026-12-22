@@ -149,3 +149,16 @@ body.real #foeName { background: #c92a2a; color: #fff; padding: 0 8px; border-ra
 .over .ask { margin: 8px 0 0; padding: 10px; border: 3px dashed #c92a2a; border-radius: 10px; background: #fff5f5; color: #c92a2a; font-weight: 800; font-size: 17px; }
 .over .ask small { display: block; font-size: 12px; font-weight: 600; color: #862e2e; margin-top: 4px; }
 .over button.real { background: #c92a2a; }
+/* 第二層（2026-12-22）：覺醒的星錘霸主、暴走、天崩星錘 */
+body.l2 .bossIn { filter: drop-shadow(0 0 10px #ff922b) drop-shadow(0 0 18px #ffd43b); }
+body.l2 #foeName { color: #ffa94d; }
+body.l2 .bar.bfoe .hp i { background: linear-gradient(90deg, #ff922b, #fa5252); }
+.boss.enr .bossIn { animation: enr .5s infinite alternate; }
+@keyframes enr { from { filter: drop-shadow(0 0 8px #ff2a2a) saturate(1.4); } to { filter: drop-shadow(0 0 22px #ff2a2a) saturate(2) brightness(1.15); } }
+.arena.bigT { box-shadow: inset 0 0 70px rgba(255, 30, 30, .75); }
+.arena.bigT .cell.warn { animation: bigw .25s infinite alternate; }
+@keyframes bigw { from { background: rgba(255, 40, 40, .45); } to { background: rgba(255, 40, 40, .85); } }
+/* 結果視窗比畫面高（手機橫放、小手機）時可以捲，按鈕一定按得到 */
+.over { overflow-y: auto; align-items: safe center; }
+/* 2026-12-22 實測：手機上十字鍵蓋住右邊那一格（看不到紅色）。窄螢幕把格子往左放、十字鍵小一點 */
+@media (max-width: 520px) { .grid { left: 10px; transform: none; } .pad { width: 138px; height: 138px; grid-template-columns: repeat(3,46px); grid-template-rows: repeat(3,46px); } .pad button { width: 46px; height: 46px; } }
