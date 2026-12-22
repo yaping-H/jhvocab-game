@@ -122,10 +122,10 @@ const Game = (() => {
   const myRi = () => { try { return window.Growth && Growth.ri ? Growth.ri() : 0; } catch (e) { return 0; } };
   // 一階淬鍊門檻（2026-12-20 使用者「不要綁境界，綁練習＋複習點」「門檻點數變成兩倍」）：累積練習＋複習點數（試煉榜的算法，不分週、不扣點）：玄鐵 200、青冥 600、紫霄 1,200
   const myPts = () => { try { return window.Growth && Growth.pts ? Growth.pts() : 0; } catch (e) { return 0; } };
-  const myWPts = () => { try { return window.Growth && Growth.wpts ? Growth.wpts() : myPts(); } catch (e) { return 0; } };   // 字訣術只看單字點（新字＋複習），淬鍊看總練習點（PTS20261221）
+  const myWPts = () => { try { return window.Growth && Growth.wpts ? Growth.wpts() : myPts(); } catch (e) { return 0; } };   // 字訣術只看單字點（新字＋複習），淬鍊看總修練點（PTS20261221）
   // 我的角色看得到自己的練字點數＋下一個淬鍊門檻還差多少（2026-12-20 使用者）
   const ptsLine = () => { const p = myPts(), L = [[200, '玄鐵淬鍊'], [600, '青冥淬鍊和仙・玄鐵'], [1200, '紫霄淬鍊'], [1800, '仙・青冥'], [3600, '仙・紫霄']]   /* 二階＝一階的 3 倍（2026-12-20 使用者） */, nx = L.find(x => x[0] > p);
-    return `　📝 練習點 <b>${p.toLocaleString()}</b>${nx ? `<span class="muted">（再 ${(nx[0] - p).toLocaleString()} 點可以${nx[1]}）</span>` : ''}`; };
+    return `　📝 修練點 <b>${p.toLocaleString()}</b>${nx ? `<span class="muted">（再 ${(nx[0] - p).toLocaleString()} 點可以${nx[1]}）</span>` : ''}`; };
   const refName = it => RTIER[it.m].n + (it.kind ? RNOUN[it.kind] : RNOUN[it.s]);
   const refd = it => it && RTIER[it.m] ? { ...it, m: RTIER[it.m].m, n: refName(it), atk: it.atk && it.atk + 2, def: it.def && it.def + 1, spd: it.spd && it.spd + 2, rf: 1 } : it;
   // 自己身上的裝備：淬鍊過、又沒切回原本外觀 → 用淬鍊後的樣子
@@ -1382,12 +1382,12 @@ const Game = (() => {
     const pic = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: true })}</div>`;
     let right, note;
     if (done) { note = (G.rfOff || {})[it.id] ? '已淬鍊・現在用原本的樣子' : '已淬鍊・現在用淬鍊的樣子'; right = `<button class="btn small-btn" data-rft="${it.id}">切換外觀</button>`; }
-    else if (pts < t.pt) { note = `🔒 練習點要累積到 ${t.pt.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）`; right = '<button class="btn ghost small-btn" disabled>點數不足</button>'; }
+    else if (pts < t.pt) { note = `🔒 修練點要累積到 ${t.pt.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）`; right = '<button class="btn ghost small-btn" disabled>點數不足</button>'; }
     else if (!own) { note = `先買到「${it.n}」才能淬鍊`; right = '<button class="btn ghost small-btn" disabled>還沒擁有</button>'; }
     else {   // 材料清單：有 X / 需 Y，缺的標紅＋寫怎麼拿（2026-12-21）
       const gk = rgemOf(it), [gn, gHow] = RGEM_NM[gk], gh = tankGems(gk), xf = G.xf || 0, lsOk = (G.ls || 0) >= t.cost, gOk = gh != null && gh >= RGEM_N, xOk = xf >= RGEM_XF;
       const m = (ok, txt) => `<span class="g-mat ${ok ? 'ok' : 'no'}">${ok ? '✓' : '✗'} ${txt}</span>`;
-      note = [m(true, `練習點 ${pts.toLocaleString()} / ${t.pt.toLocaleString()}`), m(lsOk, `下品靈石 有 ${G.ls || 0} / 需 ${t.cost}`),
+      note = [m(true, `修練點 ${pts.toLocaleString()} / ${t.pt.toLocaleString()}`), m(lsOk, `下品靈石 有 ${G.ls || 0} / 需 ${t.cost}`),
         m(gOk, `${gn} 有 ${gh == null ? '…' : gh} / 需 ${RGEM_N}${gOk ? '' : `（${gHow}）`}`),
         `<span class="g-mat ${xOk ? 'ok' : 'alt'}">或用 1 片仙界碎片代替寶石：有 ${xf} 片${xOk ? '' : '（開寶箱、讀小說有機會拿到）'}</span>`].join('');
       right = `<div class="g-rfbtns">${gOk || !xOk ? `<button class="btn primary small-btn" data-rf="${it.id}" data-via="gem" ${lsOk && gOk ? '' : 'disabled'}>${!lsOk ? '靈石不夠' : gOk ? `淬鍊（用${gn}）` : `${gn}不夠`}</button>` : ''}`
@@ -1416,7 +1416,7 @@ const Game = (() => {
     const L = [], ok = (d, t) => L.push(`<li class="${d ? 'ok' : ''}">${d ? '✓' : '○'} ${t}</li>`);
     const eqd = SLOTS.filter(sl => G.eq[sl]), rf1 = eqd.filter(sl => (G.rf || {})[G.eq[sl]]).length, rf2 = eqd.filter(sl => (G.rf2 || {})[G.eq[sl]]).length;
     ok(eqd.length >= SLOTS.length, `裝備：穿了 ${eqd.length} / ${SLOTS.length} 個部位（商店買更好的）`);
-    if (eqd.length) ok(rf1 >= eqd.length, `一階淬鍊：身上裝備 ${rf1} / ${eqd.length} 件（練習點 ${myPts().toLocaleString()}；每件還要 3 顆靈魚池寶石或 1 片仙界碎片）`);   // 2026-12-20 改看練字點數
+    if (eqd.length) ok(rf1 >= eqd.length, `一階淬鍊：身上裝備 ${rf1} / ${eqd.length} 件（修練點 ${myPts().toLocaleString()}；每件還要 3 顆靈魚池寶石或 1 片仙界碎片）`);   // 2026-12-20 改看練字點數
     if (G.lu) ok(true, '玄鐵爐');
     else if ((G.xt || 0) >= XT_NEED) ok(false, `玄鐵爐：碎片集滿了，再練 ${Math.max(0, XT_Q - (G.xtq || 0))} 組單字（${G.xtq || 0} / ${XT_Q}）`);
     else ok(false, `玄鐵碎片 ${G.xt || 0} / ${XT_NEED}（集滿可以做玄鐵爐）`);

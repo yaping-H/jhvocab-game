@@ -345,13 +345,13 @@
 
   function addDaysText(k) { return k == null || !isFinite(k) ? "—" : `${ymd(Date.now() + Math.ceil(k) * 864e5).replace(/-/g, "/")}（約 ${Math.ceil(k)} 天）`; }
 
-  // 學習成長頁的「練習點」卡（PTS20261221，2026-12-21 使用者）
+  // 學習成長頁的「修練點」卡（PTS20261221，2026-12-21 使用者）
   function ptCard(R) {
     const x = R.xp || { spk: 0, gf: 0, gr: 0, nq: 0, nqN: 0, ch: 0, mv: 0 }, w = wordPts(R), f = (n) => (Math.round(n * 10) / 10).toLocaleString();
     const row = (ic, n, t, p) => `<div class="gw-ptr"><b>${ic} ${n}</b><span>${t}</span><span class="gw-pp">+${f(p)} 點</span></div>`;
     return `<div class="gw-card gw-pt">
-        <div class="gw-pth"><div><div class="gw-k">累積練習點（修為榜）</div><div class="gw-v">${practiceOf(R).toLocaleString()} <small>點</small></div></div>
-          <div><div class="gw-k">本週練習點（試煉榜）</div><div class="gw-v">${(weekOf(R).week || 0).toLocaleString()} <small>點</small></div></div></div>
+        <div class="gw-pth"><div><div class="gw-k">累積修練點（修為榜）</div><div class="gw-v">${practiceOf(R).toLocaleString()} <small>點</small></div></div>
+          <div><div class="gw-k">本週修練點（試煉榜）</div><div class="gw-v">${(weekOf(R).week || 0).toLocaleString()} <small>點</small></div></div></div>
         <div class="gw-ptl">
           ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次`, w)}
           ${row("🎤", "跟讀", `念過 ${x.spk.toLocaleString()} 句`, x.spk)}
@@ -566,7 +566,7 @@
     const wk = (R.rows || []).filter((r) => r.d >= m); return { week: wk.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0), week_new: wk.reduce((a, r) => a + (r.n || 0), 0) }; } catch (e) { return {}; } };
   const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
-  // 練習點（PTS20261221，2026-12-21 使用者）：單字點（新字＋複習，1 字 1 點）＋跟讀、文法、閱讀（R.xp，cnnread ptInfo 算）
+  // 修練點（PTS20261221，2026-12-21 使用者）：單字點（新字＋複習，1 字 1 點）＋跟讀、文法、閱讀（R.xp，cnnread ptInfo 算）
   const wordPts = (R) => (R.rows || []).reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0);
   const practiceOf = (R) => Math.floor(wordPts(R) + (R.xp ? +R.xp.tot || 0 : 0));   // 試煉榜：新字＋排進今日任務的複習（和「今日學習」那一排同一套）
   // 本週（週一開始）新字＋複習：送給雲端當試煉榜的本週起點，第一次登榜前這週背的字也算（2026-12-18 使用者）
@@ -612,8 +612,8 @@
     // 手機一頁三格，每格前三名；點一格放大看整份
     const BOARDS = [
       { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的靈根", v: (x) => +x.est, sub: (x) => rootOf(x.est).n },
-      { k: "total", n: "修為榜", ic: "📜", d: "累積練習點（單字、跟讀、文法、閱讀）", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
-      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週練習點・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
+      { k: "total", n: "修為榜", ic: "📜", d: "累積修練點（單字、跟讀、文法、閱讀）", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
+      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週修練點・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
     ];
     const got = {};
     let first = null;
@@ -624,7 +624,7 @@
     const myBar = (b, r) => {
       const v = MY[b.k], rk = r && r.status === 200 && r.me && r.me.rank;
       if (b.k === "talent" && v == null) return "";
-      const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "練習點（累積）" : `練習點（本週，新字 ${MY.week_new.toLocaleString()}）`;
+      const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "修練點（累積）" : `修練點（本週，新字 ${MY.week_new.toLocaleString()}）`;
       // 還沒上榜：直接在這一行取暱稱、按「登榜」（2026-12-18 使用者）
       // 登榜成功了，但這個榜雲端還沒開放（修為榜、試煉榜等新的 worker）：不要寫「還沒上榜」（2026-12-18 使用者）
       const subd = !rk && lsGet("realmHeroSub") && (!r || r.status !== 200);

@@ -720,7 +720,7 @@
              // 修為境界的門檻：托福、雅思字庫背過（加進來背）或篩成認得的字數
              gate: Object.fromEntries(deckInfo().filter(d => d.id === 'toefl' || d.id === 'ielts').map(d => [d.id, { total: d.total, done: d.total - d.left }])) };
   }
-  // 練習點（PTS20261221，2026-12-21 使用者）：跟讀、文法、閱讀也算點。每台裝置各記各的（pt[裝置][日期]{s 跟讀句, gf 文法新式, gr 文法複習式}），同步時每格取大的，不會因兩台同時練而少算
+  // 修練點（PTS20261221，2026-12-21 使用者）：跟讀、文法、閱讀也算點。每台裝置各記各的（pt[裝置][日期]{s 跟讀句, gf 文法新式, gr 文法複習式}），同步時每格取大的，不會因兩台同時練而少算
   const PTDEV = (() => { try { let v = localStorage.getItem('ptdev'); if (!v) { v = Math.random().toString(36).slice(2, 8) || 'x'; localStorage.setItem('ptdev', v); } return v; } catch (e) { return 'x'; } })();
   function ptAdd(k, n) { try { const st = load(), p = st.pt = st.pt || {}, dv = p[PTDEV] = p[PTDEV] || {}, d = ymd(), o = dv[d] = dv[d] || {}; o[k] = (+o[k] || 0) + (+n || 0); save(st); } catch (e) { /* */ } }
   // 累積：跟讀念過的句子、文法練完的式、閱讀第一次答對的題目都從存檔直接數（以前做過的也算）；文法複習只從上線那天開始記
@@ -2532,7 +2532,7 @@
           S.coins += got;
         } catch (e) { /* */ }
       }
-      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', 1); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（練習點）
+      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', 1); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（修練點）
       if (got || !manual || combo) spkCoinSnd(combo);
       const el = sentEl(i); if (el) el.classList.add('spk-done');
       S.silent = 0;
@@ -3518,7 +3518,7 @@
       // 2026-12-20 使用者「其他版本福利跟第一次一樣，只是全部都算 1/2」：別的版本已經答完這一課 → 金幣一半、累計算半題、讀完的獎勵各 50% 機會
       const skc = c => /^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null;
       const rev = !!skc(d.chapter) && Object.keys(st.novelqd || {}).some(k => k !== d.chapter && skc(k) === skc(d.chapter));
-      if (!(st.nqp = st.nqp || {})[key] && !st.novelq[key]) { st.nqp[key] = ymd(); save(st); }   // 練習點：第一次答對（PTS20261221）
+      if (!(st.nqp = st.nqp || {})[key] && !st.novelq[key]) { st.nqp[key] = ymd(); save(st); }   // 修練點：第一次答對（PTS20261221）
       if (!given[key] && !st.novelq[key]) {
         got = window.Game && Game.earn ? Game.earn(key, (NQE.on() ? 3000 * NQE.x : 3000) / (rev ? 2 : 1)) || 0 : 0;   // 活動期間 ×3
         if (got) { given[key] = 1; localStorage.setItem('cnr-novelq', JSON.stringify(given)); st.novelq[key] = { d: ymd(), n: got }; save(st); }

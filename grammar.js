@@ -2308,7 +2308,7 @@ window.Gram = (() => {
   function formCount(m, i, q0, ok0, c0, cb) {
     const g = st(), key = m.id + ':' + i; g.fd = g.fd || {};
     if (g.fd[key]) return cb();
-    try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gf', 1); } catch (e) { /* */ }   // 練習點：每式第一次練完 2 點（PTS20261221）
+    try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gf', 1); } catch (e) { /* */ }   // 修練點：每式第一次練完 2 點（PTS20261221）
     if (TENSE.includes(m.id)) { const f0 = (YI() || {}).frag; setTimeout(() => ysPop(f0), 300); }   // 御時碎片 ×1（2026-12-21：時態的每一式第一次練完）
     if (!hasGame()) { g.fd[key] = 1; O.set(g); return cb(); }   // 一般版：只記「練過這一式」（御時碎片用），沒有一組的獎勵
     const dq = Math.max(0, run.q - q0), dok = Math.max(0, run.ok - ok0), dc = Math.max(0, run.coins - c0);
@@ -2479,7 +2479,7 @@ window.Gram = (() => {
     const pass = ok >= need;
     if (pass) { delete r.sk; r.ok = 1; r.n = Math.min(GAP.length - 1, was ? (r.n || 0) + 1 : 0); r.next = today() + GAP[r.n] * DAY; }
     else if (was) { r.n = 0; r.next = today() + DAY; }
-    if (pass && ptDue) { try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gr', n); } catch (e) { /* */ } }   // 練習點：到期複習過關，每式 1 點（PTS20261221）   // 複習沒過：明天再複習一次（練熟不會被拿掉）
+    if (pass && ptDue) { try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gr', n); } catch (e) { /* */ } }   // 修練點：到期複習過關，每式 1 點（PTS20261221）   // 複習沒過：明天再複習一次（練熟不會被拿掉）
     O.set(g);
     const L = lvl();
     root.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:48px">${pass ? '🎉' : '💪'}</div>
