@@ -5976,7 +5976,7 @@
 .lm-end svg{display:block;margin:0 auto 2px;filter:drop-shadow(0 4px 0 #0002)}
 .lm-end.open svg{animation:lmPop .7s cubic-bezier(.2,1.6,.4,1) both}
 .lm-tip{font-size:13px;color:#8a6d4b;text-align:center;margin:8px 0 0}
-.lm-days{margin-left:auto;display:flex;gap:5px}.lm-days button{width:34px;height:34px;border-radius:50%;border:2px solid #e9d3a6;background:#fffaf2;font:inherit;font-size:15px;font-weight:900;color:#a0611c;cursor:pointer;padding:0}.lm-days button.now{border-color:#ff922b;color:#d9480f}.lm-days button.ok{background:#d3f9d8;border-color:#40c057;color:#2b8a3e}.lm-days button.on{box-shadow:0 0 0 3px #ffa94d;transform:scale(1.08)}
+.lm-days{margin-left:auto;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}.lm-hd{flex-wrap:wrap}.lm-gift.lm-gl{left:auto;right:calc(50% + 58px)}.lm-days button{width:34px;height:34px;border-radius:50%;border:2px solid #e9d3a6;background:#fffaf2;font:inherit;font-size:15px;font-weight:900;color:#a0611c;cursor:pointer;padding:0}.lm-days button.now{border-color:#ff922b;color:#d9480f}.lm-days button.ok{background:#d3f9d8;border-color:#40c057;color:#2b8a3e}.lm-days button.on{box-shadow:0 0 0 3px #ffa94d;transform:scale(1.08)}
 .lm-n.opt .lm-c{border-style:dashed}
 .lm-per{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:15px;font-weight:800;color:#7a4b12}.lm-per button{flex:1;font:inherit;font-size:15px;font-weight:800;border:2px solid #ffd8a8;background:#fffaf2;color:#a0611c;border-radius:999px;padding:5px 4px;cursor:pointer}.lm-per button.on{background:#ff922b;border-color:#ff922b;color:#fff;box-shadow:0 3px 0 #d9480f}
 .lm-day{position:absolute;z-index:2;pointer-events:none;width:64px;margin-left:-32px;text-align:center}.lm-day b{display:block;background:linear-gradient(180deg,#c98a4b,#a86a32);color:#fff8e7;font-size:14px;font-weight:900;border-radius:8px;padding:3px 0;border:2px solid #7a4410;box-shadow:0 3px 0 #0002;transform:rotate(-4deg)}.lm-day i{display:block;width:6px;height:16px;margin:0 auto;background:#7a4410;border-radius:0 0 3px 3px}.lm-day.done b{background:linear-gradient(180deg,#8ce99a,#40c057);border-color:#2b8a3e}.lm-day.done i{background:#2b8a3e}
@@ -6095,7 +6095,7 @@
         ${showPip ? `<div class="lm-pip" style="left:${ni < 0 ? pipAt[0] : pipX}%;top:${pipAt[1] - (ni < 0 ? 100 : 40)}px">${LM_PIP}</div>` : ''}
         ${showPip && bub ? `<div class="lm-bub" style="${ni < 0 ? `left:${pipAt[0] + 8}%;top:${pipAt[1] - 98}px` : `left:${pipX}%;top:${pipAt[1] + 26}px;margin-left:0;transform:translateX(-50%)`}">${bub}</div>` : ''}
         ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 55}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
-        <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${lmIf.gift(endP[1] - 70)}
+        <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${vs.length && pts[vs.length - 1][0] > 50 ? lmIf.gift(endP[1] - 70).replace('class="lm-gift"', 'class="lm-gift lm-gl"') : lmIf.gift(endP[1] - 70)}
       </div>
       <p class="lm-tip">${per && D > 1 ? '右上的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>${lmRvMoreHtml(R, steps)}
       ${rest ? `<div class="lm-foot"><div class="lm-rest">🏕 今天的份完成！明天再來<small>明天：第 ${nx.day} 天</small></div><button class="lm-more" id="lmMore">還想多走一段 ▶</button></div>`
