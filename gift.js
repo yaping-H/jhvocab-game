@@ -235,6 +235,8 @@
         if (typeof k !== 'string' || /^(coin|ls):/.test(k) || !A.prizeOf(k)) continue;
         try { const x = A.grant(k); got.push(x.n + (x.dup ? '（你已經有了，放進「📦 重複的獎品」）' : '')); } catch (e) { /* */ }
       }
+      // 對方退回來的（2026-12-22）：自己原本淬鍊過的，淬鍊也一起回來；別人送的照舊只有原本的樣子
+      if (g.back) for (const id of Array.isArray(b.rf) ? b.rf : []) if ((b.k || []).includes('gear:' + id) && (G.owned || []).includes(id)) { const L = (Array.isArray(b.rf2) ? b.rf2 : []).includes(id); refine(G, id, { rf: Date.now(), rf2: L ? Date.now() : 0 }); got.push(`✨ 淬鍊${L ? '二' : '一'}階也還在`); }
       G.gin.push(g.gid); if (G.gin.length > 300) G.gin = G.gin.slice(-300);
       A.save(true); A.hud();
       msg = `🎉 收到 ${g.from} 的禮物：\n${got.join('\n') || '（空的）'}`;
@@ -268,6 +270,8 @@
     b.s = summary(b);
     return b;
   }
+  // 補回淬鍊標記（沒寄成還回來、對方退回）：已經有的不動，所以不會重複
+  const refine = (G, id, r) => { for (const f of ['rf', 'rf2']) if (r[f] && !(G[f] || {})[id]) (G[f] = G[f] || {})[id] = r[f]; };
   let sending = false;   // 一次只送一份：連點兩下也只會送一次
   async function deliver(toId, sel, b) {   // 扣東西和活動券 → 寄出；沒寄成就還回來。回傳 { ok, err }
     if (sending) return { ok: false, err: '上一份還在送，等一下。' };
@@ -281,15 +285,16 @@
     try {
       // 先從自己的存檔扣掉（失敗會還回來）
       // 還回來：一樣一樣加回去（等回應時可能又賺了金幣、收了別人的禮物，不能整份蓋回舊的）
-      const own = items.filter(([sk]) => sk.startsWith('own|')).map(([sk]) => { const id = real(sk).slice(5); return { id, rf: (G.rf || {})[id], off: (G.rfOff || {})[id] }; });
+      const own = items.filter(([sk]) => sk.startsWith('own|')).map(([sk]) => { const id = real(sk).slice(5); return { id, rf: (G.rf || {})[id], rf2: (G.rf2 || {})[id], off: (G.rfOff || {})[id] }; });
       const undo = () => {
         const G = A.G();
         G.coins = (G.coins || 0) + b.c; G.ls = (G.ls || 0) + b.ls;
         for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) + b.q[c.f];
         if (b.lu) { if (G.lu) G.ls += LU_LS; else G.lu = lu0; }
         for (const o of own) {
-          if (!G.owned.includes(o.id)) { G.owned.push(o.id); if (o.rf !== undefined) (G.rf = G.rf || {})[o.id] = o.rf; if (o.off !== undefined) (G.rfOff = G.rfOff || {})[o.id] = o.off; }
+          if (!G.owned.includes(o.id)) { G.owned.push(o.id); if (o.off !== undefined) (G.rfOff = G.rfOff || {})[o.id] = o.off; }
           else { G.dup = G.dup || {}; G.dup['gear:' + o.id] = (G.dup['gear:' + o.id] || 0) + 1; }
+          refine(G, o.id, o);
         }
         for (const [sk, n] of items) if (sk.startsWith('dup|')) { const k = real(sk); G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + n; }
         const t2 = (G.tickets || []).find(x => x === t || (x.us === 'gift' && x.u === tu)); if (t2) { delete t2.u; delete t2.us; }
@@ -299,7 +304,7 @@
       if (b.c) G.coins -= b.c; if (b.ls) G.ls = (G.ls || 0) - b.ls; for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) - b.q[c.f]; if (b.lu) G.lu = 0;
       for (const [sk, n] of items) {
         const k = real(sk);
-        if (sk.startsWith('own|')) { const id = k.slice(5); G.owned = G.owned.filter(x => x !== id); if (G.rf) delete G.rf[id]; if (G.rfOff) delete G.rfOff[id]; }
+        if (sk.startsWith('own|')) { const id = k.slice(5); G.owned = G.owned.filter(x => x !== id); if (G.rf) delete G.rf[id]; if (G.rf2) delete G.rf2[id]; if (G.rfOff) delete G.rfOff[id]; }
         else { G.dup[k] = (G.dup[k] || 0) - n; if (G.dup[k] <= 0) delete G.dup[k]; }
       }
       t.u = tu; t.us = 'gift';
