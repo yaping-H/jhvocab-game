@@ -567,15 +567,18 @@ main { padding-bottom: 96px; }
 }
 .char-hud { padding: 0; overflow: hidden; display: inline-flex; align-items: flex-start; justify-content: center; }
 .char-hud svg { width: 34px; height: 51px; margin-top: 2px; }
-.g-mine .g-head h2 { white-space: nowrap; }
+.g-mine .g-head h2 { white-space: nowrap; display: flex; align-items: baseline; min-width: 0; }   /* 代號太長就縮成「…」，金幣一定看得到（2026-12-22） */
+.g-mine .g-head .g-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.g-mine .g-head .g-toshop { flex: none; }
 .g-mine .g-head .g-coins { white-space: nowrap; }
 .g-mine .g-mine-test { flex-wrap: nowrap; }
 .g-mine .g-mine-test .btn { padding: 6px 12px; font-size: 16px; white-space: nowrap; }
 @media (max-width: 460px) {
-  .g-mine .g-head { flex-wrap: nowrap; gap: 6px; }
-  .g-mine .g-head h2 { font-size: 24px; }
+  .g-mine .g-head { flex-wrap: wrap; gap: 6px; }
+  .g-mine .g-head h2 { font-size: 24px; flex: 0 1 auto; }   /* 代號整個放不下時，商店和金幣才換到第二排 */
   .g-mine .g-toshop .btn { font-size: 14px; padding: 6px 10px; }
-  .g-mine .g-head .g-coins { font-size: 15px; padding: 6px 8px; }
+  .g-mine .g-toshop { gap: 6px; }
+  .g-mine .g-head .g-coins { font-size: 15px; padding: 6px 7px; }
   .g-char-top .g-slot span { width: 4.4em; white-space: nowrap; font-size: 11.5px; }
 }
 /* 裝備選單不要拉滿：剛好裝得下名稱（2026-12-18 使用者「白白的要那麼長？」） */
