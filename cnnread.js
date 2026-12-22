@@ -112,6 +112,14 @@
         const u = (f, dflt) => /^https?:/.test(f || '') ? f : d.audio + (f || dflt);   // 補充包：發音直接指到別的字庫的檔
         _dw.set(x.w, { did, x, au: x.j || x.t ? '' : u(x.a, x.w + '.mp3'), ax: x._nax || !x.ex || (x.j && !x.ax) || (d.id === 'sup' && !x.ax) || (d.noax && !x.ax) ? '' : u(x.ax, x.w + '_ex.mp3'), j: x.j || 0, tts: x.t ? 1 : 0 });
       }
+      // 國中（沒選字庫、或選的是國中課本字庫）：同一個字別的字庫也有時，中文用國中課本那一份（2026-12-22 使用者試玩：block 在八上第 5 課是「街區」，會考字庫寫「大塊」）
+      if (!_dwK || isJH(_dwK)) {
+        const JD = DECKS(), jo = [_dwK, 'jhh', 'jhk', 'jhn'].filter((k, i, a) => k && isJH(k) && JD[k] && a.indexOf(k) === i), seen = new Set();
+        for (const k of jo) for (const x of JD[k].words || []) {
+          if (seen.has(x.w) || !x.zh) continue; seen.add(x.w);
+          const e = _dw.get(x.w); if (e && !isJH(e.did) && e.x.zh !== x.zh) _dw.set(x.w, { ...e, x: { ...e.x, zh: x.zh, pos: x.pos || '' } });
+        }
+      }
     }
     return _dw.get(lemma);
   }
@@ -4317,7 +4325,7 @@
      贏了：新字的組送 1 顆下品靈石；複習的組送 5,000 金幣（一半）。同一組每天只送一次。 */
   function duelSeg(r, gr, byId, last) {
     if (!window.DUEL_ON) return Promise.resolve('next');   // 測試中
-    const ws = gr.ids.map(id => byId.get(id)).filter(Boolean).map(w => [w.w, String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim()]);
+    const ws = gr.ids.map(id => byId.get(id)).filter(Boolean).map(w => [w.w, String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, '').trim()]);
     if (!ws.length) return Promise.resolve('next');
     window.DUEL_WORDS = ws;
     const wobj = gr.ids.map(id => byId.get(id)).filter(Boolean);
@@ -4380,7 +4388,7 @@
     const wobj = gr.ids.map(id => byId.get(id)).filter(Boolean);
     if (!wobj.length || !(await loadSniper())) { if (!wobj.length) return 'next'; toast('中翻英遊戲載入失敗，先跳過'); return fin(); }
     if (!alive(r)) return 'stop';
-    const z1 = w => String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*)+/i, '').trim();
+    const z1 = w => String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, '').trim();
     const hasG = typeof Game !== 'undefined' && Game.earn;
     
     const key = 'snp:' + gr.ids.join(',') + ':' + ymd();
@@ -4621,6 +4629,16 @@
               if (b0) b0(box, stopAuto);
             };
           }
+        }
+        // 學習地圖（2026-12-22 使用者試玩）：按鈕寫「繼續下一組」，按下去卻是文法 → 寫下一關的名字
+        if (r.p.lm && !/^rev/.test(r.p.lm.k)) {
+          const b1 = out.bind, lm = r.p.lm;
+          out.bind = (box, stopAuto) => {
+            if (b1) b1(box, stopAuto);
+            const nb = box.querySelector('.pr-actions button.primary'); if (!nb) return;
+            if (!r.gst.marked) { nb.textContent = '繼續練這一組 ▶'; return; }
+            lmNextLabel(lm.d, lm.l).then(t => { if (t && nb.isConnected) nb.textContent = t; }).catch(() => { /* */ });
+          };
         }
         return out;
       },
@@ -5363,6 +5381,15 @@
   }
   let lmGT = 0;
   // 做完一步：找最前面還沒做完的那一步接著做；全部做完 → 完成畫面
+  // 結算頁主按鈕的字：跟 lmGo 走同一套判斷
+  async function lmNextLabel(d, l) {
+    const steps = await lmRoute(d, l), R = lmRec(lmSt(), d, l);
+    const nx = lmFinAll(R, steps) ? null : lmNext(R, steps);
+    if (!nx) return '完成這一課 🎉 ▶';
+    if (lmNewPart(R, steps)) return '這一段完成 🎉 ▶';
+    if (lmOpt(nx)) return '回地圖 ▶';
+    return `下一關：${nx.ic || ''} ${nx.name} ▶`;
+  }
   async function lmGo(d, l) {
     clearInterval(lmTimer);
     const steps = await lmRoute(d, l), s = lmSt(), R = lmRec(s, d, l);

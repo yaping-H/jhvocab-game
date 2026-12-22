@@ -18,7 +18,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // first meaning only, without the part of speech (vt. n. a. …), so the choices don't give the answer away
-  const zh1 = (z) => String(z || "").split(/\n|；|;/)[0].trim().replace(/^(\[?[a-z]+\.\]?\s*)+/i, "").trim() || String(z || "").trim();
+  const zh1 = (z) => String(z || "").split(/\n|；|;/)[0].trim().replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, "").trim() || String(z || "").trim();
 
   const CSS = `
   .pm-row { margin:8px 0 2px; font-size:17px; }
