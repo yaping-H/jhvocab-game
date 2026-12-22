@@ -1426,6 +1426,7 @@ const Game = (() => {
      每次入場給一個一次性的 G.bdRun.id；打完 bossdemo 把 {run, win} 放在 sessionStorage，回到這裡對上 id 才發金幣，領過就作廢 */
   // 獎勵（2026-12-21 使用者「第一次打贏給他一個打開的寶相吧，第二次打贏之後就給 1 個 3500」）：G.bdw1＝第一次打贏的時間（有就不會再開箱）
   const BD_REWARD = 3500;
+  const BD_TRIAL = true;   // 2026-12-22 使用者：試玩期打贏只給 💰3,500、不開寶箱（也不記第一次打贏）；正式開打改 false 就恢復第一次打贏開寶箱
   const bdLeft = () => Math.max(0, (G.bdg || 0) - (G.bdu || 0));
   /* 2026-12-21 使用者「那試完可以拿掉了，反正正式完也不扣寶」：用自己的角色打。只把數值和背包裡有的戰鬥道具「唯讀」交給 bossdemo（sessionStorage bd:me），用了不扣。
      裝備：g＝(log 裝備戰力) 在「什麼都沒穿 → 跟魔王一樣全套星耀」之間的位置（0～1），換成攻擊、血量、減傷；
@@ -1462,7 +1463,7 @@ const Game = (() => {
     if (!n1 && !n2) { toast('需要 1 張活動券：學完一組新單字可得 1 張', 2800); return; }
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>⚔ 互動魔王・入場</h2></div>
-      <p class="muted small" style="margin:0">${G.bdw1 ? `打贏得 💰 ${fmt(BD_REWARD)}` : `第一次打贏直接開一個寶箱🎁，之後每次打贏 💰 ${fmt(BD_REWARD)}`}，打輸沒有。打輸或中途離開也算用掉 1 次。</p>
+      <p class="muted small" style="margin:0">${BD_TRIAL ? `試玩期：打贏 💰 ${fmt(BD_REWARD)}，用的丹藥、道具都不會少` : G.bdw1 ? `打贏得 💰 ${fmt(BD_REWARD)}` : `第一次打贏直接開一個寶箱🎁，之後每次打贏 💰 ${fmt(BD_REWARD)}`}，打輸沒有。打輸或中途離開也算用掉 1 次。</p>
       <button class="btn primary big" id="gBd1" ${n1 ? '' : 'disabled'}>🎟️ 用 1 張活動券（玩 1 次）<br><small>你有 ${n1} 張</small></button>
       <button class="btn primary big" id="gBd3" ${n2 ? '' : 'disabled'}>🎫 用 1 張特級活動券（玩 3 次）<br><small>你有 ${n2} 張・剩下的次數會留著，隔天也能玩</small></button>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
@@ -1476,7 +1477,7 @@ const Game = (() => {
     try { r = JSON.parse(sessionStorage.getItem('bd:res') || 'null'); sessionStorage.removeItem('bd:res'); } catch (e) { r = null; }
     if (!r || !G.bdRun || r.run !== G.bdRun.id) return null;
     G.bdRun = null;
-    if (r.win && !G.bdw1) {   // 第一次打贏：直接開一個寶箱（跟學習地圖一樣，不用鑰匙、照一般寶箱掉落）
+    if (r.win && !G.bdw1 && !BD_TRIAL) {   // 第一次打贏：直接開一個寶箱（跟學習地圖一樣，不用鑰匙、照一般寶箱掉落）
       G.bdw1 = Date.now(); const c = lmChest();
       if (c) { save(true); r.chest = c.got; return r; }
       addCoins(BD_REWARD);   // 沒開遊戲功能（G.on 關掉）就改給金幣
@@ -1547,8 +1548,9 @@ const Game = (() => {
       </div>
       <div class="card g-boss g-bossdemo"><!-- 互動魔王（2026-12-21 使用者「現在就改成用活動卷是玩就可以了」「特殊活動卷可以玩三次」）：活動券＝1 次、特級活動券＝3 次，打贏 💰 2,000 -->
         <div class="g-boss-pic">${bossPic(BOSS, 3)}</div>
-        <div><b>⚔ 互動魔王・星錘霸主</b><p class="muted small" style="margin:4px 0">新玩法：看地上紅色範圍閃躲、蓄力重擊、抓破綻、自己按道具，不考英文。${G.bdw1 ? `打贏得 💰 ${fmt(BD_REWARD)}。` : `第一次打贏直接開一個寶箱🎁，之後每次打贏 💰 ${fmt(BD_REWARD)}。`}</p>
+        <div><b>⚔ 互動魔王・星錘霸主</b> <small style="color:#b2f2bb">（試玩期）</small><p class="muted small" style="margin:4px 0">新玩法：看地上紅色範圍閃躲、蓄力重擊、抓破綻、自己按道具，不考英文。${G.bdw1 ? `打贏得 💰 ${fmt(BD_REWARD)}。` : `第一次打贏直接開一個寶箱🎁，之後每次打贏 💰 ${fmt(BD_REWARD)}。`}</p>
         <p class="small" style="margin:2px 0 6px;color:#ffd43b;font-weight:700">入場：1 張活動券＝1 次、1 張特級活動券＝3 次${bdLeft() ? `・你還剩 ${bdLeft()} 次` : ''}</p>
+        <p class="small" style="margin:0 0 6px;color:#b2f2bb;font-weight:700">試玩期：用活動券入場，打贏 💰 3,500，用的丹藥、道具都不會少</p><!-- 2026-12-22 使用者「先寫用活動卷可以試完」「先不扣東西，之後我們再來扣」 -->
         ${bdLeft() || tkLeft() || (G.ticket2 || 0) > 0 ? '' : '<p class="muted small" style="margin:0 0 6px">需要 1 張活動券：學完一組新單字可得 1 張；每天累計練完 3 組（有複習）送特級活動券。</p>'}
         <button class="btn gbtn fight" id="gBossDemo" style="display:block;width:100%">⚔ 進入互動魔王戰${bdLeft() ? `（剩 ${bdLeft()} 次）` : ''}</button></div>
       </div>

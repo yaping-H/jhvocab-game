@@ -57,7 +57,7 @@
     place(); bars(); items();
     log('星錘霸主擋在山頂。這一場不考英文，靠技巧和道具！');
     // 2026-12-21 使用者「還沒開始的時候為什麼有一排道具已經可以用了?」：開戰前道具變灰不能按，先看玩法
-    $('#act').innerHTML = `<div class="hint how"><div>🔁 <b>輪流打</b>：魔王先出招 → 你閃躲 → 輪到你攻擊一次 → 再換魔王</div>
+    $('#act').innerHTML = `<div class="hint how"><div>🧪 <b>試玩期</b>：用活動券入場，打贏 💰 3,500，用的丹藥、道具都不會少</div><div>🔁 <b>輪流打</b>：魔王先出招 → 你閃躲 → 輪到你攻擊一次 → 再換魔王</div>
       <div>🏃 <b>閃躲</b>：地上亮紅色＝要被打到，按右下角 <b>✚ 方向鍵</b>（或在畫面上滑動；電腦用方向鍵／WASD）閃到安全的格子</div>
       <div>⚔ <b>蓄力</b>：輪到你時按住 ⚔，指針到<b style="color:#e8590c">金色</b>放開＝重擊</div>
       <div>🎯 <b>破綻</b>：魔王出完招後有時會閃光，1 秒內點金色的 ✦＝暴擊</div>
@@ -270,7 +270,7 @@
       o.innerHTML = `<div class="box ${win ? 'win' : ''}"><h2>${win ? '🏆 打倒星錘霸主！' : '💫 被打倒了'}</h2>
         <p>完美閃躲 ${S.st.perfect} 次・反擊 ${S.st.counter} 次・重擊 ${S.st.heavy} 次・暴擊 ${S.st.crit} 次</p>
         <p>被打中 ${S.st.hits} 次・打了 ${S.round} 回合</p>
-        ${RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">🎁 回魔王列表領獎勵<br><small>第一次打贏開寶箱，之後每次 💰 3,500</small></p>' : '<p style="opacity:.7">打輸沒有獎勵，下次加油！</p>')
+        ${RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">🎁 回魔王列表領獎勵<br><small>試玩期：打贏 💰 3,500</small></p>' : '<p style="opacity:.7">打輸沒有獎勵，下次加油！</p>')
           : '<p style="opacity:.7">試玩版：不會存檔，角色和道具都是示範數值</p>'}
         ${RUN ? '<button id="back2" class="b2">回魔王列表' + (win ? '・領獎勵' : '') + '</button> <button id="again">再玩一次（再用 1 次）</button>'
           : '<button id="again">再玩一次</button>' + (RET ? ' <button id="back2" class="b2">回魔王列表</button>' : '')}</div>`;
