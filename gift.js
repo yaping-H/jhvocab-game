@@ -170,17 +170,18 @@
     if (polling || down || !login() || document.hidden) return;
     polling = true;
     try {
-      const r = await call({ act: 'inbox' });
-      if (r.status === 200 && Array.isArray(r.gifts)) { inbox = withTries(r.gifts); bar(); }
+      const t0 = Date.now(), r = await call({ act: 'inbox' });
+      if (r.status === 200 && Array.isArray(r.gifts)) { inbox = withTries(r.gifts, t0); bar(); }
     } finally { polling = false; }
   }
   // 伺服器說還沒收 → 剛才那次沒送到，不用補；伺服器清單裡沒有了 → 可能是這台收了但回應斷掉，留在提示條讓使用者再按一次（不然禮物會不見）
   let taking = 0;
-  function withTries(list) {
+  let lastTake = 0;   // 上一次「收下」結束的時間：比這個早問的清單不能用來判斷「還沒收」
+  function withTries(list, since) {
     const o = tries(), out = list.slice(), G = api() && api().G();
     for (const [k, x] of Object.entries(o)) {
       if (+k === taking || !x || !x.g || x.id !== acc().id) continue;
-      if (list.some(y => y.gid === +k)) setTry(k, null);
+      if (list.some(y => y.gid === +k)) { if (since > lastTake) setTry(k, null); }
       else if (G) { if ((G.gin || []).includes(+k)) setTry(k, null); else out.push(x.g); }
     }
     return out;
@@ -213,7 +214,10 @@
     let cur = false; try { cur = !!A.same && await ready({ id: acc().id }); } catch (e) { /* 當成不確定 */ }
     if (!cur) { taking = 0; bar(); alert('現在確認不了這一頁是不是最新的（別台或別的分頁可能剛玩過，或網路太慢），還沒收下。請重新整理再收，禮物還在。'); return; }
     const mine = !!tries()[g.gid]; setTry(g.gid, g);
-    const r = await call({ act: 'take', gid: g.gid, dv: DEV });
+    if (!tries()[g.gid]) { taking = 0; bar(); alert('這台的空間滿了，存不進去，還沒收下。禮物還在，先清一點空間再收。'); return; }   // 記不下「正在收」：回應斷掉就補不回來
+    const who = acc().id, r = await call({ act: 'take', gid: g.gid, dv: DEV }); lastTake = Date.now();
+    // 等回應的時候別台也可能玩過：再確認一次。不是最新的就先不放進存檔，「正在收」的紀錄留著，重新整理後再按一次就會拿到
+    if (r.status === 200 && r.body) { cur = false; try { cur = await ready({ id: who }); } catch (e) { /* 當成不確定 */ } if (!cur) { taking = 0; bar(); alert('別台或別的分頁剛玩過，或網路太慢，禮物還沒放進來。請重新整理，再按一次「收下」就會拿到。'); return; } }
     taking = 0;
     if (!mine && r.status > 0 && r.status < 500 && r.status !== 200) setTry(g.gid, null);   // 伺服器明確說沒收成
     if (r.status !== 200 || !r.body) {
@@ -225,7 +229,7 @@
     }
     const G = A.G();
     G.gin = G.gin || [];
-    let msg = '';
+    let msg = ''; const was = JSON.stringify(G);
     if (G.gin.includes(g.gid) || (r.again && !mine)) msg = '這份禮物之前已經收過了（可能在另一台裝置）。';
     else {
       const b = parse(r.body) || {};
@@ -243,7 +247,10 @@
       const arr = x => (Array.isArray(x) ? x : []);
       if (g.back && A.refine) for (const id of arr(b.rf)) if (arr(b.k).includes('gear:' + id) && (G.owned || []).includes(id)) { const L = arr(b.rf2).includes(id); if (!(G.rf || {})[id] && arr(b.off).includes(id)) (G.rfOff = G.rfOff || {})[id] = 1; A.refine(id, { rf: Date.now(), rf2: L ? Date.now() : 0 }); got.push(`✨ 淬鍊${L ? '二' : '一'}階也還在`); }
       G.gin.push(g.gid); if (G.gin.length > 300) G.gin = G.gin.slice(-300);
-      A.save(true); A.hud();
+      A.save(true);
+      if (!((parse(localStorage.getItem('jhvocab-game:rpg')) || {}).gin || []).includes(g.gid)) {   // 沒存進去：畫面還原、紀錄留著，之後可以再收
+        for (const k in G) delete G[k]; Object.assign(G, JSON.parse(was)); bar(); alert('這台存不進去（可能空間滿了），禮物還沒放進來。清一點空間、重新整理，再按一次「收下」就會拿到。'); return; }
+      A.hud();
       msg = `🎉 收到 ${g.from} 的禮物：\n${got.join('\n') || '（空的）'}`;
     }
     setTry(g.gid, null);
@@ -316,8 +323,8 @@
     const me = () => String(r.id) === String(acc().id) && window.Sync && Sync.id === acc().id;
     return !!(me() && Sync.fresh && await Sync.fresh() && me() && api().same());
   }
-  async function ready(r) {   // 剛好在同步（網路慢會好幾秒）就等一下再試，最多大約 10 秒
-    for (const t0 = Date.now(); ;) { if (await current(r)) return true; if (Date.now() - t0 > 8000 || !api().same()) return false; await new Promise(z => setTimeout(z, 700)); }
+  async function ready(r) {   // 剛好在同步（網路慢會好幾秒）就等一下再試，最多大約 20 秒
+    for (const t0 = Date.now(); ;) { if (await current(r)) return true; if (Date.now() - t0 > 20000 || !api().same()) return false; await new Promise(z => setTimeout(z, 700)); }
   }
   async function finish(n, r) {   // 伺服器回答以後結清；還是不行就留給 settle
     return await ready(r) && close(n, !known.get(n));
@@ -459,13 +466,13 @@
     const page = (h, btn) => { A.screen(`<div class="stack g-page" id="gfRcv"><div class="card gfc" style="text-align:center">${h}</div><div class="row">${btn || ''}<button class="btn ghost" id="gfRcvNo">← 回去</button></div></div>`, { crumb: '收禮物' }); const e = document.getElementById('gfRcv'); e._at = at; document.getElementById('gfRcvNo').onclick = back; };
     const here = () => { const e = document.getElementById('gfRcv'); return !!e && e._at === at; };   // 等的時候已經離開就不要拉回來
     page('<h3 style="margin:0">🎁 正在拿你的禮物…</h3>');
-    polling = true; try { r = await call({ act: 'inbox' }); } finally { polling = false; }
+    const t0 = Date.now(); polling = true; try { r = await call({ act: 'inbox' }); } finally { polling = false; }
     const good = r.status === 200 && Array.isArray(r.gifts);
-    if (good) inbox = withTries(r.gifts);
+    if (good) inbox = withTries(r.gifts, t0);
     if (!here()) { if (good) bar(); return; }
     if (!good) {
       page('<h3 style="margin:0">現在連不上，還沒拿到禮物</h3><p>禮物還在，不會不見。</p>', '<button class="btn primary" id="gfRetry">🔄 再試一次</button>');
-      document.getElementById('gfRetry').onclick = () => receive(back); return;
+      document.getElementById('gfRetry').onclick = () => receive(back); rcvBack = back; return;
     }
     if (!inbox.length) return show(back);
     snoozed = {}; page('<h3 style="margin:0">🎁 有人送你禮物！</h3><p>按下面的「🎁 收下」就會拿到。</p>'); rcvBack = back; bar();
@@ -580,10 +587,10 @@
       const b = pack(sel, $('gfMsg').value);
       if (!confirm(`確定要把\n${b.s}\n送給「${toId}」嗎？\n\n會用掉 1 張活動券（你有 ${tk} 張）。送出後東西就從你的存檔拿走。`)) return;
       $('gfGo').disabled = true; $('gfGo').textContent = '送出中…';
-      const r = await deliver(toId, sel, b);
-      if (!r.ok) { alert(r.err); me(); return; }
+      const go = $('gfGo'), r = await deliver(toId, sel, b), back1 = () => { if (document.body.contains(go)) me(); };   // 等的時候已經離開就不要拉回來
+      if (!r.ok) { alert(r.err); back1(); return; }
       A.toast(`🎁 已經送給「${toId}」了！對方打開網站就會看到。`, 3500);
-      me();
+      back1();
     }
     refresh();
     sentLog();
