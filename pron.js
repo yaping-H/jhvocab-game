@@ -416,6 +416,51 @@
       .adm-cf .adm-ch .c{flex:1 1 0;min-width:0;font-size:10px;overflow:visible}`;
     document.head.appendChild(st);
   }
+  // 📈 大家的學習統計（PTS2_20261222，2026-12-22 使用者「看得出每個人是不是文法做第一天就沒繼續」）：wordshu-stats worker
+  const STATS_API = 'https://wordshu-stats.s41335.workers.dev';
+  const LK = [['w', '📘 單字', '#36b37e'], ['s', '🎤 跟讀', '#f08c00'], ['g', '📐 文法', '#7048e8'], ['r', '📖 閱讀', '#1c7ed6']];
+  function admLearnHtml(k) {
+    admCss();
+    if (!document.getElementById('admLearnCss')) {
+      const st = document.createElement('style'); st.id = 'admLearnCss';
+      st.textContent = `.al-t td,.al-t th{vertical-align:top}.al-t td small{display:block;color:#6b7385;font-size:11.5px;line-height:1.35}.al-t .al-u{cursor:pointer}.al-t .al-u:hover td{background:#f7f9ff}
+        .al-old{background:#fff1e0!important}.al-old small{color:#b35c00!important}.al-tag{display:inline-block;font-size:11px;border-radius:6px;padding:0 5px;background:#eef2ff;color:#3446a8;margin-left:4px}
+        .al-x td{background:#fafbff}.al-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.al-bars h5{margin:0 0 4px;font-size:13px}
+        .al-ch{display:flex;align-items:flex-end;gap:1px;height:48px;border-bottom:1px solid #d8dee9}.al-ch i{flex:1;min-width:2px;border-radius:2px 2px 0 0}
+        @media (max-width:600px){.al-x .al-bars{position:sticky;left:8px;width:calc(100vw - 84px);grid-template-columns:1fr}}`;
+      document.head.appendChild(st);
+    }
+    const L = (k.list || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
+    if (!L.length) return '<p class="muted" style="margin:0">還沒有人送統計上來（登入的人打開網站，每小時送一次）</p>';
+    const ago = (d, t) => { if (!d) return 999; return Math.round((new Date(t + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5); };
+    const hmS = s => { const m = Math.floor((+s || 0) / 60); return m < 60 ? m + ' 分' : Math.floor(m / 60) + ' 小時 ' + (m % 60) + ' 分'; };
+    const md = d => d ? (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) : '—';
+    const f1 = v => (Math.round((+v || 0) * 10) / 10).toLocaleString();
+    const verName = v => v === 'jhvocab' ? '一般版' : '冒險版／單字術';
+    const rows = L.map((u, ui) => {
+      const T = u.tot || {}, today = u.today || '', lastAny = LK.map(([c]) => (T[c] || {}).last || '').sort().pop() || '';
+      const cell = c => {
+        const o = T[c] || {};
+        if (!(o.p > 0) && !(o.t > 0)) return '<td class="muted">—</td>';
+        const old = o.last && ago(o.last, today) > 7 && ago(lastAny, today) <= 7;   // 這項很久沒做了，別的最近有在做
+        return `<td class="${old ? 'al-old' : ''}"><b>${f1(o.p)}</b> 點<small>${o.days || 0} 天・${hmS(o.t)}${o.days === 1 && ago(o.last, today) >= 2 ? '<span class="al-tag">只做 1 天</span>' : ''}</small><small>最後 ${md(o.last)}${old ? '（' + ago(o.last, today) + ' 天沒做）' : ''}</small></td>`;
+      };
+      const warn = LK.filter(([c]) => { const o = T[c] || {}; return o.p > 0 && o.last && ago(o.last, today) > 7 && ago(lastAny, today) <= 7; }).map(([c, nm]) => `${nm.split(' ')[1]} ${ago(T[c].last, today)} 天沒做`).concat(LK.filter(([c]) => { const o = T[c] || {}; return o.days === 1 && o.last && ago(o.last, today) >= 2; }).map(([c, nm]) => `${nm.split(' ')[1]}只做 1 天`));   // 手機上表格要往右滑，先在代號下面寫出來
+      const D = u.days || {}, dl = []; for (let i = 29; i >= 0; i--) { const t = new Date((today || '2026-01-01') + 'T12:00:00'); t.setDate(t.getDate() - i); dl.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`); }
+      const bars = LK.map(([c, nm, col], i) => {
+        const v = dl.map(d => +(D[d] || [])[i] || 0), tv = dl.map(d => +(D[d] || [])[4 + i] || 0), mx = Math.max(1, ...v);
+        return `<div><h5 style="color:${col}">${nm}　<small class="muted">30 天：${v.filter(x => x > 0).length} 天有點數・${hmS(tv.reduce((a, b) => a + b, 0))}</small></h5><div class="al-ch">${v.map((x, j) => `<i title="${dl[j]}：${f1(x)} 點、${hmS(tv[j])}" style="height:${x ? Math.max(4, x / mx * 100) : 0}%;background:${col}"></i>`).join('')}</div>
+          <div class="muted small" style="display:flex;justify-content:space-between"><span>${md(dl[0])}</span><span>${md(dl[29])}</span></div></div>`;
+      }).join('');
+      return `<tr class="al-u" data-i="${ui}"><td><b>${esc(u.id)}</b><span class="al-tag">${verName(u.ver)}</span><small>送出 ${admTime(u.t)}</small>${warn.length ? `<small style="color:#b35c00;font-weight:600">⚠ ${warn.join('、')}</small>` : ''}</td><td><b>${f1(u.pts)}</b><small>本週 ${f1(u.week)}</small></td>${LK.map(([c]) => cell(c)).join('')}</tr>
+        <tr class="al-x" data-x="${ui}" hidden><td colspan="6"><div class="al-bars">${bars}</div></td></tr>`;
+    }).join('');
+    return `<p class="muted small" style="margin:0 0 6px">${L.length} 筆（同一人用一般版、冒險版各一筆）。每格：修練點・練了幾天・練習時間・最後一天。<span class="al-old" style="padding:0 4px">橘色</span>＝這項超過 7 天沒做、但別的最近有在做。點一列看最近 30 天每天的點數。練習時間 12/22 才開始記。</p>
+      <div class="adm-tw"><table class="adm-t al-t"><tr><th>代號</th><th>修練點<br>累積</th>${LK.map(([, nm]) => `<th>${nm}</th>`).join('')}</tr>${rows}</table></div>`;
+  }
+  function bindLearn(root) {
+    (root || document).querySelectorAll('.al-u').forEach(tr => (tr.onclick = () => { const x = tr.parentElement.querySelector(`[data-x="${tr.dataset.i}"]`); if (x) x.hidden = !x.hidden; }));
+  }
   function showAdmin(j) {
     admCss();
     const pct = Math.min(100, Math.round(j.used / j.limit * 100));
@@ -424,6 +469,7 @@
       <p class="muted small" style="margin:0" id="admPend"></p>
       <div class="adm-sec"><h3>👥 會員總覽</h3><div id="admStats" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>📈 每天使用人數</h3><div id="admAct" class="muted">讀取中…</div></div>
+      <div class="adm-sec"><h3>📈 大家的學習統計</h3><div id="admLearn" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>📋 每個人的進度</h3><div id="admUsers" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>🏆 英雄榜管理</h3><div id="admHero" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>☁️ Cloudflare 用量</h3><div id="admCf" class="muted">讀取中…</div></div>
@@ -468,6 +514,13 @@
           <div class="adm-tw"><table class="adm-t"><tr><th>代號</th><th>註冊日</th><th>最後上線</th><th>單字量</th><th>境界</th><th>背過字數</th><th>學習天數</th><th>小孩／家長</th></tr>
           ${(u.list || []).map(x => `<tr><td>${esc(x.id)}</td><td>${admDay(x.created)}</td><td>${admTime(x.last_sync || x.last_save)}</td><td>${x.est != null ? x.est.toLocaleString() : '—'}</td><td>${esc(x.realm || '—')}</td><td>${maxOf(sv(x).map(v => v.words)) || '—'}</td><td>${maxOf(sv(x).map(v => v.days)) || '—'}</td><td>${who(x)}</td></tr>`).join('')}</table></div>`);
       } catch (e) { fail('admUsers', e); }
+      try {   // 📈 大家的學習統計（PTS2_20261222）
+        let sa = {}; try { sa = JSON.parse(localStorage.getItem('jhvocab-sync') || '{}'); } catch (e) { /* */ }
+        const r = await fetch(STATS_API + '/admin/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: sa.id, pw: sa.pw }) });
+        const k = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(r.status === 403 ? '只有管理員看得到' : '讀不到統計（' + (k.error || r.status) + '）');
+        put('admLearn', admLearnHtml(k)); bindLearn(document.getElementById('admLearn'));
+      } catch (e) { fail('admLearn', e); }
       const hero = async () => {
         try {
           const h = await admGet('/admin/hero');
@@ -901,5 +954,5 @@
     if ($('#prAgain')) $('#prAgain').onclick = () => startRun(set, set.items.map((x, i) => i));
   }
 
-  window.Pron = { entryHtml, bindEntry, open, SETS, _judge: judge };
+  window.Pron = { entryHtml, bindEntry, open, SETS, _judge: judge, _learn: { html: admLearnHtml, bind: bindLearn } };   // _learn：預覽／測試用
 })();

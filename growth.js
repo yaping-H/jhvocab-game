@@ -160,6 +160,7 @@
   .gw-det b { font-weight:700; }
   .gw-pt .gw-pth { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .gw-pt .gw-ptl { margin-top:10px; display:grid; gap:6px; }
+  .gw-pt .gw-ptd { color:var(--muted,#6b7385); font-size:12.5px; }
   .gw-pt .gw-ptr { display:grid; grid-template-columns:4.6em 1fr auto; gap:8px; align-items:center; background:var(--card,#fff); border:1px solid var(--line,#e3e7f0); border-radius:10px; padding:7px 10px; font-size:14px; }
   .gw-pt .gw-ptr b { font-size:15px; } .gw-pt .gw-ptr .gw-pp { color:#2f6fde; font-weight:700; white-space:nowrap; }
   .gw-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
@@ -269,9 +270,10 @@
     const s = document.createElement("style"); s.id = "gwCss"; s.textContent = CSS; document.head.appendChild(s);
   }
 
-  const S = { mode: "day", range: 30, sel: null, anim: true };
+  const S = { mode: "day", range: 30, sel: null, anim: true, cv: "w", hide: {} };   // cv：累積圖看「單字量」或「修練點」（PTS2_20261222）
 
   function chart(host, R, onPick) {
+    if (S.mode === "cum" && S.cv === "p") return chartPts(host, R, onPick);
     const rows = S.range ? R.rows.slice(-S.range) : R.rows;
     const n = rows.length;
     const cw = Math.max(300, host.clientWidth || 320);
@@ -334,6 +336,7 @@
 
   function detail(r) {
     if (!r) return `<span class="gw-note">點一下柱子看那天的紀錄</span>`;
+    if (S.mode === "cum" && S.cv === "p") { const f1 = (v) => (Math.round(v * 10) / 10).toLocaleString(); return `<b>${md(r.d)}</b>　累積修練點：${PTK.map(([k, , , nm, col]) => `<span style="color:${col}">${nm}</span> <b>${f1(r[k])}</b>`).join("・")}（共 ${f1(r.w + r.s + r.g + r.r)}）`; }
     if (S.mode === "day") {
       const want = r.goal + r.due;
       return `<b>${md(r.d)}</b>　新學 <b>${r.n}</b> / 目標 ${r.goal}${r.goal && r.n >= r.goal ? " ★" : ""}　·　複習 <b>${r.r}</b> / 該複習 ${r.due}
@@ -348,17 +351,18 @@
   // 學習成長頁的「修練點」卡（PTS20261221，2026-12-21 使用者）
   function ptCard(R) {
     const x = R.xp || { spk: 0, gf: 0, gr: 0, nq: 0, nqN: 0, ch: 0, mv: 0 }, w = wordPts(R), f = (n) => (Math.round(n * 10) / 10).toLocaleString();
-    const row = (ic, n, t, p) => `<div class="gw-ptr"><b>${ic} ${n}</b><span>${t}</span><span class="gw-pp">+${f(p)} 點</span></div>`;
+    const AC = acts(R);   // 每一項練了幾天、多久（PTS2_20261222）
+    const row = (ic, n, t, p, a) => `<div class="gw-ptr"><b>${ic} ${n}</b><span>${t}${a ? `<br><small class="gw-ptd">練了 ${a.days} 天・共 ${hm(a.t)}</small>` : ""}</span><span class="gw-pp">+${f(p)} 點</span></div>`;
     return `<div class="gw-card gw-pt">
         <div class="gw-pth"><div><div class="gw-k">累積修練點（修為榜）</div><div class="gw-v">${practiceOf(R).toLocaleString()} <small>點</small></div></div>
           <div><div class="gw-k">本週修練點（試煉榜）</div><div class="gw-v">${(weekOf(R).week || 0).toLocaleString()} <small>點</small></div></div></div>
         <div class="gw-ptl">
-          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次`, w)}
-          ${row("🎤", "跟讀", `念過 ${x.spk.toLocaleString()} 句`, x.spk)}
-          ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${x.gf.toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr)}
-          ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq)}
+          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次`, w, AC.w)}
+          ${row("🎤", "跟讀", `念過 ${x.spk.toLocaleString()} 句`, x.spk, AC.s)}
+          ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${x.gf.toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr, AC.g)}
+          ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq, AC.r)}
         </div>
-        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）。遊戲只給金幣，不算點。</div>
+        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）。遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
       </div>`;
   }
   function render(box, R, opts) {
@@ -387,9 +391,11 @@
           <span class="gw-sp"></span>
           ${[[7, "7 天"], [30, "30 天"], [0, "全部"]].map(([k, l]) => `<button class="gw-tab ${S.range === k ? "on" : ""}" data-r="${k}">${l}</button>`).join("")}
         </div>
+        ${S.mode === "cum" ? `<div class="gw-tabs" style="margin-top:8px"><span class="gw-k">看：</span><button class="gw-tab ${S.cv !== "p" ? "on" : ""}" data-cv="w">單字量</button><button class="gw-tab ${S.cv === "p" ? "on" : ""}" data-cv="p">修練點</button></div>` : ""}
         <div class="gw-chart"></div>
         <div class="gw-leg">${S.mode === "day"
           ? `<span><i style="background:#36b37e"></i>新學</span><span><i style="background:#2f6fde"></i>複習</span><span><i class="ln"></i>新字目標</span><span><i class="rt"></i>執行率（右邊刻度）</span><span>★ 新字達標</span>`
+          : S.cv === "p" ? `${PTK.map(([k, , , nm, col]) => `<span data-hk="${k}" style="cursor:pointer;${S.hide[k] ? "opacity:.4;text-decoration:line-through" : ""}"><i style="background:${col}"></i>${nm}點</span>`).join("")}<span>點顏色可以隱藏／顯示那條線（單字點通常最多，隱藏後別的線比較看得清楚）。12/21 以前的跟讀、文法沒有日期，算在 12/21 那天</span>`
           : `<span><i style="background:#36b37e"></i>累積新學（不重複）</span><span><i class="ln"></i>照計畫應該到的量</span>`}</div>
         <div class="gw-det"></div>
         ${S.mode === "cum" ? `<div class="gw-note" style="margin-top:6px">目前${diff >= 0 ? `超前計畫 <b class="gw-ok">${diff}</b> 字` : `落後計畫 <b class="gw-owe">${-diff}</b> 字`}，達成 <b>${pct(R.totalTarget ? R.totalNew / R.totalTarget : null)}</b>。
@@ -413,6 +419,8 @@
     box.querySelector(".gw-x").onclick = () => close();
     box.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { S.mode = b.dataset.m; S.sel = null; S.anim = true; render(box, R, opts); }));
     box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => { S.range = +b.dataset.r; S.sel = null; S.anim = true; render(box, R, opts); }));
+    box.querySelectorAll("[data-cv]").forEach((b) => (b.onclick = () => { S.cv = b.dataset.cv; S.sel = null; S.anim = true; render(box, R, opts); }));
+    box.querySelectorAll("[data-hk]").forEach((b) => (b.onclick = () => { S.hide = { ...S.hide, [b.dataset.hk]: !S.hide[b.dataset.hk] }; render(box, R, opts); }));
     const det = box.querySelector(".gw-det");
     const host = box.querySelector(".gw-chart");
     const draw = () => {
@@ -590,7 +598,86 @@
     } catch (e) {}
   }
   // 首頁打開時也同步一次（只更新已經登錄過的人）
-  async function heroSync(opts) { try { const I = await opts.load(); await heroAuto(compute(I), opts); } catch (e) {} }
+  // ---------- PTS2_20261222（2026-12-22 使用者）：各項的天數、練習時間、每天點數、累積線、後台統計 ----------
+  const PT_START = "2026-12-21";   // 跟讀、文法從這天開始記日期；之前做過的當作這天一次補進來，累積線最後才會等於總數
+  const PTK = [["w", "tw", "📘", "單字", "#36b37e"], ["s", "ts", "🎤", "跟讀", "#f08c00"], ["g", "tg", "📐", "文法", "#7048e8"], ["r", "tr", "📖", "閱讀", "#1c7ed6"]];
+  function acts(R) {
+    const x = R.xp || {}, A = x.act || {}, T = x.tm || {}, B = x.base || {};
+    const dw = {}; for (const r of R.rows || []) if ((r.n || 0) + (r.r || 0) > 0) dw[r.d] = (r.n || 0) + (r.r || 0);
+    const P = { w: wordPts(R), s: +x.spk || 0, g: 2 * (+x.gf || 0) + (+x.gr || 0), r: +x.nq || 0 };
+    const out = {};
+    for (const [k, tk] of PTK) {
+      const day = k === "w" ? dw : (A[k] || {}), td = T[tk] || {};
+      const ds = [...new Set([...Object.keys(day).filter((d) => day[d] > 0), ...Object.keys(td).filter((d) => td[d] > 0)])].sort();
+      out[k] = { p: P[k], t: Object.values(td).reduce((a, v) => a + (+v || 0), 0), days: ds.length, first: ds[0] || "", last: ds[ds.length - 1] || "", day, td, base: k === "w" ? 0 : Math.max(0, +B[k] || 0) };
+    }
+    return out;
+  }
+  const hm = (sec) => { sec = +sec || 0; const m = Math.floor(sec / 60); return m < 1 ? (sec > 0 ? "不到 1 分" : "0 分") : m < 60 ? `${m} 分` : `${Math.floor(m / 60)} 小時 ${m % 60} 分`; };
+  function cumPts(R) {   // 每天的累積修練點（全部的天；畫圖時再切 7 天／30 天）
+    const a = acts(R), rows = R.rows || [], d0 = rows.length ? rows[0].d : R.today;
+    const bd = (rows.find((r) => r.d >= PT_START) || rows[rows.length - 1] || {}).d;
+    const c = { w: 0, s: 0, g: 0, r: 0 };
+    for (const k of ["s", "g", "r"]) for (const [d, v] of Object.entries(a[k].day)) if (d < d0) c[k] += +v || 0;   // 比第一天還早的算在第一天
+    return rows.map((r) => {
+      c.w += (r.n || 0) + (r.r || 0);
+      for (const k of ["s", "g", "r"]) { c[k] += +a[k].day[r.d] || 0; if (r.d === bd) c[k] += a[k].base; }
+      return { d: r.d, w: c.w, s: c.s, g: c.g, r: c.r };
+    });
+  }
+  function chartPts(host, R, onPick) {
+    const all = cumPts(R), rows = S.range ? all.slice(-S.range) : all, n = rows.length;
+    const cw = Math.max(300, host.clientWidth || 320);
+    const W = Math.max(cw, n * 10), H = 210, L = 36, Rr = 46, T = 14, B = 22;
+    const iw = W - L - Rr, ih = H - T - B, step = iw / Math.max(1, n);
+    const shown = PTK.filter(([k]) => !S.hide[k]), max = niceMax(Math.max(10, ...rows.map((r) => Math.max(0, ...shown.map(([k]) => r[k])))));
+    const y = (v) => T + ih - (v / max) * ih, cx = (i) => L + i * step + step / 2;
+    let g = "", hits = "", lines = "", dots = ""; const labs = [];
+    for (let k = 0; k <= 4; k++) {
+      const v = (max / 4) * k, yy = y(v);
+      g += `<line x1="${L}" x2="${W - Rr}" y1="${yy}" y2="${yy}" stroke="var(--line,#e3e7f0)" stroke-width="1"/><text x="${L - 4}" y="${yy + 3}" text-anchor="end">${Math.round(v).toLocaleString()}</text>`;
+    }
+    const lab = Math.ceil(n / Math.max(1, Math.floor(iw / 38)));
+    rows.forEach((r, i) => {
+      if ((i % lab === 0 && (i === n - 1 || n - 1 - i > lab / 2 || lab === 1)) || i === n - 1) g += `<text x="${cx(i)}" y="${H - 6}" text-anchor="middle">${md(r.d)}</text>`;   // 最後一天一定標；太靠近最後一天的就不標，免得疊在一起
+      hits += `<rect x="${L + i * step}" y="${T}" width="${step}" height="${ih}" fill="transparent" data-i="${i}" style="cursor:pointer"/>`;
+    });
+    for (const [k, , , , col] of shown) {
+      lines += `<path d="${rows.map((r, i) => `${i ? "L" : "M"}${cx(i)},${y(r[k])}`).join(" ")}" fill="none" stroke="${col}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (n) { dots += `<circle cx="${cx(n - 1)}" cy="${y(rows[n - 1][k])}" r="3.5" fill="${col}"/>`; labs.push({ y: y(rows[n - 1][k]) - 6, v: rows[n - 1][k], col }); }
+    }
+    labs.sort((p, q) => p.y - q.y).forEach((l, i, a) => { if (i && l.y < a[i - 1].y + 12) l.y = a[i - 1].y + 12; dots += `<text x="${cx(n - 1) + 7}" y="${l.y + 9}" text-anchor="start" style="fill:${l.col};font-weight:700">${(Math.round(l.v * 10) / 10).toLocaleString()}</text>`; });   // 最後一天的數字，太近就往下錯開
+    const sel = S.sel != null && S.sel < n ? `<rect x="${L + S.sel * step}" y="${T}" width="${step}" height="${ih}" fill="var(--brand,#2f6fde)" opacity=".08"/>` : "";
+    S.anim = false;
+    host.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}${sel}${lines}${dots}${hits}</svg>`;
+    if (W > cw) host.scrollLeft = W;
+    host.querySelectorAll("rect[data-i]").forEach((el) => { el.onclick = () => onPick(+el.dataset.i, rows); });
+    return rows;
+  }
+  // 後台統計（wordshu-stats worker）：有登入才送，每台每小時最多一次；送代號、密碼（worker 拿去確認是本人，不存）和數字
+  const STAT_API = "https://wordshu-stats.s41335.workers.dev/stats";
+  let statBusy = false, statFail = 0;
+  async function statsSync(opts, R) {
+    if (statBusy) return;
+    let a = null; try { a = JSON.parse(localStorage.getItem("jhvocab-sync") || "null"); } catch (e) {}
+    if (!a || !a.id || !a.pw) return;
+    const K = "ptstat:" + SEEN + ":" + String(a.id).toLowerCase();
+    if (Date.now() - (+lsGet(K) || 0) < 3600e3 || Date.now() - statFail < 300e3) return;   // 送成功：1 小時後再送；失敗：5 分鐘後再試
+    statBusy = true;
+    try {
+      if (!R) R = compute(await opts.load());
+      const A = acts(R), x = R.xp || {}, cut = addDays(R.today, -59), days = {}, r1 = (v) => Math.round((+v || 0) * 10) / 10;
+      const put = (d, i, v) => { if (!v || d < cut || d > R.today) return; const o = (days[d] = days[d] || [0, 0, 0, 0, 0, 0, 0, 0]); o[i] = r1(o[i] + v); };
+      PTK.forEach(([k], i) => { for (const [d, v] of Object.entries(A[k].day)) put(d, i, +v); for (const [d, v] of Object.entries(A[k].td)) put(d, 4 + i, +v); });
+      const tot = {};
+      for (const [k] of PTK) { const o = A[k]; tot[k] = { p: r1(o.p), t: Math.round(o.t), days: o.days, first: o.first, last: o.last }; }
+      Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +x.spk || 0; Object.assign(tot.g, { n: +x.gf || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0;
+      const r = await fetch(STAT_API, { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
+        body: JSON.stringify({ id: String(a.id).toLowerCase(), pw: a.pw, ver: SEEN, site: location.hostname, today: R.today, pts: practiceOf(R), week: weekOf(R).week || 0, tot, days }) });   // pw：worker 拿去跟帳號系統確認是本人（不存），別人不能假冒
+      if (r.ok) lsSet(K, String(Date.now())); else statFail = Date.now();
+    } catch (e) { statFail = Date.now(); } finally { statBusy = false; }
+  }
+  async function heroSync(opts) { try { const I = await opts.load(), R = compute(I); statsSync(opts, R); await heroAuto(R, opts); } catch (e) {} }
   function hero(box, R, opts, I) {
     if (!box) return;
     const c = R.cfg, est = c.hb == null ? null : startOf(c) + R.mastered + R.known;   // 英雄榜的分數：第一次測驗的起點＋背熟的字
@@ -895,5 +982,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
+  window.Growth = { statsSync, acts: (R) => acts(R), rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
 })();

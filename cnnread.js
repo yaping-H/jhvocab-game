@@ -723,6 +723,43 @@
   // 修練點（PTS20261221，2026-12-21 使用者）：跟讀、文法、閱讀也算點。每台裝置各記各的（pt[裝置][日期]{s 跟讀句, gf 文法新式, gr 文法複習式}），同步時每格取大的，不會因兩台同時練而少算
   const PTDEV = (() => { try { let v = localStorage.getItem('ptdev'); if (!v) { v = Math.random().toString(36).slice(2, 8) || 'x'; localStorage.setItem('ptdev', v); } return v; } catch (e) { return 'x'; } })();
   function ptAdd(k, n) { try { const st = load(), p = st.pt = st.pt || {}, dv = p[PTDEV] = p[PTDEV] || {}, d = ymd(), o = dv[d] = dv[d] || {}; o[k] = (+o[k] || 0) + (+n || 0); save(st); } catch (e) { /* */ } }
+  // 練習時間（PTS2_20261222，2026-12-22 使用者「要能看到大家做哪一個、做了多久」）：畫面開著、最近 60 秒有操作（或正在播聲音、影片）才算，
+  // 照畫面上正在做的那一項記秒數到 pt[裝置][日期]：tw 單字（閃卡、練習、複習）、ts 跟讀（影片頁）、tg 文法、tr 閱讀（小說）。遊戲、商店、靈魚池、地圖不算。// 存進同步的存檔：畫面關掉／切走時，或每 10 分鐘一次（太常存會一直推雲端、讓另一台一直重新整理）；過午夜先把前一天的存掉
+  const PTT = { acc: {}, inAt: 0, at: Date.now(), d: '' };   // inAt 從 0 開始：打開就停在那頁、沒碰的不算
+  function ptActNow() {
+    const v = q => { const e = document.querySelector(q); return !!(e && e.getClientRects().length); };
+    if (v('#duelOv')) return '';   // 聽寫遊戲
+    if (v('#gramRoot')) return 'tg';
+    if (v('#novelFrame')) return 'tr';
+    if (v('#cnrWord') || v('#cnrPrac .pm-sum') || v('.pr-head') || v('#app .steps') || v('#fc')) return 'tw';
+    if (v('#spkTg') || v('#cvBox')) return 'ts';
+    return '';
+  }
+  function ptMedia() {
+    try { if (player && player.getPlayerState && player.getPlayerState() === 1) return true; } catch (e) { /* */ }
+    try { if (window.speechSynthesis && speechSynthesis.speaking) return true; } catch (e) { /* */ }
+    for (const m of document.querySelectorAll('audio,video')) if (!m.paused && !m.ended) return true;
+    return false;
+  }
+  function ptFlush() {
+    const a = PTT.acc, ks = Object.keys(a).filter(k => a[k] > 0), d = PTT.d || ymd(); PTT.acc = {}; PTT.at = Date.now(); PTT.d = '';
+    if (ks.length) { try { const st = load(), p = st.pt = st.pt || {}, dv = p[PTDEV] = p[PTDEV] || {}, o = dv[d] = dv[d] || {}; for (const k of ks) o[k] = (+o[k] || 0) + a[k]; save(st); } catch (e) { /* */ } }
+    try { if (window.Growth && Growth.statsSync) Growth.statsSync({ load: () => growthData(true) }); } catch (e) { /* */ }   // 每小時最多送一次（growth.js 自己擋）
+  }
+  (() => {
+    const mark = () => { PTT.inAt = Date.now(); };
+    for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll']) document.addEventListener(ev, mark, { capture: true, passive: true });
+    window.addEventListener('blur', () => { const e = document.activeElement; if (e && e.tagName === 'IFRAME') mark(); });   // 點進小說（iframe 裡的點擊外面收不到）
+    window.addEventListener('message', e => { const f = document.getElementById('novelFrame'); if (f && e.source === f.contentWindow) mark(); });
+    setInterval(() => {
+      if (Date.now() - PTT.at > 600000 || (PTT.d && PTT.d !== ymd())) ptFlush();
+      if (document.visibilityState !== 'visible') return;
+      const k = ptActNow(); if (!k) return;
+      if (Date.now() - PTT.inAt < (k === 'tr' ? 180000 : 60000) || ptMedia()) { PTT.d = PTT.d || ymd(); PTT.acc[k] = (PTT.acc[k] || 0) + 1; }   // 閱讀一頁可能看比較久：3 分鐘
+    }, 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') ptFlush(); });
+    window.addEventListener('pagehide', ptFlush);
+  })();
   // 累積：跟讀念過的句子、文法練完的式、閱讀第一次答對的題目都從存檔直接數（以前做過的也算）；文法複習只從上線那天開始記
   // 本週：照日期（跟讀、文法看 pt；閱讀看 novelq 的日期）
   function ptInfo(s) {
@@ -739,7 +776,18 @@
     const first = {}; for (const c of Object.keys(chD).sort()) { const k = skc(c); if (k && (!first[k] || chD[c] < chD[first[k]])) first[k] = c; }   // 同一課最早讀的版本算全分
     let nq = 0; for (const e of ents) { const k = skc(e.c), v = !k || first[k] === e.c ? 2.5 : 1.25; nq += v; add(e.d, v); }
     const gm = (s.gram || {}).m || {}, mv = Object.keys(gm).filter(k => (gm[k] || {}).ok).length;
-    return { tot: spk + 2 * gf + gr + nq, day, spk, gf, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv };
+    // PTS2_20261222：各項每天的點數 act、練習秒數 tm；12/21 以前的跟讀、文法沒有日期（閱讀沒日期的也一樣）→ base，畫累積線時算在 12/21
+    const act = { s: {}, g: {}, r: {} }, tm = { tw: {}, ts: {}, tg: {}, tr: {} }; let ls = 0, lg = 0, lr = 0;
+    for (const dv of Object.values(s.pt || {})) for (const [d, o] of Object.entries(dv || {})) {
+      if (!o) continue;
+      const vs = +o.s || 0, vg = 2 * (+o.gf || 0) + (+o.gr || 0);
+      if (vs) { act.s[d] = (act.s[d] || 0) + vs; ls += vs; }
+      if (vg) { act.g[d] = (act.g[d] || 0) + vg; lg += vg; }
+      for (const k of ['tw', 'ts', 'tg', 'tr']) if (+o[k] > 0) tm[k][d] = (tm[k][d] || 0) + (+o[k]);
+    }
+    for (const e of ents) { if (!e.d) continue; const k = skc(e.c), v = !k || first[k] === e.c ? 2.5 : 1.25; act.r[e.d] = (act.r[e.d] || 0) + v; lr += v; }
+    return { tot: spk + 2 * gf + gr + nq, day, spk, gf, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
+             act, tm, base: { s: Math.max(0, spk - ls), g: Math.max(0, 2 * gf + gr - lg), r: Math.max(0, nq - lr) } };
   }
   function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）
     const s = load(), h = (s.ghis = s.ghis || {});
@@ -2316,7 +2364,7 @@
       if (n > bs) { bs = n; best = x; }
     }
     const x = best || L.find(open) || L[0], v = open(x) || spSegs(x.ls)[0];
-    st.tv = { d: D, id: v.id }; save(st);
+    { const s2 = load(); s2.tv = { d: D, id: v.id }; save(s2); }   // PTS2：等網路的時候別的地方可能存過，重讀再寫
     return { x, v, no: spSegs(x.ls).indexOf(v) + 1 };
   }
   async function tvCard(p) {
