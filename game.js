@@ -696,10 +696,10 @@ const Game = (() => {
   }
   // 天機寶鼎格子裡只放大那件裝備的部位（把小人裁切一下）
   const CROP = { helmet: [4, 0, 12, 10], chest: [3, 9, 14, 11], legs: [4, 17, 12, 10], boots: [4, 23, 12, 6], shield: [0, 11, 7, 10], weapon: [13, 2, 8, 19], cape: [2, 8, 16, 20], wings: [0, 8, 20, 14] };
-  function gearPic(it, w) {
+  function gearPic(it, w, ref) {
     const [x, y, cw, chh] = CROP[it.s] || [0, 0, 20, 30];
     const k = w / Math.max(cw, chh);
-    return avatar({ [it.s]: it.id }, null, 2).replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, `viewBox="${x} ${y} ${cw} ${chh}" width="${Math.round(cw * k)}" height="${Math.round(chh * k)}"`);
+    return avatar({ [it.s]: it.id }, null, 2, { ref }).replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, `viewBox="${x} ${y} ${cw} ${chh}" width="${Math.round(cw * k)}" height="${Math.round(chh * k)}"`);
   }
   // 獎品（2026-12-15 使用者）：一定中獎
   //   天機寶鼎：30% 1,000 金幣、30% 1 顆下品靈石，其他 40% 一半裝備、一半靈魚池的東西（越貴越難抽）
@@ -1653,13 +1653,14 @@ const Game = (() => {
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
-      <button class="btn gbtn" id="gBag" style="display:block;width:100%;margin:6px 0">🎒 儲物袋・機緣道具 <b>${NIT.filter(t => nit(t.k) || (G.itg || {})[t.k]).length}</b> / ${NIT.length}</button>   <!-- 2026-12-20 使用者「應該要有一個寶物空間」：寶物都收進儲物袋，每樣有描述 -->
-      ${window.Gift ? '<button class="btn gbtn" id="gMineGift" style="display:block;width:100%;margin:6px 0">💝 送禮物給朋友</button>' : ''}
+      <button class="btn gbtn" id="gBag" style="display:block;width:100%;margin:6px 0">🎒 儲物袋・裝備 <b>${spare().length}</b> 件・機緣道具 <b>${NIT.filter(t => nit(t.k) || (G.itg || {})[t.k]).length}</b> / ${NIT.length}</button>   <!-- 2026-12-20 使用者「應該要有一個寶物空間」：寶物都收進儲物袋，每樣有描述 -->
       <div class="g-mine-char">
         <div class="g-char-top">
           <div class="g-char-left"><div class="g-stage">${aura(avatar(G.eq, G.look, 6))}</div>
             <div class="g-look"><span>外觀</span><button class="btn small-btn" data-lk="skin">膚色</button><button class="btn small-btn" data-lk="shirt">衣服</button><button class="btn small-btn" data-lk="hair">頭髮</button></div></div>
-          <div class="g-slots">${SLOTS.map(sl => `<label class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${eff(ITEM[id]).n}</option>`).join('')}</select></label>`).join('')}</div>
+          <div class="g-slots">${SLOTS.map(sl => { const w = ITEM[G.eq[sl]], n = spare(sl).length;   // 2026-12-22 使用者：人旁邊只放穿在身上的，拿下來的自動在儲物袋
+            return `<div class="g-slot"><span>${SLOT_NAME[sl]}</span>${w ? `<button class="g-slotb" data-sl="${sl}" title="換別件">${eff(w).n}</button><button class="g-slotx" data-off="${sl}" aria-label="拿下${eff(w).n}">拿下</button>`
+              : `<button class="g-slotb none" data-sl="${sl}">${n ? `＋ 穿上（有 ${n} 件）` : '＋ 還沒有'}</button>`}</div>`; }).join('')}</div>
         </div>
         <div class="g-char-info">
           <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${G.bdTitle2 ? `　<span class="g-title">⚔ ${FIRST_L2.title}</span>` : ''}${qxLv() >= 4 ? '　<span class="g-title">🌸 清心真人</span>' : ''}${ptsLine()}</div>
@@ -1707,11 +1708,11 @@ const Game = (() => {
       <div class="row"><button class="btn g-backbig" id="gBack">${window.RET_LABEL && back === window.RET_BACK ? window.RET_LABEL : '← 返回'}</button></div>
     </div>`, { crumb: '我的角色' });
     const me = () => showChar(back);
-    $$('select[data-sl]').forEach(sel => (sel.onchange = () => { G.eq[sel.dataset.sl] = sel.value || null; save(true); me(); hud(); }));
+    $$('[data-sl]').forEach(b => (b.onclick = () => showBag(me, { slot: b.dataset.sl })));   // 點格子＝打開儲物袋的那一種，點一下就穿上／換上
+    $$('.g-slots [data-off]').forEach(b => (b.onclick = () => { const y = window.scrollY; takeOff(b.dataset.off); me(); window.scrollTo(0, y); }));
     $$('[data-lk]').forEach(b => (b.onclick = () => { const k = b.dataset.lk, n = { skin: SKINS, shirt: SHIRTS, hair: HAIRS }[k].length; G.look[k] = ((G.look[k] || 0) + 1) % n; save(true); me(); hud(); }));
     $('#gBack').onclick = back;
     $('#gToShop').onclick = () => showShop(me);
-    if (document.getElementById('gMineGift')) $('#gMineGift').onclick = () => Gift.show(me);   // 送禮物（2026-12-22）
     $('#gMineTank').onclick = () => Tank.show(me);
     const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false, true);
     $('#gMineChest').onclick = () => showChest(me, true);
@@ -1852,18 +1853,30 @@ const Game = (() => {
   const yzTxt = () => { try { return (window.CnnRead && CnnRead.yzLine && CnnRead.yzLine()) || ''; } catch (e) { return ''; } };
   const gsPic = () => { try { return `<span style="display:inline-block;width:1.5em;line-height:0">${CnnRead.gsPic()}</span>`; } catch (e) { return '🪨'; } };
   // 🎒 儲物袋（2026-12-20 使用者「應該要有一個寶物空間」「每個寶物也可以有描述」）：機緣道具、丹藥材料、法寶三格
-  function showBag(back) {
+  // 沒穿在身上的裝備（2026-12-22 使用者「一般裝備沒穿在身上的也放在裡面」）：直接從 owned 扣掉 eq 算出來，存檔沒有新欄位；拍賣寄賣中、送出去的本來就不在 owned
+  const spare = sl => (G.owned || []).filter(id => ITEM[id] && G.eq[ITEM[id].s] !== id && (!sl || ITEM[id].s === sl)).sort((a, b) => SLOTS.indexOf(ITEM[a].s) - SLOTS.indexOf(ITEM[b].s) || (ITEM[b].p || 0) - (ITEM[a].p || 0));
+  const rfLv = id => ((G.rf || {})[id] ? ((G.rf2 || {})[id] ? 2 : 1) : 0);
+  const bagPic = it => gearPic(it, 64, rfLv(it.id) === 2 ? 2 : !!rfLv(it.id));   // 只放大那件裝備；淬鍊過的用淬鍊的顏色
+  const gearStat = it => { const x = eff(it); return x.atk ? `攻擊 +${x.atk}` : x.def ? `防禦 +${x.def}` : `飛行 +${x.spd}`; };
+  const takeOff = sl => { const it = ITEM[G.eq[sl]]; G.eq[sl] = null; save(true); hud(); if (it) toast(`拿下「${eff(it).n}」，放進儲物袋了`); };
+  const wear = id => { const it = ITEM[id]; if (!it || !(G.owned || []).includes(id)) return; const old = ITEM[G.eq[it.s]]; G.eq[it.s] = id; save(true); hud(); toast(`穿上「${eff(it).n}」${old && old !== it ? `，「${eff(old).n}」放回儲物袋` : ''}`); };
+  // o = { slot：只看哪一種裝備, gift：送禮模式（每次打開都是關的）, msg：剛才送出的訊息, y：捲到哪裡 }
+  function showBag(back, o = {}) {
+    const cp = window.Gift && Gift.compass ? Gift.compass() : null;   // 🧭 傳物羅盤（2026-12-22 使用者）：累積蓋滿 10 章才有，啟用後才能送禮物
+    const slot = o.slot || '', gm = !!(o.gift && cp && cp.on), again = (x = {}) => showBag(back, { slot, gift: gm, y: window.scrollY, ...x });
     const got = t => nit(t.k) || (G.itg || {})[t.k];
     // 預覽（2026-12-22 使用者「只要買不到的應該在某個地方 裡面就會有 只是0」）：全部道具都列出來，沒有的灰色 ×0；沒看過的加「新」，點一下就消失（G.bagSeen）
     const firstBag = !G.bagSeen; G.bagSeen = G.bagSeen || {};
     const isNew = k => k && !G.bagSeen[k];
-    const card = (e, n, cnt, d, dim, k) => `<div class="g-item g-bagc" ${k ? `data-bk="${k}"` : ''} style="position:relative;${dim ? 'opacity:.55' : ''}">${isNew(k) ? '<span class="g-bagnew">新</span>' : ''}<div class="g-item-pic" style="font-size:2em;display:flex;align-items:center;justify-content:center;${dim === true ? 'filter:grayscale(1) brightness(0);opacity:.35' : ''}">${e}</div><div class="g-item-txt"><b>${n}${cnt != null ? `　<span style="color:#b26a00">× ${cnt}</span>` : ''}</b><span class="muted">${d}</span></div></div>`;
+    const GI = [];   // 送禮模式：每一格是什麼（能不能送由 gift.js 的 can 決定）
+    const gCls = ref => (gm ? (Gift.can(ref).ok ? ' gok' : ' gno') : ''), gAt = (ref, n, pic, id) => (gm ? `data-gi="${GI.push({ ref, n, pic, id }) - 1}"` : '');
+    const card = (e, n, cnt, d, dim, k, gr) => `<div class="g-item g-bagc${gCls(gr)}" ${gAt(gr, n, e, (gr || '').startsWith('own|gear:') ? gr.slice(9) : '')} ${k ? `data-bk="${k}"` : ''} style="position:relative;${dim ? 'opacity:.55' : ''}">${isNew(k) ? '<span class="g-bagnew">新</span>' : ''}<div class="g-item-pic" style="font-size:2em;display:flex;align-items:center;justify-content:center;${dim === true ? 'filter:grayscale(1) brightness(0);opacity:.35' : ''}">${e}</div><div class="g-item-txt"><b>${n}${cnt != null ? `　<span style="color:#b26a00">× ${cnt}</span>` : ''}</b><span class="muted">${d}</span></div></div>`;
     const mats = [
-      ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前在「要帶什麼道具」勾選。戰鬥中可用，打完不會少。<br>📍 取得：玄鐵爐用紅豆丹碎片煉、拍賣區、別人送'],
-      ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`],
-      ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片＋1 顆極品靈石。'],
-      ['📜', '字訣碎片', G.zf || 0, zjLv() >= 11 ? '已經突破成字訣術・圓滿了。' : `字訣術練到第 10 層以後，放 ${ZJ_NEED} 片進玄鐵爐突破成字訣術・圓滿。`],
-      ['⛏️', '玄鐵碎片', G.xt || 0, `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`],
+      ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前在「要帶什麼道具」勾選。戰鬥中可用，打完不會少。<br>📍 取得：玄鐵爐用紅豆丹碎片煉、拍賣區、別人送', undefined, undefined, 'q|rbp'],
+      ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`, undefined, undefined, 'q|rbd'],
+      ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片＋1 顆極品靈石。', undefined, undefined, 'q|xf'],
+      ['📜', '字訣碎片', G.zf || 0, zjLv() >= 11 ? '已經突破成字訣術・圓滿了。' : `字訣術練到第 10 層以後，放 ${ZJ_NEED} 片進玄鐵爐突破成字訣術・圓滿。`, undefined, undefined, 'q|zf'],
+      ['⛏️', '玄鐵碎片', G.xt || 0, `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`, undefined, undefined, 'q|xt'],
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
       ['🎟️', '活動券', tkLeft(), '參加活動用。'],
@@ -1878,21 +1891,32 @@ const Game = (() => {
     const gemsC = TG.map(([sp, n, f, u]) => card('💎', n, tg(sp), `一階淬鍊材料（${u}，每件 3 顆），也可以到「💎 靈石換金幣」賣成金幣。<br>📍 取得：養${f}，每餵飽 3 天在缸底撿`, tg(sp) ? false : 'fade', 'gem:' + sp));
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
     const treas = [
-      G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true),
-      card('🌸', qxLv() ? qxName(qxLv()) : '清心術', null, qxTxt(), !qxLv()),
-      sxLv() ? card('👂', sxName(sxLv()), null, sxTxt(sxLv()) + '。' + (sxLv() < 10 ? `再讀 ${sxLeft()} 章小說升一層。` : sxLv() === 10 ? '讀到九上第 2 課拿到「比武小本子」就能突破成神識・圓滿。' : '')) : card('👂', '神識', null, '還沒有：讀完小說第 1 章就能領悟。', true),
-      zjLv() ? card('📜', zjName(zjLv()), null, zjTxt(zjLv()) + '。' + (zjLv() < 10 ? `再 ${zjLeft().toLocaleString()} 單字點升一層。` : zjLv() === 10 ? `放 ${ZJ_NEED} 片字訣碎片進玄鐵爐，突破成字訣術・圓滿。` : '')) : card('📜', '字訣術', null, '還沒有：讀完小說第 1 章，拿到「父親的書」就能學會。', true),
-      (Y => card('📜', Y.yz ? (Y.yz >= 10 ? '御字術・圓滿' : `御字術 第 ${Y.yz} 層`) : '御字術', null, yzTxt() || '在「文法」練熟招式就能修練。', !Y.yz))(YS()),
-      (Y => card('⏳', Y.ys ? `御時術 第${'一二三四'[Y.ys - 1]}層` : '御時術', null, Y.ys ? ysTxt() : Y.stone ? `集滿 10 片御時碎片就能領悟（現在 ${Y.frag} 片）。` : Y.frag ? '御時碎片似乎還缺一個契機……' : '？？？ 似乎與時間有關……', !Y.ys))(YS()),
-      ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`)),
+      G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。', false, undefined, 'lu') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true, undefined, 'lu'),
+      card('🌸', qxLv() ? qxName(qxLv()) : '清心術', null, qxTxt(), !qxLv(), undefined, 'art'),
+      sxLv() ? card('👂', sxName(sxLv()), null, sxTxt(sxLv()) + '。' + (sxLv() < 10 ? `再讀 ${sxLeft()} 章小說升一層。` : sxLv() === 10 ? '讀到九上第 2 課拿到「比武小本子」就能突破成神識・圓滿。' : ''), false, undefined, 'art') : card('👂', '神識', null, '還沒有：讀完小說第 1 章就能領悟。', true, undefined, 'art'),
+      zjLv() ? card('📜', zjName(zjLv()), null, zjTxt(zjLv()) + '。' + (zjLv() < 10 ? `再 ${zjLeft().toLocaleString()} 單字點升一層。` : zjLv() === 10 ? `放 ${ZJ_NEED} 片字訣碎片進玄鐵爐，突破成字訣術・圓滿。` : ''), false, undefined, 'art') : card('📜', '字訣術', null, '還沒有：讀完小說第 1 章，拿到「父親的書」就能學會。', true, undefined, 'art'),
+      (Y => card('📜', Y.yz ? (Y.yz >= 10 ? '御字術・圓滿' : `御字術 第 ${Y.yz} 層`) : '御字術', null, yzTxt() || '在「文法」練熟招式就能修練。', !Y.yz, undefined, 'art'))(YS()),
+      (Y => card('⏳', Y.ys ? `御時術 第${'一二三四'[Y.ys - 1]}層` : '御時術', null, Y.ys ? ysTxt() : Y.stone ? `集滿 10 片御時碎片就能領悟（現在 ${Y.frag} 片）。` : Y.frag ? '御時碎片似乎還缺一個契機……' : '？？？ 似乎與時間有關……', !Y.ys, undefined, 'art'))(YS()),
+      ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`, false, undefined, 'own|gear:' + id)),
     ];
-    screen(`<div class="stack g-page">
-      <h2 style="margin:0">🎒 儲物袋</h2>
+    // 🛡️ 沒穿的裝備：點一下就穿上；選了某一種，也把穿在身上的那件放在最前面（可以拿下）
+    const gear = spare(slot), all = spare(), on = slot && ITEM[G.eq[slot]];
+    const gcard = (it, worn) => { const L = rfLv(it.id), ref = 'own|gear:' + it.id;
+      return `<div class="g-item g-gear${worn ? ' worn' : ''}${gCls(ref)}" ${gAt(ref, eff(it).n, bagPic(it), it.id)} ${worn ? '' : `data-wear="${it.id}"`}><div class="g-item-pic m-${it.m}">${bagPic(it)}</div>
+        <div class="g-item-txt"><b>${eff(it).n}</b><span class="muted">${gearStat(it)}</span>${L ? `<span class="g-rftag">✨ 淬鍊${L === 2 ? '二' : '一'}階</span>` : ''}${it.gift ? '<span class="muted">🏅 紀念品</span>' : ''}</div>
+        ${worn ? (gm ? '<span class="g-worntag">穿在身上</span>' : `<button class="btn ghost small-btn" data-off="${slot}">拿下</button>`) : gm ? '' : '<button class="btn gbtn small-btn">穿上</button>'}</div>`; };
+    screen(`<div class="stack g-page g-bagpage ${gm ? 'gifting' : ''}">
+      <div class="g-head"><h2 style="margin:0">🎒 儲物袋</h2>${cp ? `<button class="g-cps ${gm ? 'go' : cp.on ? 'on' : cp.got ? 'got' : 'no'}" id="gBagGift">${Gift.pic(34)}<span>傳物羅盤<small>${gm ? '點我結束送禮' : cp.on ? '點我送禮物' : cp.got ? '✨ 點我啟用' : `${cp.n} / ${cp.need} 章`}</small></span></button>` : ''}</div>
+      ${gm ? `<div class="g-giftbar"><div>💝 <b>點一下要送的東西</b><small>灰色的不能送</small></div><button class="btn ghost small-btn" id="gGiftOff">✕ 不送了</button>${o.msg ? `<p class="g-giftok">🎁 ${esc(o.msg)}</p>` : ''}</div>` : ''}
+      <h3 style="margin:6px 0 0">🛡️ 沒穿在身上的裝備 ${all.length} 件</h3>
+      <div class="g-tabs g-bagtabs"><button class="${slot ? '' : 'on'}" data-bs="">全部</button>${SLOTS.map(x => `<button class="${x === slot ? 'on' : ''}" data-bs="${x}">${SLOT_NAME[x]}${spare(x).length ? ` ${spare(x).length}` : ''}</button>`).join('')}</div>
+      <div class="g-gears">${on ? gcard(on, true) : ''}${gear.map(id => gcard(ITEM[id])).join('')}</div>
+      ${gear.length ? '' : `<p class="muted" style="margin:0">${slot ? `沒有${on ? '別的' : ''}${SLOT_NAME[slot]}，可以到商店買。` : (G.owned || []).length ? '裝備都穿在身上了。拿下來的會放在這裡。' : '還沒有裝備，可以到商店買。'}</p>${gm ? '' : '<div><button class="btn gbtn" id="gBagShop">🛒 去商店</button></div>'}`}
       <h3 style="margin:6px 0 0">📖 機緣道具 ${NIT.filter(got).length} / ${NIT.length}</h3>
       <p class="muted small" style="margin:0">${NIT.every(got) ? '全部找到了！' : '機緣藏在小說裡……讀完故事裡出現它的那一課，它就會來找你。'}</p>
       <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}${YS().stone ? card(gsPic(), '龜石', null, '溫潤又沉穩的石頭，能讓時間的碎片聚在一起（御時術的契機）。永久持有，不會消耗。', false, 'stone:got') : card('🪨', '？？？', null, '傳說有一顆沉穩的石頭，能讓時間的碎片聚在一起……', true, 'stone')}</div>
       <h3 style="margin:6px 0 0">💊 丹藥和材料</h3>
-      <div class="g-shop">${mats.map(x => card(x[0], x[1], x[2], x[3], x[4] !== undefined ? x[4] : (x[2] ? false : 'fade'), x[5])).join('')}</div>
+      <div class="g-shop">${mats.map(x => card(x[0], x[1], x[2], x[3], x[4] !== undefined ? x[4] : (x[2] ? false : 'fade'), x[5], x[6])).join('')}</div>
       <h3 style="margin:6px 0 0">💎 特殊寶石</h3>
       <div class="g-shop">${gemsC.join('')}</div>
       <h3 style="margin:6px 0 0">🏺 法寶</h3>
@@ -1902,6 +1926,18 @@ const Game = (() => {
     $('#gBack').onclick = () => back();
     if (firstBag) { $$('[data-bk]').forEach(c => { G.bagSeen[c.dataset.bk] = 1; const nb = c.querySelector('.g-bagnew'); if (nb) nb.remove(); }); save(true); }   // 第一次打開：現在列出的都不算新；以後新增的道具才會有「新」
     $$('[data-bk]').forEach(c => (c.onclick = () => { const nb = c.querySelector('.g-bagnew'); if (!nb) return; nb.remove(); G.bagSeen[c.dataset.bk] = 1; save(true); }));
+    $$('[data-bs]').forEach(b => (b.onclick = () => again({ slot: b.dataset.bs })));
+    if ($('#gBagShop')) $('#gBagShop').onclick = () => showShop(() => showBag(back, { slot }), slot);
+    if ($('#gBagGift')) $('#gBagGift').onclick = () => (cp.on ? again({ gift: !gm, y: 0 }) : Gift.compassInfo(() => again()));
+    if (gm) {   // 送禮模式：點一下 → gift.js 跳出確認（不能送的說原因）
+      $('#gGiftOff').onclick = () => again({ gift: false });
+      $$('[data-gi]').forEach(c => (c.onclick = () => { const x = GI[+c.dataset.gi], it = ITEM[x.id], L = it ? rfLv(x.id) : 0;
+        Gift.ask(x.ref, { name: x.n, pic: x.pic, note: L ? `淬鍊${L === 2 ? '二' : '一'}階・原本是「${it.n}」` : it ? gearStat(it) : '', warn: L ? `這件淬鍊過。送出後，對方拿到的是原本的「${it.n}」，淬鍊不會跟過去。` : '' }, msg => { if (document.querySelector('.g-bagpage')) again({ msg }); else toast('🎁 ' + msg, 3500); }); }));
+    } else {
+      $$('[data-wear]').forEach(c => (c.onclick = () => { wear(c.dataset.wear); again(); }));
+      $$('.g-gears [data-off]').forEach(b => (b.onclick = () => { takeOff(b.dataset.off); again(); }));
+    }
+    if (o.y) window.scrollTo(0, o.y);
   }
   function pickCarry(foeName, isBoss, back, go) {
     const L = [];

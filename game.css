@@ -689,3 +689,34 @@ main { padding-bottom: 96px; }
 .g-mat { display: block; font-size: 13px; line-height: 1.5; } .g-mat.ok { color: #2b8a3e; } .g-mat.no { color: #e03131; font-weight: 700; } .g-mat.alt { color: #868e96; } .g-rfbtns { display: flex; flex-direction: column; gap: 6px; align-items: stretch; flex: none; }   /* 一階淬鍊材料清單（2026-12-21） */
 .g-rf.g-rfm { flex-wrap: wrap; } .g-rf.g-rfm > .g-item-txt { flex: 1 1 0; min-width: 0; } .g-rf.g-rfm > .g-rfbtns { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; } .g-rfbtns .btn { flex: 1 1 auto; } .g-rfbtns .btn:not(.primary) { border: 1px solid #adb5bd; }
 .g-bagnew { position:absolute; top:-6px; left:-6px; z-index:2; background:#e03131; color:#fff; font:800 11px/1 sans-serif; padding:3px 6px; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.3); }   /* 儲物袋：沒看過的道具（預覽 2026-12-22） */
+/* 我的角色：人旁邊只放穿在身上的（2026-12-22）；點名字換一件、「拿下」放回儲物袋 */
+.g-char-top .g-slot { flex-direction: row; align-items: center; gap: 5px; }
+.g-slotb, .g-slotx { font: inherit; border-radius: 9px; cursor: pointer; }
+.g-slotb { flex: 1; min-width: 0; text-align: left; padding: 5px 8px; border: 1px solid var(--line, #dde2ee); background: #fff; color: #1d2433; font-weight: 700; font-size: 14px; line-height: 1.3; }
+.g-slotb.none { border: 2px dashed #6cbf4e; background: #f3fbee; color: #2f6b1a; }
+.g-slotx { flex: none; padding: 5px 6px; border: 1px solid #d5dae3; background: #eef1f6; color: #44506a; font-size: 13px; white-space: nowrap; }
+@media (max-width: 460px) {
+  .g-char-top { gap: 8px; }
+  .g-char-top .g-slots { flex: 1 1 0; max-width: none; gap: 4px; }
+  .g-char-top .g-slot span { width: 4em; }
+  .g-slotb { padding: 5px 5px; }
+}
+@media (max-width: 379px) { .g-char-top .g-stage svg { width: 104px; height: 156px; } .g-slotb { font-size: 13px; } }
+@media (min-width: 701px) { .g-char-top .g-slots { flex: 1 1 auto; } .g-slotb { font-size: 16px; padding: 7px 10px; } .g-slotx { font-size: 15px; padding: 7px 10px; } }
+/* 儲物袋：沒穿的裝備（2026-12-22） */
+.g-bagpage > .g-head .btn { white-space: nowrap; }
+.g-gears { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
+.g-gear { flex-wrap: wrap; gap: 8px; padding: 8px; cursor: pointer; align-content: space-between; }
+.g-gear .g-item-pic { width: 44px; height: 62px; } .g-gear .g-item-txt { min-width: 0; } .g-gear .btn { flex: 1 0 100%; padding: 8px; }
+.g-gear.worn { cursor: default; } .g-worntag { flex: 1 0 100%; text-align: center; font-size: 14px; font-weight: 700; color: #2f6b1a; }
+.g-rftag { font-size: 14px; font-weight: 700; color: #7b2cbf; }
+/* 送禮模式 */
+.g-giftbar { position: sticky; top: 62px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #fff0f6; border: 3px solid #f06595; border-radius: 14px; padding: 8px 12px; font-size: 18px; box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+.g-giftbar small { display: block; font-size: 14px; color: #5a6478; } .g-giftok { flex: 1 0 100%; margin: 0; color: #2b8a3e; font-weight: 700; font-size: 16px; line-height: 1.5; }
+.gifting .gok { opacity: 1 !important; border-color: #f06595; cursor: pointer; } .gifting .gno { opacity: .5 !important; filter: grayscale(1); background: #eceff3; cursor: not-allowed; }
+/* 🧭 傳物羅盤（儲物袋右上角） */
+.g-bagpage > .g-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .g-bagpage > .g-head h2 { white-space: nowrap; }
+.g-cps { display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 7px; border-radius: 14px; border: 2px solid #d9a520; background: #ffe9a8; color: #5c3b00; font: inherit; font-size: 17px; font-weight: 800; line-height: 1.25; text-align: left; white-space: nowrap; cursor: pointer; }
+.g-cps svg { flex: none; } .g-cps small { display: block; font-size: 14px; font-weight: 700; }
+.g-cps.no { background: #eef0f4; border-color: #c3c9d4; color: #5a6478; } .g-cps.no svg { filter: grayscale(1); opacity: .55; }
+.g-cps.got { animation: g-glow 1.4s ease-in-out infinite; } .g-cps.go { background: #c2255c; border-color: #8f1541; color: #fff; }

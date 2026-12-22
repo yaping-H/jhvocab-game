@@ -5,6 +5,7 @@
    - 伺服器（worker /gift）只當郵局：存包裹、只能領一次；扣東西／加東西都在網頁的存檔做
    - 冒險版（和單字術的 /play/ 遊戲頁）：完整功能
    - 一般版、單字術首頁（沒有遊戲存檔）：只顯示「🎁 有人送你禮物」，收下要到遊戲頁（存檔在那裡）；退回可以直接按
+   - 2026-12-22 使用者：儲物袋裡點一下東西就能送（Gift.ask）；能不能送的規則只有一份（can），扣東西、寄出、失敗還回來也只有一份（deliver），商店分頁和儲物袋共用
    - 伺服器還沒開 /gift（404）時：完全不顯示提示，商店分頁寫「準備中」，不影響其他功能 */
 (function () {
   if (window.Gift) return;
@@ -53,6 +54,61 @@
   }
   const tdate = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
+  /* ---------- 規則：這樣東西能不能送（商店分頁和儲物袋共用） ----------
+     ref：'own|gear:<id>' 裝備、'dup|<獎品>' 重複的獎品、'q|<存檔欄位>' 數量型的寶物、'lu' 玄鐵爐、'art' 各種「術」；其他都不能送 */
+  function can(ref) {
+    const A = api(), no = why => ({ ok: false, why }); if (!A) return no('這裡不能送禮物');
+    const G = A.G(), v = String(ref || '');
+    if (v === 'art') return no('「術」是自己練出來的，不能送');
+    if (v === 'lu') return G.lu ? { ok: true, max: 1 } : no('你還沒有玄鐵爐');
+    if (v.startsWith('q|')) { const c = CNT.find(x => 'q|' + x.f === v); if (!c) return no('這個不能送'); const n = Math.floor(G[c.f] || 0); return n > 0 ? { ok: true, max: n } : no(`你現在沒有${c.n}`); }
+    if (v.startsWith('dup|')) { const k = v.slice(4), n = (G.dup || {})[k] || 0; return n > 0 && A.prizeOf(k) ? { ok: true, max: n } : no('這個現在不能送'); }
+    if (v.startsWith('own|gear:')) {
+      const it = A.ITEM[v.slice(9)];
+      if (!it || !(G.owned || []).includes(it.id)) return no('這件不在你的儲物袋裡（可能送出或拿去寄賣了）');
+      if (it.gift) return no('這是紀念品，不能送');
+      if (G.eq[it.s] === it.id) return no('穿在身上的不能送，先拿下來');
+      return { ok: true, max: 1 };
+    }
+    return no('這個不能送');
+  }
+  /* ---------- 🧭 傳物羅盤（2026-12-22 使用者「累積十天」） ----------
+     蓋章和啟用的資料、要幾章、規則的字都在 compass.js；這裡只有圖、說明和「沒啟用不能送」。收禮、退回不用羅盤 */
+  const SHOP_LOCK = true;   // 商店的「💝 送禮物」分頁也要羅盤才能送（false＝商店不鎖）
+  function compass() {
+    const C = window.Compass; if (!C) return { n: 0, need: 10, got: false, on: false, rule: '' };
+    return { n: C.count(), need: C.need, got: C.earned(), on: C.activated(), rule: C.ruleText };
+  }
+  const compassPic = w => `<svg viewBox="0 0 48 48" width="${w}" height="${w}" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#8a5a1c"/><circle cx="24" cy="24" r="20" fill="#f2c94c"/><circle cx="24" cy="24" r="15.5" fill="#12355b"/><path d="M24 5v3M24 40v3M5 24h3M40 24h3M10.6 10.6l2 2M35.4 35.4l2 2M37.4 10.6l-2 2M12.6 35.4l-2 2" stroke="#8a5a1c" stroke-width="2.2" stroke-linecap="round"/><circle cx="24" cy="24" r="12" fill="none" stroke="#5fb8e8" stroke-dasharray="2 3"/><path d="M33.5 14.5 27 27 21 21Z" fill="#ff5d5d"/><path d="M14.5 33.5 21 21 27 27Z" fill="#f4f8ff"/><circle cx="24" cy="24" r="2.6" fill="#ffd43b" stroke="#8a5a1c"/></svg>`;
+  const compassHtml = c => `<div class="gfc-top ${c.got ? '' : 'no'}">${compassPic(92)}</div>
+      ${c.got ? `<p>你蓋滿 <b>${c.need} 章</b>，得到<b>傳物羅盤</b>了！<br>啟用以後，就能把儲物袋裡的東西送給朋友。</p>`
+      : `<p>有<b>傳物羅盤</b>才能送東西給朋友。</p>
+      <div class="gfc-bar"><i style="width:${Math.min(100, c.n * 100 / c.need)}%"></i><b>${c.n} / ${c.need} 章</b></div>
+      <p>${esc(c.rule)}。</p><p class="gfc-s">哪天沒做也沒關係，蓋過的章不會不見。<br>朋友送你的禮物，沒有羅盤也能收。</p>`}`;
+  function compassOn() {
+    if (!window.Compass || !Compass.activate()) return false;
+    const A = api(); try { if (window.Sync && Sync.push) Sync.push(); } catch (e) { /* */ }
+    if (A) { try { A.buySound(); } catch (e) { /* */ } A.toast('🧭 傳物羅盤啟用了！', 2600); }
+    return true;
+  }
+  function compassInfo(after) {   // 說明／啟用的小視窗
+    const c = compass(), old = document.getElementById('gfAsk'); if (old) { if (sending) return; old.remove(); }
+    const el = document.createElement('div'), can1 = c.got && !c.on; el.id = 'gfAsk';
+    el.innerHTML = `<div class="gfa-card gfc" role="dialog" aria-modal="true" aria-label="傳物羅盤"><h3>🧭 傳物羅盤</h3>${compassHtml(c)}
+      <div class="gfa-b">${can1 ? '<button class="btn ghost" id="gfaNo">等一下</button>' : ''}<button class="btn primary" id="gfaGo">${can1 ? '✨ 啟用' : '知道了'}</button></div></div>`;
+    document.body.appendChild(el);
+    el.onclick = e => { if (e.target === el || e.target.id === 'gfaNo') el.remove(); };
+    el.querySelector('#gfaGo').onclick = () => { el.remove(); if (can1 && compassOn() && after) after(); };
+  }
+
+  const LAST = () => 'gift-last:' + String(acc().id || '').toLowerCase();   // 上次送成功的朋友：只記在這台裝置，每個代號分開
+  const last = () => { try { return localStorage.getItem(LAST()) || ''; } catch (e) { return ''; } };
+  async function checkTo(toId) {   // 查代號：{ ok, html }
+    const r = await call({ act: 'check', to: toId });
+    if (r.status === 200) return { ok: !!r.exists, html: r.self ? '<span class="gf-bad">這是你自己的代號喔</span>' : r.exists ? `<span class="gf-ok">✓ 找到「${esc(toId)}」</span>` : '<span class="gf-bad">✗ 沒有這個代號，再檢查一下</span>' };
+    return { ok: false, net: 1, html: down ? '<span class="gf-bad">送禮物功能準備中</span>' : '<span class="gf-bad">查不到（可能沒網路）</span>' };
+  }
+
   /* ---------- CSS ---------- */
   const css = document.createElement('style');
   css.textContent = `
@@ -90,6 +146,22 @@
   #gfBar .gfb-m { color:#7a5a00; margin:2px 0 6px; }
   #gfBar .gfb-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
   #gfBar .gfb-btns .btn { flex:1 1 auto; text-align:center; text-decoration:none; white-space:nowrap; padding-left:10px; padding-right:10px; }`;
+  css.textContent += `
+  #gfAsk { position:fixed; inset:0; z-index:9600; background:rgba(15,20,35,.55); display:flex; align-items:center; justify-content:center; padding:14px; box-sizing:border-box; }
+  .gfa-card { background:#fff; color:#1d2433; border-radius:18px; padding:16px; width:min(440px,100%); max-height:calc(100dvh - 28px); overflow:auto; box-sizing:border-box; box-shadow:0 12px 40px rgba(0,0,0,.35); font-size:17px; }
+  .gfa-card h3 { margin:0 0 10px; font-size:21px; }
+  .gfa-it { display:flex; align-items:center; gap:12px; background:#f4f6fa; border-radius:12px; padding:10px 12px; }
+  .gfa-pic { flex:none; width:60px; height:76px; display:flex; align-items:center; justify-content:center; font-size:40px; } .gfa-pic svg { max-width:60px; max-height:76px; }
+  .gfa-it b { font-size:19px; } .gfa-it small { display:block; font-size:15px; color:#5a6478; }
+  .gfa-warn { margin:8px 0 0; padding:8px 10px; border-radius:10px; background:#fff0e6; color:#b03a00; font-size:15px; line-height:1.5; }
+  .gfa-q { display:flex; align-items:center; gap:8px; margin-top:10px; } .gfa-q .btn { width:46px; height:46px; padding:0; font-size:24px; } .gfa-q input { width:84px; height:46px; box-sizing:border-box; text-align:center; font-size:20px; font-weight:700; border:2px solid #c9ced8; border-radius:10px; }
+  .gfa-l { display:block; margin:12px 0 4px; font-weight:700; } .gfa-l small { font-weight:400; font-size:14px; color:#5a6478; }
+  #gfaTo { width:100%; box-sizing:border-box; font-size:24px; font-weight:800; padding:9px 12px; border:3px solid #f1c04a; border-radius:12px; background:#fffbea; color:#1d2433; }
+  .gfa-m { min-height:1.5em; margin:4px 0 0; font-size:16px; } .gfa-m .btn { padding:4px 10px; font-size:15px; margin-left:6px; }
+  .gfa-tk { margin:8px 0 0; font-size:16px; } .gfa-err { margin:8px 0 0; font-size:16px; color:#d9480f; font-weight:700; } .gfa-err:empty { display:none; }
+  .gfa-b { display:flex; gap:10px; margin-top:14px; } .gfa-b .btn { font-size:18px; padding:12px 14px; } #gfaGo { flex:1; min-width:0; overflow-wrap:anywhere; } #gfaNo { flex:none; }
+  .gfc p { margin:8px 0; line-height:1.6; } .gfc-top { text-align:center; } .gfc-top.no svg { filter:grayscale(1); opacity:.55; } .gfc .gfc-s { font-size:16px; color:#5a6478; }
+  .gfc-bar { position:relative; height:32px; border-radius:16px; background:#e6eaf2; overflow:hidden; } .gfc-bar i { position:absolute; left:0; top:0; bottom:0; background:#ffd43b; } .gfc-bar b { position:relative; display:block; text-align:center; line-height:32px; color:#1d2433; }`;
   document.head.appendChild(css);
 
   /* ---------- 收禮：下面的提示條 ---------- */
@@ -182,16 +254,157 @@
     alert('已經退回了。');
   }
 
+  /* ---------- 寄出（商店分頁和儲物袋共用） ---------- */
+  const real = sk => sk.slice(sk.indexOf('|') + 1);
+  const picked = sel => Object.entries(sel.k || {}).filter(([, n]) => n > 0);
+  // sel = { c: 金幣, ls: 靈石, q: { 欄位: 個數 }, lu: 0/1, k: { 'own|gear:id' 或 'dup|獎品key': 個數 } }
+  function pack(sel, m) {
+    const A = api(), G = A.G(), keys = []; for (const [k, n] of picked(sel)) for (let i = 0; i < n; i++) keys.push(real(k));
+    const b = { v: 1, c: sel.c || 0, ls: sel.ls || 0, q: Object.fromEntries(Object.entries(sel.q || {}).filter(([, n]) => n > 0)), lu: sel.lu ? 1 : 0, k: keys, m: String(m || '').trim().slice(0, 30), n: Math.random().toString(36).slice(2, 10) };
+    // 淬鍊幾階也寫進包裹（格式和拍賣區一樣）；收的那邊目前照舊只給原本的裝備，看不懂這兩欄也沒關係
+    const rf = picked(sel).filter(([k]) => k.startsWith('own|gear:')).map(([k]) => k.slice(9)).filter(id => (G.rf || {})[id]), rf2 = rf.filter(id => (G.rf2 || {})[id]);
+    if (rf.length) b.rf = rf; if (rf2.length) b.rf2 = rf2;
+    b.kn = {}; for (const k of keys) b.kn[k] = A.prizeOf(k).n;
+    b.s = summary(b);
+    return b;
+  }
+  let sending = false;   // 一次只送一份：連點兩下也只會送一次
+  async function deliver(toId, sel, b) {   // 扣東西和活動券 → 寄出；沒寄成就還回來。回傳 { ok, err }
+    if (sending) return { ok: false, err: '上一份還在送，等一下。' };
+    const A = api(), G = A.G(), items = picked(sel);
+    const t = (G.tickets || []).find(x => !x.u);
+    if (!t) return { ok: false, err: '沒有活動券（練完一組新單字可以拿 1 張）' };
+    if (b.c > (G.coins || 0) || b.ls > (G.ls || 0) || CNT.some(c => (b.q[c.f] || 0) > (G[c.f] || 0)) || (b.lu && !G.lu) || items.some(([k, n]) => { const x = can(k); return !x.ok || n > x.max; })) return { ok: false, err: '選的東西有的已經不在你這裡了，再選一次。' };
+    sending = true;
+    try {
+      // 先從自己的存檔扣掉（失敗會還回來）
+      // 還回來：一樣一樣加回去（等回應時可能又賺了金幣、收了別人的禮物，不能整份蓋回舊的）
+      const own = items.filter(([sk]) => sk.startsWith('own|')).map(([sk]) => { const id = real(sk).slice(5); return { id, rf: (G.rf || {})[id], off: (G.rfOff || {})[id] }; });
+      const undo = () => {
+        const G = A.G();
+        G.coins = (G.coins || 0) + b.c; G.ls = (G.ls || 0) + b.ls;
+        for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) + b.q[c.f];
+        if (b.lu) { if (G.lu) G.ls += LU_LS; else G.lu = lu0; }
+        for (const o of own) {
+          if (!G.owned.includes(o.id)) { G.owned.push(o.id); if (o.rf !== undefined) (G.rf = G.rf || {})[o.id] = o.rf; if (o.off !== undefined) (G.rfOff = G.rfOff || {})[o.id] = o.off; }
+          else { G.dup = G.dup || {}; G.dup['gear:' + o.id] = (G.dup['gear:' + o.id] || 0) + 1; }
+        }
+        for (const [sk, n] of items) if (sk.startsWith('dup|')) { const k = real(sk); G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + n; }
+        const t2 = (G.tickets || []).find(x => x === t || (x.us === 'gift' && x.u === tu)); if (t2) { delete t2.u; delete t2.us; }
+        A.save(true); A.hud();
+      };
+      const lu0 = G.lu, tu = Date.now();
+      if (b.c) G.coins -= b.c; if (b.ls) G.ls = (G.ls || 0) - b.ls; for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) - b.q[c.f]; if (b.lu) G.lu = 0;
+      for (const [sk, n] of items) {
+        const k = real(sk);
+        if (sk.startsWith('own|')) { const id = k.slice(5); G.owned = G.owned.filter(x => x !== id); if (G.rf) delete G.rf[id]; if (G.rfOff) delete G.rfOff[id]; }
+        else { G.dup[k] = (G.dup[k] || 0) - n; if (G.dup[k] <= 0) delete G.dup[k]; }
+      }
+      t.u = tu; t.us = 'gift';
+      A.save(true); A.hud();
+      let r = await call({ act: 'send', to: toId, body: JSON.stringify(b) });
+      if (r.status === 0) {   // 沒回應：查一下是不是其實寄出了
+        const s = await call({ act: 'sent' });
+        if (s.status === 200 && (s.gifts || []).some(x => (parse(x.body) || {}).n === b.n)) r = { status: 200 };
+      }
+      if (r.status !== 200) {
+        undo();
+        return { ok: false, err: r.error === 'day limit' ? '今天送太多次了，明天再送吧。' : r.error === 'inbox full' ? '對方還有很多禮物沒收，等對方收了再送。' : r.error === 'no such id' ? '沒有這個代號。' : r.error === 'self' ? '不能送給自己。' : down ? '送禮物功能準備中（伺服器還沒開好），東西都還在你這裡。' : '沒有送成功（可能沒網路），東西都還在你這裡。' };
+      }
+      try { localStorage.setItem(LAST(), toId); } catch (e) { /* */ }
+      try { if (window.Sync && Sync.push) Sync.push(); } catch (e) { /* */ }
+      try { A.buySound(); } catch (e) { /* */ }
+      return { ok: true };
+    } finally { sending = false; }
+  }
+
+  /* ---------- 儲物袋：點一下東西就跳出確認（2026-12-22 使用者） ----------
+     o = { name, pic（HTML）, note, warn }；done(訊息) 送成功才叫 */
+  function ask(ref, o, done) {
+    const A = api(), c = can(ref); if (!A) return;
+    if (!compass().on) { compassInfo(); return; }
+    if (!c.ok) { A.toast(c.why, 2600); return; }
+    const old = document.getElementById('gfAsk'); if (old) { if (sending) return; old.remove(); }
+    const tk = () => (A.G().tickets || []).filter(t => !t.u).length;
+    const el = document.createElement('div'); el.id = 'gfAsk';
+    el.innerHTML = `<div class="gfa-card" role="dialog" aria-modal="true" aria-label="送禮物給朋友"><h3>💝 送禮物給朋友</h3>
+      <div class="gfa-it"><div class="gfa-pic">${o.pic || '🎁'}</div><div><b>${esc(o.name)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</div></div>
+      ${o.warn ? `<div class="gfa-warn">⚠️ ${esc(o.warn)}</div>` : ''}
+      ${c.max > 1 ? `<div class="gfa-q"><b>送幾個？</b><button class="btn ghost" id="gfaM" aria-label="少一個">−</button><input type="number" inputmode="numeric" id="gfaQ" min="1" max="${c.max}" value="1" aria-label="送幾個"><button class="btn ghost" id="gfaP" aria-label="多一個">＋</button><small>你有 ${fmt(c.max)}</small></div>` : ''}
+      <label class="gfa-l" for="gfaTo">送給誰？${last() ? '<small>（上次送的朋友，可以改）</small>' : '<small>（打對方的代號）</small>'}</label>
+      <input id="gfaTo" placeholder="對方的代號" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30">
+      <p class="gfa-m" id="gfaMsg"></p>
+      <p class="gfa-tk">🎟️ 會用掉 <b>1 張活動券</b>（你有 <b>${tk()}</b> 張）</p>
+      <p class="gfa-err" id="gfaErr"></p>
+      <div class="gfa-b"><button class="btn ghost" id="gfaNo">取消</button><button class="btn primary" id="gfaGo" disabled>確認送出</button></div></div>`;
+    document.body.appendChild(el);
+    const $ = id => el.querySelector('#' + id);
+    let toOk = false, toId = '', seq = 0, tm = null, busy = false;
+    const qty = () => (c.max > 1 ? Math.max(1, Math.min(c.max, Math.floor(+$('gfaQ').value || 1))) : 1);
+    const gate = () => {
+      const why = down ? '送禮物功能準備中（伺服器還沒開好）' : !login() ? '要先登入帳號才能送禮物' : !tk() ? '沒有活動券（練完一組新單字可以拿 1 張）' : '';
+      if (why) $('gfaErr').textContent = why;
+      $('gfaGo').disabled = busy || !!why || !toOk;
+      $('gfaGo').textContent = busy ? '送出中…' : toOk ? `確認送出 ➜ ${toId}` : '確認送出';
+      $('gfaNo').disabled = busy; el.querySelectorAll('input,.gfa-q .btn').forEach(x => (x.disabled = busy));
+    };
+    const look = async () => {
+      const my = ++seq; toOk = false; $('gfaErr').textContent = ''; gate();
+      if (!toId || !login()) { $('gfaMsg').textContent = ''; return; }
+      $('gfaMsg').innerHTML = '<span class="muted">查詢中…</span>';
+      const r = await checkTo(toId);
+      if (my !== seq) return;
+      toOk = r.ok; $('gfaMsg').innerHTML = r.html + (r.net && !down ? '<button class="btn ghost" id="gfaRe">再查一次</button>' : '');
+      if ($('gfaRe')) $('gfaRe').onclick = look;
+      gate();
+    };
+    $('gfaTo').value = toId = last();
+    $('gfaTo').oninput = () => { clearTimeout(tm); seq++; toOk = false; toId = $('gfaTo').value.trim().toLowerCase(); $('gfaMsg').innerHTML = toId ? '<span class="muted">查詢中…</span>' : ''; $('gfaErr').textContent = ''; gate(); tm = setTimeout(look, 600); };
+    if (c.max > 1) { const set = n => { $('gfaQ').value = Math.max(1, Math.min(c.max, n)); }; $('gfaM').onclick = () => set(qty() - 1); $('gfaP').onclick = () => set(qty() + 1); $('gfaQ').onchange = () => set(qty()); }
+    const close = () => { if (busy) return; clearTimeout(tm); seq++; el.remove(); };
+    $('gfaNo').onclick = close; el.onclick = e => { if (e.target === el) close(); };
+    $('gfaGo').onclick = async () => {
+      if (busy || !toOk) return;
+      const n = qty(), to = toId, sel = { c: 0, ls: 0, q: {}, lu: 0, k: {} };
+      if (ref === 'lu') sel.lu = 1; else if (ref.startsWith('q|')) sel.q[ref.slice(2)] = n; else sel.k[ref] = n;
+      busy = true; $('gfaErr').textContent = ''; gate();
+      let r; try { r = await deliver(to, sel, pack(sel, '')); } catch (e) { r = { ok: false, err: '這個現在送不出去，再試一次。' }; }
+      busy = false;
+      if (!r.ok) { gate(); $('gfaErr').textContent = r.err; return; }
+      el.remove(); done(`已經把「${o.name}」${n > 1 ? `×${n} ` : ''}送給「${to}」了！對方打開網站就會看到。`);
+    };
+    look();
+  }
+
+  async function sentLog() {   // 送出的紀錄
+    const ul = document.getElementById('gfLog'); if (!ul) return;
+    if (!login()) { ul.innerHTML = '<li class="muted">登入後才看得到</li>'; return; }
+    const r = await call({ act: 'sent' });
+    if (!document.body.contains(ul)) return;
+    if (r.status !== 200) { ul.innerHTML = `<li class="muted">${down ? '準備中' : '載入不了（可能沒網路）'}</li>`; return; }
+    const st = ['⏳ 還沒收', '✅ 已收下', '↩️ 退回了'];
+    ul.innerHTML = (r.gifts || []).length ? r.gifts.map(x => { const b = parse(x.body) || {}; return `<li>${tdate(x.t)} 送給 <b>${esc(x.to)}</b>：${esc(b.s || summary(b))} — ${st[x.st] || ''}</li>`; }).join('') : '<li class="muted">還沒送過禮物</li>';
+  }
+
   /* ---------- 商店分頁：送禮物 ---------- */
   function show(back) {
     const A = api(); if (!A) return;
-    const G = A.G(), me = () => show(back);
+    const G = A.G(), me = () => show(back), cps = compass();
+    if (SHOP_LOCK && !cps.on) {   // 還沒有傳物羅盤：不能送；收禮的提示條、送過的紀錄照舊
+      A.screen(`<div class="stack g-page">${A.shopSwitch('gift')}
+        <div class="card gfc"><h3 style="margin:0">🧭 送禮物要有傳物羅盤</h3>${compassHtml(cps)}${cps.got ? '<button class="btn primary big" id="gfcOn" style="width:100%">✨ 啟用</button>' : ''}</div>
+        <div class="card gf-log"><b>📜 我送出的禮物</b><ul id="gfLog" style="margin:6px 0 0;padding-left:20px"><li class="muted">載入中…</li></ul></div>
+        <div class="row"><button class="btn ghost" id="gfBackBtn">← 回去</button></div></div>`, { crumb: '送禮物' });
+      A.bindShopSwitch(back); document.getElementById('gfBackBtn').onclick = back;
+      const on = document.getElementById('gfcOn'); if (on) on.onclick = () => { if (compassOn()) me(); };
+      sentLog(); if (inbox.length) bar();
+      return;
+    }
     const tk = (G.tickets || []).filter(t => !t.u).length;
     const sel = { c: 0, ls: 0, q: {}, lu: 0, k: {} };   // k: { 'own|gear:id' 或 'dup|獎品key': 個數 }
-    const real = sk => sk.slice(sk.indexOf('|') + 1);
     // 可以送的東西：有的裝備（不是身上穿的、不是紀念品）、重複的獎品
-    const gear = (G.owned || []).map(id => A.ITEM[id]).filter(it => it && !it.gift && G.eq[it.s] !== it.id);
-    const dups = Object.entries(G.dup || {}).filter(([k, n]) => n > 0 && A.prizeOf(k));
+    const gear = (G.owned || []).map(id => A.ITEM[id]).filter(it => it && can('own|gear:' + it.id).ok);
+    const dups = Object.entries(G.dup || {}).filter(([k]) => can('dup|' + k).ok);
     const pic = x => { try { return x.pic ? x.pic(40) : ''; } catch (e) { return ''; } };
     A.screen(`<div class="stack g-page">
       ${A.shopSwitch('gift')}
@@ -270,79 +483,30 @@
       msg.innerHTML = '<span class="muted">查詢中…</span>';
       const my = ++seq;
       chk = setTimeout(async () => {
-        const r = await call({ act: 'check', to: toId });
+        const r = await checkTo(toId);
         if (my !== seq) return;
-        if (r.status === 200) { toOk = !!r.exists; msg.innerHTML = r.self ? '<span class="gf-bad">這是你自己的代號喔</span>' : r.exists ? `<span class="gf-ok">✓ 找到「${esc(toId)}」</span>` : '<span class="gf-bad">✗ 沒有這個代號，再檢查一下</span>'; }
-        else msg.innerHTML = down ? '<span class="gf-bad">送禮物功能準備中</span>' : '<span class="gf-bad">查不到（可能沒網路）</span>';
+        if (!r.net) toOk = r.ok;
+        msg.innerHTML = r.html;
         refresh();
       }, 600);
     };
     $('gfGo').onclick = () => send();
     async function send() {
-      const items = Object.entries(sel.k).filter(([, n]) => n > 0);
-      const t = (G.tickets || []).find(x => !x.u);
-      if (!t || !toOk) return;
-      const keys = []; for (const [k, n] of items) for (let i = 0; i < n; i++) keys.push(real(k));
-      const b = { v: 1, c: sel.c, ls: sel.ls, q: Object.fromEntries(Object.entries(sel.q).filter(([, n]) => n > 0)), lu: sel.lu, k: keys, m: $('gfMsg').value.trim().slice(0, 30), n: Math.random().toString(36).slice(2, 10) };
-      b.kn = {}; for (const k of keys) b.kn[k] = A.prizeOf(k).n;
-      b.s = summary(b);
+      if (!tk || !toOk || sending) return;
+      const b = pack(sel, $('gfMsg').value);
       if (!confirm(`確定要把\n${b.s}\n送給「${toId}」嗎？\n\n會用掉 1 張活動券（你有 ${tk} 張）。送出後東西就從你的存檔拿走。`)) return;
-      // 先從自己的存檔扣掉（失敗會還回來）
-      // 還回來：一樣一樣加回去（等回應時可能又賺了金幣、收了別人的禮物，不能整份蓋回舊的）
-      const own = items.filter(([sk]) => sk.startsWith('own|')).map(([sk]) => { const id = real(sk).slice(5); return { id, rf: (G.rf || {})[id], off: (G.rfOff || {})[id] }; });
-      const undo = () => {
-        const G = A.G();
-        G.coins = (G.coins || 0) + b.c; G.ls = (G.ls || 0) + b.ls;
-        for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) + b.q[c.f];
-        if (b.lu) { if (G.lu) G.ls += LU_LS; else G.lu = lu0; }
-        for (const o of own) {
-          if (!G.owned.includes(o.id)) { G.owned.push(o.id); if (o.rf !== undefined) (G.rf = G.rf || {})[o.id] = o.rf; if (o.off !== undefined) (G.rfOff = G.rfOff || {})[o.id] = o.off; }
-          else { G.dup = G.dup || {}; G.dup['gear:' + o.id] = (G.dup['gear:' + o.id] || 0) + 1; }
-        }
-        for (const [sk, n] of items) if (sk.startsWith('dup|')) { const k = real(sk); G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + n; }
-        const t2 = (G.tickets || []).find(x => x === t || (x.us === 'gift' && x.u === tu)); if (t2) { delete t2.u; delete t2.us; }
-        A.save(true); A.hud();
-      };
-      const lu0 = G.lu, tu = Date.now();
-      G.coins -= b.c; G.ls = (G.ls || 0) - b.ls; for (const c of CNT) G[c.f] = (G[c.f] || 0) - (b.q[c.f] || 0); if (b.lu) G.lu = 0;
-      for (const [sk, n] of items) {
-        const k = real(sk);
-        if (sk.startsWith('own|')) { const id = k.slice(5); G.owned = G.owned.filter(x => x !== id); if (G.rf) delete G.rf[id]; if (G.rfOff) delete G.rfOff[id]; }
-        else { G.dup[k] = (G.dup[k] || 0) - n; if (G.dup[k] <= 0) delete G.dup[k]; }
-      }
-      t.u = tu; t.us = 'gift';
-      A.save(true); A.hud();
       $('gfGo').disabled = true; $('gfGo').textContent = '送出中…';
-      let r = await call({ act: 'send', to: toId, body: JSON.stringify(b) });
-      if (r.status === 0) {   // 沒回應：查一下是不是其實寄出了
-        const s = await call({ act: 'sent' });
-        if (s.status === 200 && (s.gifts || []).some(x => (parse(x.body) || {}).n === b.n)) r = { status: 200 };
-      }
-      if (r.status !== 200) {
-        undo();
-        alert(r.error === 'day limit' ? '今天送太多次了，明天再送吧。' : r.error === 'inbox full' ? '對方還有很多禮物沒收，等對方收了再送。' : r.error === 'no such id' ? '沒有這個代號。' : down ? '送禮物功能準備中（伺服器還沒開好），東西都還在你這裡。' : '沒有送成功（可能沒網路），東西都還在你這裡。');
-        me(); return;
-      }
-      try { if (window.Sync && Sync.push) Sync.push(); } catch (e) { /* */ }
-      try { A.buySound(); } catch (e) { /* */ }
+      const r = await deliver(toId, sel, b);
+      if (!r.ok) { alert(r.err); me(); return; }
       A.toast(`🎁 已經送給「${toId}」了！對方打開網站就會看到。`, 3500);
       me();
     }
     refresh();
-    // 送出的紀錄
-    (async () => {
-      const ul = $('gfLog'); if (!ul) return;
-      if (!login()) { ul.innerHTML = '<li class="muted">登入後才看得到</li>'; return; }
-      const r = await call({ act: 'sent' });
-      if (!document.body.contains(ul)) return;
-      if (r.status !== 200) { ul.innerHTML = `<li class="muted">${down ? '準備中' : '載入不了（可能沒網路）'}</li>`; return; }
-      const st = ['⏳ 還沒收', '✅ 已收下', '↩️ 退回了'];
-      ul.innerHTML = (r.gifts || []).length ? r.gifts.map(x => { const b = parse(x.body) || {}; return `<li>${tdate(x.t)} 送給 <b>${esc(x.to)}</b>：${esc(b.s || summary(b))} — ${st[x.st] || ''}</li>`; }).join('') : '<li class="muted">還沒送過禮物</li>';
-    })();
+    sentLog();
     if (inbox.length) bar();
   }
 
-  window.Gift = { show, poll, get down() { return down; } };
+  window.Gift = { show, ask, can, compass, compassInfo, pic: compassPic, poll, get down() { return down; } };
   // 打開網站：等 5 秒（雲端存檔先載入）查一次，之後每 3 分鐘、切回來時再查
   setTimeout(poll, 5000);
   setInterval(poll, 180000);
