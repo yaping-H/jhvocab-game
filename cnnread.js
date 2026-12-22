@@ -74,6 +74,8 @@
      s.decks = { 代號: { add: {字: 加入日期}, known: {字: 日期} } }（跟著代號同步，電腦版也會加進生字庫）
      CNN.decks = { 代號: { name, tag, audio, words:[{id,w,kk,zh,ex,exzh,form,a,ax}] } }（編號和電腦版加進來以後一樣） */
   let _hyd = false;
+  const _bz = new WeakSet();
+  const BADZH = { nigger: 'n. 黑人（極度侮辱的歧視字）', negro: 'n. 黑人（過時的舊稱，會冒犯人）' };   // 歧視字的中文寫清楚（說明在下面 BADW）
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};
     // 大字庫（托福、雅思）的字放在另外的檔案（audio/deck_*.js，loadDecks 載入）
@@ -87,6 +89,7 @@
       }
     }
     wfAll();   // 單字修正表（2026-12-21）
+    for (const d of Object.values(D)) if (d.words && d.words.length && !_bz.has(d.words)) { _bz.add(d.words); for (const x of d.words) if (BADZH[x.w]) x.zh = BADZH[x.w]; }   // 每個字庫只掃一次
     return D;
   };
   // 大字庫的檔案：檔名含內容雜湊，放在 audio/（離線快取跨版本保留，內容沒變就不用重新下載）
@@ -168,11 +171,18 @@
   const lesOf = (x, i, n) => x.les || `第 ${Math.floor(i / EX_PER) * EX_PER + 1}–${Math.min(n, Math.floor(i / EX_PER) * EX_PER + EX_PER)} 字`;
   let _ap = null, _apW = null, _apK = null;
   // 選擇題的干擾選項：生字庫加過的字；不夠（新帳號、剛開始背）就從現在的字庫補（2026-12-21 使用者：國中中翻英只有一個選項）
+  /* 歧視字（2026-12-22 使用者：「因為是教學，不用刪，說明這是不好的字」）：龍騰課本有這兩個字。
+     閃卡和看英選中照樣出現，中文旁邊加 ⚠ 說明；其他題型（中翻英、拼字、聽寫、遊戲、錯題重作）都跳過，不用念出來或打出來；也不當別的題目的選項；閃卡不拼字母 */
+  const BADW = {
+    nigger: '⚠ 極度侮辱黑人的字。課文出現是在反映歷史，看懂就好，絕對不要說出口或寫給別人。現在要說 Black、Black people 或 African American。',
+    negro: '⚠ 過時的舊稱，現在說會冒犯人。課文出現是在反映歷史，看懂就好。現在要說 Black、Black people 或 African American。',
+  };
+  const badW = w => !!(w && BADW[String(w.w || '').toLowerCase()]);
   function optPool(n = 300) {
-    const a = allW().filter(w => w.added && w.zh);
+    const a = allW().filter(w => w.added && w.zh && !badW(w));
     if (a.length >= 40) return a;
     const seen = new Set(a.map(w => w.w));
-    const dk = localStorage.getItem('cnnDeck') || '', rest = allP().filter(w => w.zh && !seen.has(w.w));
+    const dk = localStorage.getItem('cnnDeck') || '', rest = allP().filter(w => w.zh && !seen.has(w.w) && !badW(w));
     const same = rest.filter(w => w.deck === dk);   // 先用同一個字庫的字（國中就出國中的字）
     return a.concat(shuffleArr(same.length >= 40 ? same : rest).slice(0, n));
   }
@@ -3783,7 +3793,8 @@
     document.getElementById('cnrWord').innerHTML = chHtml(w.w);   // 音節兩色；每個字母一格（拼字時亮黃跳動，和冒險版單字王一樣）
     r.cur = w;
     document.getElementById('cnrKk').innerHTML = (w.kk ? esc(kkS(w.w, w.kk)) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
-    document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>';
+    document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>' +
+      (badW(w) ? `<div class="cnr-badw" style="margin:8px auto 0;max-width:34em;padding:8px 12px;border-radius:10px;background:#fff1f0;border:2px solid #e03131;color:#c92a2a;font-size:15px;font-weight:700;line-height:1.5;text-align:left">${esc(BADW[w.w.toLowerCase()])}</div>` : '');
     document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
     if (w.ex2) document.getElementById('cnrEx').innerHTML += `<div class="ex ex2"><div class="ex-en">📘 ${exWords({ ...w, ex: w.ex2, form: w.w })}</div>${w.ex2zh ? `<div class="ex-zh">${esc(w.ex2zh)}</div>` : ''}</div>`;   // 補充包：第二個例句（課文／字庫）
   }
@@ -4070,7 +4081,7 @@
     }).then(v => (v === 'err' ? Speech.letter(c, rate) : v));
   }
   async function spellW(r, w) {
-    const box = document.getElementById('cnrWord'); if (!box || !Speech.letter) return true;
+    const box = document.getElementById('cnrWord'); if (!box || !Speech.letter || badW(w)) return true;   // 歧視字不拼字母
     const word = String(w.w || ''), chars = [...box.querySelectorAll('.ch[data-i]')];
     if (!/[A-Za-z]/.test(word) || word.replace(/[^A-Za-z]/g, '').length > 16) return true;   // 很長的片語不拼
     const lr = (((typeof Store !== 'undefined' && Store.data && Store.data.settings) || {}).letterRate || 1.2) * 6;   // 2026-12-18 使用者：拼字再快一倍；2026-12-21 使用者：閃卡的拼音再快兩倍
@@ -4219,7 +4230,7 @@
       let act = 'next', first = true;
       const s0 = Math.min(r.seg0 || 0, segs.length - 1); r.seg0 = 0;
       for (let si = s0; si < segs.length; si++) {
-        const sg = segs[si];
+        const sg = segs[si]; let gq = gr;
         steps(r, segs, si); r.si = si; r.p.i0 = 0;   // 學習地圖記位置用
         if (sg.card) {
           r.noClip = sg.card === 'quick';   // 快速閃卡：不播原句
@@ -4239,25 +4250,27 @@
           if (typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:grp:' + gr.ids.join(',') + ':' + sg.card, Math.round((sg.card === 'quick' ? 800 : 1500) * (r.gst.wasNew ? 1 : 0.5))) || 0;   // 複習的組：金幣一半（2026-12-18 使用者）
           finish(sg);
           act = 'card';
+        } else if ((gq = sg.quiz.every(m => m === 'zh') ? gr : { ...gr, ids: gr.ids.filter(id => !badW(byId.get(id))) }) && !gq.ids.length) {
+          first = false; finish(sg);   // 這一組只有歧視字：這一項不用做（算做完，不會卡住）
         } else if (sg.quiz[0] === 'duel') {
           first = false;
-          act = await duelSeg(r, gr, byId, si === segs.length - 1);
+          act = await duelSeg(r, gq, byId, si === segs.length - 1);
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
         } else if (sg.quiz[0] === 'snipe') {
           first = false;
-          act = await snipeSeg(r, gr, byId, si === segs.length - 1);
+          act = await snipeSeg(r, gq, byId, si === segs.length - 1);
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
         } else if (sg.quiz[0] === 'retry') {
           first = false;
-          act = await retrySeg(r, gr, byId, si === segs.length - 1);
+          act = await retrySeg(r, gq, byId, si === segs.length - 1);
           if (act !== 'stop') r.gst.did.add('retry');
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
         } else {
           first = false;
-          act = await practice(r, gr, byId, sg.quiz, all => finish(sg, all), si === segs.length - 1);
+          act = await practice(r, gq, byId, sg.quiz, all => finish(sg, all), si === segs.length - 1);   // gq：除了看英選中，其他題型跳過歧視字
           if (act !== 'stop') r.gst.did.add(sg.quiz[0]);   // 兩倍積分活動：這一組做過哪些項目
           if (!alive(r)) return;
           if (act === 'stop' || act === 'redo') break;
@@ -4276,7 +4289,7 @@
         if (act === 'card') await sleep(1000);   // 最後是閃卡：等 1 秒（多按的「下一個」不要卡住）
         if (!alive(r)) return;
         if (TRI.on() && !r.p.sp) {   // 限時活動：兩倍積分（和單字分頁一樣）
-          const x = await triChallenge(r, gr, byId);
+          const x = await triChallenge(r, { ...gr, ids: gr.ids.filter(id => !badW(byId.get(id))) }, byId);
           if (!alive(r)) return;
           if (x === 'stop') { r.settle(); lmOpen(r.p.lm.d, r.p.lm.l); return; }
         }
@@ -4291,7 +4304,7 @@
         return;
       }
       if (TRI.on() && !r.p.sp) {   // 限時活動：兩倍積分（這一組有玩遊戲版，或做了聽寫易＋錯題重作）
-        const x = await triChallenge(r, gr, byId);
+        const x = await triChallenge(r, { ...gr, ids: gr.ids.filter(id => !badW(byId.get(id))) }, byId);
         if (!alive(r)) return;
         if (x === 'stop') { r.settle(); toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
       }
@@ -5970,7 +5983,7 @@
     try { await loadDecks(); } catch (e) { /* */ }
     try {
       const s = load(), by = new Map(allP().map(w => [w.id, w])), seen = new Set();
-      const add = id => { const w = by.get(id); if (w && w.w && w.zh && !seen.has(w.w)) { seen.add(w.w); out.push({ w: w.w, zh: w.zh }); } };
+      const add = id => { const w = by.get(id); if (w && w.w && w.zh && !badW(w) && !seen.has(w.w)) { seen.add(w.w); out.push({ w: w.w, zh: w.zh }); } };
       for (let i = 0; i < days; i++) { const d = new Date(); d.setDate(d.getDate() - i); ((s.learn || {})[ymd(d)] || []).forEach(add); }
       try { plan().groups.filter(g => g.done).forEach(g => g.ids.forEach(add)); } catch (e) { /* */ }
     } catch (e) { /* */ }
