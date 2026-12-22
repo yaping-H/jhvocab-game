@@ -1858,8 +1858,9 @@ const Game = (() => {
   const rfLv = id => ((G.rf || {})[id] ? ((G.rf2 || {})[id] ? 2 : 1) : 0);
   const bagPic = it => gearPic(it, 64, rfLv(it.id) === 2 ? 2 : !!rfLv(it.id));   // 只放大那件裝備；淬鍊過的用淬鍊的顏色
   const gearStat = it => { const x = eff(it); return x.atk ? `攻擊 +${x.atk}` : x.def ? `防禦 +${x.def}` : `飛行 +${x.spd}`; };
-  const takeOff = sl => { const it = ITEM[G.eq[sl]]; G.eq[sl] = null; save(true); hud(); if (it) toast(`拿下「${eff(it).n}」，放進儲物袋了`); };
-  const wear = id => { const it = ITEM[id]; if (!it || !(G.owned || []).includes(id)) return; const old = ITEM[G.eq[it.s]]; G.eq[it.s] = id; save(true); hud(); toast(`穿上「${eff(it).n}」${old && old !== it ? `，「${eff(old).n}」放回儲物袋` : ''}`); };
+  const hold = it => { G.owned = G.owned || []; if (it && !G.owned.includes(it.id)) G.owned.push(it.id); };   // 舊存檔壞掉、穿著卻不在清單裡的：先補回清單，拿下或換掉才不會不見
+  const takeOff = sl => { const it = ITEM[G.eq[sl]]; hold(it); G.eq[sl] = null; save(true); hud(); if (it) toast(`拿下「${eff(it).n}」，放進儲物袋了`); };
+  const wear = id => { const it = ITEM[id]; if (!it || !(G.owned || []).includes(id)) return; const old = ITEM[G.eq[it.s]]; hold(old); G.eq[it.s] = id; save(true); hud(); toast(`穿上「${eff(it).n}」${old && old !== it ? `，「${eff(old).n}」放回儲物袋` : ''}`); };
   // o = { slot：只看哪一種裝備, gift：送禮模式（每次打開都是關的）, msg：剛才送出的訊息, y：捲到哪裡 }
   function showBag(back, o = {}) {
     const cp = window.Gift && Gift.compass ? Gift.compass() : null;   // 🧭 傳物羅盤（2026-12-22 使用者）：累積蓋滿 10 章才有，啟用後才能送禮物

@@ -40,5 +40,5 @@
     }
     if (n) save(s);
   })();
-  window.Compass = { need: NEED, ruleText: RULE, days, count, mark, earned, activated, activate };
+  window.Compass = { need: NEED, ruleText: RULE, today: () => tw(Date.now()), days, count, mark, earned, activated, activate };
 })();

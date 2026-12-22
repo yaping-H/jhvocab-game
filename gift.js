@@ -21,7 +21,7 @@
   const fmt = n => Math.round(+n || 0).toLocaleString('en-US');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const api = () => (typeof Game !== 'undefined' && Game._gift) ? Game._gift : null;   // 有遊戲存檔的頁面
-  const LIMIT = { c: 10000000, ls: 100000, k: 30 };   // 一份禮物最多（收的時候也檢查）
+  const LIMIT = { c: 10000000, ls: 100000, k: 30, q: 1000 };   // 一份禮物最多（送和收都檢查：送超過的話，對方收的時候多的會不見）
   let down = false;   // 伺服器還沒開 /gift
   // 數量型的寶物（2026-12-19 使用者：紅豆丹不能賣可以送；碎片、玄鐵爐可以送；只有字訣術不能送）
   const CNT = [{ f: 'rbp', n: '🔴 紅豆丹', d: '不能賣，可以送' }, { f: 'xf', n: '✨ 仙界碎片' }, { f: 'zf', n: '📜 字訣碎片' }, { f: 'xt', n: '⛏️ 玄鐵碎片' }];
@@ -61,8 +61,8 @@
     const G = A.G(), v = String(ref || '');
     if (v === 'art') return no('「術」是自己練出來的，不能送');
     if (v === 'lu') return G.lu ? { ok: true, max: 1 } : no('你還沒有玄鐵爐');
-    if (v.startsWith('q|')) { const c = CNT.find(x => 'q|' + x.f === v); if (!c) return no('這個不能送'); const n = Math.floor(G[c.f] || 0); return n > 0 ? { ok: true, max: n } : no(`你現在沒有${c.n}`); }
-    if (v.startsWith('dup|')) { const k = v.slice(4), n = (G.dup || {})[k] || 0; return n > 0 && A.prizeOf(k) ? { ok: true, max: n } : no('這個現在不能送'); }
+    if (v.startsWith('q|')) { const c = CNT.find(x => 'q|' + x.f === v); if (!c) return no('這個不能送'); const n = Math.floor(G[c.f] || 0); return n > 0 ? { ok: true, max: Math.min(n, LIMIT.q), have: n } : no(`你現在沒有${c.n}`); }
+    if (v.startsWith('dup|')) { const k = v.slice(4), n = (G.dup || {})[k] || 0; return n > 0 && A.prizeOf(k) ? { ok: true, max: Math.min(n, LIMIT.k), have: n } : no('這個現在不能送'); }
     if (v.startsWith('own|gear:')) {
       const it = A.ITEM[v.slice(9)];
       if (!it || !(G.owned || []).includes(it.id)) return no('這件不在你的儲物袋裡（可能送出或拿去寄賣了）');
@@ -229,7 +229,7 @@
       const c = Math.min(LIMIT.c, Math.max(0, Math.floor(+b.c || 0))), ls = Math.min(LIMIT.ls, Math.max(0, Math.floor(+b.ls || 0)));
       if (c) { G.coins = (G.coins || 0) + c; got.push(`💰 ${fmt(c)} 金幣`); }
       if (ls) { G.ls = (G.ls || 0) + ls; got.push(LS.full(ls) + ' 靈石'); }
-      for (const cc of CNT) { const n = Math.min(1000, Math.max(0, Math.floor(+((b.q || {})[cc.f]) || 0))); if (n) { G[cc.f] = (G[cc.f] || 0) + n; got.push(`${cc.n} ×${n}`); } }
+      for (const cc of CNT) { const n = Math.min(LIMIT.q, Math.max(0, Math.floor(+((b.q || {})[cc.f]) || 0))); if (n) { G[cc.f] = (G[cc.f] || 0) + n; got.push(`${cc.n} ×${n}`); } }
       if (b.lu) { if (G.lu) { G.ls = (G.ls || 0) + LU_LS; got.push('🔥 玄鐵爐（你已經有一個了，換成 1 顆極品靈石）'); } else { G.lu = 2; got.push('🔥 玄鐵爐'); } }
       for (const k of (Array.isArray(b.k) ? b.k : []).slice(0, LIMIT.k)) {
         if (typeof k !== 'string' || /^(coin|ls):/.test(k) || !A.prizeOf(k)) continue;
@@ -275,7 +275,9 @@
     const t = (G.tickets || []).find(x => !x.u);
     if (!t) return { ok: false, err: '沒有活動券（練完一組新單字可以拿 1 張）' };
     if (b.c > (G.coins || 0) || b.ls > (G.ls || 0) || CNT.some(c => (b.q[c.f] || 0) > (G[c.f] || 0)) || (b.lu && !G.lu) || items.some(([k, n]) => { const x = can(k); return !x.ok || n > x.max; })) return { ok: false, err: '選的東西有的已經不在你這裡了，再選一次。' };
+    if (b.c > LIMIT.c || b.ls > LIMIT.ls || CNT.some(c => (b.q[c.f] || 0) > LIMIT.q) || b.k.length > LIMIT.k) return { ok: false, err: `一次送太多了：金幣最多 ${fmt(LIMIT.c)}、靈石 ${fmt(LIMIT.ls)} 顆下品、每種材料 ${fmt(LIMIT.q)} 個、裝備和獎品 ${LIMIT.k} 件。` };
     sending = true;
+    const hud = () => { try { A.hud(); } catch (e) { /* 只是畫面上的數字，出錯不能影響扣和還 */ } };
     try {
       // 先從自己的存檔扣掉（失敗會還回來）
       // 還回來：一樣一樣加回去（等回應時可能又賺了金幣、收了別人的禮物，不能整份蓋回舊的）
@@ -291,7 +293,7 @@
         }
         for (const [sk, n] of items) if (sk.startsWith('dup|')) { const k = real(sk); G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + n; }
         const t2 = (G.tickets || []).find(x => x === t || (x.us === 'gift' && x.u === tu)); if (t2) { delete t2.u; delete t2.us; }
-        A.save(true); A.hud();
+        A.save(true); hud();
       };
       const lu0 = G.lu, tu = Date.now();
       if (b.c) G.coins -= b.c; if (b.ls) G.ls = (G.ls || 0) - b.ls; for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) - b.q[c.f]; if (b.lu) G.lu = 0;
@@ -301,7 +303,8 @@
         else { G.dup[k] = (G.dup[k] || 0) - n; if (G.dup[k] <= 0) delete G.dup[k]; }
       }
       t.u = tu; t.us = 'gift';
-      A.save(true); A.hud();
+      try { A.save(true); } catch (e) { undo(); return { ok: false, err: '存檔沒有存成功，東西都還在你這裡。' }; }   // 還沒寄出就出錯：還回來
+      hud();
       let r = await call({ act: 'send', to: toId, body: JSON.stringify(b) });
       if (r.status === 0) {   // 沒回應：查一下是不是其實寄出了
         const s = await call({ act: 'sent' });
@@ -330,7 +333,7 @@
     el.innerHTML = `<div class="gfa-card" role="dialog" aria-modal="true" aria-label="送禮物給朋友"><h3>💝 送禮物給朋友</h3>
       <div class="gfa-it"><div class="gfa-pic">${o.pic || '🎁'}</div><div><b>${esc(o.name)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ''}</div></div>
       ${o.warn ? `<div class="gfa-warn">⚠️ ${esc(o.warn)}</div>` : ''}
-      ${c.max > 1 ? `<div class="gfa-q"><b>送幾個？</b><button class="btn ghost" id="gfaM" aria-label="少一個">−</button><input type="number" inputmode="numeric" id="gfaQ" min="1" max="${c.max}" value="1" aria-label="送幾個"><button class="btn ghost" id="gfaP" aria-label="多一個">＋</button><small>你有 ${fmt(c.max)}</small></div>` : ''}
+      ${c.max > 1 ? `<div class="gfa-q"><b>送幾個？</b><button class="btn ghost" id="gfaM" aria-label="少一個">−</button><input type="number" inputmode="numeric" id="gfaQ" min="1" max="${c.max}" value="1" aria-label="送幾個"><button class="btn ghost" id="gfaP" aria-label="多一個">＋</button><small>你有 ${fmt(c.have)}${c.have > c.max ? `，一次最多 ${fmt(c.max)}` : ''}</small></div>` : ''}
       <label class="gfa-l" for="gfaTo">送給誰？${last() ? '<small>（上次送的朋友，可以改）</small>' : '<small>（打對方的代號）</small>'}</label>
       <input id="gfaTo" placeholder="對方的代號" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30">
       <p class="gfa-m" id="gfaMsg"></p>
@@ -421,7 +424,7 @@
             ${gear.length ? '<div class="muted small">🛡️ 裝備（身上穿的不能送，先換下來）</div>' : ''}
             ${gear.map(it => { const x = A.prizeOf('gear:' + it.id) || { n: it.n }; return `<div class="gf-it" data-k="own|gear:${it.id}" data-max="1"><div class="gf-pic">${pic(x)}</div><div class="gf-n">${esc(it.n)}${(G.rf || {})[it.id] ? ' <span class="gf-cnt">（淬鍊過，送出後對方拿到的是原本的樣子）</span>' : ''}</div></div>`; }).join('')}
             ${dups.length ? '<div class="muted small" style="margin-top:6px">📦 重複的獎品</div>' : ''}
-            ${dups.map(([k, n]) => { const x = A.prizeOf(k); return `<div class="gf-it" data-k="dup|${esc(k)}" data-max="${n}"><div class="gf-pic">${pic(x)}</div><div class="gf-n">${esc(x.n)} <span class="gf-cnt">有 ${n} 個</span></div>${n > 1 ? `<input type="number" min="1" max="${n}" value="1" data-q="dup|${esc(k)}" onclick="event.stopPropagation()">` : ''}</div>`; }).join('')}
+            ${dups.map(([k, n]) => { const x = A.prizeOf(k); return `<div class="gf-it" data-k="dup|${esc(k)}" data-max="${Math.min(n, LIMIT.k)}"><div class="gf-pic">${pic(x)}</div><div class="gf-n">${esc(x.n)} <span class="gf-cnt">有 ${n} 個</span></div>${n > 1 ? `<input type="number" min="1" max="${Math.min(n, LIMIT.k)}" value="1" data-q="dup|${esc(k)}" onclick="event.stopPropagation()">` : ''}</div>`; }).join('')}
             ${gear.length || dups.length ? '' : '<p class="muted small">沒有可以送的裝備或重複的獎品（身上穿的不能送）。可以送金幣或靈石。</p>'}
           </div>
         </div>
@@ -446,9 +449,9 @@
     const $ = id => document.getElementById(id);
     let toOk = null, toId = '';
     const refresh = () => {
-      sel.c = Math.min(G.coins || 0, Math.max(0, Math.floor(+$('gfC').value || 0)));
-      sel.ls = Math.min(G.ls || 0, Math.max(0, Math.floor(+$('gfL').value || 0)));
-      document.querySelectorAll('input[data-cnt]').forEach(e => { sel.q[e.dataset.cnt] = Math.min(G[e.dataset.cnt] || 0, Math.max(0, Math.floor(+e.value || 0))); });
+      sel.c = Math.min(G.coins || 0, LIMIT.c, Math.max(0, Math.floor(+$('gfC').value || 0)));
+      sel.ls = Math.min(G.ls || 0, LIMIT.ls, Math.max(0, Math.floor(+$('gfL').value || 0)));
+      document.querySelectorAll('input[data-cnt]').forEach(e => { sel.q[e.dataset.cnt] = Math.min(G[e.dataset.cnt] || 0, LIMIT.q, Math.max(0, Math.floor(+e.value || 0))); });
       sel.lu = $('gfLu') && $('gfLu').checked && G.lu ? 1 : 0;
       const items = Object.entries(sel.k).filter(([, n]) => n > 0);
       const lines = [];

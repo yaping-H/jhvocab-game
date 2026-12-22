@@ -5309,7 +5309,7 @@
   function lmStampHtml() {
     const C = window.Compass; if (!C || !C.days) return '';
     let days = []; try { days = (C.days() || []).slice().sort(); } catch (e) { return ''; }
-    const need = C.need || 10, n = days.length, t = ymd(), today = days.includes(t);
+    const need = C.need || 10, n = days.length, t = C.today ? C.today() : ymd(), today = days.includes(t);   // 章用台灣日期，人在國外也要對得起來
     const k = n ? ((n - 1) % need) + 1 : 0, card = n ? Math.floor((n - 1) / need) + 1 : 1;   // 這張卡蓋了幾格、第幾張卡（集滿 10 格後從新的一張開始）
     let seen = ''; try { seen = localStorage.getItem('lmStpSeen') || ''; } catch (e) { /* */ }
     const anim = today && seen !== t; if (anim) try { localStorage.setItem('lmStpSeen', t); } catch (e) { /* */ }
@@ -5322,7 +5322,7 @@
     return `<button class="lm-stp" id="lmStp" type="button" aria-label="集印章"><small>${card > 1 ? `第 ${card} 張・` : ''}集章 <b>${k}</b>/${need}</small><span>${h}</span></button>`;
   }
   function lmStampInfo() {
-    const C = window.Compass || {}, game = lmGameOn(), ds = (() => { try { return C.days() || []; } catch (e) { return []; } })(), n = ds.length, need = C.need || 10, todayOk = ds.includes(ymd());
+    const C = window.Compass || {}, game = lmGameOn(), ds = (() => { try { return C.days() || []; } catch (e) { return []; } })(), n = ds.length, need = C.need || 10, todayOk = ds.includes(C.today ? C.today() : ymd());
     const w = document.createElement('div'); w.className = 'cnr-dlg';
     w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">📅 集印章</div>
       <p style="margin:8px 0;line-height:1.6">${C.ruleText ? esc(C.ruleText) : '每天<b>走完學習地圖的一段</b>或<b>做完今日任務</b>，就蓋一個章。一天最多一個，不用連續，漏掉也不會歸零。'}</p>
