@@ -340,7 +340,7 @@
         if (have.has(x.w)) continue;
         have.add(x.w);
         const dw = deckWord(x.w) || { au: '', ax: '', j: x.j || 0 };
-        let w = { id: x.id, w: x.w, kk: x.kk, pos: x.pos || '', zh: x.zh, ex: x.ex || '', exzh: x.exzh || '', form: x.form || x.w, added: '', deck: did, au: dw.au, ax: dw.ax, j: dw.j, pend: 1, tts: dw.tts, ex2: x.ex2 || '', ex2zh: x.ex2zh || '' };
+        let w = { id: x.id, w: x.w, kk: x.kk, pos: x.pos || '', zh: x.zh, ex: x.ex || '', exzh: x.exzh || '', form: x.form || x.w, added: '', deck: did, au: dw.au, ax: dw.ax, j: dw.j, pend: 1, tts: dw.tts, ex2: x.ex2 || '', ex2zh: x.ex2zh || '', c: x.c || '' };
         const c = JCLIP && jclipOf(x.w, did);
         if (c) w = { ...w, yt: c[0], t0: c[1], t1: c[2], ex: c[3], exzh: c[4], form: c[5] || x.w, ax: '' };
         out.push(w);
@@ -3821,7 +3821,7 @@
     const gr = r.p.groups[r.k];
     trk(r);
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
-    document.getElementById('cnrWord').innerHTML = chHtml(w.w);   // 音節兩色；每個字母一格（拼字時亮黃跳動，和冒險版單字王一樣）
+    document.getElementById('cnrWord').innerHTML = chHtml(w.c || (deckWord(w.w) || { x: {} }).x.c || w.w);   // c：專有名詞的大小寫（Paris），只顯示用   // 音節兩色；每個字母一格（拼字時亮黃跳動，和冒險版單字王一樣）
     r.cur = w;
     document.getElementById('cnrKk').innerHTML = (w.kk ? esc(kkS(w.w, w.kk)) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
     document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>' +
