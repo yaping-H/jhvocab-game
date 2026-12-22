@@ -2107,6 +2107,17 @@ window.Gram = (() => {
   const nextNeed = () => { const n = movesDone(), t = LV_NEED.find(t => n < t); return t ? t - n : 0; };
   const lvName = L => (L >= 10 ? '御字術・圓滿' : `御字術第 ${L} 層`);
   const due = m => m && m.ok && m.next && today() >= m.next;
+  /*ui1222*/ // 2026-12-22 文法一次只看一冊（原本六冊接在一起，要捲九個畫面）；沒選過版本就跟著學習地圖／字庫現在用的課本
+  const curLes = () => { try { return (window.CnnRead && CnnRead.lmCur && CnnRead.lmCur()) || {}; } catch (e) { return {}; } };
+  const verOf = g => { if (g.ver) return g.ver; const M = { jhh: 'h', jhk: 'k', hsg: 'l' }; let dk = ''; try { dk = localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } return M[curLes().d] || M[dk] || (window.SITE && SITE.own ? 'h' : 'k'); };
+  const bkOf = (v, m) => { const x = LIST.find(y => y.id === m.id && y[v]); return x ? x[v][0] + '|' + x[v][1] : ''; };
+  const bkName = k => { const [a, b] = k.split('|').map(Number); return (a >= 10 ? '高' + '一二三'[a - 10] : '七八九'[a - 7]) + '上下'[b]; };
+  const bkSel = {};
+  function bkDef(v, keys, rows, g) {
+    const c = curLes(), t = /^(高[一二三]|[七八九])([上下])/.exec(c.l || '');
+    if (t && { jhh: 'h', jhk: 'k', hsg: 'l' }[c.d] === v) { const k = keys.find(x => bkName(x) === t[1] + t[2]); if (k) return k; }
+    const r = rows.find(x => x.id && !(g.m[x.id] || {}).ok); return r ? r[v][0] + '|' + r[v][1] : keys[0];
+  }
   const say = t => { try { if (O.say) O.say(t); } catch (e) { /* */ } };
   // 整張卡念出來（2026-12-20 使用者「上面才是最重要的反而更需要念」）：標題＋說明用中文（台灣）語音念（中英混合照念），再用英文念例句
   const NUM = '①②③④⑤⑥⑦⑧⑨';   // 2026-12-20 使用者：答案要有 1234，可以用鍵盤選
@@ -2137,7 +2148,9 @@ window.Gram = (() => {
   function css() {
     if (document.getElementById('gramCss')) return;
     const s = document.createElement('style'); s.id = 'gramCss';
-    s.textContent = `.gr-h{margin:4px 0 0;font-size:1.25em}.gr-yu{background:linear-gradient(90deg,#fff6d6,#fff);border:1px solid #f2c94c;border-radius:12px;padding:10px 12px}
+    s.textContent = `.gr-yu summary{cursor:pointer;display:flex;align-items:center;list-style:none;font-size:15px}.gr-yu summary::-webkit-details-marker{display:none}.gr-yu[open] summary{margin-bottom:6px}.gr-sm{margin-left:auto;color:#6b7385}.gr-sm::after{content:" ▼";font-size:.8em}.gr-yu[open] .gr-sm::after{content:" ▲"}
+.gr-bks{display:flex;gap:4px;margin:8px 0 2px}.gr-bks button{position:relative;flex:1 1 0;min-width:0;font:inherit;font-size:15px;font-weight:700;padding:8px 0;border:1px solid #cfd6e4;border-radius:10px;background:#fff;color:inherit;cursor:pointer;white-space:nowrap}.gr-bks button.on{background:#2f6fe4;border-color:#2f6fe4;color:#fff}.gr-bks i{position:absolute;top:-4px;right:-3px;width:10px;height:10px;border-radius:50%;background:#fa5252;border:2px solid #fff}
+.gr-h{margin:4px 0 0;font-size:1.25em}.gr-yu{background:linear-gradient(90deg,#fff6d6,#fff);border:1px solid #f2c94c;border-radius:12px;padding:10px 12px}
 .gr-mv{display:flex;gap:10px;align-items:center;text-align:left;width:100%;padding:12px;border-radius:12px;border:1px solid #d8dee9;background:#fff;cursor:pointer;font:inherit;color:inherit}
 .gr-mv b{font-size:1.1em}.gr-mv .gr-ic{font-size:28px}.gr-tag{font-size:.75em;border-radius:8px;padding:1px 6px;margin-left:6px;white-space:nowrap}
 .gr-ok{background:#e3f7e8;color:#1b7a36}.gr-due{background:#fff0d6;color:#9a5b00}.gr-new{background:#eef2ff;color:#3446a8}
@@ -2178,33 +2191,38 @@ window.Gram = (() => {
     setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 2200);
   }
   function home() {
-    const g = st(), L = lvl(), v = g.ver || 'k';
+    const g = st(), L = lvl(), v = verOf(g);
     const rows = LIST.filter(x => x[v]).sort((a, b) => a[v][0] - b[v][0] || a[v][1] - b[v][1] || a[v][2] - b[v][2] || LIST.indexOf(a) - LIST.indexOf(b));
+    const bks = [...new Set(rows.map(x => x[v][0] + '|' + x[v][1]))], bk = bks.includes(bkSel[v]) ? bkSel[v] : (bkSel[v] = bkDef(v, bks, rows, g));
+    const bkDue = new Set(rows.filter(x => x.id && due(g.m[x.id])).map(x => x[v][0] + '|' + x[v][1]));
     let last = '', html = '';
     for (const x of rows) {
+      if (x[v][0] + '|' + x[v][1] !== bk) continue;
       const ln = lesName(v, x[v]); if (ln !== last) { html += `<div class="gr-les">${ln}</div>`; last = ln; }
       const i = x.id ? MOVES.findIndex(m => m.id === x.id) : -1;
       if (i < 0) { html += `<div class="gr-mv gr-off"><span class="gr-ic">🔒</span><span><span class="small">${esc(x.t)}</span><br><span class="muted small">招式準備中</span></span></div>`; continue; }
       const m = MOVES[i], r = g.m[m.id];
-      const tag = r && r.at > 0 ? `<span class="gr-tag gr-due">${r.at >= m.forms.length ? '接著做總複習' : `接著練第 ${r.at + 1} 式`}</span>` : due(r) ? '<span class="gr-tag gr-due">該複習了</span>' : r && r.ok ? '<span class="gr-tag gr-ok">✓ 練熟</span>' : r ? `<span class="gr-tag gr-new">總複習最好 ${r.best}/${r.of || m.forms.length}</span>` : '<span class="gr-tag gr-new">新招式</span>';
+      const tag = r && r.at > 0 ? `<span class="gr-tag gr-due">${r.at >= m.forms.length ? '接著做總複習' : `接著練第 ${r.at + 1} 式`}</span>` : due(r) ? '<span class="gr-tag gr-due">該複習了</span>' : r && r.ok ? '<span class="gr-tag gr-ok">✓ 練熟</span>' : r ? `<span class="gr-tag gr-new">總複習最好 ${r.best}/${r.of || m.forms.length}</span>` : '';
       html += `<button class="gr-mv" data-i="${i}"><span class="gr-ic">${m.ic || ['🗣️', '📯', '💪', '⏳'][i] || '📜'}</span><span><b>${m.name}</b>${tag}<br><span class="small">${esc(m.sub)}</span></span></button>`;
     }
     root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>
-      <div class="gr-yu small">每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。練熟的招越多，<b>御字術</b>層數越高（國中 64 招到第 6 層，高中練完才走完 10 層）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>${lvName(L)}</b>（已練熟 ${movesDone()} 招${L < 10 ? `，下一層需 ${LV_NEED[L]} 招，還差 ${nextNeed()} 招` : ''}）</div>
+      <details class="gr-yu small"><summary><b>${lvName(L)}</b>${L < 10 ? `・還差 ${nextNeed()} 招` : ''}<span class="gr-sm">說明</span></summary>每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。練熟的招越多，<b>御字術</b>層數越高（國中 64 招到第 6 層，高中練完才走完 10 層）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>${lvName(L)}</b>（已練熟 ${movesDone()} 招${L < 10 ? `，下一層需 ${LV_NEED[L]} 招，還差 ${nextNeed()} 招` : ''}）</details>
       ${(() => { const Y = YI(), t = Y && window.CnnRead && CnnRead.ysLine ? CnnRead.ysLine() : ''; return t ? `<div class="small" style="margin:4px 0;color:#1c3f8a">⏳ ${t}</div>` : ''; })()}
       <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="gr-qm"><span class="small muted">練習模式</span><br>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
+      <div class="gr-bks">${bks.map(k => `<button data-gbk="${k}" class="${k === bk ? 'on' : ''}">${bkName(k)}${bkDue.has(k) ? '<i title="有該複習的招式"></i>' : ''}</button>`).join('')}</div>
       <div class="stack" style="gap:8px">${html}</div>
       <p class="muted small" style="margin:0">照${VERS[v]}的課次排。</p>`;
     // 2026-12-20 使用者：第一次練直接進第 1 式的字卡；練完一次以後才出現總覽（複習、選式）
     root.querySelectorAll('.gr-mv[data-i]').forEach(b => (b.onclick = () => openMove(MOVES[+b.dataset.i])));   // 2026-12-20：中途離開，下次從那一式接著練
+    root.querySelectorAll('[data-gbk]').forEach(b => (b.onclick = () => { bkSel[v] = b.dataset.gbk; home(); }));
     root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; g2.qmv = 2; O.set(g2); home(); }));
     root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; O.set(g2); home(); }));
   }
-  function openMove(m) { const r = st().m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
+  function openMove(m) { const g0 = st(), v0 = verOf(g0), k0 = bkOf(v0, m); if (k0) bkSel[v0] = k0; const r = g0.m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
   // 2026-12-20 使用者「一個訣做完也要直接自動跳下一個訣」：照目前版本的課次順序，找下一個還沒練熟的招式
   function nextMove(m) {
-    const g = st(), v = g.ver || 'k';
+    const g = st(), v = verOf(g);
     const ids = LIST.filter(x => x[v] && x.id).sort((a, b) => a[v][0] - b[v][0] || a[v][1] - b[v][1] || a[v][2] - b[v][2] || LIST.indexOf(a) - LIST.indexOf(b)).map(x => x.id);
     const i = ids.indexOf(m.id), rest = ids.slice(i + 1).concat(ids.slice(0, Math.max(0, i)));
     const id = rest.find(d => !(g.m[d] || {}).ok); return id ? MOVES.find(x => x.id === id) : null;

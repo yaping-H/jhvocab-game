@@ -1630,7 +1630,7 @@
   .cnr-entry small { display:block; color:var(--muted,#6b7385); margin-top:2px; }
   .cnr-lvf { position:relative; padding-top:56.25%; background:#000; border-radius:12px; overflow:hidden; }
   .cnr-lvf iframe, .cnr-lvf video { position:absolute; inset:0; width:100%; height:100%; border:0; }
-  .cnr-lvb { display:flex; align-items:center; gap:6px; margin-top:6px; }
+  .cnr-lvb { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px; } .cnr-lvb .btn, .cnr-lvb a { white-space:nowrap; }
   .cnr-help > summary { cursor:pointer; color:var(--muted, #6b7385); font-size:14px; display:inline-block; padding:2px 10px; border:1px solid var(--line, #d5dbe8); border-radius:999px; }
   .cnr-help[open] > summary { color:var(--text, #1f2430); }
   .cnr-allw > summary { cursor:pointer; font-size:17px; font-weight:600; padding:10px 12px; border:1px solid var(--line, #d5dbe8); border-radius:12px; background:var(--card, #fff); }
@@ -1740,6 +1740,7 @@
   .cnr-gc { position:relative; padding-right:56px !important; }
   .cnr-cut { position:absolute; top:8px; right:8px; font-size:18px; line-height:1; padding:6px 9px; border-radius:999px; border:1px solid var(--line,#dde2ee); background:var(--bg,#f4f6fb); color:var(--muted,#6b7385); }
   .cnr-cut:hover { border-color:#e06c75; color:#e06c75; }
+  .cnr-cut::after, .cnr-more::after { content:''; position:absolute; inset:-3px -9px; }   /* 手指比較好按：外觀不變，點得到的範圍變大 */
   .cnr-g { text-align:left; padding:12px 14px; border-radius:12px; border:2px solid var(--line,#dde2ee); background:var(--card,#fff); cursor:pointer; font:inherit; color:inherit; }
   .cnr-g.done { background:var(--good-bg,#e3f6ea); border-color:transparent; }
   .cnr-g small { display:block; color:var(--muted,#6b7385); margin-top:4px; line-height:1.45; font-size:15px; }
@@ -1747,7 +1748,7 @@
   .cnr-tabs { display:flex; gap:8px; }
   .cnr-tabs .cnr-ib { flex:none; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); border-radius:10px; padding:0 9px; font-size:16px; cursor:pointer; }
   .cnr-tabs .cnr-ib.on { background:#eef4ff; border-color:var(--brand,#2f6fde); }
-  .cnr-ihelp { text-align:right; margin:-6px 0 -8px; } .cnr-ib2 { border:0; background:none; color:var(--muted,#8a94a6); font-size:12px; padding:2px 4px; cursor:pointer; } .cnr-ib2.on { color:var(--brand,#2f6fde); }
+  .cnr-ihelp { text-align:right; margin:-6px 0 0; } .cnr-ib2 { border:0; background:none; color:var(--muted,#8a94a6); font-size:12px; padding:2px 4px; cursor:pointer; } .cnr-ib2.on { color:var(--brand,#2f6fde); }
   .cnr-flash { animation:cnrFlash 1.1s ease-in-out 2; border-radius:8px; }
   @keyframes cnrFlash { 0%, 100% { background:transparent; } 50% { background:#fff3b0; } }
   .cnr-modes { font-size:17px; }
@@ -2355,6 +2356,15 @@
     // 版本選單多一個「高中小說(龍騰)」（2026-12-17 使用者）：目錄裡還沒有這類影片時，選了就說還在做
     const NOVEL = '國高中小說(依課次/版本)';
     let novel = false;
+    /*ui1222*/ // 2026-12-22 使用者「現在是一直捲下去」：課次收合，一次只展開一課（預設＝學習地圖現在走的那一課，再來是上次打開的，再來第一課）
+    const accKey = () => 'cvLesOpen:' + bk.id;
+    let accSel = null;
+    const accCur = segL => {
+      const has = id => segL.some(x => x.id === id);
+      if (accSel != null) return has(accSel) || accSel === '' ? accSel : (segL[0] || {}).id;
+      const c = ((load().lmap || {}).cur || {}), m = segL.find(x => x.les && c.d === 'jhh' && x.les === c.l); if (m) return m.id;
+      const o = localStorage.getItem(accKey()); return has(o) ? o : (segL[0] || {}).id;
+    };
     const draw = () => {
       box.textContent = msg || '選一課的影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。';
       if (!msg) introFold('vid', box);
@@ -2371,11 +2381,14 @@
         document.getElementById('cvList').innerHTML = `<div class="novel-wrap"><iframe id="novelFrame" src="${(() => { try { const u = (load().novelLast || {}).u; if (u && u.indexOf(NOVEL_URL + '/') === 0) return u; } catch (e) { /* */ } return NOVEL_URL + '/'; })()}" title="${NOVEL}" allow="autoplay" loading="lazy"></iframe></div>`;
         return;
       }
+      const segL = (bk.lessons || []).filter(ls => spSegs(ls).length || spFullOf(ls)), openId = accCur(segL);
+      document.getElementById('cvList').classList.toggle('cv-acc', segL.length > 0);
+      const accHd = ls => `<div class="sp-lh" role="button" tabindex="0" aria-expanded="${ls.id === openId}"><span class="acc-t"><b>${esc(ls.name)}｜${esc(ls.title)}</b><small>${ls.n ? `${ls.n} 個單字` : ''}</small></span>${ls.les ? `<button class="lm-lesb" data-lmap="${esc(ls.les)}">🗺 走地圖</button>` : ''}<span class="acc-p"></span><span class="acc-a" aria-hidden="true"></span></div>`;
       document.getElementById('cvList').innerHTML = (bk.lessons || []).map(ls => {
         const segs = spSegs(ls);
-        if (!segs.length && spFullOf(ls)) return `<div class="cv-les sp-les" data-full="${esc(ls.id)}"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}</div><div class="sp-row"><p class="muted small">讀取中…</p></div></div>`;
+        if (!segs.length && spFullOf(ls)) return `<div class="cv-les sp-les acc${ls.id === openId ? ' on' : ''}" data-acc="${esc(ls.id)}" data-full="${esc(ls.id)}">${accHd(ls)}<div class="sp-row"><p class="muted small">讀取中…</p></div></div>`;
         // 有短片的課：一課一包，每段短片＋這段的字＝一組（2026-12-16 使用者：取代長影片）
-        if (segs.length) return `<div class="cv-les sp-les"><div class="sp-lh">${esc(ls.name)}｜${esc(ls.title)}${ls.n ? `<small>・${ls.n} 個單字</small>` : ''}${ls.les ? `<button class="lm-lesb" data-lmap="${esc(ls.les)}">🗺 用地圖走這一課</button>` : ''}</div>
+        if (segs.length) return `<div class="cv-les sp-les acc${ls.id === openId ? ' on' : ''}" data-acc="${esc(ls.id)}">${accHd(ls)}
           <div class="sp-row">${segs.map((v, i) => `<button class="sp-card" data-sp="${esc(v.id)}">
             <video data-src="${esc(v.mp4 + '#t=1')}" preload="none" muted playsinline></video>
             <b>第 ${i + 1} 段</b><small>${esc(v.title)}</small><small class="sp-n" data-n="${esc(v.id)}"></small></button>`).join('')}</div></div>`;
@@ -2395,16 +2408,25 @@
       const v = e.target.value, b = books().find(x => ((String(x.name).match(/對應(.+?)版/) || [])[1] || '') === v);
       novel = v === '__novel';
       if (novel) { draw(); return; }
-      if (b) { bk = b; localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
+      if (b) { bk = b; accSel = null; localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
     };
     document.getElementById('cvPick').onclick = e => {
       const a = e.target.closest('[data-lv]'), b = e.target.closest('[data-bk]');
       if (a) { lv = levels.find(l => l.id === a.dataset.lv) || lv; bk = books()[0]; localStorage.setItem('cvOwnLv', lv.id); }
       if (a) novel = false;
       if (b) { bk = books().find(x => x.id === b.dataset.bk) || bk; }
-      if (a || b) { localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
+      if (a || b) { accSel = null; localStorage.setItem('cvOwnBk', bk.id); draw(); spFillCards(document.getElementById('cvList')); }
     };
-    document.getElementById('cvList').onclick = e => { const lmb = e.target.closest('[data-lmap]'); if (lmb) return lmOpen('jhh', lmb.dataset.lmap); const s = e.target.closest('[data-sp]'); if (s) { Speech.unlock(); spFsReq(); return spPlay(s.dataset.sp); } const b = e.target.closest('[data-v]'); if (b) openVid(b.dataset.v); };
+    document.getElementById('cvList').onclick = e => { const lmb = e.target.closest('[data-lmap]'); if (lmb) return lmOpen('jhh', lmb.dataset.lmap);
+      const hd = e.target.closest('.acc > .sp-lh');
+      if (hd) {   // 點課名：展開這一課、收起其他課；再點一次收起來
+        const me = hd.parentNode, on = !me.classList.contains('on');
+        document.querySelectorAll('#cvList .acc').forEach(x => { const o = on && x === me; x.classList.toggle('on', o); x.querySelector('.sp-lh').setAttribute('aria-expanded', o); });
+        accSel = on ? me.dataset.acc : ''; if (on) { localStorage.setItem(accKey(), accSel); const r = me.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) window.scrollBy({ top: r.top < 60 || r.height > innerHeight - 80 ? r.top - 70 : r.bottom - innerHeight + 12, behavior: 'smooth' }); }
+        return;
+      }
+      const s = e.target.closest('[data-sp]'); if (s) { Speech.unlock(); spFsReq(); return spPlay(s.dataset.sp); } const b = e.target.closest('[data-v]'); if (b) openVid(b.dataset.v); };
+    document.getElementById('cvList').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.acc > .sp-lh')) { e.preventDefault(); e.target.click(); } };
     spFillCards(document.getElementById('cvList'));
   }
 
@@ -3262,6 +3284,7 @@
     t = document.createElement('button'); t.type = 'button'; t.id = 'heroTip'; t.textContent = HERO_NEW_TXT;
     t.onclick = e => { e.stopPropagation(); seenNow(); rb.click(); };
     document.body.appendChild(t);
+    setTimeout(() => { heroTipGone = true; t.remove(); }, 5000);   // 2026-12-22：提示 5 秒後收起來，不一直壓著分頁（「字」照樣發亮）
     const place = () => {
       if (busy()) { heroTipGone = true; t.remove(); return; }
       const r = rb.getBoundingClientRect(); if (!r.width) { t.style.display = 'none'; return; } t.style.display = '';
@@ -4793,6 +4816,15 @@
 .sp-card{flex:0 0 42%;scroll-snap-align:start;display:flex;flex-direction:column;gap:2px;text-align:left;background:#fff;border:2px solid #dfe4ee;border-radius:14px;padding:6px;font:inherit;cursor:pointer}
 .sp-card.done{border-color:#4caf50}.sp-card video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#000;pointer-events:none}
 .sp-card small{color:#6b7385;font-size:12px}
+.cv-lessons.cv-acc{display:flex;flex-direction:column;gap:8px}.acc{margin:0;background:#fff;border:2px solid #dfe4ee;border-radius:14px;gap:0;overflow:hidden}
+.cv-lessons .acc .sp-lh{display:flex;align-items:center;gap:8px;min-height:54px;box-sizing:border-box;margin:0;padding:5px 12px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.acc-t{flex:1;min-width:0;line-height:1.3}.acc-t b{display:block;font-size:17px;overflow-wrap:anywhere}.acc-t small{display:block;font-size:13px}
+.acc-p{font-weight:800;font-size:15px;color:#6b7385;white-space:nowrap}.acc-a::before{content:"▼";color:#6b7385;font-size:12px}.acc.on .acc-a::before{content:"▲"}
+.acc .lm-lesb,.acc .sp-row{display:none}.acc.on .lm-lesb{display:block;flex:none;margin:0;padding:4px 11px;white-space:nowrap}.acc.on .acc-p{display:none}
+.acc.ok{border-color:#8fd19a}.acc.ok .acc-p{color:#2b8a3e}.acc.on{border-color:#ffa94d;background:#fff9ef}
+.cv-lessons .acc.on .sp-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0 10px 10px;overflow:visible}
+.cv-lessons .acc .sp-card{min-width:0;padding:5px;border-radius:12px}.acc .sp-card b{font-size:16px}.acc .sp-card small{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc .sp-card video{aspect-ratio:auto;height:clamp(132px,24vw,220px);object-position:50% 12%}
 .sp-vbox{position:relative;background:#000;display:flex;justify-content:center}.sp-vbox video{height:55vh;max-width:100%;background:#000}
 .sp-words{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 10px;scroll-snap-type:x mandatory}
 .sp-w{position:relative;flex:0 0 auto;min-width:118px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:#fff;border:2px solid #dfe4ee;border-radius:12px;padding:8px 30px 8px 10px;font:inherit;text-align:left;cursor:pointer;transition:.15s}
@@ -4869,10 +4901,13 @@
     const lr = new Set(Object.values(load().learn || {}).flat());
     const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { const vv = en.target; vv.preload = 'metadata'; vv.src = vv.dataset.src; io.unobserve(vv); } }), { rootMargin: '200px' }) : null;
     box.querySelectorAll('video[data-src]').forEach(vv => io ? io.observe(vv) : (vv.src = vv.dataset.src));
+    const accN = el => { const a = el && el.closest('.acc'); if (!a) return; const n = a.querySelectorAll('.sp-card').length, k = a.querySelectorAll('.sp-card.done').length; a.classList.toggle('ok', n > 0 && k === n); a.querySelector('.acc-p').textContent = n ? `${k === n ? '✓ ' : ''}${k}/${n}` : ''; };   // 課名右邊：念完幾段
+    box.querySelectorAll('.sp-row').forEach(accN);
     box.querySelectorAll('.sp-n').forEach(n => spWords(n.dataset.n).then(x => {
       n.textContent = `${x.words.length} 個字`;
       const c = n.closest('.sp-card');
       if (x.words.length && x.words.every(y => lr.has(y.w.id)) && c && !c.classList.contains('done')) { c.classList.add('done'); c.querySelector('b').textContent += ' ✓'; }
+      accN(c);
     }).catch(() => { /* */ }));
   }
   async function spOpen(msg) {
@@ -5509,7 +5544,7 @@
 .lm-rest2{display:block;margin:10px auto 0;border:0;background:none;color:#868e96;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 .lm-sup{background:#f3f0ff;border:2px solid #b197fc;border-radius:14px;padding:8px;margin:0 0 10px;font-size:17px;font-weight:800;color:#5f3dc4}
 .lm-more{display:block;margin:8px auto 0;border:2px solid #ffc078;background:#fff;color:#d9480f;border-radius:999px;font:inherit;font-size:15px;font-weight:800;padding:6px 16px;cursor:pointer}
-.lm-foot.lm-two{display:flex;gap:10px}.lm-foot.lm-two .lm-go{flex:1;font-size:16px;padding:12px 4px;white-space:nowrap}.lm-foot.lm-two .lm-go small{white-space:normal}.lm-go.lm-again{background:linear-gradient(180deg,#74c0fc,#1c7ed6);box-shadow:0 6px 0 #1864ab}.lm-foot{position:sticky;bottom:0;z-index:6;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#fff0,var(--bg,#f6f7fb) 35%)}
+.lm-foot.lm-two{display:flex;gap:10px}.lm-foot.lm-two .lm-go{flex:1;font-size:16px;padding:9px 4px;white-space:nowrap}.lm-foot.lm-two .lm-go small{white-space:normal}.lm-go.lm-again{background:linear-gradient(180deg,#74c0fc,#1c7ed6);box-shadow:0 6px 0 #1864ab}.lm-foot{position:sticky;bottom:0;z-index:6;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#fff0,var(--bg,#f6f7fb) 35%)}
 .lm-go{display:block;width:100%;border:0;border-radius:20px;background:linear-gradient(180deg,#ffa94d,#f76707);color:#fff;font:inherit;font-size:21px;font-weight:900;padding:13px 10px;box-shadow:0 6px 0 #c2410c;cursor:pointer}
 .lm-go:active{transform:translateY(3px);box-shadow:0 3px 0 #c2410c}.lm-go small{display:block;font-size:14px;font-weight:700;opacity:.95;margin-top:2px}
 .lm-fin{position:fixed;inset:0;z-index:9000;background:radial-gradient(circle at 50% 40%,#fff3bfee,#1b1a2ee6 72%);display:flex;align-items:center;justify-content:center;padding:18px}
@@ -5610,7 +5645,7 @@
           <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : ''}</button>`).join('')}
         ${showPip ? `<div class="lm-pip" style="left:${ni < 0 ? pipAt[0] : pipX}%;top:${pipAt[1] - (ni < 0 ? 100 : 40)}px">${LM_PIP}</div>` : ''}
         ${showPip && bub ? `<div class="lm-bub" style="${ni < 0 ? `left:${pipAt[0] + 8}%;top:${pipAt[1] - 98}px` : `left:${pipX}%;top:${pipAt[1] + 26}px;margin-left:0;transform:translateX(-50%)`}">${bub}</div>` : ''}
-        ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 60}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
+        ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 55}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
         <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${lmIf.gift(endP[1] - 70)}
       </div>
       <p class="lm-tip">${per && D > 1 ? '右上的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>
@@ -6023,5 +6058,5 @@
     } catch (e) { /* */ }
     return out;
   }
-  window.CnnRead = { ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  window.CnnRead = { lmCur: () => { try { return (load().lmap || {}).cur || null; } catch (e) { return null; } }, ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();

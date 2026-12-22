@@ -8,7 +8,7 @@
   'use strict';
   if (window.Report) return;
   const API = 'https://wordshu-report.s41335.workers.dev/report';
-  const POS = 'jhvocab:rpPos', HIDE = 'jhvocab:rpHide', DRAFT = 'jhvocab:rpDraft', ADM = 'jhvocab:rpAdmin';
+  /*ui1222*/ const POS = 'jhvocab:rpPos2', HIDE = 'jhvocab:rpHide', DRAFT = 'jhvocab:rpDraft', ADM = 'jhvocab:rpAdmin';
   const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } return null; };
   const day = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);   // 台灣日期
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -44,7 +44,7 @@
 #rpFloat .rp-i { font-size:24px; line-height:1; }
 #rpFloat .rp-x { position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; background:#6b6f7a; color:#fff; font:700 11px/16px sans-serif; text-align:center; border:2px solid #fff; box-sizing:border-box; }
 #rpFloat.drag { opacity:.9; box-shadow:0 10px 24px rgba(0,0,0,.3); transform:scale(1.08); cursor:grabbing; }
-@media (max-width:700px) { #rpFloat { padding:4px 5px 3px; border-radius:12px; font-size:10px; } #rpFloat .rp-i { font-size:20px; } }
+@media (max-width:700px) { #rpFloat { width:40px; height:40px; box-sizing:border-box; padding:0; justify-content:center; border-radius:50%; } #rpFloat .rp-i { font-size:21px; } #rpFloat > span:last-child { display:none; } #rpFloat .rp-x { top:-7px; right:-7px; width:18px; height:18px; font-size:9px; line-height:14px; } }
 #rpBox { position:fixed; z-index:9600; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:12px; }
 @media (max-width:700px) { #rpBox { align-items:flex-start; padding-top:10vh; } }
 #rpBox .rp-card { background:#fff; color:#222; border-radius:16px; width:min(440px,100%); padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.3); font:16px/1.5 sans-serif; }
@@ -74,18 +74,21 @@
 
   /* ---------- 浮動按鈕 ---------- */
   let el = null, held = false, dragging = false;
-  const clamp = (x, y) => [Math.max(4, Math.min(innerWidth - (el.offsetWidth || 50) - 4, x)), Math.max(4, Math.min(innerHeight - (el.offsetHeight || 50) - 4, y))];
+  const clamp = (x, y) => [Math.max(4, Math.min(innerWidth - (el.offsetWidth || 50) - 4, x)), Math.max(minY(), Math.min(innerHeight - (el.offsetHeight || 50) - 4, y))];
+  // 2026-12-22 使用者的手機上蓋住「閱讀」：上面那排和分頁不給放
+  function minY() { let m = 4; document.querySelectorAll('#topbar, .cnr-tabs').forEach(o => { const r = o.getBoundingClientRect(); if (r.width && r.bottom > 0 && r.top < innerHeight / 3) m = Math.max(m, r.bottom + 10); }); return m; }
   function place() {
     if (!el || dragging) return;
     const sp = LS(POS);
     if (sp) { const [x, y] = clamp(sp.x, sp.y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; return; }
-    el.style.left = ''; el.style.right = '6px'; el.style.top = ''; el.style.bottom = Math.round(innerHeight * 0.18) + 'px';   // 右邊偏下：寶箱在上面，不重疊
+    const prac = document.querySelector('.cnr-play, .pr, #fc') || document.fullscreenElement || document.webkitFullscreenElement, low = prac ? Math.round(innerHeight * 0.18) : 16;   // 練習中放高一點（下面是答題按鈕），其他頁放最下面
+    el.style.left = ''; el.style.right = '10px'; el.style.top = ''; el.style.bottom = low + 'px';   // 右邊偏下：寶箱在上面，不重疊
     // 2026-12-22 使用者「手機板不見了」：碰到別的浮動按鈕（寶箱、小說播放鈕、全螢幕鈕）就往上讓開
     const h = el.offsetHeight || 50;
-    let y = innerHeight - Math.round(innerHeight * 0.18) - h;
+    let y = innerHeight - low - h;
     for (let i = 0; i < 6; i++) {
-      const me = { l: innerWidth - 6 - (el.offsetWidth || 50), r: innerWidth - 6, t: y, b: y + h };
-      const hit = [...document.querySelectorAll('#chestFloat, #nqPP, .novel-fs, #triFloat, #fab')].map(o => o.getBoundingClientRect()).find(o => o.width && o.left < me.r && o.right > me.l && o.top < me.b + 6 && o.bottom > me.t - 6);
+      const me = { l: innerWidth - 10 - (el.offsetWidth || 50), r: innerWidth - 10, t: y, b: y + h };
+      const hit = [...document.querySelectorAll('#chestFloat, #nqPP, .novel-fs, #triFloat, #fab, .lm-foot')].map(o => o.getBoundingClientRect()).find(o => o.width && o.left < me.r && o.right > me.l && o.top < me.b + 6 && o.bottom > me.t - 6);
       if (!hit) break;
       y = hit.top - h - 10;
     }
