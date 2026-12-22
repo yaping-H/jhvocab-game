@@ -1548,7 +1548,7 @@ const Game = (() => {
       </div>
       <div class="card g-boss g-bossdemo"><!-- 互動魔王（2026-12-21 使用者「現在就改成用活動卷是玩就可以了」「特殊活動卷可以玩三次」）：活動券＝1 次、特級活動券＝3 次，打贏 💰 2,000 -->
         <div class="g-boss-pic">${bossPic(BOSS, 3)}</div>
-        <div><b>⚔ 互動魔王・星錘霸主</b> <small style="color:#b2f2bb">（試玩期）</small><p class="muted small" style="margin:4px 0">新玩法：看地上紅色範圍閃躲、蓄力重擊、抓破綻、自己按道具，不考英文。${G.bdw1 ? `打贏得 💰 ${fmt(BD_REWARD)}。` : `第一次打贏直接開一個寶箱🎁，之後每次打贏 💰 ${fmt(BD_REWARD)}。`}</p>
+        <div><b>⚔ 互動魔王・星錘霸主</b> <small style="color:#b2f2bb">（試玩期）</small><p class="muted small" style="margin:4px 0">新玩法：看地上紅色範圍閃躲、蓄力重擊、抓破綻、自己按道具，不考英文。${BD_TRIAL ? '' : G.bdw1 ? `打贏得 💰 ${fmt(BD_REWARD)}。` : `第一次打贏直接開一個寶箱🎁，之後每次打贏 💰 ${fmt(BD_REWARD)}。`}</p>
         <p class="small" style="margin:2px 0 6px;color:#ffd43b;font-weight:700">入場：1 張活動券＝1 次、1 張特級活動券＝3 次${bdLeft() ? `・你還剩 ${bdLeft()} 次` : ''}</p>
         <p class="small" style="margin:0 0 6px;color:#b2f2bb;font-weight:700">試玩期：用活動券入場，打贏 💰 3,500，用的丹藥、道具都不會少</p><!-- 2026-12-22 使用者「先寫用活動卷可以試完」「先不扣東西，之後我們再來扣」 -->
         ${bdLeft() || tkLeft() || (G.ticket2 || 0) > 0 ? '' : '<p class="muted small" style="margin:0 0 6px">需要 1 張活動券：學完一組新單字可得 1 張；每天累計練完 3 組（有複習）送特級活動券。</p>'}
