@@ -40,12 +40,12 @@
   }
 
   const css = document.createElement('style');
-  css.textContent = `#rpFloat { position:fixed; z-index:60; display:flex; flex-direction:column; align-items:center; gap:2px; background:rgba(255,255,255,.94); border:2px solid #8fb3e8; border-radius:14px; padding:5px 7px 4px; box-shadow:0 4px 12px rgba(0,0,0,.12); font:700 11px/1.1 sans-serif; color:#2f5fa8; cursor:pointer; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  css.textContent = `#rpFloat { position:fixed; z-index:9050; display:flex; flex-direction:column; align-items:center; gap:2px; background:rgba(255,255,255,.94); border:2px solid #8fb3e8; border-radius:14px; padding:5px 7px 4px; box-shadow:0 4px 12px rgba(0,0,0,.12); font:700 11px/1.1 sans-serif; color:#2f5fa8; cursor:pointer; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 #rpFloat .rp-i { font-size:24px; line-height:1; }
 #rpFloat .rp-x { position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; background:#6b6f7a; color:#fff; font:700 11px/16px sans-serif; text-align:center; border:2px solid #fff; box-sizing:border-box; }
 #rpFloat.drag { opacity:.9; box-shadow:0 10px 24px rgba(0,0,0,.3); transform:scale(1.08); cursor:grabbing; }
 @media (max-width:700px) { #rpFloat { padding:4px 5px 3px; border-radius:12px; font-size:10px; } #rpFloat .rp-i { font-size:20px; } }
-#rpBox { position:fixed; z-index:9000; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:12px; }
+#rpBox { position:fixed; z-index:9600; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:12px; }
 @media (max-width:700px) { #rpBox { align-items:flex-start; padding-top:10vh; } }
 #rpBox .rp-card { background:#fff; color:#222; border-radius:16px; width:min(440px,100%); padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.3); font:16px/1.5 sans-serif; }
 #rpBox h3 { margin:0 0 6px; font-size:18px; }
@@ -58,6 +58,7 @@
 #rpBox .rp-msg { margin-top:8px; font-size:14px; min-height:1em; }
 #rpBox .rp-msg.err { color:#c0392b; } #rpBox .rp-msg.ok { color:#1e8449; font-weight:700; }
 #rpBox .rp-tip { color:#777; font-size:13px; margin:0 0 8px; }
+#rpHome { display:block; margin:10px auto 0; background:none; border:1px solid #c9d6ee; border-radius:10px; padding:6px 14px; font:700 14px sans-serif; color:#2f5fa8; cursor:pointer; }
 #rpAdmin { margin:14px auto; max-width:640px; text-align:left; }
 #rpAdmin h3 { margin:0 0 8px; display:flex; align-items:center; gap:8px; font-size:18px; }
 #rpAdmin .rp-badge { background:#e74c3c; color:#fff; border-radius:999px; font-size:13px; padding:1px 8px; }
@@ -79,7 +80,19 @@
     const sp = LS(POS);
     if (sp) { const [x, y] = clamp(sp.x, sp.y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; return; }
     el.style.left = ''; el.style.right = '6px'; el.style.top = ''; el.style.bottom = Math.round(innerHeight * 0.18) + 'px';   // 右邊偏下：寶箱在上面，不重疊
+    // 2026-12-22 使用者「手機板不見了」：碰到別的浮動按鈕（寶箱、小說播放鈕、全螢幕鈕）就往上讓開
+    const h = el.offsetHeight || 50;
+    let y = innerHeight - Math.round(innerHeight * 0.18) - h;
+    for (let i = 0; i < 6; i++) {
+      const me = { l: innerWidth - 6 - (el.offsetWidth || 50), r: innerWidth - 6, t: y, b: y + h };
+      const hit = [...document.querySelectorAll('#chestFloat, #nqPP, .novel-fs, #triFloat, #fab')].map(o => o.getBoundingClientRect()).find(o => o.width && o.left < me.r && o.right > me.l && o.top < me.b + 6 && o.bottom > me.t - 6);
+      if (!hit) break;
+      y = hit.top - h - 10;
+    }
+    y = Math.max(60, Math.min(innerHeight - h - 4, y));
+    el.style.bottom = ''; el.style.top = y + 'px';
   }
+  const fsHost = () => { const f = document.fullscreenElement || document.webkitFullscreenElement; return f && f.tagName !== 'VIDEO' && f.tagName !== 'IFRAME' ? f : document.body; };   // 全螢幕時只看得到全螢幕那一塊：按鈕跟著搬進去
   function bindDrag() {
     let t = 0, id = null, sx = 0, sy = 0, ox = 0, oy = 0;
     el.addEventListener('pointerdown', e => { if (e.target.closest('.rp-x')) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; const r = el.getBoundingClientRect(); ox = sx - r.left; oy = sy - r.top; held = false; clearTimeout(t);
@@ -103,8 +116,19 @@
         open();
       };
     }
+    const host = fsHost(); if (el.parentNode !== host) host.appendChild(el);
     el.style.display = '';
     place();
+  }
+  // 首頁一律留一個小入口（按了 ✕ 或找不到浮動按鈕時從這裡回報）
+  function homeLink() {
+    const st = document.getElementById('startBtn');
+    if (!st || document.getElementById('rpHome')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'rpHome'; b.textContent = '📮 回報問題';
+    b.onclick = () => { LS(HIDE, null); open(); mount(); };
+    const host = st.closest('#app, main, .screen') || st.parentElement.parentElement;
+    const adm = document.getElementById('rpAdmin');
+    if (adm && adm.parentNode === host) host.insertBefore(b, adm); else host.appendChild(b);
   }
   function tip(s) {
     if (typeof window.toast === 'function') { try { window.toast(s, 2600); return; } catch (e) { /* */ } }
@@ -125,7 +149,7 @@
       <div class="rp-msg"></div>
       <div class="rp-row"><span class="rp-n">0 / 1000</span><button type="button" class="rp-no">取消</button><button type="button" class="rp-go">送出</button></div>
     </div>`;
-    document.body.appendChild(box);
+    fsHost().appendChild(box);
     const ta = box.querySelector('textarea'), n = box.querySelector('.rp-n'), msg = box.querySelector('.rp-msg'), go = box.querySelector('.rp-go');
     ta.value = LS(DRAFT) || '';
     const cnt = () => { n.textContent = ta.value.length + ' / 1000'; };
@@ -195,7 +219,7 @@
     });
   }
 
-  function tick() { mount(); adminCard(); }
+  function tick() { mount(); homeLink(); adminCard(); }
   window.addEventListener('resize', place);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
   setInterval(tick, 1500);
