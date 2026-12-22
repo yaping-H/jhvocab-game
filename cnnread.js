@@ -4226,10 +4226,33 @@
         if (duelBtn && !(typeof Game !== 'undefined' && Game.resultHtml)) { out.html = duelBtn + (out.html || ''); out.noAuto = true; const b0 = out.bind; out.bind = (...a) => { duelBind(); if (b0) b0(...a); }; }
         // 這一組有玩遊戲（聽寫遊戲、單字狙擊手）：結算畫面停住，不要 1 秒就跳下一組又開一個遊戲（2026-12-19）
         if (curModes().some(m => m === 'snipe' || m === 'duel')) out.noAuto = true;
+        // 今日任務（2026-12-21 使用者「我用今日任務練 練完沒有等兩秒就進去下一組」）：以前有天機寶鼎可以拉就停在結算，現在照樣倒數 3 秒自動下一組
+        // （寶鼎次數是存著的，下一組的結算、商店都還能拉）。今天都做完了就停在結算；有小怪、聽寫遊戲、狙擊手照舊停住。
+        // 倒數時按「⏸ 暫停」、捲動畫面、按任何按鈕都會停；Enter＝馬上繼續下一組
+        if (r.p.mode !== 'all' && !r.p.lm) {
+          let more = true; try { more = plan().groups.some(x => !x.done); } catch (e) { /* */ }
+          const game = (out.html || '').includes('id="btGo"') || curModes().some(m => m === 'snipe' || m === 'duel');
+          out.noAuto = !more || game;
+          if (!out.noAuto) {
+            out.html = '<div class="tm-auto" style="text-align:center;margin:6px 0"><button type="button" class="btn" id="tmAutoP" style="font-size:14px;padding:4px 14px">⏸ 暫停自動下一組</button></div>' + (out.html || '');
+            const b0 = out.bind;
+            out.bind = (box, stopAuto) => {
+              const off = () => { removeEventListener('wheel', hold, true); removeEventListener('touchmove', hold, true); };
+              function hold() {
+                stopAuto(); off();
+                const p = box.querySelector('.tm-auto'); if (p) p.remove();
+                const nb = box.querySelector('.pr-actions button.primary'); if (nb) nb.textContent = '繼續下一組 ▶';
+              }
+              const pb = box.querySelector('#tmAutoP'); if (pb) pb.onclick = hold;
+              addEventListener('wheel', hold, true); addEventListener('touchmove', hold, true); setTimeout(off, 6000);
+              if (b0) b0(box, stopAuto);
+            };
+          }
+        }
         return out;
       },
       onFinish: onFinish ? async () => onFinish() : null,
-      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.mode === 'all' && deckSel() === 'sup' ? 5 : 1 },
+      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.mode === 'all' && deckSel() === 'sup' ? 5 : r.p.mode !== 'all' && !r.p.lm ? 3 : 1 },
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
     });
     if (card) card.classList.remove('prac');
@@ -5379,6 +5402,56 @@
     requestAnimationFrame(draw); setTimeout(draw, 350);
     if (window.ResizeObserver) new ResizeObserver(draw).observe(map); else window.addEventListener('resize', draw);
   }
+  // ── 彈窗按 Enter＝按「好」（2026-12-21 使用者「系統跳出來 寶箱鑰匙拿到了 我要點好 但我想用 enter 就繼續」）──
+  // 只管蓋住整個畫面的彈窗（直接掛在 body 底下、position:fixed、幾乎蓋滿畫面）和對戰結算框 .g-over。
+  // 彈窗裡只有一顆按鈕 → Enter 就按它；有好幾顆 → 只按主按鈕，而且字要是「好／收下／繼續／知道了」這類安全的；刪除、花費、送出、兌換、退回一律不按。
+  // 沒有彈窗時：練完一組的結果頁，Enter＝按「繼續下一組 ▶」（主按鈕；在輸入框裡、或游標停在別的按鈕上就不管）。
+  // 按了就把這次 Enter 攔下來（capture 階段），底下的練習輸入框（例如聽寫）不會收到。沒有彈窗就完全不管。
+  const EK_OK = /^[\s🎉✨🌸👍]*(好|好的|好喔|收下|開心收下|繼續|知道了|我知道了|太棒了|太好了|OK|關閉)/i;
+  const EK_NO = /刪|花|買|賣|送出|送給|退回|兌換|使用|丟|付|扣|換|放棄|取消/;
+  const ekVis = el => { if (!el || !el.isConnected) return false; const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  function ekBox() {
+    const ov = [...document.querySelectorAll('.g-over')].filter(ekVis).pop(); if (ov) return ov;
+    const roots = [document.body, document.fullscreenElement].filter(Boolean);
+    for (const root of roots.reverse()) {
+      for (const el of [...root.children].reverse()) {
+        if (!ekVis(el)) continue;
+        const cs = getComputedStyle(el); if (cs.position !== 'fixed') continue;
+        const r = el.getBoundingClientRect(); if (r.width < innerWidth * 0.9 || r.height < innerHeight * 0.85) continue;
+        return el;
+      }
+    }
+    return null;
+  }
+  function ekPick(box) {
+    const bs = [...box.querySelectorAll('button, .btn, [role=button]')].filter((b, i, a) => ekVis(b) && !b.disabled && !a.some(o => o !== b && o.contains(b)));
+    if (!bs.length || bs.length > 3) return null;
+    const txt = b => (b.textContent || '').trim();
+    if (bs.length === 1) return EK_NO.test(txt(bs[0])) ? null : bs[0];
+    const ok = bs.filter(b => (b.classList.contains('primary') || b.id === 'gOk') && EK_OK.test(txt(b)) && !EK_NO.test(txt(b)));
+    return ok.length === 1 ? ok[0] : null;
+  }
+  document.addEventListener('keydown', e => {
+    if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const sp = e.key === ' ' || e.code === 'Space';
+    if (e.key !== 'Enter' && !sp) return;
+    const box = ekBox();
+    const t = e.target, typing = t && (t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || (t.tagName === 'INPUT' && !/^(button|submit|checkbox|radio)$/i.test(t.type)) || t.isContentEditable);
+    if (!box) {   // 沒有彈窗：練完一組的結果頁（有「送你 1 片鑰匙拼圖」那頁）→ Enter＝按主按鈕「繼續下一組 ▶」，倒數中也立刻繼續
+      if (sp || typing) return;
+      const ae = document.activeElement; if (ae && ae !== document.body && ae.matches('button, a[href], [role=button], input, select, textarea')) return;   // 游標停在別的按鈕上：Enter 照瀏覽器原本的（按那顆）
+      const rb = [...document.querySelectorAll('.pr-actions.pr-act1 button.primary')].filter(ekVis).pop();
+      if (!rb || rb.disabled || rb.dataset.ek || EK_NO.test(rb.textContent || '')) return;
+      rb.dataset.ek = '1';   // 只按一次
+      e.preventDefault(); e.stopImmediatePropagation();
+      rb.click(); return;
+    }
+    if (typing && box.contains(t)) return;   // 彈窗自己的輸入框：照原本的
+    if (sp && typing) return;   // 空白鍵在輸入框裡就是打字
+    const b = ekPick(box); if (!b) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    b.click();
+  }, true);
   function lmVidEnd(sp, me) {
     const box = document.getElementById('cvEnd'); if (!box) return;
     const { d, l, k } = sp.lm;
