@@ -4283,9 +4283,10 @@
       // 下一組還沒讀的（從這組往後找，到底再從頭）
       const n = r.p.groups.length;
       let nx = -1;
-      for (let d = 1; d <= n; d++) { const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }
+      for (let d = 1; d <= n; d++) { if (r.p.lm && r.k + d >= n) break; const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }   // 地圖：照順序做一輪，不繞回去
       // 今天的都讀過了（重新複習）：照順序接下一組
       if (nx < 0 && r.again && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
+      if (nx < 0 && r.p.lm && r.p.groups.some(g => !g.done)) { const lm = r.p.lm, k = r.p.groups.filter(g => !g.done).length; stopRun(); toast(`還有 ${k} 組還沒算讀完，回地圖再按一次就從那組接著練`, 3500); lmOpen(lm.d, lm.l); return; }
       if (nx < 0 && r.p.lm) { const lm = r.p.lm; let m = '今天的複習都做完了 👏'; try { if (plan().groups.every(g => g.done)) m = doneMsg(); } catch (e) { /* */ } toast(m, 4500); lmMark(lm.d, lm.l, lm.k); stopRun(); lmGo(lm.d, lm.l); return; }   // 學習地圖：複習都做完 → 下一步
       if (nx < 0) { toList(doneMsg(), 'today'); return; }
       r.k = nx; r.i = 0;
@@ -5209,6 +5210,7 @@
   // 幾天沒來這一課（有走過才算；同一天 0）
   const lmAway = R => { const t = R && R.t; if (!t || !Object.keys(R.s || {}).length) return 0; return Math.round((new Date(ymd()) - new Date(ymd(new Date(t)))) / 86400000); };
   // 今天到期、還沒做完的複習組（不含第一天：新單字、今天剛背的）
+  const LM_RV_MAX = 3;   // 地圖的「今日複習」：今天複習完幾組就過（待補很多時不用一次補完，2026-12-22）
   const lmRevGroups = () => { const p = plan(); return { p, gs: p.groups.filter(g => !g.b.fresh && g.b.stage !== 1) }; };
   // 地圖文法分式：這幾式都練過（地圖記在 R.gf），或那一招已經練熟；有總複習的要練熟才算
   const lmGPartDone = (R, p) => lmGramDone([p.id]) || (!p.rev && p.fs.every(i => (R.gf || {})[p.id + ':' + i]));
@@ -5273,10 +5275,10 @@
       const p = { mode: 'all', groups: [gr], lm, i0: at ? at.i || 0 : 0 };
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'rev') {
-      const { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done);
-      if (!left.length) { lmMark(d, l, st.k); toast(gs.length ? '今天的複習已經做完了 ✓' : '今天沒有到期的複習，這一步自動完成 ✓', 2500); return lmGo(d, l); }
-      p.groups = gs; p.lm = lm; p.i0 = at ? at.i || 0 : 0;
-      play(p, gs.indexOf(left[0]), at ? at.si || 0 : 0);
+      const { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done), dn = gs.length - left.length, need = Math.max(0, Math.min(LM_RV_MAX, gs.length) - dn);
+      if (!left.length || !need) { lmMark(d, l, st.k); toast(!gs.length ? '今天沒有到期的複習，這一步自動完成 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); return lmGo(d, l); }
+      p.groups = left.slice(0, need); p.lm = lm; p.i0 = at ? at.i || 0 : 0;
+      play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'anim') {
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
       screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${/^ltshort_/.test(st.aid) ? 'hs/' + st.aid.replace(/^ltshort_/, '') : 'anim/' + st.aid.replace(/^anim_/, '')}" title="短文" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
