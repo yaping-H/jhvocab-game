@@ -888,10 +888,13 @@
     const s = load(), t = ymd(), dn = (s.gqd || {})[t];
     const due = gqDue(p, t);
     if (Array.isArray(dn)) return [{ key: 'gq', fs: [], n: +dn[1] || 0, ok: +dn[2] || 0, skip: dn[0] === 's', late: false, done: true, defer: due.length }];
-    if (!due.length) return [];
-    const pick = due.slice(0, GQ_N);
-    return [{ key: 'gq', fs: pick.map(x => [x.id, x.i]), forms: pick, n: pick.length, late: pick.some(x => x.d < t), done: false, defer: due.length - pick.length }];
+    // 今天中途離開過（✕ 先停在這裡）：s.gqa＝[日期, 已答題數, 答對數]；已答的式時鐘已經往後排，不會再出；這次只出剩下的題數（2026-12-22 實測）
+    const a = gqA(s, t), left = Math.max(0, GQ_N - a[1]);
+    if (!due.length || !left) return a[1] ? [{ key: 'gq', fs: [], n: a[1], ok: a[2], skip: false, late: false, done: true, defer: due.length }] : [];
+    const pick = due.slice(0, left);
+    return [{ key: 'gq', fs: pick.map(x => [x.id, x.i]), forms: pick, n: pick.length, k0: a[1], ok0: a[2], late: pick.some(x => x.d < t), done: false, defer: due.length - pick.length }];
   }
+  const gqA = (s, t) => (Array.isArray(s.gqa) && s.gqa[0] === t ? [t, +s.gqa[1] || 0, +s.gqa[2] || 0] : [t, 0, 0]);
   // 到期的式（答錯的先、再來拖最久的）
   function gqDue(p, t) {
     return gqForms(p).filter(x => x.d <= t).sort((a, b) => ((b.w ? 1 : 0) - (a.w ? 1 : 0)) || (a.d < b.d ? -1 : a.d > b.d ? 1 : a.l < b.l ? -1 : a.l > b.l ? 1 : 0));
@@ -908,7 +911,7 @@
     if (!gv.length) return '';
     const g = gv[0];
     let h = `<div class="cnr-batch">📘 ${g.late && !g.done ? '⏳ ' : ''}文法總測驗<span>今天到期的文法式混在一起考，一式 1 題・題目下面可以看法訣</span></div><div class="cnr-groups">`;
-    h += `<button class="cnr-g cnr-gc cnr-gram ${g.done ? 'done' : ''}" data-gv="gq" data-n="${g.n}">${g.done ? '' : '<span class="cnr-more" role="button" title="跳過今天／太簡單">⋯</span>'}<b>📘 文法總測驗 ${g.done ? '✓' : ''}${g.late && !g.done ? '<span class="cnr-late">待補</span>' : ''}</b><small>${g.done ? (g.skip ? '今天跳過了' : `答對 ${g.ok} / ${g.n} 題`) : `${g.n} 題・不用滿分，做完就算`}</small></button>`;
+    h += `<button class="cnr-g cnr-gc cnr-gram ${g.done ? 'done' : ''}" data-gv="gq" data-n="${g.n}">${g.done ? '' : '<span class="cnr-more" role="button" title="跳過今天／太簡單">⋯</span>'}<b>📘 文法總測驗 ${g.done ? '✓' : ''}${g.late && !g.done ? '<span class="cnr-late">待補</span>' : ''}</b><small>${g.done ? (g.skip ? '今天跳過了' : `答對 ${g.ok} / ${g.n} 題`) : (g.k0 ? `還有 ${g.n} 題（今天已答 ${g.k0} 題）` : `${g.n} 題・不用滿分，做完就算`)}</small></button>`;
     h += '</div>';
     if (g.defer && !(g.done && g.skip)) h += `<div class="cnr-capw">⚠️ 文法排到之後 ${g.defer} 式，建議少加新字或多做幾天總測驗${g.done ? '' : '（做完今天的可以再多考）'}</div>`;
     if (g.done && !g.skip && g.defer) h += `<button class="cnr-more1" data-gqmore="1">＋ 再考 ${Math.min(GQ_N, g.defer)} 題<small>提前做排到之後的文法（還有 ${g.defer} 式）</small></button>`;
@@ -934,13 +937,32 @@
     const byK = new Map((g.forms || []).map(x => [x.fk, x]));
     Gram.mixTest(gqShuf(g.fs), r => {
       const t = ymd(), items = (r && r.items) || [], ok = items.filter(x => x.ok > 0).length;
-      if (items.length) gqSave(s => { for (const it of items) gqRec(s, it, byK.get(it.id + ':' + it.fi), t); if (!r.partial) { const G = (s.gqd = s.gqd || {}), o = g.extra && Array.isArray(G[t]) && G[t][0] === 'd' ? G[t] : null; G[t] = o ? ['d', (+o[1] || 0) + items.length, (+o[2] || 0) + ok] : ['d', items.length, ok]; } });
+      let tot = items.length, tok = ok;
+      if (items.length || !r.partial) gqSave(s => {
+        for (const it of items) gqRec(s, it, byK.get(it.id + ':' + it.fi), t);
+        const G = (s.gqd = s.gqd || {});
+        if (g.extra) { if (!r.partial) { const o = Array.isArray(G[t]) && G[t][0] === 'd' ? G[t] : null; G[t] = o ? ['d', (+o[1] || 0) + items.length, (+o[2] || 0) + ok] : ['d', items.length, ok]; } return; }
+        const a = gqA(s, t); tot = a[1] + items.length; tok = a[2] + ok;
+        if (r.partial && tot < GQ_N) { if (items.length) s.gqa = [t, tot, tok]; return; }   // 中途離開：記下今天答了幾題，下次接著考剩下的
+        G[t] = ['d', tot, tok]; delete s.gqa;
+      });
       if (ok) ptAdd('gr', ok);   // 修練點：答對的式每式 1 點
-      if (!r || r.partial) return back();   // 中途離開：做過的題照算，這一站還沒完成
+      if (!r || (r.partial && (g.extra || tot < GQ_N))) return back();   // 中途離開：做過的題照算，這一站還沒完成
       todayPing();
-      toast(`📘 文法總測驗完成（答對 ${ok}/${items.length}）`, 2500);
-      setTimeout(back, 1200);
-    }, { el, store });
+      toast(`📘 文法總測驗完成（答對 ${tok}/${tot}）`, 2500);
+      gqResult(el, items, tok, tot, back);
+    }, { el, store, k0: g.k0 || 0 });
+  }
+  // 結果頁：這次答對幾題、答錯的式列出來（點開看法卡），再回今日任務（2026-12-22 實測回饋）
+  function gqResult(el, items, ok, n, back) {
+    if (!el || !el.isConnected) return;
+    const wr = items.filter(x => !(x.ok > 0)).map(x => { const m = (Gram.MOVES || []).find(y => y.id === x.id), f = m && m.forms[x.fi]; return f ? { m, f } : null; }).filter(Boolean);
+    el.innerHTML = `<div class="gr-card" style="text-align:center"><div style="font-size:40px">${wr.length ? '📘' : '🎉'}</div><div style="font-size:22px;font-weight:900;margin:4px 0">答對 ${ok} / ${n} 題</div><p class="muted small" style="margin:0">${wr.length ? '這次答錯的式明天會再考一次；點開看法卡' : '全部答對！這幾式下次會隔久一點再考'}</p></div>`
+      + wr.map(x => `<details class="gr-peek"><summary>❌ ${esc(x.m.name)}・${esc(x.f.n)}</summary><div class="gr-ct">${esc(x.f.n)}</div><div class="gr-cp">${x.f.p}</div></details>`).join('')
+      + `<button class="btn primary big" id="gqBack" style="width:100%;margin-top:12px">回今日任務</button>`;
+    window.scrollTo(0, 0);
+    el.querySelector('#gqBack').onclick = back;
+    el.querySelectorAll('.gr-peek').forEach(d => (d.ontoggle = () => { if (!d.open) try { Speech.stop(); } catch (e) { /* */ } }));
   }
   // ⋯：跳過今天／挑太簡單的式
   function gvMenu(g) {
@@ -1043,7 +1065,8 @@
     const rv = qxRv(p), M = rv.length, D = rv.filter(g => g.done).length;
     let gv = []; try { gv = gvFor(p); } catch (e) { /* */ }
     const gM = gv.length, gD = gv.filter(g => g.done).length, gOK = (!!window.Gram || gvNone) && gD >= gM;   // 文法還沒載入、也還不知道要不要：先當沒完成（載好會重畫）
-    const newOK = !p.groups.some(g => (g.b.fresh || g.b.stage === 1) && !g.done);
+    // 新字：今天真的背到每日目標才算（2026-12-22 實測：清單裡沒排新字時不能直接算完成）；字庫全部背完、沒有新字可加也算
+    const newOK = !p.groups.some(g => (g.b.fresh || g.b.stage === 1) && !g.done) && (p.studio || p.doneNew >= p.goal || (!p.nFreshAll && !deckInfo().some(d => d.left > 0)));
     const C = p.cap || { n: 0, cap: Infinity };
     const s0 = load(), t0 = ymd(), gq0 = (s0.gqd || {})[t0];
     const didAny = Object.entries(s0.done || {}).some(([k, v]) => k.startsWith(t0 + '|') && rvOk(v)) || (Array.isArray(gq0) && gq0[0] === 'd');   // 今天真的做完過一組單字（新字或複習）或文法總測驗（跳過不算）

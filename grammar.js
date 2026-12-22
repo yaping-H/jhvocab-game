@@ -2559,11 +2559,11 @@ window.Gram = (() => {
   function mixTest(list, done, opt) {
     rvFinish(true); rvSetup(opt);
     const its = (list || []).map(([id, fi]) => { const m = MOVES.find(x => x.id === id), f = m && m.forms[+fi]; return f ? { m, id, fi: +fi, f } : null; }).filter(Boolean);
-    const r = rvState = { list: its, i: 0, items: [], done }, N = its.length;
+    const r = rvState = { list: its, i: 0, items: [], done }, N = its.length, k0 = Math.max(0, +(opt && opt.k0) || 0);   // k0：今天已經答過幾題（中途離開再進來，題號接著算）
     const step = () => {
       if (rvState !== r) return;
       if (r.i >= N) return rvFinish(false);
-      const it = its[r.i], q = Object.assign(reviewQ(it.m, it.f, it.fi).slice(), { fi: it.fi, rv: 1, mix: 1, mixK: r.i, mixN: N });
+      const it = its[r.i], q = Object.assign(reviewQ(it.m, it.f, it.fi).slice(), { fi: it.fi, rv: 1, mix: 1, mixK: k0 + r.i, mixN: k0 + N });
       remDone = new Set([it.fi]); revWrong = new Set();   // 答錯不回法卡補練
       quiz(it.m, [q], 0, it.fi, ok => { if (rvState !== r) return; r.items.push({ id: it.id, fi: it.fi, ok, n: 1 }); r.i++; step(); }, 0, true);
     };
