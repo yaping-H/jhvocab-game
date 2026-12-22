@@ -115,7 +115,7 @@ const Game = (() => {
   //   護具（武器以外）：玄鐵級 3 顆金幣石、青冥級 3 顆月光石、紫霄級 3 顆琥珀（2026-12-21 使用者「護具呢」）。只是額外材料：練字點數不夠就不能淬鍊
   const RGEM_W = { iron: 'clown', diamond: 'tang', star: 'jelly' }, RGEM_A = { iron: 'gold', diamond: 'angel', star: 'puffer' }, RGEM_N = 3, RGEM_XF = 1;
   const rgemOf = it => (it.s === 'weapon' ? RGEM_W : RGEM_A)[it.m];
-  const RGEM_NM = { clown: ['珊瑚石', '養小丑魚，每天餵飽在缸底撿'], tang: ['藍寶石', '養藍倒吊，每天餵飽在缸底撿'], jelly: ['紫水晶', '養水母，每天餵飽在缸底撿'], gold: ['金幣石', '養金魚，每天餵飽在缸底撿'], angel: ['月光石', '養神仙魚，每天餵飽在缸底撿'], puffer: ['琥珀', '養河豚，每天餵飽在缸底撿'] };
+  const RGEM_NM = { clown: ['珊瑚石', '養小丑魚，每餵飽 3 天在缸底撿'], tang: ['藍寶石', '養藍倒吊，每餵飽 3 天在缸底撿'], jelly: ['紫水晶', '養水母，每餵飽 3 天在缸底撿'], gold: ['金幣石', '養金魚，每餵飽 3 天在缸底撿'], angel: ['月光石', '養神仙魚，每餵飽 3 天在缸底撿'], puffer: ['琥珀', '養河豚，每餵飽 3 天在缸底撿'] };
   const tankGems = sp => { try { return typeof Tank !== 'undefined' && Tank.gems ? Tank.gems(sp) : null; } catch (e) { return null; } };   // null＝靈魚池還沒載入
   const RNOUN = { sword: '靈劍', hammer: '靈錘', helmet: '冠', chest: '法袍', legs: '護腿', boots: '雲靴', shield: '靈盾', cape: '披風', wings: '飛翼' };
   const REALM_N = ['練氣', '築基', '結丹', '元嬰', '化神', '煉虛', '合體', '大乘', '渡劫'];
@@ -985,6 +985,16 @@ const Game = (() => {
     const name = u => LS.GR.find(g => g[1] === u)[0];
     // 最多幾顆：買＝扣掉其他已選的金幣；賣＝扣掉其他已選的靈石（高一級的會自動拆開）
     const yi = n => n >= 1e8 ? `${(n / 1e8).toLocaleString('en-US')} 億` : fmt(n);   // 星辰石的價錢太長：寫成「1 億」（手機才放得下）
+    // 特殊寶石（靈魚池寶石）跟靈石混在同一個「賣」的清單（2026-12-22 使用者「靈魚池寶石 就跟一般的靈石混一起賣 歸類特殊寶石」）：只能賣、不能買，照價錢 9 折（跟賣靈石一樣抽一成）
+    const GL = lsMode === 's' ? (() => { try { return typeof Tank !== 'undefined' && Tank.gemList ? Tank.gemList() : []; } catch (e) { return []; } })() : [], gq = {}; GL.forEach(g => (gq[g.sp] = 0));
+    const gemRows = GL.length ? `<div class="g-lssub" style="font-weight:800;margin:8px 0 2px">💎 特殊寶石（靈魚池撿的・只能賣）</div>` + GL.map(g => `<div class="g-lsline" data-gem="${g.sp}">
+          <div class="g-item-pic" style="font-size:28px;display:flex;align-items:center;justify-content:center">💎</div>
+          <div class="g-lsinfo"><b>${g.n}</b><span class="g-price">有 ${fmt(g.have)} 顆（${g.f}吐的）</span><span class="g-price">賣：💰 ${fmt(g.price)}</span></div>
+          <div class="g-lsqty"><button class="btn small-btn" data-gq="-1" aria-label="少一顆">−</button>
+            <input type="number" inputmode="numeric" min="0" value="0" aria-label="${g.n}賣幾顆">
+            <button class="btn small-btn" data-gq="1" aria-label="多一顆">＋</button></div>
+          <button class="g-lsmax" type="button">最多</button>
+        </div>`).join('') : '';
     const maxOf = u => {
       let others = 0; for (const [, v] of GR) if (v !== u) others += qty[v] * (lsMode === 'b' ? price(v) : v);
       return lsMode === 'b' ? Math.max(0, Math.floor((G.coins - others) / price(u))) : Math.max(0, Math.floor(((G.ls || 0) - others) / u));
@@ -1001,7 +1011,7 @@ const Game = (() => {
             <input type="number" inputmode="numeric" min="0" value="0" aria-label="${LS.nm(k)}${lsMode === 'b' ? '買' : '賣'}幾顆">
             <button class="btn small-btn" data-q="1" aria-label="多一顆">＋</button></div>
           <button class="g-lsmax" type="button">最多</button>
-        </div>`).join('')}</div>
+        </div>`).join('')}${gemRows}</div>
       <p class="muted small" style="margin:0">買 1 顆下品靈石要 10,000 金幣；賣回金幣是 9,000。10 顆下品＝1 顆中品，每一級都是 10 倍；10 顆極品靈石＝1 顆星辰石（1 億金幣）。賣的時候這一級不夠，會自動拆高一級的。活動和商店，金幣不夠時也可以用靈石付。</p>
       <div class="g-lsbar2"><button class="btn primary big" id="gLsGo" disabled></button></div>
       <div class="row"><button class="btn g-backbig" id="gBack">← 返回</button></div>
@@ -1011,14 +1021,15 @@ const Game = (() => {
     $$('.g-lsmode [data-m]').forEach(b => (b.onclick = () => { lsMode = b.dataset.m; me(); }));
     const go = $('#gLsGo');
     const sum = () => {
-      const picks = GR.filter(([, u]) => qty[u] > 0);
-      const coins = picks.reduce((a, [, u]) => a + qty[u] * price(u), 0);
-      go.disabled = !picks.length;
-      go.textContent = picks.length ? `兌換：${lsMode === 'b' ? '買' : '賣'} ${picks.map(([k, u]) => `${fmt(qty[u])} ${k}`).join('、')}　💰 ${lsMode === 'b' ? '−' : '+'}${fmt(coins)}`
+      const picks = GR.filter(([, u]) => qty[u] > 0), gp = GL.filter(g => gq[g.sp] > 0);
+      const coins = picks.reduce((a, [, u]) => a + qty[u] * price(u), 0) + gp.reduce((a, g) => a + gq[g.sp] * g.price, 0);
+      const names = [...picks.map(([k, u]) => `${fmt(qty[u])} ${k}`), ...gp.map(g => `${fmt(gq[g.sp])} 顆${g.n}`)];
+      go.disabled = !names.length;
+      go.textContent = names.length ? `兌換：${lsMode === 'b' ? '買' : '賣'} ${names.join('、')}　💰 ${lsMode === 'b' ? '−' : '+'}${fmt(coins)}`
         : (lsMode === 'b' ? '選好要買幾顆，再按這裡兌換' : '選好要賣幾顆，再按這裡兌換');
-      return { picks, coins };
+      return { picks, coins, gp, names };
     };
-    $$('.g-lsline').forEach(r => {
+    $$('.g-lsline[data-u]').forEach(r => {
       const u = +r.dataset.u, inp = r.querySelector('input');
       const set = n => { qty[u] = Math.max(0, Math.min(maxOf(u), Math.floor(+n || 0))); inp.value = qty[u]; sum(); };
       r.querySelectorAll('[data-q]').forEach(b => (b.onclick = () => set(qty[u] + +b.dataset.q)));
@@ -1026,19 +1037,28 @@ const Game = (() => {
       r.querySelector('.g-lsmax').onclick = () => set(maxOf(u));
     });
     go.onclick = () => {
-      const { picks, coins } = sum(); if (!picks.length) return;
-      const what = picks.map(([k, u]) => `${fmt(qty[u])} 顆${LS.nm(k)}`).join('、');
+      const { picks, coins, gp } = sum(); if (!picks.length && !gp.length) return;
+      const what = [...picks.map(([k, u]) => `${fmt(qty[u])} 顆${LS.nm(k)}`), ...gp.map(g => `${fmt(gq[g.sp])} 顆${g.n}`)].join('、');
       if (lsMode === 'b') {
         if (G.coins < coins || !confirm(`要用 ${fmt(coins)} 金幣買 ${what}嗎？`) || !spend(coins)) return;
         addLs(picks.reduce((a, [, u]) => a + qty[u] * u, 0)); buySound(); toast(`💎 買到 ${what}！`);
       } else {
         const need = picks.reduce((a, [, u]) => a + qty[u] * u, 0);
         if ((G.ls || 0) < need || !confirm(`要賣掉 ${what}，換 ${fmt(coins)} 金幣嗎？`)) return;
-        G.ls -= need; G.coins += coins; save(true); hud(); buySound(); toast(`💰 換到 ${fmt(coins)} 金幣`);
+        let got = picks.reduce((a, [, u]) => a + qty[u] * price(u), 0); G.ls -= need;
+        for (const g of gp) got += Tank.sellGems(g.sp, gq[g.sp]);   // 特殊寶石：夠才扣（扣在靈魚池存檔），扣到多少給多少
+        G.coins += got; save(true); hud(); buySound(); toast(`💰 換到 ${fmt(got)} 金幣`);
       }
       me();
     };
     sum();
+    $$('.g-lsline[data-gem]').forEach(r => {
+      const g = GL.find(x => x.sp === r.dataset.gem), inp = r.querySelector('input');
+      const set = n => { gq[g.sp] = Math.max(0, Math.min(g.have, Math.floor(+n || 0))); inp.value = gq[g.sp]; sum(); };
+      r.querySelectorAll('[data-gq]').forEach(b => (b.onclick = () => set(gq[g.sp] + +b.dataset.gq)));
+      inp.oninput = () => { if (inp.value !== '') set(inp.value); }; inp.onchange = () => set(inp.value);
+      r.querySelector('.g-lsmax').onclick = () => set(g.have);
+    });
   }
   // 一組練完的兩個選擇：去商店／去靈魚池
   function choiceHtml() {
@@ -1830,7 +1850,7 @@ const Game = (() => {
     // 特殊寶石＝靈魚池寶石（存在靈魚池存檔）：一階淬鍊材料，也可以換金幣
     const TG = [['clown', '珊瑚石', '小丑魚', '武器 鐵→玄鐵'], ['tang', '藍寶石', '藍倒吊', '武器 鑽石→青冥'], ['jelly', '紫水晶', '水母', '武器 星耀→紫霄'], ['gold', '金幣石', '金魚', '護具 玄鐵級'], ['angel', '月光石', '神仙魚', '護具 青冥級'], ['puffer', '琥珀', '河豚', '護具 紫霄級']];
     const tg = sp => { try { return typeof Tank !== 'undefined' && Tank.gems ? Tank.gems(sp) : 0; } catch (e) { return 0; } };
-    const gemsC = TG.map(([sp, n, f, u]) => card('💎', n, tg(sp), `一階淬鍊材料（${u}，每件 3 顆），也可以在靈魚池商店換金幣。<br>📍 取得：養${f}，每天餵飽在缸底撿`, tg(sp) ? false : 'fade', 'gem:' + sp));
+    const gemsC = TG.map(([sp, n, f, u]) => card('💎', n, tg(sp), `一階淬鍊材料（${u}，每件 3 顆），也可以到「💎 靈石換金幣」賣成金幣。<br>📍 取得：養${f}，每餵飽 3 天在缸底撿`, tg(sp) ? false : 'fade', 'gem:' + sp));
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
     const treas = [
       G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true),
