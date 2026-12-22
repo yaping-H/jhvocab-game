@@ -743,6 +743,7 @@
     if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); if (lastRealm) realmBadge(lastRealm.btn, lastRealm.load); if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load); } }
   // 頂端的境界按鈕：直接寫出單字量和境界，例如「14,250 字・元嬰」
   let lastRealm = null, rbTimer = 0, lastCard = null;
+  const rbBtns = new Set();   // FIX20261222：每一顆單字量按鈕都要更新（以前只更新最後叫的那顆）
   // 首頁最上面那張大卡：還沒做過實力測驗＝測驗入口；做過以後＝我的單字量和境界（點了打開境界頁）
   async function homeCard(el, load) {
     if (!el) return;
@@ -825,7 +826,8 @@
     if (!btn) return;
     css(); lastRealm = { btn, load };
     btn.classList.add("rl-bd");
-    if (!btn.textContent.trim()) btn.innerHTML = "🏔️ 境界";
+    if (!btn.textContent.trim()) btn.innerHTML = `<span class="rl-bd-u">字</span><b>…</b>`;   // 算好之前先顯示「…」，不會空白（FIX20261222）
+    rbBtns.add(btn);
     clearTimeout(rbTimer);
     rbTimer = setTimeout(async () => {
       try {
@@ -836,6 +838,8 @@
         } catch (e) { /* */ }
         const nm = plain() ? `Lv.${lvOf(est)}` : m.r.n;
         const tn = R.totalNew || 0, kf = tn >= 10000 ? Math.floor(tn / 1000) + "k" : tn >= 1000 ? Math.floor(tn / 100) / 10 + "k" : String(tn);   // 上面的「字」＝累積背過的字（和修為榜同一個數字）（2026-12-18 使用者）
+        for (const b of [...rbBtns]) { if (b !== btn && !b.isConnected) { rbBtns.delete(b); continue; } b.innerHTML = `<span class="rl-bd-u">字</span><b>${kf}</b>`; b.title = `累積背過 ${tn.toLocaleString()} 字・修為境界：${nm}・估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`; }   // FIX20261222
+        if (!btn.isConnected) rbBtns.delete(btn);
         btn.innerHTML = `<span class="rl-bd-u">字</span><b>${kf}</b>`;   // 只寫字數，例如「字14k」（2026-12-15 使用者；完整數字在 title）
         if (R.cfg.hb != null && !m.capped) checkUp(m);
         btn.title = `累積背過 ${tn.toLocaleString()} 字・修為境界：${nm}・估計單字量 ${est.toLocaleString()} 字（點開看境界、實力測驗、英雄榜）`;

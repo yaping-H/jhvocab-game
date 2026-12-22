@@ -125,7 +125,7 @@ const Game = (() => {
   const myWPts = () => { try { return window.Growth && Growth.wpts ? Growth.wpts() : myPts(); } catch (e) { return 0; } };   // 字訣術只看單字點（新字＋複習），淬鍊看總修練點（PTS20261221）
   // 我的角色看得到自己的練字點數＋下一個淬鍊門檻還差多少（2026-12-20 使用者）
   const ptsLine = () => { const p = myPts(), L = [[200, '玄鐵淬鍊'], [600, '青冥淬鍊和仙・玄鐵'], [1200, '紫霄淬鍊'], [1800, '仙・青冥'], [3600, '仙・紫霄']]   /* 二階＝一階的 3 倍（2026-12-20 使用者） */, nx = L.find(x => x[0] > p);
-    return `　📝 修練點 <b>${p.toLocaleString()}</b>${nx ? `<span class="muted">（再 ${(nx[0] - p).toLocaleString()} 點可以${nx[1]}）</span>` : ''}`; };
+    return `<span class="g-ptsl" style="display:block;margin-top:4px"><span style="white-space:nowrap">📝 修練點 <b>${p.toLocaleString()}</b></span>${nx ? `<span class="muted">（再 ${(nx[0] - p).toLocaleString()} 點可以${nx[1]}）</span>` : ''}</span>`; };   // 自己一排（FIX20261222，2026-12-22 使用者「可以併下一排」）
   const refName = it => RTIER[it.m].n + (it.kind ? RNOUN[it.kind] : RNOUN[it.s]);
   const refd = it => it && RTIER[it.m] ? { ...it, m: RTIER[it.m].m, n: refName(it), atk: it.atk && it.atk + 2, def: it.def && it.def + 1, spd: it.spd && it.spd + 2, rf: 1 } : it;
   // 自己身上的裝備：淬鍊過、又沒切回原本外觀 → 用淬鍊後的樣子
@@ -1264,7 +1264,7 @@ const Game = (() => {
     setTimeout(() => { try { toast('🏅 謝謝你是最早一起練單字的玩家！送你「開山弟子」稱號和限定披風，到「我的角色」換上吧！', 4500); } catch (e) { /* */ } }, 1500);
   }
   window.addEventListener('gw-est', () => { const el = document.getElementById('gMineAv'); if (el) el.innerHTML = aura(avatar(G.eq, G.look, 6));
-    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `${rootTag()}${wordLv()}${ptsLine()}${PVP && !document.getElementById('gMineAv') ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}`; });
+    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `${rootTag()}${wordLv()}${PVP && !document.getElementById('gMineAv') ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${ptsLine()}`; });
   // 角色縮圖（頭到腰）：存進存檔 avs，單字術最上面的人物按鈕用（只有方塊，沒有別的標籤）
   function thumb() {
     const svg = avatar(G.eq, G.look, 1);
@@ -1620,7 +1620,7 @@ const Game = (() => {
           <div class="g-slots">${SLOTS.map(sl => `<label class="g-slot"><span>${SLOT_NAME[sl]}</span><select data-sl="${sl}"><option value="">（不穿）</option>${G.owned.filter(id => ITEM[id].s === sl).map(id => `<option value="${id}" ${G.eq[sl] === id ? 'selected' : ''}>${eff(ITEM[id]).n}</option>`).join('')}</select></label>`).join('')}</div>
         </div>
         <div class="g-char-info">
-          <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${ptsLine()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${qxLv() >= 4 ? '　<span class="g-title">🌸 清心真人</span>' : ''}</div>
+          <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${qxLv() >= 4 ? '　<span class="g-title">🌸 清心真人</span>' : ''}${ptsLine()}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
