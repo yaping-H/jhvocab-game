@@ -4728,24 +4728,57 @@
     const b = f.querySelector('#lmSpin'); if (!b) return;
     b.onclick = () => { f.remove(); try { if (Game.openSpin) Game.openSpin(true); else if (Game.showSpin) { const bk = () => lmOpen(d, l); bk.lm = 1; Game.showSpin(bk, true); } } catch (e) { /* */ } };
   }
+  // 連續挑戰：同一天接著念完下一段，第 2 段送 💰2,000、第 3 段起 💰3,000（每段只送一次；一般版沒有金幣）
+  const lmCbAmt = n => (n >= 3 ? 3000 : 2000);
+  const lmGameOn = () => { try { return typeof Game !== 'undefined' && Game.addCoins && Game.addSup && (!Game.on || Game.on()); } catch (e) { return false; } };
+  function lmStreak(d, l, n) {
+    const s = lmSt(), R = lmRec(s, d, l), pz = R.pz || {}, prev = pz[n - 1];
+    if (n < 2 || !prev || ymd(new Date(prev)) !== ymd() || (R.cb || {})[n] || !lmGameOn()) return 0;
+    R.cb = R.cb || {}; R.cb[n] = Date.now(); save(s);
+    try { Game.addCoins(lmCbAmt(n)); } catch (e) { return 0; }
+    return lmCbAmt(n);
+  }
+  // 下一段大約要做多少：幾個字、幾式文法、幾分鐘（10 個字約 6 分鐘、複習約 3 分鐘、一式文法約 1.5 分鐘）
+  function lmPartInfo(steps, n) {
+    const st = steps.filter(x => x.day === n);
+    const w = st.filter(x => x.t === 'word').reduce((a, x) => a + ((x.gr || {}).ids || []).length, 0);
+    const f = st.filter(x => x.t === 'gram').reduce((a, x) => a + (x.parts || []).reduce((b, p) => b + p.fs.length, 0), 0);
+    return { w, f, min: Math.max(5, Math.round(w * 0.6 + f * 1.5 + 3)) };
+  }
   function lmPartDone(d, l, n, steps) {
     const s = lmSt(), R = lmRec(s, d, l); R.pz = R.pz || {}; R.pz[n] = Date.now(); R.t = Date.now(); save(s);
-    const D = Math.max(1, ...steps.map(x => x.day || 1)), spin = lmSup();
+    const spin = lmSup(), bonus = lmStreak(d, l, n);
     lmOpen(d, l);
-    setTimeout(() => {
-      lmCssOn();
-      const f = document.createElement('div'); f.className = 'lm-fin';
-      f.innerHTML = `<div class="lm-fin-c"><div style="font-size:54px;line-height:1.1">🎉</div><h2>恭喜完成<br>${esc(lmPN(l, n, D))}</h2>
-        <p style="margin:4px 0 10px">這一課念完 ${n}/${D} 了，好棒 👏</p>
-        ${spin ? `<div class="lm-sup">🌟 送你 1 次<b>特級天機寶鼎</b></div><button class="lm-go" id="lmSpin" style="font-size:19px;background:linear-gradient(180deg,#b197fc,#7048e8);box-shadow:0 6px 0 #5f3dc4">🎰 現在去拉！</button>` : ''}
-        <button class="lm-go" id="lmNextP" style="font-size:19px;margin-top:10px">▶ 繼續念 ${esc(lmPN(l, n + 1, D))}</button>
-        <button class="lm-more" id="lmRestP">先休息，下次再念</button></div>`;
-      document.body.appendChild(f);
-      try { spkCoinSnd(true); } catch (e) { /* */ }
-      lmSpinBtn(f, d, l);
-      f.querySelector('#lmNextP').onclick = () => { f.remove(); lmGo(d, l); };
-      f.querySelector('#lmRestP').onclick = () => f.remove();
-    }, 400);
+    setTimeout(() => lmPartPop(d, l, n, steps, { spin, bonus }), 400);
+  }
+  // 恭喜畫面：最大的按鈕是「⚔ 挑戰下一段」，皮皮加油；拉完天機寶鼎會回到這個畫面
+  function lmPartPop(d, l, n, steps, o) {
+    lmCssOn();
+    const D = Math.max(1, ...steps.map(x => x.day || 1)), left = D - n, nx = lmPartInfo(steps, n + 1), gm = lmGameOn();
+    const f = document.createElement('div'); f.className = 'lm-fin';
+    f.innerHTML = `<div class="lm-fin-c lm-cheer"><div style="font-size:46px;line-height:1.1">🎉</div><h2>恭喜完成<br>${esc(lmPN(l, n, D))}</h2>
+      <div class="lm-cells">${Array.from({ length: D }, (_, i) => `<i class="${i < n ? 'on' : i === n ? 'nx' : ''}">${i < n ? '✓' : i + 1}</i>`).join('')}<span>${lmChest(false).replace('width="64" height="54"', 'width="40" height="34"')}</span></div>
+      <p class="lm-left">${left > 1 ? `再 <b>${left}</b> 段就開寶箱！` : '下一段念完就開寶箱！'}</p>
+      ${o.bonus ? `<div class="lm-cb">⚡ 連續挑戰成功！<b>💰 +${o.bonus.toLocaleString()}</b></div>` : ''}
+      ${o.spin && !o.spun ? `<button class="lm-more lm-spinb" id="lmSpin">🎰 拉 1 次特級天機寶鼎</button>` : ''}
+      <div class="lm-chl"><div class="lm-pipc">${LM_PIP}<span>你可以的！</span></div>
+        <button class="lm-go lm-chal" id="lmNextP">⚔ 挑戰 ${esc(lmPN(l, n + 1, D))}<small>${nx.w ? `${nx.w} 個字` : ''}${nx.f ? `${nx.w ? '・' : ''}${nx.f} 式文法` : ''}・約 ${nx.min} 分鐘</small></button></div>
+      ${gm && !(lmRec(lmSt(), d, l).cb || {})[n + 1] ? `<p class="lm-cbn">⚡ 今天接著完成，再送 <b>💰 ${lmCbAmt(n + 1).toLocaleString()}</b></p>` : ''}
+      <button class="lm-rest2" id="lmRestP">今天先休息</button></div>`;
+    document.body.appendChild(f);
+    try { spkCoinSnd(true); } catch (e) { /* */ }
+    f.querySelector('#lmNextP').onclick = () => { f.remove(); lmGo(d, l); };
+    f.querySelector('#lmRestP').onclick = () => f.remove();
+    const sb = f.querySelector('#lmSpin');
+    if (sb) sb.onclick = () => {
+      const again = () => lmPartPop(d, l, n, steps, { ...o, bonus: 0, spun: 1 });
+      try {
+        if (Game.openSpin) {   // 單字術：天機寶鼎蓋在上面，關掉就回到這個畫面
+          f.remove(); Game.openSpin(true);
+          const t = setInterval(() => { const x = document.getElementById('cxSpin'); if (!x || x.hidden) { clearInterval(t); again(); } }, 400);
+        } else if (Game.showSpin) { f.remove(); const bk = () => { lmOpen(d, l); setTimeout(again, 500); }; bk.lm = 1; Game.showSpin(bk, true); }
+      } catch (e) { /* */ }
+    };
   }
   // 幾天沒來這一課（有走過才算；同一天 0）
   const lmAway = R => { const t = R && R.t; if (!t || !Object.keys(R.s || {}).length) return 0; return Math.round((new Date(ymd()) - new Date(ymd(new Date(t)))) / 86400000); };
@@ -4886,8 +4919,9 @@
     let chest = null;
     try { if (first && typeof Game !== 'undefined' && Game.lmChest && (!Game.on || Game.on())) chest = Game.lmChest(); } catch (e) { /* */ }
     const spin = first && lmPer() ? lmSup() : false;   // 最後一段也送特級天機寶鼎（加上寶箱）
+    let bonus = 0; try { const D = Math.max(1, ...steps.map(x => x.day || 1)); if (first && D > 1) bonus = lmStreak(d, l, D); } catch (e) { /* */ }
     const T = { spk: '跟讀', word: '單字', rev: '複習', gram: '文法' };
-    lmOpen(d, l, { fin: true, chest, spin, d, n: steps.length, what: [...new Set(steps.map(x => T[x.t]))].join('、') });
+    lmOpen(d, l, { fin: true, chest, spin, bonus, d, n: steps.length, what: [...new Set(steps.map(x => T[x.t]))].join('、') });
   }
   /* ---------- 地圖分頁（最前面的「地圖」）：可愛的關卡小路，皮皮站在現在這一步；點任何一關可以跳過去 ---------- */
   const LM_CSS = `.lm-pick{display:flex;gap:8px;margin:2px 0 6px}.lm-pick select{font:inherit;font-size:17px;padding:8px 10px;border-radius:14px;border:2px solid #ffd8a8;background:#fffaf2;flex:1;min-width:0;font-weight:700;color:#7a4b12}
@@ -4925,6 +4959,13 @@
 .lm-camp{position:absolute;z-index:2;font-size:40px;margin-left:-20px;pointer-events:none;filter:drop-shadow(0 3px 0 #0002)}
 .lm-away{background:#fff4e6;border:2px solid #ffc078;border-radius:16px;padding:8px 12px;margin:0 0 8px;font-weight:800;color:#c2410c;font-size:15px;display:flex;align-items:center;gap:8px}.lm-away button{margin-left:auto;font:inherit;font-size:14px;font-weight:800;border:0;border-radius:999px;background:#9775fa;color:#fff;padding:5px 12px;cursor:pointer;white-space:nowrap}
 .lm-rest{background:#ebfbee;border:3px solid #8ce99a;border-radius:20px;text-align:center;padding:10px;font-size:20px;font-weight:900;color:#2b8a3e}.lm-rest small{display:block;font-size:14px;color:#5c7a5f;font-weight:700;margin-top:2px}
+.lm-cells{display:flex;justify-content:center;align-items:center;gap:8px;margin:8px 0 2px}.lm-cells i{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;font-size:18px;background:#f1f3f5;color:#adb5bd;border:3px solid #dee2e6}.lm-cells i.on{background:#51cf66;color:#fff;border-color:#2f9e44}.lm-cells i.nx{background:#fff4e6;color:#e8590c;border-color:#ff922b;animation:lmBeat 1.4s ease-in-out infinite}@keyframes lmBeat{50%{transform:scale(1.06)}}
+.lm-left{margin:4px 0 8px;font-size:17px;font-weight:800;color:#5c3b0b}.lm-left b{color:#e8590c;font-size:22px}
+.lm-cb{background:#fff9db;border:2px solid #fcc419;border-radius:14px;padding:6px;margin:0 0 8px;font-size:17px;font-weight:800;color:#b35c00;animation:lmPop .5s cubic-bezier(.2,1.6,.4,1) both}
+.lm-chl{display:flex;align-items:flex-end;gap:4px;margin-top:6px}.lm-pipc{flex:none;width:70px;text-align:center;animation:lmHop 1.1s ease-in-out infinite}.lm-pipc span{display:block;font-size:12px;font-weight:900;color:#d9480f;white-space:nowrap}
+.lm-go.lm-chal{flex:1;font-size:21px;padding:14px 6px;background:linear-gradient(180deg,#ff8787,#f03e3e);box-shadow:0 6px 0 #c92a2a;animation:lmBeat 1.4s ease-in-out infinite}
+.lm-cbn{margin:8px 0 0;font-size:15px;font-weight:800;color:#b35c00}.lm-spinb{margin:0 auto 4px!important;border-color:#b197fc!important;color:#6741d9!important}
+.lm-rest2{display:block;margin:10px auto 0;border:0;background:none;color:#868e96;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 .lm-sup{background:#f3f0ff;border:2px solid #b197fc;border-radius:14px;padding:8px;margin:0 0 10px;font-size:17px;font-weight:800;color:#5f3dc4}
 .lm-more{display:block;margin:8px auto 0;border:2px solid #ffc078;background:#fff;color:#d9480f;border-radius:999px;font:inherit;font-size:15px;font-weight:800;padding:6px 16px;cursor:pointer}
 .lm-foot.lm-two{display:flex;gap:10px}.lm-foot.lm-two .lm-go{flex:1;font-size:16px;padding:12px 4px;white-space:nowrap}.lm-foot.lm-two .lm-go small{white-space:normal}.lm-go.lm-again{background:linear-gradient(180deg,#74c0fc,#1c7ed6);box-shadow:0 6px 0 #1864ab}.lm-foot{position:sticky;bottom:0;z-index:6;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#fff0,var(--bg,#f6f7fb) 35%)}
@@ -5055,6 +5096,7 @@
     f.innerHTML = `<div class="lm-fin-c"><h2>🎉 本課完成！</h2><p style="margin:2px 0 6px"><b>${esc(l)}</b>　${esc(o.what || '')}全部走完了 👏</p>
       <div class="lm-chb ${got.length ? 'shake' : 'open'}" id="lmChb">${lmChest(!got.length).replace('width="64" height="54"', 'width="150" height="126"')}</div>
       <div id="lmGot">${got.length ? '<p class="lm-fin-q">找到寶箱了！</p>' : ''}</div>
+      ${o.bonus ? `<div class="lm-cb">⚡ 連續挑戰成功！<b>💰 +${o.bonus.toLocaleString()}</b></div>` : ''}
       ${o.spin ? `<div class="lm-sup">🌟 另外送你 1 次<b>特級天機寶鼎</b></div><button class="lm-go" id="lmSpin" style="font-size:19px;margin-bottom:10px;background:linear-gradient(180deg,#b197fc,#7048e8);box-shadow:0 6px 0 #5f3dc4">🎰 現在去拉！</button>` : ''}
       <button class="lm-go" id="lmFinOk" style="font-size:19px" ${got.length ? 'hidden' : ''}>太好了！</button></div>`;
     document.body.appendChild(f);
