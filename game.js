@@ -1653,14 +1653,14 @@ const Game = (() => {
     screen(`<div class="stack g-page g-mine">
       <div class="g-head"><h2>🧍 我的角色${window.Sync ? `<small class="g-who" style="font-size:.6em;font-weight:600;color:#6b7280;margin-left:4px">（${esc(Sync.on ? Sync.name || Sync.id : '訪客')}）</small>` : ''}</h2><div class="g-toshop"><button class="btn gbtn" id="gToShop">🛒 商店</button><div class="g-coins">💰 ${fmt(G.coins)}</div></div></div>
       <button class="g-lsbar" id="gMineLs">${LS.icon(LS.top(G.ls), 22)} 我的靈石：<b>${LS.html(G.ls, 4)}</b><span>兌換 ›</span></button>
-      <button class="btn gbtn" id="gBag" style="display:block;width:100%;margin:6px 0">🎒 儲物袋・裝備 <b>${spare().length}</b> 件・機緣道具 <b>${NIT.filter(t => nit(t.k) || (G.itg || {})[t.k]).length}</b> / ${NIT.length}</button>   <!-- 2026-12-20 使用者「應該要有一個寶物空間」：寶物都收進儲物袋，每樣有描述 -->
+      <button class="btn gbtn" id="gBag" style="display:block;width:100%;margin:6px 0">🎒 儲物袋・裝備 <b>${spare().length}</b> 件・<span style="white-space:nowrap">機緣道具 <b>${NIT.filter(t => nit(t.k) || (G.itg || {})[t.k]).length}</b> / ${NIT.length}</span></button>   <!-- 2026-12-20 使用者「應該要有一個寶物空間」：寶物都收進儲物袋，每樣有描述 -->
       <div class="g-mine-char">
         <div class="g-char-top">
           <div class="g-char-left"><div class="g-stage">${aura(avatar(G.eq, G.look, 6))}</div>
             <div class="g-look"><span>外觀</span><button class="btn small-btn" data-lk="skin">膚色</button><button class="btn small-btn" data-lk="shirt">衣服</button><button class="btn small-btn" data-lk="hair">頭髮</button></div></div>
           <div class="g-slots">${SLOTS.map(sl => { const w = ITEM[G.eq[sl]], n = spare(sl).length;   // 2026-12-22 使用者：人旁邊只放穿在身上的，拿下來的自動在儲物袋
             return `<div class="g-slot"><span>${SLOT_NAME[sl]}</span>${w ? `<button class="g-slotb" data-sl="${sl}" title="換別件">${eff(w).n}</button><button class="g-slotx" data-off="${sl}" aria-label="拿下${eff(w).n}">拿下</button>`
-              : `<button class="g-slotb none" data-sl="${sl}">${n ? `＋ 穿上（有 ${n} 件）` : '＋ 還沒有'}</button>`}</div>`; }).join('')}</div>
+              : `<button class="g-slotb none" data-sl="${sl}">${n ? `＋ 穿上（<i>有 </i>${n} 件）` : '＋ 還沒有'}</button>`}</div>`; }).join('')}</div>
         </div>
         <div class="g-char-info">
           <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${G.bdTitle2 ? `　<span class="g-title">⚔ ${FIRST_L2.title}</span>` : ''}${qxLv() >= 4 ? '　<span class="g-title">🌸 清心真人</span>' : ''}${ptsLine()}</div>

@@ -1451,7 +1451,7 @@
   function dayStamp(onMap) {
     try {
       if (!window.Compass) return;
-      if (typeof window.CNR_todayState === 'function') { const x = window.CNR_todayState(); if (x && x.allOK === true) Compass.mark('daily'); return; }   // 今日任務自己的完成判斷（有就用它，變了會發 'cnr:today'）
+      if (typeof window.CNR_todayState === 'function') { const x = window.CNR_todayState(); if (x && x.allOK === true && x.didAny === true) Compass.mark('daily'); return; }   // 今日任務自己的完成判斷（有就用它，變了會發 'cnr:today'）；didAny＝今天真的做完至少一樣，跳過的不算
       const p = plan(); if (p.groups.some(g => !g.done) || (!p.groups.length && !onMap)) return;
       const go = () => { try { if (!window.Gram) return; const gv = gvPlan(p); if (p.groups.length + gv.length && gv.every(g => g.done)) Compass.mark('daily'); } catch (e) { /* */ } };
       if (window.Gram) go(); else lmGramLoad().then(go);   // 文法複習要等文法載入才知道有沒有
