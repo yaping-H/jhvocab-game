@@ -312,9 +312,11 @@
     const me = () => String(r.id) === String(acc().id) && window.Sync && Sync.id === acc().id;
     return !!(me() && Sync.fresh && await Sync.fresh() && me() && api().same());
   }
-  async function finish(n, r) {   // 伺服器回答以後結清；剛好在同步就等一下再試，還是不行就留給 settle
-    for (let i = 0; i < 3; i++) { if (i) await new Promise(z => setTimeout(z, 700)); if (await current(r)) return close(n, !known.get(n)); }
-    return false;
+  async function ready(r) {   // 剛好在同步（網路慢會好幾秒）就等一下再試，最多大約 10 秒
+    for (const t0 = Date.now(); ;) { if (await current(r)) return true; if (Date.now() - t0 > 8000 || !api().same()) return false; await new Promise(z => setTimeout(z, 700)); }
+  }
+  async function finish(n, r) {   // 伺服器回答以後結清；還是不行就留給 settle
+    return await ready(r) && close(n, !known.get(n));
   }
   async function settle() {
     const A = api(); if (!A || !A.putBack || !A.same || settling || down || !login() || document.hidden || !window.Sync || !Sync.fresh) return;
@@ -334,9 +336,12 @@
     const A = api(), G = A.G(), items = picked(sel);
     if (!A.putBack || !A.same) return { ok: false, err: '網站剛更新，請先重新整理再送。東西都還在你這裡。' };   // 快取裡還是舊的 game.js
     if (!A.same()) return { ok: false, err: '別的分頁剛玩過，這一頁是舊的。請先重新整理再送，東西都還在。' };
+    if (navigator.onLine === false) return { ok: false, err: '現在沒有網路，東西都還在你這裡。' };
+    // 扣東西以前先確認別台沒有玩過更新的：舊的這一頁一存檔，會把別台剛玩的蓋掉（2026-12-22）
+    sending = true; let cur = false; try { cur = await ready({ id: acc().id }); } catch (e) { /* 當成不確定 */ } finally { sending = false; }
+    if (!cur) return { ok: false, err: '現在確認不了這一頁是不是最新的（別台可能剛玩過，或網路太慢），沒有送出。等一下再試，或重新整理。東西都還在你這裡。' };
     const t = (G.tickets || []).find(x => !x.u);
     if (!t) return { ok: false, err: '沒有活動券（練完一組新單字可以拿 1 張）' };
-    if (navigator.onLine === false) return { ok: false, err: '現在沒有網路，東西都還在你這裡。' };
     if (b.c > (G.coins || 0) || b.ls > (G.ls || 0) || CNT.some(c => (b.q[c.f] || 0) > (G[c.f] || 0)) || (b.lu && !G.lu) || items.some(([k, n]) => { const x = can(k); return !x.ok || n > x.max; })) return { ok: false, err: '選的東西有的已經不在你這裡了，再選一次。' };
     if (b.c > LIMIT.c || b.ls > LIMIT.ls || CNT.some(c => (b.q[c.f] || 0) > LIMIT.q) || b.k.length > LIMIT.k) return { ok: false, err: `一次送太多了：金幣最多 ${fmt(LIMIT.c)}、靈石 ${fmt(LIMIT.ls)} 顆下品、每種材料 ${fmt(LIMIT.q)} 個、裝備和獎品 ${LIMIT.k} 件。` };
     sending = true; flying = b.n;
