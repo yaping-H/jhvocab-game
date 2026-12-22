@@ -236,7 +236,8 @@
         try { const x = A.grant(k); got.push(x.n + (x.dup ? '（你已經有了，放進「📦 重複的獎品」）' : '')); } catch (e) { /* */ }
       }
       // 對方退回來的（2026-12-22）：自己原本淬鍊過的，淬鍊也一起回來；別人送的照舊只有原本的樣子
-      if (g.back) for (const id of Array.isArray(b.rf) ? b.rf : []) if ((b.k || []).includes('gear:' + id) && (G.owned || []).includes(id)) { const L = (Array.isArray(b.rf2) ? b.rf2 : []).includes(id); refine(G, id, { rf: Date.now(), rf2: L ? Date.now() : 0 }); got.push(`✨ 淬鍊${L ? '二' : '一'}階也還在`); }
+      const arr = x => (Array.isArray(x) ? x : []);
+      if (g.back && A.refine) for (const id of arr(b.rf)) if (arr(b.k).includes('gear:' + id) && (G.owned || []).includes(id)) { const L = arr(b.rf2).includes(id); if (!(G.rf || {})[id] && arr(b.off).includes(id)) (G.rfOff = G.rfOff || {})[id] = 1; A.refine(id, { rf: Date.now(), rf2: L ? Date.now() : 0 }); got.push(`✨ 淬鍊${L ? '二' : '一'}階也還在`); }
       G.gin.push(g.gid); if (G.gin.length > 300) G.gin = G.gin.slice(-300);
       A.save(true); A.hud();
       msg = `🎉 收到 ${g.from} 的禮物：\n${got.join('\n') || '（空的）'}`;
@@ -265,65 +266,111 @@
     const b = { v: 1, c: sel.c || 0, ls: sel.ls || 0, q: Object.fromEntries(Object.entries(sel.q || {}).filter(([, n]) => n > 0)), lu: sel.lu ? 1 : 0, k: keys, m: String(m || '').trim().slice(0, 30), n: Math.random().toString(36).slice(2, 10) };
     // 淬鍊幾階也寫進包裹（格式和拍賣區一樣）；收的那邊目前照舊只給原本的裝備，看不懂這兩欄也沒關係
     const rf = picked(sel).filter(([k]) => k.startsWith('own|gear:')).map(([k]) => k.slice(9)).filter(id => (G.rf || {})[id]), rf2 = rf.filter(id => (G.rf2 || {})[id]);
-    if (rf.length) b.rf = rf; if (rf2.length) b.rf2 = rf2;
+    const off = rf.filter(id => (G.rfOff || {})[id]);
+    if (rf.length) b.rf = rf; if (rf2.length) b.rf2 = rf2; if (off.length) b.off = off;
     b.kn = {}; for (const k of keys) b.kn[k] = A.prizeOf(k).n;
     b.s = summary(b);
     return b;
   }
-  // 補回淬鍊標記（沒寄成還回來、對方退回）：已經有的不動，所以不會重複
-  const refine = (G, id, r) => { for (const f of ['rf', 'rf2']) if (r[f] && !(G[f] || {})[id]) (G[f] = G[f] || {})[id] = r[f]; };
   let sending = false;   // 一次只送一份：連點兩下也只會送一次
-  async function deliver(toId, sel, b) {   // 扣東西和活動券 → 寄出；沒寄成就還回來。回傳 { ok, err }
+  /* 還沒結清的寄送（2026-12-22）：扣東西的同時，在同一份遊戲存檔記一筆 G.gpd[包裹亂數]＝扣了什麼。
+     網頁送到一半被關掉、或回應斷掉，下次打開問伺服器「我寄過的」有沒有這個亂數：有＝寄到了；沒有＝東西和券還回來。
+     為什麼放在遊戲存檔裡：雲端合併是整份用後存的那份，「扣掉」和「還沒結清」一定一起留或一起不見；結清時先刪掉這一筆再還，不會還兩次 */
+  const GRACE = 120000;   // 剛送出 2 分鐘內不結清：可能還在路上
+  let flying = '';        // 這一頁正在送的
+  function refund(r) {    // 一樣一樣加回去（等回應時可能又賺了金幣、收了別人的禮物，不能整份蓋回舊的）
+    const A = api(), G = A.G();
+    if (r.c) G.coins = (G.coins || 0) + r.c; if (r.ls) G.ls = (G.ls || 0) + r.ls;
+    for (const [f, n] of Object.entries(r.q || {})) if (n > 0) G[f] = (G[f] || 0) + n;
+    if (r.lu) { if (G.lu) G.ls = (G.ls || 0) + LU_LS; else G.lu = r.lu; }
+    for (const o of r.own || []) A.putBack(o.id, o);
+    for (const [k, n] of Object.entries(r.dup || {})) { G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + n; }
+    const t = (G.tickets || []).find(x => x.us === 'gift' && x.u === r.tk); if (t) { delete t.u; delete t.us; }
+  }
+  // 結清一筆：back＝要還。這一筆已經不在了（別的地方結清過）就什麼都不做
+  function close(n, back) {
+    const A = api(), G = A.G(), r = (G.gpd || {})[n]; if (!r) return false;
+    const was = JSON.parse(JSON.stringify(G));
+    try { delete G.gpd[n]; if (!Object.keys(G.gpd).length) delete G.gpd; if (back) refund(r); }
+    catch (e) { for (const k in G) delete G[k]; Object.assign(G, was); return false; }   // 還到一半出錯：回到原樣，這一筆留著下次再還
+    A.save(true); try { A.hud(); } catch (e) { /* 只是畫面上的數字，出錯不能影響扣和還 */ }
+    return true;
+  }
+  async function arrived(L) {   // 問伺服器這幾筆寄到了沒：{ 亂數: true 寄到、false 沒有、null 看不出來 }；問不到就回 null
+    const mine = () => L.every(([, x]) => String(x.id) === String(acc().id)); if (!mine()) return null;   // 別的分頁換了代號：不能拿別人的清單來判斷
+    const r = await call({ act: 'sent' });
+    if (r.status !== 200 || !Array.isArray(r.gifts) || !mine()) return null;
+    const got = new Set(r.gifts.map(x => (parse(x.body) || {}).n)), out = {};
+    // 伺服器只給最近 20 份：清單沒滿、或有更早的，才能說「真的沒寄到」；不然不猜
+    for (const [n, x] of L) out[n] = got.has(n) ? true : r.gifts.length < 20 || r.gifts.some(g => +g.t < x.t - 600000) ? false : null;
+    return out;
+  }
+  let settling = false;
+  const known = new Map();   // 這一頁送出後伺服器已經回答的：亂數 → true 寄到、false 不收
+  // 現在可不可以動存檔：代號沒換、這一頁是最新的（雲端和別的分頁都沒有存過更新的）。不行就先不動，紀錄留著
+  async function current(r) {
+    const me = () => String(r.id) === String(acc().id) && window.Sync && Sync.id === acc().id;
+    return !!(me() && Sync.fresh && await Sync.fresh() && me() && api().same());
+  }
+  async function finish(n, r) {   // 伺服器回答以後結清；剛好在同步就等一下再試，還是不行就留給 settle
+    for (let i = 0; i < 3; i++) { if (i) await new Promise(z => setTimeout(z, 700)); if (await current(r)) return close(n, !known.get(n)); }
+    return false;
+  }
+  async function settle() {
+    const A = api(); if (!A || !A.putBack || !A.same || settling || down || !login() || document.hidden || !window.Sync || !Sync.fresh) return;
+    const L = Object.entries(A.G().gpd || {}).filter(([n, x]) => x && n !== flying && String(x.id) === String(acc().id) && (known.has(n) || Math.abs(Date.now() - x.t) > GRACE));
+    if (!L.length) return;
+    settling = true;
+    try {
+      const ask = L.filter(([n]) => !known.has(n)), R = { ...((ask.length && await arrived(ask)) || {}) }; for (const [n] of L) if (known.has(n)) R[n] = known.get(n);
+      if (!Object.values(R).some(x => x === true || x === false)) return;
+      if (!(await current(L[0][1]))) return;   // 結清前最後確認：這一頁是最新的、代號沒換。不是的話先不動，重新載入以後再結清
+      for (const [n, x] of L) if ((R[n] === true || R[n] === false) && close(n, !R[n]) && !(known.has(n) && R[n])) A.toast(R[n] ? `🎁 上次送給「${x.to}」的「${x.s}」有寄到。` : `↩️ 上次送給「${x.to}」的「${x.s}」沒有寄出去，東西和活動券還給你了。`, 5000);
+      try { if (window.Sync && Sync.push) Sync.push(); } catch (e) { /* */ }
+    } finally { settling = false; }
+  }
+  async function deliver(toId, sel, b) {   // 扣東西和活動券 → 寄出；沒寄成就還回來。回傳 { ok, err, wait：還不確定有沒有寄到 }
     if (sending) return { ok: false, err: '上一份還在送，等一下。' };
     const A = api(), G = A.G(), items = picked(sel);
+    if (!A.putBack || !A.same) return { ok: false, err: '網站剛更新，請先重新整理再送。東西都還在你這裡。' };   // 快取裡還是舊的 game.js
+    if (!A.same()) return { ok: false, err: '別的分頁剛玩過，這一頁是舊的。請先重新整理再送，東西都還在。' };
     const t = (G.tickets || []).find(x => !x.u);
     if (!t) return { ok: false, err: '沒有活動券（練完一組新單字可以拿 1 張）' };
+    if (navigator.onLine === false) return { ok: false, err: '現在沒有網路，東西都還在你這裡。' };
     if (b.c > (G.coins || 0) || b.ls > (G.ls || 0) || CNT.some(c => (b.q[c.f] || 0) > (G[c.f] || 0)) || (b.lu && !G.lu) || items.some(([k, n]) => { const x = can(k); return !x.ok || n > x.max; })) return { ok: false, err: '選的東西有的已經不在你這裡了，再選一次。' };
     if (b.c > LIMIT.c || b.ls > LIMIT.ls || CNT.some(c => (b.q[c.f] || 0) > LIMIT.q) || b.k.length > LIMIT.k) return { ok: false, err: `一次送太多了：金幣最多 ${fmt(LIMIT.c)}、靈石 ${fmt(LIMIT.ls)} 顆下品、每種材料 ${fmt(LIMIT.q)} 個、裝備和獎品 ${LIMIT.k} 件。` };
-    sending = true;
-    const hud = () => { try { A.hud(); } catch (e) { /* 只是畫面上的數字，出錯不能影響扣和還 */ } };
+    sending = true; flying = b.n;
     try {
-      // 先從自己的存檔扣掉（失敗會還回來）
-      // 還回來：一樣一樣加回去（等回應時可能又賺了金幣、收了別人的禮物，不能整份蓋回舊的）
-      const own = items.filter(([sk]) => sk.startsWith('own|')).map(([sk]) => { const id = real(sk).slice(5); return { id, rf: (G.rf || {})[id], rf2: (G.rf2 || {})[id], off: (G.rfOff || {})[id] }; });
-      const undo = () => {
-        const G = A.G();
-        G.coins = (G.coins || 0) + b.c; G.ls = (G.ls || 0) + b.ls;
-        for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) + b.q[c.f];
-        if (b.lu) { if (G.lu) G.ls += LU_LS; else G.lu = lu0; }
-        for (const o of own) {
-          if (!G.owned.includes(o.id)) { G.owned.push(o.id); if (o.off !== undefined) (G.rfOff = G.rfOff || {})[o.id] = o.off; }
-          else { G.dup = G.dup || {}; G.dup['gear:' + o.id] = (G.dup['gear:' + o.id] || 0) + 1; }
-          refine(G, o.id, o);
-        }
-        for (const [sk, n] of items) if (sk.startsWith('dup|')) { const k = real(sk); G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + n; }
-        const t2 = (G.tickets || []).find(x => x === t || (x.us === 'gift' && x.u === tu)); if (t2) { delete t2.u; delete t2.us; }
-        A.save(true); hud();
-      };
-      const lu0 = G.lu, tu = Date.now();
+      const now = Date.now(), rec = { t: now, tk: now, id: acc().id, to: toId, s: b.s, c: b.c, ls: b.ls, q: b.q, lu: b.lu ? G.lu : 0, own: [], dup: {} };
       if (b.c) G.coins -= b.c; if (b.ls) G.ls = (G.ls || 0) - b.ls; for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) - b.q[c.f]; if (b.lu) G.lu = 0;
       for (const [sk, n] of items) {
         const k = real(sk);
-        if (sk.startsWith('own|')) { const id = k.slice(5); G.owned = G.owned.filter(x => x !== id); if (G.rf) delete G.rf[id]; if (G.rf2) delete G.rf2[id]; if (G.rfOff) delete G.rfOff[id]; }
-        else { G.dup[k] = (G.dup[k] || 0) - n; if (G.dup[k] <= 0) delete G.dup[k]; }
+        if (sk.startsWith('own|')) {   // 這件離開了，淬鍊的標記（一階、二階、切換）一起拿走
+          const id = k.slice(5), o = { id };
+          for (const [f, m] of [['rf', G.rf], ['rf2', G.rf2], ['off', G.rfOff]]) if (m && m[id] !== undefined) { o[f] = m[id]; delete m[id]; }
+          G.owned = G.owned.filter(x => x !== id); rec.own.push(o);
+        } else { rec.dup[k] = n; G.dup[k] = (G.dup[k] || 0) - n; if (G.dup[k] <= 0) delete G.dup[k]; }
       }
-      t.u = tu; t.us = 'gift';
-      try { A.save(true); } catch (e) { undo(); return { ok: false, err: '存檔沒有存成功，東西都還在你這裡。' }; }   // 還沒寄出就出錯：還回來
-      hud();
+      t.u = now; t.us = 'gift'; (G.gpd = G.gpd || {})[b.n] = rec;
+      try { A.save(true); if (!A.same() || !((parse(localStorage.getItem('jhvocab-game:rpg')) || {}).gpd || {})[b.n]) throw 0; } catch (e) { close(b.n, true); return { ok: false, err: '存檔沒有存成功（這台的空間可能滿了），沒有送出，東西都還在你這裡。' }; }   // 沒有真的存進去就不寄：還回來
+      try { A.hud(); } catch (e) { /* 只是畫面上的數字，出錯不能影響扣和還 */ }
       let r = await call({ act: 'send', to: toId, body: JSON.stringify(b) });
-      if (r.status === 0) {   // 沒回應：查一下是不是其實寄出了
-        const s = await call({ act: 'sent' });
-        if (s.status === 200 && (s.gifts || []).some(x => (parse(x.body) || {}).n === b.n)) r = { status: 200 };
+      if (r.status === 0 || r.status >= 500) {   // 沒回應：查一下是不是其實寄出了。清單還沒有也不能馬上還，可能還在路上；過 2 分鐘由 settle 再查一次才還
+        const g = await arrived([[b.n, rec]]);
+        if (g && g[b.n]) r = { status: 200 };
+        else return { ok: false, wait: 1, err: `網路斷了，還不知道「${b.s}」有沒有寄到。過幾分鐘網站會自己再查：沒寄到的話，東西和活動券都會還給你。` };
       }
       if (r.status !== 200) {
-        undo();
+        known.set(b.n, false); const back = await finish(b.n, rec);   // 東西還好了嗎；這一頁不是最新的就先不還，之後 settle 會還
+        if (!back) return { ok: false, wait: 1, err: `「${b.s}」沒有送成功。過幾分鐘東西和活動券會自己還給你。` };
         return { ok: false, err: r.error === 'day limit' ? '今天送太多次了，明天再送吧。' : r.error === 'inbox full' ? '對方還有很多禮物沒收，等對方收了再送。' : r.error === 'no such id' ? '沒有這個代號。' : r.error === 'self' ? '不能送給自己。' : down ? '送禮物功能準備中（伺服器還沒開好），東西都還在你這裡。' : '沒有送成功（可能沒網路），東西都還在你這裡。' };
       }
+      known.set(b.n, true); finish(b.n, rec);   // 不用等：扣的時候已經存好了
       try { localStorage.setItem(LAST(), toId); } catch (e) { /* */ }
       try { if (window.Sync && Sync.push) Sync.push(); } catch (e) { /* */ }
       try { A.buySound(); } catch (e) { /* */ }
       return { ok: true };
-    } finally { sending = false; }
+    } finally { sending = false; flying = ''; }
   }
 
   /* ---------- 儲物袋：點一下東西就跳出確認（2026-12-22 使用者） ----------
@@ -378,6 +425,7 @@
       busy = true; $('gfaErr').textContent = ''; gate();
       let r; try { r = await deliver(to, sel, pack(sel, '')); } catch (e) { r = { ok: false, err: '這個現在送不出去，再試一次。' }; }
       busy = false;
+      if (r.wait) { el.remove(); alert(r.err); if (document.querySelector('.g-bagpage')) done(''); return; }   // 還不確定：關掉，不能馬上再按一次
       if (!r.ok) { gate(); $('gfaErr').textContent = r.err; return; }
       el.remove(); done(`已經把「${o.name}」${n > 1 ? `×${n} ` : ''}送給「${to}」了！對方打開網站就會看到。`);
     };
@@ -514,9 +562,10 @@
     if (inbox.length) bar();
   }
 
-  window.Gift = { show, ask, can, compass, compassInfo, pic: compassPic, poll, get down() { return down; } };
+  window.Gift = { show, ask, can, compass, compassInfo, pic: compassPic, poll, settle, get down() { return down; } };
   // 打開網站：等 5 秒（雲端存檔先載入）查一次，之後每 3 分鐘、切回來時再查
   setTimeout(poll, 5000);
+  setTimeout(settle, 6000); setInterval(settle, 30000); window.addEventListener('online', () => settle());   // 沒結清的寄送（沒有的話不會連網路）
   setInterval(poll, 180000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); settle(); } });
 })();

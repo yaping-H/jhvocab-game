@@ -35,7 +35,7 @@
       if (frozen) return;
       const same = rawGet.call(this, k) === String(v);
       rawSet.call(this, k, v);
-      if (!same) { meta.t[k] = Date.now(); meta.dirty = true; saveMeta(); schedule(); }
+      if (!same) { meta.t[k] = Math.max(Date.now(), (+meta.t[k] || 0) + 1);   /* 別台的時鐘快：這台新改的一定要比拿到的那份新（2026-12-22） */ meta.dirty = true; saveMeta(); schedule(); }
       return;
     }
     return rawSet.call(this, k, v);
@@ -447,6 +447,15 @@
     cloud = p.C; meta.cloudT = p.t; saveMeta();
     const L = snap(), M = merge(L, p.C);
     if (differs(L, M)) waitHomeThenReload(); else if (differs(M, p.C)) schedule();
+  }
+  // 這一頁手上的是不是最新的（2026-12-22，送禮結清用）：雲端沒有別台存過更新的，這一頁也沒有等著重新載入。
+  // 舊頁面（筆電闔上又打開）不能自己存檔：一存就變成「最新」，會把別台玩的蓋掉。不確定就回 false
+  async function fresh() {
+    if (!on() || busy || frozen || pendingSince || document.hidden) return false;
+    const p = await pull(8000);
+    if (!p || busy || frozen || kickedOn || pendingSince || document.hidden || p.t !== meta.cloudT) return false;
+    const k = 'jhvocab-game:rpg', L = snap(), v = x => JSON.stringify((x.keys[k] || {}).v || null);   // 結清只寫遊戲存檔，只比這一份
+    return v(L) === v(merge(L, p.C));
   }
   function waitHomeThenReload() {
     if (pendingSince) return;
@@ -935,6 +944,6 @@
       go();
     })();
   }, true);
-  window.Sync = { start, settingsHtml, bindSettings, push, pullKey, mountKids, openLogin, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
+  window.Sync = { start, fresh, settingsHtml, bindSettings, push, pullKey, mountKids, openLogin, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
     get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; }, get isKid() { return isKid(); } };
 })();

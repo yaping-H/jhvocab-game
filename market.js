@@ -70,6 +70,22 @@
     else { const k = it.key.slice(4); G.dup[k] = (G.dup[k] || 0) - qty; if (G.dup[k] <= 0) delete G.dup[k]; }
     return true;
   }
+  // 上架失敗：只把剛才拿走的加回去（2026-12-22；以前整份蓋回舊的，等的時候送出、買到的會跟著變，二階也會不見）
+  function untake(it, qty, b, was) {
+    const G = A().G();
+    if (it.key.startsWith('fish|')) (b.f || []).forEach(f => Tank.putFish(f));
+    else if (it.key === 'ls') G.ls = (G.ls || 0) + qty;
+    else if (it.key === 'lu') { if (G.lu) G.ls = (G.ls || 0) + 1000; else G.lu = was.lu; }
+    else if (it.key.startsWith('q|')) { const f = it.key.slice(2); G[f] = (G[f] || 0) + qty; }
+    else if (it.key.startsWith('own|')) {
+      const id = it.key.slice(9), g = A(); if (g.putBack) return g.putBack(id, was);
+      G.owned = G.owned || [];   // 快取裡還是舊的 game.js（沒有 putBack）：在這裡放回去
+      if (G.owned.includes(id)) { G.dup = G.dup || {}; G.dup['gear:' + id] = (G.dup['gear:' + id] || 0) + 1; }
+      else { G.owned.push(id); if (was.off) (G.rfOff = G.rfOff || {})[id] = was.off; }
+      for (const f of ['rf', 'rf2']) if (was[f] && !(G[f] || {})[id]) (G[f] = G[f] || {})[id] = was[f];
+    }
+    else { const k = it.key.slice(4); G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + qty; }
+  }
   function give(b) {   // 買到／下架拿回來：放進存檔（跟收禮物一樣）
     const g = A(), G = g.G(), got = [];
     const ls = Math.max(0, Math.floor(+b.ls || 0)); if (ls) { G.ls = (G.ls || 0) + ls; got.push(window.LS ? LS.full(ls) + ' 靈石' : `${fmt(ls)} 顆下品靈石`); }
@@ -172,13 +188,13 @@
         const b = pack(o, n);
         if (!confirm(`要把「${b.s}」用 ${fmt(pr)} 金幣上架嗎？\n上架後東西先從你身上拿走，有人買之前可以下架拿回來。`)) return;
         const G2 = A().G();
-        const bak = JSON.stringify({ ls: G2.ls, rbp: G2.rbp || 0, xf: G2.xf || 0, zf: G2.zf || 0, xt: G2.xt || 0, lu: G2.lu || 0, owned: G2.owned, dup: G2.dup, rf: G2.rf, rfOff: G2.rfOff });
+        const oid = o.key.startsWith('own|') ? o.key.slice(9) : '', was = { lu: G2.lu, rf: (G2.rf || {})[oid], rf2: (G2.rf2 || {})[oid], off: (G2.rfOff || {})[oid] };   // 失敗時要照原樣還
         if (!take(o, n, b)) { alert('找不到這條魚了。'); return my(); }
         A().save(true); A().hud();
         go.disabled = true; go.textContent = '上架中…';
         const r = await call({ act: 'list', body: JSON.stringify(b), s: b.s, price: pr });
         if (r.status !== 200 || !r.lid) {
-          Object.assign(G2, parse(bak)); if (b.f) b.f.forEach(f => Tank.putFish(f)); A().save(true); A().hud();
+          untake(o, n, b, was); A().save(true); A().hud();
           alert(r.error === 'too many' ? '你已經有 10 件在拍賣了，先等賣掉或下架。' : r.error === 'day limit' ? '今天上架太多次了，明天再來。' : '沒有上架成功（可能沒網路），東西還在你身上。');
           return my();
         }

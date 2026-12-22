@@ -310,13 +310,16 @@ const Game = (() => {
   const DEF = () => ({ v: 1, on: true, intro: false, coins: 0, ls: 0, rf: {}, rfOff: {}, founder: 0, earned: 0, owned: [], eq: {}, q: {}, rv: {}, rvf: {}, tickets: [], spins: 0, sspins: 0, spq: 0, stk: { n: 0, t: 0 }, dup: {}, spx: {}, sspx: {}, pzx: {}, wins: 0, losses: 0, accHist: [], rvAcc: [], boss: 0, bossDay: -1, notified: 0, look: { skin: 0, shirt: 0, hair: 0 } });
   let G = DEF();
 
+  let _raw = null;   // 這一頁最後讀到／存進去的那份原文：和這台現在存的不一樣＝別的分頁存過，或沒存進去
+  const same = () => { try { return localStorage.getItem(KEY) === _raw; } catch (e) { return false; } };
   const load = () => {
-    try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && raw.v) G = { ...DEF(), ...raw, eq: raw.eq || {}, look: { ...DEF().look, ...(raw.look || {}) } }; } catch (e) { /* 壞掉就重來 */ }
+    try { _raw = localStorage.getItem(KEY); const raw = JSON.parse(_raw || 'null'); if (raw && raw.v) G = { ...DEF(), ...raw, eq: raw.eq || {}, look: { ...DEF().look, ...(raw.look || {}) } }; } catch (e) { /* 壞掉就重來 */ }
+    for (const id in G.rf2 || {}) if (!(G.rf || {})[id]) delete G.rf2[id];   // 以前送出時留下來的二階標記（沒有一階）：清掉，不然重做一階會直接變二階
   };
   let _t = null;
   const save = now => {
     clearTimeout(_t);
-    const run = () => { try { G.avs = thumb(); } catch (e) { /* */ } try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { /* ignore */ } };
+    const run = () => { try { G.avs = thumb(); } catch (e) { /* */ } try { const s = JSON.stringify(G); localStorage.setItem(KEY, s); if (localStorage.getItem(KEY) === s) _raw = s; } catch (e) { /* ignore */ } };
     if (now) run(); else _t = setTimeout(run, 300);
   };
   const on = () => G.on;
@@ -738,6 +741,14 @@ const Game = (() => {
     save(true);
     return { dup: false, n: it.n };
   }
+  // 裝備還回來（送禮沒寄成、上架失敗、對方退回；2026-12-22）：refine 補回淬鍊標記，已經有的不動；putBack 把一件放回去，已經又有一件的話多的算重複
+  const refine = (id, r) => { for (const f of ['rf', 'rf2']) if (r[f] && !(G[f] || {})[id]) (G[f] = G[f] || {})[id] = r[f]; };
+  const putBack = (id, r) => {
+    G.owned = G.owned || [];
+    if (G.owned.includes(id)) { G.dup = G.dup || {}; G.dup['gear:' + id] = (G.dup['gear:' + id] || 0) + 1; }
+    else { G.owned.push(id); if (r.off) (G.rfOff = G.rfOff || {})[id] = r.off; }
+    refine(id, r);
+  };
   const prizeOf = key => /^(coin|ls|dy|gem):/.test(key) ? special(key) : [...gearPool(), ...Tank.prizePool()].find(x => x.key === key);
   // 發獎：回傳 { n: 名稱, dup: 已經有了（放進重複的獎品）, msg }
   function grant(key) {
@@ -1317,7 +1328,7 @@ const Game = (() => {
     $('#gAucDup').onclick = () => showDup(() => showAuction(back));
     // 玩家寄賣（market.js，打開拍賣區才載入；2026-12-20 使用者）
     { const box = document.getElementById('mkBox'), go = () => window.Market && box.isConnected && Market.mount(box, () => {});
-      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=5'; sc.onload = go; document.head.appendChild(sc); } }
+      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=7'; sc.onload = go; document.head.appendChild(sc); } }
     $('#gBack').onclick = () => back();
     $('#gToChar').onclick = () => showChar(() => showAuction(back));
   }
@@ -2483,7 +2494,7 @@ const Game = (() => {
     return { got };
   }
   return { bdMe, lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, addSup: () => { if (!G.on) return; G.sspins = (G.sspins || 0) + 1; save(true); hud(); }, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); }, hgLeft: () => hgLeft(), useHg: () => { if (hgLeft() <= 0) return false; G.hgu = (G.hgu || 0) + 1; save(true); hud(); return true; },   /* 光陰沙：靈魚池撒一份（2026-12-21） */   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
-    _gift: { G: () => G, save, hud, grant, prizeOf, ITEM, buySound, shopSwitch, bindShopSwitch, screen: (h, o) => screen(h, o), toast: (m, ms) => toast(m, ms) },   // 送禮物（gift.js）用
-    _mk: { G: () => G, save, hud, grant, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
+    _gift: { G: () => G, same, save, hud, grant, putBack, refine, prizeOf, ITEM, buySound, shopSwitch, bindShopSwitch, screen: (h, o) => screen(h, o), toast: (m, ms) => toast(m, ms) },   // 送禮物（gift.js）用
+    _mk: { G: () => G, save, hud, grant, putBack, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
