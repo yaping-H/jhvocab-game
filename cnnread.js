@@ -5524,8 +5524,7 @@
   }
   function lmFinish(d, l, steps) {
     const s = lmSt(), R = lmRec(s, d, l), first = !R.fin;
-    if (first) { R.fin = Date.now(); save(s); }
-    lmStampMark();
+    if (first) { R.fin = Date.now(); save(s); lmStampMark(); }   // 第一次走完才蓋；重走已經走完的課不蓋
     // 獎勵（2026-12-21 使用者）：每一課第一次走完，直接開 1 次寶箱（送 1 把鑰匙＋寶箱一定在，照一般寶箱的掉落）；一般版沒有寶箱，只有完成畫面
     let chest = null;
     try { if (first && typeof Game !== 'undefined' && Game.lmChest && (!Game.on || Game.on())) chest = Game.lmChest(); } catch (e) { /* */ }
