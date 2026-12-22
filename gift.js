@@ -188,7 +188,7 @@
   function bar() {
     const old = document.getElementById('gfBar');
     const g = inbox.find(x => !snoozed[x.gid]);
-    if (!g) { if (old) old.remove(); return; }
+    if (!g) { if (old) old.remove(); if (rcvBack && document.getElementById('gfRcv')) { const f = rcvBack; rcvBack = null; show(f); } return; }   // 收禮頁：都收完、退回了 → 平常的頁面
     const b = parse(g.body) || {};
     const has = api(), more = inbox.length > 1 ? `（還有 ${inbox.length - 1} 份）` : '';
     const shop = window.SITE && window.SITE.shop;   // 單字術：自己的遊戲頁 /play/；一般版：冒險版
@@ -206,9 +206,13 @@
     document.getElementById('gfLater').onclick = () => { snoozed[g.gid] = 1; bar(); };
   }
   async function take(g) {
-    const A = api(); if (!A) return;
+    const A = api(); if (!A || taking) return;
     const btn = document.getElementById('gfTake'); if (btn) { btn.disabled = true; btn.textContent = '收下中…'; }
-    const mine = !!tries()[g.gid]; setTry(g.gid, g); taking = g.gid;
+    taking = g.gid;
+    // 收下以前先確認別台沒有玩過更新的：舊的這一頁一存檔，會把別台剛玩的蓋掉（2026-12-23）；還沒跟伺服器收，禮物還在
+    let cur = false; try { cur = !!A.same && await ready({ id: acc().id }); } catch (e) { /* 當成不確定 */ }
+    if (!cur) { taking = 0; bar(); alert('現在確認不了這一頁是不是最新的（別台或別的分頁可能剛玩過，或網路太慢），還沒收下。請重新整理再收，禮物還在。'); return; }
+    const mine = !!tries()[g.gid]; setTry(g.gid, g);
     const r = await call({ act: 'take', gid: g.gid, dv: DEV });
     taking = 0;
     if (!mine && r.status > 0 && r.status < 500 && r.status !== 200) setTry(g.gid, null);   // 伺服器明確說沒收成
@@ -448,8 +452,27 @@
   }
 
   /* ---------- 商店分頁：送禮物 ---------- */
+  // 從「🎁 去收下」（#gift）進來：馬上說「正在拿你的禮物」，不先給看鎖住的送禮頁（2026-12-23）
+  let fromLink = location.hash === '#gift', rcvBack = null;
+  async function receive(back) {
+    const A = api(), at = {}; let r = null; rcvBack = null;
+    const page = (h, btn) => { A.screen(`<div class="stack g-page" id="gfRcv"><div class="card gfc" style="text-align:center">${h}</div><div class="row">${btn || ''}<button class="btn ghost" id="gfRcvNo">← 回去</button></div></div>`, { crumb: '收禮物' }); const e = document.getElementById('gfRcv'); e._at = at; document.getElementById('gfRcvNo').onclick = back; };
+    const here = () => { const e = document.getElementById('gfRcv'); return !!e && e._at === at; };   // 等的時候已經離開就不要拉回來
+    page('<h3 style="margin:0">🎁 正在拿你的禮物…</h3>');
+    polling = true; try { r = await call({ act: 'inbox' }); } finally { polling = false; }
+    const good = r.status === 200 && Array.isArray(r.gifts);
+    if (good) inbox = withTries(r.gifts);
+    if (!here()) { if (good) bar(); return; }
+    if (!good) {
+      page('<h3 style="margin:0">現在連不上，還沒拿到禮物</h3><p>禮物還在，不會不見。</p>', '<button class="btn primary" id="gfRetry">🔄 再試一次</button>');
+      document.getElementById('gfRetry').onclick = () => receive(back); return;
+    }
+    if (!inbox.length) return show(back);
+    snoozed = {}; page('<h3 style="margin:0">🎁 有人送你禮物！</h3><p>按下面的「🎁 收下」就會拿到。</p>'); rcvBack = back; bar();
+  }
   function show(back) {
     const A = api(); if (!A) return;
+    if (fromLink) { fromLink = false; if (login() && !down) return receive(back); }
     const G = A.G(), me = () => show(back), cps = compass();
     if (SHOP_LOCK && !cps.on) {   // 還沒有傳物羅盤：不能送；收禮的提示條、送過的紀錄照舊
       A.screen(`<div class="stack g-page">${A.shopSwitch('gift')}
