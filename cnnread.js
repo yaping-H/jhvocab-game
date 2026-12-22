@@ -74,7 +74,9 @@
      s.decks = { 代號: { add: {字: 加入日期}, known: {字: 日期} } }（跟著代號同步，電腦版也會加進生字庫）
      CNN.decks = { 代號: { name, tag, audio, words:[{id,w,kk,zh,ex,exzh,form,a,ax}] } }（編號和電腦版加進來以後一樣） */
   let _hyd = false;
-  const _bz = new WeakSet();
+  const _bz = new WeakSet(), _jx = new WeakSet();
+  // 國中例句（2026-12-22 使用者「把網站做齊全」）：翰林／康軒沒有課文影片原句的字，用 AI 例句（用字不超過那一課；tools/make_jhex.py 產生）
+  const JHEX_FILE = 'audio/jhex_2225719c.js';
   const BADZH = { nigger: 'n. 黑人（極度侮辱的歧視字）', negro: 'n. 黑人（過時的舊稱，會冒犯人）' };   // 歧視字的中文寫清楚（說明在下面 BADW）
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};
@@ -89,6 +91,11 @@
       }
     }
     wfAll();   // 單字修正表（2026-12-21）
+    if (window.JHEX) for (const [k, d] of Object.entries(D)) {
+      const E = window.JHEX[k]; if (!E || !d.words || !d.words.length || _jx.has(d.words)) continue;
+      _jx.add(d.words);
+      for (const x of d.words) { const e = E[x.w]; if (e && !x.ex) { x.ex = e[0]; x.exzh = e[1]; if (e[2]) x.ax = e[2]; else x._nax = 1; } }
+    }
     for (const d of Object.values(D)) if (d.words && d.words.length && !_bz.has(d.words)) { _bz.add(d.words); for (const x of d.words) if (BADZH[x.w]) x.zh = BADZH[x.w]; }   // 每個字庫只掃一次
     return D;
   };
@@ -97,6 +104,7 @@
   function loadDecks() {
     if (deckP) return deckP;
     const fs = Object.entries((window.CNN && window.CNN.deckjs) || {}).filter(([k]) => !(window.CNN_DECKS || {})[k]).map(([, f]) => f);   // sync.js 通常已經載好了
+    if (!window.JHEX) fs.push(JHEX_FILE);
     deckP = Promise.all([...fs.map(f => new Promise(res => {
       const sc = document.createElement('script'); sc.src = f; sc.onload = sc.onerror = () => res(); document.head.appendChild(sc);
     })), supAuto()]).then(() => { _hyd = false; _dw = null; _aw = null; _ap = null; });
