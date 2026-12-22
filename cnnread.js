@@ -5302,8 +5302,37 @@
       rw, gift: top => rw.length ? `<button class="lm-gift" id="lmGift" style="top:${top}px" aria-label="完成這一段的獎勵"><span>🎁</span><small>${gm ? `🎰×1${last ? '＋🧰' : ''}${cb ? `<br>+💰${cb.toLocaleString()}` : ''}` : ''}</small></button>` : ''
     };
   }
+  // 集印章（使用者 12-22 定案：走完學習地圖一段或做完今日任務都蓋章，一天最多一章；今日任務那邊由 compass.js 蓋，章用日期當鍵不會重複）：走完一段（含整課最後一段）算今天一天
+  function lmStampMark() { try { if (window.Compass && Compass.mark) Compass.mark(); } catch (e) { /* */ } }
+  function lmStampHtml() {
+    const C = window.Compass; if (!C || !C.days) return '';
+    let days = []; try { days = (C.days() || []).slice().sort(); } catch (e) { return ''; }
+    const need = C.need || 10, n = days.length, t = ymd(), today = days.includes(t);
+    const k = n ? ((n - 1) % need) + 1 : 0, card = n ? Math.floor((n - 1) / need) + 1 : 1;   // 這張卡蓋了幾格、第幾張卡（集滿 10 格後從新的一張開始）
+    let seen = ''; try { seen = localStorage.getItem('lmStpSeen') || ''; } catch (e) { /* */ }
+    const anim = today && seen !== t; if (anim) try { localStorage.setItem('lmStpSeen', t); } catch (e) { /* */ }
+    const last = card === 1 && lmGameOn() ? '🧭' : '';   // 第 1 張集滿＝傳物羅盤；一般版、第 2 張以後還沒定獎品：一般的章
+    let h = '';
+    for (let i = 1; i <= need; i++) {
+      const on = i <= k, nx = i === k + 1 && !today;
+      h += `<i class="lm-st${on ? ' on' : ''}${on && i === k && anim ? ' new' : ''}${nx ? ' nx' : ''}${i === need && last ? ' end' : ''}">${i === need && last ? `<em>${last}</em>` : ''}${on ? (i === need && last ? '' : '<b>✔</b>') : i === need && last ? '' : i}</i>`;
+    }
+    return `<button class="lm-stp" id="lmStp" type="button" aria-label="集印章"><small>${card > 1 ? `第 ${card} 張・` : ''}集章 <b>${k}</b>/${need}</small><span>${h}</span></button>`;
+  }
+  function lmStampInfo() {
+    const C = window.Compass || {}, game = lmGameOn(), ds = (() => { try { return C.days() || []; } catch (e) { return []; } })(), n = ds.length, need = C.need || 10, todayOk = ds.includes(ymd());
+    const w = document.createElement('div'); w.className = 'cnr-dlg';
+    w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">📅 集印章</div>
+      <p style="margin:8px 0;line-height:1.6">${C.ruleText ? esc(C.ruleText) : '每天<b>走完學習地圖的一段</b>或<b>做完今日任務</b>，就蓋一個章。一天最多一個，不用連續，漏掉也不會歸零。'}</p>
+      <p style="margin:8px 0;line-height:1.6">${game ? `集滿 ${need} 個章，得到 🧭 <b>傳物羅盤</b>：放在儲物袋右上角，點一下就能送禮物給朋友。` : '每天蓋一個章，看看自己累積了幾天。'}</p>
+      <p class="muted small" style="margin:6px 0 10px">目前累積 ${n} 天${!game ? '' : n >= need ? '・🧭 已經得到了！' : `・再 ${need - n} 天`}</p>
+      ${todayOk ? '<p class="small" style="margin:0 0 10px;color:#2b8a3e;font-weight:700">✔ 今天的章蓋好了</p>' : ''}
+      ${!todayOk && document.getElementById('lmGo') ? '<button class="btn primary big" style="width:100%;margin-bottom:8px" data-go>▶ 去走今天的一段</button>' : ''}<button class="btn${todayOk ? ' primary' : ''}" style="width:100%" data-x>好</button></div>`;
+    document.body.appendChild(w);
+    w.onclick = e => { if (e.target.closest('[data-go]')) { w.remove(); const g = document.getElementById('lmGo'); if (g) g.click(); return; } if (e.target === w || e.target.closest('[data-x]')) w.remove(); };
+  }
   function lmPartDone(d, l, n, steps) {
-    const s = lmSt(), R = lmRec(s, d, l); R.pz = R.pz || {}; R.pz[n] = Date.now(); R.t = Date.now(); save(s);
+    const s = lmSt(), R = lmRec(s, d, l); R.pz = R.pz || {}; R.pz[n] = Date.now(); R.t = Date.now(); save(s); lmStampMark();
     const spin = lmSup(), bonus = lmStreak(d, l, n);
     lmOpen(d, l);
     setTimeout(() => lmPartPop(d, l, n, steps, { spin, bonus }), 400);
@@ -5496,6 +5525,7 @@
   function lmFinish(d, l, steps) {
     const s = lmSt(), R = lmRec(s, d, l), first = !R.fin;
     if (first) { R.fin = Date.now(); save(s); }
+    lmStampMark();
     // 獎勵（2026-12-21 使用者）：每一課第一次走完，直接開 1 次寶箱（送 1 把鑰匙＋寶箱一定在，照一般寶箱的掉落）；一般版沒有寶箱，只有完成畫面
     let chest = null;
     try { if (first && typeof Game !== 'undefined' && Game.lmChest && (!Game.on || Game.on())) chest = Game.lmChest(); } catch (e) { /* */ }
@@ -5507,6 +5537,20 @@
   /* ---------- 地圖分頁（最前面的「地圖」）：可愛的關卡小路，皮皮站在現在這一步；點任何一關可以跳過去 ---------- */
   const LM_CSS = `.lm-pick{display:flex;gap:8px;margin:2px 0 6px}.lm-pick select{font:inherit;font-size:17px;padding:8px 10px;border-radius:14px;border:2px solid #ffd8a8;background:#fffaf2;flex:1;min-width:0;font-weight:700;color:#7a4b12}
 .lm-gift{position:absolute;left:calc(50% + 58px);z-index:3;border:0;background:none;padding:0;text-align:center;cursor:pointer;animation:lmHop 1.4s ease-in-out infinite;max-width:calc(50% - 64px)}.lm-gift span{display:block;font-size:44px;line-height:1;filter:drop-shadow(0 4px 0 #0002)}.lm-gift small{display:inline-block;margin-top:2px;background:#fff9db;border:2px solid #fcc419;border-radius:10px;padding:1px 6px;font-size:12px;font-weight:800;color:#8a5a14;line-height:1.35;white-space:nowrap}.lm-gift small:empty{display:none}
+.lm-stp{position:absolute;right:8px;top:8px;z-index:3;background:#fffdf5;border:2px solid #f1d7b0;border-radius:14px;padding:4px 7px 6px;box-shadow:0 3px 0 #e9d3a6;font:inherit;color:#8a5a14;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.lm-stp small{display:block;font-size:11px;font-weight:800;line-height:1.3;text-align:center}.lm-stp small b{color:#e03131;font-size:13px}
+.lm-stp span{display:grid;grid-template-columns:repeat(5,20px);gap:2px}
+.lm-st{position:relative;width:20px;height:20px;border-radius:50%;border:1.5px dashed #e2cfa8;font:700 9px/17px system-ui,sans-serif;font-style:normal;color:#d3bf99;text-align:center;background:#fff}
+.lm-st.nx{border-color:#f59f00;color:#f59f00;animation:lmStNx 1.4s ease-in-out infinite}
+.lm-st.on{border:2px solid #e03131;background:radial-gradient(circle,#ffe3e3 0,#ffc9c9 70%);color:#c92a2a;transform:rotate(-12deg);line-height:16px}
+.lm-st.on b{font-size:11px}
+.lm-st.end{border-style:solid;border-color:#fab005;background:#fff9db}.lm-st.end em{position:absolute;inset:0;font-style:normal;font-size:13px;line-height:17px;color:#000}.lm-st.end:not(.on){color:transparent}.lm-st.end.on{background:#fff3bf;border-color:#e03131}.lm-st.end.on em{font-size:15px}
+.lm-st.new{animation:lmStamp .9s cubic-bezier(.2,1.6,.4,1) both}
+.lm-st.new::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:3px solid #ff8787;animation:lmInk .9s .25s ease-out both}
+@keyframes lmStamp{0%{transform:scale(3) rotate(-40deg);opacity:0}55%{transform:scale(.85) rotate(-8deg);opacity:1}75%{transform:scale(1.08) rotate(-14deg)}100%{transform:scale(1) rotate(-12deg)}}
+@keyframes lmInk{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+@keyframes lmStNx{50%{transform:scale(1.12)}}
+@media (max-width:360px){.lm-stp span{grid-template-columns:repeat(5,18px)}.lm-st{width:18px;height:18px;line-height:15px}}
 .lm-time{position:absolute;left:10px;top:10px;z-index:3;background:#fffdf5;border:2px solid #f1d7b0;border-radius:14px;padding:4px 10px;font-size:14px;font-weight:800;color:#8a5a14;box-shadow:0 3px 0 #e9d3a6}.lm-time b{font-size:22px;color:#e8590c}
 .lm-rw{margin:4px auto 0;display:inline-block;background:#fff9db;border:2px solid #fcc419;border-radius:12px;padding:3px 8px;font-size:13px;line-height:1.5;color:#8a5a14;white-space:nowrap}
 .lm-skp{position:absolute;margin-left:30px;z-index:3;border:2px solid #ffc078;background:#fff4e6;color:#d9480f;border-radius:12px;padding:3px 9px;font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #ffd8a8}
@@ -5644,7 +5688,7 @@
       <div class="lm-hd"><div><b>${esc(l)}</b><small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　（每次念 1/${D} 課）` : noVid ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : '跟讀 → 單字，一段一段走'}</small></div>
         ${per && D > 1 ? `<div class="lm-days">${Array.from({ length: D }, (_, i) => i + 1).map(n => `<button data-day="${n}" class="${n === vd ? 'on ' : ''}${dayFin(n) ? 'ok' : n === today ? 'now' : ''}">${dayFin(n) ? '✓' : n}</button>`).join('')}</div>`
           : `<div class="lm-pc" title="${nDone} / ${vs.length}">${vs.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div>`}</div>
-      <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}
+      <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}${lmStampHtml()}
         <div class="lm-cloud" style="left:8%;top:18px"></div><div class="lm-cloud" style="left:62%;top:34px;animation-delay:-6s;transform:scale(.8)"></div>
         <svg class="lm-road" viewBox="0 0 100 ${H}" preserveAspectRatio="none">
           <path d="${curve(all)}" fill="none" stroke="#e9d3a6" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:30px"/>
@@ -5681,6 +5725,8 @@
       const b = r.querySelector('#lmAnimGo') || r.querySelector('#lmGo'); if (!b || !b.querySelector('.lm-kbd')) return;   // 再走一次沒有 Enter 標記，不會被 Enter 按到
       e.preventDefault(); b.click();
     }); }
+    { const sb = root.querySelector('#lmStp'); if (sb) sb.onclick = lmStampInfo; }
+    if (!window.lmStpOn) { window.lmStpOn = 1; window.addEventListener('compass:change', () => { const o = document.getElementById('lmStp'); if (!o || !o.isConnected) return; const t = document.createElement('div'); t.innerHTML = lmStampHtml(); const nw = t.firstElementChild; if (nw) { o.replaceWith(nw); nw.onclick = lmStampInfo; } }); }
     { const nb = root.querySelector('#lmNx'); if (nb) nb.onclick = () => { lmVD = null; lmOpen(d, nxL); }; }
     { const nb = root.querySelector('#lmNxA'); if (nb) nb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.sk = R2.sk || {}; R2.sk[nx.k] = Date.now(); R2.t = Date.now(); save(s2); lmAfterFin = { d, l: nxL }; lmVD = null; lmGo(d, l); }; }
     { const ab = root.querySelector('#lmAnimGo'); if (ab) ab.onclick = () => { const st = steps.find(x => x.t === 'anim'); if (st) lmRun(d, l, st); }; }
