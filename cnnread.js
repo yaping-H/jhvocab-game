@@ -4554,11 +4554,37 @@
     return 'next';
   }
 
+  // 選項用：詞性（名詞／n. → n）和字在字庫裡的位置（字庫的字照課次排）
+  const PS_ZH = { 名詞: 'n', 動詞: 'v', 形容詞: 'a', 副詞: 'ad', 介系詞: 'p', 介詞: 'p', 代名詞: 'pr', 連接詞: 'c', 片語: 'ph', 感嘆詞: 'i', 助動詞: 'v' };
+  const PS_EN = { n: 'n', v: 'v', vt: 'v', vi: 'v', a: 'a', adj: 'a', ad: 'ad', adv: 'ad', prep: 'p', pron: 'pr', conj: 'c', int: 'i', interj: 'i', aux: 'v', phr: 'ph' };
+  function psOf(w) {
+    if (/\s/.test(String(w.w || '').trim())) return 'ph';
+    const p = String(w.pos || '').trim(); if (PS_ZH[p]) return PS_ZH[p];
+    const m = /^\s*\[?([a-z]+)\.?\]?/i.exec(p || String(w.zh || '')); return m ? PS_EN[m[1].toLowerCase()] || '' : '';
+  }
+  let lvMemo = null;
+  function lvOf() {   // 字 → [字庫, 位置]
+    const D = DECKS(), k = Object.entries(D).map(([d, v]) => d + ':' + ((v || {}).words || []).length).join(',');
+    if (lvMemo && lvMemo.k === k) return lvMemo;
+    const m = new Map(), by = {};
+    for (const [d, v] of Object.entries(D)) { const a = (v || {}).words || []; by[d] = a; a.forEach((x, i) => { const key = d + '|' + String(x.w || '').toLowerCase(); if (!m.has(key)) m.set(key, i); }); }
+    return (lvMemo = { k, m, by });
+  }
+  function optPool2(words) {   // 原本的選項池＋這組字附近（同字庫、同課和前幾課）的字
+    const L = lvOf(), byW = new Map(allP().map(w => [(w.deck || '') + '|' + String(w.w).toLowerCase(), w]));
+    const lv = w => { const i = L.m.get((w.deck || '') + '|' + String(w.w).toLowerCase()); return i == null ? null : [w.deck, i]; };
+    const out = optPool().slice(), seen = new Set(out.map(w => w.w));
+    const rng = {};
+    for (const w of words) { const v = lv(w); if (!v) continue; const r = rng[v[0]] = rng[v[0]] || [v[1], v[1]]; r[0] = Math.min(r[0], v[1]); r[1] = Math.max(r[1], v[1]); }
+    for (const [d, [a, b]] of Object.entries(rng)) for (const x of (L.by[d] || []).slice(Math.max(0, a - 150), b + 31)) { const w = byW.get(d + '|' + String(x.w || '').toLowerCase()); if (w && w.zh && !seen.has(w.w) && !badW(w)) { seen.add(w.w); out.push(w); } }
+    return { list: out, lv };
+  }
   // 練習模式：在字卡的位置出題，練完回傳 'next'／'redo'／'stop'（only：只練這些字；ttl：標題）
   async function practice(r, gr, byId, modes, onFinish, last = true, only = null, ttl = '') {
     const card = document.querySelector('.cnr-play'), host = document.getElementById('cnrPrac');
-    const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? kkS(w.w, w.kk) : '', src: w });
-    const words = gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP).filter(w => !only || only.has(w.w));
+    const raw = gr.ids.map(id => byId.get(id)).filter(Boolean), OP = (() => { try { return optPool2(raw); } catch (e) { return { list: optPool(), lv: () => null }; } })();
+    const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? kkS(w.w, w.kk) : '', src: w, ps: psOf(w), lv: OP.lv(w) });
+    const words = raw.map(toP).filter(w => !only || only.has(w.w));
     if (!words.length || !window.Practice) { if (onFinish) onFinish(); return 'next'; }
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     card.classList.add('prac');
@@ -4568,7 +4594,7 @@
       example: pw => { const w = pw.src || {}; return w.ex ? { en: w.ex, zh: w.exzh, form: w.form, clip: null } : null; }, cloze: false,
       canWord: t => { const b = t.toLowerCase(); return !!((b.length > 2 && lemmaOf(b)) || (exInfo(t) || {}).id); },
       onWord: (t, el, pw) => { const bare = t.toLowerCase(); wordPop(lemmaOf(bare) || (exInfo(t) || {}).lem || bare, el, pw.src); },
-      pool: optPool().map(toP),
+      pool: OP.list.map(toP),
       speak: x => sayW(x.src),
       hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧

@@ -138,9 +138,18 @@
   function options(P, w, key) {
     const val = (x) => (key === "zh" ? zh1(x.zh) : x.w);
     const right = val(w), seen = new Set([right.toLowerCase()]);
-    const pool = shuffle(P.pool.filter((x) => x.w !== w.w && val(x)));
-    // English choices: prefer the same first letter and a similar length (like 單字王)
-    if (key !== "zh") pool.sort((a, b) => ((b.w[0] === w.w[0]) + (Math.abs(b.w.length - w.w.length) <= 3)) - ((a.w[0] === w.w[0]) + (Math.abs(a.w.length - w.w.length) <= 3)));
+    // 意思重疊（也算對）的不要：每個意思拆開，一樣、包含、或有兩個字連在一起相同就算重疊
+    const sens = (x) => String(x.zh || "").split(/\n|；|;|，|,|、|\//).map((t) => t.replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, "").replace(/[（(][^）)]*[）)]/g, "").replace(/[^\u3400-\u9fff]/g, "")).filter(Boolean);
+    const ws = sens(w), lw = w.w.toLowerCase();
+    const near = (x) => { const lx = x.w.toLowerCase(); if (lx === lw || [lw + "s", lw + "es", lw + "ed", lw + "d", lw + "ing"].includes(lx) || [lx + "s", lx + "es", lx + "ed", lx + "d", lx + "ing"].includes(lw)) return true;
+      for (const a of sens(x)) for (const b of ws) { if (a === b || a.includes(b) || b.includes(a)) return true; for (let i = 0; i + 2 <= a.length; i++) if (b.includes(a.slice(i, i + 2))) return true; }
+      return false; };
+    const pool0 = shuffle(P.pool.filter((x) => x.w !== w.w && val(x))), pool1 = pool0.filter((x) => !near(x));
+    const pool = pool1.length >= 3 ? pool1 : pool0;
+    // 分數：詞性一樣、同字庫、程度相近（同課或前幾課）優先；英文選項再看開頭字母和長度（like 單字王）
+    const sc = (x) => (w.ps && x.ps === w.ps ? 4 : 0) + (w.lv && x.lv && x.lv[0] === w.lv[0] ? 2 + (w.lv[1] - x.lv[1] >= -30 && w.lv[1] - x.lv[1] <= 150 ? 3 : 0) : 0)
+      + (key !== "zh" ? (x.w[0] === w.w[0]) + (Math.abs(x.w.length - w.w.length) <= 3) : 0);
+    pool.sort((a, b) => sc(b) - sc(a));
     const out = [right];
     for (const x of pool) {
       const v = val(x);
