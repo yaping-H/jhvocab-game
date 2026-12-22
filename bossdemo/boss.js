@@ -39,7 +39,15 @@
     ITEMS.length = 0; (MY.items || []).forEach(x => ITEMS.push({ k: x.k, ic: x.ic, n: x.n, q: +x.q || 1, d: x.d, v: +x.v || 0 }));
     if (MY.ys) { YS.s = +MY.ys.s || 0.2; YS.q = +MY.ys.q || 3; YS.fr = MY.ys.fr ? 1 : 0; }
   }
-  const HEALS = { rb: '🔴 紅豆丹', heal: '🌿 回春丹', tea: '🍃 葉療茶' };
+  // 2026-12-22 使用者「贏了可以說 你要挑戰真實魔王嗎 會真的扣」「試玩魔王不是他 真實魔王才是他的玩偶」：
+  // MODE＝phantom（試玩：魔王的幻影、白天練功場）／real（真實魔王：暗紅、登場動畫、用掉的背包道具回遊戲那邊才扣）；沒開預覽＝''（照舊）
+  const MODE = MY && (MY.mode === 'real' || MY.mode === 'phantom') ? MY.mode : '';
+  const REALK = { rb: 1, tea: 1, fire: 1, dyheal: 1, dyatk: 1, dydef: 1, dyspd: 1, dyarm: 1 };   // 真實魔王會扣的消耗品（每場送的掌心雷、回春丹不扣；霧隱衣是衣服、御時術是功法，都不扣）
+  const HEALS = { rb: '🔴 紅豆丹', heal: '🌿 回春丹', tea: '🍃 葉療茶', dyheal: '💊 補血丹' };
+  const HEALK = { rb: 1, tea: 1, dyheal: 1 };   // 傷藥（打贏要不要還，看 MY.refund：none 都不還／heal 只還傷藥／all 全部還）
+  const REFUND = MY && (MY.refund === 'heal' || MY.refund === 'all') ? MY.refund : 'none';
+  const refunds = k => REFUND === 'all' || (REFUND === 'heal' && HEALK[k]);
+  const refundTxt = () => REFUND === 'all' ? '打贏的話，用掉的道具全部還給你' : REFUND === 'heal' ? '打贏的話，用掉的傷藥（紅豆丹、葉療茶、補血丹）會還給你' : '';
 
   let S, TOK = 0, raf = 0;
   const timers = new Set();
@@ -48,21 +56,24 @@
 
   function init() {
     TOK++; timers.forEach(clearTimeout); timers.clear(); cancelAnimationFrame(raf);
-    S = { hp: ME.hp, bhp: BOSS.hp, pos: 'c', phase: 'idle', it: Object.fromEntries(ITEMS.map(x => [x.k, x.q])), fireN: 0, cloak: false, ysOn: 0, ysFirst: true, frz: false, over: false, ready: false,
-      danger: null, strikeAt: 0, lastMove: 0, onHold: null, onRelease: null, onTap: null, round: 0, st: { perfect: 0, heavy: 0, crit: 0, counter: 0, hits: 0 } };
+    S = { hp: ME.hp, bhp: BOSS.hp, pos: 'c', phase: 'idle', it: Object.fromEntries(ITEMS.map(x => [x.k, x.q])), fireN: 0, atkX: 1, defN: 0, armX: 1, cloak: false, ysOn: 0, ysFirst: true, frz: false, over: false, ready: false,
+      used: {}, danger: null, strikeAt: 0, lastMove: 0, onHold: null, onRelease: null, onTap: null, round: 0, st: { perfect: 0, heavy: 0, crit: 0, counter: 0, hits: 0 } };
     $('#over').hidden = true; $('#boss').className = 'boss'; $('#arena').className = 'arena'; $('#arena').style.setProperty('--k', 1);
     $('#bossIn').innerHTML = svg(SPR.boss); $('#me').innerHTML = MY && /^\s*<svg[\s>]/.test(MY.pic || '') ? MY.pic : svg(SPR.me); $('#me').className = MY && MY.pic ? 'me mine' : 'me';
     $('#fx').innerHTML = ''; $('#pill').hidden = true; $('#big').hidden = true;
     document.querySelectorAll('.cell').forEach(c => (c.className = 'cell'));
     place(); bars(); items();
-    log('星錘霸主擋在山頂。這一場不考英文，靠技巧和道具！');
+    log(MODE === 'phantom' ? '練功場上出現了星錘霸主的幻影。先跟幻影練練手！' : MODE === 'real' ? '真正的星錘霸主降臨了！' + (REFUND === 'all' ? '打贏的話用掉的道具全部還你，輸了或逃跑才會扣。' : '這一場用掉的道具會扣。') : '星錘霸主擋在山頂。這一場不考英文，靠技巧和道具！');
+    if (MODE) { document.body.classList.add(MODE); $('#foeName').textContent = MODE === 'phantom' ? '星錘霸主・幻影（試玩）' : '星錘霸主'; }
+    if (MODE === 'phantom' && !$('#dojo')) $('#arena').insertAdjacentHTML('afterbegin', '<div class="dojo" id="dojo"><i class="post p1"></i><i class="post p2"></i><i class="post p3"></i><span class="flag f1">🚩</span><span class="flag f2">🚩</span></div>');
+    if (MODE === 'real') { const b = $('#boss'); b.classList.add('enter'); setTimeout(() => { b.classList.remove('enter'); shake(); }, 1100); const bg = $('#big'); bg.classList.add('rw'); big('真實挑戰・道具會消耗'); setTimeout(() => { if (bg.textContent === '真實挑戰・道具會消耗') { big(''); bg.classList.remove('rw'); } }, 2200); }
     // 2026-12-21 使用者「還沒開始的時候為什麼有一排道具已經可以用了?」：開戰前道具變灰不能按，先看玩法
-    $('#act').innerHTML = `<div class="hint how"><div>🧪 <b>試玩期</b>：用活動券入場，打贏 💰 3,500，用的丹藥、道具都不會少</div><div>🔁 <b>輪流打</b>：魔王先出招 → 你閃躲 → 輪到你攻擊一次 → 再換魔王</div>
+    $('#act').innerHTML = `<div class="hint how">${MODE === 'real' ? '<div style="color:#c92a2a">⚠️ <b style="color:#c92a2a">真實挑戰</b>：戰鬥中用掉的丹藥、道具會真的從背包扣（每場送的掌心雷、回春丹不扣）' + (refundTxt() ? '；' + refundTxt() : '') + '</div>' : MODE === 'phantom' ? '<div>🧪 <b>試玩</b>：跟魔王的幻影打，打贏 💰 3,500，用的丹藥、道具都不會少</div>' : '<div>🧪 <b>試玩期</b>：用活動券入場，打贏 💰 3,500，用的丹藥、道具都不會少</div>'}<div>🔁 <b>輪流打</b>：魔王先出招 → 你閃躲 → 輪到你攻擊一次 → 再換魔王</div>
       <div>🏃 <b>閃躲</b>：地上亮紅色＝要被打到，按右下角 <b>✚ 方向鍵</b>（或在畫面上滑動；電腦用方向鍵／WASD）閃到安全的格子</div>
       <div>⚔ <b>蓄力</b>：輪到你時按住 ⚔，指針到<b style="color:#e8590c">金色</b>放開＝重擊</div>
       <div>🎯 <b>破綻</b>：魔王出完招後有時會閃光，1 秒內點金色的 ✦＝暴擊</div>
       <div>🎒 <b>道具</b>：開戰後隨時都能按（掌心雷＝馬上打魔王 15 點）</div></div><button class="start" id="go">開始</button>`;
-    $('#go').onclick = () => loop();
+    $('#go').onclick = () => { if (MODE === 'real') stMark(); loop(); };
   }
 
   /* ---------- 畫面 ---------- */
@@ -74,9 +85,9 @@
   function place() { const [x, y] = CELLS[S.pos]; const m = $('#me'); m.style.left = x * 74 + 'px'; m.style.top = y * 74 + 'px'; }
   function pop(cls, txt, tag) { const d = document.createElement('div'); d.className = 'dmg ' + cls; d.innerHTML = (tag ? `<small>${tag}</small>` : '') + txt; $('#fx').appendChild(d); setTimeout(() => d.remove(), 900); }
   function items() {
-    $('#demonote').textContent = MY ? (S.ready ? '🎒 你的戰鬥道具（用了不會少）' : '🎒 你的戰鬥道具・開戰後才能用') : S.ready ? '🎒 示範道具（不是你的背包，用了不會少你的東西）' : '🎒 示範道具・開戰後才能用（不是你的背包）';
+    $('#demonote').textContent = MODE === 'real' ? (S.ready ? '🎒 你的戰鬥道具（⚠️ 用了會從背包扣）' : '🎒 你的戰鬥道具・開戰後才能用（用了會扣）') : MY ? (S.ready ? '🎒 你的戰鬥道具（用了不會少）' : '🎒 你的戰鬥道具・開戰後才能用') : S.ready ? '🎒 示範道具（不是你的背包，用了不會少你的東西）' : '🎒 示範道具・開戰後才能用（不是你的背包）';
     $('#items').classList.toggle('pre', !S.ready);
-    $('#items').innerHTML = ITEMS.map(x => { const on = x.k === 'ys' && S.ysOn > 0; return `<button class="it ${x.k === 'ys' ? 'ys' : ''} ${on ? 'on' : ''}" data-k="${x.k}" ${!S.ready || S.over || !S.it[x.k] || on || (x.k === 'cloak' && S.cloak) || (HEALS[x.k] && S.hp >= ME.hp) ? 'disabled' : ''} title="${x.d}"><span class="ic">${x.ic}</span>${x.n}<span class="q">${on ? `剩 ${S.ysOn} 回合` : '×' + S.it[x.k]}</span></button>`; }).join('');
+    $('#items').innerHTML = ITEMS.map(x => { const on = x.k === 'ys' && S.ysOn > 0; return `<button class="it ${x.k === 'ys' ? 'ys' : ''} ${on ? 'on' : ''}" data-k="${x.k}" ${!S.ready || S.over || !S.it[x.k] || on || ((x.k === 'cloak' || x.k === 'dyspd') && S.cloak) || (x.k === 'dyatk' && S.atkX > 1) || (x.k === 'dydef' && S.defN > 0) || (x.k === 'dyarm' && S.armX < 1) || (HEALS[x.k] && S.hp >= ME.hp) ? 'disabled' : ''} title="${x.d}"><span class="ic">${x.ic}</span>${x.n}<span class="q">${on ? `剩 ${S.ysOn} 回合` : '×' + S.it[x.k]}</span></button>`; }).join('');
     document.querySelectorAll('.it').forEach(b => (b.onclick = e => { e.stopPropagation(); use(b.dataset.k); }));
   }
   function shake() { const a = $('#arena'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
@@ -85,6 +96,7 @@
   /* ---------- 傷害 ---------- */
   function hitBoss(n, tag, plain) {
     if (S.fireN > 0) { n = Math.round(n * 1.3); S.fireN--; tag = (tag ? tag + '・' : '') + '🔥火種'; }
+    if (!plain && S.atkX > 1) n = Math.round(n * S.atkX);
     if (!plain && X.crit && Math.random() < X.crit) { n = Math.round(n * 1.5); tag = (tag ? tag + '・' : '') + '👂神識暴擊'; }
     if (!plain && X.zj && Math.random() < X.zj) { const e = Math.max(1, Math.round(n * 0.5)); n += e; tag = (tag ? tag + '・' : '') + '📜字訣多一擊'; }
     S.bhp -= n; bars(); bossAnim('hurt'); pop('foe', '-' + n, tag || '');
@@ -93,6 +105,8 @@
   }
   function hitMe(n, why) {
     if (X.red) n = Math.max(1, Math.round(n * (1 - X.red)));
+    if (S.armX < 1) n = Math.max(1, Math.round(n * S.armX));
+    if (S.defN > 0) { n = Math.max(1, Math.round(n * 0.5)); S.defN--; why = (why ? why + '・' : '') + '🛡️金剛丹'; }
     S.hp -= n; S.st.hits++; bars(); shake(); pop('me', '-' + n, why || '');
     const m = $('#me'); m.classList.remove('hit'); void m.offsetWidth; m.classList.add('hit');
     if (navigator.vibrate) try { navigator.vibrate(60); } catch (e) { /* */ }
@@ -159,7 +173,7 @@
     shake();
     let perfect = false;
     if (S.danger.has(S.pos)) {
-      if (S.cloak) { S.cloak = false; $('#me').classList.remove('mist'); pop('me good', '閃過', '🌫️ 霧隱衣'); items(); }
+      if (S.cloak) { S.cloak = false; $('#me').classList.remove('mist'); pop('me good', '閃過', S.cloakBy || '🌫️ 霧隱衣'); S.cloakBy = ''; items(); }
       else hitMe(p.slam ? BOSS.slam : BOSS.hit, '');
     } else if (S.lastMove && S.strikeAt - S.lastMove <= PERFECT * K()) { perfect = true; S.st.perfect++; pop('me good', '完美閃躲！', ''); slowmo(); }
     else pop('me good', '閃開了', '');
@@ -229,7 +243,11 @@
     if (HEALS[k]) { if (S.hp >= ME.hp) return; const it = ITEMS.find(x => x.k === k), v = (it && it.v) || 10; S.hp = Math.min(ME.hp, S.hp + v); bars(); pop('me good', '+' + v, HEALS[k]); }
     else if (k === 'tl') { hitBoss(15, '⚡ 掌心雷', true); }
     else if (k === 'fire') { S.fireN = 3; log('🔥 吃下火種，接下來 3 擊 ×1.3！'); }
-    else if (k === 'cloak') { if (S.cloak) return; S.cloak = true; $('#me').classList.add('mist'); log('🌫️ 披上霧隱衣，下一擊會自動閃過'); }
+    else if (k === 'dyatk') { if (S.atkX > 1) return; S.atkX = 1.2; log('💪 吞下狂力丹，這一場攻擊 ×1.2！'); }
+    else if (k === 'dydef') { if (S.defN > 0) return; S.defN = 3; log('🛡️ 吞下金剛丹，接下來 3 次受傷減半'); }
+    else if (k === 'dyarm') { if (S.armX < 1) return; S.armX = 0.8; log('📿 貼上護體符，這一場受傷 −20%'); }
+    else if (k === 'dyspd') { if (S.cloak) return; S.cloak = true; S.cloakBy = '💨 疾風丹'; $('#me').classList.add('mist'); log('💨 吞下疾風丹，下一擊會自動閃過'); }
+    else if (k === 'cloak') { if (S.cloak) return; S.cloak = true; S.cloakBy = '🌫️ 霧隱衣'; $('#me').classList.add('mist'); log('🌫️ 披上霧隱衣，下一擊會自動閃過'); }
     else if (k === 'ys') {
       if (S.ysOn > 0) return;
       S.ysOn = YS.q; const fr = S.ysFirst && YS.fr; S.ysFirst = false; if (fr) S.frz = true;
@@ -239,7 +257,10 @@
       pill();
     }
     S.it[k]--; items();
+    if (MODE === 'real' && REALK[k]) { S.used[k] = (S.used[k] || 0) + 1; res(false, { partial: 1 }); }   // 中途離開也照已經用掉的扣
   }
+  function res(win, extra) { if (!RUN) return; const v = JSON.stringify({ run: RUN, win: !!win, real: MODE === 'real' ? 1 : 0, used: S.used, ...(extra || {}) });
+    try { sessionStorage.setItem('bd:res', v); } catch (e) { /* */ } try { localStorage.setItem('bd:res', v); } catch (e) { /* */ } }   // localStorage：關掉分頁也留得住，下次回遊戲照扣（沒打完＝輸）
   function pill() { const p = $('#pill'); p.hidden = !(S.ysOn > 0); p.textContent = `⏳ 御時術・剩 ${S.ysOn} 回合`; }
   function tickYs() {
     if (S.ysOn <= 0) return;
@@ -264,22 +285,29 @@
     document.querySelectorAll('.target').forEach(t => t.remove());
     if (win) $('#boss').classList.add('down');
     // 從遊戲入場（?run=）：結果先放 sessionStorage，回到遊戲那邊對上一次性 id 才發金幣（這頁不碰存檔）
-    if (RUN) try { sessionStorage.setItem('bd:res', JSON.stringify({ run: RUN, win: !!win })); } catch (e) { /* */ }
+    res(win);
     setTimeout(() => {
       const o = $('#over'); o.hidden = false;
-      o.innerHTML = `<div class="box ${win ? 'win' : ''}"><h2>${win ? '🏆 打倒星錘霸主！' : '💫 被打倒了'}</h2>
+      const nm = ([k, n]) => { const it = ITEMS.find(x => x.k === k); return it ? `${it.ic} ${it.n} ×${n}` : ''; }, U = Object.entries(S.used);
+      const usedTxt = U.filter(([k]) => !(win && refunds(k))).map(nm).filter(Boolean).join('、'), backTxt = win ? U.filter(([k]) => refunds(k)).map(nm).filter(Boolean).join('、') : '';
+      const ask = MODE === 'phantom' && win && MY.realOk;
+      o.innerHTML = `<div class="box ${win ? 'win' : ''} ${MODE}"><h2>${win ? '🏆 打倒星錘霸主！' : '💫 被打倒了'}</h2>
         <p>完美閃躲 ${S.st.perfect} 次・反擊 ${S.st.counter} 次・重擊 ${S.st.heavy} 次・暴擊 ${S.st.crit} 次</p>
         <p>被打中 ${S.st.hits} 次・打了 ${S.round} 回合</p>
-        ${RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">🎁 回魔王列表領獎勵<br><small>試玩期：打贏 💰 3,500</small></p>' : '<p style="opacity:.7">打輸沒有獎勵，下次加油！</p>')
+        ${MODE === 'real' ? `<p class="used">🎒 這場用掉：${usedTxt || (backTxt ? '沒有' : '沒有用到背包的道具')}${usedTxt ? '<br><small>（回到遊戲會從背包扣掉）</small>' : ''}${backTxt ? `<br>💚 打贏了，還給你：${backTxt}` : ''}</p>` : ''}
+        ${MODE === 'real' && win ? `<p style="font-size:20px;font-weight:800;color:#ffd43b">🎁 回魔王列表領獎勵<br><small>${MY.first ? '第一次打倒真實魔王：' + (MY.firstTxt || '大獎') + '！' : '打贏 💰 ' + (MY.realWin || 7000).toLocaleString()}</small></p>` : ''}
+        ${ask ? '<p style="font-size:16px;font-weight:800;color:#e67700;margin:4px 0">🎁 試玩打贏 💰 3,500</p><div class="ask">⚔ 你要挑戰真實魔王嗎？<small>真實魔王戰鬥中用掉的丹藥、道具會從背包扣：' + (refundTxt() || '不管輸贏都會扣') + '（每場送的掌心雷、回春丹不扣）。也要用 1 次入場。第一次打贏有大獎！</small></div><button id="real" class="real">⚔ 挑戰真實魔王</button> <button id="back2" class="b2">先不要</button>' : ''}
+        ${ask || (MODE === 'real' && win) ? '' : RUN ? (win ? '<p style="font-size:20px;font-weight:800;color:#e67700">🎁 回魔王列表領獎勵<br><small>試玩期：打贏 💰 3,500</small></p>' : '<p style="opacity:.7">打輸沒有獎勵，下次加油！</p>')
           : '<p style="opacity:.7">試玩版：不會存檔，角色和道具都是示範數值</p>'}
-        ${RUN ? '<button id="back2" class="b2">回魔王列表' + (win ? '・領獎勵' : '') + '</button> <button id="again">再玩一次（再用 1 次）</button>'
+        ${ask ? '<br><button id="again" class="b2" style="font-size:14px;padding:6px 14px">再玩一次試玩（再用 1 次）</button>' : RUN ? '<button id="back2" class="b2">回魔王列表' + (win ? '・領獎勵' : '') + '</button> <button id="again">' + (MODE === 'real' ? '再挑戰一次' : '再玩一次') + '（再用 1 次）</button>'
           : '<button id="again">再玩一次</button>' + (RET ? ' <button id="back2" class="b2">回魔王列表</button>' : '')}</div>`;
       $('#again').onclick = () => {
         if (!RUN) { init(); loop(); return; }
-        try { sessionStorage.setItem('bd:res', JSON.stringify({ run: RUN, win: !!win, again: 1 })); } catch (e) { /* */ }
+        res(win, { again: 1 });
         location.assign(RET);   // 回遊戲那邊：先領這場的金幣，再問要不要用 1 次／1 張券
       };
       if (RET) $('#back2').onclick = () => location.assign(RET);
+      if (ask) $('#real').onclick = () => { res(win, { next: 'real' }); location.assign(RET); };
     }, 700);
   }
 
@@ -323,4 +351,19 @@
     $('#back').addEventListener('click', e => { if (S.phase !== 'idle' && !S.over && !confirm('現在離開算放棄這一場（用掉的次數不會退回），確定嗎？')) e.preventDefault(); });
   }
   init();
+  // 真實魔王：一場只能開打一次（審查：重新整理會把用掉的道具歸零、還能無限重打）。開打時記 bd:st:<run>；再載入這一頁＝這場算結束（照已經用掉的扣）
+  function stMark() { try { sessionStorage.setItem('bd:st:' + RUN, '1'); localStorage.setItem('bd:st:' + RUN, '1'); } catch (e) { /* */ } }
+  if (MODE === 'real') {
+    let st = '', old = null;
+    try { st = sessionStorage.getItem('bd:st:' + RUN) || localStorage.getItem('bd:st:' + RUN) || ''; } catch (e) { /* */ }
+    for (const sto of [sessionStorage, localStorage]) try { const r = JSON.parse(sto.getItem('bd:res') || 'null'); if (r && r.run === RUN && !old) old = r; } catch (e) { /* */ }
+    if (st || (old && !old.partial)) {
+      S.over = true; S.phase = 'over'; S.used = (old && old.used) || {};
+      if (st !== 'done' && (!old || old.partial)) res(false);   // done＝遊戲那邊已經結算過   // 沒打完＝輸，照已經用掉的扣
+      const o = $('#over'); o.hidden = false;
+      o.innerHTML = `<div class="box real"><h2>⚔ 這一場已經結束了</h2><p>真實魔王一場只能打一次，重新整理或回上一頁就算這一場結束${old && old.win ? '' : '（算輸）'}。</p>
+        <button id="back2" class="b2">回魔王列表</button></div>`;
+      $('#back2').onclick = () => location.assign(RET || '../');
+    }
+  }
 })();
