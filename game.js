@@ -1566,7 +1566,32 @@ const Game = (() => {
     const old = Date.now() - 30 * 864e5, K = {}; for (const [k, t] of Object.entries(G.bdOk || {})) if (t > old) K[k] = t; K[id] = Date.now(); G.bdOk = K;
     bdDone(id);
   }
+  // 2026-12-23 兩台幾秒內各領一場：存檔同步是「後存的那份為準」，另一台領的金幣、靈石、稱號就不見了。
+  //   每次領獎（和第一次打贏的二選一）把「這次多了／少了什麼」記在 G.bdGot[key]＝{t, d: {欄位: 差多少}, ow: [新裝備]}，
+  //   同步時另一份有、這份沒有的 key 補加上去（每個 key 只加一次）
+  const BD_LX = new Set(['bdOk', 'bdRuns', 'bdRun', 'bdGot', 'acx', 'hg', 'hgu', 'bdg', 'bdu', 'bdtw', 'bdw1', 'bdrw1', 'bdTitle', 'bdPicked', 'bdl2w1', 'bdTitle2']);
+  const bdSnap = () => JSON.parse(JSON.stringify(G));
+  const bdNum = x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 1e12;   // 時間戳記不算
+  function bdLedger(key, before) {
+    const d = {};
+    for (const [k, v] of Object.entries(G)) {
+      if (BD_LX.has(k)) continue; const b = before[k];
+      if (bdNum(v)) { const x = v - (bdNum(b) ? b : 0); if (x) d[k] = x; }
+      else if (v && typeof v === 'object' && !Array.isArray(v)) for (const [q, n] of Object.entries(v)) if (bdNum(n)) { const x = n - (b && bdNum(b[q]) ? b[q] : 0); if (x) d[k + '|' + q] = x; }
+    }
+    const ow = (G.owned || []).filter(i => !(before.owned || []).includes(i));
+    if (!Object.keys(d).length && !ow.length) return;
+    const old = Date.now() - 30 * 864e5, L = {}; for (const [k, e] of Object.entries(G.bdGot || {})) if (e && e.t > old) L[k] = e;
+    L[key] = { t: Date.now(), d, ...(ow.length ? { ow } : {}) }; G.bdGot = L;
+  }
   function bdClaim() {
+    let has = false; for (const sto of [sessionStorage, localStorage]) { try { has = has || !!sto.getItem('bd:res'); } catch (e) { /* */ } }
+    if (!has) return null;
+    const snap = bdSnap(), out = bdClaim0();
+    bdLedger('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), snap); save(true);
+    return out;
+  }
+  function bdClaim0() {
     // 審查修正（2026-12-22）：sessionStorage、localStorage 分開看；只拿走對得上「還沒領的那一場」的結果（對不上的留著，不會被別的分頁吃掉）
     let r = null, run = null;
     for (const sto of [sessionStorage, localStorage]) {
@@ -1652,6 +1677,8 @@ const Game = (() => {
         <div class="center" style="padding:10px 0">${LS.icon(F.lsName, 96)}</div><p class="center" style="margin:0">已經放進靈石袋</p>
         <div class="row" style="justify-content:center"><button class="btn primary big" id="gBdOk2">太好了！</button></div></div>`, { crumb: '第一次打贏' });
       $('#gBdOk2').onclick = next; };
+    // 二選一也記帳（key 固定 'pick1'：兩台各選一次，同步時只會補一份）
+    for (const bid of ['gBdPc', 'gBdPl']) { const bt = $('#' + bid), f = bt.onclick; bt.onclick = e => { if (!bdPending()) return f(e); const sn = bdSnap(), res = f(e); bdLedger('pick1', sn); save(true); return res; }; }
   }
   function bdChestShow(got, next, usedTxt, first, l2) {   // 第一次打贏的開箱儀式（l2＝第二層）
     screen(`<div class="stack g-page g-chest-page">
