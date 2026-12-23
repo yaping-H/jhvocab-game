@@ -41,6 +41,10 @@
     x.d = x.d || {};
     const m = x.d[dev] = x.d[dev] || {};
     m[t] = (m[t] || 0) + n;
+    { // EXCOIN20261223 段考：記下這台領過金幣的題，兩台同時答同一題時 sync.js 會扣掉重複的
+      const e = String(k).match(/^exam:([^:]+):([\d.]+)$/);
+      if (e) { const o = (x.ex = x.ex || {})[e[1]] = (x.ex || {})[e[1]] || {}, a = String(o[dev] || '').split(''); for (const q of e[2].split('.').map(Number)) { const i = (q - 1) >> 2; while (a.length <= i) a.push('0'); a[i] = (parseInt(a[i], 16) | (1 << ((q - 1) & 3))).toString(16); } o[dev] = a.join(''); }
+    }
     localStorage.setItem(KEY, JSON.stringify(x));
     hud(true);
     float(n);

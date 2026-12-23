@@ -172,7 +172,16 @@
       for (const k of Object.keys(v)) if (typeof v[k] === 'number' && (+v[k] || 0) > (o[k] || 0)) o[k] = +v[k];
       if (Array.isArray(v.pz) && v.pz.length > (o.pz || []).length) o.pz = v.pz.slice();
     }
-    return Object.keys(s).length ? { d, s } : { d };
+    // EXCOIN20261223 段考金幣：同一題每台都領過的，只算一份（每次從頭算）
+    const ex = {}; let dup = 0; delete d.exdup;
+    for (const src of [(x || {}).ex || {}, (y || {}).ex || {}]) for (const [id, dv] of Object.entries(src)) for (const [dev, h] of Object.entries(dv || {})) {
+      const o = ex[id] = ex[id] || {}, p = String(o[dev] || ''), q = String(h || ''); let r = '';
+      for (let i = 0; i < Math.max(p.length, q.length); i++) r += ((parseInt(p[i] || '0', 16) || 0) | (parseInt(q[i] || '0', 16) || 0)).toString(16);
+      o[dev] = r;
+    }
+    for (const dv of Object.values(ex)) { const hs = Object.values(dv); for (let i = 0; i < Math.max(0, ...hs.map(h => h.length)); i++) for (let b = 1; b < 16; b <<= 1) dup += Math.max(0, hs.filter(h => (parseInt(h[i] || '0', 16) || 0) & b).length - 1); }
+    if (dup) d.exdup = { all: -1000 * dup };
+    return { d, ...(Object.keys(s).length ? { s } : {}), ...(Object.keys(ex).length ? { ex } : {}) };
   }
   // 小說（2026-12-20 使用者：小說獎品重複拿、進度每次回到第一章）：以前同步時這些都被丟掉
   //   novelq 每題金幣拿過了、novelqd 每章答完拿過獎品了（兩邊聯集，留比較早的）；novelqp 每章測驗讀到第幾頁（頁數取大、答過的題目聯集）；novelLast 最後讀的章（誰後讀用誰的）
