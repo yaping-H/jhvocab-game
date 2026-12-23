@@ -316,6 +316,14 @@
     // 2026-12-21：每一式第一次練完（fd，御時碎片照這個算）兩台聯集；舊的御時碎片 ys 取大的、ysm 聯集（以前只留這台的）
     const fd = { ...(gy.fd || {}), ...(gx.fd || {}) }, ysm = { ...(gy.ysm || {}), ...(gx.ysm || {}) };
     const extra = { ...(Object.keys(fd).length ? { fd } : {}), ...(Object.keys(ysm).length ? { ysm } : {}), ...((gx.ys != null || gy.ys != null) ? { ys: Math.max(+gx.ys || 0, +gy.ys || 0) } : {}) };
+    /*catch1223*/ // 接答案：最高分取大的、接過的式聯集、今天有獎勵的局數取大的（不是同一天留比較晚的那天）
+    const cgb = { ...(gy.cgb || {}) }; for (const [k, v] of Object.entries(gx.cgb || {})) cgb[k] = Math.max(+cgb[k] || 0, +v || 0);
+    const cgf = { ...(gy.cgf || {}), ...(gx.cgf || {}) }, dn = d => String(d || '').split('-').reduce((a, n) => a * 100 + (+n || 0), 0);
+    const cgOk = c => (c && dn(c.d) <= dn(((t) => t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate())(new Date(Date.now() + 864e5))) ? c : null), dx = cgOk(gx.cgd), dy = cgOk(gy.cgd);   // 時鐘調到未來的那台不算
+    const cgd = !dx ? dy : !dy ? dx : dx.d === dy.d ? { d: dx.d, n: Math.max(+dx.n || 0, +dy.n || 0) } : dn(dx.d) > dn(dy.d) ? dx : dy;
+    const cgw = { ...(gy.cgw || {}) }; for (const [k, v] of Object.entries(gx.cgw || {})) if (!cgw[k] || (+v[1] || 0) >= (+cgw[k][1] || 0)) cgw[k] = v;
+    if (gx.cgd || gy.cgd) extra.cgd = null;
+    Object.assign(extra, Object.keys(cgw).length ? { cgw } : {}, Object.keys(cgb).length ? { cgb } : {}, Object.keys(cgf).length ? { cgf } : {}, cgd ? { cgd } : {});
     return { gram: { ...gy, ...gx, m, ...extra } };
   }
   // 龜石、御時術、御字術（2026-12-21）：龜石 gs 留比較早拿到的那一份（gsw 跟著它）、gss 儀式看過任一台就算；

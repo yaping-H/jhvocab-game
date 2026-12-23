@@ -2521,14 +2521,16 @@ window.Gram = (() => {
     let last = '', html = '';
     for (const x of rows) {
       if (x[v][0] + '|' + x[v][1] !== bk) continue;
-      const ln = lesName(v, x[v]); if (ln !== last) { html += `<div class="gr-les">${ln}</div>`; last = ln; }
+      const ln = lesName(v, x[v]); if (ln !== last) { const cg = cgForms(v, x[v]).length > 0, cb = (g.cgb || {})[cgKey(v, x[v])]; html += `<div class="gr-les"${cg ? ' style="display:flex;align-items:center;gap:10px"' : ''}>${ln}${cg ? `<button class="btn" data-cg="${x[v].join('.')}" style="margin-left:auto;padding:8px 14px;border-color:#8a5a1f;background:#fff3d1;font-weight:700">🎮 玩這一課${cb ? `・最高 ${cb.toLocaleString()} 分` : ''}</button>` : ''}</div>`; last = ln; }
       const i = x.id ? MOVES.findIndex(m => m.id === x.id) : -1;
       if (i < 0) { html += `<div class="gr-mv gr-off"><span class="gr-ic">🔒</span><span><span class="small">${esc(x.t)}</span><br><span class="muted small">招式準備中</span></span></div>`; continue; }
       const m = MOVES[i], r = g.m[m.id];
       const tag = r && r.at > 0 ? `<span class="gr-tag gr-due">${r.at >= m.forms.length ? '接著做總複習' : `接著練第 ${r.at + 1} 式`}</span>` : due(r) ? '<span class="gr-tag gr-due">該複習了</span>' : r && r.ok ? '<span class="gr-tag gr-ok">✓ 練熟</span>' : r ? `<span class="gr-tag gr-new">總複習最好 ${r.best}/${r.of || m.forms.length}</span>` : '';
       html += `<button class="gr-mv" data-i="${i}"><span class="gr-ic">${m.ic || ['🗣️', '📯', '💪', '⏳'][i] || '📜'}</span><span><b>${m.name}</b>${tag}<br><span class="small">${esc(m.sub)}</span></span></button>`;
     }
+    const cgA = cgCur(v), cgB = cgA && (g.cgb || {})[cgKey(v, cgA)];
     root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>
+      ${cgA ? `<button class="btn big" data-cg="${cgA.join('.')}" style="width:100%;min-height:76px;border:3px solid #8a5a1f;border-radius:16px;background:#ffd45e;color:#2b2110;font-weight:800;font-size:24px;line-height:1.3;margin:6px 0">🎮 純玩遊戲<span style="display:block;font-size:16px;font-weight:600">${lesName(v, cgA)}・接住對的答案${cgB ? `・最高 ${cgB.toLocaleString()} 分` : ''}</span></button>` : ''}
       <details class="gr-yu small"><summary><b>${lvName(L)}</b>${L < 10 ? `・還差 ${nextNeed()} 招` : ''}<span class="gr-sm">說明</span></summary>每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。練熟的招越多，<b>御字術</b>層數越高（國中 64 招到第 6 層，高中練完才走完 10 層）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>${lvName(L)}</b>（已練熟 ${movesDone()} 招${L < 10 ? `，下一層需 ${LV_NEED[L]} 招，還差 ${nextNeed()} 招` : ''}）</details>
       ${(() => { const Y = YI(), t = Y && window.CnnRead && CnnRead.ysLine ? CnnRead.ysLine() : ''; return t ? `<div class="small" style="margin:4px 0;color:#1c3f8a">⏳ ${t}</div>` : ''; })()}
       <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
@@ -2538,9 +2540,58 @@ window.Gram = (() => {
       <p class="muted small" style="margin:0">照${VERS[v]}的課次排。</p>`;
     // 2026-12-20 使用者：第一次練直接進第 1 式的字卡；練完一次以後才出現總覽（複習、選式）
     root.querySelectorAll('.gr-mv[data-i]').forEach(b => (b.onclick = () => openMove(MOVES[+b.dataset.i])));   // 2026-12-20：中途離開，下次從那一式接著練
+    root.querySelectorAll('[data-cg]').forEach(b => (b.onclick = () => playCatch(v, b.dataset.cg.split('.').map(Number), home)));
     root.querySelectorAll('[data-gbk]').forEach(b => (b.onclick = () => { bkSel[v] = b.dataset.gbk; home(); }));
     root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; g2.qmv = 2; O.set(g2); home(); }));
     root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; O.set(g2); home(); }));
+  }
+  /*catch1223*/ // 接答案（2026-12-23 使用者的朋友 KATE 的點子「答案從天而降，答錯三題就結束」）：每課一局 10 題，遊戲本體在 catch.js
+  //   純玩不算練完文法的式，也不給修練點。存檔（只增不減，sync.js mergeGram 合併）：g.cgw[招:式]＝[1 上次接錯／0 後來接對了, 時間]、g.cgb[課]＝最高分、g.cgf[招:式]＝接過（再接金幣 200）、g.cgd＝今天有獎勵的局數
+  const CG_DAY = 3;   // 每天前 3 局有金幣和寶物，之後只算分數（2026-12-23）
+  const cgKey = (v, a) => v + '|' + a.join('.');
+  const cgRow = v => LIST.filter(x => x[v] && x.id).sort((a, b) => a[v][0] - b[v][0] || a[v][1] - b[v][1] || a[v][2] - b[v][2]);
+  const cgFs = xs => xs.flatMap(x => { const m = MOVES.find(y => y.id === x.id); return m ? m.forms.map((f, i) => [m.id, i]).filter(([, i]) => !m.forms[i].nogen) : []; });   // nogen 的式：錯的選項只是意思不對，不出
+  const cgForms = (v, a) => cgFs(LIST.filter(x => x.id && x[v] && x[v].join('.') === a.join('.')));   // 2026-12-23 使用者「純玩遊戲」：不用先練過，這一課全部的式都出；接錯就跳法卡
+  // 正在學的那一課：地圖／字庫走到哪一課；沒有就用第一個還沒練熟的招所在的課
+  function cgCur(v) { const c = curLes(), t = /^(高[一二三]|[七八九])([上下]) *第 *(\d+) *課/.exec(c.l || ''), g = st(), rows = cgRow(v);
+    if (t && { jhh: 'h', jhk: 'k', hsg: 'l' }[c.d] === v) { const a = [t[1][0] === '高' ? 10 + '一二三'.indexOf(t[1][1]) : 7 + '七八九'.indexOf(t[1]), t[2] === '下' ? 1 : 0, +t[3]]; if (cgForms(v, a).length) return a; }
+    const x = rows.find(y => !(g.m[y.id] || {}).ok && cgForms(v, y[v]).length) || rows[0]; return x && x[v]; }
+  // 10 題：以前接錯的式先出（最多 3 題）→ 這一課的式輪流 → 不夠再補學過的式、前面幾課的式
+  function cgItems(v, a) { const g = st(), w = g.cgw || {}, fd = g.fd || {}, rows = cgRow(v), all = cgFs(rows), out = [], seen = new Set();
+    const at = rows.findIndex(x => x[v].join('.') === a.join('.')), k = f => f[0] + ':' + f[1], prev = cgFs(rows.slice(0, Math.max(0, at)).reverse().slice(0, 6));
+    const add = (fs, n) => { if (n > 0 && fs.length) for (const x of CatchGame.fromGram({ MOVES }, fs, n + 4)) if (n > 0 && !seen.has(x.q)) { seen.add(x.q); out.push(x); n--; } };
+    const les = cgForms(v, a), lk = new Set(les.map(k));
+    add(all.filter(f => (w[k(f)] || [])[0] && (lk.has(k(f)) || fd[k(f)])), 3); add(les, 10 - out.length); add(all.filter(f => fd[k(f)]), 10 - out.length); add(prev, 10 - out.length);
+    return shuf(out); }
+  let cgP = null;
+  const cgLoad = () => (window.CatchGame ? Promise.resolve() : cgP || (cgP = new Promise(res => { const t = document.createElement('script'); t.src = 'catch.js?v=' + Date.now().toString(36).slice(0, -3); t.onload = () => res(); t.onerror = () => { cgP = null; res(); }; document.head.appendChild(t); })));
+  async function playCatch(v, a, back) {
+    clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
+    await cgLoad(); if (!window.CatchGame) return alert('遊戲載入失敗，請檢查網路後再試一次');
+    const key = cgKey(v, a), gm = hasGame() && Game.earn, t0 = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+    const used = () => { const c = st().cgd; return c && c.d === t0() ? c.n || 0 : 0; };
+    const mk = () => { const cf = st().cgf || {}; return cgItems(v, a).map(x => Object.assign(x, { again: !!cf[x.id + ':' + x.fi] })); };
+    let paid = false, on = false, rnd = 0, five = false, loot = [];
+    const fresh1 = () => { paid = false; five = false; loot = []; on = !!gm && used() < CG_DAY; const left = CG_DAY - used(); return { items: mk(), best: (st().cgb || {})[key] || 0, note: !gm ? '' : on ? `今天還有 ${left} 局有金幣和寶物。連對 5 題掉寶石，10 題全對再送靈石！` : '今天的 3 局獎勵拿完了，現在挑戰最高分！' }; };
+    const count = () => { if (paid) return; paid = true; const g = st(); rnd = used() + 1; g.cgd = { d: t0(), n: rnd }; O.set(g); };   // 接對第一題才算用掉一局
+    const items = fresh1(); if (!items.items.length) return alert('這一課沒有適合玩的題目，請選別課');
+    const bk = () => { if (root && root.isConnected) back(); };
+    const fin = r => { const g = st(); if (r.score > ((g.cgb || {})[key] || 0)) { g.cgb = Object.assign({}, g.cgb, { [key]: r.score }); }
+      const cf = Object.assign({}, g.cgf); r.items.forEach(x => { if (x.ok) cf[x.key.split('|')[1]] = 1; });
+      const cw = Object.assign({}, g.cgw), now = Date.now(); r.items.filter(x => x.seen).sort((x, y) => y.ok - x.ok).forEach(x => { const k = x.key.split('|')[1]; if (!x.ok) cw[k] = [1, now]; else if (cw[k]) cw[k] = [0, now]; }); g.cgw = cw; g.cgf = cf; O.set(g); };
+    CatchGame.run(null, Object.assign({ title: lesName(v, a) + ' 文法', hero: gm && Game.heroPic ? (() => { try { return Game.heroPic(5); } catch (e) { return ''; } })() : '',
+      say: s => { const S = SP(); return S ? S.say(s, 0.85) : null; }, hush: () => { const S = SP(); if (S) S.stop(); },
+      earn: gm ? (it, n) => { if (!on || (!paid && used() >= CG_DAY)) { on = false; return 0; } count();
+        const g = st(), k = it.id + ':' + it.fi; if (!(g.cgf || {})[k]) { g.cgf = Object.assign({}, g.cgf, { [k]: 1 }); O.set(g); }   // 接到就記，中途離開也不會每天都領第一次的價錢
+        return Game.earn('catch:' + rnd + ':' + it.key, n) || 0; } : null,
+      goal: n => (on && !five && n < 5 ? `・再 ${5 - n} 題掉寶` : ''),
+      drop: n => { if (!on || five || n !== 5 || !Game.addGem) return ''; five = true; const s = Game.addGem(); if (s) loot.push('💎 ' + s); return s ? '掉寶！💎 ' + s : ''; },
+      onResult: r => { fin(r); let h = '';
+        if (on && r.win && r.right === r.n && r.n >= 8 && Game.addLs) { Game.addLs(1); loot.push('💎 下品靈石 ×1（全對）'); }
+        if (loot.length) h = `<p class="cg-why" style="text-align:center">得到 ${loot.join('、')}</p>`;
+        if (gm) { const left = CG_DAY - used(); h += `<p class="cg-c" style="margin-bottom:12px">${left > 0 ? `今天還有 ${left} 局有金幣和寶物` : '今天的 3 局獎勵拿完了，再來就是衝最高分'}</p>`; }
+        return h; },
+      remake: fresh1, onSave: fin, onDone: bk, onQuit: r => { fin(r); bk(); } }, items));
   }
   function openMove(m) { const g0 = st(), v0 = verOf(g0), k0 = bkOf(v0, m); if (k0) bkSel[v0] = k0; const r = g0.m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
   // 2026-12-20 使用者「一個訣做完也要直接自動跳下一個訣」：照目前版本的課次順序，找下一個還沒練熟的招式
@@ -2552,12 +2603,15 @@ window.Gram = (() => {
   }
   function learn(m) {   // 招式總覽：列出所有式（一式一條大按鈕），點哪一式就練哪一式；或從第 1 式整招練、直接總複習
     const g = st(), fd = g.fd || {}, sk = ((g.m[m.id] || {}).sk) || {}, gm = hasGame();
+    const cgR = LIST.find(x => x.id === m.id && x[verOf(g)]) || LIST.find(x => x.id === m.id) || {}, cgV = cgR[verOf(g)] ? verOf(g) : ['h', 'k', 'l'].find(k => cgR[k]), cgA = cgR[cgV] && cgForms(cgV, cgR[cgV]).length ? cgR[cgV] : null;
     root.innerHTML = `<button class="btn" id="grBack">← 招式列表</button>
       <h3 class="gr-h">${m.name}<span class="muted small" style="font-weight:400">　${esc(m.sub)}</span></h3>
       ${gm ? `<p class="small" style="margin:0 0 8px;color:#6b5bd6">📜 累積練完 ${g.fc || 0} / ${FGRP} 式（哪一招的式都算，每一式第一次練完才算），滿 ${FGRP} 式＝練完一組的獎勵</p>` : ''}
       <button class="btn primary big" id="grStart" style="width:100%;margin-bottom:10px">▶ 從第 1 式開始練（共 ${m.forms.length} 式）</button>
       <div class="stack" style="gap:8px">${m.forms.map((f, i) => `<button class="gr-mv gr-fm" data-f="${i}"><span class="gr-cn">第 ${i + 1} 式</span><span>${esc(f.n)}${sk[i] ? ' <span class="gr-tag gr-due">略過</span>' : fd[m.id + ':' + i] ? ' <span class="gr-tag gr-ok">✓ 練過</span>' : ''}</span></button>`).join('')}</div>
-      <button class="btn big" id="grRev" style="width:100%;margin-top:10px">🌀 直接總複習</button>`;
+      <button class="btn big" id="grRev" style="width:100%;margin-top:10px">🌀 直接總複習</button>
+      ${cgA ? `<button class="btn big" id="grCg" style="width:100%;margin-top:10px;border-color:#8a5a1f;background:#fff3d1">🎮 純玩遊戲（這一課）${(g.cgb || {})[cgKey(cgV, cgA)] ? `・最高 ${g.cgb[cgKey(cgV, cgA)].toLocaleString()} 分` : ''}</button>` : ''}`;
+    if (cgA) root.querySelector('#grCg').onclick = () => playCatch(cgV, cgA, () => learn(m));
     root.querySelector('#grBack').onclick = home;
     root.querySelector('#grStart').onclick = () => { queue = null; form(m, 0); };
     root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => { queue = null; form(m, +b.dataset.f); }));   // 2026-12-21 使用者「練完一式自動滾下一式 不要停」：從列表點哪一式，就從那一式一路往下練到總複習
