@@ -91,7 +91,7 @@
   .pr-letters { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin:12px 0; }
   .pr-letters button { min-width:56px; text-transform:uppercase; }
   .pr-blanks { font-size:40px; font-weight:700; letter-spacing:2px; margin:8px 0; }
-  .pr-gap { display:inline-block; width:.5em; }   /* 片語：字和字中間的空格 */
+  .pr-sp { display:inline-block; width:.5em; }   /* 片語：字和字中間的空格（原本叫 pr-gap，和例句挖空撞名，2026-12-23 改） */
   .pr-blanks .b { display:inline-block; min-width:.7em; border-bottom:3px solid var(--line,#c8cfdd); color:#2fa86a; }
   .pr-blanks .b.next { border-color:var(--brand,#2f6fde); }
   .pr-blanks .b.shown { color:#e06c75; }
@@ -223,7 +223,7 @@
       const set = mode === "vowel" ? VOW : CONS;
       const chars = [...w.w], blanks = spread(chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0));
       const q = box.querySelector(".pr-q");
-      q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : c === " " ? `<span class="pr-gap"></span>` : esc(c))).join("")}</div>
+      q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : c === " " ? `<span class="pr-sp"></span>` : esc(c))).join("")}</div>
         <div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="pr-letters"></div>
         <div class="pr-hint">${mode === "vowel" ? "依序填入母音（可以直接按鍵盤 A E I O U）" : "依序填入子音（可以直接按鍵盤字母）"}</div>`;
       const letters = q.querySelector(".pr-letters");
@@ -461,7 +461,7 @@
       if (P.stopClip) P.stopClip();
       P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")}${tag ? " · " + esc(tag) : ""} · ${MODES[mode]}</span>
         <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-        <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button><button class="pr-next">下一題 ▶</button></div></div>`;
+        <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button>${tag ? "" : `<button class="pr-next">下一題 ▶</button>`}</div></div>`;
       // 再聽一次：單字連念三次（中間停一下）；換題、暫停或再按一次就停掉前一輪（2026-12-19 使用者：閃卡以外每一步都念三次）
       P.box.querySelector(".pr-say").onclick = (e) => {
         if (P.stopClip) P.stopClip();
@@ -472,6 +472,7 @@
       };
       const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
       const hn = P.box.querySelector(".pr-hnt"); if (hn) hn.onclick = () => P.hint && P.hint();
+      if (tag) P.box.querySelector(".pr-head").insertAdjacentHTML("afterend", `<div class="pr-hint" style="text-align:center;color:#b45309;margin:4px 0">錯題重練要作答才會過，${sk ? "不會的按「看答案，下一題」：看完正解就過（算錯、沒有金幣）" : "選錯會標出來，選到對的才過（算錯、沒有金幣）"}</div>`);   // 2026-12-23：錯題重練拿掉「下一題」，改說明怎麼過
       // 暫停／繼續：停在這一題、先不念；按「繼續」再念一次（2026-12-14 使用者：原本的「先停在這裡」會直接離開）
       P.paused = false;
       P.box.querySelector(".pr-quit").onclick = (e) => {
@@ -487,7 +488,7 @@
       const quit = new Promise((r) => { P.resolveQuit = r; });
       const nav = new Promise((r) => {
         P.box.querySelector(".pr-prev").onclick = () => r("prev");
-        P.box.querySelector(".pr-next").onclick = () => r("next");
+        const nx = P.box.querySelector(".pr-next"); if (nx) nx.onclick = () => r("next");   // 錯題重練沒有「下一題」（2026-12-23）
       });
       P.hitDone = false; P.curW = list[k]; P.curMode = mode;
       const asking = ask(P, mode, list[k]);
@@ -543,7 +544,7 @@
     if (asW && !auto) P.skipped = false;   // 錯題由呼叫的一方重練
     while (auto && pend.length) {
       if (P.onPend) { try { P.onPend(pend.map(([m, w]) => w.w)); } catch (e) { /* */ } }
-      P.inRetry = true;
+      P.inRetry = true; P.rtRound = (P.rtRound || 0) + 1;   // 第幾輪錯題重練（第 2 輪起加提示）
       const nl = [];
       for (const mode of [...new Set(pend.map((x) => x[0]))]) {
         const list = shuffle(pend.filter((x) => x[0] === mode).map((x) => x[1]));
@@ -671,8 +672,9 @@
     const skip = ext.skip != null ? ext.skip : P.skipN || 0;   // 跳過沒答的題，照錯題算（2026-12-23：0 題作答不能寫「全部答對」）
     const all = (ext.words || P.words || []);
     if (ext.noAuto) acts.forEach((a) => (a.auto = false));   // 有天機寶鼎可以拉：不要自動跳走
-    P.box.innerHTML = `<div class="pr">${total ? `<div class="pr-stars">${"⭐".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : ""}<div class="pr-big">${!total || bad.size ? "練習完成" : "全部答對 🎉"}</div>
-      <div>${total ? `一次就對 <b>${right}</b> / ${total} 題${skip ? `（跳過 ${skip} 題，算答錯）` : ""}${bad.size ? "，有錯的字之後會再出現。" : ""}` : "這次沒有要作答的題目"}</div>
+    const rq = ext.rq && (ext.rsm || !total) ? ext.rq : 0;   // 中途離開再回來、只剩錯題重練（2026-12-23）
+    P.box.innerHTML = `<div class="pr">${total ? `<div class="pr-stars">${"⭐".repeat(stars)}${"☆".repeat(3 - stars)}</div>` : ""}<div class="pr-big">${rq ? (ext.marked ? "錯題重練完成，這一組背完了" : "錯題重練完成") : !total || bad.size ? "練習完成" : "全部答對 🎉"}</div>
+      <div>${total ? `一次就對 <b>${right}</b> / ${total} 題${skip ? `（跳過 ${skip} 題，算答錯）` : ""}${rq ? `，這次錯題重練答了 <b>${rq}</b> 題` : ""}${bad.size ? "，有錯的字之後會再出現。" : ""}` : rq ? `這次錯題重練答了 <b>${rq}</b> 題` : "這次沒有要作答的題目"}</div>
       <div class="pr-actions pr-act1">${acts.map((a, i) => `<button data-i="${i}" class="${a.primary ? "primary" : ""}" ${a.disabled ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div>
       ${ext.html || ""}
       <div class="pr-res">${all.map((w) => `<div><span class="${bad.has(w.w) ? "pr-x" : "pr-o"}">${bad.has(w.w) ? "✗" : "✓"}</span><b>${esc(w.w)}</b><span class="pr-hint">${esc(zh1(w.zh))}</span></div>`).join("")}</div>

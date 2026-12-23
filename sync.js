@@ -91,6 +91,7 @@
         days: [...new Set([...(a.v.days || []), ...(b.v.days || [])])].sort(),
         done: { ...(b.v.done || {}), ...(a.v.done || {}) },
         qxd: { ...(b.v.qxd || {}), ...(a.v.qxd || {}) },
+        ...(a.v.tbw || b.v.tbw ? { tbw: (() => { const m = { ...(b.v.tbw || {}) }; for (const [k, v] of Object.entries(a.v.tbw || {})) m[k] = Math.max(+m[k] || 0, +v || 0); return m; })() } : {}),   // 課本組學的字（2026-12-23）：聯集，1 優先
         ...mergeRv(a.v, b.v),   // 每一組自己的複習時鐘（2026-12-22）
         hg: { ...(b.v.hg || {}), ...(a.v.hg || {}) },
         hg3: { ...(b.v.hg3 || {}), ...(a.v.hg3 || {}) },   // 光陰沙新規則（2026-12-22，每 3 支 1 份）：新規則後念完的影片＝聯集
