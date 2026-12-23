@@ -3810,7 +3810,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         top += `<div class="cnr-lespick ${rec ? 'cnr-rec' : ''}">${rec ? '<div class="cnr-rech">⭐ 推薦學習起點</div>' : ''}<select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           ${rec ? '<p class="muted small" style="margin:0">依你的單字量和字頻推薦，也可以自己選別的卷。</p>' : ''}</div>
-          <button class="btn primary big cnr-gobig" id="cnrLesGo">▶ 開始背單字</button><div id="cnrLv"></div><div id="cnrCap"></div><div id="cnrZj"></div>`;
+          <button class="btn primary big cnr-gobig" id="cnrLesGo">▶ 開始背單字</button><div id="cnrLv"></div><div id="cnrCap"></div><div id="cnrZj"></div><div id="cnrPlayG"></div>`;
         // 補充包：選好課，下面每組一個框（列出那組的字），點哪一組就背哪一組（2026-12-15 使用者）
         if (dk === 'sup') top += les.map((b, i) => `<div class="cnr-groups cnr-lesg" data-li="${i}" ${b === cur ? '' : 'style="display:none"'}>${grpH.get(b) || ''}</div>`).join('');
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
@@ -3914,6 +3914,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
     // 國中・翰林：選了課，下面直接放那課的影片＋放大字幕（只有登入代號、在朋友名單的人有）；換課就跟著換
     const lsel = document.getElementById('cnrLes'), lvb = document.getElementById('cnrLv'), cap = document.getElementById('cnrCap');
+    /*arc1223*/ // 純玩遊戲（2026-12-23）：這一課的字拿去玩丹爐合成、御劍拼字。自己開一層畫面，不經過 play()／loop()，不算背完也不動複習時鐘
+    const apg = document.getElementById('cnrPlayG');
+    if (apg && lsel) try {
+      const aB = [...new Set(allF.map(g => g.b))], aW = new Map(allP().map(w => [w.id, w])), dkA = deckSel();
+      const aD = () => { const b = aB[+lsel.value]; if (!b) { apg.innerHTML = ''; return; }
+        agRow(apg, { title: '🎮 純玩遊戲（這一課的字，不算進度）', deck: dkA, les: b.les, words: allF.filter(g => g.b === b).flatMap(g => g.ids).map(id => aW.get(id)), kinds: ['p', 'w'] }); };
+      lsel.addEventListener('change', aD); aD();
+    } catch (e) { console.warn('arcade', e); }
     if (lsel && lvb) {
       const KIND = { Dialogue: '對話', Reading: '閱讀' }, me = tok;
       let ss = [], cur = -1, curK = -1;
@@ -5192,6 +5200,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     else showList(msg, tab);
   }
   window.addEventListener('popstate', e => {
+    if (window.Arcade && Arcade.pop && Arcade.pop(e)) return;   /*arc1223*/ // 小遊戲開著：返回鍵只關掉遊戲，留在這一頁
     if (window.GrowthPop && window.GrowthPop(e)) return;   // 境界／學習成長那一頁開著：上一頁只關掉它
     if (!depth) return;
     const st = (e.state && e.state.cnr) || 0;
@@ -5600,6 +5609,27 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     return (Gram.LIST || []).filter(x => x.id && x[v] && x[v][0] === a[0] && x[v][1] === a[1] && (x[v][2] === a[2] || (a[0] === 7 && a[1] === 0 && a[2] === 1 && x[v][2] === 0)))
       .filter(x => (Gram.MOVES || []).some(m => m.id === x.id)).map(x => x.id);
   }
+  /*arc1223*/ // 小遊戲按鈕（2026-12-23）：單字分頁和「挑戰這一課」共用。o：{ title, deck, les, words 這一課的字, kinds: ['p' 丹爐, 'w' 御劍, 's' 飛劍] }
+  //   只玩遊戲：不算進度、不動複習時鐘；最高分記在 gram.cgb（p|字庫|課、w|字庫|課、s|版本|課次）
+  const AG = { p: ['🔥 丹爐合成', '英文對準中文丟下去', '#a8431f', '#ffe9d2'], w: ['🗡️ 御劍拼字', '聽聲音撞字母', '#1f8fbf', '#dff3fa'], s: ['⚔️ 飛劍彈彈', '打破這一課的文法', '#7a2c55', '#ffd9cf'] };
+  const agStore = { get: () => load().gram, set: g => { const st = load(); st.gram = g; save(st); } };
+  function agRow(el, o) {
+    const ws = (o.words || []).filter(w => w && w.w && w.zh && !badW(w)), at = o.kinds.includes('s') && window.Gram && Gram.lesAt ? Gram.lesAt(o.deck, o.les) : null;
+    const key = x => (x === 's' ? 's|' + at[0] + '|' + at[1].join('.') : x + '|' + o.deck + '|' + o.les), ks = o.kinds.filter(x => (x === 's' ? at : ws.length));
+    const won = x => ((load().gram || {}).cgb || {})['c|' + x + '|' + o.chal], prize = x => (won(x) ? '✓ 過關了' : !(typeof Game !== 'undefined' && Game.addTk && Game.groupDone && !(Game.on && !Game.on())) ? '' : won('p') || won('s') ? '過關送 5,000 金幣' : '過關送 🎟️ 活動券');
+    const bt = x => { const h = ((load().gram || {}).cgb || {})[key(x)] || 0, [n, t, c, b] = AG[x]; return `<button class="btn" data-ag="${x}" style="flex:1 1 150px;min-height:70px;border:3px solid ${c};border-radius:16px;background:${b};color:#2b1a14;font-weight:800;font-size:21px;line-height:1.3">${n}<span style="display:block;font-size:15px;font-weight:600">${h ? `最高 ${h.toLocaleString()} 分` : o.first || t}</span>${o.chal && prize(x) ? `<span style="display:block;font-size:15px;font-weight:700;color:#8a3b00">${prize(x)}</span>` : ''}</button>`; };
+    el.innerHTML = ks.length ? `<p style="margin:14px 0 6px;font-weight:700">${esc(o.title)}</p><div style="display:flex;flex-wrap:wrap;gap:10px">${ks.map(bt).join('')}</div>` : '';
+    const back = () => { if (el.isConnected) agRow(el, o); };
+    el.querySelectorAll('[data-ag]').forEach(e => (e.onclick = async () => {
+      Speech.unlock(); await lmGramLoad(); if (!window.Gram || !Gram.arcade) return toast('遊戲載入失敗，請檢查網路後再試一次');
+      const x = e.dataset.ag, alive = () => e.isConnected && e.getClientRects().length > 0; let ok;
+      if (x === 's') ok = await Gram.sword(at[0], at[1], { back, alive, store: agStore, chal: o.chal, say: s => { Speech.stop(); return Speech.say(s, 0.85); } });
+      else { const by = new Map(ws.map(w => [String(w.w).toLowerCase(), w])), pool = optPool2(ws.slice(0, 40)).list; pool.forEach(w => { const q = String(w.w).toLowerCase(); if (!by.has(q)) by.set(q, w); });
+        ok = await Gram.arcade(x === 'p' ? 'pill' : 'spell', { key: key(x), words: ws, pool, say: s => { const w = by.get(String(s).toLowerCase()); Speech.stop(); return w ? sayW(w) : Speech.say(s, 0.85); }, back, alive, store: agStore, chal: o.chal }); }
+      if (ok === false && window.Arcade) toast('這一課適合玩的題目不夠，換一課試試'); }));
+  }
+  // 讀完一課的「挑戰這一課」（2026-12-23 使用者「每課讀完的時候鼓勵小朋友挑戰這個」）：LessonPlay.mount(空的 div, { deck, les, words })
+  window.LessonPlay = { mount: async (el, o) => { const go = () => agRow(el, Object.assign({ title: '🏆 挑戰這一課', first: '來拿第一個紀錄', kinds: ['p', 's'], chal: o.deck + '|' + o.les }, o)); go(); if (!window.Gram) { await lmGramLoad(); if (el.isConnected && !document.getElementById('arcOv')) go(); } } };
   function lmGramLoad() {
     if (window.Gram) return Promise.resolve();
     if (!lmGramP) lmGramP = new Promise(res => { const sc = document.createElement('script'); sc.src = 'grammar.js?v=' + Date.now().toString(36).slice(0, -3); sc.onload = () => res(); sc.onerror = () => { lmGramP = null; res(); }; document.head.appendChild(sc); });   // 文法分頁也用這一個（只載一次）
@@ -6233,7 +6263,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const spin = first && lmPer() ? lmSup() : false;   // 最後一段也送特級天機寶鼎（加上寶箱）
     let bonus = 0; try { const D = Math.max(1, ...steps.map(x => x.day || 1)); if (first && D > 1) bonus = lmStreak(d, l, D); } catch (e) { /* */ }
     const T = { spk: '跟讀', read: '故事', pick: '故事', word: '單字', rev: '複習', gram: '文法', anim: '閱讀' };
-    lmOpen(d, l, { fin: true, chest, spin, bonus, d, n: steps.length, what: [...new Set(steps.map(x => T[x.t]))].join('、') });
+    let words = []; try { const ids = [...new Set(steps.filter(x => x.t === 'word' && x.gr).flatMap(x => x.gr.ids))], A = allP(); words = ids.map(id => A.find(w => w.id === id)).filter(Boolean); } catch (e) { /* */ }
+    lmOpen(d, l, { fin: true, chest, spin, bonus, d, words, n: steps.length, what: [...new Set(steps.map(x => T[x.t]))].join('、') });
   }
   /* ---------- 地圖分頁（最前面的「地圖」）：可愛的關卡小路，皮皮站在現在這一步；點任何一關可以跳過去 ---------- */
   const LM_CSS = `.lm-pick{display:flex;gap:8px;margin:2px 0 6px}.lm-pick select{font:inherit;font-size:17px;padding:8px 10px;border-radius:14px;border:2px solid #ffd8a8;background:#fffaf2;flex:1;min-width:0;font-weight:700;color:#7a4b12}
@@ -6469,9 +6500,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       <div id="lmGot">${got.length ? '<p class="lm-fin-q">找到寶箱了！</p>' : ''}</div>
       ${o.bonus ? `<div class="lm-cb">⚡ 連續挑戰成功！<b>💰 +${o.bonus.toLocaleString()}</b></div>` : ''}
       ${o.spin ? `<div class="lm-sup">🌟 另外送你 1 次<b>特級天機寶鼎</b></div><button class="lm-go" id="lmSpin" style="font-size:19px;margin-bottom:10px;background:linear-gradient(180deg,#b197fc,#7048e8);box-shadow:0 6px 0 #5f3dc4">🎰 現在去拉！</button>` : ''}
-      <button class="lm-go" id="lmFinOk" style="font-size:19px" ${got.length ? 'hidden' : ''}>太好了！</button></div>`;
+      <div id="lmPlay"></div><button class="lm-go" id="lmFinOk" style="font-size:19px" ${got.length ? 'hidden' : ''}>太好了！</button></div>`;
     document.body.appendChild(f);
     lmSpinBtn(f, o.d, l);
+    const lmPlayGo = () => { try { const el = f.querySelector('#lmPlay'); if (el && !el.dataset.on && window.LessonPlay && LessonPlay.mount) { el.dataset.on = 1; LessonPlay.mount(el, { deck: o.d, les: l, words: o.words || [] }); } } catch (e) { /* */ } };
+    if (!got.length) lmPlayGo();
     try { spkCoinSnd(true); } catch (e) { /* */ }
     if (got.length) setTimeout(() => {   // 搖完打開
       const c = f.querySelector('#lmChb'); if (!c) return;
@@ -6480,7 +6513,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       try { spkCoinSnd(true); } catch (e) { /* */ }
       const C = ['#fab005', '#40c057', '#fd7e14', '#4dabf7', '#e64980'];
       for (let i = 0; i < 40; i++) { const cf = document.createElement('i'); cf.className = 'lm-cf'; cf.style.cssText = `left:${Math.random() * 100}vw;background:${C[i % 5]};animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * 0.6}s`; f.appendChild(cf); }
-      setTimeout(() => { const b = f.querySelector('#lmFinOk'); if (b) b.hidden = false; }, 600 + got.length * 350);
+      setTimeout(() => { const b = f.querySelector('#lmFinOk'); if (b) b.hidden = false; lmPlayGo(); }, 600 + got.length * 350);
     }, 1300);
     f.querySelector('#lmFinOk').onclick = () => { f.remove(); if (lmAfterFin) { const x = lmAfterFin; lmAfterFin = null; lmVD = null; lmOpen(x.d, x.l); } };
   }
