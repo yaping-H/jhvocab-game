@@ -3783,7 +3783,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       }
       for (const b of p.due) {
         if (b.stage === 1) continue;
-        html += `<div class="cnr-batch">${b.late ? '⏳ 待補・' : ''}${STAGE_NAME[b.stage]}的單字<span>${esc(b.date.slice(5).replace('-', '/'))} 第一次背・${b.stage === 5 ? '最後一次複習' : `第 ${b.stage} 次`}・${b.ids.length} 個字${b.late ? '・之前沒做，留著等你' : ''}</span></div><div class="cnr-groups">`;
+        html += `<div class="cnr-batch">${b.late ? '⏳ 待補・' : ''}${STAGE_NAME[b.stage]}的單字<span>${b.stage === 5 ? '最後一次複習' : `第 ${b.stage} 次`}・${b.ids.length} 個字${b.late ? '・之前沒做，留著等你' : ''}</span></div><div class="cnr-groups">`;
         for (const gr of p.groups.filter(x => x.b === b)) {
           html += `<button class="cnr-g cnr-gc ${gr.done ? 'done' : ''}" data-i="${idx}"><span class="cnr-cut" role="button" title="劃掉太簡單的字">✂</span>${gr.rv && !gr.done ? '<span class="cnr-more" role="button" title="跳過這次／太簡單">⋯</span>' : ''}<b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}${b.late ? '<span class="cnr-late">待補</span>' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
           idx++;
@@ -6740,10 +6740,6 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   // 終點：有到期複習 → 清心印（做完前只寫「有特殊機遇」）＋寶箱；沒有到期複習 → 終點旗子。🧩 只在有 Game（冒險版／單字術）時出現，一般版不會有金幣／拼圖元素。
   const TM_CSS = `#cnrList .tm-map{padding:54px 0 18px;margin-top:4px}
 .tm-row{position:relative;z-index:1;padding:8px 0}
-.tm-sign{position:relative;z-index:2;margin:8px auto 4px;max-width:88%;width:fit-content;background:#fff8e6;border:3px solid #e0b072;border-radius:16px;padding:6px 14px 7px;text-align:center;font-weight:900;color:#7a4b12;font-size:16px;box-shadow:0 4px 0 #c98f45}
-.tm-sign span{display:block;font-size:12.5px;font-weight:700;color:#8a6d4b;margin-top:2px;line-height:1.45}
-.tm-sign:before{content:'📖 '}.tm-sign.tm-new:before{content:'🌱 '}
-.tm-sign.tm-new{background:#ebfbee;border-color:#8ce99a;box-shadow:0 4px 0 #51cf66;color:#2b8a3e}
 #cnrList .tm-map .cnr-g.tm-n{display:flex;flex-direction:column;align-items:center;width:176px;margin-left:calc(var(--x) - 88px);padding:0!important;border:0;background:none;box-shadow:none;border-radius:0;text-align:center;position:relative;-webkit-tap-highlight-color:transparent}
 .tm-n{--c1:#d0bfff;--c2:#845ef7}.tm-n.tm-new{--c1:#b2f2bb;--c2:#37b24d}.tm-n.tm-r2{--c1:#a5d8ff;--c2:#339af0}.tm-n.tm-r4{--c1:#d0bfff;--c2:#845ef7}.tm-n.tm-r7{--c1:#fcc2d7;--c2:#e64980}.tm-n.tm-r15{--c1:#ffd8a8;--c2:#f76707}
 .tm-k{order:0;font-size:12px;font-weight:900;color:#fff;background:var(--c2);border-radius:999px;padding:1px 9px;margin-bottom:5px;white-space:nowrap;box-shadow:0 2px 0 #0002}
@@ -6951,10 +6947,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const bs = gw ? [...gw.querySelectorAll('.cnr-g')] : [];
       const g0 = bs.length ? p.groups[+bs[0].dataset.i] : null;
       const gvB = !!(bs.length && bs[0].dataset.gv), st = gvB ? 2 : g0 ? (g0.b.fresh ? 1 : g0.b.stage || 1) : 1;   // 📘 文法複習站用複習的顏色
-      const sign = document.createElement('div'); sign.className = 'tm-sign' + (st === 1 ? ' tm-new' : '');
-      sign.innerHTML = bt.innerHTML;   // 原本的標題＋說明（日期、第幾次、字數、今天目標…）原樣搬過來
-      if (st === 1) { const sp = sign.querySelector('span'); if (sp) sp.textContent = sp.textContent.replace(/^今天目標 \d+ 個新字(，已背 \d+ 個)?・/, '');  }   // v2：目標／已背幾個上面「新字」格已經有了，這裡只留規則
-      map.appendChild(sign);
+      // 段落木牌整塊拿掉：第幾天、幾個字看每組上面的小標籤就好（2026-12-23 使用者「那個黃色大框都很醜 拿掉」）
       for (const b of bs) {
         const gr = p.groups[+b.dataset.i] || { ids: [] }, x = TM_XS[r % TM_XS.length], L = x < 50;
         const row = document.createElement('div'); row.className = 'tm-row';
