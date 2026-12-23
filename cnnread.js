@@ -2130,6 +2130,9 @@
   .cnr-sl { display:flex; gap:3px; flex:1; min-width:0; flex-wrap:nowrap; justify-content:center; }
   .cnr-st { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:5px 5px; font:inherit; font-size:13px; letter-spacing:-0.3px; cursor:pointer; }
   .cnr-st.on { flex:0 0 auto; }
+  .cnr-gm { display:inline-flex; flex:0 0 auto; border:1px solid var(--line,#dde2ee); border-radius:999px; overflow:hidden; margin-right:6px; vertical-align:middle; }
+  .cnr-gm button { border:0; background:var(--card,#fff); color:var(--muted,#6b7385); font:inherit; font-size:13px; padding:4px 9px; cursor:pointer; }
+  .cnr-gm button.on { background:#2f6fde; color:#fff; font-weight:700; }
   body:has(#cnrPrac .pr-tools) #toast { top:max(64px, calc(env(safe-area-inset-top) + 56px)); bottom:auto; pointer-events:none; }   /* 練習中：提示放上面、不擋按鈕（2026-12-23） */
   .cnr-rbox { display:flex; justify-content:flex-end; margin:8px 0 6px; } .cnr-rbox:empty { display:none; }
   .cnr-rate.cnr-rate-fl { position:absolute; right:0; z-index:2; margin:0; }
@@ -3406,6 +3409,14 @@
   // 各次練習安排（2026-12-23 使用者親手改的表；1～5＝第 1、2、4、7、15 天）：只用在沒自己設定練習模式的人
   const TB_PLAN = { 1: ['flash', 'zh', 'vowel', 'spelleasy'], 2: ['flash', 'zh', 'cons'], 3: ['zh', 'spelleasy'], 4: ['vowel', 'cons'], 5: ['listen', 'spelleasy'] };   // 國高中課本字
   const GEN_PLAN = { 1: ['flash', 'zh', 'vowel'], 2: ['flash', 'zh', 'cons'], 3: ['quick', 'listen', 'vowel'], 4: ['zh', 'vowel', 'cons'], 5: ['listen', 'spelleasy'] };   // 會考字、托福字（其他字庫、補充字、影片組、舊組都照這份）
+  // 練習「一般｜遊戲」（2026-12-23 使用者「點遊戲也是該一班就一班 有替換的再幫他換」）：s.gm＝'g' 遊戲／其他＝一般（會同步，誰後改用誰的）
+  const GM_MAP = { spelleasy: 'duel', listen: 'snipe' };   // 有遊戲版的項目；之後接答案做好：zh: 'catch'、文法 → 'catch'
+  // 今天這一組哪個項目遊戲沒打完（改用一般版練完）：cnr-gmx＝{ d: 日期, k: { '組|項目': 1 } }（只在這台、只算今天）
+  const gmLost = (gr, m) => { try { const o = JSON.parse(localStorage.getItem('cnr-gmx') || '{}'); return o.d === ymd() && !!(o.k || {})[gr.ids.join(',') + '|' + m]; } catch (e) { return false; } };
+  const gmLostSet = (gr, m) => { let o = {}; try { o = JSON.parse(localStorage.getItem('cnr-gmx') || '{}'); } catch (e) { /* */ } if (o.d !== ymd()) o = { d: ymd(), k: {} }; o.k[gr.ids.join(',') + '|' + m] = 1; localStorage.setItem('cnr-gmx', JSON.stringify(o)); };
+  const gmGet = () => (load().gm === 'g' ? 'g' : 'n');
+  const gmSet = v => { const s = load(); s.gm = v; s.gm_t = Date.now(); save(s); };
+  const gmTip = () => '遊戲版：聽寫易換成聽寫遊戲、中翻英換成中翻英遊戲，其他項目照一般版。遊戲要打完整組才算這一項，輸了或跳過就接著用一般版練完；遊戲裡錯的字一樣進錯題重練。' + (typeof Game !== 'undefined' && Game.earn ? '金幣照遊戲給（聽寫遊戲打贏：新字 1 顆下品靈石、複習 5,000；中翻英遊戲：分數就是金幣），拼字連擊只算一般版的聽寫。' : '');
   const PL_NM = { flash: '閃卡', quick: '快速閃卡', listen: '中翻英', zh: '看英選中', vowel: '母音填空', cons: '子音填空', spelleasy: '聽寫易', spell: '聽寫難' };
   const isTbDeck = d => /^jh/.test(d || '') || /^hs[a-z]$/.test(d || '');
   const tbSp = L => L.some(m => /^spell/.test(m)) || (L.includes('vowel') && L.includes('cons'));   // 有練到拼字（聽寫易／聽寫難，或母音＋子音）
@@ -4134,6 +4145,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     // 關卡列：點關卡直接跳過去；上一組／下一組直接換組
     document.getElementById('cnrSteps').onclick = e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
+      if (b.dataset.gm) { if (gmGet() !== b.dataset.gm) { gmSet(b.dataset.gm); toast(b.dataset.gm === 'g' ? gmTip() : '改回一般版：照排定的項目練', b.dataset.gm === 'g' ? 6000 : 2500); play(r.p, r.k, r.si || 0); } return; }   // 一般｜遊戲（從這一步重新開始）
       if (b.dataset.s != null) { if (r.tri) return; return play(r.p, r.k, +b.dataset.s); }   // 三倍積分挑戰中：不能跳步驟
       const nk = r.k + (+b.dataset.g);
       if (nk >= 0 && nk < r.p.groups.length) { play(r.p, nk); toast(`換到${gName(r.p.groups[nk])}`); }
@@ -4605,7 +4617,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const PH = matchMedia('(orientation:portrait) and (max-width:600px)').matches;   // 手機直拿：步驟寫完整（放不下換行）
     const many = segs.length > 4 && !PH;
     curRate = segs[si] ? rateOf(segs[si]) : 1;
-    el.innerHTML = `<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}</span>
+    el.innerHTML = `${r.gmAble ? `<span class="cnr-gm" title="${esc(gmTip())}"><button data-gm="n" class="${gmGet() === 'g' ? '' : 'on'}">一般</button><button data-gm="g" class="${gmGet() === 'g' ? 'on' : ''}">🎮遊戲</button></span>` : ''}<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}</span>
       <select class="cnr-rate" title="念的速度（這一步和後面的步驟）">${RATES.map(([v, t]) => `<option value="${v}" ${v === curRate ? 'selected' : ''}>🔊${t}</option>`).join('')}</select>`;
     const rs = el.querySelector('.cnr-rate');
     // 手機直拿的閃卡：語音速度放在例句格子外面的右上方（2026-12-15 使用者）；測驗題照舊放在步驟那一排
@@ -4686,11 +4698,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const canMark = () => { const L = segL(); return pl ? plOK(L) : tb ? tbOK(L) : L.some(m => /^spell/.test(m)) || L.filter(cntM).length >= need; };
       // 還沒算讀完時接著練哪一項、還差幾項（課本組：認字不夠先補認字，沒練拼字就接拼字）
       const tbUse = (m, L) => (cntM(m) && L.filter(cntM).length < tbNeed) || (!tbSp(L) && (/^spell/.test(m) || m === 'vowel' || m === 'cons'));
-      const nxSeg = L => segs.findIndex(sg => { const m = sg.card || sg.quiz[0]; return !L.includes(m) && (pl ? M0.includes(m) : tb ? tbUse(m, L) : cntM(m)); });
+      const nxSeg = L => segs.findIndex(sg => { const m = gmBase(sg.card || sg.quiz[0]); return !L.includes(m) && (pl ? M0.includes(m) : tb ? tbUse(m, L) : cntM(m)); });
       const leftN = L => pl ? M0.filter(m => !L.includes(m)).length : tb ? Math.max(0, tbNeed - L.filter(cntM).length) + (tbSp(L) ? 0 : runM.some(m => /^spell/.test(m)) ? 1 : ['vowel', 'cons'].filter(m => !L.includes(m)).length) : need - L.length;
       const finish = (sg, all) => {
         if (marked) return;
-        const m = sg ? sg.card || sg.quiz[0] : '';
+        const m = gmBase(sg ? sg.card || sg.quiz[0] : '');
         // 2026-12-19 使用者：聽寫要從頭練到尾，每一題都要答（打錯沒關係）才算；有跳過的題目不算這一項
         if (/^spell/.test(m) && all === false) { toast(`${gName(gr)}：${m === 'spell' ? '聽寫難' : '聽寫易'}有題目跳過沒答，要每一題都答完才算`); return; }
         if (/^spell/.test(m)) segDone(gr, m);   // 記下做過聽寫（錯題重練完回來判斷用）
@@ -4722,13 +4734,20 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
       r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0); setTimeout(qxCheck, 0); };   // 第 4 個：這組的答對率（星錘霸主要看，2026-12-22）
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
-      const segs = Practice.segments(runM);
+      // 一般｜遊戲：選遊戲時，有遊戲版的項目換成遊戲（同一個項目只出一次）；gmBase 把遊戲換回原本的項目名稱（記紀錄、判斷完成用）
+      //   今天這一項遊戲沒打完（gmLost）、或上次一般版的錯題重練還沒練完：這一項今天就用一般版練完，不再回到遊戲（審查建議）
+      const gmOn = gmGet() === 'g' && !r.p.sp && !!window.DUEL_ON, gmCan = new Map(), gmSub = new Map();
+      for (const m of runM) if (GM_MAP[m] && !runM.includes(GM_MAP[m])) gmCan.set(GM_MAP[m], m);
+      if (gmOn) for (const [gm, m] of gmCan) if (!gmLost(gr, m) && (dictG || !rtPend(gr, m))) gmSub.set(gm, m);
+      const gmBase = m => gmSub.get(m) || m;
+      r.gmAble = !r.p.sp && !!window.DUEL_ON && gmCan.size > 0;   // 這一組有可以換成遊戲的項目才顯示「一般｜遊戲」
+      const segs = Practice.segments(runM.map(m => (gmSub.has(GM_MAP[m]) ? GM_MAP[m] : m)));
       let act = 'next', first = true;
       const s0 = dictG && r.gst.rtw.size && canMark() ? segs.length : Math.min(r.seg0 || 0, segs.length - 1); r.seg0 = 0;
       { const a = (rtGet().g || {})[gr.ids.join(',') + '|q']; if (s0 === segs.length && Array.isArray(a)) { r.gst.q = +a[0] || 0; r.gst.ok = +a[1] || 0; r.gst.sk = +a[2] || 0; for (const w of Array.isArray(a[3]) ? a[3] : []) r.gst.bad.add(w); r.gst.rsm = 1; } else if (a) rtPut(gr.ids.join(',') + '|q', null); }   // 項目都做完了、只剩錯題重練：直接重練
       for (let si = s0; si < segs.length; si++) {
         const sg = segs[si]; let gq = gr;
-        if (pl && si > s0 && segL().includes(sg.card || sg.quiz[0])) continue;   // 照表：接下去的項目今天做過就跳過（自己點的那一項照樣練）
+        if (pl && si > s0 && segL().includes(gmBase(sg.card || sg.quiz[0]))) continue;   // 照表：接下去的項目今天做過就跳過（自己點的那一項照樣練）
         steps(r, segs, si); r.si = si; r.p.i0 = 0;   // 學習地圖記位置用
         if (sg.card) {
           r.noClip = sg.card === 'quick';   // 快速閃卡：不播原句
@@ -4751,6 +4770,28 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           act = 'card';
         } else if ((gq = sg.quiz.every(m => m === 'zh') ? gr : { ...gr, ids: gr.ids.filter(id => !badW(byId.get(id))) }) && !gq.ids.length) {
           first = false; await finish(sg); if (!alive(r)) return;   // 這一組只有歧視字：這一項不用做（算做完，不會卡住）
+        } else if (gmSub.has(sg.quiz[0])) {   // 遊戲版（一般｜遊戲 選遊戲）：打贏整組才算這一項；沒打完就用一般版練完
+          first = false;
+          const gx = { won: false, bad: new Set() }, base = gmSub.get(sg.quiz[0]), lastS = si === segs.length - 1 && !dictG;
+          act = sg.quiz[0] === 'duel' ? await duelSeg(r, gq, byId, false, gx) : await snipeSeg(r, gq, byId, false, gx);
+          if (!alive(r)) return;
+          if (act === 'stop' || act === 'redo') break;
+          r.gst.did.add(base);
+          const bad = [...gx.bad].filter(w => gq.ids.some(id => (byId.get(id) || {}).w === w));
+          for (const w of bad) { r.gst.bad.add(w); (r.gst.badM[base] = r.gst.badM[base] || new Set()).add(w); if (dictG) r.gst.rtAdd(w, base); }   // 錯的字：有聽寫的組最後一起用聽寫重練
+          if (gx.won) {
+            { const n = gq.ids.length; r.gst.q += n; r.gst.ok += Math.max(0, n - bad.length); if (r.gst.rtw && r.gst.rtw.size) r.gst.rtSave(); }   // 天機寶鼎題數：打贏算這組字數（和一般版一樣），錯的字算錯
+            finish(sg, true);   // 打贏整組：這一項算完成（沒有聽寫的組，錯的字接著馬上重練一次）
+            if (!dictG && bad.length) { act = await practice(r, gq, byId, [base], null, false, new Set(bad), '', { retryOnly: true, autoRetry: true }); if (!alive(r)) return; if (act === 'stop') break; }   // 沒有聽寫的組：遊戲錯的字馬上用一般版重練一次
+            act = lastS ? await practice(r, gr, byId, [], null, true) : 'next';   // 最後一步：照樣出這一組的結算
+          } else {
+            gmLostSet(gr, base);
+            steps(r, segs.map((x, i) => (i === si ? { quiz: [base] } : x)), si);   // 步驟那一格改寫一般版的名稱
+            toast(`遊戲沒有打完整組：${PL_NM[base] || base}接著用一般版練完才算`, 3500);
+            act = await practice(r, gq, byId, [base], all => finish(sg, all), lastS, null, '', { dict: dictG });
+          }
+          if (!alive(r)) return;
+          if (act === 'stop' || act === 'redo') break;
         } else if (sg.quiz[0] === 'duel') {
           first = false;
           act = await duelSeg(r, gq, byId, si === segs.length - 1 && !dictG);
@@ -4850,14 +4891,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   // 錯題重作（2026-12-18 使用者加回）：這一組前面答錯的字，照答錯的題型再做一次；沒有錯題就跳過（最後一步的話照樣出結算）
   /* 聽寫遊戲（2026-12-18 使用者）：打字對戰遊戲（duel/，改自 ChatGPT 做的 Astral Duel），題目是這一組的字（含片語），填缺少的字母。
      贏了：新字的組送 1 顆下品靈石；複習的組送 5,000 金幣（一半）。同一組每天只送一次。 */
-  function duelSeg(r, gr, byId, last) {
+  function duelSeg(r, gr, byId, last, gx) {   // gx：遊戲版（一般｜遊戲）要知道有沒有打贏、哪些字錯過
     if (!window.DUEL_ON) return Promise.resolve('next');   // 測試中
     const ws = gr.ids.map(id => byId.get(id)).filter(Boolean).map(w => [w.w, String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, '').trim()]);
     if (!ws.length) return Promise.resolve('next');
     window.DUEL_WORDS = ws;
     const wobj = gr.ids.map(id => byId.get(id)).filter(Boolean);
     // 2026-12-19 使用者：換到新的字最多念五遍，拼出來就停（遊戲拼完會送 again=2）；答錯再念一遍
-    window.DUEL_SAY = async (t, again) => { const w = wobj.find(x => x.w === t), k = (window.DUEL_SAY.k = (window.DUEL_SAY.k || 0) + 1); if (again === 2) { try { Speech.stop(); } catch (e) { /* */ } return; } for (let i = 0; i < (again ? 1 : 5); i++) { if (window.DUEL_SAY.k !== k || !document.getElementById('duelOv')) return; try { Speech.stop(); await (w ? sayW(w) : Speech.say(t, 0.85)); } catch (e) { /* */ } await sleep(400); } };   // 聽寫遊戲：念出這一題的字（網站的單字音檔）
+    window.DUEL_SAY = async (t, again) => { if (gx && again === 1 && t) gx.bad.add(t);   // 遊戲裡打錯、用提示會再念一次（again＝1）：記成錯的字
+      const w = wobj.find(x => x.w === t), k = (window.DUEL_SAY.k = (window.DUEL_SAY.k || 0) + 1); if (again === 2) { try { Speech.stop(); } catch (e) { /* */ } return; } for (let i = 0; i < (again ? 1 : 5); i++) { if (window.DUEL_SAY.k !== k || !document.getElementById('duelOv')) return; try { Speech.stop(); await (w ? sayW(w) : Speech.say(t, 0.85)); } catch (e) { /* */ } await sleep(400); } };   // 聽寫遊戲：念出這一題的字（網站的單字音檔）
     const ov = document.createElement('div');
     ov.id = 'duelOv';
     ov.innerHTML = `<style>html:has(#duelOv),html:has(#duelOv) body{overflow:hidden}#duelOv{position:fixed;inset:0;width:100vw;max-width:100%;z-index:9000;background:#06101a;display:flex;flex-direction:column}
@@ -4878,6 +4920,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const wasNew = !!(r.gst && r.gst.wasNew);
       const onMsg = e => {
         const d = e.data; if (!d || d.duel !== 1 || e.source !== ov.querySelector('iframe').contentWindow) return;
+        if (gx && d.won) gx.won = true;
         const msg = ov.querySelector('.dv-msg'), btn = ov.querySelector('.dv-skip');
         btn.textContent = last ? '完成 ✓' : '繼續 ▶'; btn.className = 'dv-skip go';
         if (r.gst) r.gst.did.add('duel');   // 有玩過遊戲（兩倍積分活動）
@@ -4910,7 +4953,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (window.Sniper) return Promise.resolve(true);
     return new Promise(res => { const t = document.createElement('script'); t.src = 'sniper.js?v=20261221b'; t.onload = () => res(!!window.Sniper); t.onerror = () => res(false); document.head.appendChild(t); });
   }
-  async function snipeSeg(r, gr, byId, last) {
+  async function snipeSeg(r, gr, byId, last, gx) {
     const fin = async () => (last ? practice(r, gr, byId, [], null, true) : 'next');   // 最後一步：照樣出這一組的結算
     const wobj = gr.ids.map(id => byId.get(id)).filter(Boolean);
     if (!wobj.length || !(await loadSniper())) { if (!wobj.length) return 'next'; toast('中翻英遊戲載入失敗，先跳過'); return fin(); }
@@ -4928,6 +4971,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       say: en => { const w = wobj.find(x => x.w === en); try { Speech.stop(); return w ? sayW(w) : Speech.say(en, 0.85); } catch (e) { return null; } },
       reward: hasG ? '分數就是金幣：射中 700，連擊、提早射完再加分，射錯扣 700（打贏才拿，每組每天一次）' : '',
       onEnd: res => {
+        if (gx) { if (res.won) gx.won = true; (res.wrong || []).forEach(w => gx.bad.add(w)); }
         if (r.gst) r.gst.did.add('snipe');
         if (!res.won || !hasG) return '';
         let given = {}; try { given = JSON.parse(localStorage.getItem('cnr-snp') || '{}'); } catch (e) { /* */ }
