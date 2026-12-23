@@ -624,11 +624,11 @@ const Game = (() => {
     //   只新增的欄位：k.nn 新組數、k.rr 複習組數、k.kn／k.kr 送了幾片（單字術記在 dgnn／dgrr／dgkn／dgkr＝日期×100＋數字）
     { const kp0 = G.kp || 0; if (isReview) k.rr = (k.rr || 0) + 1; else k.nn = (k.nn || 0) + 1;
       const nn = (k.nn || 0) + w.nn, rr = (k.rr || 0) + w.rr;
-      const dn = Math.min(KP_NEW, Math.floor(nn / 2)) - (k.kn || 0) - w.kn; if (dn > 0) { k.kn = (k.kn || 0) + dn; G.kp = (G.kp || 0) + dn; }
+      const dn = Math.min(KP_NEW, nn) - (k.kn || 0) - w.kn;   /* 2026-12-23 可選：新單字 1 組 1 片 */ if (dn > 0) { k.kn = (k.kn || 0) + dn; G.kp = (G.kp || 0) + dn; }
       const dr = Math.floor(rr / 3) - (k.kr || 0) - w.kr; if (dr > 0) { k.kr = (k.kr || 0) + dr; G.kp = (G.kp || 0) + dr; }
       if (G.kp > kp0) r.kp = G.kp - kp0;
       const knT = (k.kn || 0) + w.kn;
-      r.kpTip = isReview ? `複習再 ${3 - rr % 3} 組得 1 片鑰匙拼圖（複習每 3 組 1 片）` : knT >= KP_NEW ? `新單字今天的鑰匙拼圖已經拿滿 ${KP_NEW} / ${KP_NEW} 片了，複習還可以拿` : `新單字再 ${2 - nn % 2} 組得 1 片鑰匙拼圖（今天 ${knT} / ${KP_NEW} 片）`; }
+      r.kpTip = isReview ? `複習再 ${3 - rr % 3} 組得 1 片鑰匙拼圖（複習每 3 組 1 片）` : knT >= KP_NEW ? `新單字今天的鑰匙拼圖已經拿滿 ${KP_NEW} / ${KP_NEW} 片了，複習還可以拿` : `新單字再 1 組得 1 片鑰匙拼圖（今天 ${knT} / ${KP_NEW} 片）`; }
     if (n >= DAY_N && !k.ss && !w.ss) { k.ss = 1; G.sspins = (G.sspins || 0) + 1; r.sup = 1; }
     if (n >= DAY_N && !k.t2 && !w.t2) {
       if (rv > 0) { k.t2 = 1; G.ticket2 = (G.ticket2 || 0) + 1; r.t2 = 1; r.ticket = true; }   // ticket = true：文法那邊就不會再補一般活動券
