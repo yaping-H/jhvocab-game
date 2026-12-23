@@ -4488,7 +4488,7 @@
         marked = true; r.gst.marked = true; markDone(gr); if (r.p.lm && !/^rev/.test(r.p.lm.k)) lmMark(r.p.lm.d, r.p.lm.l, r.p.lm.k); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       };
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
-      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv); setTimeout(qxCheck, 0); };
+      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0); setTimeout(qxCheck, 0); };   // 第 4 個：這組的答對率（星錘霸主要看，2026-12-22）
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
       const segs = Practice.segments(runM);
       let act = 'next', first = true;
@@ -4890,7 +4890,7 @@
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
           // 2026-12-19 使用者「遊戲只練了一題怎麼送拉霸」：這一組的練習真的做完（算讀完）才算天機寶鼎、連續三組、活動券；只玩遊戲不算
-          if (!g.gd) g.gd = g.marked && Game.groupDone ? Game.groupDone(g.q, !!g.wasNew, !!g.rv) : { spin: 0, sup: 0, reason: g.marked ? '' : '這一組還沒練完（只玩遊戲不算），天機寶鼎和活動券要練完練習題才算。' };
+          if (!g.gd) g.gd = g.marked && Game.groupDone ? Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0) : { spin: 0, sup: 0, reason: g.marked ? '' : '這一組還沒練完（只玩遊戲不算），天機寶鼎和活動券要練完練習題才算。' };
           battleOffer();
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, q: g.q, ok: g.ok, ...g.gd });
           // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；天機寶鼎留在上面，之後再拉

@@ -636,7 +636,9 @@ const Game = (() => {
     save(true);
     return r;
   }
-  function groupDone(q, wasNew, isRv) {   // isRv：cnnread 傳來，今天第一次練完的到期複習組（2026-12-21：重練舊組不算今天的組數，免得刷）
+  function groupDone(q, wasNew, isRv, acc) {   // isRv：cnnread 傳來，今天第一次練完的到期複習組（2026-12-21：重練舊組不算今天的組數，免得刷）
+    // acc：cnnread 練完一組新單字的答對率（2026-12-22）：跟 finish() 一樣記進 G.accHist（星錘霸主看這個）；finish() 自己記，不傳 acc
+    if (G.on && wasNew && (q || 0) >= 10 && typeof acc === 'number' && acc >= 0) G.accHist = [...(G.accHist || []), Math.min(1, acc)].slice(-5);
     fishNudge();
     const r = { spin: 0, sup: 0, reason: '' };
     if (!G.on) return r;
@@ -1483,13 +1485,14 @@ const Game = (() => {
   const BD_HEALK = { rb: 1, tea: 1, dyheal: 1 };
   const bdRefTxt = () => WIN_REFUND === 'all' ? '打贏的話，用掉的道具全部還給你；輸了或逃跑才會扣' : WIN_REFUND === 'heal' ? '打贏的話，用掉的傷藥會還給你；其他道具照扣' : '不管輸贏，用掉的都會扣';
   // 第二層（2026-12-22 使用者「互動魔王推出第二層 讓他難度要變難」選「可以，照建議接進去」）：打贏過一次真實魔王才出現；一樣用活動券入場、道具照真實魔王的規則扣
-  //   之後每次打贏 L2_WIN；第一次打贏＝寶箱＋1 顆中品靈石＋稱號（G.bdl2w1＝打贏時間、G.bdTitle2）
-  const BD_L2 = true, L2_WIN = 17500, FIRST_L2 = { ls: 10, lsName: '中品', title: '星錘破陣者・貳' };
-  const bdL2Txt = () => `寶箱🎁＋1 顆${FIRST_L2.lsName}靈石💎＋稱號「${FIRST_L2.title}」`;
-  const REAL_WIN = 7000;   // 真實魔王第二次起打贏的金幣（2026-12-22 使用者「7,000 可以」）
+  //   之後每次打贏 L2_WIN；第一次打贏＝寶箱＋2 顆上品靈石＋稱號（G.bdl2w1＝打贏時間、G.bdTitle2）
+  // 2026-12-23 使用者「之後每次打贏給3500就好…之後每次打贏6000」「第一層要不要給5個中品 第二層給2個上品 這樣就好」
+  const BD_L2 = true, L2_WIN = 6000, FIRST_L2 = { ls: 200, n: 2, lsName: '上品', title: '星錘破陣者・貳' };
+  const bdL2Txt = () => `寶箱🎁＋${FIRST_L2.n} 顆${FIRST_L2.lsName}靈石💎＋稱號「${FIRST_L2.title}」`;
+  const REAL_WIN = 3500;   // 真實魔王第二次起打贏的金幣（2026-12-23 使用者「之後每次打贏給3500就好」）
   // 第一次打贏真實魔王（2026-12-22 使用者「第一次打贏應該給個厲害的東西吧」「選擇開寶箱或上品靈石」）：二選一（每人一次，G.bdrw1＝打贏時間）＋稱號。要改改這裡
   //   還沒選＝有 G.bdrw1、沒有 G.bdPicked（沒選就關掉，回到我的角色會再跳出來，卡片上也有「領取」按鈕）；ls＝下品靈石的顆數（100＝1 顆上品靈石，存在 G.ls）
-  const FIRST_REAL_WIN = { ls: 100, lsName: '上品', title: '星錘破陣者',   // title：有 G.bdTitle 就顯示在我的角色
+  const FIRST_REAL_WIN = { ls: 50, n: 5, lsName: '中品', title: '星錘破陣者',   // title：有 G.bdTitle 就顯示在我的角色
     bonus: [[0.5, 'xf', 3], [0.5, 'rbp', 1]] };   // 選「開寶箱」時，一般寶箱之外再從這裡隨機加一樣（[機率, 存檔欄位, 數量]；xf＝仙界碎片、rbp＝紅豆丹）。只有真實魔王首勝寶箱有
   // 天機寶鼎的丹藥（G.dy，2026-12-22）：背包有才出現；試玩用了不少、真實魔王會扣
   const BD_DY = { heal: ['💊', '補血丹', '回 25% 血'], atk: ['💪', '狂力丹', '這一場攻擊 ×1.2'], def: ['🛡️', '金剛丹', '接下來 3 次受傷減半'], spd: ['💨', '疾風丹', '自動閃過下一擊'], arm: ['📿', '護體符', '這一場受傷 −20%'] };
@@ -1523,11 +1526,14 @@ const Game = (() => {
     return { g: Math.round(g * 100) / 100, hp, atk: Math.round(BD_A[0] + BD_A[1] * g), red: Math.round((BD_R * g + qxRed(qxLv())) * 100) / 100,
       zj: zjRate(), crit: sxCrit(sxLv()), ys, items, mode: real ? 'real' : BD_REAL ? 'phantom' : '', realOk: BD_REAL, first: l2 ? !G.bdl2w1 : !G.bdrw1, firstTxt: l2 ? bdL2Txt() : bdFirstTxt(), realWin: l2 ? L2_WIN : REAL_WIN, layer: l2 ? 2 : 1, refund: WIN_REFUND, pic: (() => { try { return avatar(G.eq, G.look, 2); } catch (e) { return ''; } })() };   // 2026-12-21 使用者：戰鬥裡的小人換成自己角色的樣子
   }
-  function bdFirstTxt() { const F = FIRST_REAL_WIN; return `開寶箱🎁 或 1 顆${F.lsName}靈石💎（二選一）${F.title ? `＋稱號「${F.title}」` : ''}`; }
+  function bdFirstTxt() { const F = FIRST_REAL_WIN; return `開寶箱🎁 或 ${F.n} 顆${F.lsName}靈石💎（二選一）${F.title ? `＋稱號「${F.title}」` : ''}`; }
   function bdGo(real, l2) {
     G.bdu = (G.bdu || 0) + 1;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    G.bdRun = { id, t: Date.now(), ...(real ? { real: 1 } : {}), ...(l2 ? { l2: 1 } : {}) }; save(true);
+    G.bdRun = { id, t: Date.now(), ...(real ? { real: 1 } : {}), ...(l2 ? { l2: 1 } : {}) };
+    // 2026-12-22 同一個帳號兩台一起打：G.bdRun 只有一格，另一台同步過來就蓋掉 → 打贏領不到。每一場另外記在 G.bdRuns[id]（同步兩邊聯集），領過的記 G.bdOk[id]
+    { const old = Date.now() - 7 * 864e5, R = {}; for (const [k, v] of Object.entries(G.bdRuns || {})) if (v && v.t > old) R[k] = v; R[id] = { ...G.bdRun }; G.bdRuns = R; }
+    save(true);
     try { sessionStorage.setItem('bd:me', JSON.stringify({ run: id, ...bdMe(real, l2) })); } catch (e) { /* */ }
     location.replace('bossdemo/?run=' + id + '&ret=' + encodeURIComponent(location.pathname + location.search + '#char'));
   }
@@ -1552,19 +1558,30 @@ const Game = (() => {
     $('#gBd1').onclick = () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return; t.u = today(); t.us = 'bossdemo'; G.bdg = (G.bdg || 0) + 1; bdGo(real, l2); };
     $('#gBd3').onclick = () => { if (!((G.ticket2 || 0) > 0)) return; G.ticket2--; G.bdg = (G.bdg || 0) + 3; bdGo(real, l2); };
   }
+  // 這一場還沒領：先看 G.bdRuns，再看舊的 G.bdRun；G.bdOk 有就是領過了
+  const bdRunOf = id => (!id || (G.bdOk && G.bdOk[id])) ? null : ((G.bdRuns || {})[id] || (G.bdRun && G.bdRun.id === id ? G.bdRun : null));
+  function bdSettle(id) {   // 這一場結算完：作廢（兩台都不會再領）
+    if (G.bdRun && G.bdRun.id === id) G.bdRun = null;
+    if (G.bdRuns && G.bdRuns[id]) { const R = { ...G.bdRuns }; delete R[id]; G.bdRuns = R; }
+    const old = Date.now() - 30 * 864e5, K = {}; for (const [k, t] of Object.entries(G.bdOk || {})) if (t > old) K[k] = t; K[id] = Date.now(); G.bdOk = K;
+    bdDone(id);
+  }
   function bdClaim() {
-    // 審查修正（2026-12-22）：sessionStorage、localStorage 分開看；只拿走對得上這一場的結果（對不上的留著，不會被別的分頁吃掉）
-    let r = null;
-    const id = G.bdRun && G.bdRun.id;
-    if (!id) return null;
+    // 審查修正（2026-12-22）：sessionStorage、localStorage 分開看；只拿走對得上「還沒領的那一場」的結果（對不上的留著，不會被別的分頁吃掉）
+    let r = null, run = null;
     for (const sto of [sessionStorage, localStorage]) {
-      try { const x = JSON.parse(sto.getItem('bd:res') || 'null'); if (x && x.run === id) { sto.removeItem('bd:res'); if (!r || (r.partial && !x.partial)) r = x; } } catch (e) { /* */ }
+      try { const x = JSON.parse(sto.getItem('bd:res') || 'null'); if (!x || !x.run) continue;
+        const ru = bdRunOf(x.run);
+        if (ru && (!r || (x.run === r.run && r.partial && !x.partial))) { sto.removeItem('bd:res'); r = x; run = ru; }
+        else if (ru && x.run === r.run) sto.removeItem('bd:res');
+        else if (G.bdOk && G.bdOk[x.run]) sto.removeItem('bd:res'); } catch (e) { /* */ }   // 領過的結果丟掉
     }
     if (!r) return null;
-    const real = !!G.bdRun.real;
+    const id = r.run;
+    const real = !!run.real;
     if (real) {   // 真實魔王：照這場用掉的扣（最多扣到 0）；打贏照 WIN_REFUND 還；第一次打贏＝稱號＋二選一，之後 REAL_WIN
       // 戰鬥中途的結果（partial：另一個分頁或按上一頁）先照用掉的扣，但這一場還留著（G.bdRun.ded 記已經扣的）；最後的結果來了再補扣或還回去
-      const ded = G.bdRun.ded || {}, used = [], back = [];
+      const ded = run.ded || {}, used = [], back = [];
       for (const k in BD_RK) {
         const u = Math.max(0, Math.floor(+((r.used || {})[k]) || 0)), had = Math.max(0, +ded[k] || 0);
         const keep = !r.partial && r.win && (WIN_REFUND === 'all' || (WIN_REFUND === 'heal' && BD_HEALK[k]));   // 打贏還：不扣
@@ -1577,13 +1594,13 @@ const Game = (() => {
         if (keep) back.push(`${BD_RK[k]} ×${u}`); else used.push(`${BD_RK[k]} ×${ded[k]}`);
       }
       r.usedTxt = used.join('、'); r.backTxt = back.join('、'); r.real = 1;
-      if (r.partial) { G.bdRun.ded = ded; save(true); return null; }
-      const l2 = !!G.bdRun.l2; if (l2) r.l2 = 1;
-      G.bdRun = null; bdDone(id);
-      if (l2) {   // 第二層：第一次打贏＝寶箱＋中品靈石＋稱號；之後 L2_WIN
+      if (r.partial) { run.ded = ded; save(true); return null; }
+      const l2 = !!run.l2; if (l2) r.l2 = 1;
+      bdSettle(id);
+      if (l2) {   // 第二層：第一次打贏＝寶箱＋2 顆上品靈石＋稱號；之後 L2_WIN
         if (r.win && !G.bdl2w1) {
           G.bdl2w1 = Date.now(); G.bdTitle2 = G.bdTitle2 || Date.now(); G.ls = (G.ls || 0) + FIRST_L2.ls;
-          const c = lmChest(), got = (c ? c.got : []).concat([`💎 ${FIRST_L2.lsName}靈石 ×1`, `⚔ 稱號「${FIRST_L2.title}」`]);
+          const c = lmChest(), got = (c ? c.got : []).concat([`💎 ${FIRST_L2.lsName}靈石 ×${FIRST_L2.n}`, `⚔ 稱號「${FIRST_L2.title}」`]);
           if (!c) addCoins(L2_WIN);
           save(true); r.chest = got; r.l2first = 1; return r;
         }
@@ -1600,7 +1617,7 @@ const Game = (() => {
       setTimeout(() => toast((r.win ? `🏆 打倒真實的星錘霸主！+💰 ${fmt(REAL_WIN)}` : '💫 真實魔王太強了，下次再來！') + (r.usedTxt ? `\n🎒 用掉：${r.usedTxt}` : '') + (r.backTxt ? `\n💚 打贏了，還給你：${r.backTxt}` : ''), 3600), 200);
       return r;
     }
-    G.bdRun = null; bdDone(id);
+    bdSettle(id);
     if (r.win) G.bdtw = (G.bdtw || 0) + 1;   // 打贏過試玩（幻影）＝卡片上出現「挑戰真實魔王」
     if (r.win && !G.bdw1 && !BD_TRIAL) {   // 第一次打贏：直接開一個寶箱（跟學習地圖一樣，不用鑰匙、照一般寶箱掉落）
       G.bdw1 = Date.now(); const c = lmChest();
@@ -1621,7 +1638,7 @@ const Game = (() => {
       ${F.title ? `<p class="center" style="margin:0"><span class="g-title" style="font-size:18px">⚔ ${esc(F.title)}</span><br><small class="muted">得到新稱號！會顯示在「我的角色」</small></p>` : ''}
       <p class="center" style="margin:0;font-weight:700">星錘霸主留下了獎賞，選一樣帶走：</p>
       <button class="btn primary big" id="gBdPc" style="display:block;width:100%">🎁 開一個魔王寶箱<br><small>一般品 1 樣＋高級品 1 樣，再加送仙界碎片 ×3 或紅豆丹 ×1（隨機一樣）</small></button>
-      <button class="btn primary big" id="gBdPl" style="display:block;width:100%;background:#1c64d9">${LS.icon(F.lsName, 30)} 拿 1 顆${F.lsName}靈石<br><small>穩穩的一顆，放進靈石袋</small></button>
+      <button class="btn primary big" id="gBdPl" style="display:block;width:100%;background:#1c64d9">${LS.icon(F.lsName, 30)} 拿 ${F.n} 顆${F.lsName}靈石<br><small>穩穩的，放進靈石袋</small></button>
       ${usedTxt ? `<p class="muted small center" style="margin:0">🎒 這場用掉：${esc(usedTxt)}</p>` : ''}${backTxt ? `<p class="muted small center" style="margin:0">💚 打贏了，還給你：${esc(backTxt)}</p>` : ''}
       <div class="row" style="justify-content:center"><button class="btn ghost" id="gBdPx">等一下再選</button></div>
     </div>`, { crumb: '第一次打贏' });
@@ -1631,7 +1648,7 @@ const Game = (() => {
         for (const [p, f, n] of B) { x -= p; if (x <= 0) { G[f] = (G[f] || 0) + n; c.got.push(f === 'xf' ? `✨ 額外獎品：仙界碎片 ×${n}` : f === 'rbp' ? `🔴 額外獎品：紅豆丹 ×${n}` : `🎁 額外獎品 ×${n}`); break; } }
         save(true); bdChestShow(c.got, next, '', true); } else { addCoins(REAL_WIN); save(true); toast(`+💰 ${fmt(REAL_WIN)}`, 2500); next(); } };
     $('#gBdPl').onclick = () => { if (!bdPending()) return next(); G.bdPicked = Date.now(); G.ls = (G.ls || 0) + F.ls; save(true); buySound();
-      screen(`<div class="stack g-page g-chest-page"><div class="g-head"><h2>💎 拿到 1 顆${F.lsName}靈石！</h2></div>
+      screen(`<div class="stack g-page g-chest-page"><div class="g-head"><h2>💎 拿到 ${F.n} 顆${F.lsName}靈石！</h2></div>
         <div class="center" style="padding:10px 0">${LS.icon(F.lsName, 96)}</div><p class="center" style="margin:0">已經放進靈石袋</p>
         <div class="row" style="justify-content:center"><button class="btn primary big" id="gBdOk2">太好了！</button></div></div>`, { crumb: '第一次打贏' });
       $('#gBdOk2').onclick = next; };
@@ -2412,6 +2429,8 @@ const Game = (() => {
       G.hgx = G.hgx || {}; const hga = (o.hg || 0) - (G.hgx[dev] || 0); if (hga > 0) { G.hg = (G.hg || 0) + hga; G.hgx[dev] = o.hg; }   // 光陰沙漏（單字術影片跟讀送的，2026-12-21）
       G.ysx = G.ysx || {}; const ysa = (o.ys || 0) - (G.ysx[dev] || 0); if (ysa > 0) { G.ys = (G.ys || 0) + ysa; G.ysx[dev] = o.ys; }   // 御時碎片（單字術文法送的）   // 字訣碎片（2026-12-19，用途之後再定）
       G.sspins = Math.max(0, (G.sspins || 0) + snet - (G.sspx[dev] || 0)); G.sspx[dev] = snet;
+      { G.acx = G.acx || {}; const nw = [o.ac3, o.ac2, o.ac1].map(v => +v || 0).filter(v => v > (G.acx[dev] || 0)).sort((a, b) => a - b);   // 單字術練完一組的答對率（2026-12-22）
+        if (nw.length) { G.accHist = [...(G.accHist || []), ...nw.map(v => (v % 1000) / 999)].slice(-5); G.acx[dev] = nw[nw.length - 1]; } }
       const pz = o.pz || [];
       // 靈魚池的獎品（飼料、魚、裝飾…）要等 fish.js 載入（Tank）才能發；以前一打開就發，Tank 還沒好 → 飼料、魚都沒進去（2026-12-18 修）
       const tankOk = typeof Tank !== 'undefined' && Tank.grantPrize;

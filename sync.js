@@ -110,7 +110,20 @@
         const w = a.t >= b.t ? a : b; let v = w.v || {};
         for (const f of ['hg', 'hgu', 'bdg', 'bdu', 'bdtw']) { const u = Math.max(+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0); if (u > (+v[f] || 0)) v = { ...v, [f]: u }; }
         for (const f of ['bdw1', 'bdrw1', 'bdTitle', 'bdPicked', 'bdl2w1', 'bdTitle2']) { const t = [+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0].filter(x => x > 0); const e = t.length ? Math.min(...t) : 0; if (e && e !== (+v[f] || 0)) v = { ...v, [f]: e }; }   // 互動魔王第一次打贏（試玩／真實）、稱號、首勝獎勵選過的時間：有就算、取最早（2026-12-22 加真實魔王）
-        { const o = (w === a ? b : a).v || {}; if (!v.shopSeen && o.shopSeen) v = { ...v, shopSeen: o.shopSeen }; }   // 商店新商品看過了（2026-12-22）：任一邊看過就算
+        { const o = (w === a ? b : a).v || {}; if (!v.shopSeen && o.shopSeen) v = { ...v, shopSeen: o.shopSeen }; }
+        { // 互動魔王每一場（2026-12-22 兩台一起打）：還沒領的場次 bdRuns 兩邊聯集、領過的 bdOk 兩邊聯集；領過的不留在 bdRuns；已經扣的道具 ded 取大的
+          // 太舊的丟掉（場次 7 天、領過的記號 30 天），不然兩邊聯集又加回來
+          const A = a.v || {}, B = b.v || {}, now = Date.now(), ok = {}, runs = {};
+          for (const [id, t] of Object.entries({ ...(B.bdOk || {}), ...(A.bdOk || {}) })) if (+t > now - 30 * 864e5) ok[id] = t;
+          for (const src of [B.bdRuns || {}, A.bdRuns || {}]) for (const [id, ru] of Object.entries(src)) {
+            if (!ru || ok[id] || !(+ru.t > now - 7 * 864e5)) continue; const p = runs[id];
+            if (!p) { runs[id] = ru; continue; }
+            const ded = { ...(p.ded || {}) }; for (const [k, n] of Object.entries(ru.ded || {})) if ((+n || 0) > (+ded[k] || 0)) ded[k] = +n;
+            runs[id] = { ...p, ...ru, ...(Object.keys(ded).length ? { ded } : {}) };
+          }
+          if (Object.keys(ok).length || Object.keys(runs).length) v = { ...v, bdOk: ok, bdRuns: runs };
+          if (v.bdRun && v.bdRun.id && ok[v.bdRun.id]) v = { ...v, bdRun: null };
+        }   // 商店新商品看過了（2026-12-22）：任一邊看過就算
         out.keys[k] = v === (w.v || {}) ? w : { ...w, v };
       }
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
