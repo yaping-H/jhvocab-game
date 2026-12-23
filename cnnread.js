@@ -3407,8 +3407,8 @@
   // 國高中課本的組（2026-12-23 使用者）：國中、高中各版本照課次的字庫（jh*、hs?）。會考加強、托福、雅思、GRE、多益、補充包、國小、影片組照舊
   // 沒自己設定練習模式的人：照每一組自己的第幾次（第 1、2、4、7、15 天；晚做也照那一次）換練習；一定要練到拼字（聽寫易，或母音＋子音）
   // 各次練習安排（2026-12-23 使用者親手改的表；1～5＝第 1、2、4、7、15 天）：只用在沒自己設定練習模式的人
-  const TB_PLAN = { 1: ['flash', 'zh', 'vowel', 'spelleasy'], 2: ['flash', 'zh', 'cons'], 3: ['zh', 'spelleasy'], 4: ['vowel', 'cons'], 5: ['listen', 'spelleasy'] };   // 國高中課本字
-  const GEN_PLAN = { 1: ['flash', 'zh', 'vowel'], 2: ['flash', 'zh', 'cons'], 3: ['quick', 'listen', 'vowel'], 4: ['zh', 'vowel', 'cons'], 5: ['listen', 'spelleasy'] };   // 會考字、托福字（其他字庫、補充字、影片組、舊組都照這份）
+  const TB_PLAN = { 1: ['flash', 'zh', 'vowel', 'spelleasy'], 2: ['flash', 'zh', 'cons'], 3: ['zh', 'spell'], 4: ['vowel', 'cons', 'spelleasy'], 5: ['listen', 'spell'] };   // 國高中課本字
+  const GEN_PLAN = { 1: ['flash', 'zh', 'vowel'], 2: ['flash', 'zh', 'cons'], 3: ['quick', 'listen', 'vowel'], 4: ['zh', 'vowel', 'cons', 'spell'], 5: ['listen', 'spelleasy'] };   // 會考字、托福字（其他字庫、補充字、影片組、舊組都照這份）
   // 練習「一般｜遊戲」（2026-12-23 使用者「點遊戲也是該一班就一班 有替換的再幫他換」）：s.gm＝'g' 遊戲／其他＝一般（會同步，誰後改用誰的）
   const GM_MAP = { spelleasy: 'duel', listen: 'snipe' };   // 有遊戲版的項目；之後接答案做好：zh: 'catch'、文法 → 'catch'
   // 今天這一組哪個項目遊戲沒打完（改用一般版練完）：cnr-gmx＝{ d: 日期, k: { '組|項目': 1 } }（只在這台、只算今天）
@@ -3417,9 +3417,9 @@
   const gmGet = () => (load().gm === 'g' ? 'g' : 'n');
   const gmSet = v => { const s = load(); s.gm = v; s.gm_t = Date.now(); save(s); };
   const gmTip = () => '遊戲版：聽寫易換成聽寫遊戲、中翻英換成中翻英遊戲，其他項目照一般版。遊戲要打完整組才算這一項，輸了或跳過就接著用一般版練完；遊戲裡錯的字一樣進錯題重練。' + (typeof Game !== 'undefined' && Game.earn ? '金幣照遊戲給（聽寫遊戲打贏：新字 1 顆下品靈石、複習 5,000；中翻英遊戲：分數就是金幣），拼字連擊只算一般版的聽寫。' : '');
-  const PL_NM = { flash: '閃卡', quick: '快速閃卡', listen: '中翻英', zh: '看英選中', vowel: '母音填空', cons: '子音填空', spelleasy: '聽寫易', spell: '聽寫難' };
+  const PL_NM = { flash: '閃卡', quick: '快速閃卡', listen: '中翻英', zh: '看英選中', vowel: '母音填空', cons: '子音填空', spelleasy: '聽寫易', spell: '句子填空' };
   const isTbDeck = d => /^jh/.test(d || '') || /^hs[a-z]$/.test(d || '');
-  const tbSp = L => L.some(m => /^spell/.test(m)) || (L.includes('vowel') && L.includes('cons'));   // 有練到拼字（聽寫易／聽寫難，或母音＋子音）
+  const tbSp = L => L.some(m => /^spell/.test(m)) || (L.includes('vowel') && L.includes('cons'));   // 有練到拼字（聽寫易／句子填空，或母音＋子音）
   const modesOwn = () => (load().modes || []).some(x => MODE_KEYS.includes(x) && x !== 'retry');   // 自己設定過練習模式
   // 哪些字是課本組學的：cnr-tbw＝{ 字id: 1 課本組／0 不是 }（每次讀完一組新字時記；這台裝置）
   //   字 id 是全部字庫共用的（同一個字在會考、托福、課本都是同一個 id），所以不能只看字屬於哪個字庫
@@ -4662,7 +4662,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, rv, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
       let marked = false;
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
-         例外：聽寫比較難，做完一項聽寫難或聽寫易就直接算完成
+         例外：聽寫比較難，做完一項句子填空或聽寫易就直接算完成
          做完的項目記在這台（cnr-segdone，當天有效），中途離開下次回來接著算 */
       // 選的項目不夠算完成：自動補預設的（聽寫一項就算完成，就不補；中翻英「一般／遊戲」只留一種）（2026-12-21 使用者）
       const want = wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, cntM = m => !/^(spell|retry|duel|snipe)/.test(m), addM = [];
@@ -4684,10 +4684,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       }
       const allM = Practice.segments(runM).map(x => x.card || x.quiz[0]);
       const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) || (tb && tbSt === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel|snipe)/.test(m)).length);   // 課本組第 1 天（含單字庫、第一天的組）都要 3 項認字   // 錯題重作、遊戲版不算一項
-      // 錯題重練（2026-12-23 使用者）：有聽寫（聽寫易／聽寫難／聽寫遊戲）的組，各步驟答錯、跳過的字最後一起只用聽寫重練，每個字一次；
-      // 錯在聽寫難的用聽寫難，其他用聽寫易（沒勾聽寫易就用聽寫難）。沒有聽寫的組：每一步做完就重練那一步的錯題（在 Practice 裡）
+      // 錯題重練（2026-12-23 使用者）：有聽寫（聽寫易／句子填空／聽寫遊戲）的組，各步驟答錯、跳過的字最後一起只用聽寫重練，每個字一次；
+      // 錯在句子填空的用句子填空，其他用聽寫易（沒勾聽寫易就用句子填空）。沒有聽寫的組：每一步做完就重練那一步的錯題（在 Practice 裡）
       const dictG = runM.some(m => /^(spell|duel)/.test(m)) && !r.p.sp;
-      const rtM = m => m === 'spell' ? 'spell' : !runM.includes('spelleasy') && runM.includes('spell') ? 'spell' : 'spelleasy';
+      const rtM = m => runM.includes('spelleasy') || !runM.includes('spell') ? 'spelleasy' : 'spell';   // 有聽寫易就用聽寫易重練；只勾句子填空的用句子填空（2026-12-23）
       r.gst.dict = dictG; r.gst.rtw = new Map(dictG ? Object.entries(rtPendG(gr)) : []);   // 字 → 重練用的聽寫（離開再回來接著練）
       r.gst.rtSave = () => { rtPendGSet(gr, r.gst.rtw); rtPut(gr.ids.join(',') + '|q', r.gst.rtw.size ? [r.gst.q, r.gst.ok, r.gst.sk || 0, [...r.gst.bad]] : null); };   // |q：這組已經答的題數、答對數（2026-12-23）
       r.gst.rtAdd = (w, m) => { if (!dictG) return; const x = rtM(m); if (!r.gst.rtw.has(w) || x === 'spell') { r.gst.rtw.set(w, x); r.gst.rtSave(); } };
@@ -4704,7 +4704,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         if (marked) return;
         const m = gmBase(sg ? sg.card || sg.quiz[0] : '');
         // 2026-12-19 使用者：聽寫要從頭練到尾，每一題都要答（打錯沒關係）才算；有跳過的題目不算這一項
-        if (/^spell/.test(m) && all === false) { toast(`${gName(gr)}：${m === 'spell' ? '聽寫難' : '聽寫易'}有題目跳過沒答，要每一題都答完才算`); return; }
+        if (/^spell/.test(m) && all === false) { toast(`${gName(gr)}：${m === 'spell' ? '句子填空' : '聽寫易'}有題目跳過沒答，要每一題都答完才算`); return; }
         if (/^spell/.test(m)) segDone(gr, m);   // 記下做過聽寫（錯題重練完回來判斷用）
         if (pl) {   // 照表（2026-12-23）：今天表上的項目全部做完才算讀完
           if (m) segDone(gr, m);
@@ -4714,7 +4714,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           if (m) segDone(gr, m);
           const L = segL();
           if (!tbOK(L)) {
-            const spN = runM.includes('spelleasy') ? '聽寫易' : runM.includes('spell') ? '聽寫難' : '母音填空＋子音填空', n = L.filter(cntM).length;
+            const spN = runM.includes('spelleasy') ? '聽寫易' : runM.includes('spell') ? '句子填空' : '母音填空＋子音填空', n = L.filter(cntM).length;
             toast(!tbSp(L) ? `${gName(gr)}：完成 ${L.length} 項練習，還要練完拼字（${spN}）才算讀完` : `${gName(gr)}：拼字練完了，認字的練習再做 ${tbNeed - n} 項（閃卡、看英選中、母音填空）才算讀完`, 4000);
             return;
           }
@@ -5235,6 +5235,31 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   function rtPendSet(gr, m, a) { rtPut(gr.ids.join(',') + '|' + m, a && a.length ? a : null); }
   function rtPendG(gr) { const o = (rtGet().g || {})[gr.ids.join(',') + '|*']; return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }   // 有聽寫的組：字 → 重練用的聽寫
   function rtPendGSet(gr, map) { rtPut(gr.ids.join(',') + '|*', map && map.size ? Object.fromEntries(map) : null); }
+  // 句子填空的段考句（2026-12-23 使用者「句子填空不是要用段考題?」）：放在單字術 /exam/cloze.js，三個版本共用；載不到就用字庫例句
+  //   CLOZEX[字] = [[英文, 起, 迄, 中文, 第幾冊（1＝七上…6＝九下、7＝高中、0＝看課）, [可用的課]或 0, [意思不合的字義]], …]
+  let czP = null;
+  function czLoad() {
+    if (window.CLOZEX) return Promise.resolve();
+    if (!czP) czP = new Promise(res => { const sc = document.createElement('script'); sc.charset = 'utf-8'; sc.src = 'https://wordshu.pages.dev/exam/cloze.js?d=' + ymd(); sc.onload = () => res(); sc.onerror = () => { czP = null; sc.remove(); res(); }; document.head.appendChild(sc); });
+    return Promise.race([czP, new Promise(res => setTimeout(res, 5000))]);   // 網路慢：最多等 5 秒
+  }
+  const CZ_BK = { 七上: 1, 七下: 2, 八上: 3, 八下: 4, 九上: 5, 九下: 6 };
+  function czPick(w) {
+    const X = window.CLOZEX, LL = X && X[String(w.w || '').toLowerCase()];
+    if (!Array.isArray(LL)) return null;
+    const mean = String(w.zh || '').replace(/[^\u4e00-\u9fff]/g, ''), L = LL.filter(x => !(x[6] && x[6].includes(mean)));   // 意思和這個字庫寫的不一樣的句子不用（smell 氣味／聞）
+    const did = w.deck || (deckWord(w.w) || {}).did || '';
+    if (!(isJH(did) || /^hs[a-z]$/.test(did) || did === 'cap' || did === 'ceec' || did === 'ele' || did === 'exs')) return null;   // 托福、雅思、多益、GRE…：用字庫例句
+    const hs = did === 'ceec' || /^hs/.test(did), d = ((DECKS()[did] || {}).words || []).find(x => x.w === w.w), m = /^([七八九][上下])\s*第\s*(\d+)\s*課/.exec((d && d.les) || w.les || '');
+    const bkX = /^[hk]([789])([ab])-/.exec(did === 'exs' ? String((d && d.les) || w.les || '') : ''), bk = m ? CZ_BK[m[1]] : bkX ? (+bkX[1] - 7) * 2 + (bkX[2] === 'a' ? 1 : 2) : 9, code = m && (did === 'jhh' || did === 'jhk') ? (did === 'jhh' ? 'h' : 'k') + '789'[(bk - 1) >> 1] + 'ab'[(bk - 1) % 2] + '-' + m[2].padStart(2, '0') : did === 'exs' ? String((d && d.les) || w.les || '') : '';
+    let A = [];
+    if (code) A = L.filter(x => x[5] && x[5].includes(code));   // 這一課審過可以用的
+    if (hs) A = L.filter(x => x[4] === 7);
+    if (!A.length) A = L.filter(x => (code ? !x[5] : true) && x[4] < 7 && (hs || x[4] <= bk));   // 不出比這一冊難的
+    if (!A.length) return null;
+    const x = A[Math.floor(Date.now() / 864e5) % A.length];   // 有好幾句的：每天換一句
+    return { en: x[0], a: x[1], b: x[2], zh: x[3] };
+  }
   async function practice(r, gr, byId, modes, onFinish, last = true, only = null, ttl = '', xo = {}) {
     if (last && r.gst) r.gst.sum = true;   // 這一組的結算出過了
     const card = document.querySelector('.cnr-play'), host = document.getElementById('cnrPrac');
@@ -5244,19 +5269,22 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (!words.length || !window.Practice) { if (onFinish) await onFinish(); return 'next'; }
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     card.classList.add('prac');
+    if (modes.includes('spell')) { if (!window.CLOZEX) host.innerHTML = '<p class="muted" style="text-align:center;padding:40px 0">載入句子…</p>'; await czLoad(); if (!host.isConnected || !alive(r)) return 'stop'; }
     const res = await Practice.run({
       host, title: ttl || gName(gr), modes, words, summary: last,
       // 錯題重練（2026-12-23 使用者）：算一項的練習，跳過＝答錯、做完一輪自動重練錯題（每個字一次，不能關）；有聽寫的組錯題留到最後用聽寫重練
       autoRetry: xo.autoRetry != null ? xo.autoRetry : !!onFinish && !xo.dict, skipAsWrong: !!onFinish && !!xo.dict, retryOnly: !!xo.retryOnly,
       onPend: xo.onPend || (ws => { if (onFinish && !xo.dict) rtPendSet(gr, modes[0], ws); }),
       onStats: st => { const g = r.gst; if (!g) return; g.sk = (g.sk || 0) + st.skip; st.skipW.forEach(([m, w]) => { g.bad.add(w); (g.badM[m] = g.badM[m] || new Set()).add(w); if (xo.dict && g.rtAdd) g.rtAdd(w, m); }); },
-      // 看英選中：放影片原句（英文、中文）；聽寫難的原句挖空先只在電腦版（cloze:false＝照舊）
-      example: pw => { const w = pw.src || {}; return w.ex ? { en: w.ex, zh: w.exzh, form: w.form, clip: null } : null; }, cloze: false,
+      // 看英選中：放影片原句（英文、中文）；句子填空的原句挖空先只在電腦版（cloze:false＝照舊）
+      example: pw => { const w = pw.src || {}; return w.ex ? { en: w.ex, zh: w.exzh, form: w.form, clip: null } : null; }, exam: pw => czPick(pw.src || {}), noCloze: pw => !!badW(pw.src || {}) || pw.w === 'in deed of',
+      // 句子填空：填完念整句（字庫的例句錄音；沒有錄音、或另外寫的句子用手機的聲音）
+      sayEx: (pw, c) => { const w = pw.src || {}; try { Speech.stop(); } catch (e) { /* */ } return !c.fix && w.ax && c.en === w.ex ? playMp3(w.ax) : Speech.say(c.en, 0.9 * curRate); },
       canWord: t => { const b = t.toLowerCase(); return !!((b.length > 2 && lemmaOf(b)) || (exInfo(t) || {}).id); },
       onWord: (t, el, pw) => { const bare = t.toLowerCase(); wordPop(lemmaOf(bare) || (exInfo(t) || {}).lem || bare, el, pw.src); },
       pool: OP.list.map(toP),
       speak: x => sayW(x.src),
-      hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
+      hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } try { Speech.stop(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
       onSkipQ: m => { if (/^spell/.test(m)) spCombo = 0; },   // 聽寫按「下一題」跳過：連對歸零
@@ -5268,7 +5296,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         }   // 錯題重練的題：不算題數、不給金幣（跳過再重練不會比直接答多拿）；練過了，錯題重作不再出
         const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else { g.bad.add(x.w); (g.badM[mode] = g.badM[mode] || new Set()).add(x.w); if (g.rtAdd) g.rtAdd(x.w, mode); } if (g.rtw && g.rtw.size && g.rtSave) g.rtSave(); }
         if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
-        // 2026-12-19 使用者：聽寫易、聽寫難一次就對 2,500；自己寫完但有錯 1,500；按「看答案」0。其他題目第一次就答對 500
+        // 2026-12-19 使用者：聽寫易、句子填空一次就對 2,500；自己寫完但有錯 1,500；按「看答案」0。其他題目第一次就答對 500
         const sp = /^spell/.test(mode);
         // 聽寫連對（2026-12-23 使用者「連對3個拼字還x2」「直到拼錯」）：一次就拼對才算連對；拼錯、看答案、跳過就歸零
         const ck = ((x.src || {}).w || x.w) + '|' + mode, seen = sp && g && (g.spSeen = g.spSeen || new Set()).has(ck);   // 按「上一題」回去同一字再答：不算連對、不歸零
@@ -5276,7 +5304,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         const mul = sp && ok && !seen ? (spCombo === SP_X5_AT ? 5 : spCombo >= SP_X2_AT ? 2 : 1) : 1, x2 = mul > 1, pay = ok ? (sp ? SP_PAY * mul : 500) : (sp && wrote !== false ? SP_TRY : 0);   // 連對第 5 個 ×5（只有剛好第 5 個），其他連對 ×2
         let n = 0;
         if (pay && typeof Game !== 'undefined' && Game.earn) { n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, Math.round(pay * (g && !g.wasNew ? 0.5 : 1))) || 0; if (g) g.coins += n; }
-        if (x2) spComboShow(spCombo, n, mul);   // 複習的組：一半   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
+        if (x2) spComboShow(spCombo, n, mul);   // 複習的組：一半   // 句子填空、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
       },
       // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和天機寶鼎（第一次讀完一組、答題數夠就送 1 次）
       result: () => {

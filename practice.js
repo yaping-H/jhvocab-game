@@ -5,12 +5,12 @@
      zh      看英文選中文  see the word, pick its meaning from 4
      vowel   母音填空     a e i o u are blanks, fill them in order (A E I O U buttons or keys)
      cons    子音填空     the consonants are blanks, each from 4 letters
-     spell   聽寫拼字     hear the word, type it
+     spell   句子填空     a word is missing from the example sentence, fill in its letters (first/last given)
    Practice.run({ host, words, pool, modes, speak, title, actions }) → Promise of the action the user picked.
    words / pool: [{ w, zh, ph }]; speak(word) → Promise; actions: [{ key, label, primary, auto }]. */
 (function () {
   const MODES = {
-    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "聽寫拼字（難）", retry: "錯題重作", duel: "聽寫遊戲", snipe: "中翻英遊戲",   // 單字狙擊手（2026-12-19 使用者，Willy 原創）
+    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "中翻英遊戲",   // 單字狙擊手（2026-12-19 使用者，Willy 原創）
       // 聽寫遊戲：打字對戰遊戲，用這一組的字（2026-12-18 使用者）   // 錯題重作：這一組前面答錯的字，用答錯的那種題目再做一次（2026-12-18 使用者加回，放最後）
   };
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
@@ -113,6 +113,23 @@
   .pr-gap { display:inline-block; min-width:3em; border-bottom:3px solid var(--brand,#2f6fde); color:var(--brand,#2f6fde); text-align:center; font-weight:700; letter-spacing:1px; }
   .pr-gap.ok { color:#2fa86a; border-color:#2fa86a; letter-spacing:0; }
   .pr-gap.shown { color:#e06c75; border-color:#e06c75; letter-spacing:0; }
+  .pr-csent { font-size:clamp(23px,3vw,30px); line-height:1.75; text-align:center; }
+  .pr-ttl.pr-ttlc { font-size:15px; }
+  .pr-cz { white-space:nowrap; color:var(--brand,#2f6fde); font-weight:700; letter-spacing:1px; }
+  .pr-cz.ok { color:#2fa86a; letter-spacing:0; } .pr-cz.shown { color:#e06c75; letter-spacing:0; }
+  .pr-czh { text-align:center; font-size:19px; line-height:1.6; min-height:1.6em; margin:4px auto 0; }
+  .pr-cboxes { display:flex; justify-content:center; flex-wrap:wrap; gap:10px 20px; margin:12px 0 8px; }
+  .pr-cw { display:flex; justify-content:center; gap:5px; width:calc(var(--n) * 51px); max-width:100%; }
+  .pr-cw .pr-box { flex:0 1 46px; width:auto; min-width:0; height:56px; font-size:28px; box-sizing:border-box; }
+  .pr-cw.s8 .pr-box { font-size:24px; } .pr-cw.s8 { gap:4px; }
+  .pr-cw.lng { flex-wrap:wrap; width:auto; } .pr-cw.lng .pr-box { flex:0 0 27px; font-size:22px; height:48px; }
+  .pr-cw .pr-box.fixed { flex:0 0 14px; }
+  .pr-ckbd button { min-width:0; flex:1 1 0; max-width:52px; padding:11px 0; font-size:19px; }
+  .pr-cz.lng { white-space:normal; word-break:break-all; }
+  .pr-cw .pr-box.given { background:#eef2fa; border-color:transparent; color:var(--text,#1f2430); }
+  .pr-hint.pr-ctip { font-size:16px; min-height:1.5em; }
+  @media (pointer:coarse) and (min-width:701px) { .pr-ckbd button { max-width:none; } }
+  @media (min-width:701px) { .pr-ckbd button { font-size:24px; } .pr-cw { width:calc(var(--n) * 59px); } .pr-cw.lng { width:auto; } .pr-cw .pr-box, .pr-cw.s8 .pr-box { flex-basis:54px; height:64px; font-size:32px; } .pr-cw.lng .pr-box { flex-basis:42px; height:58px; font-size:28px; } .pr-czh { font-size:22px; } }
   .pr-in { font:inherit; font-size:26px; padding:8px 12px; border-radius:10px; border:2px solid var(--line,#c8cfdd); width:min(420px,90%); text-align:center; }
   .pr-in.good { border-color:#2fa86a; background:#eefaf3; } .pr-in.bad { border-color:#e06c75; background:#fff1f1; }
   .pr-tools { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
@@ -178,6 +195,113 @@
   const posOf = (w) => (zhHasPos(w) ? "" : w.pos || (w.src && w.src.pos) || "");
   // 母音／子音填空最多挖 4 格，平均分散在整個字裡（和單字王一樣）
   const spread = (b, max = 4) => (b.length > max ? Array.from({ length: max }, (_, k) => b[Math.round(k * (b.length - 1) / (max - 1))]) : b);
+  /* ---------- 句子填空（2026-12-23 使用者：取代聽寫難；代號沿用 spell，舊的設定、紀錄、金幣都不用搬） ----------
+     例句裡找出要填的字（含變化形、片語）：clozeFind(英文例句, 例句裡的樣子, 字庫的字) → [[起, 迄], …]（片語中間隔著別的字會有好幾段）；找不到回傳 null。
+     找不到的字先查 CLOZE_FIX（另外寫的例句），還是沒有就退回「看中文拼單字」，不會出現填不了的題目。 */
+  const IRR = "be am is are was were been being|get got gotten getting|make made|run ran running|lead led|win won winning|teach taught|draw drew drawn|fight fought|blow blew blown|swing swung|dig dug digging|shine shone|steal stole stolen|sink sank sunk|shrink shrank shrunk|spy spied|spit spat spitting|sting stung|undertake undertook undertaken|cling clung|stride strode stridden|fling flung|overcome overcame|come came coming|go goes went gone|take took taken|give gave given|have has had having|do does did done|put putting|let letting|set setting|keep kept|hold held|stand stood|stick stuck|bring brought|build built|think thought|catch caught|tell told|say said|see saw seen|show shown|find found|fall fell fallen|feel felt|break broke broken|speak spoke spoken|write wrote written|wear wore worn|tear tore torn|pay paid|lay laid|lie lay lain lying|sit sat sitting|cut cutting|hit hitting|shut shutting|know knew known|grow grew grown|throw threw thrown|fly flies flew flown|wake woke woken|drive drove driven|ride rode ridden|rise rose risen|eat ate eaten|drink drank drunk|sing sang sung|ring rang rung|swim swam swum swimming|begin began begun beginning|leave left|lose lost|meet met|send sent|spend spent|lend lent|bend bent|sell sold|sleep slept|sweep swept|weep wept|deal dealt|mean meant|dream dreamt|burn burnt|learn learnt|hear heard|buy bought|seek sought|strike struck stricken|hang hung|bind bound|wind wound|grind ground|feed fed|bleed bled|breed bred|speed sped|shoot shot|choose chose chosen|freeze froze frozen|hide hid hidden|bite bit bitten|shake shook shaken|forget forgot forgotten|forgive forgave forgiven|become became|bear bore borne born|swear swore sworn|withdraw withdrew withdrawn|understand understood|slide slid|light lit|creep crept|leap leapt|kneel knelt|weave wove woven|spin spun spinning|spring sprang sprung|stink stank stunk|swell swollen|child children|man men|woman women|foot feet|tooth teeth|mouse mice|goose geese|person people|life lives|wife wives|knife knives|leaf leaves|half halves|shelf shelves|wolf wolves|thief thieves|loaf loaves|good better best|bad worse worst|far farther further|dry dries|die dying|tie tying|can't couldn't|mistake mistook mistaken|undergo underwent undergone|foresee foresaw|arise arose arisen|uphold upheld|withhold withheld|withstand withstood|cliche cliché|cafe café|resume résumé";
+  let _irr = null;
+  function irr(w) {
+    if (!_irr) { _irr = new Map(); for (const g of IRR.split("|")) { const a = g.split(" "); for (const x of a) _irr.set(x, [...new Set([...(_irr.get(x) || []), ...a])]); } }
+    return _irr.get(w) || [];
+  }
+  function forms(b) {   // 一個字的各種樣子（原形最前面）
+    const w = b.toLowerCase(), o = new Set([w, w + "s", w + "es", w + "ed", w + "d", w + "ing", w + "er", w + "est", w + "r", w + "st"]);
+    if (/[^aeiou]y$/.test(w)) for (const e of ["ies", "ied", "ier", "iest"]) o.add(w.slice(0, -1) + e);
+    if (/e$/.test(w)) o.add(w.slice(0, -1) + "ing");
+    if (/[aeiou][bcdfgklmnprstvz]$/.test(w)) { const c = w.slice(-1); for (const e of ["ed", "ing", "er", "est"]) o.add(w + c + e); }
+    for (const x of irr(w)) o.add(x);
+    return [...o];
+  }
+  const rxe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/['’]/g, "['’]");
+  const LET = "A-Za-z0-9À-ɏ";
+  // 全部找出來：[起, 迄]；前後不能還是字母（不用 lookbehind，舊的 iPhone 不支援）
+  function findAll(en, body) {
+    const re = new RegExp("(^|[^" + LET + "])(" + body + ")(?![" + LET + "])", "ig"), out = [];
+    for (let m; (m = re.exec(en));) { const a = m.index + m[1].length; out.push([a, a + m[2].length]); re.lastIndex = Math.max(a + m[2].length, m.index + 1); }
+    return out;
+  }
+  const POSS = "(?:my|your|his|her|its|our|their|one['’]s|the|[A-Za-z]+['’]s?)", SELF = "(?:my|your|him|her|it|our|them|one)sel(?:f|ves)";
+  function clozeFind(en, form, w) {
+    en = String(en || "");
+    if (!en) return null;
+    const trim = (s) => String(s || "").trim();
+    // 1. 例句裡一模一樣的字；字庫的 form 有些標錯（wit 標成 with、shell 標成 She），要真的是這個字的變化形才用
+    const fm = trim(form), fmOk = /[^a-z]/i.test(trim(w)) || forms(trim(w)).includes(fm.toLowerCase());
+    for (const f of [trim(w), fmOk ? fm : ""]) {
+      if (!f || /(\.\.\.|…|\. \.|\b(?:sth|sb)\b|[()/~])/.test(f)) continue;
+      const f0 = f.replace(/[.!?,\s]+$/, "") || f, a = findAll(en, /^[ap]\.m$/i.test(f0) ? rxe(f0) + "\\." : rxe(f0));
+      if (a.length) return { parts: [a[0]], also: a.slice(1) };
+    }
+    // 2. 變化形、片語：拆成一個字一個字，中間的 sth／…／one's 換成「隨便幾個字」
+    const src = trim(w).replace(/\((?:s|es)\)/g, "").replace(/\([^)]*\)/g, " ").replace(/\b(?:sth|sb|A|B)\b\.?['’]s/g, "one's").replace(/\b(?:do|doing)\s+(?=sth|sb)/gi, "").replace(/\b(?:sth|sb)\b\.?(?:\s*\/\s*(?:sth|sb)\b\.?)?/gi, " … ").replace(/\.\s?\.\s?\.?|~|…/g, " … ").replace(/\bA\b(?=.*\bB\b)|\bB$/g, " … ").replace(/[!?,.]/g, " ").replace(/\s*\/\s*/g, "/").trim();
+    const toks = src.split(/\s+/).filter(Boolean);
+    while (toks.length && toks[toks.length - 1] === "…") toks.pop();
+    while (toks.length && toks[0] === "…") toks.shift();
+    if (!toks.length || !toks.some((t) => t !== "…")) return null;
+    const one = (t) => /^(?:one['’]s|its)$/i.test(t) ? POSS : /^oneself$/i.test(t) ? SELF
+      : "(?:" + t.split("/").filter(Boolean).flatMap((x) => (/['’]s$/i.test(x) ? [x, x.slice(0, -2) + "s'"] : forms(x))).sort((a, b) => b.length - a.length).map(rxe).join("|") + ")";
+    const GAP = "(?:[^.!?;]{0,60}?)";
+    const kinds = [];   // 這一段是不是 one's／oneself（my、himself…直接寫在句子裡，不用填）
+    const build = (loose) => {
+      let s = ""; kinds.length = 0;
+      toks.forEach((t, i) => {
+        if (t === "…") return;
+        if (i) s += toks[i - 1] === "…" || loose ? "([\\s,]+(?:" + GAP + "[\\s,]+)?)" : "([\\s-]+)";
+        s += "(" + one(t) + ")"; kinds.push(/^(?:one['’]s|its|oneself)$/i.test(t));
+      });
+      return s;
+    };
+    for (const loose of [false, true]) {
+      if (loose && toks.length < 2) break;
+      const re = new RegExp("(^|[^" + LET + "])" + build(loose) + "(?![" + LET + "])", "i"), m = re.exec(en);
+      if (!m) continue;
+      let p = m.index + m[1].length; const parts = [];
+      for (let g = 2; g < m.length; g++) {
+        const s = m[g] || "", word = g % 2 === 0, prev = parts[parts.length - 1];
+        if (word && kinds[g / 2 - 1]) { if (prev) prev.gap = 1; } else if (word) { if (prev && !prev.gap) prev[1] = p + s.length; else parts.push([p, p + s.length]); }
+        else if (/^[\s-]+$/.test(s)) { /* 緊接著：同一段 */ } else if (prev) prev.gap = 1;
+        p += s.length;
+      }
+      return { parts: parts.map((x) => [x[0], x[1]]), also: [] };
+    }
+    // 「as if/as though」這種兩種說法都列的：一種一種找
+    if (/\S \S*\/\S+ \S/.test(trim(w))) for (const x of trim(w).split("/")) { const r = clozeFind(en, "", x); if (r) return r; }
+    // 3. 有沒有連字號的差別（longterm／long-term）
+    if (/^[a-z]{5,}$/i.test(trim(w))) { const a = findAll(en, [...trim(w)].map(rxe).join("-?")); if (a.length) return { parts: [a[0]], also: [] }; }
+    // 4. 少見的不規則變化：最後才照字庫標的樣子
+    if (fm && !fmOk) { const a = findAll(en, rxe(fm)); if (a.length) return { parts: [a[0]], also: a.slice(1), byForm: 1 }; }
+    return null;
+  }
+  // 字庫沒有例句、或例句裡沒有這個字：另外寫的填空句子 [英文, 中文, 1＝就算找得到也用這句]
+  const CLOZE_FIX = {
+    "give... a hand": ["This box is heavy. Can you give me a hand?", "這個箱子很重。你可以幫我一個忙嗎？"],
+    "have nothing to do with...": ["I have nothing to do with the broken window.", "那扇破掉的窗戶和我無關。"],
+    "find one's feet": ["It took Amy two months to find her feet at the new school.", "艾咪花了兩個月才適應新學校。"],
+    "break free/loose from": ["The dog tried to break free from its owner and run into the park.", "那隻狗想掙脫主人，跑進公園裡。"],
+    "get sth. over with": ["I want to get the test over with and go home.", "我想趕快考完試，然後回家。"],
+    hippo: ["The hippo opened its huge mouth in the water.", "那隻河馬在水裡張開牠的大嘴巴。"],
+    poop: ["Please clean up your dog's poop in the park.", "請在公園裡清理你家狗的大便。"],
+    koala: ["The koala is sleeping in a tree in Australia.", "那隻無尾熊正在澳洲的一棵樹上睡覺。"],
+    guava: ["I like to eat guava with plum powder.", "我喜歡吃芭樂沾梅子粉。"],
+    seesaw: ["The two children are playing on the seesaw.", "那兩個小孩正在玩翹翹板。"],
+    fries: ["I want a hamburger and some fries.", "我要一個漢堡和一些薯條。", 1],
+    was: ["I was at home yesterday.", "我昨天在家。", 1],
+    were: ["They were at school yesterday.", "他們昨天在學校。", 1],
+    held: ["She held my hand and smiled.", "她握著我的手，露出微笑。", 1],
+    grew: ["The little tree grew very fast last year.", "那棵小樹去年長得很快。", 1],
+    cling: ["Wet clothes cling to your body.", "濕衣服會緊緊貼在你身上。"],
+    mice: ["The cat is running after three mice.", "那隻貓正在追三隻老鼠。", 1],
+    geese: ["Many geese are swimming in the lake.", "許多鵝正在湖裡游泳。", 1],
+  };
+  function clozeOf(P, w) {   // → { en, zh, parts, also, fix } 或 null
+    const x = P.exam && P.exam(w);   // 國高中：段考真題、照段考寫的題優先 { en, zh, a, b }（空格的起迄）
+    if (x) return { en: x.en, zh: x.zh || "", parts: [[x.a, x.b]], also: findAll(x.en, rxe(x.en.slice(x.a, x.b))).filter((p) => p[0] !== x.a), exam: 1 };
+    const k = CLOZE_FIX[w.w];
+    const ex = P.example && P.example(w);
+    if (ex && ex.en) { const f = clozeFind(ex.en, ex.form, w.w); if (f && !(k && k[2])) return { en: ex.en, zh: ex.zh || "", ...f, ex }; }
+    if (k) { const f = clozeFind(k[0], "", w.w); if (f) return { en: k[0], zh: k[1], ...f, fix: 1 }; }
+    return null;
+  }
   async function ask(P, mode, w) {
     const box = P.box;
     P.locked = false;
@@ -326,98 +450,103 @@
         };
       });
     }
-    if (mode === "spell" && P.example && P.cloze !== false) {   // 有影片原句：句子挖空，播原句，把空格的字打出來（cloze:false＝照舊只聽單字）
-      const ex = P.example(w);
-      const m = ex && ex.en && ex.form ? new RegExp(`\\b${ex.form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").exec(ex.en) : null;
-      if (m) {
-        const q = box.querySelector(".pr-q"), form = m[0];
-        q.innerHTML = `<div class="pr-sent">${esc(ex.en.slice(0, m.index))}<span class="pr-gap">${"＿".repeat(Math.min(8, Math.max(3, form.length)))}</span>${esc(ex.en.slice(m.index + form.length))}</div>
-          ${ex.zh ? `<div class="pr-sentzh">${esc(ex.zh)}</div>` : ""}
-          <div class="pr-hint">${ex.clip ? "聽" + (ex.label || "影片原句") : "聽發音"}，把空格裡的字打出來，按 Enter 確定</div>
-          <input class="pr-in" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="pr-ans pr-ph"></div>
-          <div class="pr-tools">${ex.clip ? `<button class="pr-clip">${ex.label ? "🔊 再播" + ex.label : "🎬 再播原句"}</button>` : ""}<button class="pr-word1">🔤 只念單字</button><button class="pr-ok">確定</button></div>`;
-        const inp = q.querySelector(".pr-in"), gap = q.querySelector(".pr-gap");
-        const play = () => (ex.clip ? ex.clip() : say());
-        P.replay = play;
-        if (ex.clip) q.querySelector(".pr-clip").onclick = () => { if (P.stopClip) P.stopClip(); play(); inp.focus(); };
-        q.querySelector(".pr-word1").onclick = () => { if (P.stopClip) P.stopClip(); say(); inp.focus(); };
-        setTimeout(() => inp.focus(), 50);
-        play();
-        return new Promise((res) => {
-          let tries = 0, hinted = false;
-          const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
-          P.hint = () => { if (P.locked) return; hinted = true; inp.placeholder = form; inp.classList.add("pr-hinted"); inp.focus(); };   // 💡 暗示：框裡淡淡顯示答案（2026-12-20 使用者）
-          const reveal = (cls) => { gap.textContent = form; gap.classList.add(cls); };
-          const end = async (ok, wait) => {
-            P.locked = true; if (P.stopClip) P.stopClip();
-            hit(P, ok); await say(); await sleep(wait); res(ok);
-          };
-          const check = async () => {
-            if (P.locked) return;
-            const v = norm(inp.value);
-            if (!v) return;
-            if (v === norm(form) || v === norm(w.w)) {
-              inp.classList.add("good"); reveal("ok");
-              q.querySelector(".pr-ans").textContent = `${w.w} ${w.ph || ""}`;
-              return end(tries === 0 && !hinted, 500);
-            }
-            tries++; inp.classList.remove("bad"); void inp.offsetWidth; inp.classList.add("bad", "pr-shake");
-            if (tries >= 2) {   // 錯兩次：給答案
-              reveal("shown");
-              q.querySelector(".pr-ans").innerHTML = `正確答案：<b>${esc(form)}</b>（${esc(w.w)} ${esc(w.ph || "")}）`;
-              return end(false, 1800);
-            }
-            if (P.stopClip) P.stopClip();
-            say();   // 錯一次：念一次單字幫忙
-          };
-          inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
-          q.querySelector(".pr-ok").onclick = check;
-          P.skip = async () => {
-            if (P.locked) return;
-            P.qSkip = true;
-            reveal("shown");
-            q.querySelector(".pr-ans").innerHTML = `正確答案：<b>${esc(form)}</b>（${esc(w.w)} ${esc(w.ph || "")}）`;
-            end(false, 1500);
-          };
-        });
-      }
-    }
-    if (mode === "spell") {
-      const q = box.querySelector(".pr-q");
-      q.innerHTML = `<div class="pr-hint">聽發音，把整個單字拼出來，按 Enter 確定</div><div class="pr-zh">${esc(zh1(w.zh))}</div>
-        <input class="pr-in" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="pr-ans pr-ph"></div>`;
-      const inp = q.querySelector(".pr-in");
-      setTimeout(() => inp.focus(), 50);
-      say();
+    if (mode === "spell") {   /* 句子填空（2026-12-23 使用者：「跟段考一樣」，取代聽寫難）：
+        例句空一個字，一個字母一格，頭尾字母先放好，中間照聽寫易的方式一格一格填；作答前不念。
+        「💡 提示」：第一次出現整句中文（不算錯），再按就從下一格開始一格一格補字母；同一格錯兩次自動補那一格。
+        填完顯示整句、中文、音標，念整句。沒有例句的字：看中文拼單字。 */
+      const q = box.querySelector(".pr-q"), cz = clozeOf(P, w);
+      const ttl = box.querySelector(".pr-ttl");   // 手機上標題會被截斷：「句子填空」放前面、字放大
+      if (ttl) { ttl.classList.add("pr-ttlc"); const s = ttl.textContent.split(" · "); if (s.length > 1) ttl.textContent = [s.pop(), ...s].join(" · "); }
+      if (P.hush) P.hush();   // 上一題的整句還在念就按了下一題：先停
+      P.replay = () => {};    // 按「暫停→繼續」也不念，不然就知道答案了
+      const en = cz ? cz.en : "", parts = cz ? cz.parts : [], ans = cz ? parts.map((p) => en.slice(p[0], p[1])).join(" ") : w.w;
+      const chars = [...ans], AZ = /[a-z]/i;
+      const st = {}, wrong = {};
+      // 每個單字：3 個字母以上給頭尾（使用者：頭尾字母先給），2 個字母只給開頭
+      const words = [];   // [[格, …], …]（一個單字一排，不會從中間斷行）
+      chars.forEach((c, i) => { if (c === " ") return; if (!i || chars[i - 1] === " ") words.push([]); words[words.length - 1].push(i); });
+      for (const g of words) { const L = g.filter((i) => AZ.test(chars[i])); if (L.length > 1) st[L[0]] = "given"; if (L.length > 2) st[L[L.length - 1]] = "given"; }
+      const idx = chars.map((c, i) => (AZ.test(c) && !st[i] ? i : -1)).filter((i) => i >= 0);
+      const seen = (i) => (!AZ.test(chars[i]) || st[i] ? esc(chars[i]) : "＿");
+      // 對話（A: … B: …）：每個人說的話自己一行
+      const br = (h) => {
+        if (!/^(?:[A-Z][\w.’' ]{0,18}):/.test(en)) return h;
+        const n = h.indexOf(":") + 1;   // 第一個說話的人（Ms. Li:）名字中間不斷行
+        return h.slice(0, n) + h.slice(n).replace(/ ((?:<span[^>]*>)?[A-Z][A-Za-z.]{0,11}(?:<\/span>)?(?: (?:<span[^>]*>)?[A-Z][a-z]+(?:<\/span>)?)?: )/g, "<br>$1");
+      };
+      const tk = (t) => P.onWord ? esc(t).replace(/[A-Za-z][A-Za-z'’-]*/g, (x) => (!P.canWord || P.canWord(x, w)) ? `<span class="pr-tk">${x}</span>` : x) : esc(t);
+      const sent = (end) => {   // 句子：空格跟著填的字母變；同一個字在句子裡又出現的地方也遮起來
+        if (!cz) return "";
+        let at = 0, h = "", k = 0;
+        const segs = [...parts.map((p) => [...p, 1]), ...cz.also.map((p) => [...p, 0])].sort((a, b) => a[0] - b[0]);
+        for (const [a, b, main] of segs) {
+          h += tk(en.slice(at, a)); at = b;
+          if (!main) { h += end ? esc(en.slice(a, b)) : `<span class="pr-cz">${"＿".repeat(Math.min(8, b - a))}</span>`; continue; }
+          const n = [...en.slice(a, b)].length, cell = Array.from({ length: n }, (_, j) => k + j); k += n + 1;
+          h += end ? `<span class="pr-cz ok">${esc(en.slice(a, b))}</span>` : cell.map((i) => chars[i]).join("").split(" ").reduce((o, t) => { const g = cell.slice(o.n, o.n + [...t].length); o.n += g.length + 1; o.h.push(`<span class="pr-cz${g.length > 12 ? " lng" : ""}">${g.map(seen).join("")}</span>`); return o; }, { n: 0, h: [] }).h.join(" ");
+        }
+        return br(h + tk(en.slice(at)));
+      };
+      const infl = cz && chars.join("").toLowerCase() !== w.w.toLowerCase() && !/[^a-z]/i.test(w.w) && !/[^a-z]/i.test(ans);
+      const TIP = infl ? "照句子的意思填完這個字（注意字的變化，例如字尾）" : words.length > 1 ? "照句子的意思填完這個片語" : "照句子的意思填完這個字";
+      q.innerHTML = `${cz ? `<div class="pr-sent pr-csent"></div>` : ""}<div class="pr-sentzh pr-czh"></div>
+        <div class="pr-cboxes"></div><div class="pr-hint pr-ctip">${cz ? TIP : "看中文，拼出這個字"}</div>
+        <div class="pr-kbd pr-ckbd">${["qwertyuiop", "asdfghjkl", "zxcvbnm"].map((r) => `<div>${[...r].map((c) => `<button type="button" data-k="${c}">${c}</button>`).join("")}</div>`).join("")}</div>`;
+      const sEl = q.querySelector(".pr-csent"), zEl = q.querySelector(".pr-czh"), bEl = q.querySelector(".pr-cboxes"), hint = q.querySelector(".pr-ctip"), hBtn = box.querySelector(".pr-hnt");
+      const sameQ = () => q.isConnected && box.isConnected && q.contains(bEl);
+      let pos = 0, miss = false, zhOn = false;
+      const showZh = () => { zhOn = true; zEl.textContent = cz && cz.zh ? cz.zh : zh1(w.zh); if (hBtn) hBtn.textContent = "💡 提示一個字母"; };
+      if (hBtn) hBtn.textContent = "💡 提示";
+      if (!cz) showZh();
+      if (sEl && P.onWord) sEl.onclick = (e) => { const t = e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); };
+      const render = (end) => {
+        if (sEl) sEl.innerHTML = sent(end);
+        bEl.innerHTML = words.map((g) => `<span class="pr-cw${g.length > 12 ? " lng" : g.length > 7 ? " s8" : ""}" style="--n:${g.length}">${g.map((i) => !AZ.test(chars[i]) ? `<span class="pr-box fixed">${esc(chars[i])}</span>`
+          : `<span class="pr-box ${st[i] || ""} ${i === idx[pos] && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(chars[i]) : ""}</span>`).join("")}</span>`).join("");
+      };
+      render();
       return new Promise((res) => {
-        let tries = 0, hinted = false;
-        const norm = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
-        P.hint = () => { if (P.locked) return; hinted = true; inp.placeholder = w.w; inp.classList.add("pr-hinted"); inp.focus(); };   // 💡 暗示：框裡淡淡顯示答案（2026-12-20 使用者）
-        const check = async () => {
-          if (P.locked) return;
-          const ok = norm(inp.value) === norm(w.w);
-          if (!ok && !inp.value.trim()) return;
-          if (ok) {
-            P.locked = true; inp.classList.add("good");
-            q.querySelector(".pr-ans").textContent = w.ph || "";
-            hit(P, tries === 0 && !hinted); await say(); await sleep(400); return res(tries === 0 && !hinted);
-          }
-          tries++; inp.classList.remove("bad"); void inp.offsetWidth; inp.classList.add("bad", "pr-shake");
-          if (tries >= 2) {   // 錯兩次：給答案
-            P.locked = true;
-            q.querySelector(".pr-ans").innerHTML = `正確拼法：<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
-            await say(); await sleep(1800); return res(false);
-          }
-          say();
+        const done = async (cls) => {
+          P.locked = true; render(true); showZh();
+          if (cls && sEl) { const g = sEl.querySelectorAll(".pr-cz"); g.forEach((x) => x.classList.replace("ok", cls)); }
+          q.querySelector(".pr-kbd").hidden = true;
+          hint.className = "pr-rv";
+          // 字典寫的樣子 → 句子裡的樣子（pray → prays）；Tuesday 這種字庫寫成小寫的，照句子的大寫
+          const p0 = cz ? parts[0][0] : 0, mid = cz && p0 > 0 && !/[.?!:“"]\s*$/.test(en.slice(0, p0)), head = mid && ans.toLowerCase() === w.w ? ans : w.w;
+          hint.innerHTML = `<b>${esc(head)}${infl ? ` → ${esc(mid ? ans : ans.toLowerCase())}` : ""}</b>${w.ph ? `<span class="pr-rv-ph">${esc(w.ph)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
+          hit(P, !miss);
+          const t0 = Date.now();
+          await sleep(250);   // 先讓「叮」響完
+          if (!alive(P) || !sameQ()) return;   // 已經按了「下一題」或「上一題」：不要在下一題念這一句
+          const talk = async () => { if (cz && P.sayEx) await P.sayEx(w, cz); else if (cz && cz.ex && cz.ex.clip) await cz.ex.clip(); else await say(); };
+          await Promise.race([talk().catch(() => {}), sleep(4000 + (en || w.w).length * 250)]);   // 聲音放不出來、或沒有回報念完：時間到照樣往下
+          if (!sameQ()) return;
+          await sleep(Math.max(miss ? 1200 : 600, 1800 - (Date.now() - t0)));
+          while (P.paused && alive(P)) await sleep(120);
+          res(!miss);
         };
-        inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); check(); } };
-        q.insertAdjacentHTML("beforeend", `<div class="pr-tools"><button class="pr-ok">確定</button></div>`);
-        q.querySelector(".pr-ok").onclick = check;
-        P.skip = async () => {
-          if (P.locked) return; P.locked = true; P.qSkip = true;
-          q.querySelector(".pr-ans").innerHTML = `正確拼法：<b>${esc(w.w)}</b> ${esc(w.ph || "")}`;
-          await say(); await sleep(1500); res(false);
+        const put = (cls) => { st[idx[pos]] = cls; pos++; if (pos >= idx.length) return done(); render(); };
+        const pick = (ch) => {
+          if (P.locked || P.paused || pos >= idx.length) return;
+          const i = idx[pos];
+          if (ch === chars[i].toLowerCase()) { hint.textContent = cz ? TIP : "看中文，拼出這個字"; return put("ok"); }
+          miss = true; wrong[i] = (wrong[i] || 0) + 1;
+          if (wrong[i] >= 2) { hint.textContent = "這格幫你補上了，繼續填下一格"; return put("hint"); }
+          hint.textContent = "不對喔，再試一次（再錯就幫你補上；不懂句子可以按「提示」看中文）";
+          const b = bEl.querySelector(`[data-i="${i}"]`); if (b) { b.classList.remove("pr-shake"); void b.offsetWidth; b.classList.add("bad", "pr-shake"); }
         };
+        q.querySelector(".pr-kbd").onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.k); };
+        P.onKey = (k, e) => { if (e && e.repeat) return; if (/^[a-z]$/i.test(k)) pick(k.toLowerCase()); };
+        P.hint = () => {
+          if (P.locked || P.paused || pos >= idx.length) return;
+          if (!zhOn) { showZh(); hint.textContent = "還是想不到的話，再按提示會補一個字母"; return; }
+          miss = true; hint.textContent = "補了一個字母，繼續填下一格"; put("hint");
+        };
+        P.skip = () => {   // 看答案（不給金幣）
+          if (P.locked) return; P.qSkip = true; miss = true;
+          idx.slice(pos).forEach((i) => (st[i] = "hint")); pos = idx.length; done("shown");
+        };
+        if (!idx.length) done();   // 例如只有一個字母的字
       });
     }
     return true;
@@ -461,7 +590,7 @@
       if (P.stopClip) P.stopClip();
       P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")}${tag ? " · " + esc(tag) : ""} · ${MODES[mode]}</span>
         <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-        <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say">🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button>${tag ? "" : `<button class="pr-next">下一題 ▶</button>`}</div></div>`;
+        <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say" ${mode === "spell" ? "hidden" : ""}>🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button>${tag ? "" : `<button class="pr-next">下一題 ▶</button>`}</div></div>`;
       // 再聽一次：單字連念三次（中間停一下）；換題、暫停或再按一次就停掉前一輪（2026-12-19 使用者：閃卡以外每一步都念三次）
       P.box.querySelector(".pr-say").onclick = (e) => {
         if (P.stopClip) P.stopClip();
@@ -522,7 +651,7 @@
     P.box = opts.host;
     const modes = (opts.modes || []).filter((m) => MODES[m] && m !== "flash" && m !== "quick" && m !== "retry" && m !== "duel" && m !== "snipe");   // 錯題重作由呼叫的一方拆成答錯的題型   // 閃卡、快速閃卡在字卡上做
     const usable = (m, w) => (m === "vowel" ? [...w.w].some((c) => VOW.includes(c.toLowerCase()))
-      : m === "cons" ? [...w.w].some((c) => CONS.includes(c.toLowerCase())) : true);
+      : m === "cons" ? [...w.w].some((c) => CONS.includes(c.toLowerCase())) : m === "spell" && P.noCloze ? !P.noCloze(w) : true);
     /* 錯題重練（2026-12-23 使用者「直接錯題重練好了」「每個字只重練一次」）：
        autoRetry：按「下一題 ▶」跳過的題當成答錯；一輪做完，答錯和跳過的字自動接著重練一次（不能關）；
                   重練時有答（對錯都算）就過，又跳過的留著再練，全部答過才算做完這一項。
@@ -567,7 +696,7 @@
   /* 練習模式：一排字塊。點一下變藍（要練），再點一下取消；按住拖曳換順序（手機要長按）。
      照字塊的順序做藍色的。開始練習後可以收成一行（modesFold）。
      modesUI(host, list, onChange)：list＝藍色的（照順序）；onChange(新的 list) */
-  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "中翻英（一般）", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "聽寫難", retry: "錯題重作", duel: "聽寫遊戲", snipe: "中翻英遊戲" };
+  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "中翻英（一般）", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "中翻英遊戲" };
   const ORDER = Object.keys(MODES).filter((m) => m !== "retry");   // 2026-12-23 可選：錯題重練自動做，練習模式不再有「錯題重作」
   const isCard = (m) => m === "flash" || m === "quick";
   function modesUI(host, list, onChange, sumHost) {
@@ -706,7 +835,7 @@
     if (!cur || !cur.onKey) return false;
     if (e.target && e.target.tagName === "INPUT") return false;
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    if (/^[a-z1-4]$/i.test(e.key)) { cur.onKey(e.key); e.preventDefault(); return true; }
+    if (/^[a-z1-4]$/i.test(e.key)) { cur.onKey(e.key, e); e.preventDefault(); return true; }
     return false;
   }
   document.addEventListener("keydown", (e) => { key(e); });
