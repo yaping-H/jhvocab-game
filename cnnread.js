@@ -3379,14 +3379,71 @@
       }
     }
   }
+  /* EXAM20261223 */
+  // 「段考」分頁（2026-12-23 使用者：放最後、拿掉 1 2 3、七個分頁同一排）：考卷網頁在單字術自己的 /exam/，三個版本都嵌同一份
+  //   考卷那邊只管出題；金幣、最高分記在存檔 st.exam（跟著帳號同步）：{ 卷: { t:作答過的題, c:給過金幣的題（十六進位，一格 4 題）, b:最高分, d:第一次寫完的日期 } }
+  const EXAM_HOST = 'https://wordshu.pages.dev', EXAM_COIN = 1000;
+  function exCss() {
+    if (document.getElementById('exCss')) return;
+    const st = document.createElement('style'); st.id = 'exCss';
+    st.textContent = `.cnr-tabs.lm6.ex7{gap:4px}.cnr-tabs.lm6.ex7 .btn,.cnr-tabs.lm6.ex7 .btn[data-tab="today"]{flex:2 1 auto!important;min-width:0;min-height:48px;white-space:nowrap;padding-left:4px!important;padding-right:4px!important;letter-spacing:0;line-height:1.2}
+.cnr-tabs.lm6.ex7 .btn[data-tab="today"]{flex-grow:4!important}
+@media (max-width:480px){.cnr-tabs.lm6.ex7{gap:3px;margin-left:-8px;margin-right:-8px}.cnr-tabs.lm6.ex7 .btn,.cnr-tabs.lm6.ex7 .btn[data-tab="today"]{font-size:clamp(14px,calc((100vw - 64px)/var(--tn)),19px)!important;padding-left:1px!important;padding-right:1px!important;letter-spacing:-.3px}.cnr-tabs.lm6.ex7 .tb-ic{display:none}}
+.exam-wrap{grid-column:1/-1;width:100%;max-width:1100px;margin:14px auto 0;border-radius:16px;overflow:hidden;background:#faf5e9}
+#examFrame{display:block;width:100%;height:max(480px,calc(100vh - 150px));border:0;background:#faf5e9}
+.exam-wrap.novel-full{position:fixed;inset:0;z-index:2147483000;box-sizing:border-box;margin:0;max-width:none;border-radius:0;background:#faf5e9;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.exam-wrap.novel-full #examFrame{height:100%!important}
+body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,body.exam-on #chestFloat{display:none!important}`;
+    document.head.appendChild(st);
+  }
+  function showExam(head) {
+    exCss();
+    screen(`<div class="stack" id="cnrList">${head}<div class="exam-wrap"><iframe id="examFrame" src="${OWN ? 'exam/' : EXAM_HOST + '/exam/'}" title="段考綜合測驗" allow="autoplay"></iframe></div></div>`, { crumb: '段考' });
+    bindHead('exam');
+  }
+  const exBit = (h, q) => !!(parseInt((h || '')[(q - 1) >> 2] || '0', 16) & (1 << ((q - 1) & 3)));
+  const exSet = (h, q) => { const i = (q - 1) >> 2, a = (h || '').padEnd(i + 1, '0').split(''); a[i] = (parseInt(a[i], 16) | (1 << ((q - 1) & 3))).toString(16); return a.join(''); };
+  window.addEventListener('message', e => {
+    const f = document.getElementById('examFrame');
+    if (!f || e.source !== f.contentWindow || e.origin !== (OWN ? location.origin : EXAM_HOST)) return;   // 只聽自己嵌的那一頁
+    const d = e.data || {}, say = o => { try { f.contentWindow.postMessage(o, e.origin); } catch (e2) { /* */ } }, DEVK = KEY + ':examdev';
+    const id = /^[a-z]\d{1,2}[ab]_\d_\d{1,2}$/.test(String(d.id || '')) ? d.id : '';
+    const GM = typeof Game !== 'undefined' ? Game : null, coins = !!(GM && GM.earn && (!GM.on || GM.on()));   // 有些版本的 Game 不在 window 上
+    if (d.type === 'wordshu-exam-hello') {
+      const dk = localStorage.getItem('cnnDeck') || '', les = localStorage.getItem('cnrJhLes:' + dk) || localStorage.getItem('cnrPackPick2:' + dk) || '';
+      let u = 0; for (const c of String((window.Sync && Sync.id) || '')) u = (u * 31 + c.charCodeAt(0)) >>> 0;   // 同一台換人：考卷進度分開放（只給號碼，不給代號）
+      let sv = null; if (!OWN) { try { sv = localStorage.getItem(DEVK + ':' + u); } catch (e2) { /* */ } }
+      say({ type: 'wordshu-exam-on', coins, ver: { jhh: 'h', jhk: 'k', hsg: 'l' }[dk] || '', book: (les.match(/[七八九高][一二三]?[上下]/) || [''])[0], rec: load().exam || {}, u, sv });
+    } else if (d.type === 'wordshu-exam-view') {
+      const w = f.parentElement, on = !!d.full;
+      if (on !== w.classList.contains('novel-full')) { w.classList.toggle('novel-full', on); if (!on) window.scrollTo(0, 0); }
+      document.body.classList.toggle('exam-on', on);
+      if (!on && +d.h > 0) f.style.height = Math.min(6000, Math.max(420, Math.ceil(+d.h))) + 'px';
+    } else if (d.type === 'wordshu-exam-keep' && !OWN && typeof d.sv === 'string' && d.sv.length < 2e6) {   // 別的網站嵌進來時，瀏覽器可能清掉考卷那頁的進度 → 放這邊
+      let u = 0; for (const c of String((window.Sync && Sync.id) || '')) u = (u * 31 + c.charCodeAt(0)) >>> 0;
+      try { localStorage.setItem(DEVK + ':' + u, d.sv); } catch (e2) { /* */ }
+    } else if (d.type === 'wordshu-exam-ans' && id && coins) {   // 每張卷每題一輩子只給一次：第一次作答就對
+      const st = load(), X = st.exam = st.exam || {}, o = X[id] = X[id] || {}, qs = a => (Array.isArray(a) ? a : []).filter(q => Number.isInteger(q) && q > 0 && q <= 120), win = [];
+      for (const q of qs(d.r)) { if (!exBit(o.t, q) && !exBit(o.c, q)) { o.c = exSet(o.c, q); win.push(q); } o.t = exSet(o.t, q); }
+      for (const q of qs(d.x)) o.t = exSet(o.t, q);
+      save(st);
+      const got = win.length ? GM.earn('exam:' + id + ':' + win.join('.'), EXAM_COIN * win.length) || 0 : 0;
+      say({ type: 'wordshu-exam-got', id, got, q: win });
+    } else if (d.type === 'wordshu-exam-done' && id && +d.score >= 0 && +d.score <= 100) {
+      const st = load(), X = st.exam = st.exam || {}, o = X[id] = X[id] || {};
+      o.b = Math.max(+o.b || 0, Math.round(+d.score)); if (!o.d) o.d = ymd(); save(st);
+    }
+  });
+
   // 上方標題＋三個分頁：看影片學生字｜今天的複習｜背新單字
   function headHtml(tab) {
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
-    const nb = true;   // ① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
-    const TB = [['vid', (nb ? '① ' : '') + '跟讀'], ['today', (nb ? '③ ' : '') + '今日任務'], ['new', (nb ? '② ' : '') + '單字']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
+    // （2026-12-23 使用者：數字拿掉，擠出位置給「段考」）① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
+    const TB = [['vid', '跟讀'], ['today', '今日任務'], ['new', '單字']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
     lmCssOn();
-    return `<div class="cnr-tabs lm6">${[['map', '🗺 地圖'], ...(OWN ? [TB[0], TB[2], TB[1], ['gram', '文法'], ['novel', '閱讀']] : [TB[0], TB[2], TB[1], ['gram', '文法']])]   /* 2026-12-21 使用者：跟讀放第一、文法在閱讀前面（三個版本：① 跟讀 ② 單字 ③ 今日任務） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : k === 'today' && qxTabOn() ? qxTab(tab === k, t) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
+    exCss();
+    return `<div class="cnr-tabs lm6 ex7" style="--tn:${OWN ? 17 : 14.8}">${[['map', '<span class="tb-ic">🗺 </span>地圖'], ...(OWN ? [TB[0], TB[2], TB[1], ['gram', '文法'], ['novel', '閱讀']] : [TB[0], TB[2], TB[1], ['gram', '文法']]), ['exam', '段考']]   /* 2026-12-21 使用者：跟讀放第一、文法在閱讀前面（三個版本：① 跟讀 ② 單字 ③ 今日任務） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : k === 'today' && qxTabOn() ? qxTab(tab === k, t) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
   }
   // 每一頁上面的說明：第一次來亮一下、8 秒後自動收起來；之後收著，按分頁旁的 ℹ️ 再打開（2026-12-14 使用者）
   function introFold(tab, el) {
@@ -3582,7 +3639,7 @@
     [go, scr].forEach(b => b && !b.dataset.gd && (b.dataset.gd = 1, b.addEventListener('click', () => localStorage.setItem(GUIDE, 'done'))));
   }
   function showList(msg, tab) {
-    document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide'); spFsExit();
+    document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide', 'exam-on'); spFsExit();
     if (spMode && spMode.lm) spMode = null;   // 學習地圖的跟讀那一步結束了：之後從清單開影片是一般模式
     loadJclip();
     stopRun();
@@ -3593,6 +3650,7 @@
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
     if (tab === 'novel') { css(); return showNovel(headHtml(tab)); }
     if (tab === 'gram') { css(); return showGram(headHtml(tab)); }
+    if (tab === 'exam') { css(); return showExam(headHtml(tab)); }
     if (tab === 'map') { css(); return lmShow(headHtml(tab)); }   // 學習地圖（2026-12-21 使用者：放最前面）
     // 先畫出來，再去雲端拿最新進度（家裡電腦或另一台讀過的），有變就重畫
     if (window.Sync && Sync.pullKey) Sync.pullKey(KEY).then(ch => { if (ch && !run && document.getElementById('cnrList')) showList(msg, tab); }).catch(() => {});

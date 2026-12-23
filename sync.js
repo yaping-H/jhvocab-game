@@ -103,7 +103,7 @@
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
-        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergePt(a.v.pt, b.v.pt), ...mergeYs(a.v, b.v) }, t: Math.max(a.t, b.t) };
+        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergePt(a.v.pt, b.v.pt), ...mergeYs(a.v, b.v), ...mergeExam(a.v, b.v) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
       else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；只會變多的計數兩邊取大的：光陰沙用掉的份數 hgu、互動魔王得到／用掉的次數 bdg／bdu（2026-12-21）
@@ -185,6 +185,20 @@
       for (const [d, v] of Object.entries(days || {})) { if (!v) continue; const t = od[d] = od[d] || {}; for (const k of Object.keys(v)) if ((+v[k] || 0) > (t[k] || 0)) t[k] = +v[k]; }
     }
     return { pt: o };
+  }
+  /* EXAM20261223 */
+  // 段考（2026-12-23）：st.exam[卷] = { t 作答過的題, c 給過金幣的題, w 段考小題答錯過, k 小題複習時寫對（十六進位，一格 4 題）, b 最高分, d 第一次寫完的日期 }：題目取聯集、分數取高、日期取早
+  function mergeExam(x, y) {
+    const a = (x || {}).exam, b = (y || {}).exam; if (!a && !b) return {};
+    const or = (p, q) => { p = String(p || ''); q = String(q || ''); let o = ''; for (let i = 0; i < Math.max(p.length, q.length); i++) o += ((parseInt(p[i] || '0', 16) || 0) | (parseInt(q[i] || '0', 16) || 0)).toString(16); return o; };
+    const o = {};
+    for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+      const p = (a || {})[k] || {}, q = (b || {})[k] || {}, r = o[k] = { ...q, ...p };
+      for (const f of ['t', 'c', 'w', 'k']) if (p[f] || q[f]) r[f] = or(p[f], q[f]);
+      if (p.b != null || q.b != null) r.b = Math.max(+p.b || 0, +q.b || 0);
+      const d = [p.d, q.d].filter(Boolean).sort()[0]; if (d) r.d = d;
+    }
+    return { exam: o };
   }
   function mergeNovel(x, y) {
     const out = {};
