@@ -5392,7 +5392,7 @@
   const LM_TFN = { tfn: { dir: 'tfn', name: '托福進階1' }, tfn2: { dir: 'tfn2', name: '托福進階2' }, tfn3: { dir: 'tfn3', name: '托福普通版' } };   // 托福普通版《另一個林雨安》（2026-12-23）   // 托福進階1《最後一個字》、托福進階2《我還沒寫的自白書》（資料還沒放上去的那本不會出現）
   Object.keys(LM_TFN).forEach(k => (LM_DECKS[k] = { novel: 1 }));
   const lmTfnC = {}, isTfn = d => !!LM_TFN[d];
-  const lmTfnOn = () => OWN && !!document.body && document.body.classList.contains('cnr-admin');
+  const lmTfnOn = () => OWN;
   const lmTfnN = l => +((/^第 (\d+) 章$/.exec(l || '') || [])[1] || 0);
   async function lmTfnLoad(d) {
     if (!lmTfnOn() || !LM_TFN[d]) return null;
