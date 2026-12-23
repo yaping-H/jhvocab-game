@@ -4244,7 +4244,19 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const st = load(); st.vadd = st.vadd || {};
       if (st.vadd[lem]) { toast(`「${lem}」已經加過了`); return; }
       const info = exInfo(lem);
-      if (!info || !info.id) { toast(`「${lem}」不在單字術的字庫裡，先存在小說的生字本`); return; }
+      if (!info || !info.id) {   // 例句字典沒有：到字庫找（托福等大字庫要先載入）
+        loadDecks().then(() => {
+          _dw = null; const T = (DECKS().toefl || {}).words || [];   // 托福小說：同一個字先算在托福字庫
+          const dw = (/^tfn/.test(String(d.chapter || '')) && T.some(x => x.w === lem)) ? { did: 'toefl' } : deckWord(lem);
+          if (!dw) { toast(`「${lem}」不在單字術的字庫裡，先存在小說的生字本`); return; }
+          const s2 = load(), v = ((s2.decks = s2.decks || {})[dw.did] = s2.decks[dw.did] || { add: {}, known: {} });
+          v.add = v.add || {}; v.known = v.known || {};
+          if (v.add[lem]) { toast(`「${lem}」已經加過了`); return; }
+          v.add[lem] = ymd(); delete v.known[lem]; save(s2); known = null; _aw = null;
+          toast(`加入「${lem}」了，會排進新單字（第一天）`);
+        }).catch(() => toast(`「${lem}」不在單字術的字庫裡，先存在小說的生字本`));
+        return;
+      }
       st.vadd[lem] = { d: ymd(), id: info.id, t: lem, kk: info.kk, zh: d.zh || info.zh, pos: '', ex: '', exzh: '', form: lem, src: 'novel:' + String(d.source || '') };
       save(st); known = null;
       toast(`加入「${lem}」了，會排進新單字（第一天）`);
@@ -5563,9 +5575,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   // ── 托福・小說版（tfn）──
   const LM_TFN = { tfn: { dir: 'tfn', name: '托福進階1' }, tfn2: { dir: 'tfn2', name: '托福進階2' }, tfn3: { dir: 'tfn3', name: '托福普通版' } };   // 托福普通版《另一個林雨安》（2026-12-23）   // 托福進階1《最後一個字》、托福進階2《我還沒寫的自白書》（資料還沒放上去的那本不會出現）
   Object.keys(LM_TFN).forEach(k => (LM_DECKS[k] = { novel: 1 }));
-  const lmTfnC = {}, isTfn = d => !!LM_TFN[d];
+  const lmTfnC = {}, lmTfnIx = {}, isTfn = d => !!LM_TFN[d];
   const lmTfnOn = () => OWN;
   const lmTfnN = l => +((/^第 (\d+) 章$/.exec(l || '') || [])[1] || 0);
+  async function lmTfnIxLoad(d) {   // 只抓目錄：選單和課次清單用
+    if (!lmTfnOn() || !LM_TFN[d]) return null;
+    if (d in lmTfnIx) return lmTfnIx[d];
+    try { const r = await fetch(`${LM_TFN[d].dir}/index.json`, { cache: 'no-cache' }); if (!r.ok) throw 0; const ix = await r.json(); lmTfnIx[d] = (ix.ch || []).length ? ix : null; } catch (e) { lmTfnIx[d] = null; }
+    return lmTfnIx[d];
+  }
   async function lmTfnLoad(d) {
     if (!lmTfnOn() || !LM_TFN[d]) return null;
     if (d in lmTfnC) return lmTfnC[d];
@@ -5575,7 +5593,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const ix = await get(`${dir}/index.json`), ch = {};
       await Promise.all((ix.ch || []).map(async c => { try { ch[c.n] = await get(`${dir}/ch${String(c.n).padStart(2, '0')}.json`); } catch (e) { /* 還沒好的章先略過 */ } }));
       ix.ch = (ix.ch || []).filter(c => ch[c.n]);
-      lmTfnC[d] = ix.ch.length ? { ix, ch } : null;
+      lmTfnC[d] = ix.ch.length ? { ix, ch } : null; lmTfnIx[d] = lmTfnC[d] ? ix : null;
     } catch (e) { lmTfnC[d] = null; }
     return lmTfnC[d];
   }
@@ -6222,7 +6240,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
     toList('', 'map');
   }
-  const lmLesList = d => { if (isTfn(d)) return lmTfnC[d] ? (lmTfnC[d].ix.ch || []).map(c => `第 ${c.n} 章`) : []; const L = [...new Set(((DECKS()[d] || {}).words || []).map(x => x.les).filter(x => (d === 'hsg' ? /(第 \d+ 課|Review \d+)$/ : /第 \d+ 課$/).test(x || '')))]; return d === 'hsg' ? L.sort((a, b) => lmHsCh(a) - lmHsCh(b)) : L; };
+  const lmLesList = d => { if (isTfn(d)) { const X = lmTfnC[d] ? lmTfnC[d].ix : lmTfnIx[d]; return X ? (X.ch || []).map(c => `第 ${c.n} 章`) : []; } const L = [...new Set(((DECKS()[d] || {}).words || []).map(x => x.les).filter(x => (d === 'hsg' ? /(第 \d+ 課|Review \d+)$/ : /第 \d+ 課$/).test(x || '')))]; return d === 'hsg' ? L.sort((a, b) => lmHsCh(a) - lmHsCh(b)) : L; };
   // 高中龍騰：照小說章節排（每冊 12 章：L1–3、R1、L4–6、R2、L7–9、R3），一章一課（2026-12-22 使用者）
   const lmHsCh = l => { const M = String(l).match(/^高([一二三])([上下]) (?:第 (\d+) 課|Review (\d+))$/); if (!M) return 999; const b = '一二三'.indexOf(M[1]) * 2 + (M[2] === '上' ? 0 : 1), n = M[3] ? +M[3] : 0, r = M[4] ? +M[4] : 0; return b * 12 + (n ? n + Math.floor((n - 1) / 3) : r * 4); };
   // 有進行中（走過、還沒走完）的課
@@ -6236,7 +6254,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const root = document.getElementById('lmRoot'); if (!root) return;
     const cur = (lmSt().lmap.cur) || {};
     const dk0 = localStorage.getItem('cnnDeck');
-    if (lmTfnOn()) for (const k of Object.keys(LM_TFN)) await lmTfnLoad(k);
+    if (lmTfnOn()) await Promise.all(Object.keys(LM_TFN).map(k => lmTfnIxLoad(k)));
+    if (isTfn(cur.d) && lmTfnIx[cur.d]) await lmTfnLoad(cur.d);
     const d = LM_DECKS[cur.d] && (DECKS()[cur.d] || lmTfnC[cur.d]) ? cur.d : LM_DECKS[dk0] && !isTfn(dk0) ? dk0 : 'jhh';
     const LL = lmLesList(d);
     const l = LL.includes(cur.l) && cur.d === d ? cur.l : LL.includes(localStorage.getItem('cnrJhLes:' + d)) ? localStorage.getItem('cnrJhLes:' + d) : LL[0];
@@ -6274,7 +6293,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const bub = !isToday ? '' : ni >= 0 ? (vs[ni].old ? '可以補念' : vs[ni].t === 'spk' ? '先跟讀！' : vs[ni].t === 'anim' ? '來閱讀！' : nDone ? '接著走！' : vd > 1 ? `${vd}/${D}，出發！` : '出發囉！') : '';
     const spkSub = st => sk[st.k] && !dnA[steps.indexOf(st)] ? '已跳過' : '看影片念出來';
     root.innerHTML = `
-      <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k] || lmTfnC[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
+      <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k] || lmTfnC[k] || lmTfnIx[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
         <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>
       ${away > 3 && (() => { try { return lmRevGroups().gs.some(g => !g.done); } catch (e) { return true; } })() ? `<div class="lm-away">⏰ 這一課已經 ${away} 天沒走了，先把今日複習做完再往下 💪<button id="lmAwayGo">先複習</button></div>` : ''}
       <div class="lm-hd"><div><b>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : isTfn(d) ? '讀故事 → 單字 → 複習，一段一段走' : '跟讀 → 單字，一段一段走'}</small></div>
