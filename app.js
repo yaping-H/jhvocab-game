@@ -634,6 +634,41 @@ function showLessons() {
   $$('.grp').forEach(b => (b.onclick = () => showLesson(m, +b.dataset.b, +b.dataset.n)));
   const cur = $('.grp.next'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
+/* 字訣少年 故事影片（YouTube 嵌入，點了才載入；2026-12-19）
+   以後每課加一行：'課本-冊-課': 'YouTube 影片 ID' */
+//   兩個鍵：舊課本畫面用 '課本-冊-課'（K-1-1），單字庫畫面用 '字庫|課名'（jhk|七上 第 1 課）
+const STORY_VIDS = [
+  { keys: ['K-1-1', 'jhk|七上 第 1 課'], id: '7Wwz1m5un0w', title: '字訣少年・第1課 故事影片', sub: '最弱的新生｜全文英文朗讀＋逐字字幕＋單字卡（6 分鐘）' },
+];
+const storyVidOf = k => STORY_VIDS.find(v => v.keys.includes(k));
+function storyVidHtml(k) {
+  const v = storyVidOf(k);
+  if (!v) return '';
+  return `<style>
+    .zj-card{padding:14px 16px}.zj-card h3{margin:0 0 4px}.zj-card .zj-sub{margin:0 0 10px}
+    .zj-box{position:relative;width:100%;max-width:720px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+    .zj-box button{all:unset;cursor:pointer;position:absolute;inset:0;display:block}
+    .zj-box img{width:100%;height:100%;object-fit:cover;display:block}
+    .zj-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:72px;height:50px;border-radius:14px;background:rgba(220,0,0,.9);display:flex;align-items:center;justify-content:center}
+    .zj-play:after{content:'';border-style:solid;border-width:11px 0 11px 19px;border-color:transparent transparent transparent #fff;margin-left:4px}
+    .zj-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+    .zj-yt{display:inline-block;margin-top:8px}
+  </style>
+  <div class="card zj-card" id="zjCard">
+    <h3>📖 ${esc(v.title)}</h3>
+    <p class="muted small zj-sub">${esc(v.sub)}。先看故事，再來學這課的單字。</p>
+    <div class="zj-box" id="zjBox"><button type="button" id="zjPlay" aria-label="播放 ${esc(v.title)}"><img src="https://i.ytimg.com/vi/${v.id}/hqdefault.jpg" alt="" loading="lazy"><span class="zj-play"></span></button></div>
+    <a class="zj-yt muted small" href="https://youtu.be/${v.id}" target="_blank" rel="noopener">在 YouTube 開啟 ↗</a>
+  </div>`;
+}
+function bindStoryVid(k) {
+  const v = storyVidOf(k), p = document.getElementById('zjPlay');
+  if (!v || !p) return;
+  p.onclick = () => {
+    if (window.Speech && Speech.stop) Speech.stop();
+    document.getElementById('zjBox').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&playsinline=1" title="${esc(v.title)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  };
+}
 function showLesson(m, b, n) {
   const tb = TEXTBOOKS[m], book = tb.books.find(x => x.b === b), les = lessonOf(m, b, n);
   S().lessons = { ...(S().lessons || {}), [m]: `${b}-${n}` }; Store.save();
@@ -648,11 +683,13 @@ function showLesson(m, b, n) {
       <div class="cnn-title">📺 ${esc(les.title)}</div>
       <div class="row"><button class="btn ghost" id="back">← 其他影片</button>${les.url ? '<button class="btn yt" id="yt">▶ YouTube 原片</button>' : ''}</div>
     </div>` : `<div class="row"><h2 style="margin:0">${isExam(m) ? esc(tb.name) : `${esc(tb.name)} ${esc(book.name)}`} ${esc(les.title)}</h2><button class="btn ghost" id="back" style="margin-left:auto">← 其他課次</button></div>`}
+    ${storyVidHtml(`${m}-${b}-${n}`)}
     <p class="muted small">已設為目前進度。這一課共 ${les.ids.length} 個字，分成 ${keys.length} 組；點一組開始學。</p>
     <div class="grid-groups" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${groupsHtml}</div>
     <div class="card" style="padding:0"><table class="words"><tbody id="lw">${les.ids.map(id => { const w = BY_ID.get(id), s2 = wordStatus(id); return `<tr data-id="${id}" style="cursor:pointer"><td class="wcell"><b>${esc(w.w)}</b> 🔊${w.kk ? `<div class="kk-inline kk-under">${esc(kkS(w.w, w.kk))}</div>` : ''}</td><td class="muted pos-cell">${esc(w.pos)}</td><td class="zh-cell">${esc(w.zh)}</td><td><span class="st ${s2}">${st[s2]}</span></td></tr>`; }).join('')}</tbody></table></div>
   </div>`, { crumb: tbLabel(m) });
   $('#back').onclick = showLessons;
+  bindStoryVid(`${m}-${b}-${n}`);
   // 看原片：先確認，避免不小心按到；用新視窗開，看完關掉就回到單字王
   if ($('#yt')) $('#yt').onclick = () => {
     if (!confirm('要離開單字王，去 YouTube 看這部原片嗎？\n\n看完後：關掉 YouTube 的頁面，或從左上角切回「單字王」，就會回到這裡。')) return;
