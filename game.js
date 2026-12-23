@@ -1566,10 +1566,11 @@ const Game = (() => {
     const old = Date.now() - 30 * 864e5, K = {}; for (const [k, t] of Object.entries(G.bdOk || {})) if (t > old) K[k] = t; K[id] = Date.now(); G.bdOk = K;
     bdDone(id);
   }
+  // （notified 是「買得起新裝備」提醒的門檻，不是加減的數字，不記）
   // 2026-12-23 兩台幾秒內各領一場：存檔同步是「後存的那份為準」，另一台領的金幣、靈石、稱號就不見了。
   //   每次領獎（和第一次打贏的二選一）把「這次多了／少了什麼」記在 G.bdGot[key]＝{t, d: {欄位: 差多少}, ow: [新裝備]}，
   //   同步時另一份有、這份沒有的 key 補加上去（每個 key 只加一次）
-  const BD_LX = new Set(['bdOk', 'bdRuns', 'bdRun', 'bdGot', 'acx', 'hg', 'hgu', 'bdg', 'bdu', 'bdtw', 'bdw1', 'bdrw1', 'bdTitle', 'bdPicked', 'bdl2w1', 'bdTitle2']);
+  const BD_LX = new Set(['notified', 'bdOk', 'bdRuns', 'bdRun', 'bdGot', 'acx', 'hg', 'hgu', 'bdg', 'bdu', 'bdtw', 'bdw1', 'bdrw1', 'bdTitle', 'bdPicked', 'bdl2w1', 'bdTitle2']);
   const bdSnap = () => JSON.parse(JSON.stringify(G));
   const bdNum = x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 1e12;   // 時間戳記不算
   function bdLedger(key, before) {
