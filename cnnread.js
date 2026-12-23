@@ -3345,7 +3345,43 @@
   // 練習模式（和練習 app 的分組背誦一樣）：閃卡＝念兩次＋原句；其他的讀完接著練。選一次就記住（跟著代號同步）
   const MODE_KEYS = ['flash', 'quick', 'listen', 'zh', 'vowel', 'cons', 'spelleasy', 'spell', 'retry', 'duel', 'snipe'];
   const DEF_REV = ['flash', 'zh', 'vowel'];   // 今天的複習組預設少「聽音選字」（2026-12-21 使用者）；自己設定過練習模式的照自己的
-  const DEF_MODES = ['flash', 'listen', 'zh', 'vowel'];   // 沒自己改過的人：閃卡 → 聽音選字 → 看英選中 → 母音填空（2026-12-17 使用者）
+  const DEF_MODES = ['flash', 'listen', 'zh', 'vowel'];
+  // 國高中課本的組（2026-12-23 使用者）：國中、高中各版本照課次的字庫（jh*、hs?）。會考加強、托福、雅思、GRE、多益、補充包、國小、影片組照舊
+  // 沒自己設定練習模式的人：照每一組自己的第幾次（第 1、2、4、7、15 天；晚做也照那一次）換練習；一定要練到拼字（聽寫易，或母音＋子音）
+  const TB_PLAN = { 1: ['flash', 'zh', 'vowel', 'spelleasy'], 2: ['spelleasy'], 3: ['zh', 'vowel', 'cons'], 4: ['spelleasy'], 5: ['spelleasy'] };
+  const isTbDeck = d => /^jh/.test(d || '') || /^hs[a-z]$/.test(d || '');
+  const tbSp = L => L.some(m => /^spell/.test(m)) || (L.includes('vowel') && L.includes('cons'));   // 有練到拼字（聽寫易／聽寫難，或母音＋子音）
+  const modesOwn = () => (load().modes || []).some(x => MODE_KEYS.includes(x) && x !== 'retry');   // 自己設定過練習模式
+  // 哪些字是課本組學的：cnr-tbw＝{ 字id: 1 課本組／0 不是 }（每次讀完一組新字時記；這台裝置）
+  //   字 id 是全部字庫共用的（同一個字在會考、托福、課本都是同一個 id），所以不能只看字屬於哪個字庫
+  const tbwGet = () => { try { return JSON.parse(localStorage.getItem('cnr-tbw') || '{}') || {}; } catch (e) { return {}; } };
+  function tbwSet(ids, v) { try { const o = tbwGet(); for (const id of ids) o[id] = v; localStorage.setItem('cnr-tbw', JSON.stringify(o)); } catch (e) { /* */ } }
+  let _tbIds = null, _tbIdsK = '';
+  function tbIdSet() {   // 國中課本字庫裡的字 id（高中字庫跟托福、學測的字重疊太多，不拿來猜）
+    const D = DECKS(), k = Object.keys(D).filter(isJH).map(d => d + ':' + (D[d].words || []).length).join(',');
+    if (_tbIds && _tbIdsK === k) return _tbIds;
+    const S = new Set(); for (const [d, v] of Object.entries(D)) if (isJH(d)) for (const x of v.words || []) S.add(x.id);
+    _tbIds = S; _tbIdsK = k; return S;
+  }
+  // 照舊不限制的組：會考加強（capx）、課後補充字 -4～-6（cap、part≥4、課名結尾 -4…）、段考考過（字 id 7700001 起）、影片組
+  const tbExcl = b => !!(b.capx || b.cap || +b.part >= 4 || /-[4-9]$/.test(b.les || '') || b.spName);
+  function tbGroup(gr, byId) {   // 課本組：照課次的組看字庫；今天的複習組（照日期分的）看組裡多數的字是不是課本組學的
+    if (!gr || !gr.b || tbExcl(gr.b)) return false;
+    const ids = gr.ids || []; if (!ids.length) return false;
+    if (gr.b.deck) return isTbDeck(gr.b.deck) && ids.some(id => +id < 7700001);
+    const tw = tbwGet(); let T = null, n = 0;
+    for (const id of ids) {
+      if (+id >= 7700001) continue;
+      const t = tw[id];
+      if (t === 1) { n++; continue; }
+      if (t === 0) continue;
+      const w = byId.get(id);   // 沒有記錄（這個功能上線前學的、或在別台學的）：自己加的字看加的字庫；字庫的字看在不在國中課本字庫裡
+      if (w && !w.pend) { if (isTbDeck(w.deck)) n++; continue; }
+      if (!T) T = tbIdSet();
+      if (T.has(id)) n++;
+    }
+    return n * 2 > ids.length;
+  }   // 沒自己改過的人：閃卡 → 聽音選字 → 看英選中 → 母音填空（2026-12-17 使用者）
   const curModes = rvm => {
     const s = load(), m = (s.modes || []).filter(x => MODE_KEYS.includes(x) && x !== 'retry'), out =   /* 2026-12-23 可選：舊存檔勾的錯題重作忽略（錯題重練自動做） */ m.length ? m : (rvm ? DEF_REV : DEF_MODES).slice();
     // 聽寫遊戲（2026-12-18 使用者）：每個人的練習最後都加上；自己在練習模式拿掉的就不再加
@@ -3364,7 +3400,7 @@
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
-    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); }, sumHost || null);
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); if (m.length && !tbSp(m)) toast('國高中課本的字一定要練拼字：沒選聽寫易（或母音＋子音）的話，練課本的組會自動加上聽寫易', 4500); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
     // 兩倍積分活動期間：「設定練習模式」一直發光，旁邊寫活動提示（2026-12-18 使用者）
     if (TRI.on()) {
@@ -4535,12 +4571,22 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // 選的項目不夠算完成：自動補預設的（聽寫一項就算完成，就不補；中翻英「一般／遊戲」只留一種）（2026-12-21 使用者）
       const want = wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, cntM = m => !/^(spell|retry|duel|snipe)/.test(m), addM = [];
       // 中翻英遊戲只在第一次學的時候玩；複習的組改成中翻英（一般）（2026-12-21 使用者：遊戲不用出現在複習）
-      const M0 = (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
-      if (!M0.some(m => /^spell/.test(m))) for (const m of (rvM ? DEF_REV : DEF_MODES)) { if (M0.filter(cntM).length + addM.length >= want) break; if (!M0.includes(m) && !(m === 'listen' && M0.includes('snipe'))) addM.push(m); }
-      const runM = addM.includes('flash') ? ['flash', ...M0, ...addM.filter(m => m !== 'flash')] : M0.concat(addM);   // 補閃卡：放最前面先練（2026-12-21 使用者）
-      if (addM.length && !r.fillTold) { r.fillTold = 1; const NM = { flash: '閃卡', listen: '中翻英', zh: '看英選中', vowel: '母音填空' }; toast(`練習項目不到 ${want} 項，這次自動加上：${addM.map(m => NM[m] || m).join('、')}`, 4000); }
+      // 國高中課本的組（2026-12-23 使用者）：沒自己設定的照第幾次換練習；自己設定的照自己的，沒拼字就補聽寫易、第 1 天認字不到 3 項就補
+      const tb = !r.p.sp && tbGroup(gr, byId), tbSt = wasNew || !gr.b || gr.b.all || gr.b.fresh ? 1 : (gr.b.stage || 1);
+      const M0 = tb && !modesOwn() ? (TB_PLAN[tbSt] || TB_PLAN[1]).slice() : (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
+      if (tb) {
+        if (tbSt === 1) for (const m of TB_PLAN[1].filter(cntM)) { if (M0.filter(cntM).length + addM.length >= 3) break; if (!M0.includes(m)) addM.push(m); }
+        if (!tbSp(M0)) addM.push('spelleasy');
+      } else if (!M0.some(m => /^spell/.test(m))) for (const m of (rvM ? DEF_REV : DEF_MODES)) { if (M0.filter(cntM).length + addM.length >= want) break; if (!M0.includes(m) && !(m === 'listen' && M0.includes('snipe'))) addM.push(m); }
+      const DCT = m => /^(spell|duel)/.test(m);
+      const runM = tb ? [...addM.filter(m => m === 'flash'), ...M0.filter(m => !DCT(m)), ...addM.filter(m => m !== 'flash' && !DCT(m)), ...M0.filter(DCT), ...addM.filter(DCT)]   // 課本組：補的認字項目放在聽寫前面、聽寫放最後
+        : addM.includes('flash') ? ['flash', ...M0, ...addM.filter(m => m !== 'flash')] : M0.concat(addM);   // 補閃卡：放最前面先練（2026-12-21 使用者）
+      if (addM.length && !r.fillTold) {
+        r.fillTold = 1; const NM = { flash: '閃卡', listen: '中翻英', zh: '看英選中', vowel: '母音填空', cons: '子音填空', spelleasy: '聽寫易' }, a1 = addM.filter(m => m !== 'spelleasy' || !tb);
+        toast([a1.length ? `練習項目不到 ${tb && tbSt === 1 ? 3 : want} 項，這次自動加上：${a1.map(m => NM[m] || m).join('、')}` : '', tb && addM.includes('spelleasy') ? '國高中課本的字要練拼字，這次自動加上：聽寫易' : ''].filter(Boolean).join('；'), 4500);
+      }
       const allM = Practice.segments(runM).map(x => x.card || x.quiz[0]);
-      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel|snipe)/.test(m)).length);   // 錯題重作、遊戲版不算一項
+      const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) || (tb && tbSt === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel|snipe)/.test(m)).length);   // 課本組第 1 天（含單字庫、第一天的組）都要 3 項認字   // 錯題重作、遊戲版不算一項
       // 錯題重練（2026-12-23 使用者）：有聽寫（聽寫易／聽寫難／聽寫遊戲）的組，各步驟答錯、跳過的字最後一起只用聽寫重練，每個字一次；
       // 錯在聽寫難的用聽寫難，其他用聽寫易（沒勾聽寫易就用聽寫難）。沒有聽寫的組：每一步做完就重練那一步的錯題（在 Practice 裡）
       const dictG = runM.some(m => /^(spell|duel)/.test(m)) && !r.p.sp;
@@ -4548,14 +4594,29 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       r.gst.dict = dictG; r.gst.rtw = new Map(dictG ? Object.entries(rtPendG(gr)) : []);   // 字 → 重練用的聽寫（離開再回來接著練）
       r.gst.rtSave = () => rtPendGSet(gr, r.gst.rtw);
       r.gst.rtAdd = (w, m) => { if (!dictG) return; const x = rtM(m); if (!r.gst.rtw.has(w) || x === 'spell') { r.gst.rtw.set(w, x); r.gst.rtSave(); } };
-      const canMark = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return L.some(m => /^spell/.test(m)) || L.filter(cntM).length >= need; };
+      const segL = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return L; };
+      // 課本組什麼時候算讀完：要練到拼字；第 1 天另外要做完 need 項認字（閃卡也算），不能只做聽寫易就跳過認字（2026-12-23 使用者）
+      const tbNeed = tb && tbSt === 1 ? need : 0, tbOK = L => tbSp(L) && L.filter(cntM).length >= tbNeed;
+      const canMark = () => { const L = segL(); return tb ? tbOK(L) : L.some(m => /^spell/.test(m)) || L.filter(cntM).length >= need; };
+      // 還沒算讀完時接著練哪一項、還差幾項（課本組：認字不夠先補認字，沒練拼字就接拼字）
+      const tbUse = (m, L) => (cntM(m) && L.filter(cntM).length < tbNeed) || (!tbSp(L) && (/^spell/.test(m) || m === 'vowel' || m === 'cons'));
+      const nxSeg = L => segs.findIndex(sg => { const m = sg.card || sg.quiz[0]; return !L.includes(m) && (tb ? tbUse(m, L) : cntM(m)); });
+      const leftN = L => tb ? Math.max(0, tbNeed - L.filter(cntM).length) + (tbSp(L) ? 0 : runM.some(m => /^spell/.test(m)) ? 1 : ['vowel', 'cons'].filter(m => !L.includes(m)).length) : need - L.length;
       const finish = (sg, all) => {
         if (marked) return;
         const m = sg ? sg.card || sg.quiz[0] : '';
         // 2026-12-19 使用者：聽寫要從頭練到尾，每一題都要答（打錯沒關係）才算；有跳過的題目不算這一項
         if (/^spell/.test(m) && all === false) { toast(`${gName(gr)}：${m === 'spell' ? '聽寫難' : '聽寫易'}有題目跳過沒答，要每一題都答完才算`); return; }
         if (/^spell/.test(m)) segDone(gr, m);   // 記下做過聽寫（錯題重練完回來判斷用）
-        if (need > 1 && sg && !/^spell/.test(m)) {   // 聽寫做完一項就直接算完成
+        if (tb) {   // 課本組（2026-12-23）
+          if (m) segDone(gr, m);
+          const L = segL();
+          if (!tbOK(L)) {
+            const spN = runM.includes('spelleasy') ? '聽寫易' : runM.includes('spell') ? '聽寫難' : '母音填空＋子音填空', n = L.filter(cntM).length;
+            toast(!tbSp(L) ? `${gName(gr)}：完成 ${L.length} 項練習，還要練完拼字（${spN}）才算讀完` : `${gName(gr)}：拼字練完了，認字的練習再做 ${tbNeed - n} 項（閃卡、看英選中、母音填空）才算讀完`, 4000);
+            return;
+          }
+        } else if (need > 1 && sg && !/^spell/.test(m)) {   // 聽寫做完一項就直接算完成
           const n = segDone(gr, m);
           if (n < need) { toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }
         }
@@ -4564,7 +4625,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       };
       function doMark() {
         if (marked) return;
-        marked = true; r.gst.marked = true; markDone(gr); if (r.p.lm && !/^rev/.test(r.p.lm.k)) lmMark(r.p.lm.d, r.p.lm.l, r.p.lm.k); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
+        marked = true; r.gst.marked = true; markDone(gr); if (wasNew) tbwSet(gr.ids, tb ? 1 : 0);   // 記下這些字是不是課本組學的（之後的複習組照這個判斷） if (r.p.lm && !/^rev/.test(r.p.lm.k)) lmMark(r.p.lm.d, r.p.lm.l, r.p.lm.k); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       }
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
       r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0); setTimeout(qxCheck, 0); };   // 第 4 個：這組的答對率（星錘霸主要看，2026-12-22）
@@ -4639,8 +4700,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (act === 'redo') { r.i = 0; continue; }
       if (!r.gst.marked && !r.p.sp) {   // 還沒算讀完：接著練今天還沒做的項目（新單字、複習、地圖都一樣）（2026-12-21 使用者）
         let L1 = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L1 = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ }
-        const k3 = segs.findIndex(sg => { const m = sg.card || sg.quiz[0]; return cntM(m) && !L1.includes(m); });
-        if (k3 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 3) { toast(`這一組還要再練 ${Math.max(1, need - L1.length)} 項才算讀完，接著練`, 3000); r.seg0 = k3; r.i = 0; continue; }
+        const k3 = nxSeg(L1);
+        if (k3 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 3) { toast(`這一組還要再練 ${Math.max(1, leftN(L1))} 項才算讀完，接著練`, 3000); r.seg0 = k3; r.i = 0; continue; }
       }
       r.lmMore = 0;
       if (r.p.lm && !/^rev/.test(r.p.lm.k)) {   // 學習地圖：這一組做完 → 接下一步（還沒算讀完就回地圖）
@@ -4653,8 +4714,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         }
         if (!r.gst.marked) {   // 還沒算讀完：接著練今天還沒做的項目，不退回地圖（2026-12-21 使用者「明明都答對過不去」）
           let L0 = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L0 = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ }
-          const k2 = segs.findIndex(sg => { const m = sg.card || sg.quiz[0]; return cntM(m) && !L0.includes(m); });
-          if (k2 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 3) { toast(`這一組還要再練 ${Math.max(1, need - L0.length)} 項才算讀完，接著練`, 3000); r.seg0 = k2; r.i = 0; continue; }
+          const k2 = nxSeg(L0);
+          if (k2 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 3) { toast(`這一組還要再練 ${Math.max(1, leftN(L0))} 項才算讀完，接著練`, 3000); r.seg0 = k2; r.i = 0; continue; }
         }
         r.lmMore = 0;
         const lm = r.p.lm, ok = r.gst.marked; stopRun();
