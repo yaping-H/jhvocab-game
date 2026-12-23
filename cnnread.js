@@ -5389,7 +5389,7 @@
     return lmGramP;
   }
   // ── 托福・小說版（tfn）──
-  const LM_TFN = { tfn: { dir: 'tfn', name: '托福進階1' }, tfn2: { dir: 'tfn2', name: '托福進階2' } };   // 托福進階1《最後一個字》、托福進階2《我還沒寫的自白書》（資料還沒放上去的那本不會出現）
+  const LM_TFN = { tfn: { dir: 'tfn', name: '托福進階1' }, tfn2: { dir: 'tfn2', name: '托福進階2' }, tfn3: { dir: 'tfn3', name: '托福普通版' } };   // 托福普通版《另一個林雨安》（2026-12-23）   // 托福進階1《最後一個字》、托福進階2《我還沒寫的自白書》（資料還沒放上去的那本不會出現）
   Object.keys(LM_TFN).forEach(k => (LM_DECKS[k] = { novel: 1 }));
   const lmTfnC = {}, isTfn = d => !!LM_TFN[d];
   const lmTfnOn = () => OWN && !!document.body && document.body.classList.contains('cnr-admin');
@@ -5830,24 +5830,18 @@
       window.addEventListener('scroll', sv, { passive: true });
       { const rdEl = document.getElementById('tfnRd'), svNow = () => { if (!rdEl || document.getElementById('tfnRd') !== rdEl) return; const ps = [...document.querySelectorAll('#tfnRd [data-pi]')]; const v = ps.find(p => p.getBoundingClientRect().bottom > 80); if (v && +v.dataset.pi !== pk.p) pk = lmTfnPkSet(d, l, p => { p.p = +v.dataset.pi; }); };   // 重新整理／切走時立刻存讀到哪
         window.addEventListener('pagehide', svNow); document.addEventListener('visibilitychange', () => { if (document.hidden) svNow(); }); }
-    } else if (st.t === 'read') {   // 托福小說：讀這一段故事（新字粗體，點一下看意思、聽發音），中文一段一段可以打開
+    } else if (st.t === 'read') {   // 托福小說：用閱讀器（和「閱讀」分頁同一頁），只顯示這一段；讀完回地圖背這組字（2026-12-23）
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
-      const sg = st.seg || {}, W = sg.words || [], A = allP(), byW = new Map(A.filter(w => w.deck === 'toefl').map(w => [w.w.toLowerCase(), w]));
-      const ML = W.map((w, i) => [w, (sg.mean || [])[i] || '', 1]).concat((sg.more || []).map(m => [m[0], m[1] || '', 0]));   // [字, 故事裡的意思, 是不是這組要背的]
-      const stem = w => w.toLowerCase().replace(/(e|y|ed|es|s|ing|ly)$/, '').slice(0, Math.max(3, w.length - 3));
-      const find = t => { const k = String(t).toLowerCase(); return ML.find(m => m[0].toLowerCase() === k) || ML.find(m => k.startsWith(stem(m[0])) || m[0].toLowerCase().startsWith(stem(k))) || lmTfnDeckW(byW, k); };
-      const zh1 = x => String((x && x.zh) || '').split(/\n|；/)[0];
-      const hl = t => esc(t).replace(/\*\*([^*]+)\*\*/g, (_, w) => { const m = find(w); return `<b class="${m && !m[2] ? 'tfn-w tfn-m' : 'tfn-w'}">${w}</b>`; });
-      const meanOf = w => { const m = ML.find(x => x[0] === w); return (m && m[1]) || zh1(byW.get(w.toLowerCase())); };
-      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・第 ${st.no} 段</b></div>
-        <div class="tfn-rd">${(sg.en || []).map((p, i) => `<p class="tfn-en">${hl(p)}</p>${(sg.zh || [])[i] ? `<details class="tfn-zh"><summary>中文</summary><p>${hl(sg.zh[i])}</p></details>` : ''}`).join('')}</div>
-        <div class="tfn-ws"><div class="muted small" style="width:100%">這一段的 ${W.length} 個新字（點一下聽發音）</div>${W.map(w => { const x = byW.get(w.toLowerCase()); const sn = x && plan().seen.has(x.id); return `<button class="tfn-c${sn ? ' tfn-cs' : ''}" data-w="${esc(w)}"><b>${esc(w)}${sn ? ' <i>已背過</i>' : ''}</b><small>${esc(meanOf(w))}</small></button>`; }).join('')}</div>
-        <button class="btn primary big" id="tfnGo" style="width:100%">讀完了，背這 ${W.length} 個字 ▶</button></div>`, { crumb: '學習地圖' });
-      document.getElementById('lmBk').onclick = () => lmOpen(d, l);
-      const rd = document.querySelector('.tfn-rd');
-      rd.onclick = e => { const b = e.target.closest('.tfn-w'); if (!b) return; const m = find(b.textContent); if (!m) return; const x = byW.get(m[0].toLowerCase()); toast(`${m[0]}：${m[1] || zh1(x)}`, 2500); if (x) try { sayW(x); } catch (er) { /* */ } };
-      document.querySelectorAll('.tfn-c').forEach(b => (b.onclick = () => { const x = byW.get(b.dataset.w.toLowerCase()); if (x) try { sayW(x); } catch (er) { /* */ } }));
-      document.getElementById('tfnGo').onclick = () => { lmMark(d, l, st.k); lmGo(d, l); };
+      const dir = LM_TFN[d].dir, cid = `${dir}_ch${String(lmTfnN(l)).padStart(2, '0')}`;
+      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・第 ${st.no} 段</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${dir}/read/ch${String(lmTfnN(l)).padStart(2, '0')}?seg=${st.no}" title="讀故事" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
+      const onRd = e => {
+        const f = document.getElementById('novelFrame'), x = e.data || {};
+        if (!f || e.source !== f.contentWindow || x.type !== 'wordshu-tfn-read' || x.chapter !== cid || +x.seg !== +st.no) return;
+        window.removeEventListener('message', onRd); window.__lmRd = null; lmMark(d, l, st.k); lmGo(d, l);
+      };
+      if (window.__lmRd) window.removeEventListener('message', window.__lmRd);   // 上一頁離開時留下的舊監聽先拿掉，免得記兩次
+      window.__lmRd = onRd; window.addEventListener('message', onRd);
+      document.getElementById('lmBk').onclick = () => { window.removeEventListener('message', onRd); window.__lmRd = null; lmOpen(d, l); };
     } else if (st.t === 'anim') {
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
       screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${/^ltshort_/.test(st.aid) ? 'hs/' + st.aid.replace(/^ltshort_/, '') : 'anim/' + st.aid.replace(/^anim_/, '')}" title="短文" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
