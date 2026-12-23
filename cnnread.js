@@ -2508,6 +2508,7 @@
   // 閱讀入口（2026-12-21 使用者「讓不小心點進來的可以留住」）：發光寶箱＋「進入探險，尋找碎片和特殊寶物」＋收集進度；沒讀過的顯示第 1 章多久能拿
   function novelGate() {
     const wrap = document.querySelector('.novel-wrap'); if (!wrap || document.getElementById('novelGate')) return;
+    const fr0 = document.getElementById('novelFrame'); if (fr0 && fr0.getAttribute('src') && fr0.getAttribute('src').indexOf('https://wordshu-novel.pages.dev') !== 0) return;   // 托福小說等：沒有探險獎勵，不放牌子
     if (!document.getElementById('ngCss')) { const st = document.createElement('style'); st.id = 'ngCss';
       st.textContent = `#novelGate{position:fixed;right:10px;top:42%;z-index:60;width:172px;cursor:pointer;touch-action:none;-webkit-touch-callout:none;text-align:center;color:#fff;background:linear-gradient(160deg,#ff922b,#f76707);border-radius:16px;padding:10px 10px 9px;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:ngBob 2.4s ease-in-out infinite;user-select:none}
   #novelGate:after{content:'';position:absolute;left:-9px;top:30px;border:5px solid transparent;border-right-color:#f76707;border-width:6px 9px 6px 0}
@@ -2518,6 +2519,7 @@
   #novelGate .ng-x{cursor:pointer;position:absolute;top:2px;right:6px;font-size:14px;opacity:.85}
   #novelGate.ng-drag{transform:scale(1.08);cursor:grabbing;box-shadow:0 10px 28px rgba(0,0,0,.35)}
   body.novel-on #novelGate{display:none}
+  #novelGate.ng-mini{width:auto;padding:6px 9px;border-radius:999px;opacity:.92}#novelGate.ng-mini:after,#novelGate.ng-mini b,#novelGate.ng-mini .ng-s,#novelGate.ng-mini .ng-p,#novelGate.ng-mini .ng-go,#novelGate.ng-mini .ng-x{display:none}#novelGate.ng-mini .ng-ic{font-size:28px}
   #novelGate.ng-cont{position:static;grid-column:1 / -1;width:100%;max-width:1100px;margin:0 auto 10px;display:flex;gap:12px;align-items:center;text-align:left;font:inherit;color:#fff;border:0;border-radius:16px;padding:10px 14px;animation:ngPulse 2s ease-in-out infinite;cursor:pointer}
   #novelGate.ng-cont:after{display:none}#novelGate .ng-play{flex:none;display:flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:50%;background:#fff;color:#f76707;font-size:32px;padding-left:5px;box-shadow:0 2px 8px rgba(0,0,0,.2)}#novelGate.ng-cont b{font-size:17px}#novelGate.ng-cont .ng-p{display:inline-block;margin:4px 6px 0 0}
   @keyframes ngPulse{0%,100%{box-shadow:0 0 0 0 rgba(247,103,7,.6)}50%{box-shadow:0 0 0 10px rgba(247,103,7,0)}}
@@ -2550,11 +2552,14 @@
       if (!armed) { if (Math.hypot(dx, dy) > 10) { clearTimeout(tm); dn = null; } return; }
       moved = true; const l = Math.min(innerWidth - g.offsetWidth - 4, Math.max(4, dn.l + dx)), t = Math.min(innerHeight - g.offsetHeight - 4, Math.max(4, dn.t + dy)); place({ left: l + 'px', top: t + 'px' }); });
     const up = () => { clearTimeout(tm); if (!dn) return; dn = null; g.classList.remove('ng-drag');
-      if (moved) { pos = { left: g.style.left, top: g.style.top }; localStorage.setItem('cnr-ngpos', JSON.stringify(pos)); } else if (!armed) go(); };
+      if (moved) { pos = { left: g.style.left, top: g.style.top }; localStorage.setItem('cnr-ngpos', JSON.stringify(pos)); } else if (!armed) { if (g.classList.contains('ng-mini')) { g.classList.remove('ng-mini'); g.dataset.open = '1'; } else { go(); g.dataset.open = ''; g.classList.add('ng-mini'); } } };
     g.addEventListener('pointerup', up); g.addEventListener('pointercancel', () => { clearTimeout(tm); dn = null; g.classList.remove('ng-drag'); });
     g.addEventListener('contextmenu', e => e.preventDefault());
     g.querySelector('.ng-x').onclick = e => { e.stopPropagation(); g.remove(); };
     wrap.parentElement.appendChild(g);
+    // 開始在小說框裡點（讀、答題）＝焦點跑進框裡：牌子縮成小圓牌，不擋題目；點小圓牌再展開
+    const onBlur = () => setTimeout(() => { if (!document.body.contains(g)) { removeEventListener('blur', onBlur); return; } if (document.activeElement && document.activeElement.id === 'novelFrame') { g.dataset.open = ''; g.classList.add('ng-mini'); } }, 0);
+    addEventListener('blur', onBlur);
   }
   function showNovel(head) {
     screen(`<div class="stack" id="cnrList">${head}<div class="novel-wrap"><button class="novel-fs" id="novelFs" type="button">⛶ 全螢幕</button><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '閱讀' });
@@ -5697,7 +5702,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     return lmTfnMin(c, steps);
   }
   // ── 自己選字 ──
-  const lmTfnPk = R => { const pk = (R && R.pk) || {}; return { on: pk.on ? 1 : 0, w: pk.w || [], kn: pk.kn || [], p: pk.p || 0, end: pk.end ? 1 : 0 }; };
+  const lmTfnPk = R => { const pk = (R && R.pk) || {}; return { on: pk.on ? 1 : 0, w: pk.w || [], kn: pk.kn || [], p: pk.p || 0, rp: pk.rp || 0, end: pk.end ? 1 : 0 }; };
   function lmTfnPkSet(d, l, f) { const s = lmSt(), R = lmRec(s, d, l), pk = lmTfnPk(R); f(pk); R.pk = pk; R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s); return pk; }
   function lmTfnPickRoute(d, l, R) {
     const pk = lmTfnPk(R), steps = []; let i = 0;
@@ -5803,12 +5808,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         const o7 = { deck: d, les: lk, words: allW, moves: [...new Set(steps.filter(x => x.t === 'gram').flatMap(x => x.parts ? x.parts.map(p => p.id) : x.ids))], n: 20, fill: true };
         const day7 = E + cdays.length, t7 = { k: 'test' + day7, t: 'gramx', o: o7, name: '本課測驗', ic: '🏅', sub: '段考題 20 題', day: day7, old, min: 15, need: 5 };
         xs.push(t7);
-        const ns = await Promise.all(xs.map(x => keep(x.k) ? 99 : cnt(x.k, x.o)));
+        const ns = await Promise.all(xs.map(x => Promise.resolve(cnt(x.k, x.o)).catch(() => 99).then(v => (v == null ? 99 : v))));
         let add = 0;
         xs.forEach((x, i) => {
           if (!keep(x.k) && ns[i] < (x.need || 1)) return;
           if (!mx[x.k]) { mx[x.k] = 1; add = 1; }
-          if (ns[i] < 99) x.sub = `段考題 ${Math.min(x.cap || 20, ns[i])} 題`;   // 照實際題數
+          if (ns[i] < 99) { x.sub = `段考題 ${Math.min(x.cap || 20, ns[i])} 題`; if (x.min) x.min = Math.max(3, Math.round(x.min * Math.min(x.cap || 20, ns[i]) / 20)); }   // 照實際題數；時間也照題數
           delete x.need; delete x.cap;
           if (x.k === t7.k) steps.push(x);
           else { const at = steps.findIndex(y => y.day === x.day && y.t === 'rev'); steps.splice(at < 0 ? steps.length : at, 0, x); }
@@ -5865,6 +5870,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   const lmPN = (l, n, D) => `${String(l).replace(/^(高[一二三]|[七八九])[上下] /, '')}-${n}/${D}`;   // 「第 5 課-1/3」
   // 跟讀＝加分站（2026-12-21 使用者）：可以跳過（R.sk），跳過照樣過關；過關只看單字、複習、文法
   const lmOpt = st => st.t === 'spk' || !!st.old;
+  // 這一站在修煉什麼（照線上真的發的：單字＝字訣術點數、複習＝清心印、文法＝御字術（時態招另有御時碎片）、跟讀＝光陰沙、短文＝鑰匙拼圖）
+  const LM_TENSE = ['g7a_ing', 'g7b_pres', 'g7b_past', 'g7b_irr', 'g8a_pastprog', 'g8a_will', 'g8b_used', 'g9a_perf'];
+  function lmJue(st, done) {
+    const GM = typeof Game !== 'undefined' ? Game : null; if (!(GM && GM.earn && (!GM.on || GM.on()))) return '';   // 一般版：不標
+    const mv = st.t === 'gram' ? (st.parts ? st.parts.map(p => p.id) : st.ids || []) : [];
+    const J = st.t === 'word' ? ['✒️', '字訣術'] : st.t === 'rev' ? ['🪷', '清心印'] : st.t === 'gram' ? ['📜', '御字術' + (mv.some(m => LM_TENSE.includes(String(m).split(':')[0])) ? '＋御時碎片' : '')]
+      : st.t === 'spk' ? ['⌛', '光陰沙'] : st.t === 'anim' ? ['🧩', '鑰匙拼圖'] : null;
+    return J ? `<span class="lm-j${done ? ' ok' : ''}">${J[0]} ${J[1]}${done ? ' ✓' : ''}</span>` : '';
+  }
   const lmFinAll = (R, steps) => steps.every(st => lmOpt(st) || lmIsDone(R, st));
   const lmNext = (R, steps) => steps.find(st => !lmIsDone(R, st) && !(lmOpt(st) && (R.sk || {})[st.k]));
   // 今天的份走完了：前一天的每一步都做完、而且是今天做完的，還沒按「還想多走一段」→ 停下來（皮皮紮營）
@@ -6085,7 +6099,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (!left.length || !need) { lmMark(d, l, st.k); toast(!gs.length ? '今天沒有到期的複習，這一步自動完成 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); return lmGo(d, l); }
       p.groups = left.slice(0, need); p.lm = lm; p.i0 = at ? at.i || 0 : 0;
       play(p, 0, at ? at.si || 0 : 0);
-    } else if (st.t === 'pick') {   // 托福小說・自己選字：整章一路往下讀，點粗體字選要背的字
+    } else if (st.t === 'pick') {   // 托福小說・自己選字：用閱讀器整章一路往下讀（有朗讀、點字查中文），點粗體字選要背的字（2026-12-23 使用者：和排好的字同一個介面）
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
       const c = lmTfnC[d].ch[lmTfnN(l)], SEEN = plan().seen, A = allP(), byW = new Map(A.filter(w => w.deck === 'toefl').map(w => [w.w.toLowerCase(), w]));
       const ML = [], seenW = new Set();
@@ -6093,63 +6107,46 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const stem = w => w.toLowerCase().replace(/(e|y|ed|es|s|ing|ly)$/, '').slice(0, Math.max(3, w.length - 3));
       const find = t => { const k = String(t).toLowerCase(); return ML.find(m => m[0].toLowerCase() === k) || ML.find(m => k.startsWith(stem(m[0])) || m[0].toLowerCase().startsWith(stem(k))) || lmTfnDeckW(byW, k); };
       const zh1 = x => String((x && x.zh) || '').split(/\n|；/)[0];
-      const meanOf = w => { const m = ML.find(x => x[0] === w); return (m && m[1]) || zh1(byW.get(w.toLowerCase())); };
+      const meanOf = w => { const m = ML.find(x => x[0] === w); return (m && m[1]) || zh1(byW.get(String(w).toLowerCase())); };
       const i0 = st.no - 1;
       let pk = lmTfnPk(lmRec(lmSt(), d, l));
-      const isSeen = w => { const x = byW.get(w.toLowerCase()); return !!(x && SEEN.has(x.id)) && !pk.w.includes(w); };   // 之前背過（這本前面的組、或另一本）
+      const isSeen = w => { const x = byW.get(String(w).toLowerCase()); return !!(x && SEEN.has(x.id)) && !pk.w.includes(w); };   // 之前背過（這本前面的組、或另一本）
       const cur = () => pk.w.slice(10 * i0), old = () => pk.w.slice(0, 10 * i0);
-      let pi = 0;
-      const hl = t => esc(t).replace(/\*\*([^*]+)\*\*/g, (_, w) => { const m = find(w); return m ? `<b class="tfn-w${m[2] ? '' : ' tfn-m'}" data-w="${esc(m[0])}">${w}</b>` : `<b>${w}</b>`; });
-      const paras = (c.segs || []).map(sg => (sg.en || []).map((p, i) => `<p class="tfn-en" data-pi="${pi++}">${hl(p)}</p>${(sg.zh || [])[i] ? `<details class="tfn-zh"><summary>中文</summary><p>${esc(sg.zh[i]).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')}</p></details>` : ''}`).join('')).join('');
-      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・自己選字</b></div>
-        <p class="muted small" style="margin:0">點<b class="tfn-w" style="cursor:default">粗體字</b>看意思，按「＋ 要背」選起來；選滿 10 個就可以開始背。綠色＝已選，灰色＝已經背過（這本前面的組或另一本）。</p>
-        <div class="tfn-rd" id="tfnRd">${paras}<div class="tfn-endh">— 這一章到這裡 —</div><div id="tfnEnd"></div></div>
-        <div class="tfn-bar" id="tfnBar"></div><div class="tfn-pop" id="tfnPop" hidden></div></div>`, { crumb: '學習地圖' });
-      document.getElementById('lmBk').onclick = () => lmOpen(d, l);
-      const pop = document.getElementById('tfnPop');
-      const upd = () => {
-        const C = cur(), O = new Set(old()), Cs = new Set(C);
-        document.querySelectorAll('#tfnRd .tfn-w[data-w]').forEach(b => { b.classList.toggle('tfn-on', Cs.has(b.dataset.w)); b.classList.toggle('tfn-old', O.has(b.dataset.w) || isSeen(b.dataset.w)); });
-        const n = Math.min(10, C.length), extra = Math.max(0, C.length - 10);
-        document.getElementById('tfnBar').innerHTML = `<div class="tfn-bt"><b>已選 ${n}/10</b>${extra ? `<small>　另外 ${extra} 個排到下一組</small>` : ''}<button class="tfn-sw" id="tfnSw">改用排好的字</button></div>
-          <div class="tfn-chs">${C.slice(0, 10).map(w => `<button class="tfn-ch" data-w="${esc(w)}">${esc(w)} ✕</button>`).join('') || '<span class="muted small">還沒選，往下讀，點粗體字</span>'}</div>
-          <button class="btn primary big" id="tfnStart" style="width:100%" ${C.length >= 10 ? '' : 'disabled'}>${C.length >= 10 ? '開始背這 10 個 ▶' : `再選 ${10 - C.length} 個就可以開始背`}</button>`;
-        document.querySelectorAll('.tfn-ch').forEach(b => (b.onclick = () => tog(b.dataset.w)));
-        document.getElementById('tfnSw').onclick = () => { lmTfnPkSet(d, l, p => { p.on = 0; }); lmOpen(d, l); };
-        document.getElementById('tfnStart').onclick = () => { if (cur().length < 10) return; lmMark(d, l, st.k); lmGo(d, l); };
-        // 章末：這章的新字（卷 6/7）還沒選、也還沒說會了的，一個一個決定
-        const all = new Set(pk.w), kn = new Set(pk.kn), left = ML.filter(m => m[2] && !all.has(m[0]) && !kn.has(m[0]) && !isSeen(m[0]));
-        document.getElementById('tfnEnd').innerHTML = `<div class="tfn-el"><b>這一章還沒選的新字（${left.length}）</b><small class="muted">每個點「會了」或「要背」，沒有字會被漏掉</small>
-          ${left.map(m => `<div class="tfn-er"><span><b>${esc(m[0])}</b> <small>${esc(m[1])}</small></span><button data-k="${esc(m[0])}">會了</button><button data-a="${esc(m[0])}" class="tfn-add">要背</button></div>`).join('')}
-          ${pk.kn.length ? `<small class="muted">已點會了：${pk.kn.map(esc).join('、')}　<a href="#" id="tfnKnR">全部還原</a></small>` : ''}
-          <button class="btn big" id="tfnEndB" style="width:100%;margin-top:8px" ${left.length ? 'disabled' : ''}>${left.length ? `還有 ${left.length} 個字沒決定` : C.length ? `這章讀完了，背最後這 ${C.length} 個 ▶` : '這章讀完了 ✓'}</button></div>`;
-        document.querySelectorAll('.tfn-er [data-k]').forEach(b => (b.onclick = () => { pk = lmTfnPkSet(d, l, p => { p.kn.push(b.dataset.k); }); upd(); }));
-        document.querySelectorAll('.tfn-er [data-a]').forEach(b => (b.onclick = () => tog(b.dataset.a)));
-        const kr = document.getElementById('tfnKnR'); if (kr) kr.onclick = e => { e.preventDefault(); pk = lmTfnPkSet(d, l, p => { p.kn = []; }); upd(); };
-        document.getElementById('tfnEndB').onclick = () => { if (left.length) return; pk = lmTfnPkSet(d, l, p => { p.end = 1; }); if (cur().length) lmMark(d, l, st.k); lmGo(d, l); };
+      const dir = LM_TFN[d].dir, nn = String(lmTfnN(l)).padStart(2, '0'), cid = `${dir}_ch${nn}`;
+      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・自己選字</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${dir}/read/ch${nn}?pick=1" title="${esc(l)}" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
+      let canon = {};
+      const stOut = first => {
+        const f = document.getElementById('novelFrame'); if (!f || !f.contentWindow) return;
+        const C = cur(), all = new Set(pk.w), kn = new Set(pk.kn), mean = {};
+        const oldL = [...new Set([...old(), ...Object.values(canon).filter(w => isSeen(w))])];
+        const left = ML.filter(m => m[2] && !all.has(m[0]) && !kn.has(m[0]) && !isSeen(m[0])).map(m => [m[0], m[1]]);
+        [...C, ...Object.values(canon)].forEach(w => { if (!(w in mean)) mean[w] = meanOf(w); });
+        f.contentWindow.postMessage({ type: 'wordshu-tfn-pick-st', chapter: cid, canon, sel: C, old: oldL, need: 10, left, kn: pk.kn.slice(), mean, p: first ? (pk.rp || 0) : 0 }, '*');
       };
       const tog = w => {
         if (old().includes(w) || isSeen(w)) { toast('這個字已經背過了', 1800); return; }
         pk = lmTfnPkSet(d, l, p => { const i = p.w.indexOf(w); if (i >= 0) p.w.splice(i, 1); else { p.w.push(w); p.kn = p.kn.filter(x => x !== w); } });
-        pop.hidden = true; upd();
+        stOut();
       };
-      document.getElementById('tfnRd').onclick = e => {
-        const b = e.target.closest('.tfn-w[data-w]'); if (!b) return;
-        const w = b.dataset.w, x = byW.get(w.toLowerCase()), on = pk.w.includes(w), isOld = old().includes(w) || isSeen(w);
-        if (x) try { sayW(x); } catch (er) { /* */ }
-        pop.innerHTML = `<div><b>${esc(w)}</b>${x && x.kk ? ` <small class="muted">${esc(x.kk)}</small>` : ''}<br><span>${esc(meanOf(w))}</span></div>
-          ${isOld ? '<span class="muted small">已經背過了</span>' : `<button class="btn ${on ? '' : 'primary'}" id="tfnTog">${on ? '✓ 已選・取消' : '＋ 要背'}</button>`}<button class="tfn-x" id="tfnPx">✕</button>`;
-        pop.hidden = false;
-        const t = document.getElementById('tfnTog'); if (t) t.onclick = () => tog(w);
-        document.getElementById('tfnPx').onclick = () => (pop.hidden = true);
+      const bye = () => { window.removeEventListener('message', onPk); window.__lmPk = null; };
+      const onPk = e => {
+        const f = document.getElementById('novelFrame'), x = e.data || {};
+        if (!f) { bye(); return; }
+        if (e.source !== f.contentWindow || x.type !== 'wordshu-tfn-pick' || x.chapter !== cid) return;
+        if (x.act === 'ready') { canon = {}; (x.ws || []).forEach(w => { const m = find(w); if (m) canon[w] = m[0]; }); stOut(true); }
+        else if (x.act === 'tog' && x.w) { if (Object.values(canon).includes(x.w) || ML.some(m => m[0] === x.w) || pk.w.includes(x.w)) tog(x.w); }
+        else if (x.act === 'say' && x.w) { const xw = byW.get(String(x.w).toLowerCase()); if (xw) try { sayW(xw); } catch (er) { /* */ } }
+        else if (x.act === 'kn' && x.w) { pk = lmTfnPkSet(d, l, p => { if (!p.kn.includes(x.w)) p.kn.push(x.w); }); stOut(); }
+        else if (x.act === 'knr') { pk = lmTfnPkSet(d, l, p => { p.kn = []; }); stOut(); }
+        else if (x.act === 'pos') { const rp = +x.p || 0; if (rp !== pk.rp) pk = lmTfnPkSet(d, l, p => { p.rp = rp; }); }
+        else if (x.act === 'sw') { bye(); lmTfnPkSet(d, l, p => { p.on = 0; }); lmOpen(d, l); }
+        else if (x.act === 'start') { if (cur().length < 10) return; bye(); lmMark(d, l, st.k); lmGo(d, l); }
+        else if (x.act === 'end') { bye(); pk = lmTfnPkSet(d, l, p => { p.end = 1; }); if (cur().length) lmMark(d, l, st.k); lmGo(d, l); }
       };
-      upd();
-      // 記住讀到哪一段（換裝置也接著讀）
-      { const el = document.querySelector(`#tfnRd [data-pi="${pk.p}"]`); if (el && pk.p) { setTimeout(() => el.scrollIntoView({ block: 'start' }), 50); setTimeout(() => { const t = el.getBoundingClientRect().top; if (Math.abs(t) > 120) el.scrollIntoView({ block: 'start' }); }, 700); } }
-      let svT = 0; const sv = () => { if (!document.getElementById('tfnRd')) { window.removeEventListener('scroll', sv); return; } clearTimeout(svT); svT = setTimeout(() => { const ps = [...document.querySelectorAll('#tfnRd [data-pi]')]; const v = ps.find(p => p.getBoundingClientRect().bottom > 80); if (v && +v.dataset.pi !== pk.p) pk = lmTfnPkSet(d, l, p => { p.p = +v.dataset.pi; }); }, 1200); };
-      window.addEventListener('scroll', sv, { passive: true });
-      { const rdEl = document.getElementById('tfnRd'), svNow = () => { if (!rdEl || document.getElementById('tfnRd') !== rdEl) return; const ps = [...document.querySelectorAll('#tfnRd [data-pi]')]; const v = ps.find(p => p.getBoundingClientRect().bottom > 80); if (v && +v.dataset.pi !== pk.p) pk = lmTfnPkSet(d, l, p => { p.p = +v.dataset.pi; }); };   // 重新整理／切走時立刻存讀到哪
-        window.addEventListener('pagehide', svNow); document.addEventListener('visibilitychange', () => { if (document.hidden) svNow(); }); }
+      if (window.__lmPk) window.removeEventListener('message', window.__lmPk);
+      window.__lmPk = onPk; window.addEventListener('message', onPk);
+      window.addEventListener('popstate', bye, { once: true });
+      document.getElementById('lmBk').onclick = () => { bye(); lmOpen(d, l); };
     } else if (st.t === 'read') {   // 托福小說：用閱讀器（和「閱讀」分頁同一頁），只顯示這一段；讀完回地圖背這組字（2026-12-23）
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
       const dir = LM_TFN[d].dir, cid = `${dir}_ch${String(lmTfnN(l)).padStart(2, '0')}`;
@@ -6321,7 +6318,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 .lm-n.done .lm-c:before{content:'⭐';position:absolute;left:-10px;bottom:-6px;font-size:18px}
 .lm-n.now .lm-c{width:80px;height:80px;font-size:36px;animation:lmPulse 1.6s ease-in-out infinite}
 @keyframes lmPulse{0%,100%{box-shadow:0 6px 0 var(--c2),0 0 0 0 #ffa94d99}50%{box-shadow:0 6px 0 var(--c2),0 0 0 12px #ffa94d00}}
-.lm-t{margin-top:8px;font-size:15px;font-weight:800;background:#fff;border-radius:999px;padding:2px 10px;white-space:nowrap;color:#5c3b0b;box-shadow:0 2px 0 #0000000f}.lm-s{font-size:12px;color:#6b7c5a;font-weight:700;margin-top:1px}
+.lm-t{margin-top:8px;font-size:15px;font-weight:800;background:#fff;border-radius:999px;padding:2px 10px;white-space:nowrap;color:#5c3b0b;box-shadow:0 2px 0 #0000000f}.lm-s{font-size:12px;color:#6b7c5a;font-weight:700;margin-top:1px}.lm-j{font-size:12.5px;font-weight:800;color:#7048e8;background:#f3f0ff;border-radius:999px;padding:1px 8px;margin-top:2px;white-space:nowrap}.lm-j.ok{color:#2b8a3e;background:#ebfbee}
 .lm-n.now .lm-t{background:#ff922b;color:#fff}
 .lm-pip{position:absolute;width:58px;height:62px;margin-left:-29px;pointer-events:none;animation:lmHop 1.1s ease-in-out infinite;z-index:3}
 @keyframes lmHop{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
@@ -6448,7 +6445,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           ${doneP.length > 1 ? `<path d="${curve(doneP)}" fill="none" stroke="#8ce99a" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:14px;opacity:.85"/>` : ''}</svg>
         ${decs}
         ${vs.map((st, i) => `<button class="lm-n ${dn[i] ? 'done' : i === ni ? 'now' : 'todo'}${lmOpt(st) ? ' opt' : ''}" data-k="${esc(st.k)}" data-t="${st.t}" style="left:${pts[i][0]}%;top:${pts[i][1] - (i === ni ? 40 : 35)}px">
-          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.opt ? `<span class="lm-s">${dn[i] ? '做完 ✓' : '選做・' + esc(st.sub || '')}</span>` : st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : ''}</button>`).join('')}
+          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.opt ? `<span class="lm-s">${dn[i] ? '做完 ✓' : '選做・' + esc(st.sub || '')}</span>` : st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : ''}${lmJue(st, dn[i])}</button>`).join('')}
         ${showPip ? `<div class="lm-pip" style="left:${ni < 0 ? pipAt[0] : pipX}%;top:${pipAt[1] - (ni < 0 ? 100 : 40)}px">${LM_PIP}</div>` : ''}
         ${showPip && bub ? `<div class="lm-bub" style="${ni < 0 ? `left:${pipAt[0] + 8}%;top:${pipAt[1] - 98}px` : `left:${pipX}%;top:${pipAt[1] + 26}px;margin-left:0;transform:translateX(-50%)`}">${bub}</div>` : ''}
         ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 55}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
