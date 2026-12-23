@@ -4646,6 +4646,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const rvM = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1;   // 今天的複習組（練習模式預設不同）
       // rv：今天到期的複習組、而且今天還沒練完過（2026-12-21：重練、單字庫裡的舊組不算今天的組數，免得刷鑰匙拼圖）
       const rv = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1 && (() => { const dn = (load().done || {})[`${ymd()}|${gr.b.date}|${gr.g}`]; return dn == null || (dn !== true && dn < gr.ids.length); })();
+      if (spComboG !== gr.ids.join(',')) { spComboG = gr.ids.join(','); spCombo = 0; }   // 聽寫連對：每一組重新算（同一組離開再回來接著算）
       r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, rv, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
       let marked = false;
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
@@ -4710,10 +4711,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           if (n < need) { toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }
         }
         if (dictG && r.gst.rtw.size) { r.gst.wantMark = true; return; }   // 有聽寫的組：錯題用聽寫重練完才算讀完
-        doMark();
+        return doMark();
       };
-      function doMark() {
+      async function doMark() {
         if (marked) return;
+        if (!(await exGate(r, gr, wasNew, byId)) || marked) return;   // 段考小題（2026-12-23）：國中課本組讀完前出 3 題；中途離開小題就先不算讀完
         // 讀完：記下這些字是不是課本組學的（之後的複習組照這個判斷）、地圖單字站打勾、提示讀完了
         marked = true; r.gst.marked = true; markDone(gr); if (wasNew) tbwSet(gr.ids, tb ? 1 : 0); if (r.p.lm && !/^rev/.test(r.p.lm.k)) lmMark(r.p.lm.d, r.p.lm.l, r.p.lm.k); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       }
@@ -4744,10 +4746,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           }
           // 金幣：整組閃卡看完才給，閃卡 +1,500、快速閃卡 +800（同一組同一種每天只算一次）（2026-12-14 使用者）
           if (typeof Game !== 'undefined' && Game.earn) r.gst.coins += Game.earn('cnr:grp:' + gr.ids.join(',') + ':' + sg.card, Math.round((sg.card === 'quick' ? 800 : 1500) * (r.gst.wasNew ? 1 : 0.5))) || 0;   // 複習的組：金幣一半（2026-12-18 使用者）
-          finish(sg);
+          await finish(sg);   // 最後一項是閃卡：段考小題做完才接下去
+          if (!alive(r)) return;
           act = 'card';
         } else if ((gq = sg.quiz.every(m => m === 'zh') ? gr : { ...gr, ids: gr.ids.filter(id => !badW(byId.get(id))) }) && !gq.ids.length) {
-          first = false; finish(sg);   // 這一組只有歧視字：這一項不用做（算做完，不會卡住）
+          first = false; await finish(sg); if (!alive(r)) return;   // 這一組只有歧視字：這一項不用做（算做完，不會卡住）
         } else if (sg.quiz[0] === 'duel') {
           first = false;
           act = await duelSeg(r, gq, byId, si === segs.length - 1 && !dictG);
@@ -4783,7 +4786,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           if (a === 'stop') act = 'stop'; else { ws.forEach(k => w.delete(k)); r.gst.rtSave(); }
         }
         if (act !== 'stop') {
-          if (!w.size && (r.gst.wantMark || canMark())) doMark();
+          if (!w.size && (r.gst.wantMark || canMark())) { await doMark(); if (!alive(r)) return; }
           if (!r.gst.sum && act !== 'card') { act = await practice(r, gr, byId, [], null, true); if (!alive(r)) return; }   // 這一組的結算
         }
       }
@@ -5092,6 +5095,96 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   }
   // 練習模式：在字卡的位置出題，練完回傳 'next'／'redo'／'stop'（only：只練這些字；ttl：標題）
   // 錯題重練做到一半離開：剩下的錯題記在這台（cnr-rtpend，當天有效），下次接著練（2026-12-23）
+  // 聽寫連對 ×2（2026-12-23）：SP_PAY＝一次就拼對的每字金幣、SP_TRY＝自己拼完但有錯、SP_X2_AT＝連對第幾個起 ×2（要改只改這裡）；複習的組照舊一半
+  // spCombo＝現在連對幾個（這次打開網頁內一直算，拼錯才歸零）
+  const SP_PAY = 1500, SP_TRY = 1500, SP_X2_AT = 2, SP_X5_AT = 5;   // 使用者「連5要*5一次性 第六題回*2」   // 使用者「有錯沒錯都給1500」
+  let spCombo = 0, spComboG = '';   // spComboG：連對是哪一組的（每一組重新算，2026-12-23）
+  function spComboShow(k, got, mul) {
+    const host = document.getElementById('cnrPrac'); if (!host) return;
+    if (!document.getElementById('spComboCss')) {
+      const st = document.createElement('style'); st.id = 'spComboCss';
+      st.textContent = `.sp-combo{position:absolute;left:0;right:0;top:38%;z-index:30;text-align:center;pointer-events:none;font-size:40px;font-weight:900;color:#ffd43b;text-shadow:0 0 12px rgba(255,170,0,.9),0 2px 0 #b35c00;animation:spCmbPop .7s cubic-bezier(.2,1.6,.4,1) both,spCmbOut .4s ease-in 1.5s forwards}
+.sp-combo small{display:block;font-size:18px;color:#fff3bf;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.sp-combo .x2{display:inline-block;margin-left:6px;color:#fff3bf;font-size:.9em}
+.sp-combo.x5{font-size:58px;color:#ff922b;text-shadow:0 0 18px rgba(255,120,0,1),0 0 36px rgba(255,212,59,.9),0 3px 0 #a33b00;animation:spCmbPop .8s cubic-bezier(.2,1.8,.4,1) both,spCmbShake .5s .8s 2,spCmbOut .5s ease-in 2.4s forwards}
+@keyframes spCmbShake{25%{transform:rotate(-4deg) scale(1.08)}75%{transform:rotate(4deg) scale(1.08)}}
+@keyframes spCmbPop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes spCmbOut{to{opacity:0;transform:translateY(-20px)}}
+@media (max-width:480px){.sp-combo{font-size:28px}.sp-combo.x5{font-size:40px}}`;
+      document.head.appendChild(st);
+    }
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.querySelectorAll('.sp-combo').forEach(e => e.remove());
+    const x5 = mul === 5, el = document.createElement('div'); el.className = 'sp-combo' + (x5 ? ' x5' : '');
+    el.innerHTML = `${x5 ? '🎉 ' : ''}Perfect!${got ? ` <span class="x2">${x5 ? '💰💰💰💰💰x5' : '💰💰x2'}</span>` : x5 ? ' x5' : ''}<small>拼字連對 ${k} 個${got ? `　+${got.toLocaleString()} 金幣` : ''}</small>`;
+    host.appendChild(el); setTimeout(() => el.remove(), x5 ? 3000 : 2000);
+    spkCoinSnd(true); if (x5) { setTimeout(() => spkCoinSnd(true), 650); setTimeout(() => spkCoinSnd(true), 1300); }   // 連對 5 個：更長更熱鬧的金幣聲
+  }
+  // ── 段考小題（2026-12-23）：每組讀完前出 3 題段考題（exam/mini.js，用法見 exam-bank 的接法說明）──
+  let exLoadP = null;
+  function exLoad() {   // 載入 mini.js（單字術用自己的；另外兩個版本用單字術網址的）；沒網路 6 秒放棄
+    if (window.ExamMini) return Promise.resolve(true);
+    if (!exLoadP) exLoadP = new Promise(ok => {
+      const sc = document.createElement('script'); sc.charset = 'utf-8'; sc.src = (OWN ? 'exam/' : EXAM_HOST + '/exam/') + 'mini.js';
+      const t = setTimeout(() => ok(!!window.ExamMini), 6000);
+      sc.onload = () => { clearTimeout(t); ok(!!window.ExamMini); }; sc.onerror = () => { clearTimeout(t); sc.remove(); exLoadP = null; ok(false); };
+      document.head.appendChild(sc);
+    });
+    return exLoadP;
+  }
+  function exMoves(deck, les, gr) {   // 這一組配到的文法招（跟文法時鐘 gvParts 同一套切法：一課的式平均分給前 3 組）
+    try {
+      const gi = gvIds(deck, les); if (!gi.length) return [];
+      if (gr.b.les !== les) return gi;   // 複習組（照日期分的）：整課的招
+      const U = []; for (const id of gi) { const m = (Gram.MOVES || []).find(x => x.id === id), F = ((m || {}).forms || []).length; for (let i = 0; i < F; i++) U.push(id); }
+      const lg = jhGroups(deck, plan()).filter(g => g.b.les === les), n = lg.length, D = Math.max(1, Math.min(n, 3)), cut = (N, k) => (k >= D ? N : Math.min(N, Math.round(N * k / 3)));
+      const gi0 = lg.findIndex(g => g.ids.join(',') === gr.ids.join(',')); if (gi0 < 0) return gi;
+      for (let dI = 0; dI < D; dI++) if (gi0 >= cut(n, dI) && gi0 < cut(n, dI + 1)) return [...new Set(U.slice(cut(U.length, dI), cut(U.length, dI + 1)))];
+      return [];
+    } catch (e) { return []; }
+  }
+  function exOpt(r, gr, wasNew, byId) {   // 這一組要不要出段考小題：要的話回傳 ExamMini 的參數
+    if (!gr || !gr.b || r.p.lm || r.p.sp) return null;   // 學習地圖的單字站先不接
+    const b = gr.b;
+    if (b.cap || b.capx || +b.part >= 4 || /-[4-9]$/.test(b.les || '') || b.spName) return null;   // 補充字組、會考加強、影片組
+    const ids = (gr.ids || []).filter(id => +id < 7700001); if (!ids.length) return null;
+    let deck = '', les = '';
+    if (b.deck) { if (!/^jh[hk]$/.test(b.deck)) return null; deck = b.deck; les = b.les || ''; }
+    else {   // 今天的複習組（照日期分的）：組裡多數字在國中翰林／康軒的哪一課
+      const D = DECKS(), order = localStorage.getItem('cnnDeck') === 'jhk' ? ['jhk', 'jhh'] : ['jhh', 'jhk'];
+      for (const dk of order) {
+        const m = new Map(((D[dk] || {}).words || []).map(x => [x.id, x.les])), c = {};
+        for (const id of ids) { const l = m.get(id); if (l) c[l] = (c[l] || 0) + 1; }
+        const top = Object.entries(c).sort((x, y) => y[1] - x[1])[0];
+        if (top && top[1] * 2 > gr.ids.length) { deck = dk; les = top[0]; break; }
+      }
+    }
+    if (!deck || !/^[七八九][上下] 第 \d+ 課$/.test(les)) return null;
+    const GM = typeof Game !== 'undefined' ? Game : null, coins = !!(GM && GM.earn && (!GM.on || GM.on()));
+    let u = 0; for (const c of String((window.Sync && Sync.id) || '')) u = (u * 31 + c.charCodeAt(0)) >>> 0;   // 跟段考分頁同一套（同一台換人分開）
+    return { deck, les, words: ids.map(id => (byId.get(id) || {}).w).filter(Boolean), moves: exMoves(deck, les, gr), n: 3,
+      review: !wasNew && !!b.stage && b.stage > 1 && !b.all && !b.fresh, gk: gr.ids.join(','), u,
+      io: { load, save, earn: (k, c) => (coins ? GM.earn(k, c) || 0 : 0), coins } };
+  }
+  // 讀完一組前：有段考小題就先做；回傳 true＝照原本算讀完，false＝先不算（中途離開小題）
+  async function exGate(r, gr, wasNew, byId) {
+    const g = r.gst; if (!g || g.exDone) return true;
+    if (g.exBusy || g.exQuit) return false;   // 這一輪已經中途離開小題：不再跳出來（下次讀這一組再做）
+    let o = null; try { o = exOpt(r, gr, wasNew, byId); } catch (e) { o = null; }
+    if (!o) { g.exDone = true; return true; }
+    g.exBusy = true; let x = null;
+    try {
+      if (await exLoad()) {
+        const n = await Promise.race([ExamMini.count(o), sleep(8000).then(() => 0)]).catch(() => 0);   // 沒網路：不要卡住
+        if (n > 0 && alive(r)) x = await ExamMini.run(o);
+      }
+    } catch (e) { x = null; }
+    g.exBusy = false;
+    if (!alive(r)) return false;
+    if (x && x.quit && !x.err) { g.exQuit = true; toast('段考小題還沒做完：這一組先不算讀完，下次讀完再做一次就算', 3500); return false; }
+    g.exDone = true; g.ex = x;
+    return true;
+  }
   function rtGet() { try { const o = JSON.parse(localStorage.getItem('cnr-rtpend') || '{}'); return o.d === ymd() ? o : { d: ymd(), g: {} }; } catch (e) { return { d: ymd(), g: {} }; } }
   function rtPut(k, v) { try { const o = rtGet(); o.g = o.g || {}; if (v) o.g[k] = v; else delete o.g[k]; localStorage.setItem('cnr-rtpend', JSON.stringify(o)); } catch (e) { /* */ } }
   function rtPend(gr, m) { const a = (rtGet().g || {})[gr.ids.join(',') + '|' + m]; return Array.isArray(a) && a.length ? a : null; }   // 沒有聽寫的組：這一步還沒重練完的字
@@ -5104,7 +5197,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const raw = gr.ids.map(id => byId.get(id)).filter(Boolean), OP = (() => { try { return optPool2(raw); } catch (e) { return { list: optPool(), lv: () => null }; } })();
     const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? kkS(w.w, w.kk) : '', src: w, ps: psOf(w), lv: OP.lv(w) });
     const words = raw.map(toP).filter(w => !only || only.has(w.w));
-    if (!words.length || !window.Practice) { if (onFinish) onFinish(); return 'next'; }
+    if (!words.length || !window.Practice) { if (onFinish) await onFinish(); return 'next'; }
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     card.classList.add('prac');
     const res = await Practice.run({
@@ -5122,6 +5215,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
+      onSkipQ: m => { if (/^spell/.test(m)) spCombo = 0; },   // 聽寫按「下一題」跳過：連對歸零
       onAnswer: (x, mode, ok, wrote, again) => {
         if (again) {   // 錯題重練答了這一題：記起來，中途離開下次只練剩下的
           const g = r.gst; if (g) { g.rq = (g.rq || 0) + 1; Object.values(g.badM).forEach(st => st.delete(x.w)); if (g.rtw && g.rtw.delete(x.w) && g.rtSave) g.rtSave(); }
@@ -5131,8 +5225,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else { g.bad.add(x.w); (g.badM[mode] = g.badM[mode] || new Set()).add(x.w); if (g.rtAdd) g.rtAdd(x.w, mode); } if (g.rtw && g.rtw.size && g.rtSave) g.rtSave(); }
         if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
         // 2026-12-19 使用者：聽寫易、聽寫難一次就對 2,500；自己寫完但有錯 1,500；按「看答案」0。其他題目第一次就答對 500
-        const sp = /^spell/.test(mode), pay = ok ? (sp ? 2500 : 500) : (sp && wrote !== false ? 1500 : 0);
-        if (pay && typeof Game !== 'undefined' && Game.earn) { const n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, Math.round(pay * (g && !g.wasNew ? 0.5 : 1))) || 0; if (g) g.coins += n; }   // 複習的組：一半   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
+        const sp = /^spell/.test(mode);
+        // 聽寫連對（2026-12-23 使用者「連對3個拼字還x2」「直到拼錯」）：一次就拼對才算連對；拼錯、看答案、跳過就歸零
+        const ck = ((x.src || {}).w || x.w) + '|' + mode, seen = sp && g && (g.spSeen = g.spSeen || new Set()).has(ck);   // 按「上一題」回去同一字再答：不算連對、不歸零
+        if (sp && !seen) { if (g) g.spSeen.add(ck); if (ok && wrote !== false) spCombo++; else spCombo = 0; }
+        const mul = sp && ok && !seen ? (spCombo === SP_X5_AT ? 5 : spCombo >= SP_X2_AT ? 2 : 1) : 1, x2 = mul > 1, pay = ok ? (sp ? SP_PAY * mul : 500) : (sp && wrote !== false ? SP_TRY : 0);   // 連對第 5 個 ×5（只有剛好第 5 個），其他連對 ×2
+        let n = 0;
+        if (pay && typeof Game !== 'undefined' && Game.earn) { n = Game.earn('cnr:' + ((x.src || {}).w || x.w) + ':' + mode, Math.round(pay * (g && !g.wasNew ? 0.5 : 1))) || 0; if (g) g.coins += n; }
+        if (x2) spComboShow(spCombo, n, mul);   // 複習的組：一半   // 聽寫難、聽寫易是加分項：每題 1,500（2026-12-16 使用者）
       },
       // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和天機寶鼎（第一次讀完一組、答題數夠就送 1 次）
       result: () => {

@@ -504,6 +504,7 @@
       if (ok === "quit" || !alive(P)) return "stop";
       if (ok === "prev" || ok === "next") {
         if (P.hitDone) got[k] = !!P.hitOk;   // 已經答完、還在念發音就按換題：照樣算有答（2026-12-23）
+        else if (ok === "next" && P.onSkipQ && !P.inRetry) { try { P.onSkipQ(mode, list[k]); } catch (e) { /* */ } }   // 沒答就跳過（聽寫連對歸零用）
         if (P.stopClip) P.stopClip();
         if ("speechSynthesis" in window) speechSynthesis.cancel();
         if (ok === "prev") k = Math.max(-1, k - 2);
