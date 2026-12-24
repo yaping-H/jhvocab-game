@@ -3634,8 +3634,27 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   function showExam(head) {
     exCss();
     screen(`<div class="stack" id="cnrList">${head}<div class="exam-wrap"><iframe id="examFrame" src="${OWN ? 'exam/' : EXAM_HOST + '/exam/'}" title="段考綜合測驗" allow="autoplay"></iframe></div></div>`, { crumb: '段考' });
-    bindHead('exam');
+    bindHead('exam'); exNet();
   }
+  /* EXAMNET */
+  // 考卷頁 8 秒內沒有回報（多半是沒網路）→ 蓋上「再試一次」；網路回來自動重載
+  let _exT = 0;
+  const exUp = () => { clearTimeout(_exT); const n = document.getElementById('examNet'); if (n) n.remove(); };
+  function exNet() {
+    exUp();
+    const f = document.getElementById('examFrame'); if (!f) return;
+    const miss = () => {
+      if (!f.isConnected || document.getElementById('examNet')) return;
+      const n = document.createElement('div'); n.id = 'examNet';
+      n.style.cssText = 'position:absolute;inset:0;background:#faf5e9;color:#3b2f1e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center;font-size:22px;line-height:1.6';
+      n.innerHTML = '<div>考卷沒有載入，可能是沒有網路。</div><button type="button" class="btn" style="min-height:56px;padding:0 28px;font-size:22px">再試一次</button>';
+      n.querySelector('button').onclick = exRetry;
+      f.parentElement.style.position = 'relative'; f.parentElement.appendChild(n);
+    };
+    _exT = setTimeout(miss, navigator.onLine === false ? 300 : 8000);
+  }
+  function exRetry() { const f = document.getElementById('examFrame'); if (!f) return; const s = f.src; exNet(); f.src = s; }
+  window.addEventListener('online', () => { if (document.getElementById('examNet')) exRetry(); });
   const exBit = (h, q) => !!(parseInt((h || '')[(q - 1) >> 2] || '0', 16) & (1 << ((q - 1) & 3)));
   const exSet = (h, q) => { const i = (q - 1) >> 2, a = (h || '').padEnd(i + 1, '0').split(''); a[i] = (parseInt(a[i], 16) | (1 << ((q - 1) & 3))).toString(16); return a.join(''); };
   window.addEventListener('message', e => {
@@ -3645,6 +3664,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const id = /^[a-z]\d{1,2}[ab]_\d_\d{1,2}$/.test(String(d.id || '')) ? d.id : '';
     const GM = typeof Game !== 'undefined' ? Game : null, coins = !!(GM && GM.earn && (!GM.on || GM.on()));   // 有些版本的 Game 不在 window 上
     if (d.type === 'wordshu-exam-hello') {
+      exUp();
       const dk = localStorage.getItem('cnnDeck') || '', les = localStorage.getItem('cnrJhLes:' + dk) || localStorage.getItem('cnrPackPick2:' + dk) || '';
       let u = 0; for (const c of String((window.Sync && Sync.id) || '')) u = (u * 31 + c.charCodeAt(0)) >>> 0;   // 同一台換人：考卷進度分開放（只給號碼，不給代號）
       let sv = null; if (!OWN) { try { sv = localStorage.getItem(DEVK + ':' + u); } catch (e2) { /* */ } }
