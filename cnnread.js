@@ -2877,7 +2877,7 @@
   .cnr-vid > div.spk-p.mini { inset:48px auto auto 8px; border-radius:999px; padding:4px 12px; font-size:13px; font-weight:700; background:rgba(0,0,0,.6); }
   .cnr-vid > div.spk-p:not(.mini) { inset:0; max-height:none; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; padding:44px 14px 12px; }
   .spk-en { font-size:30px; line-height:1.3; font-weight:700; margin:2px 0 6px; max-width:100%; }
-  .spk-en .ok { color:#8ce99a; } .spk-en .no { color:#ffa8a8; text-decoration:underline wavy #ff6b6b; }
+  .spk-en .ok { color:#8ce99a; } .spk-en .no { color:#ffe8a3; }
   .spk-en.live span { transition:color .15s; } .spk-en.live .ok { color:#69db7c; text-shadow:0 0 10px rgba(105,219,124,.6); } .spk-en.live .no { color:#fff; text-decoration:none; }   /* 念的時候原句即時變綠（2026-12-21 使用者） */
   .spk-st { font-size:18px; margin:2px 0 6px; }
   .spk-turn { display:inline-flex; align-items:center; gap:8px; background:#ff922b; color:#fff; font-size:26px; font-weight:900; padding:6px 22px; border-radius:999px; margin:4px 0 8px; box-shadow:0 0 0 0 rgba(255,146,43,.7); animation:spkRing 1.3s ease-out infinite; }
@@ -2986,7 +2986,32 @@
     }
     return [L[0][0], hit];
   }
-  const spkPassOK = (got, n) => n > 0 && (got / n >= 0.8 || (n >= 3 && n <= 5 && n - got <= 1));
+  /* 判分放寬（2026-12-24 學生回報：很簡單的句子也一直說念不好）：寧可放過，不要誤判
+     角色名字和句子中間大寫的專有名詞不計分（辨識常聽成別的字）；其他字念到約三分之二就過 */
+  const SPK_NAMES = new Set(['pip', 'tink', 'mo', 'vee']);
+  const SPK_CAPOK = new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'english', 'chinese', 'american', 'taiwan', 'christmas', 'internet', 'day', 'new', 'year', 'years', 'eve', 'i']);   // 這些是要學的字，照樣算
+  // 和 spkWords(整句) 對齊：每個字要不要計分（true＝不計分）
+  function spkOpt(s) {
+    const out = []; let start = true;
+    for (const c of String(s || '').split(/\s+/)) {
+      const ws = spkWords(c), core = c.replace(/^[^A-Za-z]+/, ''), low = core.toLowerCase().replace(/[’‘`´]/g, "'").replace(/'s?\b.*$|[^a-z].*$/, '');
+      const nm = SPK_NAMES.has(low) || (!start && /^[A-Z][a-z]/.test(core) && !/^I['’]/.test(core) && !SPK_CAPOK.has(low.replace(/s$/, '')) && !SPK_CAPOK.has(low));
+      ws.forEach((w, j) => out.push(nm && j === 0));
+      if (/[A-Za-z0-9]/.test(c)) start = /[.!?…:"”]$/.test(c) && !/^(Mr|Mrs|Ms|Dr)\.$/.test(c);
+    }
+    return out.length === spkWords(s).length ? out : spkWords(s).map(() => false);
+  }
+  let spkDeaf = false;   // 這台收不到聲音：到重新整理前都用「我念過了」
+  const spkNeed = n => n <= 2 ? Math.min(n, 1) : Math.ceil(n * 0.65);
+  // 很短的句子（1、2 個要計分的字）：聽起來像就算（Sure 聽成 shore）
+  const spkSkel = w => w.replace(/^wh/, 'w').replace(/^kn/, 'n').replace(/ck|c|q/g, 'k').replace(/ph/g, 'f').replace(/z/g, 's').replace(/(.)[aeiouyhw]+/g, '$1').replace(/(.)\1/g, '$1');
+  const spkNear = (a, b) => spkSame(a, b) || (a.length >= 3 && b.length >= 2 && (spkSkel(a) === spkSkel(b) || (a.length >= 4 && spkLev(a, b) <= 1)));
+  // hit＝每個字有沒有說到，opt＝不計分的字，any＝有沒有聽到他說話
+  function spkPassOK(hit, opt, any) {
+    let n = 0, got = 0;
+    hit.forEach((h, i) => { if (!opt[i]) { n++; if (h) got++; } });
+    return n ? got >= spkNeed(n) : !!any;
+  }
   const SPK_SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
   /* 今日任務「🎬 今天的影片跟讀」（2026-12-21 使用者：加分項，念完算 1 組，不算清心印）
@@ -3060,7 +3085,7 @@
     const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'spk-tg'; tg.id = 'spkTg';
     const p = document.createElement('div'); p.className = 'spk-p'; p.id = 'spkP'; p.hidden = true;
     box.appendChild(tg); box.appendChild(p);
-    const S = { on: !!(sp && sp.tv) || localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false };
+    const S = { on: !!(sp && sp.tv) || localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false, noSR: spkDeaf };
     const alive = g => me === tok && box.isConnected && (g == null || g === S.gen);
     const drawTg = () => { tg.textContent = S.on ? '🎤 跟讀：開' : '🎤 跟讀：關'; tg.classList.toggle('on', S.on); };
     const stopRec = () => { const r = S.rec; S.rec = null; if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
@@ -3171,64 +3196,111 @@
       S.recUsed = false;
       await recStart();
       if (!alive(g)) { recOff(); return; }
-      let best = [0, null], heard = '', done = false;
-      const r = new SPK_SR();
-      S.rec = r;
-      r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+      /* 一句可以分好幾段念（2026-12-24）：手機上一停頓辨識就結束 → 接著再聽，前面念到的字都留著；
+         夠了就過，安靜一陣子才判分。 */
+      const opt = spkOpt(d.sents[i][3]), few = opt.filter(x => !x).length <= 2;
+      const hit = new Array(tw.length).fill(false), parts = [];   // parts：前面幾段聽到的話
+      let heard = '', cur = '', done = false, began = false, tries = 0, quick = 0, empty = 0, quietT = 0;
+      const dur = d.sents[i][2] - d.sents[i][1], tEnd = Date.now() + Math.max(12000, dur * 3500 + 8000);
+      const allOK = () => hit.every((x, k) => x || opt[k]);
+      const good = () => spkPassOK(hit, opt, !!heard);
+      const score = txt => {
+        const hw = spkWords(txt), all = parts.length ? spkWords(parts.join(' ') + ' ' + txt) : hw;
+        for (const m of parts.length ? [hw, all] : [hw]) spkMatch(tw, m)[1].forEach((x, k) => { if (x) hit[k] = true; });
+        if (few) tw.forEach((w, k) => { if (!hit[k] && hw.some(h => spkNear(w, h))) hit[k] = true; });
+      };
+      const close = wait => {   // 收尾：停止辨識，錄音多留一下，判分
+        if (done || !alive(g)) return; done = true; clearTimeout(timer); clearTimeout(quietT); clearTimeout(S.passT); stopRec();
+        setTimeout(() => recStop().then(async () => {
+          if (!heard && S.recUsed && S.mine && !S.noRecord && await spkLoud(S.mine)) {   // 錄音裡有聲音、辨識卻沒聽到：這台不能一邊錄一邊聽
+            if (!alive(g)) return;
+            recOff(); S.noRecord = true; try { localStorage.setItem('spkNoRec', '1'); } catch (e) { /* */ }
+            toast('這台不能一邊錄音一邊聽你念，先把錄音關掉，請再念一次'); listen(g); return;
+          }
+          judge(g, i, tw, hit, good(), heard);
+        }), wait || 0);
+      };
+      const timer = setTimeout(() => close(0), tEnd - Date.now());
+      const quiet = ms => { clearTimeout(quietT); quietT = setTimeout(() => close(0), ms); };
       // 麥克風真的開始聽了才顯示「換你念！」（使用者 12-21：提示和真正開始錄的時間對不上）
       let rdy = false;
-      const ready = () => { if (rdy || !alive(g)) return; rdy = true; const t = document.getElementById('spkTurn'); if (t) { t.classList.remove('wait'); t.innerHTML = '<span class="spk-mic">🎤</span> 換你念！'; } };
-      r.onaudiostart = ready; r.onstart = () => setTimeout(ready, 700); setTimeout(ready, 2500);
-      const dur = d.sents[i][2] - d.sents[i][1];
-      const timer = setTimeout(() => { try { r.stop(); } catch (e) { /* */ } }, Math.max(8000, dur * 2500 + 6000));
-      const score = txt => { const m = spkMatch(tw, spkWords(txt)); if (m[0] > best[0] || !best[1]) { best = m; heard = txt; } };
-      r.onresult = e => {
-        const rs = [...e.results];
-        const alts = Math.max(...rs.map(x => x.length));
-        for (let a = 0; a < alts; a++) score(rs.map(x => (x[a] || x[0]).transcript).join(' '));
-        const h = document.getElementById('spkHeard'); if (h) h.textContent = '你說：' + heard;
-        const en = document.getElementById('spkEn'); if (en && best[1]) en.innerHTML = enHtml(i, best[1]);   // 一邊念，原句念到的字一邊變綠
-        if (spkPassOK(best[0], tw.length)) { const all = best[1] && best[1].every(Boolean); clearTimeout(S.passT); S.passT = setTimeout(() => { if (done || !alive(g)) return; done = true; clearTimeout(timer); stopRec(); setTimeout(() => recStop().then(() => judge(g, i, tw, best, heard)), 700); }, all ? 800 : 1600); }   /* 12-21 使用者：念得比影片慢會被截掉 → 已經算對也等他念完（全部字都對等 0.6 秒，否則停 1.6 秒沒新字才收） */   // 多錄 0.35 秒，最後一個字不會被切掉   // 已經對了：不用等他停
-      };
-      r.onerror = e => {
+      const ready = () => { if (rdy || done || !alive(g)) return; rdy = true; const t = document.getElementById('spkTurn'); if (t) { t.classList.remove('wait'); t.innerHTML = '<span class="spk-mic">🎤</span> 換你念！'; } };
+      setTimeout(ready, 2500);
+      const hear = () => {
         if (done || !alive(g)) return;
-        if (e.error === 'audio-capture' && S.mr) { done = true; clearTimeout(timer); S.rec = null; recOff(); S.noRecord = true; try { localStorage.setItem('spkNoRec', '1'); } catch (er) { /* */ } listen(g); return; }   // 這台不能一邊錄音一邊辨識：不錄了
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
-          done = true; clearTimeout(timer); S.rec = null; recStop();
-          if (!S.askedMic) { S.askedMic = true; show(`<div class="spk-en">${enHtml(i)}</div><div class="spk-st">要用麥克風才能聽你念。按下面的按鈕，跳出詢問時選「允許」。</div><div class="spk-b"><button class="main" data-s="mic">🎤 開始念</button><button data-s="said">✓ 我念過了</button><button data-s="skip">⏭ 跳過</button></div>`); return; }
-          S.noSR = true; toast('這個瀏覽器不能用麥克風聽，改成念完按「我念過了」'); listen(g);
-        } else if (e.error === 'network') { done = true; clearTimeout(timer); S.rec = null; S.noSR = true; toast('語音辨識連不上網路，改成念完按「我念過了」'); listen(g); }
+        const r = new SPK_SR(), t0 = Date.now(); let gotAny = false;
+        S.rec = r; cur = ''; tries++;
+        r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 5;
+        r.continuous = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);   // 電腦可以一直聽；手機一段一段接
+        r.onaudiostart = ready; r.onstart = () => { began = true; setTimeout(ready, 700); };
+        r.onresult = e => {
+          if (done || !alive(g)) return;
+          const rs = [...e.results], alts = Math.max(...rs.map(x => x.length));
+          for (let a = 0; a < alts; a++) score(rs.map(x => (x[a] || x[0]).transcript).join(' '));
+          cur = rs.map(x => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+          if (cur) gotAny = true;
+          heard = [...parts, cur].filter(Boolean).join(' ');
+          const h = document.getElementById('spkHeard'); if (h) h.textContent = '你說：' + heard;
+          const en = document.getElementById('spkEn'); if (en) en.innerHTML = enHtml(i, hit.map((x, k) => x || (opt[k] && !!heard)));   // 一邊念，原句念到的字一邊變綠
+          if (!heard) return;
+          clearTimeout(S.passT);
+          // 已經算對也等他念完（12-21 使用者：念得慢會被截掉）：全部字都對等 0.8 秒，否則安靜 2.5 秒才收，錄音再多留 0.7 秒
+          if (good()) { clearTimeout(quietT); S.passT = setTimeout(() => close(700), allOK() ? 800 : 2500); }
+          else quiet(3500);   // 還沒念完：停頓一下沒關係
+        };
+        r.onerror = e => {
+          if (done || !alive(g)) return;
+          const off = () => { done = true; clearTimeout(timer); clearTimeout(quietT); clearTimeout(S.passT); S.rec = null; };
+          if (e.error === 'audio-capture' && S.mr) { off(); recOff(); S.noRecord = true; try { localStorage.setItem('spkNoRec', '1'); } catch (er) { /* */ } listen(g); return; }   // 這台不能一邊錄音一邊辨識：不錄了
+          if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+            if (heard) { close(0); return; }   // 已經聽到一段，接著聽時才被擋：用聽到的判
+            off(); recStop();
+            if (!S.askedMic) { S.askedMic = true; show(`<div class="spk-en">${enHtml(i)}</div><div class="spk-st">要用麥克風才能聽你念。按下面的按鈕，跳出詢問時選「允許」。</div><div class="spk-b"><button class="main" data-s="mic">🎤 開始念</button><button data-s="said">✓ 我念過了</button><button data-s="skip">⏭ 跳過</button></div>`); return; }
+            S.noSR = true; toast('這個瀏覽器不能用麥克風聽，改成念完按「我念過了」'); listen(g);
+          } else if (e.error === 'network' || e.error === 'language-not-supported') { off(); S.noSR = true; toast('語音辨識連不上，改成念完按「我念過了」'); listen(g); }
+        };
+        r.onend = () => {
+          if (done || !alive(g)) return;
+          S.rec = null;
+          if (cur) parts.push(cur);
+          if (heard && good() && allOK()) return;   // passT 會收尾
+          if (!heard) empty++;
+          if (Date.now() - t0 < 400 && !gotAny) quick++;
+          if (tries >= 8 || quick >= 3 || empty >= 2 || Date.now() > tEnd - 1500) { close(0); return; }
+          setTimeout(hear, 120);   // 接著聽
+        };
+        try { r.start(); } catch (e) { S.rec = null; if (tries > 1) { close(0); return; } done = true; clearTimeout(timer); clearTimeout(quietT); S.noSR = true; listen(g); }
       };
-      r.onend = () => { if (done || !alive(g)) return; done = true; clearTimeout(timer); S.rec = null; recStop().then(async () => {
-        if (!heard && S.recUsed && S.mine && !S.noRecord && await spkLoud(S.mine)) {   // 錄音裡有聲音、辨識卻沒聽到：這台不能一邊錄一邊聽
-          if (!alive(g)) return;
-          recOff(); S.noRecord = true; try { localStorage.setItem('spkNoRec', '1'); } catch (e) { /* */ }
-          toast('這台不能一邊錄音一邊聽你念，先把錄音關掉，請再念一次'); listen(g); return;
-        }
-        judge(g, i, tw, best, heard);
-      }); };
-      try { r.start(); } catch (e) { done = true; clearTimeout(timer); S.rec = null; S.noSR = true; listen(g); }
+      hear();
+      // 有些 App 內建的瀏覽器叫了辨識卻完全沒反應：給「我念過了」
+      setTimeout(() => { if (began || heard || done || !alive(g)) return; const b = p.querySelector('.spk-b'); if (b && !b.querySelector('[data-s="said"]')) b.insertAdjacentHTML('afterbegin', '<button class="main" data-s="said">✓ 我念過了</button>'); }, 6000);
     }
-    function judge(g, i, tw, best, heard) {
+    function judge(g, i, tw, hit, ok, heard) {
       if (!alive(g)) return;
-      const ok = spkPassOK(best[0], tw.length);
-      if (ok) return pass(g, i, best[1], heard);
-      S.fails++; S.streak = 0;   // 念錯：連擊重新算
-      const msg = !heard ? '沒聽到聲音，大聲一點再念一次' : '差一點！再聽一次，跟著念';
-      const auto = S.fails < 3;
-      // 沒聽到聲音：多半是他還沒開始念，或這台一邊錄音一邊辨識有問題（Android）→ 連兩次就不錄了
-      if (!heard && S.recUsed && recOK() && /Android/i.test(navigator.userAgent) && ++S.silent >= 2) { recOff(); S.noRecord = true; }   // 只關這一次（不記住），下次進來會再試錄音
-      if (heard) S.silent = 0;
-      show(`<div class="spk-en">${enHtml(i, best[1] || new Array(tw.length).fill(false))}</div><div class="spk-st">${msg}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}
-        <div class="spk-b">${auto ? '' : '<button class="main" data-s="replay">🔁 再聽再念</button><button data-s="again">🎤 直接再念</button>'}${mineBtn()}<button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>${autoBox()}`);
+      const opt = spkOpt(d.sents[i][3]), shown = hit.map((x, k) => x || (opt[k] && !!heard));
+      if (ok) { S.ever = true; S.mute = 0; return pass(g, i, shown, heard); }
+      // Android 一邊錄音一邊聽常常聽不到：先關掉錄音再聽一次，不算他一次（只關這一次，不記住）
+      if (!heard && S.recUsed && recOK() && /Android/i.test(navigator.userAgent)) { recOff(); S.noRecord = true; return step(g, false); }
+      S.fails++; S.streak = 0;   // 連擊重新算
+      if (heard) S.tried = (S.tried || 0) + 1;
+      // 念了兩次、都有聽到聲音 → 鼓勵一句就往下，算念過（2026-12-24：不要讓學生一直重來）
+      if (heard && S.tried >= 2) return pass(g, i, shown, heard, false, true);
+      // 一直收不到聲音（App 內建的瀏覽器；iOS 27 第一次聽完之後會變聾，WebKit bug 321436）：後面都改成「我念過了」，不要卡住
+      S.mute = heard ? 0 : (S.mute || 0) + 1;
+      if (heard) S.ever = true;
+      if (S.mute >= (S.ever && !/iPhone|iPad|iPod/.test(navigator.userAgent) ? 3 : 2)) { S.noSR = spkDeaf = true; S.mute = 0; toast('這台好像收不到你的聲音，改成念完按「我念過了」'); return listen(g); }
+      const auto = heard || S.fails < 2;   // 兩次都沒聽到聲音：停下來等他，不要一直重播
+      const msg = heard ? '👍 很接近了！再聽一次，跟著念' : auto ? '還沒聽到你的聲音，靠近麥克風再試一次' : '麥克風好像沒聽到聲音。念完可以按「我念過了」';
+      show(`<div class="spk-en">${enHtml(i, shown)}</div><div class="spk-st">${msg}</div>${heard ? `<div class="spk-heard">電腦聽到：<b>${esc(heard)}</b></div>` : ''}
+        <div class="spk-b">${auto ? '' : '<button class="main" data-s="said">✓ 我念過了</button><button data-s="replay">🔁 再聽再念</button><button data-s="again">🎤 直接再念</button>'}${mineBtn()}<button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>${autoBox()}`);
       clearTimeout(S.autoT);
       if (auto) afterResult(g, heard ? 2200 : 1200, 600, () => step(g, true));
     }
-    function pass(g, i, hit, heard, manual) {
-      S.fails = 0; S.passed++;
+    function pass(g, i, hit, heard, manual, soft) {   // soft＝念了兩次沒全聽懂，鼓勵後往下（連擊不加）
+      S.fails = 0; S.tried = 0; S.passed++;
       // 連擊（2026-12-21 使用者）：每連續念對 3 句 → 「Perfect 連擊！」＋大金幣聲，那一句金幣 ×2；念錯或跳過就重算
-      S.streak = (S.streak || 0) + 1;
-      const combo = S.streak % 3 === 0;   // 2026-12-21 使用者：改成每 3 句
+      if (!soft) S.streak = (S.streak || 0) + 1;
+      const combo = !soft && S.streak % 3 === 0;   // 2026-12-21 使用者：改成每 3 句
       let got = 0;
       if (SPK_COIN && typeof Game !== 'undefined' && Game.earn) {
         try {
@@ -3244,8 +3316,8 @@
       if (got || !manual || combo) spkCoinSnd(combo);
       const el = sentEl(i); if (el) el.classList.add('spk-done');
       S.silent = 0;
-      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div>${combo ? `<div class="spk-combo">Perfect!${got ? ' <span class="spk-x2">💰💰x2</span>' : ''}</div>` : ''}<div class="spk-pass">✓ ${manual ? '好！' : '說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine ? `<div class="spk-b">${mineBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
-      afterResult(g, S.mine ? 2600 : got ? 1300 : 900, 500, () => next(g));   // 有錄音沒勾自動回放：多停一下，讓他可以按「聽我剛剛念的」
+      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div>${combo ? `<div class="spk-combo">Perfect!${got ? ' <span class="spk-x2">💰💰x2</span>' : ''}</div>` : ''}<div class="spk-pass">${soft ? '💪 念得很認真！我們往下一句' : manual ? '✓ 好！' : '✓ 說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine ? `<div class="spk-b">${mineBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
+      afterResult(g, S.mine ? 2600 : soft ? 1800 : got ? 1300 : 900, 500, () => next(g));   // 有錄音沒勾自動回放：多停一下，讓他可以按「聽我剛剛念的」
     }
     function next(g) {
       S.k++;
@@ -3306,7 +3378,7 @@
     }
     const start = k => {
       halt(); S.on = true; localStorage.setItem(SPK_KEY, '1'); drawTg();
-      S.k = Math.max(0, k || 0); S.fails = 0;
+      S.k = Math.max(0, k || 0); S.fails = 0; S.tried = 0;
       const g = S.gen;
       try { spkAC = spkAC || new (window.AudioContext || window.webkitAudioContext)(); spkAC.resume(); } catch (e) { /* */ }   // 第一次點的時候先打開聲音（之後的金錢聲才會響）
       step(g, true);
@@ -3327,7 +3399,7 @@
         if (bb && !bb.querySelector('[data-s="next"],[data-s="replay"]')) bb.insertAdjacentHTML('afterbegin', S.k < idx.length && p.querySelector('.spk-pass') ? '<button class="main" data-s="next">下一句 ▶</button>' : '<button class="main" data-s="replay">🔁 再聽再念</button>');
         return;
       }
-      stopRec(); recOff(); clearTimeout(S.autoT); S.autoMine = false; S.gen++; S.fails = 0;   // 按了按鈕：前面排好的自動動作都取消
+      stopRec(); recOff(); clearTimeout(S.autoT); S.autoMine = false; S.gen++; S.fails = 0; if (a === 'skip') S.tried = 0;   // 按了按鈕：前面排好的自動動作都取消
       try { if (S.au) S.au.pause(); } catch (er) { /* */ }
       const g = S.gen;
       if (a === 'replay') return step(g, true);
