@@ -3405,10 +3405,10 @@
   const DEF_REV = ['flash', 'zh', 'vowel'];   // 今天的複習組預設少「聽音選字」（2026-12-21 使用者）；自己設定過練習模式的照自己的
   const DEF_MODES = ['flash', 'listen', 'zh', 'vowel'];
   // 國高中課本的組（2026-12-23 使用者）：國中、高中各版本照課次的字庫（jh*、hs?）。會考加強、托福、雅思、GRE、多益、補充包、國小、影片組照舊
-  // 沒自己設定練習模式的人：照每一組自己的第幾次（第 1、2、4、7、15 天；晚做也照那一次）換練習；一定要練到拼字（聽寫易，或母音＋子音）
+  // 沒自己設定練習模式的人：照每一組自己的第幾次（第 1、2、4、7、15 天；晚做也照那一次）換練習；第 2 天起一定要練到拼字（聽寫易，或母音＋子音），第 1 天不用（2026-12-24 使用者「第一天拼字太辛苦」）
   // 各次練習安排（2026-12-23 使用者親手改的表；1～5＝第 1、2、4、7、15 天）：只用在沒自己設定練習模式的人
-  const TB_PLAN = { 1: ['flash', 'zh', 'vowel', 'spelleasy'], 2: ['flash', 'zh', 'cons'], 3: ['zh', 'spell'], 4: ['vowel', 'cons', 'spelleasy'], 5: ['listen', 'spell'] };   // 國高中課本字
-  const GEN_PLAN = { 1: ['flash', 'zh', 'vowel'], 2: ['flash', 'zh', 'cons'], 3: ['quick', 'listen', 'vowel'], 4: ['zh', 'vowel', 'cons', 'spell'], 5: ['listen', 'spelleasy'] };   // 會考字、托福字（其他字庫、補充字、影片組、舊組都照這份）
+  const TB_PLAN = { 1: ['flash', 'zh', 'vowel'], 2: ['flash', 'zh', 'cons'], 3: ['zh', 'spell'], 4: ['flash', 'vowel', 'spelleasy'], 5: ['listen', 'spell'] };   // 國高中課本字
+  const GEN_PLAN = { 1: ['flash', 'zh', 'vowel'], 2: ['flash', 'zh', 'cons'], 3: ['quick', 'listen', 'vowel'], 4: ['zh', 'vowel', 'spell'], 5: ['listen', 'spelleasy'] };   // 會考字、托福字（其他字庫、補充字、影片組、舊組都照這份）
   // 練習「一般｜遊戲」（2026-12-23 使用者「點遊戲也是該一班就一班 有替換的再幫他換」）：s.gm＝'g' 遊戲／其他＝一般（會同步，誰後改用誰的）
   const GM_MAP = { spelleasy: 'duel', listen: 'snipe' };   // 有遊戲版的項目；之後接答案做好：zh: 'catch'、文法 → 'catch'
   // 今天這一組哪個項目遊戲沒打完（改用一般版練完）：cnr-gmx＝{ d: 日期, k: { '組|項目': 1 } }（只在這台、只算今天）
@@ -3468,7 +3468,7 @@
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
-    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); { const nt = document.getElementById('cnrPlanNote'); if (nt) nt.style.display = modesOwn() ? 'none' : ''; } if (m.length && !tbSp(m)) toast('國高中課本的字一定要練拼字：沒選聽寫易（或母音＋子音）的話，練課本的組會自動加上聽寫易', 4500); }, sumHost || null);
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); { const nt = document.getElementById('cnrPlanNote'); if (nt) nt.style.display = modesOwn() ? 'none' : ''; } if (m.length && !tbSp(m)) toast('國高中課本的字從第二天起要練拼字：沒選聽寫易（或母音＋子音）的話，複習課本的組會自動加上聽寫易', 4500); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
     { const old = document.getElementById('cnrPlanNote'); if (old) old.remove(); }
     if (!modesOwn()) {
@@ -4673,7 +4673,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const M0 = pl ? (PL[tbSt] || PL[1]).slice() : (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
       if (pl) { /* 照表，不自動補項目 */ } else if (tb) {
         if (tbSt === 1) for (const m of TB_PLAN[1].filter(cntM)) { if (M0.filter(cntM).length + addM.length >= 3) break; if (!M0.includes(m)) addM.push(m); }
-        if (!tbSp(M0)) addM.push('spelleasy');
+        if (tbSt !== 1 && !tbSp(M0)) addM.push('spelleasy');   // 第 1 天不補拼字（2026-12-24）
       } else if (!M0.some(m => /^spell/.test(m))) for (const m of (rvM ? DEF_REV : DEF_MODES)) { if (M0.filter(cntM).length + addM.length >= want) break; if (!M0.includes(m) && !(m === 'listen' && M0.includes('snipe'))) addM.push(m); }
       const DCT = m => /^(spell|duel)/.test(m);
       const runM = pl ? M0.slice() : tb ? [...addM.filter(m => m === 'flash'), ...M0.filter(m => !DCT(m)), ...addM.filter(m => m !== 'flash' && !DCT(m)), ...M0.filter(DCT), ...addM.filter(DCT)]   // 課本組：補的認字項目放在聽寫前面、聽寫放最後
@@ -4692,14 +4692,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       r.gst.rtSave = () => { rtPendGSet(gr, r.gst.rtw); rtPut(gr.ids.join(',') + '|q', r.gst.rtw.size ? [r.gst.q, r.gst.ok, r.gst.sk || 0, [...r.gst.bad]] : null); };   // |q：這組已經答的題數、答對數（2026-12-23）
       r.gst.rtAdd = (w, m) => { if (!dictG) return; const x = rtM(m); if (!r.gst.rtw.has(w) || x === 'spell') { r.gst.rtw.set(w, x); r.gst.rtSave(); } };
       const segL = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return L; };
-      // 課本組什麼時候算讀完：要練到拼字；第 1 天另外要做完 need 項認字（閃卡也算），不能只做聽寫易就跳過認字（2026-12-23 使用者）
-      const tbNeed = tb && tbSt === 1 ? need : 0, tbOK = L => tbSp(L) && L.filter(cntM).length >= tbNeed;
+      // 課本組什麼時候算讀完：第 1 天做完 need 項認字（閃卡也算），只做聽寫易不算；第 2 天起要練到拼字（2026-12-23、12-24 使用者）
+      const tbNeed = tb && tbSt === 1 ? need : 0, tbSpOK = L => tbSt === 1 || tbSp(L), tbOK = L => tbSpOK(L) && L.filter(cntM).length >= tbNeed;   // 第 1 天不要求拼字（2026-12-24）
       const plOK = L => M0.every(m => L.includes(m));   // 照表：今天表上的項目都做完
       const canMark = () => { const L = segL(); return pl ? plOK(L) : tb ? tbOK(L) : L.some(m => /^spell/.test(m)) || L.filter(cntM).length >= need; };
       // 還沒算讀完時接著練哪一項、還差幾項（課本組：認字不夠先補認字，沒練拼字就接拼字）
-      const tbUse = (m, L) => (cntM(m) && L.filter(cntM).length < tbNeed) || (!tbSp(L) && (/^spell/.test(m) || m === 'vowel' || m === 'cons'));
+      const tbUse = (m, L) => (cntM(m) && L.filter(cntM).length < tbNeed) || (!tbSpOK(L) && (/^spell/.test(m) || m === 'vowel' || m === 'cons'));
       const nxSeg = L => segs.findIndex(sg => { const m = gmBase(sg.card || sg.quiz[0]); return !L.includes(m) && (pl ? M0.includes(m) : tb ? tbUse(m, L) : cntM(m)); });
-      const leftN = L => pl ? M0.filter(m => !L.includes(m)).length : tb ? Math.max(0, tbNeed - L.filter(cntM).length) + (tbSp(L) ? 0 : runM.some(m => /^spell/.test(m)) ? 1 : ['vowel', 'cons'].filter(m => !L.includes(m)).length) : need - L.length;
+      const leftN = L => pl ? M0.filter(m => !L.includes(m)).length : tb ? Math.max(0, tbNeed - L.filter(cntM).length) + (tbSpOK(L) ? 0 : runM.some(m => /^spell/.test(m)) ? 1 : ['vowel', 'cons'].filter(m => !L.includes(m)).length) : need - L.length;
       const finish = (sg, all) => {
         if (marked) return;
         const m = gmBase(sg ? sg.card || sg.quiz[0] : '');
@@ -4715,7 +4715,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           const L = segL();
           if (!tbOK(L)) {
             const spN = runM.includes('spelleasy') ? '聽寫易' : runM.includes('spell') ? '句子填空' : '母音填空＋子音填空', n = L.filter(cntM).length;
-            toast(!tbSp(L) ? `${gName(gr)}：完成 ${L.length} 項練習，還要練完拼字（${spN}）才算讀完` : `${gName(gr)}：拼字練完了，認字的練習再做 ${tbNeed - n} 項（閃卡、看英選中、母音填空）才算讀完`, 4000);
+            toast(!tbSpOK(L) ? `${gName(gr)}：完成 ${L.length} 項練習，還要練完拼字（${spN}）才算讀完` : `${gName(gr)}：認字的練習再做 ${tbNeed - n} 項（閃卡、看英選中、母音填空）才算讀完`, 4000);
             return;
           }
         } else if (need > 1 && sg && !/^spell/.test(m)) {   // 聽寫做完一項就直接算完成
@@ -4743,7 +4743,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       r.gmAble = !r.p.sp && !!window.DUEL_ON && gmCan.size > 0;   // 這一組有可以換成遊戲的項目才顯示「一般｜遊戲」
       const segs = Practice.segments(runM.map(m => (gmSub.has(GM_MAP[m]) ? GM_MAP[m] : m)));
       let act = 'next', first = true;
-      const s0 = dictG && r.gst.rtw.size && canMark() ? segs.length : Math.min(r.seg0 || 0, segs.length - 1); r.seg0 = 0;
+      // 今天做到一半遇到換表（或段考小題中途離開）：表上的項目今天都做過了、還沒算讀完 → 直接算讀完，不用再做一次（2026-12-24）
+      const preOK = pl && !(dictG && r.gst.rtw.size) && canMark() && (rv || (wasNew && (() => { const sn = plan().seen; return gr.newIds.some(id => !sn.has(id)); })()));
+      if (preOK) { act = 'card'; await doMark(); if (!alive(r)) return; if (!marked) act = 'stop'; }
+      const s0 = preOK || (dictG && r.gst.rtw.size && canMark()) ? segs.length : Math.min(r.seg0 || 0, segs.length - 1); r.seg0 = 0;
       { const a = (rtGet().g || {})[gr.ids.join(',') + '|q']; if (s0 === segs.length && Array.isArray(a)) { r.gst.q = +a[0] || 0; r.gst.ok = +a[1] || 0; r.gst.sk = +a[2] || 0; for (const w of Array.isArray(a[3]) ? a[3] : []) r.gst.bad.add(w); r.gst.rsm = 1; } else if (a) rtPut(gr.ids.join(',') + '|q', null); }   // 項目都做完了、只剩錯題重練：直接重練
       for (let si = s0; si < segs.length; si++) {
         const sg = segs[si]; let gq = gr;
