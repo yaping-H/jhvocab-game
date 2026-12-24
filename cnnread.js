@@ -3004,6 +3004,35 @@
     }
     return out.length === spkWords(s).length ? out : spkWords(s).map(() => false);
   }
+  // iPhone／iPad（2026-12-24）：iOS 辨識第一次之後可能變聾（WebKit bug 321436）→ 每次先說「換你了」再開始聽，而且不中途切斷
+  // iPad 的 Safari 預設假裝成 Mac，用觸控點數認；網址 ?iosfix=1 顯示測試列（比較提示音），?iosfix=0 這次先關掉
+  const SPK_IOSDEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const spkIosQ = (/[?&]iosfix=([01])/.exec(location.search) || [])[1];
+  const SPK_IOS = SPK_IOSDEV && 'speechSynthesis' in window && spkIosQ !== '0', SPK_IOST = SPK_IOS && spkIosQ === '1';
+  if (SPK_IOS) document.addEventListener('click', () => spkSay(' ', 10), { capture: true, once: true });   // iOS 要在點擊時先叫一次語音，之後才能自動念
+  const spkIosN = { ok: 0, no: 0 };   // 測試版畫面上的計數：聽到幾次、沒聽到幾次
+  // 開始聽之前的提示，三種可在畫面上切換來比（使用者 12-24）：A 只有登、B 登＋幾乎聽不到的極短語音、C 中文「換你了」（使用者選的，預設）；念完才開始聽
+  let spkCueK = 'C'; try { spkCueK = (SPK_IOST && localStorage.getItem('spkIosCue')) || 'C'; } catch (e) { /* */ }
+  function spkDing() {
+    try {
+      spkAC = spkAC || new (window.AudioContext || window.webkitAudioContext)(); if (spkAC.state !== 'running') spkAC.resume();
+      const t = spkAC.currentTime, o = spkAC.createOscillator(), g = spkAC.createGain();
+      o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g); g.connect(spkAC.destination); o.start(t); o.stop(t + 0.2);
+    } catch (e) { /* */ }
+  }
+  const spkCue = again => { if (spkCueK === 'C') return again ? spkSay('a', 3000, 0.01) : spkSay('換你了', 3000);   /* 句子中間停頓後接著聽：不出聲打斷他 */ spkDing(); return spkCueK === 'A' ? sleep(200) : spkSay('a', 3000, 0.01); };
+  function spkSay(t, ms, vol) {   // 念一小句，念完（或逾時）才 resolve
+    return new Promise(res => {
+      let f = false; const fin = () => { if (!f) { f = true; res(); } };
+      try { const u = spkSay.u = new SpeechSynthesisUtterance(t); u.lang = /[a-z]/i.test(t) ? 'en-US' : 'zh-TW'; u.rate = 1.3; if (vol != null) u.volume = vol; u.onend = fin; u.onerror = fin; speechSynthesis.speak(u); } catch (e) { fin(); }
+      setTimeout(fin, ms || 4000);
+    });
+  }
+  let spkTail = Promise.resolve();   // 上一次辨識自己結束了沒
+  function spkLet(r) {   // 不切斷，等它自己結束（最多 6 秒）
+    return spkTail = new Promise(res => { r.onresult = r.onerror = r.onstart = r.onaudiostart = null; r.onend = res; setTimeout(res, 6000); });
+  }
   let spkDeaf = false;   // 這台收不到聲音：到重新整理前都用「我念過了」
   const spkNeed = n => n <= 2 ? Math.min(n, 1) : Math.ceil(n * 0.65);
   // 很短的句子（1、2 個要計分的字）：聽起來像就算（Sure 聽成 shore）
@@ -3091,7 +3120,7 @@
     const S = { on: !!(sp && sp.tv) || localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false, noSR: spkDeaf };
     const alive = g => me === tok && box.isConnected && (g == null || g === S.gen);
     const drawTg = () => { tg.textContent = S.on ? '🎤 跟讀：開' : '🎤 跟讀：關'; tg.classList.toggle('on', S.on); };
-    const stopRec = () => { const r = S.rec; S.rec = null; if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
+    const stopRec = () => { const r = S.rec; S.rec = null; if (r && SPK_IOS) spkLet(r); else if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
     const halt = () => { S.gen++; S.active = false; clearTimeout(S.autoT); stopRec(); recOff(); if (sp) sp.stopped = false; };
     const sentEl = i => sents.querySelector(`.cv-s[data-i="${i}"]`);
     const show = (html, mini) => { p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html;
@@ -3136,7 +3165,7 @@
     }
     // 換你念：語音辨識（沒有就等「我念過了」）
     // 錄自己念的（2026-12-21 使用者）：只留最後一句，給「🎧 聽我剛剛念的」；不上傳、不存
-    const recOK = () => autoMine() && !S.noRecord && localStorage.getItem('spkNoRec') !== '1' && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    const recOK = () => !SPK_IOS && autoMine() && !S.noRecord && localStorage.getItem('spkNoRec') !== '1' && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     async function recStart() {
       if (!recOK()) return;
       try {
@@ -3171,7 +3200,7 @@
     // 自動回放自己的錄音（2026-12-21 使用者）：勾了就錄完先播一次自己念的，播完才往下；記在這台裝置
     const AUTOK = 'spkAutoMine2', autoMine = () => localStorage.getItem(AUTOK) === '1';   // 預設不勾、不錄音（使用者 12-21 晚：開錄音辨識變差）
     // 自動回放的勾選框：只要這台能錄音就一直顯示（2026-12-21 使用者找不到）；之前錄不到被關掉的，勾了就再試一次
-    const recCan = () => !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    const recCan = () => !SPK_IOS && !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     const autoBox = () => recCan() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() && recOK() ? ' checked' : ''}> 🎧 自動回放我的錄音${recOK() || !autoMine() ? '' : localStorage.getItem('spkNoRec') === '1' ? '（這台邊錄音會聽不到你念，所以先關掉；勾了會再試）' : '（這台剛才錄不到，勾選再試一次）'}</label>` : '';
     const playMine = () => new Promise(res => {   // 播自己剛剛念的；播完（或 15 秒）才 resolve
       if (!S.mine) return res(false);
@@ -3195,7 +3224,7 @@
         return;
       }
       const btns = '<div class="spk-b">' + tail;
-      show(`<div class="spk-en live" id="spkEn">${enHtml(i)}</div><div class="spk-turn wait" id="spkTurn">⏳ 準備麥克風…</div><div class="spk-heard" id="spkHeard"></div>${btns}${autoBox()}`);
+      show(`<div class="spk-en live" id="spkEn">${enHtml(i)}</div><div class="spk-turn wait" id="spkTurn">⏳ 準備麥克風…</div><div class="spk-heard" id="spkHeard"></div>${btns}${autoBox()}${SPK_IOST ? `<div style="font-size:13px;opacity:.75;margin-top:8px">🧪 iPhone 測試版・聽到 ${spkIosN.ok} 次・沒聽到 ${spkIosN.no} 次<br>提示音 ${['A', 'B', 'C'].map(x => `<button data-cue="${x}" style="font-size:14px;padding:6px 12px;margin:4px 3px 0;border-radius:9px;border:0;${x === spkCueK ? 'background:#ffe066;color:#3b2a00;font-weight:700' : 'background:#fff;color:#1d2433'}">${{ A: 'A 只有登', B: 'B 登＋極短語音', C: 'C 換你了' }[x]}</button>`).join('')}</div>` : ''}`);
       if (S.mine) { URL.revokeObjectURL(S.mine); S.mine = null; }
       S.recUsed = false;
       await recStart();
@@ -3214,28 +3243,29 @@
         if (few) tw.forEach((w, k) => { if (!hit[k] && hw.some(h => spkNear(w, h))) hit[k] = true; });
       };
       const close = wait => {   // 收尾：停止辨識，錄音多留一下，判分
-        if (done || !alive(g)) return; done = true; clearTimeout(timer); clearTimeout(quietT); clearTimeout(S.passT); stopRec();
-        setTimeout(() => recStop().then(async () => {
+        if (done || !alive(g)) return; done = true; clearTimeout(timer); clearTimeout(quietT); clearTimeout(S.passT); const live = SPK_IOS && S.rec; stopRec();
+        (live ? spkTail : Promise.resolve()).then(() => setTimeout(() => recStop().then(async () => {
           if (!heard && S.recUsed && S.mine && !S.noRecord && await spkLoud(S.mine)) {   // 錄音裡有聲音、辨識卻沒聽到：這台不能一邊錄一邊聽
             if (!alive(g)) return;
             recOff(); S.noRecord = true; try { localStorage.setItem('spkNoRec', '1'); } catch (e) { /* */ }
             toast('這台不能一邊錄音一邊聽你念，先把錄音關掉，請再念一次'); listen(g); return;
           }
           judge(g, i, tw, hit, good(), heard);
-        }), wait || 0);
+        }), live ? 0 : wait || 0));
       };
       const timer = setTimeout(() => close(0), tEnd - Date.now());
       const quiet = ms => { clearTimeout(quietT); quietT = setTimeout(() => close(0), ms); };
       // 麥克風真的開始聽了才顯示「換你念！」（使用者 12-21：提示和真正開始錄的時間對不上）
       let rdy = false;
       const ready = () => { if (rdy || done || !alive(g)) return; rdy = true; const t = document.getElementById('spkTurn'); if (t) { t.classList.remove('wait'); t.innerHTML = '<span class="spk-mic">🎤</span> 換你念！'; } };
-      setTimeout(ready, 2500);
+      if (!SPK_IOS) setTimeout(ready, 2500);
       const hear = () => {
         if (done || !alive(g)) return;
         const r = new SPK_SR(), t0 = Date.now(); let gotAny = false;
-        S.rec = r; cur = ''; tries++;
+        if (!SPK_IOS) S.rec = r;
+        cur = ''; tries++;
         r.lang = 'en-US'; r.interimResults = true; r.maxAlternatives = 5;
-        r.continuous = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);   // 電腦可以一直聽；手機一段一段接
+        r.continuous = !SPK_IOSDEV && !/Android|Mobile/i.test(navigator.userAgent);   // 電腦可以一直聽；手機一段一段接
         r.onaudiostart = ready; r.onstart = () => { began = true; setTimeout(ready, 700); };
         r.onresult = e => {
           if (done || !alive(g)) return;
@@ -3273,6 +3303,15 @@
           if (tries >= 8 || quick >= 3 || empty >= 2 || Date.now() > tEnd - 1500) { close(0); return; }
           setTimeout(hear, 120);   // 接著聽
         };
+        if (SPK_IOS) {   // 等上一次結束 → 念一小句 → 馬上開始聽
+          S.rec = null; if (heard) quiet(8000);
+          spkTail.then(() => (!done && alive(g)) ? spkCue(tries > 1) : 0).then(() => {
+            if (done || !alive(g)) return;
+            S.rec = r; if (heard) quiet(4500);
+            try { r.start(); } catch (e) { S.rec = null; close(0); }
+          });
+          return;
+        }
         try { r.start(); } catch (e) { S.rec = null; if (tries > 1) { close(0); return; } done = true; clearTimeout(timer); clearTimeout(quietT); S.noSR = true; listen(g); }
       };
       hear();
@@ -3281,6 +3320,7 @@
     }
     function judge(g, i, tw, hit, ok, heard) {
       if (!alive(g)) return;
+      if (SPK_IOS) spkIosN[heard ? 'ok' : 'no']++;
       const opt = spkOpt(d.sents[i][3]), shown = hit.map((x, k) => x || (opt[k] && !!heard));
       if (ok) { S.ever = true; S.mute = 0; return pass(g, i, shown, heard); }
       // Android 一邊錄音一邊聽常常聽不到：先關掉錄音再聽一次，不算他一次（只關這一次，不記住）
@@ -3292,7 +3332,7 @@
       // 一直收不到聲音（App 內建的瀏覽器；iOS 27 第一次聽完之後會變聾，WebKit bug 321436）：後面都改成「我念過了」，不要卡住
       S.mute = heard ? 0 : (S.mute || 0) + 1;
       if (heard) S.ever = true;
-      if (S.mute >= (S.ever && !/iPhone|iPad|iPod/.test(navigator.userAgent) ? 3 : 2)) { S.noSR = spkDeaf = true; S.mute = 0; toast('這台好像收不到你的聲音，改成念完按「我念過了」'); return listen(g); }
+      if (S.mute >= (S.ever && !SPK_IOSDEV ? 3 : 2)) { S.noSR = spkDeaf = true; S.mute = 0; toast('這台好像收不到你的聲音，改成念完按「我念過了」'); return listen(g); }
       const auto = heard || S.fails < 2;   // 兩次都沒聽到聲音：停下來等他，不要一直重播
       const msg = heard ? '👍 很接近了！再聽一次，跟著念' : auto ? '還沒聽到你的聲音，靠近麥克風再試一次' : '麥克風好像沒聽到聲音。念完可以按「我念過了」';
       show(`<div class="spk-en">${enHtml(i, shown)}</div><div class="spk-st">${msg}</div>${heard ? `<div class="spk-heard">電腦聽到：<b>${esc(heard)}</b></div>` : ''}
@@ -3388,6 +3428,8 @@
       step(g, true);
     };
     p.onclick = e => {
+      const cb = SPK_IOST && e.target.closest('[data-cue]');
+      if (cb) { spkCueK = cb.dataset.cue; try { localStorage.setItem('spkIosCue', spkCueK); } catch (er) { /* */ } spkIosN.ok = spkIosN.no = 0; stopRec(); clearTimeout(S.autoT); S.gen++; S.fails = 0; spkDeaf = S.noSR = false; S.mute = 0; return step(S.gen, false); }   // 換一種提示音：計數歸零，同一句再念
       const b = e.target.closest('[data-s]'); if (!b) return;
       const a = b.dataset.s, i = idx[S.k];
       if (a === 'go') return start(sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0);   // 學習地圖：從上次念到的那一句接著
