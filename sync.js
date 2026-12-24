@@ -785,8 +785,8 @@
     if (!el || VER !== 'jhvocab-game') { if (el) el.innerHTML = ''; return; }
     if (!on()) {   // 訪客：給一顆登入鈕，不然按過「略過，訪客登入」就回不去了
       el.innerHTML = window.SITE && SITE.own
-        ? `<div class="sy-sw"><div class="sy-sw-t">👤 現在是<b>訪客</b></div><div class="sy-sw-b"><button class="btn big primary" id="swLogin">☁️ 建立帳號</button></div><div class="muted small" style="margin-top:6px">已經有帳號也按這裡登入。訪客的紀錄只存在這台，登入後會一起存上雲端。</div></div>`
-        : `<div class="sy-sw"><div class="sy-sw-b"><button class="btn big primary" id="swLogin">☁️ 登入／建立帳號</button></div><div class="muted small" style="margin-top:6px">目前是訪客，紀錄只存在這台；登入後會一起存上雲端。</div></div>`;
+        ? `<div class="sy-sw"><div class="sy-sw-t">👤 現在是<b>訪客</b></div><div class="sy-sw-b"><button class="btn big primary" id="swLogin">☁️ 建立帳號/登入帳號</button></div><div class="muted small" style="margin-top:6px">訪客的紀錄只存在這台，登入後會一起存上雲端。</div></div>`
+        : `<div class="sy-sw"><div class="sy-sw-b"><button class="btn big primary" id="swLogin">☁️ 建立帳號/登入帳號</button></div><div class="muted small" style="margin-top:6px">目前是訪客，紀錄只存在這台；登入後會一起存上雲端。</div></div>`;
       el.querySelector('#swLogin').onclick = () => openLogin();
       return;
     }
