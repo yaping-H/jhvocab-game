@@ -1861,6 +1861,13 @@
     v.addEventListener('playing', () => { started = true; });
     v.addEventListener('ended', () => { if (onEnd) onEnd(); });
     v.addEventListener('error', () => { if (!started) { mp4Bad.add(cur); if (onFail) onFail(); } });
+    // 影片還沒載好又換了字：只有最後一次算（以前會跳回前一個字的那一段）
+    let ld = 0;
+    const at = (id, s0, play) => {
+      const k = ++ld, go = () => { if (k !== ld) return; peek = -1; try { v.currentTime = s0; } catch (e) { /* */ } if (play) A.playVideo(); };
+      if (id !== cur) { cur = id; v.src = mp4Of(id); v.addEventListener('loadedmetadata', go, { once: true }); v.load(); }
+      else if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
+    };
     const A = {
       iframe: v,
       getCurrentTime: () => v.currentTime,
@@ -1868,12 +1875,8 @@
       seekTo: x => { try { v.currentTime = +x || 0; } catch (e) { /* */ } },
       playVideo: () => { const q = v.play(); if (q && q.catch) q.catch(() => {}); },
       pauseVideo: () => v.pause(),
-      loadVideoById: o => {
-        const s0 = +o.startSeconds || 0;
-        end = o.endSeconds != null ? +o.endSeconds : null;
-        const go = () => { try { v.currentTime = s0; } catch (e) { /* */ } A.playVideo(); };
-        if (o.videoId !== cur) { cur = o.videoId; v.src = mp4Of(cur); v.addEventListener('loadedmetadata', go, { once: true }); v.load(); } else go();
-      },
+      loadVideoById: o => { const s0 = +o.startSeconds || 0; end = o.endSeconds != null ? +o.endSeconds : null; at(o.videoId, s0, true); },
+      cue: (id, s0) => { end = null; v.pause(); at(id, +s0 || 0, false); },   // B1_20261225：停在這個字的那一段，先不播
       destroy: () => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* */ } },
     };
     return Promise.resolve(A);
@@ -1906,6 +1909,7 @@
       pauseVideo: () => call('pauseVideo'),
       getCurrentTime: () => (H.b ? H.b.getCurrentTime() : 0),
       getPlayerState: () => (H.b ? H.b.getPlayerState() : -1),
+      cue: (id, s0) => { if (H.b && H.b.cue && kindOf(id) === 'mp4') H.b.cue(id, s0); },
       loadVideoById: o => {
         if (H.b && H.kind === kindOf(o.videoId)) return H.b.loadVideoById(o);
         build(o.videoId).then(b => { if (b) b.loadVideoById(o); });
@@ -4379,12 +4383,16 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   async function wait(r, ms) { const end = Date.now() + ms; while (Date.now() < end) { if (!ok(r)) return false; await sleep(40); } return ok(r); }
 
   // 中文在前；詞性放後面，灰色小字加 [ ]（不是翻譯，不要一樣顯眼）
-  const zhPos = w => esc(w.zh) + (w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : '');
+  const POS_AB = { 名詞: 'n.', 動詞: 'v.', 形容詞: 'adj.', 副詞: 'adv.', 介系詞: 'prep.', 介詞: 'prep.', 代名詞: 'pron.', 連接詞: 'conj.', 助動詞: 'aux.', 限定詞: 'det.', 感嘆詞: 'int.', 片語: 'phr.' };   // B1_20261225：詞性一律用縮寫
+  const zhPos = w => esc(w.zh) + (w.pos ? ` <span class="cnr-pos">[${esc(POS_AB[w.pos] || w.pos)}]</span>` : '');
+  // 專有名詞（字庫有的寫成小寫 october）：顯示時第一個字母大寫；may、march 只有「月」的意思才大寫
+  const CAP_W = new Set('i january february april june july august september october november december monday tuesday wednesday thursday friday saturday sunday christmas easter halloween english chinese american america taiwan taiwanese china japan japanese'.split(' '));
+  const capW = w => w.c || (deckWord(w.w) || { x: {} }).x.c || (CAP_W.has(w.w) || (/^(may|march)$/.test(w.w) && /^[^；;，,]*月/.test(String(w.zh || ''))) ? w.w[0].toUpperCase() + w.w.slice(1) : '');
   function show(r, w) {
     const gr = r.p.groups[r.k];
     trk(r);
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
-    document.getElementById('cnrWord').innerHTML = chHtml(w.c || (deckWord(w.w) || { x: {} }).x.c || w.w);   // c：專有名詞的大小寫（Paris），只顯示用   // 音節兩色；每個字母一格（拼字時亮黃跳動，和冒險版單字王一樣）
+    document.getElementById('cnrWord').innerHTML = chHtml(capW(w) || w.w);   // c：專有名詞的大小寫（Paris），只顯示用   // 音節兩色；每個字母一格（拼字時亮黃跳動，和冒險版單字王一樣）
     r.cur = w;
     document.getElementById('cnrKk').innerHTML = (w.kk ? esc(kkS(w.w, w.kk)) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
     document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>' +
@@ -4615,7 +4623,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     };
   }
 
-  async function clip(r, w) {
+  let clipOn = false;   // 正在播這個字的原句
+  async function clip(r, w) { clipOn = true; try { return await clip0(r, w); } finally { clipOn = false; } }
+  async function clip0(r, w) {
     const box = document.getElementById('cnrVidBox'), hint = document.getElementById('cnrHint');
     box.classList.remove('off');
     if (!player) {
@@ -4706,10 +4716,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   const zhOf = w => String(w.zh || '').split(/\n/)[0].replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|int|art|num|phr)\.\s*/gi, '').trim();   // 不念詞性
   async function playWord(r, w) {
     show(r, w);
-    const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !(isVm(w.yt) ? vmFailed : ytFailed));   // 快速閃卡：不播原句
+    const hasClip = !r.noClip && !!(w.yt && w.t1 > w.t0 && !(isVm(w.yt) ? vmFailed : ytFailed && !mp4Of(w.yt)));   // 快速閃卡：不播原句；連不到 YouTube 但有自己的影片檔：照樣播
     /* 2026-12-18 使用者：閃卡＝（英文 → 中文 → 拼一次）×2 → 例句；快速閃卡＝（英文 → 中文 → 拼一次）×2 → 中文
        2026-12-19 使用者：閃卡第二輪不拼 → 英文 → 中文 → 拼一次 → 英文 → 中文 → 例句（快速閃卡照舊）
        2026-12-21 使用者：閃卡第二輪也不念中文 → 英文 → 中文 → 拼一次 → 英文 → 例句 */
+    if (hasClip && playerReady) { const cu = () => { try { if (r.cur === w && alive(r) && player && player.cue) player.cue(w.yt, w.t0); } catch (e) { /* */ } }; if (player) cu(); else playerReady.then(() => { if (!clipOn) cu(); }).catch(() => {}); }
     const zt = Speech.sayZh ? zhOf(w) : '';
     const box = document.getElementById('cnrWord');
     for (let n = 0; n < 2; n++) {
@@ -5413,7 +5424,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (last && r.gst) r.gst.sum = true;   // 這一組的結算出過了
     const card = document.querySelector('.cnr-play'), host = document.getElementById('cnrPrac');
     const raw = gr.ids.map(id => byId.get(id)).filter(Boolean), OP = (() => { try { return optPool2(raw); } catch (e) { return { list: optPool(), lv: () => null }; } })();
-    const toP = w => ({ w: w.w, zh: w.zh, ph: w.kk ? kkS(w.w, w.kk) : '', src: w, ps: psOf(w), lv: OP.lv(w) });
+    const toP = w => ({ w: w.w, c: capW(w), zh: w.zh, ph: w.kk ? kkS(w.w, w.kk) : '', src: w, ps: psOf(w), lv: OP.lv(w) });
     const words = raw.map(toP).filter(w => !only || only.has(w.w));
     if (!words.length || !window.Practice) { if (onFinish) await onFinish(); return 'next'; }
     try { player && player.pauseVideo(); } catch (e) { /* */ }
@@ -5505,6 +5516,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           let more = true; if (!r.p.lm) try { more = plan().groups.some(x => !x.done); } catch (e) { /* */ }
           const game = (out.html || '').includes('id="btGo"') || curModes().some(m => m === 'snipe' || m === 'duel');
           out.noAuto = !more || game;
+        }
+        {
           if (!out.noAuto) {
             out.html = '<div class="tm-auto" style="text-align:center;margin:6px 0"><button type="button" class="btn" id="tmAutoP" style="font-size:14px;padding:4px 14px">' + (r.p.lm ? '⏸ 暫停，我要看成績' : '⏸ 暫停自動下一組') + '</button></div>' + (out.html || '');
             const b0 = out.bind;
@@ -5534,7 +5547,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         return out;
       },
       onFinish: onFinish ? async all => onFinish(all) : null,   // 2026-12-23：要把「每一題都答了」傳回去（聽寫的規則以前收不到）
-      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.lm ? 3 : r.p.mode === 'all' && deckSel() === 'sup' ? 5 : r.p.mode !== 'all' ? 3 : 1 },
+      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.lm ? 3 : r.p.mode === 'all' && deckSel() === 'sup' ? 5 : 3 },   // B1_20261225：新單字的結算以前只停 1 秒
+
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
     });
     if (card) card.classList.remove('prac');

@@ -84,7 +84,7 @@
   .pr-tk:hover { background:#eef3ff; }
   .pr-exzh { font-size:16px; line-height:1.6; max-width:640px; margin:0 auto 4px; color:var(--muted,#6b7385); min-height:1.6em; }
   .pr-opts button, .pr-letters button { font:inherit; font-size:18px; padding:12px 10px; border-radius:12px; border:2px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
-  .pr-opts button:hover, .pr-letters button:hover { border-color:var(--brand,#2f6fde); }
+  .pr:not(.nh) .pr-opts button:hover, .pr:not(.nh) .pr-letters button:hover { border-color:var(--brand,#2f6fde); }
   .pr-opts button.good, .pr-letters button.good { background:#d8f3e3; border-color:#2fa86a; }
   .pr-opts button.bad, .pr-letters button.bad { background:#fde2e2; border-color:#e06c75; }
   .pr-opts button .k { color:var(--muted,#9aa1b2); font-size:13px; margin-right:6px; }
@@ -192,7 +192,9 @@
   }
   // 詞性：字本身有 pos，或中文開頭寫著（例：n. 蘋果）；中文已經寫著就不再另外放
   const zhHasPos = (w) => /^\s*[a-z]+\.\s/i.test(String(w.zh || ""));
-  const posOf = (w) => (zhHasPos(w) ? "" : w.pos || (w.src && w.src.pos) || "");
+  const POS_AB = { 名詞: "n.", 動詞: "v.", 形容詞: "adj.", 副詞: "adv.", 介系詞: "prep.", 介詞: "prep.", 代名詞: "pron.", 連接詞: "conj.", 助動詞: "aux.", 限定詞: "det.", 感嘆詞: "int.", 片語: "phr." };
+  const posOf = (w) => { if (zhHasPos(w)) return ""; const p = w.pos || (w.src && w.src.pos) || ""; return POS_AB[p] || p; };
+  const dw = (w) => w.c || w.w;   // 顯示用：October、Monday 這種字第一個字母大寫
   // 母音／子音填空最多挖 4 格，平均分散在整個字裡（和單字王一樣）
   const spread = (b, max = 4) => (b.length > max ? Array.from({ length: max }, (_, k) => b[Math.round(k * (b.length - 1) / (max - 1))]) : b);
   /* ---------- 句子填空（2026-12-23 使用者：取代聽寫難；代號沿用 spell，舊的設定、紀錄、金幣都不用搬） ----------
@@ -313,11 +315,11 @@
       const { list, right } = options(P, w, mode);
       box.querySelector(".pr-q").innerHTML = mode === "listen"
         ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph">${esc(w.ph)}</div>` : ""}<div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
-        : `<div class="pr-word">${esc(w.w)}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">選出正確的中文意思</div>`;
+        : `<div class="pr-word">${esc(dw(w))}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">選出正確的中文意思</div>`;
       const pex = box.querySelector(".pr-ex");
       if (pex && P.onWord) pex.onclick = (e) => { const t = e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); };
       const opts = document.createElement("div"); opts.className = "pr-opts";
-      opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("");
+      opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(mode === "listen" ? ((P.pool.find((y) => y.w === v) || (w.w === v ? w : {})).c || v) : v)}</button>`).join("");
       box.querySelector(".pr-q").appendChild(opts);
       say3();   // 看英選中、聽音選字：念三次（2026-12-17 使用者：聽音選字也要念三次）；選對就不再念
       return new Promise((res) => {
@@ -329,7 +331,7 @@
             P.locked = true; b.classList.add("good");
             // 答對：下面一行「單字 [音標] 詞性 中文」＋第一次就對的叮一聲（和單字王一樣，2026-12-14 使用者）
             const rv = document.createElement("div"); rv.className = "pr-rv";
-            rv.innerHTML = `<b>${esc(w.w)}</b>${w.ph ? `<span class="pr-rv-ph">${esc(w.ph)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
+            rv.innerHTML = `<b>${esc(dw(w))}</b>${w.ph ? `<span class="pr-rv-ph">${esc(w.ph)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
             opts.after(rv);
             const ez = box.querySelector(".pr-exzh"); if (ez) ez.textContent = ez.dataset.zh || "";
             hit(P, !miss);
@@ -345,7 +347,7 @@
     }
     if (mode === "vowel" || mode === "cons") {
       const set = mode === "vowel" ? VOW : CONS;
-      const chars = [...w.w], blanks = spread(chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0));
+      const chars = [...dw(w)], blanks = spread(chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0));
       const q = box.querySelector(".pr-q");
       q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : c === " " ? `<span class="pr-sp"></span>` : esc(c))).join("")}</div>
         <div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="pr-letters"></div>
@@ -398,16 +400,16 @@
           hit(P, false); sleep(700).then(() => res(false));
         };
         P.skip = () => {   // 看答案
-          if (P.locked) return; P.locked = true; miss = true; missed(P); P.qSkip = true;   // 2026-12-23 可選：看答案不給金幣
-          q.querySelectorAll(".b").forEach((b) => { if (!b.textContent.trim()) { b.textContent = chars[+b.dataset.i]; b.classList.add("shown"); } });
-          letters.innerHTML = "";
-          say().then(() => sleep(900)).then(() => res(false));
+          if (P.locked || P.qSkip) return; miss = true; missed(P); P.qSkip = true;   // 2026-12-23 可選：看答案不給金幣；B1_20261225：照著淡淡的答案填一次才換題
+          q.querySelectorAll(".b").forEach((b) => { b.className = "b"; b.innerHTML = `<span class="pr-ghost">${esc(chars[+b.dataset.i])}</span>`; });
+          for (const k in wrongs) delete wrongs[k];
+          pos = 0; fill(); skipTold(q.querySelector(".pr-hint")); say();
         };
       });
     }
     if (mode === "spelleasy") {   // 和單字王一樣：一個字母一格，依序打；同一格錯 3 次就直接給那格的字母
       const q = box.querySelector(".pr-q");
-      const chars = [...w.w], idx = chars.map((c, i) => (/[a-z]/i.test(c) ? i : -1)).filter((i) => i >= 0);
+      const chars = [...dw(w)], idx = chars.map((c, i) => (/[a-z]/i.test(c) ? i : -1)).filter((i) => i >= 0);
       q.innerHTML = `<div class="pr-zh pr-bigzh">${esc(zh1(w.zh))}</div><div class="pr-boxes" style="--n:${chars.length}"></div>
         <div class="pr-hint">聽發音，一格一格打出字母（同一格錯 3 次會直接告訴你）</div>
         <div class="pr-kbd">${["qwertyuiop", "asdfghjkl", "zxcvbnm"].map((r) => `<div>${[...r].map((c) => `<button type="button" data-k="${c}">${c}</button>`).join("")}</div>`).join("")}</div>`;
@@ -417,7 +419,7 @@
       const render = () => {
         const cur = idx[pos];
         boxes.innerHTML = chars.map((c, i) => (!/[a-z]/i.test(c) ? `<span class="pr-box fixed">${esc(c)}</span>`
-          : `<span class="pr-box ${st[i] || ""} ${i === cur && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(c) : (wrong[i] >= 2 || ghost[i]) && i === cur ? `<span class="pr-ghost">${esc(c.toLowerCase())}</span>` : ""}</span>`)).join("");
+          : `<span class="pr-box ${st[i] || ""} ${i === cur && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(c) : (wrong[i] >= 2 || ghost[i]) && (i === cur || P.qSkip) ? `<span class="pr-ghost">${esc(c.toLowerCase())}</span>` : ""}</span>`)).join("");
       };
       render();
       say();
@@ -444,9 +446,9 @@
         P.onKey = (k) => { if (/^[a-z]$/i.test(k)) pick(k.toLowerCase()); };
         P.hint = () => { if (P.locked || pos >= idx.length) return; miss = true; missed(P); ghost[idx[pos]] = 1; hint.textContent = "淡淡的字母就是這一格的答案，照著打一次"; render(); };   // 💡 暗示（用了就不算一次就對）
         P.skip = async () => {
-          if (P.locked) return; P.qSkip = true;   // 2026-12-23 可選：看答案不給金幣（聽寫易以前會給 1,500）
-          miss = true; missed(P); idx.slice(pos).forEach((i) => (st[i] = "hint")); pos = idx.length;
-          P.locked = true; render(); await say(); await sleep(1200); res(false);
+          if (P.locked || P.qSkip) return; P.qSkip = true;   // 2026-12-23 可選：看答案不給金幣（聽寫易以前會給 1,500）
+          miss = true; missed(P); idx.forEach((i) => { delete st[i]; delete wrong[i]; ghost[i] = 1; }); pos = 0;
+          render(); skipTold(hint); say();
         };
       });
     }
@@ -502,7 +504,7 @@
       const render = (end) => {
         if (sEl) sEl.innerHTML = sent(end);
         bEl.innerHTML = words.map((g) => `<span class="pr-cw${g.length > 12 ? " lng" : g.length > 7 ? " s8" : ""}" style="--n:${g.length}">${g.map((i) => !AZ.test(chars[i]) ? `<span class="pr-box fixed">${esc(chars[i])}</span>`
-          : `<span class="pr-box ${st[i] || ""} ${i === idx[pos] && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(chars[i]) : ""}</span>`).join("")}</span>`).join("");
+          : `<span class="pr-box ${st[i] || ""} ${i === idx[pos] && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(chars[i]) : P.qSkip && !P.locked ? `<span class="pr-ghost">${esc(chars[i])}</span>` : ""}</span>`).join("")}</span>`).join("");
       };
       render();
       return new Promise((res) => {
@@ -525,7 +527,7 @@
           while (P.paused && alive(P)) await sleep(120);
           res(!miss);
         };
-        const put = (cls) => { st[idx[pos]] = cls; pos++; if (pos >= idx.length) return done(); render(); };
+        const put = (cls) => { st[idx[pos]] = cls; pos++; if (pos >= idx.length) return done(P.qSkip ? "shown" : undefined); render(); };
         const pick = (ch) => {
           if (P.locked || P.paused || pos >= idx.length) return;
           const i = idx[pos];
@@ -543,14 +545,16 @@
           miss = true; missed(P); hint.textContent = "補了一個字母，繼續填下一格"; put("hint");
         };
         P.skip = () => {   // 看答案（不給金幣）
-          if (P.locked) return; P.qSkip = true; miss = true; missed(P);
-          idx.slice(pos).forEach((i) => (st[i] = "hint")); pos = idx.length; done("shown");
+          if (P.locked || P.qSkip) return; P.qSkip = true; miss = true; missed(P);
+          idx.forEach((i) => { delete st[i]; delete wrong[i]; }); pos = 0; showZh(); render(); skipTold(hint);
         };
         if (!idx.length) done();   // 例如只有一個字母的字
       });
     }
     return true;
   }
+
+  const skipTold = (h) => { if (h) h.innerHTML = '<b style="color:#b45309">照著淡淡的答案填一次，填完就下一題</b>'; };
 
   // 例句（看英選中用）：英文，生字加粗；中文先藏著，答對才顯示
   function exHtml(P, w) {
@@ -590,9 +594,10 @@
       if (!alive(P)) return "stop";
       P.skip = null; P.hint = null; P.onKey = null; P.replay = null; P.qSkip = false;
       if (P.stopClip) P.stopClip();
-      P.box.innerHTML = `<div class="pr"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")}${tag ? " · " + esc(tag) : ""} · ${MODES[mode]}</span>
+      P.box.innerHTML = `<div class="pr nh"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")}${tag ? " · " + esc(tag) : ""} · ${MODES[mode]}</span>
         <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-        <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say" ${mode === "spell" ? "hidden" : ""}>🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案，下一題</button>`}<button class="pr-quit">❚❚ 暫停</button>${tag ? "" : `<button class="pr-next">下一題 ▶</button>`}</div></div>`;
+        <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say" ${mode === "spell" ? "hidden" : ""}>🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案</button>`}<button class="pr-quit">❚❚ 暫停</button>${tag ? "" : `<button class="pr-next">下一題 ▶</button>`}</div></div>`;
+      { const pe = P.box.firstElementChild, mv = (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) { pe.classList.remove("nh"); pe.removeEventListener("pointermove", mv); } }; pe.addEventListener("pointermove", mv); }
       // 再聽一次：單字連念三次（中間停一下）；換題、暫停或再按一次就停掉前一輪（2026-12-19 使用者：閃卡以外每一步都念三次）
       P.box.querySelector(".pr-say").onclick = (e) => {
         if (P.stopClip) P.stopClip();
@@ -601,9 +606,11 @@
         const live = () => P.qtok === tk && !P.paused && alive(P) && btn.isConnected;
         (async () => { for (let n = 0; n < 3 && live(); n++) { await P.speak(w0); if (n < 2 && live()) await sleep(800); } })();
       };
-      const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => P.skip && P.skip();
+      // B1_20261225：自動換題後 0.8 秒內按到的「下一題」「看答案」是想按上一題的，不算（Gemini 試玩：第 1 題直接跳到第 3 題）
+      const early = () => Date.now() - (P.autoAt || 0) < 800;
+      const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => { if (!early() && P.skip) P.skip(); };
       const hn = P.box.querySelector(".pr-hnt"); if (hn) hn.onclick = () => P.hint && P.hint();
-      if (tag) P.box.querySelector(".pr-head").insertAdjacentHTML("afterend", `<div class="pr-hint" style="text-align:center;color:#b45309;margin:4px 0">錯題重練要作答才會過，${sk ? "不會的按「看答案，下一題」：看完正解就過（算錯、沒有金幣）" : "選錯會標出來，選到對的才過（算錯、沒有金幣）"}</div>`);   // 2026-12-23：錯題重練拿掉「下一題」，改說明怎麼過
+      if (tag) P.box.querySelector(".pr-head").insertAdjacentHTML("afterend", `<div class="pr-hint" style="text-align:center;color:#b45309;margin:4px 0">錯題重練要作答才會過，${sk ? "不會的按「看答案」，照著填一次就過（算錯、沒有金幣）" : "選錯會標出來，選到對的才過（算錯、沒有金幣）"}</div>`);   // 2026-12-23：錯題重練拿掉「下一題」，改說明怎麼過
       // 暫停／繼續：停在這一題、先不念；按「繼續」再念一次（2026-12-14 使用者：原本的「先停在這裡」會直接離開）
       P.paused = false;
       P.box.querySelector(".pr-quit").onclick = (e) => {
@@ -619,7 +626,7 @@
       const quit = new Promise((r) => { P.resolveQuit = r; });
       const nav = new Promise((r) => {
         P.box.querySelector(".pr-prev").onclick = () => r("prev");
-        const nx = P.box.querySelector(".pr-next"); if (nx) nx.onclick = () => r("next");   // 錯題重練沒有「下一題」（2026-12-23）
+        const nx = P.box.querySelector(".pr-next"); if (nx) nx.onclick = () => { if (!early()) r("next"); };   // 錯題重練沒有「下一題」（2026-12-23）
       });
       P.hitDone = false; P.missDone = false; P.curW = list[k]; P.curMode = mode;
       const asking = ask(P, mode, list[k]);
@@ -641,7 +648,7 @@
         if (ok === "prev") k = Math.max(-1, k - 2);
         continue;
       }
-      got[k] = !!ok;
+      got[k] = !!ok; P.autoAt = Date.now();
       hit(P, ok);   // 萬一題目沒有先回報
     }
     return got;
@@ -809,7 +816,7 @@
       <div>${total ? `一次就對 <b>${right}</b> / ${total} 題（${Math.round(right / total * 100)}%）${skip ? `（跳過 ${skip} 題，算答錯）` : ""}${rq ? `，這次錯題重練答了 <b>${rq}</b> 題` : ""}${bad.size ? "，有錯的字之後會再出現。" : ""}` : rq ? `這次錯題重練答了 <b>${rq}</b> 題` : "這次沒有要作答的題目"}</div>
       <div class="pr-actions pr-act1">${acts.map((a, i) => `<button data-i="${i}" class="${a.primary ? "primary" : ""}" ${a.disabled ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div>
       ${ext.html || ""}
-      <div class="pr-res">${all.map((w) => `<div><span class="${bad.has(w.w) ? "pr-x" : "pr-o"}">${bad.has(w.w) ? "✗" : "✓"}</span><b>${esc(w.w)}</b><span class="pr-hint">${esc(zh1(w.zh))}</span></div>`).join("")}</div>
+      <div class="pr-res">${all.map((w) => `<div><span class="${bad.has(w.w) ? "pr-x" : "pr-o"}">${bad.has(w.w) ? "✗" : "✓"}</span><b>${esc(dw(w))}</b><span class="pr-hint">${esc(zh1(w.zh))}</span></div>`).join("")}</div>
       ${ext.today ? `<div class="pr-hint">${esc(ext.today)}</div>` : ""}</div>`;
     return new Promise((res) => {
       let cd = null;
@@ -823,7 +830,7 @@
       btns.forEach((b) => (b.onclick = () => done(acts[+b.dataset.i])));
       const ai = acts.findIndex((a) => a.auto && !a.disabled);
       if (ai >= 0) {   // 1 秒後自動接下一組（按任何按鈕就停）
-        let left = acts[ai].wait || 1; const b = btns[ai], label = acts[ai].label;   // wait：補充包停久一點，看得到這組的獎勵
+        let left = Math.max(acts[ai].wait || 1, bad.size ? 5 : 0); const b = btns[ai], label = acts[ai].label;   // wait：補充包停久一點，看得到這組的獎勵
         const tick = () => { b.textContent = `${b.dataset.label || label}（${left} 秒後自動開始）`; };
         tick();
         cd = setInterval(() => { if (!alive(P)) return clearInterval(cd); if (document.getElementById("rlUp")) return;   /* 突破境界的恭喜畫面開著：先等它關掉 */ left--; if (left <= 0) done(acts[ai]); else tick(); }, 1000);
