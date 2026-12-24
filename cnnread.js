@@ -3599,6 +3599,11 @@
     if (!host || !window.Practice) return;
     Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); { const nt = document.getElementById('cnrPlanNote'); if (nt) nt.style.display = modesOwn() ? 'none' : ''; } if (m.length && !tbSp(m)) toast('國高中課本的字從第二天起要練拼字：沒選聽寫易（或母音＋子音）的話，複習課本的組會自動加上聽寫易', 4500); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
+    { const o = document.getElementById('cnrXtRow'); if (o) o.remove();
+      const x = document.createElement('label'); x.id = 'cnrXtRow'; x.style.cssText = 'display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 2px 0;font-size:16px;line-height:1.4;cursor:pointer';
+      x.innerHTML = `<input type="checkbox" style="width:24px;height:24px;flex:none"${xtOff() ? '' : ' checked'}><span><b>段考練習</b>　國中課本的組，第 1、4、15 天練完再考 10 題</span>`;
+      x.querySelector('input').onchange = e => { try { if (e.target.checked) localStorage.removeItem('cnr-xt0'); else localStorage.setItem('cnr-xt0', '1'); } catch (er) { /* */ } };
+      host.insertAdjacentElement('afterend', x); }
     { const old = document.getElementById('cnrPlanNote'); if (old) old.remove(); }
     if (!modesOwn()) {
       const nt = document.createElement('div'); nt.id = 'cnrPlanNote'; nt.className = 'muted'; nt.style.cssText = 'font-size:13px;margin:4px 2px 0;line-height:1.5';
@@ -4296,6 +4301,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     document.getElementById('cnrSteps').onclick = e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.dataset.gm) { if (gmGet() !== b.dataset.gm) { gmSet(b.dataset.gm); toast(b.dataset.gm === 'g' ? gmTip() : '改回一般版：照排定的項目練', b.dataset.gm === 'g' ? 6000 : 2500); play(r.p, r.k, r.si || 0); } return; }   // 一般｜遊戲（從這一步重新開始）
+      if (b.dataset.xt) return toast('前面的練習都做完，就會開始段考練習');
       if (b.dataset.s != null) { if (r.tri) return; return play(r.p, r.k, +b.dataset.s); }   // 三倍積分挑戰中：不能跳步驟
       const nk = r.k + (+b.dataset.g);
       if (nk >= 0 && nk < r.p.groups.length) { play(r.p, nk); toast(`換到${gName(r.p.groups[nk])}`); }
@@ -4774,7 +4780,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const PH = matchMedia('(orientation:portrait) and (max-width:600px)').matches;   // 手機直拿：步驟寫完整（放不下換行）
     const many = segs.length > 4 && !PH;
     curRate = segs[si] ? rateOf(segs[si]) : 1;
-    el.innerHTML = `${r.gmAble ? `<span class="cnr-gm" title="${esc(gmTip())}"><button data-gm="n" class="${gmGet() === 'g' ? '' : 'on'}">一般</button><button data-gm="g" class="${gmGet() === 'g' ? 'on' : ''}">🎮遊戲</button></span>` : ''}<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}</span>
+    el.innerHTML = `${r.gmAble ? `<span class="cnr-gm" title="${esc(gmTip())}"><button data-gm="n" class="${gmGet() === 'g' ? '' : 'on'}">一般</button><button data-gm="g" class="${gmGet() === 'g' ? 'on' : ''}">🎮遊戲</button></span>` : ''}<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}${r.xt ? `<button class="cnr-st" data-xt="1" title="前面都練完就會開始">${N[segs.length] || segs.length + 1}${many ? '段考' : '段考練習'}</button>` : ''}</span>
       <select class="cnr-rate" title="念的速度（這一步和後面的步驟）">${RATES.map(([v, t]) => `<option value="${v}" ${v === curRate ? 'selected' : ''}>🔊${t}</option>`).join('')}</select>`;
     const rs = el.querySelector('.cnr-rate');
     // 手機直拿的閃卡：語音速度放在例句格子外面的右上方（2026-12-15 使用者）；測驗題照舊放在步驟那一排
@@ -4817,6 +4823,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const rv = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1 && (() => { const dn = (load().done || {})[`${ymd()}|${gr.b.date}|${gr.g}`]; return dn == null || (dn !== true && dn < gr.ids.length); })();
       if (spComboG !== gr.ids.join(',')) { spComboG = gr.ids.join(','); spCombo = 0; }   // 聽寫連對：每一組重新算（同一組離開再回來接著算）
       r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, rv, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
+      try { r.xt = !!exOpt(r, gr, wasNew, byId); } catch (e) { r.xt = false; }   // 這一組最後有段考練習：步驟列多顯示一項
       let marked = false;
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
          例外：聽寫比較難，做完一項句子填空或聽寫易就直接算完成
@@ -4884,7 +4891,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       };
       async function doMark() {
         if (marked) return;
-        if (!(await exGate(r, gr, wasNew, byId)) || marked) return;   // 段考小題（2026-12-23）：國中課本組讀完前出 3 題；中途離開小題就先不算讀完
+        if (!(await exGate(r, gr, wasNew, byId)) || marked) return;   // 段考練習：第 1、4、15 天的國中課本組讀完前考 10 題；中途離開就先不算讀完
         // 讀完：記下這些字是不是課本組學的（之後的複習組照這個判斷）、地圖單字站打勾、提示讀完了
         marked = true; r.gst.marked = true; markDone(gr); if (wasNew) tbwSet(gr.ids, tb ? 1 : 0); if (r.p.lm && !/^rev/.test(r.p.lm.k)) lmMark(r.p.lm.d, r.p.lm.l, r.p.lm.k); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       }
@@ -5340,52 +5347,63 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     try {
       const gi = gvIds(deck, les); if (!gi.length) return [];
       if (gr.b.les !== les) return gi;   // 複習組（照日期分的）：整課的招
-      const U = []; for (const id of gi) { const m = (Gram.MOVES || []).find(x => x.id === id), F = ((m || {}).forms || []).length; for (let i = 0; i < F; i++) U.push(id); }
+      const U = []; for (const id of gi) { const m = (Gram.MOVES || []).find(x => x.id === id), F = ((m || {}).forms || []).length; for (let i = 0; i < F; i++) U.push(id + ':' + i); }
       const lg = jhGroups(deck, plan()).filter(g => g.b.les === les), n = lg.length, D = Math.max(1, Math.min(n, 3)), cut = (N, k) => (k >= D ? N : Math.min(N, Math.round(N * k / 3)));
       const gi0 = lg.findIndex(g => g.ids.join(',') === gr.ids.join(',')); if (gi0 < 0) return gi;
       for (let dI = 0; dI < D; dI++) if (gi0 >= cut(n, dI) && gi0 < cut(n, dI + 1)) return [...new Set(U.slice(cut(U.length, dI), cut(U.length, dI + 1)))];
       return [];
     } catch (e) { return []; }
   }
-  function exOpt(r, gr, wasNew, byId) {   // 這一組要不要出段考小題：要的話回傳 ExamMini 的參數
-    if (!gr || !gr.b || r.p.lm || r.p.sp) return null;   // 學習地圖的單字站先不接
-    const b = gr.b;
-    if (b.cap || b.capx || +b.part >= 4 || /-[4-9]$/.test(b.les || '') || b.spName) return null;   // 補充字組、會考加強、影片組
-    const ids = (gr.ids || []).filter(id => +id < 7700001); if (!ids.length) return null;
+  /* EXTEN20261225 */
+  // 段考練習（2026-12-23 使用者「每次練一組之後…至少要有10題」「開一個練習模式」「放最後」）：第 1、4、15 天的國中課本組，練習都做完後考 10 題（每個字一題＋當天的文法），
+  //   第 1 天單字選擇、第 4 天加看中文寫英文、第 15 天再加文意字彙。設定練習模式下面可以關掉（cnr-xt0＝1，只記在這台）
+  const xtOff = () => { try { return localStorage.getItem('cnr-xt0') === '1'; } catch (e) { return false; } };
+  const xtDay = () => { try { const o = JSON.parse(localStorage.getItem('cnr-xtd') || '{}'); return o.d === ymd() ? o : { d: ymd(), g: {} }; } catch (e) { return { d: ymd(), g: {} }; } };   // 今天考過的組（同一天重練同一組不再考）
+  function exOpt(r, gr, wasNew, byId) {   // 這一組要不要出段考練習：要的話回傳 ExamMini.ten 的參數
+    if (!gr || !gr.b || r.p.lm || r.p.sp || xtOff()) return null;   // 學習地圖的單字站不接（地圖自己有本課測驗）
+    const b = gr.b, st = wasNew || b.fresh ? 1 : b.all ? 0 : +b.stage || 0, day = { 1: 1, 3: 4, 5: 15 }[st];   // 第幾次 → 第幾天
+    if (!day || b.spName || xtDay().g[gr.ids.join(',')]) return null;   // 第 2、7 天、重練舊的組、影片組、今天考過了：不出
+    const ids = gr.ids || []; if (!ids.length) return null;
+    let cap = !!(b.cap || b.capx || +b.part >= 4 || /-[4-9]$/.test(b.les || ''));   // 補充字組
     let deck = '', les = '';
-    if (b.deck) { if (!/^jh[hk]$/.test(b.deck)) return null; deck = b.deck; les = b.les || ''; }
+    if (b.deck) { if (!/^jh[hk]$/.test(b.deck)) return null; deck = b.deck; les = (b.les || '').replace(/-[4-9]$/, ''); }   // 補充字組（課名結尾 -4…）：用同一課的題目
     else {   // 今天的複習組（照日期分的）：組裡多數字在國中翰林／康軒的哪一課
       const D = DECKS(), order = localStorage.getItem('cnnDeck') === 'jhk' ? ['jhk', 'jhh'] : ['jhh', 'jhk'];
       for (const dk of order) {
-        const m = new Map(((D[dk] || {}).words || []).map(x => [x.id, x.les])), c = {};
+        const m = new Map(((D[dk] || {}).words || []).map(x => [x.id, x.les])), c = {}, hit = () => { const t = Object.entries(c).sort((x, y) => y[1] - x[1])[0]; return t && t[1] * 2 > gr.ids.length ? t[0] : ''; };
         for (const id of ids) { const l = m.get(id); if (l) c[l] = (c[l] || 0) + 1; }
-        const top = Object.entries(c).sort((x, y) => y[1] - x[1])[0];
-        if (top && top[1] * 2 > gr.ids.length) { deck = dk; les = top[0]; break; }
+        const l0 = hit(), n0 = c[l0] || 0;
+        try { for (const k in c) delete c[k]; const S = new Set(ids); for (const g of jhGroups(dk, plan())) if (g.b.cap) for (const id of g.ids) if (S.has(id)) { const l = g.b.les.replace(/-[4-9]$/, ''); c[l] = (c[l] || 0) + 1; } } catch (e) { /* */ }   // 補充字（-4～-6）的複習組
+        les = hit(); if (les && c[les] >= n0) { deck = dk; cap = true; break; }
+        les = l0; if (les) { deck = dk; break; }
       }
     }
     if (!deck || !/^[七八九][上下] 第 \d+ 課$/.test(les)) return null;
     const GM = typeof Game !== 'undefined' ? Game : null, coins = !!(GM && GM.earn && (!GM.on || GM.on()));
     let u = 0; for (const c of String((window.Sync && Sync.id) || '')) u = (u * 31 + c.charCodeAt(0)) >>> 0;   // 跟段考分頁同一套（同一台換人分開）
-    return { deck, les, words: ids.map(id => (byId.get(id) || {}).w).filter(Boolean), moves: exMoves(deck, les, gr), n: 3,
-      review: !wasNew && !!b.stage && b.stage > 1 && !b.all && !b.fresh, gk: gr.ids.join(','), u,
+    const ws = ids.map(id => byId.get(id)).filter(w => w && w.w);
+    return { deck, les, words: ws.map(w => w.w), cap: !!cap, moves: cap ? [] : exMoves(deck, les, gr), day, u,
+      avoid: day === 15 ? ws.map(w => { try { return (czPick(w) || {}).en || ''; } catch (e) { return ''; } }).filter(Boolean) : [],   // 今天句子填空的句子不重複考
       io: { load, save, earn: (k, c) => (coins ? GM.earn(k, c) || 0 : 0), coins } };
   }
   // 讀完一組前：有段考小題就先做；回傳 true＝照原本算讀完，false＝先不算（中途離開小題）
   async function exGate(r, gr, wasNew, byId) {
     const g = r.gst; if (!g || g.exDone) return true;
     if (g.exBusy || g.exQuit) return false;   // 這一輪已經中途離開小題：不再跳出來（下次讀這一組再做）
+    if (!window.Gram && gr && gr.b && !r.p.lm && !xtOff()) { try { await Promise.race([lmGramLoad(), sleep(6000)]); } catch (e) { /* */ } }   // 要知道今天教哪幾式
     let o = null; try { o = exOpt(r, gr, wasNew, byId); } catch (e) { o = null; }
     if (!o) { g.exDone = true; return true; }
     g.exBusy = true; let x = null;
     try {
       if (await exLoad()) {
-        const n = await Promise.race([ExamMini.count(o), sleep(8000).then(() => 0)]).catch(() => 0);   // 沒網路：不要卡住
-        if (n > 0 && alive(r)) x = await ExamMini.run(o);
+        const p = await Promise.race([ExamMini._pick(o), sleep(8000).then(() => null)]).catch(() => null);   // 先載題目；沒網路：不要卡住
+        if (p && p.ids.length > 2 && alive(r)) x = await ExamMini.ten(o);
       }
     } catch (e) { x = null; }
     g.exBusy = false;
     if (!alive(r)) return false;
-    if (x && x.quit && !x.err) { g.exQuit = true; toast('段考小題還沒做完：這一組先不算讀完，下次讀完再做一次就算', 3500); return false; }
+    if (x && x.quit && !x.err) { g.exQuit = true; toast('段考練習還沒做完：這一組先不算讀完，下次進來接著考', 3500); return false; }
+    if (x && x.n && !x.err) { try { const d = xtDay(); d.g[gr.ids.join(',')] = 1; localStorage.setItem('cnr-xtd', JSON.stringify(d)); } catch (e) { /* */ } }
     g.exDone = true; g.ex = x;
     return true;
   }
