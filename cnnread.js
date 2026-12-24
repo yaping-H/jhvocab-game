@@ -1327,7 +1327,8 @@
   }
   // 修練點（PTS20261221，2026-12-21 使用者）：跟讀、文法、閱讀也算點。每台裝置各記各的（pt[裝置][日期]{s 跟讀句, gf 文法新式, gr 文法複習式}），同步時每格取大的，不會因兩台同時練而少算
   const PTDEV = (() => { try { let v = localStorage.getItem('ptdev'); if (!v) { v = Math.random().toString(36).slice(2, 8) || 'x'; localStorage.setItem('ptdev', v); } return v; } catch (e) { return 'x'; } })();
-  function ptAdd(k, n) { try { const st = load(), p = st.pt = st.pt || {}, dv = p[PTDEV] = p[PTDEV] || {}, d = ymd(), o = dv[d] = dv[d] || {}; o[k] = (+o[k] || 0) + (+n || 0); save(st); } catch (e) { /* */ } }
+  function ptAdd(k, n) { try { const st = load(), p = st.pt = st.pt || {}, dv = p[PTDEV] = p[PTDEV] || {}, d = ymd(), o = dv[d] = dv[d] || {}; o[k] = (+o[k] || 0) + (+n || 0); save(st); } catch (e) { /* */ } if (k === 'gf' || k === 'gr') { PTG.at = Date.now(); try { if (window.Growth && Growth.statsGram) Growth.statsGram(); } catch (e) { /* */ } } }
+  const PTG = { at: 0 };   // HERO_20261225：文法點數馬上送後台：離開文法頁、關掉畫面、或 2 分鐘沒再練完新的一式就送一次（不是每題、每式都送）
   // 練習時間（PTS2_20261222，2026-12-22 使用者「要能看到大家做哪一個、做了多久」）：畫面開著、最近 60 秒有操作（或正在播聲音、影片）才算，
   // 照畫面上正在做的那一項記秒數到 pt[裝置][日期]：tw 單字（閃卡、練習、複習）、ts 跟讀（影片頁）、tg 文法、tr 閱讀（小說）。遊戲、商店、靈魚池、地圖不算。// 存進同步的存檔：畫面關掉／切走時，或每 10 分鐘一次（太常存會一直推雲端、讓另一台一直重新整理）；過午夜先把前一天的存掉
   const PTT = { acc: {}, inAt: 0, at: Date.now(), d: '' };   // inAt 從 0 開始：打開就停在那頁、沒碰的不算
@@ -1358,8 +1359,9 @@
     window.addEventListener('message', e => { const f = document.getElementById('novelFrame'); if (f && e.source === f.contentWindow) mark(); });
     setInterval(() => {
       if (Date.now() - PTT.at > 600000 || (PTT.d && PTT.d !== ymd())) ptFlush();
-      if (document.visibilityState !== 'visible') return;
-      const k = ptActNow(); if (!k) return;
+      const k = ptActNow();
+      if (PTG.at && (k !== 'tg' ? Date.now() - PTG.at > 3000 : Date.now() - PTG.at > 120000) && window.Growth && Growth.statsDue) { if (Growth.statsDue()) ptFlush(); else if (Date.now() - PTG.at > 900000) PTG.at = 0; }   // 送成功後 statsDue 就是 false
+      if (document.visibilityState !== 'visible' || !k) return;
       if (Date.now() - PTT.inAt < (k === 'tr' ? 180000 : 60000) || ptMedia()) { PTT.d = PTT.d || ymd(); PTT.acc[k] = (PTT.acc[k] || 0) + 1; }   // 閱讀一頁可能看比較久：3 分鐘
     }, 1000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') ptFlush(); });

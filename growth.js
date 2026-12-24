@@ -213,6 +213,7 @@
   .hr-b { background:rgba(10,12,35,.5); border:1px solid rgba(255,255,255,.18); border-radius:16px; padding:10px 10px 8px; cursor:pointer; }
   .hr-b.hr-full { cursor:default; }
   .hr-bh { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; padding:0 4px 6px; } .hr-bh b { font-size:18px; color:#ffd76a; } .hr-bh small { opacity:.8; font-size:13px; flex:1; }
+  .hr-bh .hr-bkr { flex:1 0 100%; } .hr-bk { min-height:50px; margin:2px 0 6px; padding:10px 24px; border:0; border-radius:14px; font:inherit; font-size:20px; font-weight:800; line-height:1.2; background:#ffd76a; color:#3a2a00; box-shadow:0 3px 10px rgba(0,0,0,.35); cursor:pointer; }
   .hr-more { font-size:13px; color:#ffd76a; } .hr-b .hr-ol { background:none; border:0; padding:0; }
   .hr-s2 { text-align:center; padding:10px; opacity:.85; } .hr-mine { text-align:right; font-size:13px; padding:4px 6px 0; }
   .hr-my { display:flex; align-items:baseline; gap:6px; margin:6px 2px 2px; padding:8px 10px; border-radius:10px; background:rgba(255,215,106,.18); outline:1px solid rgba(255,215,106,.6); }
@@ -657,12 +658,18 @@
   // 後台統計（wordshu-stats worker）：有登入才送，每台每小時最多一次；送代號、密碼（worker 拿去確認是本人，不存）和數字
   const STAT_API = "https://wordshu-stats.s41335.workers.dev/stats";
   let statBusy = false, statFail = 0;
+  // HERO_20261225（2026-12-24 使用者「文法大家的點數都是0」）：剛練完文法就記一筆「還沒送」，送的時候不受一小時限制；送成功才清掉，沒送到下次打開再送
+  const statGK = () => { try { const a = JSON.parse(localStorage.getItem("jhvocab-sync") || "null"); return a && a.id && a.pw ? "ptstatg:" + SEEN + ":" + String(a.id).toLowerCase() : ""; } catch (e) { return ""; } };
+  const statsGram = () => { const k = statGK(); if (k) lsSet(k, Date.now() + "." + Math.random().toString(36).slice(2, 6)); };
+  const statsDue = () => { const k = statGK(); return !!(k && lsGet(k)) && !statBusy && Date.now() - (+lsGet(k.replace("ptstatg:", "ptstat:")) || 0) >= STAT_GAP && Date.now() - statFail >= 300e3; };
+  const STAT_GAP = 305e3;   // worker 同一個人 5 分鐘內只收一次（太快會回 saved:0，等於沒寫進去）
   async function statsSync(opts, R) {
     if (statBusy) return;
     let a = null; try { a = JSON.parse(localStorage.getItem("jhvocab-sync") || "null"); } catch (e) {}
     if (!a || !a.id || !a.pw) return;
     const K = "ptstat:" + SEEN + ":" + String(a.id).toLowerCase();
-    if (Date.now() - (+lsGet(K) || 0) < 3600e3 || Date.now() - statFail < 300e3) return;   // 送成功：1 小時後再送；失敗：5 分鐘後再試
+    const GK = statGK(), gv = GK ? lsGet(GK) : "";
+    if (Date.now() - (+lsGet(K) || 0) < (gv ? STAT_GAP : 3600e3) || Date.now() - statFail < 300e3) return;   // 送成功：1 小時後再送；失敗：5 分鐘後再試
     statBusy = true;
     try {
       if (!R) R = compute(await opts.load());
@@ -674,7 +681,9 @@
       Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +x.spk || 0; Object.assign(tot.g, { n: +x.gf || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0;
       const r = await fetch(STAT_API, { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
         body: JSON.stringify({ id: String(a.id).toLowerCase(), pw: a.pw, ver: SEEN, site: location.hostname, today: R.today, pts: practiceOf(R), week: weekOf(R).week || 0, tot, days }) });   // pw：worker 拿去跟帳號系統確認是本人（不存），別人不能假冒
-      if (r.ok) lsSet(K, String(Date.now())); else statFail = Date.now();
+      let sv = 1; try { sv = (await r.clone().json()).saved; } catch (e) {}
+      if (r.ok && gv && sv === 0) statFail = Date.now();   // 沒寫進去（別台剛送過）：文法點還記著，5 分鐘後再送
+      else if (r.ok) { lsSet(K, String(Date.now())); if (gv && lsGet(GK) === gv) lsSet(GK, ""); } else statFail = Date.now();
     } catch (e) { statFail = Date.now(); } finally { statBusy = false; }
   }
   async function heroSync(opts) { try { const I = await opts.load(), R = compute(I); statsSync(opts, R); await heroAuto(R, opts); } catch (e) {} }
@@ -700,7 +709,7 @@
     const BOARDS = [
       { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的靈根", v: (x) => +x.est, sub: (x) => rootOf(x.est).n },
       { k: "total", n: "修為榜", ic: "📜", d: "累積修練點（單字、跟讀、文法、閱讀）", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
-      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週修練點・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: (x) => (x.week_new != null ? `新 ${(+x.week_new).toLocaleString()}` : "") },
+      { k: "week", n: "試煉榜", ic: "⚔️", d: "本週修練點・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: () => "" },   // HERO_20261225：雲端的 week_new＝本週總點數，不是新字數，不顯示
     ];
     const got = {};
     let first = null;
@@ -708,8 +717,11 @@
     const mon = (() => { const t = new Date(R.today + "T00:00:00"); const k = (t.getDay() + 6) % 7; return addDays(R.today, -k); })();
     const wk = (R.rows || []).filter((r) => r.d >= mon);
     const MY = { talent: est, total: practiceOf(R), ...weekOf(R) };
+    // 修為榜、試煉榜：名次照雲端的數字排，所以「我」和榜上自己那一列都顯示同一個（雲端和這台取大的；剛練完還沒上傳時這台比較新）
+    const isMe = (r, x, k) => !!(r && r.me && r.me.rank === k + 1 && x.nick === r.me.nick);
+    const myVal = (b, r) => { if (b.k === "talent" || !r || r.status !== 200 || !r.me || !r.me.rank) return MY[b.k]; const x = (r.list || [])[r.me.rank - 1]; return Math.max(+MY[b.k] || 0, +r.me[b.k] || 0, x && isMe(r, x, r.me.rank - 1) ? +x[b.k] || 0 : 0); };
     const myBar = (b, r) => {
-      const v = MY[b.k], rk = r && r.status === 200 && r.me && r.me.rank;
+      const v = myVal(b, r), rk = r && r.status === 200 && r.me && r.me.rank;
       if (b.k === "talent" && v == null) return "";
       const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "修練點（累積）" : `修練點（本週，新字 ${MY.week_new.toLocaleString()}）`;
       // 還沒上榜：直接在這一行取暱稱、按「登榜」（2026-12-18 使用者）
@@ -726,7 +738,7 @@
       got[b.k] = r; return r;
     }
     const row = (b, r, x, k) => `<li class="${r.me && r.me.rank === k + 1 ? "me" : ""}"><span class="hr-r">${k < 3 ? ["🥇", "🥈", "🥉"][k] : k + 1}</span><span class="hr-n">${esc(x.nick)}</span>
-          <span class="hr-l">${esc(b.sub(x) || "")}</span><span class="hr-e">${b.v(x).toLocaleString()}</span></li>`;
+          <span class="hr-l">${esc(b.sub(x) || "")}</span><span class="hr-e">${(isMe(r, x, k) && b.k !== "talent" ? myVal(b, r) : b.v(x)).toLocaleString()}</span></li>`;
     function cardHtml(b) {
       const r = got[b.k];
       const untested = b.k === "talent" && est == null;
@@ -767,7 +779,7 @@
           if (e.target.closest(".hr-test")) { close(); open(Object.assign({}, opts, { test: true })); return; }
           const b = BOARDS.find((x) => x.k === el.dataset.b), r = got[b.k];
           if (!r || r.status !== 200 || !(r.list || []).length) return;
-          list.innerHTML = `<div class="hr-b hr-full"><div class="hr-bh"><button class="rl-mode hr-bk">‹ 三個榜</button><b>${b.ic} ${b.n}</b><small>${b.d}</small></div>
+          list.innerHTML = `<div class="hr-b hr-full"><div class="hr-bh"><div class="hr-bkr"><button class="hr-bk">‹ 看三個榜</button></div><b>${b.ic} ${b.n}</b><small>${b.d}</small></div>
             ${myBar(b, r)}<ol class="hr-ol">${r.list.map((x, k) => row(b, r, x, k)).join("")}</ol>${r.list.length > 8 ? myBar(b, r) : ""}</div>`;
           list.querySelector(".hr-bk").onclick = paint3; bindJoin();
         };
@@ -982,5 +994,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  /* MAPFIX_20261224 */ window.Growth = { statsSync, acts: (R) => acts(R), rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
+  /* MAPFIX_20261224 */ window.Growth = { statsSync, statsGram, statsDue, acts: (R) => acts(R), rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
 })();
