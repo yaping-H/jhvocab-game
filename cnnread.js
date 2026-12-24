@@ -3823,6 +3823,20 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   // 「字」發亮＋提示：英雄榜更新了，快來登榜（2026-12-18 使用者：按過一次就不再亮）。新的一次更新：改 HERO_NEW
   const HERO_NEW = 'boards3', HERO_NEW_TXT = '📜 英雄榜更新了，快來登榜！';
   let heroTipGone = false;
+  // GQ_20261225：上面跳出來的提示（魚缸有活動、商店、英雄榜）不要壓到分頁那一排：會壓到就移到分頁下面
+  setInterval(() => {
+    const L = ['evtTip', 'shopTip', 'heroTip'].map(i => document.getElementById(i)).filter(Boolean); if (!L.length) return;
+    const tb = document.querySelector('.cnr-tabs'), R = tb && tb.getBoundingClientRect(); let y = 0;
+    for (const t of L) {
+      const mt = parseFloat(t.style.marginTop) || 0, r = t.getBoundingClientRect(), top = r.top - mt; let want = top;
+      if (R && R.height && top < R.bottom + 4 && top + r.height > R.top - 4) want = R.bottom + 10;
+      if (y && want < y) want = y;
+      if (R && want < R.bottom && want + r.height > R.top - 4) want = R.bottom + 10;
+      const v = Math.round(want - top); if (v !== mt) t.style.marginTop = v ? v + 'px' : ''; y = want + r.height + 6;
+    }
+  }, 150);
+  // 底部的提示條原本被固定在下面的按鈕列蓋住：放到最上層，有按鈕列時往上移
+  (() => { const e = document.createElement('style'); e.textContent = '#toast{z-index:9500}body:has(.lm-foot) #toast,body:has(.cnr-ctl) #toast,body:has(.tfn-bar) #toast{bottom:calc(104px + env(safe-area-inset-bottom))}'; document.head.appendChild(e); })();
   function heroHint(rb) {
     if (!document.getElementById('heroHintCss')) {
       const st = document.createElement('style'); st.id = 'heroHintCss';
@@ -6596,6 +6610,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         let O;
         const nextPart = () => { const p = left()[0]; if (!p) return fin(); const R3 = RR(); Gram.part(el, O, p.id, p.fs.filter(i => !lmGHas(R3, p, i)), p.rev && !p.lgr, nextPart); };
         O = { ...base,
+          lmPos: (id, i) => { const all = st.parts.flatMap(p => p.fs.map(k => p.id + ':' + k)), n = all.indexOf(id + ':' + i); return n >= 0 ? `今天第 ${n + 1} / ${all.length} 式` : '今天的式'; },   // GQ_20261225：跟地圖上「文法 3 式」同一種算法
           lmForm: (id, i) => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.gf = R2.gf || {}; R2.gf[id + ':' + i] = Date.now(); R2.t = Date.now(); save(s2); },
           lm: (m, pass, root) => {   // 總複習結果
             const more = pass && left().length;
