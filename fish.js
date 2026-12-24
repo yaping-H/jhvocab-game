@@ -112,7 +112,7 @@ const Tank = (() => {
   const UPGRADES = [{ id: 'bubbles', n: '泡泡機（缸裡一直冒泡泡）', p: 400000 }, { id: 'light', n: '靈魚池燈光（會照下光線）', p: 300000 },
     // 布置法術：一次買永久有（2026-12-18 使用者：縮放液 30 萬、彩液 10 萬）；拖動位置一樣免費
     { id: 'resize', n: '縮放液（靈魚池裡的裝飾可以變大變小）', p: 300000, spell: 1 }, { id: 'paint', n: '彩液（靈魚池裡的裝飾可以換顏色）', p: 100000, spell: 1 }];
-  const UP_ICON = { bubbles: '🫧', light: '💡', resize: '🔍', paint: '🎨' };
+  const UP_ICON = { bubbles: '💧', light: '💡', resize: '🔍', paint: '🎨' };
   const HUES = [0, 40, 80, 130, 180, 220, 270, 315];   // 彩液的顏色：整個裝飾換色相
 
   const DEF = () => ({ v: 1, fish: [], decor: [], food: 0, color: 'sea', colors: ['sea'], up: [], seq: 0 });
@@ -574,7 +574,7 @@ const Tank = (() => {
     const body = el.querySelector('.fk-body svg');
     body.classList.remove('a-puff', 'a-spin', 'a-flip', 'a-glow'); void body.offsetWidth;
     const all = tank._fish || [];
-    if (s.act === 'bubble') fx(x + 20, y, ['🪙', '✨', '🪙']);
+    if (s.act === 'bubble') fx(x + 20, y, ['💰', '✨', '💰']);
     else if (s.act === 'heart') {
       fx(x, y, ['💗', '💖', '💕']);
       if (o) all.forEach(z => { if (z !== o && z.f.sp === 'clown' && hp(z.f)) { z.tx = Math.max(10, o.x + Math.random() * 90 - 45); z.ty = Math.max(24, o.y + Math.random() * 60 - 30); z.boost = 15; } });
@@ -959,7 +959,7 @@ const Tank = (() => {
   /* ---------------- 靈魚池商店 ---------------- */
   function showShop(back, tab) {
     tab = tab || 'fish';
-    const TABS = { fish: '🐟 魚', food: '🍤 飼料', decor: '🪸 裝飾', tank: '✨ 升級', gems: '💎 寶石・靈石' };
+    const TABS = { fish: '🐟 魚', food: '🍤 飼料', decor: '🐚 裝飾', tank: '✨ 升級', gems: '💎 寶石・靈石' };
     let rows = '';
     const btn = (key, price, owned, label) => owned ? `<button class="btn ghost small-btn" disabled>${label || '已擁有'}</button>`
       : `<button class="btn primary small-btn" data-buy="${key}" ${Game.canPay(price) ? '' : 'disabled'}>${Game.canPay(price) ? '購買' : Game.lack(price)}</button>`;
@@ -1062,7 +1062,7 @@ const Tank = (() => {
     DECOR.filter(d => d.id !== 'weed').forEach(d => L.push({ key: 'decor:' + d.id, n: d.n, p: d.p, pic: w => decorSvg(d.id, w) }));
     L.push({ key: 'food', n: FOOD.n, p: FOOD.p, pic: () => '<span class="g-sl-emo">🍤</span>' });
     COLORS.filter(c => c.p).forEach(c => L.push({ key: 'color:' + c.id, n: '靈魚池顏色：' + c.n, p: c.p, pic: () => `<span class="g-sl-col" style="background:linear-gradient(${c.a},${c.b})"></span>` }));
-    UPGRADES.filter(u => !u.spell).forEach(u => L.push({ key: 'up:' + u.id, n: u.n.replace(/（.*/, ''), p: u.p, pic: () => `<span class="g-sl-emo">${u.id === 'bubbles' ? '🫧' : '💡'}</span>` }));
+    UPGRADES.filter(u => !u.spell).forEach(u => L.push({ key: 'up:' + u.id, n: u.n.replace(/（.*/, ''), p: u.p, pic: () => `<span class="g-sl-emo">${u.id === 'bubbles' ? '💧' : '💡'}</span>` }));
     return L;
   }
   // 回傳 { dup: 已經有了（要換金幣）, n: 名稱 }

@@ -305,7 +305,7 @@ window.Gram = (() => {
         ex: [['A gray cat is near the table.', '一隻灰貓在桌子附近。', 2], ['Lu is up there, near the top.', '小陸在上面，靠近山頂。', 5]],
         q: [['mc', 'A gray cat is ___ the table.', ['near', 'in', 'between', 'of'], '在附近：near。'], ['order', 'My house is near the school.', 'near＋地方。'], ['fix', 'The shop is near of my house.', 4, '（拿掉 of）', 'near 後面直接接地方，不加 of。']],
         r: ['mc', 'Is your house ___ the river?', ['near', 'between', 'of', 'front'], '在附近：near。'] }] },
-    { id: 'g7a_obj', ic: '🫵', name: '受詞訣', sub: '人稱代名詞受格 me/him/them…', forms: [
+    { id: 'g7a_obj', ic: '👉', name: '受詞訣', sub: '人稱代名詞受格 me/him/them…', forms: [
       { n: '動詞後面用 me', p: '「我」放在動詞<b>後面</b>，不用 I，要用 <b>me</b>：help <b>me</b>、let <b>me</b>。',
         ex: [['Let me help you.', '讓我幫你。', 1], ['Please help me.', '請幫我。']],
         q: [['mc', 'Please help ___.', ['me', 'I', 'my', 'mine'], '動詞後面用 me。'], ['fix', 'Let I help you.', 1, 'me', 'let 後面用 me。'], ['order', 'Let me help you.', 'Let＋me＋…']],
@@ -851,7 +851,7 @@ window.Gram = (() => {
         ex: [['He was the strongest of them all.', '他是他們之中最強壯的。', 4], ['He is the most helpful doctor in this town.', '他是這個鎮上最熱心的醫生。', 5]],
         q: [['mc', 'Kai is the youngest ___ the three.', ['of', 'in', 'at', 'on'], '一群人：of the three。'], ['mc', 'She is the tallest girl ___ our class.', ['in', 'of', 'at', 'on'], '團體、地方用 in（in our class 最標準）。'], ['mc', 'This is the best shop ___ town.', ['in', 'of', 'on', 'for'], '地方：in town。']],
         r: ['mc', 'Bo eats the most ___ all.', ['of', 'in', 'at', 'on'], 'of all。'] }] },
-    { id: 'g8b_self', ic: '🪞', name: '自身訣', sub: '反身代名詞 myself、by oneself', forms: [
+    { id: 'g8b_self', ic: '👤', name: '自身訣', sub: '反身代名詞 myself、by oneself', forms: [
       { n: '反身代名詞長怎樣', p: '<b>myself</b>（我自己）、<b>yourself</b>、<b>himself</b>、<b>herself</b>、<b>itself</b>；複數 <b>ourselves</b>、<b>yourselves</b>、<b>themselves</b>。',
         ex: [['I did not think I could do it myself.', '我沒想到我自己做得到。', 2], ['We did it ourselves!', '我們自己做到了！', 2]],
         q: [['mc', 'We did it ___!', ['ourselves', 'ourself', 'us', 'our'], 'we → ourselves。'], ['mc', 'He made the cake ___.', ['himself', 'hisself', 'him', 'heself'], 'he → himself。'], ['fix', 'They did it theirselves.', 3, 'themselves.', 'they → themselves。']],
@@ -886,7 +886,7 @@ window.Gram = (() => {
         ex: [['She ran faster than anyone else.', '她跑得比任何人都快。', 4], ['Please speak more slowly.', '請講慢一點。']],
         q: [['mc', 'She ran ___ than anyone else.', ['faster', 'more fast', 'fastly', 'fastest'], 'fast → faster。'], ['mc', 'Please speak ___ slowly than before.', ['more', 'most', 'much', 'very'], '-ly 副詞比較：more slowly than。'], ['fix', 'Lan swims gooder than Bo.', 2, 'better', 'well 的比較：better。']],
         r: ['mc', 'Who runs ___ in your class?', ['the fastest', 'the most fast', 'fastly', 'faster than'], '最高級：the fastest。'] }] },
-    { id: 'g8b_cause', ic: '🪄', name: '驅使訣', sub: '使役動詞 make / let / have＋O＋V', forms: [
+    { id: 'g8b_cause', ic: '🎩', name: '驅使訣', sub: '使役動詞 make / let / have＋O＋V', forms: [
       { n: 'let＋人＋原形＝讓…', kw: ['let', 'them', 'bite', 'go'], p: '<b>let</b>＋人（受格）＋<b>原形動詞</b>：讓某人做（允許）。不加 to。',
         ex: [['Do not let them bite you.', '別讓牠們咬到你。', 2], ['They let them go in Black Tooth\'s camp.', '他們把動物放進黑牙的營地。', 3]],
         q: [['mc', 'Do not let them ___ you.', ['bite', 'to bite', 'bites', 'biting'], 'let＋人＋原形。'], ['mc', 'Mom let ___ play outside.', ['me', 'I', 'my', 'mine'], 'let 後面用受格。'], ['fix', 'Let me to help you.', 2, '（拿掉 to）', 'let＋人＋原形，不加 to。']],
@@ -1111,7 +1111,7 @@ window.Gram = (() => {
         ex: [['He is the boy that saved the village.', '他就是救了村子的男孩。'], ['This is the key that opens the box.', '這就是打開盒子的鑰匙。']],
         q: [['mc', 'She is the girl ___ won the race.', ['that', 'what', 'where', 'when'], '人也可以用 that。'], ['mc', 'The students that ___ the test will get a prize.', ['pass', 'passes', 'passing', 'to pass'], 'students 複數：pass。'], ['fix', 'I know a man who have three cats.', 5, 'has', 'a man 單數：has。']],
         r: ['mc', 'A friend ___ helps you is a true friend.', ['that', 'what', 'where', 'whom'], '人也可以用 that。'] }] },
-    { id: 'g9a_relo', ic: '🪢', name: '牽引訣・二', sub: '關係代名詞當受詞', forms: [
+    { id: 'g9a_relo', ic: '🔗', name: '牽引訣・二', sub: '關係代名詞當受詞', forms: [
       { n: '關代＋主詞＋動詞', kw: ['that', 'who', 'bought', 'met'], p: '關係代名詞當<b>受詞</b>：後面接<b>主詞＋動詞</b>：the book <b>that I bought</b>。人用 who / whom / that，東西用 which / that。後面<b>不能再放受詞</b>（it、him）。',
         ex: [['This is the book that I bought yesterday.', '這是我昨天買的書。'], ['The girl who I met at school is Lan.', '我在學校遇到的女生是阿蘭。']],
         q: [['mc', 'This is the cake ___ my mom made.', ['which', 'who', 'where', 'what'], '指東西：which。'], ['mc', 'The boy whom you saw ___ my brother.', ['is', 'are', 'be', 'being'], '主詞是 the boy：is。'], ['fix', 'The cake that Bo made it was good.', 5, '（拿掉 it）', '關代已經是受詞，不能再加 it。']],
@@ -1322,7 +1322,7 @@ window.Gram = (() => {
         ex: [["She looked like an alien in those clothes.", "穿那些衣服，她看起來像外星人。", 1], ["It sounds like a good plan.", "聽起來是個好計畫。", 1]],
         q: [["mc", "He looks ___ a movie star.", ["like", "as", "alike", "likes"], "接名詞：look like。"], ["mc", "This stone feels like ___.", ["ice", "icy", "cold", "iced"], "like 後面接名詞：ice。"], ["fix", "That cloud looks likes a dog.", 3, "like", "look like＋名詞，like 不加 s。"]],
         r: ["mc", "Your voice sounds ___ your father's.", ["like", "as", "to", "alike"], "sound like＋名詞。"] }] },
-    { id: "g10a_itto", ic: "🪞", name: "虛位訣", sub: "虛主詞 It is＋形容詞（＋for 人）＋to＋原形", forms: [
+    { id: "g10a_itto", ic: "👻", name: "虛位訣", sub: "虛主詞 It is＋形容詞（＋for 人）＋to＋原形", forms: [
       { n: "It is＋形容詞＋to＋原形", kw: ["It", "to"], p: "真正的主詞（to＋原形）太長，先用 <b>It</b> 佔位置，放到後面：<b>It is</b> easy <b>to</b> make friends.（＝To make friends is easy.）",
         ex: [["It is not easy to say goodbye.", "說再見並不容易。", 2], ["It is fun to talk with friends at night.", "晚上跟朋友聊天很好玩。", 2]],
         q: [["mc", "___ is hard to learn a new language.", ["It", "This", "That", "What"], "虛主詞用 It。"], ["mc", "It is important ___ enough.", ["to sleep", "sleep", "slept", "sleeps"], "It is＋形容詞＋to＋原形。"], ["fix", "It is easy to making friends here.", 4, "make", "to 後面接原形：make。"]],
@@ -1710,7 +1710,7 @@ window.Gram = (() => {
         ex: [["Sora worked on the numbers until midnight.", "Sora 一直算數字算到半夜。", 2], ["Sora didn't agree until he heard Kai's idea.", "直到聽了凱的想法，Sora 才同意。", 2]],
         q: [["mc", "I waited for you ___ six o'clock.", ["until", "by", "since", "during"], "一直等到六點：until。"], ["mc", "He didn't call me ___ he got home.", ["until", "by", "since", "while"], "直到回家才打：not…until。"], ["order", "She didn't sleep until her mom came home.", "not＋V＋until＋子句。"]],
         r: ["mc", "Let's stay here ___ the rain stops.", ["until", "by", "since", "for"], "一直待到雨停：until。"] }] },
-    { id: "g11a_thatof", ic: "🪞", name: "代稱訣", sub: "that of／those of（避免重複名詞）", forms: [
+    { id: "g11a_thatof", ic: "👥", name: "代稱訣", sub: "that of／those of（避免重複名詞）", forms: [
       { n: "that of＋名詞（代替單數／不可數名詞）", kw: ["that", "of"], p: "比較時為了不重複前面的名詞，<b>單數或不可數</b>用 <b>that of</b>：The wind here is stronger than <b>that of</b> the land.（that＝the wind）",
         ex: [["The wind on the cloud is stronger than that of the land.", "雲上的風比地面上的風強。", 2], ["Sora's design was more beautiful than that of any other student.", "Sora 的設計比其他任何學生的都漂亮。", 2]],
         q: [["mc", "The weather here is better than ___ of Taipei.", ["that", "those", "it", "this"], "weather 不可數：that of。"], ["mc", "His voice is like ___ of his father.", ["that", "those", "it", "them"], "voice 單數：that of。"], ["fix", "The price of this bag is higher than those of the red one.", 8, "that", "price 單數：that of。"]],
@@ -1909,7 +1909,7 @@ window.Gram = (() => {
         ex: [["Not until the sun came up did they stop running.", "直到太陽升起，他們才停下腳步。", 6], ["Not until Brick smiled did the children trust him.", "直到布瑞克笑了，孩子們才相信他。", 6]],
         q: [["mc", "Not until the bell rang ___ the classroom.", ["did they leave", "they left", "did they left", "they did leave"], "主要子句倒裝＋原形：did they leave。"], ["mc", "Not until she ___ home did she feel safe.", ["got", "did get", "did she get", "gets"], "until 子句照常：she got。"], ["order", "Not until he called did I go to sleep.", "Not until＋子句＋did＋S＋原形。"]],
         r: ["mc", "Not until the war ended ___ home.", ["did he return", "he returned", "did he returned", "returned he"], "倒裝：did he return。"] }] },
-    { id: "g11b_butfor", ic: "🛟", name: "若非訣", sub: "If it were not for／Had it not been for／But for／Without", forms: [
+    { id: "g11b_butfor", ic: "🆘", name: "若非訣", sub: "If it were not for／Had it not been for／But for／Without", forms: [
       { n: "If it were not for＋N＝要不是（現在）", kw: ["were", "not", "for"], p: "「<b>要不是有…</b>」（現在）：<b>If it were not for＋名詞, S＋would＋原形</b>：<b>If it were not for</b> Pim, we <b>would be</b> lost.（＝But for／Without Pim…）",
         ex: [["If it were not for the couriers, we would know nothing.", "要不是有那些信差，我們什麼都不會知道。", 7], ["Without Pim, the plan would fail.", "沒有小皮，這個計畫就會失敗。", 7]],
         q: [["mc", "If it ___ not for water, nothing could live.", ["were", "is", "had", "will be"], "If it were not for。"], ["mc", "If it were not for your help, I ___ the work.", ["couldn't finish", "can't finish", "won't finish", "didn't finish"], "與現在相反：couldn't＋原形。"], ["fix", "If it is not for you, I would be lonely.", 2, "were", "If it were not for＝要不是。"]],

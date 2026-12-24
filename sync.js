@@ -250,6 +250,7 @@
       for (const src of [N.s || {}, O.s || {}]) for (const [st, t] of Object.entries(src)) if (+t > r && (!s[st] || +t < s[st])) s[st] = +t;
       const o = { ...O, ...N, s };
       if (r) o.r = r;
+      { const g = {}; for (const src of [O.gf || {}, N.gf || {}]) for (const [f, t] of Object.entries(src)) if (+t > r) g[f] = Math.max(+t, g[f] || 0); if (Object.keys(g).length) o.gf = g; else delete o.gf; }   // GRAM6_20261224：練過的式兩台合起來，不會少
       const fins = [a.fin, b.fin].filter(Boolean); if (fins.length) o.fin = Math.min(...fins); else delete o.fin;
       L[k] = o;
     }

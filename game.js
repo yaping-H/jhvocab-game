@@ -255,7 +255,7 @@ const Game = (() => {
     { k: 'cloak', e: '🌫️', n: '霧隱衣', les: '7b_l03', d: '每天第一場戰鬥，自動閃過敵人一次攻擊' },
     { k: 'tea', e: '🍃', n: '葉療茶', les: '8a_l01', d: '快輸時自動喝一杯回 5% 的血。戰鬥中可用，打完不會少。', n0: 3 },
     { k: 'fire', e: '🔥', n: '火種', les: '8a_l05', d: '挑戰魔王時吃一顆，這一場攻擊力 ×1.3。戰鬥中可用，打完不會少。', n0: 3 },
-    { k: 'stone', e: '🪨', n: '河靈石', les: '8b_l03', d: '戰鬥運氣變穩：本來就打得贏的仗，不會因為運氣差而輸' }];
+    { k: 'stone', e: '🌑', n: '河靈石', les: '8b_l03', d: '戰鬥運氣變穩：本來就打得贏的仗，不會因為運氣差而輸' }];
   const nit = k => (G.it || {})[k] || 0;   // 永久道具 1／消耗品剩幾個
   // 故事道具格（2026-12-20 使用者）：5 格，還沒拿到是灰色剪影＋「傳說藏在小說裡……」，拿到的亮起來（不寫哪一課，保留驚喜）
   const nitSlots = () => { const got = t => nit(t.k) || (G.itg || {})[t.k];
@@ -713,7 +713,7 @@ const Game = (() => {
   const ODDS = { n: [[0.30, 'coin:1000'], [0.60, 'ls:1']], s: [[0.10, 'coin:2000'], [0.25, 'ls:1'], [0.33, 'ls:10'], [0.34, 'ls:100'], [0.46, 'dy:heal:1'], [0.51, 'dy:atk:3'], [0.56, 'dy:def:3'], [0.61, 'dy:spd:3'], [0.66, 'dy:arm:1'], [0.80, 'gem']] };
   const LSN = { 1: '下品', 10: '中品', 100: '上品' };
   // 丹藥（先收進儲物袋，之後戰鬥可以用）和魚缸寶石（魚吐的那種，存在靈魚池的寶石）：特級天機寶鼎的獎品（2026-12-22 使用者「讓它比較多元」）
-  const DY = { heal: ['💊', '補血丹', '戰鬥中回血（之後開放使用）'], atk: ['💪', '狂力丹', '戰鬥中攻擊變強（之後開放使用）'], def: ['🛡️', '金剛丹', '戰鬥中受傷變少（之後開放使用）'], spd: ['💨', '疾風丹', '戰鬥中比較會閃（之後開放使用）'], arm: ['🪬', '護體符', '給身上的護具加持：一場戰鬥少受傷，用一次就沒了（之後開放使用）'] };
+  const DY = { heal: ['💊', '補血丹', '戰鬥中回血（之後開放使用）'], atk: ['💪', '狂力丹', '戰鬥中攻擊變強（之後開放使用）'], def: ['🛡️', '金剛丹', '戰鬥中受傷變少（之後開放使用）'], spd: ['💨', '疾風丹', '戰鬥中比較會閃（之後開放使用）'], arm: ['🧿', '護體符', '給身上的護具加持：一場戰鬥少受傷，用一次就沒了（之後開放使用）'] };
   const GEMS = { gold: ['金幣石', 3000, 2], clown: ['珊瑚石', 7500, 2], angel: ['月光石', 12000, 1], tang: ['藍寶石', 15000, 1], puffer: ['琥珀', 18000, 1], jelly: ['紫水晶', 22500, 1] };   // [名稱, 價值, 一次幾顆]：越貴越難抽
   const pickGem = () => { const L = Object.entries(GEMS), tot = L.reduce((a, [, g]) => a + 1 / g[1], 0); let r = Math.random() * tot; for (const [k, g] of L) { r -= 1 / g[1]; if (r <= 0) return `gem:${k}:${g[2]}`; } return 'gem:gold:2'; };
   function special(key) {
@@ -1721,7 +1721,7 @@ const Game = (() => {
         <div class="g-char-info">
           <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${G.bdTitle2 ? `　<span class="g-title">⚔ ${FIRST_L2.title}</span>` : ''}${qxLv() >= 4 ? '　<span class="g-title">🌸 清心真人</span>' : ''}${ptsLine()}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
-          <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🪽 飛行 <b>${s.spd}</b></div>
+          <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🕊️ 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
           ${yzTxt() ? `<div class="g-statline">📜 ${yzTxt()}</div>` : ''}${ysTxt() ? `<div class="g-statline">⏳ ${ysTxt()}</div>` : ''}
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
@@ -1907,7 +1907,7 @@ const Game = (() => {
   const YS = () => { try { return (window.CnnRead && CnnRead.yushi && CnnRead.yushi()) || { frag: G.ys || 0, stone: 0, ys: 0, yz: 0 }; } catch (e) { return { frag: G.ys || 0, stone: 0, ys: 0, yz: 0 }; } };
   const ysTxt = () => { try { return (window.CnnRead && CnnRead.ysLine && CnnRead.ysLine()) || ''; } catch (e) { return ''; } };
   const yzTxt = () => { try { return (window.CnnRead && CnnRead.yzLine && CnnRead.yzLine()) || ''; } catch (e) { return ''; } };
-  const gsPic = () => { try { return `<span style="display:inline-block;width:1.5em;line-height:0">${CnnRead.gsPic()}</span>`; } catch (e) { return '🪨'; } };
+  const gsPic = () => { try { return `<span style="display:inline-block;width:1.5em;line-height:0">${CnnRead.gsPic()}</span>`; } catch (e) { return '🌑'; } };
   // 🎒 儲物袋（2026-12-20 使用者「應該要有一個寶物空間」「每個寶物也可以有描述」）：機緣道具、丹藥材料、法寶三格
   // 沒穿在身上的裝備（2026-12-22 使用者「一般裝備沒穿在身上的也放在裡面」）：直接從 owned 扣掉 eq 算出來，存檔沒有新欄位；拍賣寄賣中、送出去的本來就不在 owned
   const spare = sl => (G.owned || []).filter(id => ITEM[id] && G.eq[ITEM[id].s] !== id && (!sl || ITEM[id].s === sl)).sort((a, b) => SLOTS.indexOf(ITEM[a].s) - SLOTS.indexOf(ITEM[b].s) || (ITEM[b].p || 0) - (ITEM[a].p || 0));
@@ -1971,7 +1971,7 @@ const Game = (() => {
       ${gear.length ? '' : `<p class="muted" style="margin:0">${slot ? `沒有${on ? '別的' : ''}${SLOT_NAME[slot]}，可以到商店買。` : (G.owned || []).length ? '裝備都穿在身上了。拿下來的會放在這裡。' : '還沒有裝備，可以到商店買。'}</p>${gm ? '' : '<div><button class="btn gbtn" id="gBagShop">🛒 去商店</button></div>'}`}
       <h3 style="margin:6px 0 0">📖 機緣道具 ${NIT.filter(got).length} / ${NIT.length}</h3>
       <p class="muted small" style="margin:0">${NIT.every(got) ? '全部找到了！' : '機緣藏在小說裡……讀完故事裡出現它的那一課，它就會來找你。'}</p>
-      <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}${YS().stone ? card(gsPic(), '龜石', null, '溫潤又沉穩的石頭，能讓時間的碎片聚在一起（御時術的契機）。永久持有，不會消耗。', false, 'stone:got') : card('🪨', '？？？', null, '傳說有一顆沉穩的石頭，能讓時間的碎片聚在一起……', true, 'stone')}</div>
+      <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}${YS().stone ? card(gsPic(), '龜石', null, '溫潤又沉穩的石頭，能讓時間的碎片聚在一起（御時術的契機）。永久持有，不會消耗。', false, 'stone:got') : card('🌑', '？？？', null, '傳說有一顆沉穩的石頭，能讓時間的碎片聚在一起……', true, 'stone')}</div>
       <h3 style="margin:6px 0 0">💊 丹藥和材料</h3>
       <div class="g-shop">${mats.map(x => card(x[0], x[1], x[2], x[3], x[4] !== undefined ? x[4] : (x[2] ? false : 'fade'), x[5], x[6])).join('')}</div>
       <h3 style="margin:6px 0 0">💎 特殊寶石</h3>
@@ -2264,7 +2264,7 @@ const Game = (() => {
         const box = document.createElement('div');
         box.className = 'g-over ' + (win ? 'win' : 'lose');
         box.innerHTML = `<h2>${win ? '🏆 勝利！' : '💫 這次輸了'}</h2><p>${esc(msg)}</p>
-          <p class="muted small">你的戰力 ${fmt(Math.round(pa * ysMult))}　對手戰力 ${fmt(pb)}</p>${ysUsed ? `<p class="muted small">⏳ 這場施放了 ${ysUsed} 次${yc.name}</p>` : ''}${pot || teaUsed || (mine && me.fire) ? `<p class="muted small">🎒 ${[pot && '🔴 紅豆丹', teaUsed && '🍃 葉療茶', mine && me.fire && '🔥 火種'].filter(Boolean).join('、')} 已收回背包</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🪨 河靈石讓你穩住了運氣</p>' : ''}
+          <p class="muted small">你的戰力 ${fmt(Math.round(pa * ysMult))}　對手戰力 ${fmt(pb)}</p>${ysUsed ? `<p class="muted small">⏳ 這場施放了 ${ysUsed} 次${yc.name}</p>` : ''}${pot || teaUsed || (mine && me.fire) ? `<p class="muted small">🎒 ${[pot && '🔴 紅豆丹', teaUsed && '🍃 葉療茶', mine && me.fire && '🔥 火種'].filter(Boolean).join('、')} 已收回背包</p>` : ''}${notes.some(n => n.end) ? '<p class="muted small">🌑 河靈石讓你穩住了運氣</p>' : ''}
           <div class="row" style="justify-content:center"><button class="btn primary" id="gOk">好</button></div>`;
         $('.g-battle').appendChild(box);
         hud();
