@@ -2262,69 +2262,69 @@ window.Gram = (() => {
   // 課程順序（2026-12-20 使用者「照課程順序排，先選版本，再照那個版本的冊、課順序」；對照表＝國中英文文法總表）
   // h＝翰林、k＝康軒：[年級, 學期 0 上 1 下, 課（Starter／Get Ready＝0）]；null＝那個版本沒有單獨教；id＝已經做好的招式
   const LIST = [
-    { t: '人稱代名詞主格／所有格、be 動詞 am/is/are', h: [7, 0, 0], k: [7, 0, 0], id: 'g7a_pron' },
-    { t: 'be 動詞的否定句、Yes/No 問句、Who…?', h: [7, 0, 1], k: [7, 0, 1], id: 'g7a_be' },
-    { t: '形容詞描述人事物、形容詞＋名詞', h: [7, 0, 1], k: [7, 0, 1], id: 'g7a_adj' },
-    { t: 'What is/are…?、this/that/these/those', h: [7, 0, 2], k: [7, 0, 2], id: 'g7a_what' },
-    { t: '名詞單數變複數、a/an', h: [7, 0, 2], k: [7, 0, 2], id: 'g7a_pl' },
-    { t: 'Where is/are…? 與地方介系詞', h: [7, 0, 2], k: [7, 0, 3], id: 'g7a_where' },
-    { t: '祈使句、please、Let\'s (not)…', h: [7, 0, 3], k: [7, 0, 3], id: 'g7a_imp' },
-    { t: '助動詞 can（肯定、否定、問句）', h: [7, 0, 3], k: [7, 0, 4], id: 'g7a_can' },
-    { t: '人稱代名詞受格 me/him/them…', h: [7, 0, 3], k: null, id: 'g7a_obj' },
-    { t: '現在進行式 be＋V-ing', h: [7, 0, 4], k: [7, 0, 5], id: 'g7a_ing' },
-    { t: 'What time…? / What day…?', h: [7, 0, 4], k: [7, 0, 5], id: 'g7a_time' },
-    { t: '日期、序數、When…?、in/on＋月份日期', h: [7, 0, 5], k: [7, 1, 3], id: 'g7a_date' },
-    { t: 'There is/are（肯定、否定、問句）', h: [7, 0, 6], k: [7, 0, 6], id: 'g7a_there' },
-    { t: '現在簡單式（第三人稱單數 -s、has/have）', h: [7, 1, 1], k: [7, 1, 1], id: 'g7b_pres' },
-    { t: '頻率副詞、How often…?', h: [7, 1, 2], k: [7, 1, 2], id: 'g7b_freq' },
-    { t: 'Which…? 問句', h: [7, 1, 3], k: [7, 1, 4], id: 'g7b_which' },
-    { t: 'How much（問價錢）、代名詞 one/ones', h: [7, 1, 3], k: [8, 1, 1], id: 'g7b_cost' },
-    { t: '可數／不可數名詞、How many / How much、量詞', h: [7, 1, 3], k: [7, 1, 4], id: 'g7b_count' },
-    { t: 'Why…? / because（康軒另教 so）', h: [7, 1, 4], k: [8, 0, 2], id: 'g7b_why' },
-    { t: 'Whose…?、所有格代名詞 mine/yours…', h: [8, 0, 1], k: [7, 1, 3], id: 'g7b_whose' },
-    { t: '過去式：be 動詞、規則動詞、Did…?', h: [7, 1, 5], k: [7, 1, 5], id: 'g7b_past' },
-    { t: '不規則動詞過去式', h: [7, 1, 6], k: [7, 1, 6], id: 'g7b_irr' },
-    { t: '天氣問句 How\'s the weather / What\'s the weather like', h: [8, 0, 1], k: [8, 0, 1], id: 'g8a_wthr' },
-    { t: '授與動詞 give A B / give B to A', h: [8, 0, 1], k: [8, 0, 2], id: 'g8a_give' },
-    { t: '連接詞 when / before / after', h: [8, 0, 2], k: [8, 0, 3], id: 'g8a_when' },
-    { t: '過去進行式 was/were＋V-ing（＋when）', h: [8, 0, 3], k: [8, 0, 3], id: 'g8a_pastprog' },
+    { t: '人稱代名詞主格／所有格、be 動詞 am/is/are', h: [7, 0, 0], k: [7, 0, 0], n: [7, 0, 0], id: 'g7a_pron' },
+    { t: 'be 動詞的否定句、Yes/No 問句、Who…?', h: [7, 0, 1], k: [7, 0, 1], n: [7, 0, 1], id: 'g7a_be' },
+    { t: '形容詞描述人事物、形容詞＋名詞', h: [7, 0, 1], k: [7, 0, 1], n: [7, 0, 1], id: 'g7a_adj' },
+    { t: 'What is/are…?、this/that/these/those', h: [7, 0, 2], k: [7, 0, 2], n: [7, 0, 1], id: 'g7a_what' },
+    { t: '名詞單數變複數、a/an', h: [7, 0, 2], k: [7, 0, 2], n: [7, 0, 1], id: 'g7a_pl' },
+    { t: 'Where is/are…? 與地方介系詞', h: [7, 0, 2], k: [7, 0, 3], n: [7, 0, 2], id: 'g7a_where' },
+    { t: '祈使句、please、Let\'s (not)…', h: [7, 0, 3], k: [7, 0, 3], n: [7, 0, 3], id: 'g7a_imp' },
+    { t: '助動詞 can（肯定、否定、問句）', h: [7, 0, 3], k: [7, 0, 4], n: [7, 0, 6], id: 'g7a_can' },
+    { t: '人稱代名詞受格 me/him/them…', h: [7, 0, 3], k: null, n: [7, 0, 2], id: 'g7a_obj' },
+    { t: '現在進行式 be＋V-ing', h: [7, 0, 4], k: [7, 0, 5], n: [7, 0, 5], id: 'g7a_ing' },
+    { t: 'What time…? / What day…?', h: [7, 0, 4], k: [7, 0, 5], n: [7, 0, 5], id: 'g7a_time' },
+    { t: '日期、序數、When…?、in/on＋月份日期', h: [7, 0, 5], k: [7, 1, 3], n: [7, 1, 3], id: 'g7a_date' },
+    { t: 'There is/are（肯定、否定、問句）', h: [7, 0, 6], k: [7, 0, 6], n: [7, 0, 4], id: 'g7a_there' },
+    { t: '現在簡單式（第三人稱單數 -s、has/have）', h: [7, 1, 1], k: [7, 1, 1], n: [7, 1, 1], id: 'g7b_pres' },
+    { t: '頻率副詞、How often…?', h: [7, 1, 2], k: [7, 1, 2], n: [7, 1, 5], id: 'g7b_freq' },
+    { t: 'Which…? 問句', h: [7, 1, 3], k: [7, 1, 4], n: [7, 1, 4], id: 'g7b_which' },
+    { t: 'How much（問價錢）、代名詞 one/ones', h: [7, 1, 3], k: [8, 1, 1], n: [8, 1, 5], id: 'g7b_cost' },
+    { t: '可數／不可數名詞、How many / How much、量詞', h: [7, 1, 3], k: [7, 1, 4], n: [7, 1, 4], id: 'g7b_count' },
+    { t: 'Why…? / because（康軒另教 so）', h: [7, 1, 4], k: [8, 0, 2], n: [8, 0, 2], id: 'g7b_why' },
+    { t: 'Whose…?、所有格代名詞 mine/yours…', h: [8, 0, 1], k: [7, 1, 3], n: [8, 1, 1], id: 'g7b_whose' },
+    { t: '過去式：be 動詞、規則動詞、Did…?', h: [7, 1, 5], k: [7, 1, 5], n: [8, 0, 1], id: 'g7b_past' },
+    { t: '不規則動詞過去式', h: [7, 1, 6], k: [7, 1, 6], n: [8, 0, 2], id: 'g7b_irr' },
+    { t: '天氣問句 How\'s the weather / What\'s the weather like', h: [8, 0, 1], k: [8, 0, 1], n: [7, 1, 2], id: 'g8a_wthr' },
+    { t: '授與動詞 give A B / give B to A', h: [8, 0, 1], k: [8, 0, 2], n: [8, 1, 4], id: 'g8a_give' },
+    { t: '連接詞 when / before / after', h: [8, 0, 2], k: [8, 0, 3], n: [8, 0, 3], id: 'g8a_when' },
+    { t: '過去進行式 was/were＋V-ing（＋when）', h: [8, 0, 3], k: [8, 0, 3], n: [8, 0, 3], id: 'g8a_pastprog' },
     { t: '時間說法 half past / quarter to', h: [8, 0, 3], k: null, id: 'g8a_clock' },
-    { t: '不定詞與動名詞當受詞、介系詞＋V-ing', h: [8, 0, 4], k: [8, 0, 4], id: 'g8a_toing' },
-    { t: '動名詞當主詞、虛主詞 It is…to V', h: [8, 0, 4], k: [8, 0, 4], id: 'g8a_itto' },
-    { t: '交通工具 by / take / ride / drive、問路', h: [8, 0, 5], k: [8, 0, 6], id: 'g8a_trans' },
+    { t: '不定詞與動名詞當受詞、介系詞＋V-ing', h: [8, 0, 4], k: [8, 0, 4], n: [8, 0, 4], id: 'g8a_toing' },
+    { t: '動名詞當主詞、虛主詞 It is…to V', h: [8, 0, 4], k: [8, 0, 4], n: [8, 0, 5], id: 'g8a_itto' },
+    { t: '交通工具 by / take / ride / drive、問路', h: [8, 0, 5], k: [8, 0, 6], n: [7, 1, 6], id: 'g8a_trans' },
     { t: 'go＋V-ing（go swimming）', h: [8, 0, 5], k: null, id: 'g8a_going' },
-    { t: '未來式 will / be going to', h: [8, 0, 6], k: [8, 0, 5], id: 'g8a_will' },
-    { t: '花費 spend / cost / pay / take、How long', h: [8, 0, 6], k: [8, 0, 5], id: 'g8a_spend' },
-    { t: '形容詞比較級、as…as', h: [8, 1, 1], k: [8, 1, 1], id: 'g8b_comp' },
-    { t: '連綴動詞 look / smell / become / get', h: [8, 1, 1], k: [8, 1, 3], id: 'g8b_link' },
-    { t: '形容詞最高級', h: [8, 1, 2], k: [8, 1, 2], id: 'g8b_sup' },
+    { t: '未來式 will / be going to', h: [8, 0, 6], k: [8, 0, 5], n: [8, 0, 6], id: 'g8a_will' },
+    { t: '花費 spend / cost / pay / take、How long', h: [8, 0, 6], k: [8, 0, 5], n: [8, 0, 4], id: 'g8a_spend' },
+    { t: '形容詞比較級、as…as', h: [8, 1, 1], k: [8, 1, 1], n: [8, 1, 1], id: 'g8b_comp' },
+    { t: '連綴動詞 look / smell / become / get', h: [8, 1, 1], k: [8, 1, 3], n: [8, 1, 2], id: 'g8b_link' },
+    { t: '形容詞最高級', h: [8, 1, 2], k: [8, 1, 2], n: [8, 1, 2], id: 'g8b_sup' },
     { t: '反身代名詞 myself、by oneself', h: [8, 1, 2], k: [8, 1, 5], id: 'g8b_self' },
-    { t: 'used to＋原形動詞', h: null, k: [8, 1, 2], id: 'g8b_used' },
-    { t: '情態副詞（slowly）及其比較級、最高級', h: [8, 1, 3], k: [8, 1, 4], id: 'g8b_adv' },
-    { t: '使役動詞 make / let / have＋O＋V', h: [8, 1, 3], k: [8, 1, 3], id: 'g8b_cause' },
-    { t: '感官動詞 see / hear / watch＋O＋V/V-ing', h: [8, 1, 4], k: [8, 1, 5], id: 'g8b_sense' },
+    { t: 'used to＋原形動詞', h: null, k: [8, 1, 2], n: [8, 1, 3], id: 'g8b_used' },
+    { t: '情態副詞（slowly）及其比較級、最高級', h: [8, 1, 3], k: [8, 1, 4], n: [8, 1, 3], id: 'g8b_adv' },
+    { t: '使役動詞 make / let / have＋O＋V', h: [8, 1, 3], k: [8, 1, 3], n: [8, 1, 4], id: 'g8b_cause' },
+    { t: '感官動詞 see / hear / watch＋O＋V/V-ing', h: [8, 1, 4], k: [8, 1, 5], n: [8, 1, 6], id: 'g8b_sense' },
     { t: 'should / must / mustn\'t', h: [8, 1, 4], k: null, id: 'g8b_must' },
-    { t: '連接詞 if（條件句）', h: [8, 1, 4], k: [8, 1, 6], id: 'g8b_if' },
-    { t: '不定代名詞 some of / all of / each of / both of', h: [8, 1, 5], k: [8, 1, 6], id: 'g8b_some' },
-    { t: 'although / though', h: [8, 1, 5], k: [8, 1, 6], id: 'g8b_though' },
-    { t: 'not only…but also…', h: [9, 1, 2], k: [8, 1, 5], id: 'g8b_notonly' },
-    { t: '附加問句 …, can\'t you?', h: [8, 1, 6], k: [9, 0, 3], id: 'g8b_tag' },
-    { t: 'that 名詞子句', h: [8, 1, 6], k: [9, 0, 2], id: 'g8b_that' },
-    { t: '現在完成式（ever/never、for/since、already/yet）', h: [9, 0, 1], k: [9, 0, 1], id: 'g9a_perf' },
-    { t: '現在分詞／過去分詞當形容詞（exciting / excited）', h: [9, 0, 2], k: [9, 0, 2], id: 'g9a_feel' },
-    { t: 'too…to / so…that / enough…to', h: [9, 0, 2], k: [9, 1, 2], id: 'g9a_too' },
-    { t: '被動語態 be＋p.p.', h: [9, 0, 3], k: [9, 0, 3], id: 'g9a_pass' },
-    { t: 'wh- 名詞子句、whether/if 子句、wh-＋to V', h: [9, 0, 4], k: [9, 0, 4], id: 'g9a_wh' },
-    { t: '介系詞片語後位修飾（the boy in the car）', h: [9, 0, 5], k: [9, 0, 5], id: 'g9a_post' },
-    { t: '關係代名詞當主詞 who / which / that', h: [9, 0, 5], k: [9, 0, 5], id: 'g9a_rel' },
-    { t: '關係代名詞當受詞', h: [9, 0, 6], k: [9, 0, 6], id: 'g9a_relo' },
+    { t: '連接詞 if（條件句）', h: [8, 1, 4], k: [8, 1, 6], n: [8, 1, 5], id: 'g8b_if' },
+    { t: '不定代名詞 some of / all of / each of / both of', h: [8, 1, 5], k: [8, 1, 6], n: [8, 1, 5], id: 'g8b_some' },
+    { t: 'although / though', h: [8, 1, 5], k: [8, 1, 6], n: [8, 1, 5], id: 'g8b_though' },
+    { t: 'not only…but also…', h: [9, 1, 2], k: [8, 1, 5], n: [9, 1, 1], id: 'g8b_notonly' },
+    { t: '附加問句 …, can\'t you?', h: [8, 1, 6], k: [9, 0, 3], n: [9, 1, 1], id: 'g8b_tag' },
+    { t: 'that 名詞子句', h: [8, 1, 6], k: [9, 0, 2], n: [8, 1, 6], id: 'g8b_that' },
+    { t: '現在完成式（ever/never、for/since、already/yet）', h: [9, 0, 1], k: [9, 0, 1], n: [9, 0, 1], id: 'g9a_perf' },
+    { t: '現在分詞／過去分詞當形容詞（exciting / excited）', h: [9, 0, 2], k: [9, 0, 2], n: [9, 0, 3], id: 'g9a_feel' },
+    { t: 'too…to / so…that / enough…to', h: [9, 0, 2], k: [9, 1, 2], n: [9, 1, 2], id: 'g9a_too' },
+    { t: '被動語態 be＋p.p.', h: [9, 0, 3], k: [9, 0, 3], n: [9, 0, 2], id: 'g9a_pass' },
+    { t: 'wh- 名詞子句、whether/if 子句、wh-＋to V', h: [9, 0, 4], k: [9, 0, 4], n: [9, 0, 4], id: 'g9a_wh' },
+    { t: '介系詞片語後位修飾（the boy in the car）', h: [9, 0, 5], k: [9, 0, 5], n: [9, 0, 6], id: 'g9a_post' },
+    { t: '關係代名詞當主詞 who / which / that', h: [9, 0, 5], k: [9, 0, 5], n: [9, 0, 5], id: 'g9a_rel' },
+    { t: '關係代名詞當受詞', h: [9, 0, 6], k: [9, 0, 6], n: [9, 0, 6], id: 'g9a_relo' },
     { t: '關係代名詞所有格 whose', h: [9, 1, 4], k: [9, 0, 6], id: 'g9a_whose' },
     { t: 'another / others / the other / the others', h: [9, 0, 6], k: null, id: 'g9a_other' },
-    { t: '附和句 so/too、either/neither', h: [9, 1, 1], k: [9, 1, 2], id: 'g9b_agree' },
-    { t: 'either…or / neither…nor', h: [9, 1, 2], k: [9, 1, 2], id: 'g9b_either' },
-    { t: '副詞子句（as soon as、as long as、when、while、until）', h: [9, 1, 3], k: [9, 1, 1], id: 'g9b_advcl' },
+    { t: '附和句 so/too、either/neither', h: [9, 1, 1], k: [9, 1, 2], n: [9, 1, 2], id: 'g9b_agree' },
+    { t: 'either…or / neither…nor', h: [9, 1, 2], k: [9, 1, 2], n: [9, 1, 1], id: 'g9b_either' },
+    { t: '副詞子句（as soon as、as long as、when、while、until）', h: [9, 1, 3], k: [9, 1, 1], n: [9, 1, 1], id: 'g9b_advcl' },
     { t: '片語動詞（可分／不可分）', h: [9, 1, 3], k: [9, 1, 3], id: 'g9b_phr' },
-    { t: '關係副詞 where', h: [9, 1, 4], k: null, id: 'g9b_where' },
+    { t: '關係副詞 where', h: [9, 1, 4], k: null, n: [9, 1, 2], id: 'g9b_where' },
     { t: '轉折語 however / on the other hand / instead', h: [9, 1, 2], k: null, id: 'g9b_trans' },
     // 高中（l＝龍騰）：[年級 10～12, 學期, 課]；2026-12-20 先做高三上（B5）一批，句型照課本 Sentence Pattern
     { t: '複合關係代名詞 whoever／whatever／whichever', l: [12, 0, 1], id: 'g12a_whoever' },
@@ -2398,26 +2398,35 @@ window.Gram = (() => {
     { t: "Only＋副詞片語／子句＋助動詞＋S＋V（倒裝）", l: [11, 1, 8], id: 'g11b_onlyinv' },
     { t: "X times as…as／X times＋比較級＋than", l: [11, 1, 8], id: 'g11b_xtimes' },
     { t: "must／may／might／could＋原形／have＋p.p.（推測）", l: [11, 1, 9], id: 'g11b_musthave' },
-    { t: "年齡與身高 How old…? / How tall…?", h: [7, 0, 1], k: [7, 0, 1], id: "g7a_age" },
+    { t: "年齡與身高 How old…? / How tall…?", h: [7, 0, 1], k: [7, 0, 1], n: [7, 0, 2], id: "g7a_age" },
     { t: "連接詞 and / but / or、A, not B", h: [7, 0, 2], k: [7, 0, 1], id: "g7a_conj" },
     { t: "時間介系詞 in the morning / from…to、不加介系詞的時候", h: [7, 0, 2], k: [7, 0, 3], id: "g7a_tprep" },
     { t: "something / anything＋形容詞、else、It is kind of you to…", h: [7, 1, 3], k: [8, 0, 3], id: "g7b_some" },
-    { t: "不規則過去式（二）read／drank／knew／broke／kept／bought／fell", h: [7, 1, 6], k: [7, 1, 6], id: "g7b_irr2" },
-    { t: "過去時間詞 yesterday、last night、…ago 與 before", h: [7, 1, 5], k: [7, 1, 5], id: "g7b_ago" },
+    { t: "不規則過去式（二）read／drank／knew／broke／kept／bought／fell", h: [7, 1, 6], k: [7, 1, 6], n: [8, 0, 2], id: "g7b_irr2" },
+    { t: "過去時間詞 yesterday、last night、…ago 與 before", h: [7, 1, 5], k: [7, 1, 5], n: [8, 0, 1], id: "g7b_ago" },
     { t: "天氣動詞 It rains、We have rain、It is raining、There will be", h: [8, 0, 1], k: [8, 0, 1], id: "g8a_wthr2" },
     { t: "借東西 borrow A from 人（借入）、lend A to 人（借出）", h: [8, 0, 1], k: null, id: "g8a_borrow" },
-    { t: "原因 because＋句子／because of＋名詞、so 所以", h: [8, 0, 2], k: [8, 0, 1], id: "g8a_bcof" },
+    { t: "原因 because＋句子／because of＋名詞、so 所以", h: [8, 0, 2], k: [8, 0, 1], n: [8, 0, 2], id: "g8a_bcof" },
     { t: "叫人做事 tell / ask / want＋人＋(not) to V", h: [8, 0, 4], k: [8, 0, 4], id: "g8a_tellto" },
     { t: "remember / forget / stop＋to V 還是 V-ing", h: [8, 0, 4], k: [8, 0, 5], id: "g8a_rem" },
     { t: "必須 have to / has to / had to、不必 don't have to", h: [8, 1, 4], k: [8, 0, 4], id: "g8b_haveto" },
     { t: "可能與能夠 may / might / be able to", h: [8, 1, 5], k: [8, 1, 4], id: "g8b_able" },
     { t: "比較級進階 the taller of the two / than any other / the least", h: [8, 1, 1], k: [8, 1, 1], id: "g8b_comp2" },
-    { t: "去過與去了 have been to / have gone to", h: [9, 0, 1], k: [9, 0, 1], id: "g9a_gone" },
-    { t: "被動進階 has been done / be seen V-ing / be made to V", h: [9, 0, 2], k: [9, 0, 2], id: "g9a_pass2" },
-    { t: "感嘆句 What a…! / How…!", h: [9, 0, 2], k: [9, 0, 1], id: "g9a_excl" }
+    { t: "去過與去了 have been to / have gone to", h: [9, 0, 1], k: [9, 0, 1], n: [9, 0, 1], id: "g9a_gone" },
+    { t: "被動進階 has been done / be seen V-ing / be made to V", h: [9, 0, 2], k: [9, 0, 2], n: [9, 0, 2], id: "g9a_pass2" },
+    { t: "感嘆句 What a…! / How…!", h: [9, 0, 2], k: [9, 0, 1], id: "g9a_excl" },
+    // JHMAP_20261225：南一九下最後兩課是總複習
+    { t: '複習：現在完成式', n: [9, 1, 3], id: 'g9a_perf' },
+    { t: '複習：比較級', n: [9, 1, 3], id: 'g8b_comp' },
+    { t: '複習：最高級', n: [9, 1, 3], id: 'g8b_sup' },
+    { t: '複習：被動語態', n: [9, 1, 3], id: 'g9a_pass' },
+    { t: '複習：名詞子句', n: [9, 1, 4], id: 'g9a_wh' },
+    { t: '複習：副詞子句', n: [9, 1, 4], id: 'g9b_advcl' },
+    { t: '複習：關係代名詞當主詞', n: [9, 1, 4], id: 'g9a_rel' },
+    { t: '複習：關係代名詞當受詞', n: [9, 1, 4], id: 'g9a_relo' }
   ];
-  const VERS = { k: '康軒', h: '翰林', l: '龍騰（高中）' };
-  const lesName = (v, a) => v === 'l' ? `高${'一二三'[a[0] - 10]}${'上下'[a[1]]} L${a[2]}` : `${a[0]}${'上下'[a[1]]} ${a[2] ? (v === 'h' ? 'U' : 'L') + a[2] : v === 'h' ? 'Starter' : 'Get Ready'}`;
+  const VERS = { n: '南一', k: '康軒', h: '翰林', l: '龍騰（高中）' };
+  const lesName = (v, a) => v === 'l' ? `高${'一二三'[a[0] - 10]}${'上下'[a[1]]} L${a[2]}` : `${a[0]}${'上下'[a[1]]} ${a[2] ? (v === 'h' ? 'U' : 'L') + a[2] : v === 'h' || v === 'n' ? 'Starter' : 'Get Ready'}`;
   const DAY = 864e5, today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
   const GAP = [1, 3, 7, 15, 30];   // 練熟以後隔幾天複習
   let O = null, root = null;
@@ -2432,13 +2441,13 @@ window.Gram = (() => {
   const due = m => m && m.ok && m.next && today() >= m.next;
   /*ui1222*/ // 2026-12-22 文法一次只看一冊（原本六冊接在一起，要捲九個畫面）；沒選過版本就跟著學習地圖／字庫現在用的課本
   const curLes = () => { try { return (window.CnnRead && CnnRead.lmCur && CnnRead.lmCur()) || {}; } catch (e) { return {}; } };
-  const verOf = g => { if (g.ver) return g.ver; const M = { jhh: 'h', jhk: 'k', hsg: 'l' }; let dk = ''; try { dk = localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } return M[curLes().d] || M[dk] || (window.SITE && SITE.own ? 'h' : 'k'); };
+  const verOf = g => { if (g.ver) return g.ver; const M = { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l' }; let dk = ''; try { dk = localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } return M[curLes().d] || M[dk] || (window.SITE && SITE.own ? 'h' : 'k'); };
   const bkOf = (v, m) => { const x = LIST.find(y => y.id === m.id && y[v]); return x ? x[v][0] + '|' + x[v][1] : ''; };
   const bkName = k => { const [a, b] = k.split('|').map(Number); return (a >= 10 ? '高' + '一二三'[a - 10] : '七八九'[a - 7]) + '上下'[b]; };
   const bkSel = {};
   function bkDef(v, keys, rows, g) {
     const c = curLes(), t = /^(高[一二三]|[七八九])([上下])/.exec(c.l || '');
-    if (t && { jhh: 'h', jhk: 'k', hsg: 'l' }[c.d] === v) { const k = keys.find(x => bkName(x) === t[1] + t[2]); if (k) return k; }
+    if (t && { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l' }[c.d] === v) { const k = keys.find(x => bkName(x) === t[1] + t[2]); if (k) return k; }
     const r = rows.find(x => x.id && !(g.m[x.id] || {}).ok); return r ? r[v][0] + '|' + r[v][1] : keys[0];
   }
   const say = t => { try { if (O.say) O.say(t); } catch (e) { /* */ } };
@@ -2533,7 +2542,7 @@ window.Gram = (() => {
       ${FUN_GAMES && cgA ? `<button class="btn big" data-cg="${cgA.join('.')}" style="width:100%;min-height:76px;border:3px solid #8a5a1f;border-radius:16px;background:#ffd45e;color:#2b2110;font-weight:800;font-size:24px;line-height:1.3;margin:6px 0">🎮 純玩遊戲<span style="display:block;font-size:16px;font-weight:600">${lesName(v, cgA)}・接住對的答案${cgB ? `・最高 ${cgB.toLocaleString()} 分` : ''}</span></button>` : ''}
       <details class="gr-yu small"><summary><b>${lvName(L)}</b>${L < 10 ? `・還差 ${nextNeed()} 招` : ''}<span class="gr-sm">說明</span></summary>每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。練熟的招越多，<b>御字術</b>層數越高（國中 64 招到第 6 層，高中練完才走完 10 層）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>${lvName(L)}</b>（已練熟 ${movesDone()} 招${L < 10 ? `，下一層需 ${LV_NEED[L]} 招，還差 ${nextNeed()} 招` : ''}）</details>
       ${(() => { const Y = YI(), t = Y && window.CnnRead && CnnRead.ysLine ? CnnRead.ysLine() : ''; return t ? `<div class="small" style="margin:4px 0;color:#1c3f8a">⏳ ${t}</div>` : ''; })()}
-      <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
+      <div class="gr-ver" style="flex-wrap:wrap"><span class="small muted" style="white-space:nowrap">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" style="white-space:nowrap;flex:0 0 auto" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="gr-qm"><span class="small muted">練習模式</span><br>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
       <div class="gr-bks">${bks.map(k => `<button data-gbk="${k}" class="${k === bk ? 'on' : ''}">${bkName(k)}${bkDue.has(k) ? '<i title="有該複習的招式"></i>' : ''}</button>`).join('')}</div>
       <div class="stack" style="gap:8px">${html}</div>
@@ -2556,7 +2565,7 @@ window.Gram = (() => {
   const cgForms = (v, a) => cgFs(LIST.filter(x => x.id && x[v] && x[v].join('.') === a.join('.')));   // 2026-12-23 使用者「純玩遊戲」：不用先練過，這一課全部的式都出；接錯就跳法卡
   // 正在學的那一課：地圖／字庫走到哪一課；沒有就用第一個還沒練熟的招所在的課
   function cgCur(v) { const c = curLes(), t = /^(高[一二三]|[七八九])([上下]) *第 *(\d+) *課/.exec(c.l || ''), g = st(), rows = cgRow(v);
-    if (t && { jhh: 'h', jhk: 'k', hsg: 'l' }[c.d] === v) { const a = [t[1][0] === '高' ? 10 + '一二三'.indexOf(t[1][1]) : 7 + '七八九'.indexOf(t[1]), t[2] === '下' ? 1 : 0, +t[3]]; if (cgForms(v, a).length) return a; }
+    if (t && { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l' }[c.d] === v) { const a = [t[1][0] === '高' ? 10 + '一二三'.indexOf(t[1][1]) : 7 + '七八九'.indexOf(t[1]), t[2] === '下' ? 1 : 0, +t[3]]; if (cgForms(v, a).length) return a; }
     const x = rows.find(y => !(g.m[y.id] || {}).ok && cgForms(v, y[v]).length) || rows[0]; return x && x[v]; }
   // 10 題：以前接錯的式先出（最多 3 題）→ 這一課的式輪流 → 不夠再補學過的式、前面幾課的式
   function cgItems(v, a) { const g = st(), w = g.cgw || {}, fd = g.fd || {}, rows = cgRow(v), all = cgFs(rows), out = [], seen = new Set();
@@ -2635,7 +2644,7 @@ window.Gram = (() => {
   const arcSets = (v, a) => { const w = st().cgw || {}, rows = cgRow(v), at = rows.findIndex(x => x[v].join('.') === a.join('.')), prev = cgFs(rows.slice(0, Math.max(0, at)).reverse());
     const les = shuf(cgForms(v, a)), bad = prev.filter(f => (w[f[0] + ':' + f[1]] || [])[0]).slice(0, 6), near = shuf(prev.slice(0, 40)); const r = Arcade.gramSets([...les, ...bad, ...near, ...prev], 14); r.own = r.filter(s => les.some(f => f[0] === s.id)).length; return r; };
   // 課名 → [版本, 課次]（例：翰林「八上 第 5 課」→ ['h', [8, 0, 5]]）；沒有這一課的文法回傳 null
-  function lesAt(d, l) { const t = /^(高[一二三]|[七八九])([上下]) *第 *(\d+) *課/.exec(l || ''), v = { jhh: 'h', jhk: 'k', hsg: 'l' }[d]; if (!t || !v) return null;
+  function lesAt(d, l) { const t = /^(高[一二三]|[七八九])([上下]) *第 *(\d+) *課/.exec(l || ''), v = { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l' }[d]; if (!t || !v) return null;
     const a = [t[1][0] === '高' ? 10 + '一二三'.indexOf(t[1][1]) : 7 + '七八九'.indexOf(t[1]), t[2] === '下' ? 1 : 0, +t[3]]; return cgForms(v, a).length ? [v, a] : null; }
   const arcSword = (v, a, o) => playArc('sword', Object.assign({ key: 's|' + cgKey(v, a), sets: () => arcSets(v, a) }, o));
   async function playSword(v, a, back) { const bk = () => { if (root && root.isConnected) back(); };
@@ -2650,7 +2659,7 @@ window.Gram = (() => {
   }
   function learn(m) {   // 招式總覽：列出所有式（一式一條大按鈕），點哪一式就練哪一式；或從第 1 式整招練、直接總複習
     const g = st(), fd = g.fd || {}, sk = ((g.m[m.id] || {}).sk) || {}, gm = hasGame();
-    const cgR = LIST.find(x => x.id === m.id && x[verOf(g)]) || LIST.find(x => x.id === m.id) || {}, cgV = cgR[verOf(g)] ? verOf(g) : ['h', 'k', 'l'].find(k => cgR[k]), cgA = cgR[cgV] && cgForms(cgV, cgR[cgV]).length ? cgR[cgV] : null;
+    const cgR = LIST.find(x => x.id === m.id && x[verOf(g)]) || LIST.find(x => x.id === m.id) || {}, cgV = cgR[verOf(g)] ? verOf(g) : ['h', 'k', 'n', 'l'].find(k => cgR[k]), cgA = cgR[cgV] && cgForms(cgV, cgR[cgV]).length ? cgR[cgV] : null;
     root.innerHTML = `<button class="btn" id="grBack">← 招式列表</button>
       <h3 class="gr-h">${m.name}<span class="muted small" style="font-weight:400">　${esc(m.sub)}</span></h3>
       ${gm ? `<p class="small" style="margin:0 0 8px;color:#6b5bd6">📜 累積練完 ${g.fc || 0} / ${FGRP} 式（哪一招的式都算，每一式第一次練完才算），滿 ${FGRP} 式＝練完一組的獎勵</p>` : ''}
