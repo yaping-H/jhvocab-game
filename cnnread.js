@@ -1414,7 +1414,10 @@
     try { localStorage.setItem('cnr-segdone', JSON.stringify(o)); } catch (e) { /* */ }
     return L.length;
   }
+  let gwBtn = null;   // MAPFIX_20261224：右上角「今天 NN%」以前只在打開網站時算一次
+  const gwTick = () => { try { if (gwBtn && gwBtn.isConnected && window.Growth && Growth.refresh) Growth.refresh(gwBtn, () => growthData(true)); } catch (e) { /* */ } };
   function markDone(gr) {
+    setTimeout(gwTick, 0);
     const s = load(), t = ymd();
     if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); }   // 今天有讀，才算一個學習日
     if (gr.b.jh && gr.newIds && gr.newIds.length) {
@@ -2874,7 +2877,7 @@
   .spk-tg.on { background:#e8590c; }
   .cnr-vid > div.spk-p { position:absolute; inset:auto 0 0 0; width:auto; height:auto; z-index:5; background:rgba(10,14,28,.88); color:#fff; padding:8px 12px 10px; max-height:80%; overflow-y:auto; text-align:center; box-sizing:border-box; }
   .cnr-vid > div.spk-p[hidden] { display:none; }
-  .cnr-vid > div.spk-p.mini { inset:48px auto auto 8px; border-radius:999px; padding:4px 12px; font-size:13px; font-weight:700; background:rgba(0,0,0,.6); }
+  .cnr-vid > div.spk-p.mini { inset:8px auto auto 8px; border-radius:999px; padding:0 10px; height:32px; line-height:32px; font-size:13px; font-weight:700; background:rgba(0,0,0,.6); white-space:nowrap; overflow:hidden; pointer-events:none; } @media (max-width:480px) { .cnr-vid > div.spk-p.mini { font-size:12px; padding:0 7px; } }
   .cnr-vid > div.spk-p:not(.mini) { inset:0; max-height:none; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; padding:44px 14px 12px; }
   .spk-en { font-size:30px; line-height:1.3; font-weight:700; margin:2px 0 6px; max-width:100%; }
   .spk-en .ok { color:#8ce99a; } .spk-en .no { color:#ffe8a3; }
@@ -3091,7 +3094,8 @@
     const stopRec = () => { const r = S.rec; S.rec = null; if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
     const halt = () => { S.gen++; S.active = false; clearTimeout(S.autoT); stopRec(); recOff(); if (sp) sp.stopped = false; };
     const sentEl = i => sents.querySelector(`.cv-s[data-i="${i}"]`);
-    const show = (html, mini) => { p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html; };
+    const show = (html, mini) => { p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html;
+      p.style.left = p.style.top = ''; if (mini) { const b = document.getElementById('spkTg'); if (b && b.offsetWidth) { p.style.left = b.offsetLeft + b.offsetWidth + 6 + 'px'; p.style.top = b.offsetTop + (b.offsetHeight - 32) / 2 + 'px'; } } };   // MAPFIX_20261224
     const enHtml = (i, hit) => {
       if (!hit) return esc(d.sents[i][3]);
       // 把原句的字和比對結果對起來：照順序，每個原句字展開後對到的字都有說到才算綠
@@ -5362,9 +5366,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       hush: () => { try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } try { Speech.stop(); } catch (e) { /* */ } },   // 練習按「暫停」：字庫的 mp3 也停
       onFix: (x, done) => openFix(x.src, () => done(null)),   // 測驗題也有 🔧
       // 冒險版：第一次就答對＋500 金幣（和單字王複習一樣；同一個字同一種題目每天只算一次），金幣和單字王是同一個錢包
+      onMiss: () => { if (typeof Game !== 'undefined' && Game.streak) Game.streak(false); },   // MAPFIX_20261224：選錯、填錯的當下連對就歸零，不用等這一題做完
       onSkipQ: m => { if (/^spell/.test(m)) spCombo = 0; },   // 聽寫按「下一題」跳過：連對歸零
       onAnswer: (x, mode, ok, wrote, again) => {
-        if (again) {   // 錯題重練答了這一題：記起來，中途離開下次只練剩下的
+        if (again) {   // 錯題重練答了這一題（MAPFIX_20261224：連對照算，答對 +1、答錯歸零）
+          if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);
+          // 錯題重練答了這一題：記起來，中途離開下次只練剩下的
           const g = r.gst; if (g) { g.rq = (g.rq || 0) + 1; Object.values(g.badM).forEach(st => st.delete(x.w)); if (g.rtw && g.rtw.delete(x.w) && g.rtSave) g.rtSave(); }
           const a = rtPend(gr, mode); if (a) rtPendSet(gr, mode, a.filter(k => k !== x.w));
           return;
@@ -5424,19 +5431,19 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         // 今日任務（2026-12-21 使用者「我用今日任務練 練完沒有等兩秒就進去下一組」）：以前有天機寶鼎可以拉就停在結算，現在照樣倒數 3 秒自動下一組
         // （寶鼎次數是存著的，下一組的結算、商店都還能拉）。今天都做完了就停在結算；有小怪、聽寫遊戲、狙擊手照舊停住。
         // 倒數時按「⏸ 暫停」、捲動畫面、按任何按鈕都會停；Enter＝馬上繼續下一組
-        if (r.p.mode !== 'all' && !r.p.lm) {
-          let more = true; try { more = plan().groups.some(x => !x.done); } catch (e) { /* */ }
+        if (r.p.mode !== 'all' || r.p.lm) {   // MAPFIX_20261224：地圖也一樣，停 3 秒看成績，再自動往下一站
+          let more = true; if (!r.p.lm) try { more = plan().groups.some(x => !x.done); } catch (e) { /* */ }
           const game = (out.html || '').includes('id="btGo"') || curModes().some(m => m === 'snipe' || m === 'duel');
           out.noAuto = !more || game;
           if (!out.noAuto) {
-            out.html = '<div class="tm-auto" style="text-align:center;margin:6px 0"><button type="button" class="btn" id="tmAutoP" style="font-size:14px;padding:4px 14px">⏸ 暫停自動下一組</button></div>' + (out.html || '');
+            out.html = '<div class="tm-auto" style="text-align:center;margin:6px 0"><button type="button" class="btn" id="tmAutoP" style="font-size:14px;padding:4px 14px">' + (r.p.lm ? '⏸ 暫停，我要看成績' : '⏸ 暫停自動下一組') + '</button></div>' + (out.html || '');
             const b0 = out.bind;
             out.bind = (box, stopAuto) => {
               const off = () => { removeEventListener('wheel', hold, true); removeEventListener('touchmove', hold, true); };
               function hold() {
                 stopAuto(); off();
                 const p = box.querySelector('.tm-auto'); if (p) p.remove();
-                const nb = box.querySelector('.pr-actions button.primary'); if (nb) nb.textContent = '繼續下一組 ▶';
+                const nb = box.querySelector('.pr-actions button.primary'); if (nb) nb.textContent = nb.dataset.label || '繼續下一組 ▶';
               }
               const pb = box.querySelector('#tmAutoP'); if (pb) pb.onclick = hold;
               addEventListener('wheel', hold, true); addEventListener('touchmove', hold, true); setTimeout(off, 6000);
@@ -5450,14 +5457,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           out.bind = (box, stopAuto) => {
             if (b1) b1(box, stopAuto);
             const nb = box.querySelector('.pr-actions button.primary'); if (!nb) return;
-            if (!r.gst.marked) { nb.textContent = '繼續練這一組 ▶'; return; }
-            lmNextLabel(lm.d, lm.l).then(t => { if (t && nb.isConnected) nb.textContent = t; }).catch(() => { /* */ });
+            if (!r.gst.marked) { nb.dataset.label = nb.textContent = '繼續練這一組 ▶'; return; }
+            lmNextLabel(lm.d, lm.l).then(t => { if (t && nb.isConnected) { const c = /（\d+ 秒後自動開始）$/.exec(nb.textContent); nb.dataset.label = t; nb.textContent = t + (c ? c[0] : ''); } }).catch(() => { /* */ });
           };
         }
         return out;
       },
       onFinish: onFinish ? async all => onFinish(all) : null,   // 2026-12-23：要把「每一題都答了」傳回去（聽寫的規則以前收不到）
-      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.mode === 'all' && deckSel() === 'sup' ? 5 : r.p.mode !== 'all' && !r.p.lm ? 3 : 1 },
+      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.lm ? 3 : r.p.mode === 'all' && deckSel() === 'sup' ? 5 : r.p.mode !== 'all' ? 3 : 1 },
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
     });
     if (card) card.classList.remove('prac');
@@ -5537,6 +5544,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (!window.Growth) return;
     const O = { load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin };
     if (b) {
+      gwBtn = b;
       b.onclick = () => Growth.open(Object.assign({ btn: b, view: 'growth' }, O));
       if (Growth.refresh) Growth.refresh(b, () => growthData(true));
     }
@@ -6378,7 +6386,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'rev') {
       const { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done), dn = gs.length - left.length, need = Math.max(0, Math.min(LM_RV_MAX, gs.length) - dn);
-      if (!left.length || !need) { lmMark(d, l, st.k); toast(!gs.length ? '今天沒有到期的複習，這一步自動完成 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); return lmGo(d, l); }
+      if (!left.length || !need) { lmMark(d, l, st.k); toast(!gs.length ? '今天沒有要複習的字 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); return lmGo(d, l); }
       p.groups = left.slice(0, need); p.lm = lm; p.i0 = at ? at.i || 0 : 0;
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'pick') {   // 托福小說・自己選字：用閱讀器整章一路往下讀（有朗讀、點字查中文），點粗體字選要背的字（2026-12-23 使用者：和排好的字同一個介面）
@@ -6722,6 +6730,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const lmIf = lmInfo(d, l, R, steps, vd, D, dnA);
     const endHtml = (lastDay ? `${lmChest(fin)}${fin ? '本課完成！' : '本課終點'}` : `<div style="font-size:46px;line-height:1">${dDone ? '🎉' : '🚩'}</div>${esc(lmPN(l, vd, D))}${dDone ? ' 完成！' : ''}`) + '';
     const bub = !isToday ? '' : ni >= 0 ? (vs[ni].opt ? '選做' : vs[ni].old ? '可以補念' : vs[ni].t === 'spk' ? '先跟讀！' : vs[ni].t === 'anim' ? '來閱讀！' : nDone ? '接著走！' : vd > 1 ? `${vd}/${D}，出發！` : '出發囉！') : '';
+    // MAPFIX_20261224：今日複習這一站寫清楚是做完了，還是今天本來就沒有要複習的字
+    const rvNone = steps.some(x => x.t === 'rev') && (() => { try { return !lmRevGroups().gs.length; } catch (e) { return false; } })();
+    const rvSub = (st, ok) => { if (st.t !== 'rev' || !rvNone) return ''; if (!ok) return '今天沒有要複習的字'; return R.s[st.k] && ymd(new Date(R.s[st.k])) === ymd() ? '今天沒有要複習的字 ✓' : ''; };
     const spkSub = st => sk[st.k] && !dnA[steps.indexOf(st)] ? '已跳過' : '看影片念出來';
     root.innerHTML = `
       <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k] || lmTfnC[k] || lmTfnIx[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
@@ -6739,7 +6750,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           ${doneP.length > 1 ? `<path d="${curve(doneP)}" fill="none" stroke="#8ce99a" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:14px;opacity:.85"/>` : ''}</svg>
         ${decs}
         ${vs.map((st, i) => `<button class="lm-n ${dn[i] ? 'done' : i === ni ? 'now' : 'todo'}${lmOpt(st) ? ' opt' : ''}" data-k="${esc(st.k)}" data-t="${st.t}" style="left:${pts[i][0]}%;top:${pts[i][1] - (i === ni ? 40 : 35)}px">
-          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.opt ? `<span class="lm-s">${dn[i] ? '做完 ✓' : '選做・' + esc(st.sub || '')}</span>` : st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : ''}${lmJue(st, dn[i])}</button>`).join('')}
+          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.opt ? `<span class="lm-s">${dn[i] ? '做完 ✓' : '選做・' + esc(st.sub || '')}</span>` : st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : rvSub(st, dn[i]) ? `<span class="lm-s">${rvSub(st, dn[i])}</span>` : ''}${lmJue(st, dn[i])}</button>`).join('')}
         ${showPip ? `<div class="lm-pip" style="left:${ni < 0 ? pipAt[0] : pipX}%;top:${pipAt[1] - (ni < 0 ? 100 : 40)}px">${LM_PIP}</div>` : ''}
         ${showPip && bub ? `<div class="lm-bub" style="${ni < 0 ? `left:${pipAt[0] + 8}%;top:${pipAt[1] - 98}px` : `left:${pipX}%;top:${pipAt[1] + 26}px;margin-left:0;transform:translateX(-50%)`}">${bub}</div>` : ''}
         ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 55}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}

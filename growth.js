@@ -379,7 +379,7 @@
           <div class="gw-bar"><i style="width:${(towards * 100).toFixed(1)}%"></i></div>
           <div class="gw-k" style="margin-top:4px">目標再多 ${c.add.toLocaleString()} 字：已經背了 ${R.totalNew.toLocaleString()}（${pct(towards)}），掌握 ${R.mastered.toLocaleString()}${R.known ? `，字庫裡本來就認得 ${R.known.toLocaleString()}` : ""}</div></div>
         <div><div class="gw-k">今天執行率</div><div class="gw-v">${pct(t && t.rate)}</div>
-          <div class="gw-k">新學 ${t ? t.n : 0}/${t ? t.goal : 0}・複習 ${t ? t.r : 0}/${t ? t.due : 0}</div></div>
+          <div class="gw-k">新學 ${t ? t.n : 0}/${t ? t.goal : 0}・複習 ${t ? t.r : 0}/${t ? t.due : 0}</div><div class="gw-k">學完一整組單字才會加上去；跟讀、文法算在修練點</div></div>
         <div><div class="gw-k">欠的複習</div><div class="gw-v ${R.owe ? "gw-owe" : "gw-ok"}">${R.owe}</div>
           <div class="gw-k">${R.owe ? "先複習完再背新字" : "今天的複習都做完了"}</div></div>
       </div>
@@ -982,5 +982,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  window.Growth = { statsSync, acts: (R) => acts(R), rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
+  /* MAPFIX_20261224 */ window.Growth = { statsSync, acts: (R) => acts(R), rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
 })();
