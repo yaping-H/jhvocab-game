@@ -4080,9 +4080,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (go) go.onclick = () => { Speech.unlock(); const k = list.groups.findIndex(g => tab === 'today' ? !g.done : g.isNew); if (k >= 0) play(list, k); };
     // 國中・翰林：選了課，下面直接放那課的影片＋放大字幕（只有登入代號、在朋友名單的人有）；換課就跟著換
     const lsel = document.getElementById('cnrLes'), lvb = document.getElementById('cnrLv'), cap = document.getElementById('cnrCap');
+    const FUN_GAMES = false;   // 2026-12-24 使用者「遊戲按鈕先拿掉」：純玩遊戲的入口先藏起來，要放回來改成 true（遊戲、最高分、獎勵都沒動）
     /*arc1223*/ // 純玩遊戲（2026-12-23）：這一課的字拿去玩丹爐合成、御劍拼字。自己開一層畫面，不經過 play()／loop()，不算背完也不動複習時鐘
     const apg = document.getElementById('cnrPlayG');
-    if (apg && lsel) try {
+    if (FUN_GAMES && apg && lsel) try {
       const aB = [...new Set(allF.map(g => g.b))], aW = new Map(allP().map(w => [w.id, w])), dkA = deckSel();
       const aD = () => { const b = aB[+lsel.value]; if (!b) { apg.innerHTML = ''; return; }
         agRow(apg, { title: '🎮 純玩遊戲（這一課的字，不算進度）', deck: dkA, les: b.les, words: allF.filter(g => g.b === b).flatMap(g => g.ids).map(id => aW.get(id)), kinds: ['p', 'w'] }); };

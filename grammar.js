@@ -2521,7 +2521,7 @@ window.Gram = (() => {
     let last = '', html = '';
     for (const x of rows) {
       if (x[v][0] + '|' + x[v][1] !== bk) continue;
-      const ln = lesName(v, x[v]); if (ln !== last) { const cg = cgForms(v, x[v]).length > 0, cb = (g.cgb || {})[cgKey(v, x[v])]; html += `<div class="gr-les"${cg ? ' style="display:flex;align-items:center;gap:10px"' : ''}>${ln}${cg ? `<button class="btn" data-cg="${x[v].join('.')}" style="margin-left:auto;padding:8px 14px;border-color:#8a5a1f;background:#fff3d1;font-weight:700">🎮 玩這一課${cb ? `・最高 ${cb.toLocaleString()} 分` : ''}</button>` : ''}</div>`; last = ln; }
+      const ln = lesName(v, x[v]); if (ln !== last) { const cg = FUN_GAMES && cgForms(v, x[v]).length > 0, cb = (g.cgb || {})[cgKey(v, x[v])]; html += `<div class="gr-les"${cg ? ' style="display:flex;align-items:center;gap:10px"' : ''}>${ln}${cg ? `<button class="btn" data-cg="${x[v].join('.')}" style="margin-left:auto;padding:8px 14px;border-color:#8a5a1f;background:#fff3d1;font-weight:700">🎮 玩這一課${cb ? `・最高 ${cb.toLocaleString()} 分` : ''}</button>` : ''}</div>`; last = ln; }
       const i = x.id ? MOVES.findIndex(m => m.id === x.id) : -1;
       if (i < 0) { html += `<div class="gr-mv gr-off"><span class="gr-ic">🔒</span><span><span class="small">${esc(x.t)}</span><br><span class="muted small">招式準備中</span></span></div>`; continue; }
       const m = MOVES[i], r = g.m[m.id];
@@ -2530,7 +2530,7 @@ window.Gram = (() => {
     }
     const cgA = cgCur(v), cgB = cgA && (g.cgb || {})[cgKey(v, cgA)];
     root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>
-      ${cgA ? `<button class="btn big" data-cg="${cgA.join('.')}" style="width:100%;min-height:76px;border:3px solid #8a5a1f;border-radius:16px;background:#ffd45e;color:#2b2110;font-weight:800;font-size:24px;line-height:1.3;margin:6px 0">🎮 純玩遊戲<span style="display:block;font-size:16px;font-weight:600">${lesName(v, cgA)}・接住對的答案${cgB ? `・最高 ${cgB.toLocaleString()} 分` : ''}</span></button>` : ''}
+      ${FUN_GAMES && cgA ? `<button class="btn big" data-cg="${cgA.join('.')}" style="width:100%;min-height:76px;border:3px solid #8a5a1f;border-radius:16px;background:#ffd45e;color:#2b2110;font-weight:800;font-size:24px;line-height:1.3;margin:6px 0">🎮 純玩遊戲<span style="display:block;font-size:16px;font-weight:600">${lesName(v, cgA)}・接住對的答案${cgB ? `・最高 ${cgB.toLocaleString()} 分` : ''}</span></button>` : ''}
       <details class="gr-yu small"><summary><b>${lvName(L)}</b>${L < 10 ? `・還差 ${nextNeed()} 招` : ''}<span class="gr-sm">說明</span></summary>每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。練熟的招越多，<b>御字術</b>層數越高（國中 64 招到第 6 層，高中練完才走完 10 層）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>${lvName(L)}</b>（已練熟 ${movesDone()} 招${L < 10 ? `，下一層需 ${LV_NEED[L]} 招，還差 ${nextNeed()} 招` : ''}）</details>
       ${(() => { const Y = YI(), t = Y && window.CnnRead && CnnRead.ysLine ? CnnRead.ysLine() : ''; return t ? `<div class="small" style="margin:4px 0;color:#1c3f8a">⏳ ${t}</div>` : ''; })()}
       <div class="gr-ver"><span class="small muted">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" data-v="${k}">${n}</button>`).join('')}</div>
@@ -2546,6 +2546,7 @@ window.Gram = (() => {
     root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; g2.qmv = 2; O.set(g2); home(); }));
     root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; O.set(g2); home(); }));
   }
+  const FUN_GAMES = false;   // 2026-12-24 使用者「遊戲按鈕先拿掉」：純玩遊戲的入口先藏起來，要放回來改成 true（遊戲、最高分、獎勵都沒動）
   /*catch1223*/ // 接答案（2026-12-23 使用者的朋友 KATE 的點子「答案從天而降，答錯三題就結束」）：每課一局 10 題，遊戲本體在 catch.js
   //   純玩不算練完文法的式，也不給修練點。存檔（只增不減，sync.js mergeGram 合併）：g.cgw[招:式]＝[1 上次接錯／0 後來接對了, 時間]、g.cgb[課]＝最高分、g.cgf[招:式]＝接過（再接金幣 200）、g.cgd＝今天有獎勵的局數
   const CG_DAY = 3;   // 每天前 3 局有金幣和寶物，之後只算分數（2026-12-23）
@@ -2656,8 +2657,8 @@ window.Gram = (() => {
       <button class="btn primary big" id="grStart" style="width:100%;margin-bottom:10px">▶ 從第 1 式開始練（共 ${m.forms.length} 式）</button>
       <div class="stack" style="gap:8px">${m.forms.map((f, i) => `<button class="gr-mv gr-fm" data-f="${i}"><span class="gr-cn">第 ${i + 1} 式</span><span>${esc(f.n)}${sk[i] ? ' <span class="gr-tag gr-due">略過</span>' : fd[m.id + ':' + i] ? ' <span class="gr-tag gr-ok">✓ 練過</span>' : ''}</span></button>`).join('')}</div>
       <button class="btn big" id="grRev" style="width:100%;margin-top:10px">🌀 直接總複習</button>
-      ${cgA ? `<button class="btn big" id="grCg" style="width:100%;margin-top:10px;border-color:#8a5a1f;background:#fff3d1">🎮 純玩遊戲（這一課）${(g.cgb || {})[cgKey(cgV, cgA)] ? `・最高 ${g.cgb[cgKey(cgV, cgA)].toLocaleString()} 分` : ''}</button>` : ''}`;
-    if (cgA) root.querySelector('#grCg').onclick = () => playCatch(cgV, cgA, () => learn(m));
+      ${FUN_GAMES && cgA ? `<button class="btn big" id="grCg" style="width:100%;margin-top:10px;border-color:#8a5a1f;background:#fff3d1">🎮 純玩遊戲（這一課）${(g.cgb || {})[cgKey(cgV, cgA)] ? `・最高 ${g.cgb[cgKey(cgV, cgA)].toLocaleString()} 分` : ''}</button>` : ''}`;
+    if (FUN_GAMES && cgA) root.querySelector('#grCg').onclick = () => playCatch(cgV, cgA, () => learn(m));
     root.querySelector('#grBack').onclick = home;
     root.querySelector('#grStart').onclick = () => { queue = null; form(m, 0); };
     root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => { queue = null; form(m, +b.dataset.f); }));   // 2026-12-21 使用者「練完一式自動滾下一式 不要停」：從列表點哪一式，就從那一式一路往下練到總複習
