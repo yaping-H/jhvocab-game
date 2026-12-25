@@ -1620,6 +1620,22 @@
     d.addEventListener('click', close);
     return d;
   }
+  // 蓋印的畫面還開著（QXMAP_20261225）：結算的倒數先停，收下以後自動接下去；中途按過暫停、捲動過就不自動
+  let riteTill = 0;   // 馬上要出現的畫面（還沒畫出來）也算開著
+  const riteOn = () => Date.now() < riteTill || !!document.querySelector('.qx-rite');
+  function riteHold(box, stopAuto) {
+    let held = 0; const t0 = Date.now();
+    const iv = setInterval(() => {
+      const nb = box.isConnected && box.querySelector('.pr-actions button.primary');
+      if (!nb) return clearInterval(iv);
+      if (!held) {
+        if (!/秒後自動開始/.test(nb.textContent)) { if (Date.now() - t0 > 1500) clearInterval(iv); return; }   // 沒有倒數，或已經按了暫停
+        if (riteOn()) { held = 1; stopAuto(); nb.textContent = nb.dataset.label || '繼續下一組 ▶'; }
+        return;
+      }
+      if (!riteOn()) { held++; if (held > 5) { clearInterval(iv); nb.click(); } } else held = 1;   // 關掉後約 1 秒沒有下一個畫面才接下去
+    }, 200);
+  }
   // 清心術層數（3、7、15、30 印；2026-12-21 使用者）：三個網站一起用
   const QX_LV = [[3, 0.03, '第一層'], [7, 0.06, '第二層'], [15, 0.10, '第三層'], [30, 0.15, '練成']];
   const qxLvOf = n => QX_LV.filter(q => n >= q[0]).length;
@@ -1631,6 +1647,7 @@
     return `<div class="qx-gcap">清心印 <b style="color:#ffe08a">${n}</b> 枚${n > 30 ? '（30 格已經蓋滿，清心術練成）' : ''}</div><div class="qx-grid">${cells}</div>`;
   }
   // 得印時的畫面：每天都有（印格＋今天的獎品總結）；剛好升層，關掉後接升層儀式
+  const qxPart = () => { const m = load().qxm; return Array.isArray(m) && m[0] === ymd(); };   // 今天的印是走地圖做完 3 組拿的（還有別的組沒做）
   function qxShow(n, coins, items) {
     const L = qxLvOf(n), up = L > qxLvOf(n - 1) ? L : 0, nx = QX_LV.find(q => n < q[0]);
     const plain = !qxGame();   // 一般版（沒有對戰、靈魚池、稱號）：升層只寫心境，不提對戰（2026-12-21）
@@ -1640,7 +1657,7 @@
     const levelUp = () => qxRite({ n, up, lvName: QX_LV[up - 1][2], sub: `累積 <b>${n}</b> 枚清心印，清心術${up >= 4 ? '大成' : '更上一層'}。`, fx: fxOf(up),
       note: nx ? `再 ${nx[0] - n} 枚清心印升下一層` : '清心術已經練成了，清心印會繼續累積' });
     return qxRite({ n, grid: qxGrid(n), items: sumItems,
-      sub: (n === 1 ? (plain ? '今日複習全部完成，清心術開始修練！<br><small>每天做完複習就得 1 枚清心印，集滿就升層。</small><br>' : '今日複習全部完成，清心術開始修練！<br><small>清心術：對戰時受到的傷害會減少，層數越高減越多。</small><br>') : '今日複習全部完成，心更靜了一點。<br>') + lvLine,
+      sub: (n === 1 ? (plain ? '今日複習全部完成，清心術開始修練！<br><small>每天做完複習就得 1 枚清心印，集滿就升層。</small><br>' : '今日複習全部完成，清心術開始修練！<br><small>清心術：對戰時受到的傷害會減少，層數越高減越多。</small><br>') : '今日複習全部完成，心更靜了一點。<br>').replace('今日複習全部完成', qxPart() ? '地圖的今日複習完成' : '今日複習全部完成') + lvLine,
       note: up ? '🌟 清心術要突破了……' : '每天把到期的複習做完，就能再得 1 枚（不用背新字）', onClose: up ? () => setTimeout(levelUp, 400) : null });
   }
   window.QxRite = { show: qxShow, rite: qxRite, lv: qxLvOf, LV: QX_LV };
@@ -1776,17 +1793,30 @@
     } catch (e) { /* */ }
   }
   window.addEventListener('cnr:today', () => dayStamp());
-  function qxCheck() {
+  // QXMAP_20261225 map＝true：在學習地圖的「今日複習」站。那一站今天複習完 LM_RV_MAX 組就過關，所以清心印也照那個數給（以前要全部做完，待複習多的人走地圖永遠拿不到）；
+  // 先給的那天記在 qxm = [日期, 已經給了幾組的金幣]，之後把其他組也做完，補剩下那幾組的金幣，總數和一次做完一樣
+  function qxCheck(map) {
     dayStamp();
     let q; try { q = qxInfo(); } catch (e) { return; }
-    if (!q.M || q.D < q.M || q.got) return;
     const s = load(), t = ymd();
+    if (q.got) {
+      const m = Array.isArray(s.qxm) && s.qxm[0] === t ? +s.qxm[1] || 0 : 0;
+      if (m && q.M > m && q.D >= q.M) {
+        s.qxd[t] = q.M; delete s.qxm; save(s);
+        const add = QX_COIN * (Math.min(QX_MAXG, q.M) - Math.min(QX_MAXG, m));
+        if (add > 0 && qxGame() && Game.earn && Game.earn('qxy2:' + t, add)) toast(`🌸 今天的複習全部做完了，再送 💰 ${add.toLocaleString()} 金幣`, 3500);
+      }
+      return;
+    }
+    if (!q.M || q.D < (map === true ? Math.min(LM_RV_MAX, q.M) : q.M)) return;
     s.qxd = s.qxd || {}; if (s.qxd[t]) return;
+    const part = q.D < q.M; if (part) { s.qxm = [t, q.D]; q.M = q.D; }
     s.qxd[t] = q.M; save(s);
     if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0);
     const n = Object.keys(s.qxd).length;
     if (qxGame()) { try { Game.qxSeal(q.M, t, n); return; } catch (e) { /* */ } }
     // 一般版（沒有金幣）：一樣跳清心印的畫面，只是沒有金幣
+    riteTill = Date.now() + 1300;
     setTimeout(() => qxShow(n, 0), 900);
   }
   // 今天的複習：第幾次讀 → 從第一次背那天算起的第幾天
@@ -5063,7 +5093,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         marked = true; r.gst.marked = true; markDone(gr); if (wasNew) tbwSet(gr.ids, tb ? 1 : 0); if (r.p.lm && !/^rev/.test(r.p.lm.k)) lmMark(r.p.lm.d, r.p.lm.l, r.p.lm.k); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       }
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
-      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0); setTimeout(qxCheck, 0); };   // 第 4 個：這組的答對率（星錘霸主要看，2026-12-22）
+      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0); const mp = !!(r.p.lm && /^rev/.test(r.p.lm.k)); setTimeout(() => qxCheck(mp), 0); };   // 第 4 個：這組的答對率（星錘霸主要看，2026-12-22）
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
       // 一般｜遊戲：選遊戲時，有遊戲版的項目換成遊戲（同一個項目只出一次）；gmBase 把遊戲換回原本的項目名稱（記紀錄、判斷完成用）
       //   今天這一項遊戲沒打完（gmLost）、或上次一般版的錯題重練還沒練完：這一項今天就用一般版練完，不再回到遊戲（審查建議）
@@ -5716,7 +5746,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         const battleOffer = () => { if (battleOn) Battle.offer(words, gr.ids.map(id => byId.get(id)).filter(Boolean).map(toP)); };
         const duelBtn = false ? '<div style="text-align:center;margin:8px 0"><button class="btn" id="duelGo" style="font-size:17px;padding:10px 18px;border-color:#e0a526;background:#fff4d6;font-weight:700">🎮 聽寫遊戲挑戰</button></div>' : '';
         const duelBind = () => { const b = document.getElementById('duelGo'); if (b) b.onclick = () => duelSeg(r, gr, byId, 'result'); };
-        todayPing(); setTimeout(qxCheck, 900);   // 清心印：等這組的獎品都發完、結算畫面出來再看（2026-12-21）
+        todayPing(); { const mp = !!(r.p.lm && /^rev/.test(r.p.lm.k)); setTimeout(() => qxCheck(mp), 900); }   // 清心印：等這組的獎品都發完、結算畫面出來再看（2026-12-21）
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
           // 2026-12-19 使用者「遊戲只練了一題怎麼送拉霸」：這一組的練習真的做完（算讀完）才算天機寶鼎、連續三組、活動券；只玩遊戲不算
@@ -5766,6 +5796,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           }
         }
         // 學習地圖（2026-12-22 使用者試玩）：按鈕寫「繼續下一組」，按下去卻是文法 → 寫下一關的名字
+        if (!out.noAuto) { const b2 = out.bind; out.bind = (box, stopAuto) => { if (b2) b2(box, stopAuto); riteHold(box, stopAuto); }; }
         if (r.p.lm && !/^rev/.test(r.p.lm.k)) {
           const b1 = out.bind, lm = r.p.lm;
           out.bind = (box, stopAuto) => {
@@ -6511,6 +6542,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       : st.t === 'spk' ? ['⌛', '光陰沙'] : st.t === 'anim' || st.t === 'rq' ? ['🧩', '鑰匙拼圖'] : null;
     return J ? `<span class="lm-j${done ? ' ok' : ''}">${J[0]} ${J[1]}${done ? ' ✓' : ''}</span>` : '';
   }
+  // 複習站的「清心印」小牌子照實寫：那天真的拿到才打勾；今天沒有要複習的字就不寫
+  function lmQxJue(R, st, done, none) {
+    if (!done) return none ? '' : lmJue(st, false);
+    const at = +R.s[st.k] || 0; return (load().qxd || {})[at ? ymd(new Date(at)) : ymd()] ? lmJue(st, true) : '';
+  }
   const lmFinAll = (R, steps) => steps.every(st => lmOpt(st) || lmIsDone(R, st));
   const lmNext = (R, steps) => steps.find(st => !lmIsDone(R, st) && !(st.old && /^(rq|spk)$/.test(st.t)) && !(lmOpt(st) && (R.sk || {})[st.k]));   // JHMAP_20261225：已過關那幾段新加的跟讀、閱讀測驗是選做，不拉回去
   // 今天的份走完了：前一天的每一步都做完、而且是今天做完的，還沒按「還想多走一段」→ 停下來（皮皮紮營）
@@ -6858,7 +6894,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'rev') {
       const { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done), dn = gs.length - left.length, need = Math.max(0, Math.min(LM_RV_MAX, gs.length) - dn);
-      if (!left.length || !need) { lmMark(d, l, st.k); toast(!gs.length ? '今天沒有要複習的字 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); return lmGo(d, l); }
+      if (!left.length || !need) { lmMark(d, l, st.k); toast(!gs.length ? '今天沒有要複習的字 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); if (gs.length) qxCheck(true); return lmGo(d, l); }
       p.groups = left.slice(0, need); p.lm = lm; p.i0 = at ? at.i || 0 : 0;
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'pick') {   // 托福小說・自己選字：用閱讀器整章一路往下讀（有朗讀、點字查中文），點粗體字選要背的字（2026-12-23 使用者：和排好的字同一個介面）
@@ -7006,8 +7042,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (lmOpt(nx)) return '回地圖 ▶';
     return `下一關：${nx.ic || ''} ${nx.name} ▶`;
   }
-  async function lmGo(d, l) {
+  let lmBackN = 0; window.addEventListener('popstate', () => { lmBackN++; });
+  async function lmGo(d, l, w) {
     clearInterval(lmTimer);
+    if (w == null ? riteOn() : w >= 0) {   // 蓋印的畫面開著：收下才往下一站（這中間按了上一頁就不走）
+      if (w != null && w !== lmBackN) return;
+      if (riteOn()) { const n = lmBackN; return void setTimeout(() => lmGo(d, l, n), 400); }
+    }
     const steps = await lmRoute(d, l), s = lmSt(), R = lmRec(s, d, l);
     if (lmFinAll(R, steps)) return lmFinish(d, l, steps);
     const nx = lmNext(R, steps);
@@ -7225,7 +7266,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           ${doneP.length > 1 ? `<path d="${curve(doneP)}" fill="none" stroke="#8ce99a" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:14px;opacity:.85"/>` : ''}</svg>
         ${decs}
         ${vs.map((st, i) => `<button class="lm-n ${dn[i] ? 'done' : i === ni ? 'now' : 'todo'}${lmOpt(st) ? ' opt' : ''}" data-k="${esc(st.k)}" data-t="${st.t}" style="left:${pts[i][0]}%;top:${pts[i][1] - (i === ni ? 40 : 35)}px">
-          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.opt ? `<span class="lm-s">${dn[i] ? '做完 ✓' : '選做・' + esc(st.sub || '')}</span>` : st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : rvSub(st, dn[i]) ? `<span class="lm-s">${rvSub(st, dn[i])}</span>` : ''}${lmJue(st, dn[i])}</button>`).join('')}
+          <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.opt ? `<span class="lm-s">${dn[i] ? '做完 ✓' : '選做・' + esc(st.sub || '')}</span>` : st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : rvSub(st, dn[i]) ? `<span class="lm-s">${rvSub(st, dn[i])}</span>` : ''}${st.t === 'rev' ? lmQxJue(R, st, dn[i], rvNone) : lmJue(st, dn[i])}</button>`).join('')}
         ${showPip ? `<div class="lm-pip" style="left:${ni < 0 ? pipAt[0] : pipX}%;top:${pipAt[1] - (ni < 0 ? 100 : 40)}px">${LM_PIP}</div>` : ''}
         ${showPip && bub ? `<div class="lm-bub" style="${ni < 0 ? `left:${pipAt[0] + 8}%;top:${pipAt[1] - 98}px` : `left:${pipX}%;top:${pipAt[1] + 26}px;margin-left:0;transform:translateX(-50%)`}">${bub}</div>` : ''}
         ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 55}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
@@ -7264,6 +7305,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     root.querySelectorAll('[data-day]').forEach(b => { b.onclick = () => { const n = +b.dataset.day; lmVD = n === today ? null : { k: lmKey(d, l), n }; lmShow(head); }; });
     { const mb = root.querySelector('#lmMore'); if (mb) mb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.more = ymd(); R2.t = Date.now(); save(s2); lmVD = null; lmGo(d, l); }; }
     { const ab = root.querySelector('#lmAwayGo'); if (ab) ab.onclick = () => { const rv = steps.find(x => x.t === 'rev' && x.day === nx.day && !lmIsDone(R, x)) || steps.find(x => x.t === 'rev' && !lmIsDone(R, x)); lmRun(d, l, rv || nx); }; }
+    if (steps.some(x => x.t === 'rev' && R.s[x.k] && ymd(new Date(R.s[x.k])) === ymd())) setTimeout(() => { if (root.isConnected) qxCheck(true); }, 700);   // 今天的複習站已經過了、印還沒拿到：補給
     root.querySelector('#lmMap').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const st = steps.find(x => x.k === b.dataset.k); if (st) lmRun(d, l, st); };
     if (lmFinP) { const o = lmFinP; lmFinP = null; lmCeremony(l, o); }
     else if (fin && !R.fin && !lmFinBusy) { lmFinBusy = true; setTimeout(() => { lmFinBusy = false; lmFinish(d, l, steps); }, 300); }
