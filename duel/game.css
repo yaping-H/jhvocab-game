@@ -855,3 +855,5 @@ p {
 .sp-kbd div { display:flex; justify-content:center; gap:4px; }
 .sp-kbd button { flex:1 1 0; max-width:64px; height:48px; font:inherit; font-size:22px; font-weight:700; border-radius:7px; border:1px solid #3b5573; background:#16283d; color:#e8eef5; cursor:pointer; padding:0; touch-action:manipulation; }
 .sp-kbd button:active { background:#2c4a6b; }
+/* FIX1225 手機直拿：拼字格一行、中文另一行（長片語 traffic light 不會疊到「紅綠燈」） */
+@media(max-width:760px) and (orientation:portrait){ .question-card:has(.sp-boxes) .card-word, .question-card:has(.sp-boxes) .card-bottom { grid-column:1/-1; justify-content:center; } .question-card:has(.sp-boxes) .card-word { overflow:hidden; } }

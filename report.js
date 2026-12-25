@@ -123,7 +123,7 @@
     let y = innerHeight - low - h;
     for (let i = 0; i < 6; i++) {
       const me = { l: innerWidth - 10 - (el.offsetWidth || 50), r: innerWidth - 10, t: y, b: y + h };
-      const hit = [...document.querySelectorAll('#chestFloat, #nqPP, .novel-fs, #triFloat, #fab, .lm-foot')].map(o => o.getBoundingClientRect()).find(o => o.width && o.left < me.r && o.right > me.l && o.top < me.b + 6 && o.bottom > me.t - 6);
+      const hit = [...document.querySelectorAll('#chestFloat, #nqPP, .novel-fs, #triFloat, #fab, .lm-foot, .pr-kbd, .pr-tools')   /* FIX1225 螢幕鍵盤、答題按鈕 */].map(o => o.getBoundingClientRect()).find(o => o.width && o.left < me.r && o.right > me.l && o.top < me.b + 6 && o.bottom > me.t - 6);
       if (!hit) break;
       y = hit.top - h - 10;
     }

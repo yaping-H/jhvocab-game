@@ -3994,7 +3994,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       setTimeout(qxCheck, 0);   // 今天的複習之前就做完了（例如另一台）：補發
       top += '<div id="cnrTv"></div>';   // 今天的影片跟讀（加分項）
       top += left ? `<button class="btn primary big" id="cnrGo">▶ 開始複習（還有 ${left} 組）</button>`
-        : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。先到練習 app 加新的生字吧。</p>';
+        : p.groups.length ? '<button class="btn primary big" disabled>今日任務都完成了 🎉</button>' : '<p class="muted" style="margin:0">今天沒有要複習的字。可以按上面的「＋補充新字」背新的字。</p>';
       const nFr = p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);
       if (p.nFreshAll && !nFr) top += `<p class="muted small" style="margin:0">今天的新字目標（${p.goal} 個）達成了 👏 今天已背 ${p.doneNew} 個新字。</p>`;
       top += rvMoreBtn(p);   // 今天上限內的複習做完了、還有排到之後的：可以再多做一組
@@ -4339,7 +4339,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     // 關卡列：點關卡直接跳過去；上一組／下一組直接換組
     document.getElementById('cnrSteps').onclick = e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.gm) { if ((load().gm || '') !== b.dataset.gm) { gmSet(b.dataset.gm); toast(b.dataset.gm === 'g' ? gmTip() : '改回一般版：照排定的項目練', b.dataset.gm === 'g' ? 6000 : 2500); play(r.p, r.k, r.si || 0); } return; }   // 一般｜遊戲（從這一步重新開始）
+      if (b.dataset.gm) { if ((load().gm || '') !== b.dataset.gm) { gmSet(b.dataset.gm); toast(b.dataset.gm === 'g' ? '🎮 遊戲版：有遊戲的項目改用遊戲玩，沒打完就用一般版補' : '改回一般版：照排定的項目練', 2500);   /* FIX1225 */ play(r.p, r.k, r.si || 0); } return; }   // 一般｜遊戲（從這一步重新開始）
       if (b.dataset.xt) return toast('前面的練習都做完，就會開始段考練習');
       if (b.dataset.s != null) { if (r.tri) return; return play(r.p, r.k, +b.dataset.s); }   // 三倍積分挑戰中：不能跳步驟
       const nk = r.k + (+b.dataset.g);
@@ -4832,6 +4832,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       pr.style.position = 'relative'; rs.classList.add('cnr-rate-fl');
       const place = () => {
         if (rs.parentNode !== pr) pr.appendChild(rs);
+        if (pr.querySelector('.pr-big')) { rs.style.display = 'none'; return; } rs.style.display = '';   // 結算頁不顯示速度（2026-12-25 測試回報）
         const t = pr.querySelector('.pr-word') || pr.querySelector('.pr-bigzh') || pr.querySelector('.pr-blanks') || pr.querySelector('.pr-q'); if (!t) return;
         const P0 = pr.getBoundingClientRect(), h = rs.offsetHeight || 34;
         const fits = (el) => {   // 這一行的字右邊有沒有空位放速度
@@ -5114,7 +5115,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       #duelOv .dv-bar b{color:#ffd27a}
       #duelOv button{font:inherit;padding:6px 14px;border-radius:999px;border:1px solid #4b6584;background:#16283d;color:#fff;cursor:pointer;white-space:nowrap}
       #duelOv button.go{background:#e0a526;border-color:#e0a526;color:#111;font-weight:700}</style>
-      <div class="dv-bar"><span class="dv-msg">🎮 聽寫遊戲：${esc(gName(gr))}（贏了${r.gst && r.gst.wasNew ? '送 1 顆下品靈石' : '送 5,000 金幣'}）</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
+      <div class="dv-bar"><span class="dv-msg">🎮 聽寫遊戲：${esc(gName(gr))}${typeof Game !== 'undefined' && Game.earn ? `（贏了${r.gst && r.gst.wasNew ? (Game.addLs ? '送 1 顆下品靈石' : '') : '送 5,000 金幣'}）`.replace('（贏了）', '') : ''}</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
       <iframe src="duel/#w=${encodeURIComponent(JSON.stringify(ws))}" allow="autoplay" title="聽寫遊戲"></iframe>`;
     document.body.appendChild(ov);
     // 上面一排太寬把頁面撐寬時，遊戲照手機實際看得到的範圍擺，不會被切掉（2026-12-18）
