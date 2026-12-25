@@ -291,6 +291,20 @@
       o[F] = r;
     }
     const gm = [(x || {}).gpm, (y || {}).gpm].filter(Boolean).sort()[0]; if (gm) o.gpm = gm;
+    // WCLOCK_20261225 照字算：wc 每個字做得多的（一樣多取日期晚的、再取到期晚的）；wx 太簡單誰後改用誰的；wco 聯集；wct 今天的分組＝日期晚的，同一天用這台的、補上另一台多的字
+    { const cx = x || {}, cy = y || {}, ob = v => (v && typeof v === 'object' ? v : {});
+      const td = new Date(Date.now() + 864e5), mr = `${td.getFullYear()}-${String(td.getMonth() + 1).padStart(2, '0')}-${String(td.getDate()).padStart(2, '0')}`, fut = v => String(v || '') > mr;   // 時鐘調到未來的那台不算
+      if (cx.wc || cy.wc) { const r = { ...ob(cy.wc) }; for (const [w, u] of Object.entries(ob(cx.wc))) { const v = r[w]; if (!Array.isArray(u)) continue;
+          if (Array.isArray(v) && fut(u[1]) !== fut(v[1])) { if (fut(v[1])) r[w] = u; continue; }
+          if (!Array.isArray(v) || (+u[0] || 0) > (+v[0] || 0) || ((+u[0] || 0) === (+v[0] || 0) && (String(u[1] || '') > String(v[1] || '') || (String(u[1] || '') === String(v[1] || '') && String(u[2] || '') >= String(v[2] || ''))))) r[w] = u; } o.wc = r; }
+      if (cx.wx || cy.wx) { const r = { ...ob(cy.wx) }; for (const [w, u] of Object.entries(ob(cx.wx))) if (!r[w] || (+u[1] || 0) >= (+r[w][1] || 0)) r[w] = u; o.wx = r; }
+      if (cx.wco || cy.wco) { const r = {}; for (const q of [ob(cx.wco), ob(cy.wco)]) for (const [d, a] of Object.entries(q)) if (Array.isArray(a)) r[d] = [...new Set([...(r[d] || []), ...a])]; o.wco = r;
+        const dn = { ...ob(cy.done) }; for (const [k, v] of Object.entries(ob(cx.done))) dn[k] = typeof v === 'number' && typeof dn[k] === 'number' ? Math.max(v, dn[k]) : v; o.done = dn; }   // 兩台各做一部分：取大的
+      if (cx.wcp || cy.wcp) { const r = {}; for (const q of [ob(cx.wcp), ob(cy.wcp)]) for (const [w, a] of Object.entries(q)) if (Array.isArray(a)) r[w] = [...new Set([...(r[w] || []), ...a])].sort(); o.wcp = r; }
+      const tx = cx.wct && Array.isArray(cx.wct.g) && !fut(cx.wct.d) ? cx.wct : null, ty = cy.wct && Array.isArray(cy.wct.g) && !fut(cy.wct.d) ? cy.wct : null;
+      if (tx || ty) { if (!tx || !ty || tx.d !== ty.d) o.wct = !tx ? ty : !ty ? tx : tx.d > ty.d ? tx : ty;
+        else { const h = new Set(tx.g.flatMap(q => q.i || [])), g = tx.g.slice(), k = [...new Set([...(tx.k || []), ...(ty.k || [])])];
+          for (const q of ty.g) { const i = (q.i || []).filter(w => !h.has(w)); if (i.length) g.push({ ...q, i }); } o.wct = { d: tx.d, g, ...(k.length ? { k } : {}) }; } } }
     // 每天最多複習幾組（2026-12-22）：誰後改用誰的；今天多做幾組 rvmore＝[日期, n]：日期晚的，同一天取大的
     { const cx = x || {}, cy = y || {}; if (cx.rvcap_t || cy.rvcap_t) { const w = (+cx.rvcap_t || 0) >= (+cy.rvcap_t || 0) ? cx : cy; o.rvcap = +w.rvcap || 0; o.rvcap_t = +w.rvcap_t || 0; }
       const mm = [cx.rvmore, cy.rvmore].filter(v => Array.isArray(v) && typeof v[0] === 'string').sort((u, v) => (u[0] < v[0] ? 1 : u[0] > v[0] ? -1 : (+v[1] || 0) - (+u[1] || 0)))[0]; if (mm) o.rvmore = [mm[0], +mm[1] || 0]; }

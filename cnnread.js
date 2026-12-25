@@ -55,9 +55,11 @@
   function save(s) {
     // 只留 60 天內的完成紀錄
     const cut = ymd(new Date(Date.now() - 60 * 86400000));
-    try { rvFold(s, cut); } catch (e) { /* */ }   // 每組複習時鐘：清掉以前先記下做過幾次（2026-12-22）
+    try { rvFold(s, cut); } catch (e) { /* */ }
+    try { wcFold(s, cut); } catch (e) { /* */ }   // 每組複習時鐘：清掉以前先記下做過幾次（2026-12-22）
     for (const k of Object.keys(s.done)) if (k.slice(0, 10) < cut) delete s.done[k];
-    localStorage.setItem(KEY, JSON.stringify(s));
+    if (s.wco) for (const k of Object.keys(s.wco)) if (k < cut) delete s.wco[k];   // WCLOCK_20261225
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { localStorage.removeItem(KEY + '-prewc'); localStorage.setItem(KEY, JSON.stringify(s)); }   // 放不下：先丟掉換算前的備份
     ysSoon();   // 龜石、御時術、御字術：存檔一變就看看有沒有新的（2026-12-21）
   }
   const words = () => allW().filter(w => w.added);
@@ -108,7 +110,7 @@
     if (!window.JHEX) fs.push(JHEX_FILE);
     deckP = Promise.all([...fs.map(f => new Promise(res => {
       const sc = document.createElement('script'); sc.src = f; sc.onload = sc.onerror = () => res(); document.head.appendChild(sc);
-    })), supAuto()]).then(() => { _hyd = false; _dw = null; _aw = null; _ap = null; });
+    })), supAuto()]).then(() => { _hyd = false; _dw = null; _aw = null; _ap = null; wcDecks = true; });
     return deckP;
   }
   let _aw = null, _awRaw = null, _awBase = null, _dw = null, JCLIP = null, _awJ = null, jclipTry = '';
@@ -712,8 +714,9 @@
   const rvId = (d, g) => d + '|' + g;
   const rvFull = (v, n) => v != null && (v === true || v >= n);
   function rvIdx(s) {   // 'd|g' → [[做的日期, 值]…]（照日期排）；學的那天自己不算
-    const m = new Map();
+    const m = new Map(), own = new Set(); for (const [c, a] of Object.entries(s.wco || {})) for (const id of a || []) own.add(c + '|' + id);
     for (const [key, v] of Object.entries(s.done || {})) {
+      if (own.has(key)) continue;   // 照字算以後寫的：每個字自己記了
       const j = key.lastIndexOf('|'); if (j < 21) continue;
       const c = key.slice(0, 10), d = key.slice(11, j); if (!(c > d)) continue;
       const id = rvId(d, key.slice(j + 1)); let a = m.get(id); if (!a) m.set(id, (a = []));
@@ -751,18 +754,6 @@
     if (x) { (s.gp0 = s.gp0 || {})[id] = x; L.dirty = true; }   // 記下來（之後完成紀錄被清掉也不會倒退）
     return x;
   };
-  // 這組的時鐘：{ fin 複習完了, k 做過幾次, due 下次到期, skipT 今天按了跳過 }（只算今天以前的；今天做的在清單上打勾）
-  // L＝{ days, mi }：改規則那天以前就有、但 gp0 沒記到的組（例如之後才同步進來），照舊排程在改規則那天的位置算
-  function rvGroup(s, ix, d, g, t, L) {
-    const id = rvId(d, g);
-    if (rvEasy(s, id)) return { fin: true, easy: true };
-    const b0 = rvBase(s, d, id, L), ev = rvEv(s, ix, id);
-    if (!b0 && !ev.length && d < (s.gpm || '') && d < rvAdd(t, -60)) return { fin: true };   // 改規則以前、60 天前學的、舊排程也推不出來、什麼紀錄都沒有：當作複習完了，不要一次全跑出來（改規則以後學的組不會這樣丟掉）
-    const [k, l, nx] = rvStep(b0, d, ev, t);
-    const skipT = (((s.rvx || {})[id] || {}).s || []).includes(t);
-    if (k >= RV_N) return { fin: true, k };
-    return { k, due: nx || rvAdd(l, rvGap(k)), skipT };
-  }
   // 舊存檔第一次用新規則：照舊的排程推出每組現在的位置，記進 s.gp0（只補沒有的）
   function rvMigrate(s, batches, days, t, keep) {
     const nT = days.indexOf(t); if (nT < 0) return false;
@@ -792,30 +783,137 @@
     for (const k of Object.keys(s.done || {})) set.add(k.slice(0, 10));
     return [...set].sort();
   }
-  // 今天的複習組（排在新單字後面）：今天學的（第一天）→ 待補（越久的越前面）→ 今天到期的（照第幾次、日期）
-  function rvPlan(s, batches, t, keep, due, groups, days) {
-    const ix = rvIdx(s), list = [], B = new Map(), L = rvL(s, days);
-    const bOf = (d, stage, late) => { const key = d + '|' + stage + '|' + (late ? 1 : 0); let b = B.get(key); if (!b) { b = { date: d, stage, ids: [], late }; B.set(key, b); } return b; };
+  /* ── WCLOCK_20261225 複習照字算（使用者「那我們算字吧」；答錯照樣往後排，當天錯題重練照舊，不另外記）──
+     背新字照舊一組一組；複習時每個字有自己的時間，每天到期的字湊 10 個一組。間隔不變（隔 1、2、3、8 天＝第 2、4、7、15 天）。
+     s.wc  = { 字編號: [做過幾次, 最後日期, 下次到期] }（做滿 4 次＝[4, 日期]）。沒有這一欄的字照它原本那組的時鐘（gp0＋done）推，所以舊進度不會不見。
+     s.wct = { d: 今天, g: [{ i: [字編號…], k: 第幾次, u: 最早到期 }], k: [今天跳過的字] }：今天的分組，一天只排一次，做完一組其他組不會重新洗牌。
+     s.wx  = { 字編號: [1 太簡單／0 救回來, 時間] }。
+     s.wcp = { 字編號: [做的日期…] }：這一頁推不準原本時鐘時（電腦版分組資料不在、字庫沒載到）做的複習，先記日期，等推得準的頁面再算進去。
+     做完照樣寫 done「今天|學的日期|第幾組」＝這組今天複習了幾個字（成長頁、修練點、電腦版照舊讀得到；換回舊程式也接得上），
+     算過的記在 s.wco = { 日期: ['學的日期|組'] }，推時鐘時不再算一次；不在 wco 裡的（電腦版、舊版網頁做的）算過一次就記進去。 */
+  const wcFin = c => !c || c[0] >= RV_N;
+  const wcStep = (c, t) => { const k = c[0] + 1; return k >= RV_N ? [RV_N, t] : [k, t, rvAdd(t, rvGap(k))]; };
+  let wcDecks = false;   // 大字庫載好了沒（還沒載好就不知道哪些字劃掉了，先不要存）
+  function wcCtx(s) {   // 跟 plan() 用同一套分批、學習日、劃掉的字
+    const sk = skipSet(s), lemOf = sk.size ? new Map(allP().map(w => [w.id, w.w])) : null;
+    return { batches: s.studio ? studioBatches(s).out : (s.learn || {}), days: rvDays(s), keep: id => !lemOf || !sk.has(lemOf.get(id)) };
+  }
+  // 每個字現在的時鐘：C 字 → [k, 最後日期, 下次到期]；pos 字 → 原本是哪天第幾組第幾個
+  function wcSync(s, batches, t, keep, days) {
+    const sk = skipSet(s), ready = wcDecks || !sk.size, wcp = s.wcp || {}, mr = rvAdd(t, 1);
+    const sure = !sk.size || (wcDecks && (() => { const A = allP(), W = new Set(A.map(w => w.w)); if ([...sk].every(w => W.has(w))) return true; const I = new Set(A.map(w => w.id)); return Object.values(batches).every(a => (a || []).every(id => !id || I.has(id))); })());   // 劃掉的字都認得出來（字庫沒載到、補充包沒解鎖就認不出，組會切錯）才把時鐘存下來
+    const mat = sure && (!s.studio || !!(window.CNN && window.CNN.drill));   // 和電腦版連線的人：有電腦版分組資料的頁面才把時鐘存下來
+    const ix = rvIdx(s), L = rvL(s, days), C = new Map(), pos = new Map(), wx = s.wx || {}; let wc = s.wc || {}, ch = false;
     for (const d of Object.keys(batches).sort()) {
       if (d > t) continue;
       const ids = (batches[d] || []).filter(keep);
-      for (let k = 0, g = 0; k < ids.length; k += SIZE, g++) {
-        const gi = ids.slice(k, k + SIZE);
-        if (d === t) { list.push({ o: [0, '', ''], b: bOf(d, 1, false), g, ids: gi }); continue; }
-        const r = rvGroup(s, ix, d, g, t, L);
-        if (r.fin || r.skipT || r.due > t) continue;
-        const late = r.due < t;
-        list.push({ o: [late ? 1 : 2, late ? r.due : String(r.k), d], b: bOf(d, r.k + 2, late), g, ids: gi, rk: r.k, rdue: r.due });
+      for (let a = 0, g = 0; a < ids.length; a += SIZE, g++) {
+        const gi = ids.slice(a, a + SIZE), id = rvId(d, g), easy = d < t && rvEasy(s, id), ev = d < t ? rvEv(s, ix, id) : []; let base = null;
+        gi.forEach((w, i) => {
+          if (!w || pos.has(w)) return;
+          pos.set(w, { d, g, i, id });
+          if (easy || (wx[w] && +wx[w][0])) { C.set(w, [RV_N, '']); return; }
+          let c = Array.isArray(wc[w]) ? wc[w] : null;
+          if (!c) {
+            if (d === t) { C.set(w, [0, t, rvAdd(t, 1)]); return; }
+            if (!base) {
+              const b0 = rvBase(s, d, id, L);
+              if (!b0 && !ev.length && d < (s.gpm || '') && d < rvAdd(t, -60)) base = [RV_N, d];
+              else { const [k, l, nx] = rvStep(b0, d, ev, t); base = k >= RV_N ? [RV_N, l] : [k, l, nx || rvAdd(l, rvGap(k))]; }
+            }
+            c = base;
+            if (mat) { if (!s.wc) { wcKeep(); s.wc = wc = {}; } wc[w] = c.slice(); ch = true; }
+          }
+          if (c[1] > mr) { c = [Math.max(0, c[0] - 1), rvAdd(t, -1), t]; if (wc[w]) { wc[w] = c; ch = true; } }   // 日期調到未來時做的：退回那一次，今天再複習
+          const pn = Array.isArray(wcp[w]) ? wcp[w].map(x => [x, true]) : [];
+          for (const [x, v] of pn.length ? rvSort([...ev, ...pn]) : ev) {   // 別處（電腦版、舊版網頁）做完的這組、還沒算的日期
+            if (x > t || wcFin(c) || x <= c[1] || c[2] > x || !rvOk(v)) continue;
+            c = wcStep(c, x); if (wc[w]) { wc[w] = c; ch = true; }
+          }
+          C.set(w, c);
+        });
+        if (mat && !easy && ev.length) for (const [x, v] of ix.get(id) || []) { if (x > t || !rvOk(v)) continue; const o = ((s.wco = s.wco || {})[x] = s.wco[x] || []); if (!o.includes(id)) { o.push(id); ch = true; } }   // 算過了：之後劃字、組裡換了字也不會再算到別的字頭上
       }
     }
-    list.sort((x, y) => x.o[0] - y.o[0] || (x.o[1] < y.o[1] ? -1 : x.o[1] > y.o[1] ? 1 : 0) || (x.o[2] < y.o[2] ? -1 : x.o[2] > y.o[2] ? 1 : 0) || x.g - y.g);
-    for (const x of list) {
-      if (!due.includes(x.b)) due.push(x.b);
-      x.b.ids.push(...x.ids);
-      const dn = s.done[`${t}|${x.b.date}|${x.g}`];
-      groups.push({ b: x.b, g: x.g, ids: x.ids, done: rvFull(dn, x.ids.length), rv: x.b.stage > 1 ? { id: rvId(x.b.date, x.g), k: x.rk, due: x.rdue } : null });
+    return { C, pos, ready, mat, ch: ch || !!(L && L.dirty) };
+  }
+  function wcKeep() { try { const raw = localStorage.getItem(KEY); if (raw && !localStorage.getItem(KEY + '-prewc')) localStorage.setItem(KEY + '-prewc', raw); } catch (e) { /* 放不下就算了，舊欄位都還在 */ } }   // 換算以前先留一份舊存檔在這台
+  // 到期的字湊組：同一次數、同一種（課本／其他，練習表不同）放一起；原本整組 10 個的維持原組（同一段故事），零頭照到期日、學的順序湊 10 個
+  function wcPack(ws, C, pos, tbw) {
+    const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0), P = new Map(), out = [];
+    for (const w of ws) { const v = tbw[w], key = C.get(w)[0] + (v == null ? 'u' : +v === 1 ? 'b' : 'g'); (P.get(key) || P.set(key, []).get(key)).push(w); }
+    const put = a => out.push({ i: a, k: C.get(a[0])[0], u: a.reduce((m, w) => (C.get(w)[2] < m ? C.get(w)[2] : m), '9999') });
+    for (const a of P.values()) {
+      a.sort((x, y) => { const p = pos.get(x), q = pos.get(y); return cmp(C.get(x)[2], C.get(y)[2]) || cmp(p.d, q.d) || p.g - q.g || p.i - q.i; });
+      const G = new Map(); for (const w of a) { const id = pos.get(w).id; (G.get(id) || G.set(id, []).get(id)).push(w); }
+      const rest = []; for (const w of a) { const x = G.get(pos.get(w).id); if (x.length < SIZE) rest.push(w); else if (x[0] === w) put(x); }
+      for (let i = 0; i < rest.length; i += SIZE) put(rest.slice(i, i + SIZE));
     }
-    return !!(L && L.dirty);
+    return out;
+  }
+  // 今天的分組：排過就照排好的；後來才出現的到期字（另一台同步進來、救回來的）接在後面
+  function wcToday(s, X, t) {
+    const { C, pos, ready } = X, W = s.wct && s.wct.d === t && Array.isArray(s.wct.g) ? s.wct : { d: t, g: [] }, had = new Set(W.g.flatMap(x => x.i || []));
+    const add = [...C].filter(([w, c]) => !had.has(w) && !wcFin(c) && c[2] <= t && c[1] < t).map(x => x[0]);
+    const D = new Map();   // 今天在別處做完的（電腦版、換新版以前）：照原本那組列成已完成，才會算進今天的量
+    for (const [w, c] of C) { if (had.has(w) || c[1] !== t || !c[0]) continue; const p = pos.get(w); if (p.d === t || (((s.rvx || {})[p.id] || {}).s || []).includes(t) || (W.k || []).includes(w)) continue; (D.get(p.id) || D.set(p.id, []).get(p.id)).push(w); }
+    if (add.length || D.size) { const g = [...W.g, ...[...D.values()].map(i => ({ i, k: C.get(i[0])[0] - 1, u: t })), ...wcPack(add, C, pos, s.tbw || {})], N = { ...W, d: t, g }; if (ready) { s.wct = N; X.ch = true; } return N; }
+    return W;
+  }
+  // 做完（或跳過）一組：組裡今天到期、還沒做的字各自往後排
+  function wcMark(s, ids, t, skip) {
+    const { batches, days, keep } = wcCtx(s), { C, pos, mat } = wcSync(s, batches, t, keep, days), n = new Map(), hit = [];
+    if (mat && !s.wc) { wcKeep(); s.wc = {}; }
+    for (const w of ids) {
+      const c = C.get(w); if (wcFin(c) || c[1] >= t || c[2] > t) continue;
+      if (mat || (s.wc || {})[w]) s.wc[w] = wcStep(c, t); else (s.wcp = s.wcp || {})[w] = [...new Set([...(s.wcp[w] || []), t])].sort();
+      hit.push(w); const id = pos.get(w).id; n.set(id, (n.get(id) || 0) + 1);
+    }
+    if (skip) {
+      if (!s.wct || s.wct.d !== t) s.wct = { d: t, g: [] };
+      s.wct.k = [...new Set([...(s.wct.k || []), ...hit])];
+      const S = new Set(s.wct.g.flatMap(x => x.i || [])), i = hit.filter(w => !S.has(w)); if (i.length) s.wct.g.push({ i, k: 0, u: t });
+    } else for (const [id, m] of n) {
+      const o = ((s.wco = s.wco || {})[t] = s.wco[t] || []), key = `${t}|${id}`;
+      s.done[key] = Math.min(SIZE, (o.includes(id) ? +s.done[key] || 0 : 0) + m); if (!o.includes(id)) o.push(id);
+    }
+    return n.size;
+  }
+  const wcSkN = (s, t) => {   // 今天跳過／標太簡單的組數（算進今天的量）
+    if (!s.wct || s.wct.d !== t) return 0;
+    const K = new Set(s.wct.k || []), wx = s.wx || {}, off = w => K.has(w) || (wx[w] && +wx[w][0] && ymd(new Date(+wx[w][1])) === t);
+    return s.wct.g.filter(x => (x.i || []).length && x.i.every(off)).length;
+  };
+  // 60 天前的紀錄清掉以前，把每組最慢的那個字記回 s.gp0：萬一要換回舊程式，不會又從頭排
+  function wcFold(s, cut) {
+    const ids = new Set(); for (const [d, a] of Object.entries(s.wco || {})) if (d < cut) for (const id of a) ids.add(id);
+    if (!ids.size) return;
+    const t = ymd(), { batches, days, keep } = wcCtx(s), { C, pos } = wcSync(s, batches, t, keep, days), M = new Map(), gp = (s.gp0 = s.gp0 || {});
+    for (const [w, c] of C) { const id = pos.get(w).id, m = M.get(id); if (ids.has(id) && c[1] && (!m || c[0] < m[0])) M.set(id, c); }
+    for (const [id, c] of M) if (!Array.isArray(gp[id]) || c[0] > (+gp[id][0] || 0)) gp[id] = c.slice();
+  }
+  const wcLeft = gr => { try { const s = load(), t = ymd(), { batches, days, keep } = wcCtx(s), { C } = wcSync(s, batches, t, keep, days); return gr.ids.some(w => { const c = C.get(w); return !wcFin(c) && c[1] < t && c[2] <= t; }); } catch (e) { return !gr.done; } };   // 這組今天還有沒複習的字
+  // 今天的複習組（排在新單字後面）：今天學的（第一天）→ 待補（越久的越前面）→ 今天到期的（照第幾次、日期）
+  function rvPlan(s, batches, t, keep, due, groups, days) {
+    const X = wcSync(s, batches, t, keep, days), W = wcToday(s, X, t), C = X.C, used = new Set(), no = {};
+    const td = (batches[t] || []).filter(keep); let b = null;
+    for (let k = 0, g = 0; k < td.length; k += SIZE, g++) {
+      const ids = td.slice(k, k + SIZE); if (!b) { b = { date: t, stage: 1, ids: [], late: false }; due.push(b); }
+      b.ids.push(...ids); groups.push({ b, g, ids, done: rvFull(s.done[`${t}|${t}|${g}`], ids.length), rv: null });
+    }
+    const K = new Set(W.k || []);
+    const ok = w => { if (used.has(w) || K.has(w) || !keep(w) || !C.has(w)) return false; const c = C.get(w); return c[1] === t || (!wcFin(c) && c[2] <= t); };   // 劃掉的、太簡單的、已經不用今天做的：不列
+    const L = W.g.map((x, j) => ({ x, j, late: x.u < t })).sort((p, q) => q.late - p.late || (p.late ? (p.x.u < q.x.u ? -1 : p.x.u > q.x.u ? 1 : 0) : 0) || p.x.k - q.x.k || p.j - q.j);
+    b = null;
+    for (const { x, late } of L) {
+      const ids = x.i.filter(ok); if (!ids.length) continue; ids.forEach(w => used.add(w));
+      const st = x.k + 2, nk = st + (late ? 'L' : '');
+      if (!b || b.stage !== st || b.late !== late) { b = { date: '', stage: st, ids: [], late }; due.push(b); }
+      const g = no[nk] = no[nk] == null ? 0 : no[nk] + 1;
+      b.ids.push(...ids);
+      groups.push({ b, g, ids, done: ids.every(w => C.get(w)[1] === t), rv: { id: 'w', k: x.k, due: x.u } });
+    }
+    return X.ch;
   }
   // 完成紀錄要被清掉之前（60 天）：照跟 rvGroup 一樣的算法（含跳過），把 cut 以前的算進 s.gp0，時鐘不會倒退
   function rvFold(s, cut) {
@@ -835,7 +933,7 @@
   // ⋯ 選單：跳過這次／這組太簡單（都先確認一次）
   function rvMenu(gr, after) {
     if (!gr || !gr.rv) return;
-    const id = gr.rv.id, nm = gName(gr);
+    const nm = gName(gr);
     const w = document.createElement('div'); w.className = 'cnr-dlg';
     w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">${esc(nm)}</div>
       <p class="muted small" style="margin:6px 0 10px">${gr.b.late ? '這組的複習在等你補。' : '這組今天要複習。'}覺得太簡單可以跳過：</p>
@@ -850,9 +948,9 @@
       const b = e.target.closest('button[data-a]'); if (!b) return;
       const a = b.dataset.a; if (a === 'x') return close();
       if (!confirm(a === 'skip' ? `確定跳過「${nm}」這次的複習？（這次不給獎勵）` : `確定「${nm}」太簡單，之後都不用再複習？`)) return;
-      const s = load(), x = ((s.rvx = s.rvx || {})[id] = s.rvx[id] || {}), t = ymd();
-      if (a === 'skip') { x.s = [...new Set([...(x.s || []), t])].sort(); }
-      else x.e = [1, Date.now()];
+      const s = load(), t = ymd();
+      if (a === 'skip') wcMark(s, gr.ids, t, true);
+      else { const now = Date.now(); s.wx = s.wx || {}; for (const w of gr.ids) s.wx[w] = [1, now]; }
       save(s);
       if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0);
       close(); toast(a === 'skip' ? '跳過這次了，下一次照時間排' : '這組不用再複習了', 2500);
@@ -864,9 +962,22 @@
   function rvEasyList(s) {
     const out = [];
     for (const [id, x] of Object.entries(s.rvx || {})) if (x && x.e && +x.e[0]) out.push(id);
-    return out.sort();
+    const T = new Set(); for (const e of Object.values(s.wx || {})) if (e && +e[0]) T.add(+e[1]);
+    return [...out.sort(), ...[...T].sort((a, b) => a - b).map(x => 'w|' + x)];
+  }
+  function rvEasyLab(id) {
+    if (!id.startsWith('w|')) return `${id.slice(5, 10).replace('-', '/')} 第 ${+id.slice(11) + 1} 組`;
+    const by = new Map(allP().map(w => [String(w.id), w.w])), a = Object.entries(load().wx || {}).filter(([, e]) => e && +e[0] && +e[1] === +id.slice(2)).map(([w]) => by.get(w)).filter(Boolean);
+    return a.length ? `${a[0]}${a.length > 1 ? ` 等 ${a.length} 個字` : ''}` : '這組字';
   }
   function rvUnEasy(id) {
+    if (id.startsWith('w|')) {
+      const s = load(), now = Date.now(), ws = Object.entries(s.wx || {}).filter(([, e]) => e && +e[0] && +e[1] === +id.slice(2)).map(([w]) => w);
+      for (const w of ws) s.wx[w] = [0, now];
+      save(s);
+      if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0);
+      return;
+    }
     const s = load(), x = ((s.rvx = s.rvx || {})[id] = s.rvx[id] || {});
     x.e = [0, Date.now()]; save(s);
     if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0);
@@ -1138,9 +1249,10 @@
   function rvCap(s, t, due, groups) {
     const cap = rvCapN(s, t), out = { cap, n: 0 };
     const R = groups.filter(g => g.rv);
-    if (R.length <= cap && !Object.keys(s.rvx || {}).length) return out;
+    const ws = wcSkN(s, t);
+    if (R.length + ws <= cap && !Object.keys(s.rvx || {}).length) return out;
     const sk = new Set(); for (const [id, x] of Object.entries(s.rvx || {})) if (x && (((x.s || []).includes(t)) || (x.e && +x.e[0] && ymd(new Date(+x.e[1])) === t))) sk.add(id);   // 今天跳過／標太簡單的組也算今天的量（2026-12-22 實測回饋），不從之後補進來
-    let used = R.filter(g => g.done).length + sk.size;
+    let used = R.filter(g => g.done).length + sk.size + ws;
     const drop = new Set();
     for (const g of R) { if (g.done) continue; if (used < cap) used++; else drop.add(g); }
     if (!drop.size) return out;
@@ -1487,7 +1599,8 @@
         if (part.some(id => set.has(id)) && part.every(id => read.has(id))) s.done[`${t}|${t}|${g}`] = part.length;
       }
       gr.newIds = []; gr.isNew = false; gr.learned = true; gr.learnedNow = true;
-    } else if (!gr.b.all) s.done[`${t}|${gr.b.date}|${gr.g}`] = gr.ids.length;
+    } else if (gr.rv) wcMark(s, gr.ids, t);
+    else if (!gr.b.all) s.done[`${t}|${gr.b.date}|${gr.g}`] = gr.ids.length;
     save(s);
     gr.done = true;
   }
@@ -4515,7 +4628,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     };
     // 今日任務：每組右上角「✂ 劃字」，點了才先列出單字劃掉太簡單的；點組的其他地方就直接開始
     if (tab === 'today') gqEasyUI();   // 標成太簡單的文法（每一式＋之前整段的），可以救回來
-    if (tab === 'today') { try { const ez = rvEasyList(load()); if (ez.length) { const box = document.createElement('div'); box.className = 'cnr-easy'; box.innerHTML = `🚫 標成太簡單、不再複習的組：${ez.map(id => `<button data-rv="${esc(id)}">${esc(id.slice(5, 10).replace('-', '/'))} 第 ${+id.slice(11) + 1} 組 ↩︎</button>`).join('')}`; (document.getElementById('cnrList') || document.body).appendChild(box); box.querySelectorAll('button[data-rv]').forEach(x => (x.onclick = () => { if (!confirm('把這組救回來，照時間繼續複習？')) return; rvUnEasy(x.dataset.rv); showList('', 'today'); })); } } catch (e) { /* */ } }
+    if (tab === 'today') { try { const ez = rvEasyList(load()); if (ez.length) { const box = document.createElement('div'); box.className = 'cnr-easy'; box.innerHTML = `🚫 標成太簡單、不再複習的組：${ez.map(id => `<button data-rv="${esc(id)}">${esc(rvEasyLab(id))} ↩︎</button>`).join('')}`; (document.getElementById('cnrList') || document.body).appendChild(box); box.querySelectorAll('button[data-rv]').forEach(x => (x.onclick = () => { if (!confirm('把這組救回來，照時間繼續複習？')) return; rvUnEasy(x.dataset.rv); showList('', 'today'); })); } } catch (e) { /* */ } }
     document.querySelectorAll('.cnr-g').forEach(b => (b.onclick = e => { Speech.unlock(); if (b.dataset.gv) { const g = gvNow.find(x => x.key === b.dataset.gv); if (e.target.closest('.cnr-more')) gvMenu(g); else gvPlay(g); return; } if (e.target.closest('.cnr-more')) { rvMenu(list.groups[+b.dataset.i], () => showList('', 'today')); return; } if (e.target.closest('.cnr-cut')) pickNew(list, +b.dataset.i); else if (tab === 'new' && deckSel() === 'sup') pickNew(list, +b.dataset.i, 'new'); else play(list, +b.dataset.i); }));   // 補充包：點組先看字、可以劃掉（2026-12-15 使用者）
     if (tab === 'new') {   // 捲到第一組還沒背的
       const k = allF.findIndex(g => g.isNew), el = document.querySelector(`.cnr-g[data-i="${k}"]`);
@@ -5142,7 +5255,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const wasNew = !!(gr.newIds && gr.newIds.length);
       const rvM = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1;   // 今天的複習組（練習模式預設不同）
       // rv：今天到期的複習組、而且今天還沒練完過（2026-12-21：重練、單字庫裡的舊組不算今天的組數，免得刷鑰匙拼圖）
-      const rv = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1 && (() => { const dn = (load().done || {})[`${ymd()}|${gr.b.date}|${gr.g}`]; return dn == null || (dn !== true && dn < gr.ids.length); })();
+      const rv = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1 && wcLeft(gr);
       if (spComboG !== gr.ids.join(',')) { spComboG = gr.ids.join(','); spCombo = 0; }   // 聽寫連對：每一組重新算（同一組離開再回來接著算）
       r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, rv, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
       try { r.xt = !!exOpt(r, gr, wasNew, byId); } catch (e) { r.xt = false; }   // 這一組最後有段考練習：步驟列多顯示一項
