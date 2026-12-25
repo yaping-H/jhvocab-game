@@ -649,6 +649,7 @@ const Game = (() => {
     G.spq = (G.spq || 0) + (q || 0);
     if (G.spq >= SPIN_Q) { G.spins = (G.spins || 0) + 1; G.spq = 0; r.spin = 1; }
     else r.reason = `天機寶鼎題數：${G.spq} / ${SPIN_Q}，練下一組新單字會接著算。`;
+    if (typeof acc === 'number' && (q || 0) >= 10 && !r.t2) { G.tickets.push({ g: 'cnr', title: '單字練習', acc: Math.min(1, Math.max(0, acc)), d: today(), id: 'c' + Date.now().toString(36) }); r.ticket = 1; }   // TK1_20261225 地圖、今日任務練完一組新單字：1 張活動券（和單字術一樣）
     save(true);
     return r;
   }
