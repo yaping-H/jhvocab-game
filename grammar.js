@@ -2577,12 +2577,13 @@ window.Gram = (() => {
     return shuf(out); }
   let cgP = null;
   const cgLoad = () => (window.CatchGame ? Promise.resolve() : cgP || (cgP = new Promise(res => { const t = document.createElement('script'); t.src = 'catch.js?v=' + Date.now().toString(36).slice(0, -3); t.onload = () => res(); t.onerror = () => { cgP = null; res(); }; document.head.appendChild(t); })));
-  async function playCatch(v, a, back) {
+  // FG_20261225 opt：{ fs 只出這幾式, title, done 看完成績後, label }（地圖念完今天的文法）
+  async function playCatch(v, a, back, opt = {}) {
     clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
     await cgLoad(); if (!window.CatchGame) return alert('遊戲載入失敗，請檢查網路後再試一次');
     const key = cgKey(v, a), gm = hasGame() && Game.earn, t0 = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
     const used = () => { const c = st().cgd; return c && c.d === t0() ? c.n || 0 : 0; };
-    const mk = () => { const cf = st().cgf || {}; return cgItems(v, a).map(x => Object.assign(x, { again: !!cf[x.id + ':' + x.fi] })); };
+    const mk = () => { const cf = st().cgf || {}; return (opt.fs ? CatchGame.fromGram({ MOVES }, opt.fs, 10) : cgItems(v, a)).map(x => Object.assign(x, { again: !!cf[x.id + ':' + x.fi] })); };
     let paid = false, on = false, rnd = 0, five = false, loot = [];
     const fresh1 = () => { paid = false; five = false; loot = []; on = !!gm && used() < CG_DAY; const left = CG_DAY - used(); return { items: mk(), best: (st().cgb || {})[key] || 0, note: !gm ? '' : on ? `今天還有 ${left} 局有金幣和寶物。連對 5 題掉寶石，10 題全對再送靈石！` : '今天的 3 局獎勵拿完了，現在挑戰最高分！' }; };
     const count = () => { if (paid) return; paid = true; const g = st(); rnd = used() + 1; g.cgd = { d: t0(), n: rnd }; O.set(g); };   // 接對第一題才算用掉一局
@@ -2591,7 +2592,7 @@ window.Gram = (() => {
     const fin = r => { const g = st(); if (r.score > ((g.cgb || {})[key] || 0)) { g.cgb = Object.assign({}, g.cgb, { [key]: r.score }); }
       const cf = Object.assign({}, g.cgf); r.items.forEach(x => { if (x.ok) cf[x.key.split('|')[1]] = 1; });
       const cw = Object.assign({}, g.cgw), now = Date.now(); r.items.filter(x => x.seen).sort((x, y) => y.ok - x.ok).forEach(x => { const k = x.key.split('|')[1]; if (!x.ok) cw[k] = [1, now]; else if (cw[k]) cw[k] = [0, now]; }); g.cgw = cw; g.cgf = cf; O.set(g); };
-    CatchGame.run(null, Object.assign({ title: lesName(v, a) + ' 文法', hero: gm && Game.heroPic ? (() => { try { return Game.heroPic(5); } catch (e) { return ''; } })() : '',
+    CatchGame.run(null, Object.assign({ title: opt.title || lesName(v, a) + ' 文法', doneLabel: opt.label, hero: gm && Game.heroPic ? (() => { try { return Game.heroPic(5); } catch (e) { return ''; } })() : '',
       say: s => { const S = SP(); return S ? S.say(s, 0.85) : null; }, hush: () => { const S = SP(); if (S) S.stop(); },
       earn: gm ? (it, n) => { if (!on || (!paid && used() >= CG_DAY)) { on = false; return 0; } count();
         const g = st(), k = it.id + ':' + it.fi; if (!(g.cgf || {})[k]) { g.cgf = Object.assign({}, g.cgf, { [k]: 1 }); O.set(g); }   // 接到就記，中途離開也不會每天都領第一次的價錢
@@ -2603,7 +2604,7 @@ window.Gram = (() => {
         if (loot.length) h = `<p class="cg-why" style="text-align:center">得到 ${loot.join('、')}</p>`;
         if (gm) { const left = CG_DAY - used(); h += `<p class="cg-c" style="margin-bottom:12px">${left > 0 ? `今天還有 ${left} 局有金幣和寶物` : '今天的 3 局獎勵拿完了，再來就是衝最高分'}</p>`; }
         return h; },
-      remake: fresh1, onSave: fin, onDone: bk, onQuit: r => { fin(r); bk(); } }, items));
+      remake: fresh1, onSave: fin, onDone: () => (opt.done ? setTimeout(() => { if (root && root.isConnected) opt.done(); }, 300) : bk()), onQuit: r => { fin(r); bk(); } }, items));
   }
   /*arc1223*/ // 三個小遊戲（2026-12-23）：遊戲本體在 arcade.js。純玩：不算練完、不動今日任務，不給修練點
   //   存檔和「接答案」共用：最高分 g.cgb['s|'／'p|'／'w|'＋…]、每天有獎勵的 3 局 g.cgd（四個遊戲加起來）、接錯的式 g.cgw
@@ -2637,7 +2638,7 @@ window.Gram = (() => {
       onPerfect: () => { if (!on || !paid || !Game.addLs) return ''; Game.addLs(1); loot.push('💎 下品靈石 ×1（前 10 次都沒失誤）'); return '下品靈石 ×1'; },
       onSave: fin, onResult: r => { fin(r); { const s = chal(r); if (s) loot.push(s); }
         const left = CG_DAY - used(); return (loot.length ? `<p class="cg-why">得到 ${loot.join('、')}</p>` : '') + (gm ? `<p class="cg-c">${left > 0 ? `今天還有 ${left} 局有金幣和寶物` : '今天的獎勵拿完了，再來就是衝最高分'}</p>` : ''); },
-      remake: fresh1, onDone: () => c.back && c.back(), onQuit: r => { fin(r); if (c.back) c.back(); } }, fresh1());
+      remake: fresh1, doneLabel: c.label, onDone: () => (c.done ? setTimeout(c.done, 300) : c.back && c.back()), onQuit: r => { fin(r); if (c.back) c.back(); } }, fresh1());
     if (!Arcade.can(kind, o)) return false;
     return Arcade.run(kind, o);
   }
@@ -2650,7 +2651,72 @@ window.Gram = (() => {
   const arcSword = (v, a, o) => playArc('sword', Object.assign({ key: 's|' + cgKey(v, a), sets: () => arcSets(v, a) }, o));
   async function playSword(v, a, back) { const bk = () => { if (root && root.isConnected) back(); };
     if (await arcSword(v, a, { back: bk, alive: () => root && root.isConnected && !!document.getElementById('grSw') }) === false && window.Arcade) alert('這一課還沒有飛劍題目，請先玩別課'); }
-  function openMove(m) { const g0 = st(), v0 = verOf(g0), k0 = bkOf(v0, m); if (k0) bkSel[v0] = k0; const r = g0.m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
+  /* FG_20261225 地圖念完今天的文法（使用者 12-24「讓他們選，跟他們說可選擇玩與否，不玩就直接結算頁」）：
+     只出今天練過的式；o：{ d, l, fs: [[招 id, 第幾式]…], label 玩完那顆按鈕的字, go 往下走 }；沒選就 5 秒後自動往下一站（使用者 12-25 08:00），點一下畫面就停 */
+  const daySets = fs => { const ks = new Set(fs.map(f => f[0] + ':' + f[1])), a = shuf(Arcade.gramSets(fs, 99).filter(s => ks.has(s.id + ':' + s.fi))).slice(0, 4);
+    const one = CatchGame.fromGram({ MOVES }, fs, 8 - a.length).map(x => ({ id: x.id, fi: x.fi, key: 's|' + x.id + ':' + x.fi + '|' + x.q, q: esc(x.q), ok: [x.opts[0]], no: x.opts.slice(1), why: x.why }));
+    const r = shuf([...a, ...one]); r.own = r.length; return r; };
+  async function dayEnd(el, store, o) {
+    O = store; root = el; css(); clearTimeout(autoT); const at = lesAt(o.d, o.l); if (!at || !o.fs.length) return o.go();
+    const [v, a] = at, gm = hasGame() && Game.earn, d0 = new Date(), c = st().cgd, day = d0.getFullYear() + '-' + (d0.getMonth() + 1) + '-' + d0.getDate(), left = CG_DAY - (c && c.d === day ? c.n || 0 : 0), best = k => { const n = (st().cgb || {})[k]; return n ? `<br>最高 ${n.toLocaleString()} 分` : ''; };
+    let gone = false; let left5 = 5, tm = 0; const halt = () => { clearInterval(tm); tm = 0; const b = el.querySelector('#grGo'), n = el.querySelector('#grDayT'); if (b) b.textContent = '不玩，往下一站 ▶'; if (n) n.textContent = ''; }, keep = k => { const g = st(); g.dayg = k; O.set(g); };   // dayg：上次選的（c 接答案、s 飛劍、0 不玩），下一課 5 秒後自動照用
+    const go = () => { if (gone) return; gone = true; clearInterval(tm); o.go(); }, t0 = Date.now();
+    el.innerHTML = `<div class="gr-card" style="text-align:center"><div style="font-size:44px;line-height:1.2">📜</div><div class="gr-ct">今天的文法練完了！</div><div class="gr-cp">想玩一局再走嗎？<br>題目都是今天練過的式。<br>不玩也可以，進度已經存好了。</div></div>
+      <button class="btn primary big" id="grGo" style="width:100%">不玩，往下一站 ▶</button><p class="muted small center" id="grDayT" style="margin:6px 0 0"></p><div id="grDay" style="display:flex;gap:10px;margin-top:12px"></div><p class="muted small center" id="grDayN" style="margin:8px 0 0"></p>`;
+    el.querySelector('#grGo').onclick = e => { if (Date.now() - t0 > 400) { if (e.isTrusted) keep('0'); go(); } }; window.scrollTo(0, 0);
+    await Promise.all([cgLoad(), arcLoad()]);
+    const box = el.querySelector('#grDay'); if (gone || !box || !box.isConnected) return;
+    const nc = window.CatchGame ? CatchGame.fromGram({ MOVES }, o.fs, 10).length : 0, ns = nc && window.Arcade ? daySets(o.fs).length : 0; if (nc < 3) return go();   // 今天的式都不適合玩：直接往下
+    const bt = (id, ic, t, s, b, bg) => `<button class="btn" id="${id}" style="flex:1 1 0;min-width:0;padding:12px 6px;border:3px solid ${b};border-radius:16px;background:${bg};color:#2b2110;font-weight:800;font-size:21px;line-height:1.35"><span style="font-size:32px;display:block">${ic}</span>${t}<span style="display:block;font-size:15px;font-weight:600">${s}</span></button>`;
+    box.innerHTML = bt('grDc', '🧺', '接答案', '接住對的答案' + best(cgKey(v, a)), '#8a5a1f', '#fff3d1') + (ns >= 3 ? bt('grDs', '🗡️', '飛劍彈彈', '打破對的答案' + best('s|' + cgKey(v, a)), '#7a2c55', '#ffe3db') : '');
+    if (gm) el.querySelector('#grDayN').textContent = left > 0 ? `今天還有 ${left} 局有金幣和寶物` : '今天的 3 局獎勵拿完了，再玩就是衝最高分';
+    const pk = st().dayg, au = !o.again && (!gm || left > 0) && el.querySelector(pk === 'c' ? '#grDc' : pk === 's' ? '#grDs' : '#none'), an = au && (pk === 'c' ? '接答案' : '飛劍彈彈');   // 剛玩完或離開遊戲回來、今天獎勵拿完：不自動開遊戲
+    if (au) au.style.boxShadow = '0 0 0 4px #f2a900';
+    const b5 = el.querySelector('#grGo'), n5 = el.querySelector('#grDayT'), show5 = () => { if (au) n5.innerHTML = `上次選「${an}」，<b>${left5}</b> 秒後自動開始。點一下畫面就停，可以改選`; else b5.textContent = `不玩，往下一站（${left5}）▶`; }; show5(); if (!au) n5.textContent = `${left5} 秒後自動往下，點一下畫面就會停`;
+    tm = setInterval(() => { if (!b5.isConnected) return clearInterval(tm); if (document.hidden || document.querySelector('.modal.show,dialog[open]')) return; left5--; if (left5 > 0) return show5(); if (!au) return go(); halt(); au.click(); }, 1000);
+    box.closest('#grDay').parentNode.addEventListener('pointerdown', e => { if (tm && b5.isConnected && !e.target.closest('#grGo')) halt(); });
+    const again = () => { if (el.isConnected) dayEnd(el, store, Object.assign({}, o, { again: 1 })); }, lb = o.label || '繼續';
+    el.querySelector('#grDc').onclick = () => { keep('c'); playCatch(v, a, again, { fs: o.fs, title: '今天的文法', done: go, label: lb }); };
+    const s = el.querySelector('#grDs'); if (s) s.onclick = () => { keep('s'); arcSword(v, a, { sets: () => daySets(o.fs), back: again, done: go, label: lb, alive: () => el.isConnected && !!el.querySelector('#grDs') }); };
+  }
+  /* FG_20261225 「直接總複習」用接答案考（使用者 12-24）：每一式 1 題、沒有愛心，過關標準、金幣和一般總複習一樣；
+     接錯的式：看法卡 → 練 2 題 → 沒過再補考那幾式。不適合搶時間的式（nogen）接著用一般題目考。sub：只補考這幾式 */
+  let revGame = false;
+  const cgOne = (m, i) => { const sn = seenOf(m.id, i), x = CatchGame.fromGram({ MOVES }, [[m.id, i]], 99).map(y => Object.assign(y, { x: ['mc', y.q, y.opts, y.why] })).sort((p, q) => sn.indexOf(qh(p.x)) - sn.indexOf(qh(q.x)))[0]; return x && Object.assign(x, { card: null }); };
+  async function reviewGame(m, sub, ok0 = 0, n0) {
+    const el = root; clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
+    await cgLoad(); if (root !== el || !el.isConnected) return;
+    const L = sub || m.forms.map((f, i) => i), its = window.CatchGame ? shuf(L.map(i => cgOne(m, i)).filter(Boolean)) : [], norm = () => (sub ? retest(m, L, ok0, n0) : review(m));
+    if (!its.length || (!sub && its.length < 3)) return norm();
+    solo = false; queue = null; revGame = true;
+    const has = new Set(its.map(x => x.fi)), rest = L.filter(i => !has.has(i)), sk = ((st().m[m.id] || {}).sk) || {}, need = needOf(m) - ok0, gm = hasGame() && Game.earn;
+    CatchGame.run(null, { items: its, free: 1, noEnd: 1, need: rest.length ? 0 : need, title: `${m.name}・${sub ? '補考' : '直接測驗'}`,
+      rule: `${sub ? '補考' : ''}每一式考 1 題，接錯也會繼續。${rest.length ? `另外 ${rest.length} 式接完再用一般題目考，` : ''}${sub ? `再對 ${need} 題` : `${L.length} 題對 ${need} 題`}就過關${skips(m) ? '（有跳過的式，要 9 成）' : ''}。`,
+      quitTip: '現在離開，這次測驗不算，下次要重新考。', alt: { label: '改用一般題目考', fn: () => { if (!sub) setWay('n'); norm(); } }, hero: gm && Game.heroPic ? (() => { try { return Game.heroPic(5); } catch (e) { return ''; } })() : '',
+      say: s => { const S = SP(); return S ? S.say(s, 0.85) : null; }, hush: () => { const S = SP(); if (S) S.stop(); },
+      earn: gm ? it => { if (sk[it.fi]) return 0; const c = Game.earn('gram:mc:' + it.q, 800) || 0; run.coins += c; return c; } : null,
+      onAnswer: (it, ok) => { run.q++; if (ok) run.ok++; markSeen(m.id, it.fi, it.x); try { if (typeof Game !== 'undefined' && Game.streak) Game.streak(ok); } catch (e) { /* */ } },
+      onQuit: () => { if (el.isConnected) learn(m); },
+      onDone: r => { if (!el.isConnected) return; const bad = its.filter((x, k) => !r.items.find(y => y.key === x.key).ok); revWrong = new Set(bad.map(x => x.fi)); remDone = new Set(revWrong);
+        const nf = m.forms.length + 1, end = () => quiz(m, shuf(rest.map(i => Object.assign(reviewQ(m, m.forms[i], i).slice(), sub ? { fi: i, rt: 1 } : { fi: i }))), 0, 0, k => done(m, ok0 + r.right + k, n0), 0, true);
+        const fix = () => { const b = bad.shift(); b ? remedy(m, b.fi, b.x, fix, (nf - 1) / nf) : end(); }; fix(); } });
+  }
+  function retest(m, L, ok, n0) { queue = null; remDone = new Set(); revWrong = new Set(); quiz(m, shuf(L.map(i => Object.assign(reviewQ(m, m.forms[i], i).slice(), { fi: i, rt: 1 }))), 0, 0, k => done(m, ok + k, n0), 0, true); }   // 只補考答錯的題（每式換一題新的），補考對的加上去
+  /* FG_20261225 選過一次就記住（使用者 12-25「選定了我們之後就照這樣 不用每章一直選」「也隨時能改」）：
+     g.way＝1 從第 1 式練、n 直接測驗一般、g 直接測驗遊戲；下次點進還沒練熟的招，5 秒後自動照上次的開始，點一下畫面就停 */
+  const WAY = { 1: ['#grStart', '從第 1 式開始練'], n: ['#grRevN', '直接測驗（一般）'], g: ['#grRev', '直接測驗（遊戲）'] };
+  const setWay = w => { const g = st(); if (g.way !== w) { g.way = w; O.set(g); } };
+  function wayBar(m, auto) {
+    const w = WAY[st().way], b = w && root.querySelector(w[0]), h = root.querySelector('.gr-h'); if (!b || !h) return;
+    b.classList.add('gr-last'); h.insertAdjacentHTML('afterend', '<p id="grWay" style="margin:0 0 10px;padding:8px 12px;border-radius:12px;background:#fff6d6;color:#2b2110;line-height:1.5"></p>');
+    const n = root.querySelector('#grWay'), idle = () => { n.innerHTML = `上次選：<b>${w[1]}</b>。想換，按別的就會改。`; };
+    if (!auto) return idle();
+    let k = 5; const show = () => { n.innerHTML = `上次選：<b>${w[1]}</b>，<b>${k}</b> 秒後自動開始。點一下畫面就停，可以改選。`; }; show();
+    const stop = () => { if (!tm) return; clearInterval(tm); tm = 0; if (n.isConnected) idle(); };
+    let tm = setInterval(() => { if (!n.isConnected) return clearInterval(tm); if (document.hidden || document.querySelector('.modal.show,dialog[open]')) return; if (--k > 0) return show(); stop(); b.click(); }, 1000);
+    ['pointerdown', 'wheel', 'keydown'].forEach(t => document.addEventListener(t, stop, { once: true, passive: true }));
+  }
+  function openMove(m) { const g0 = st(), v0 = verOf(g0), k0 = bkOf(v0, m); if (k0) bkSel[v0] = k0; const r = g0.m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m, !r.ok); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
   // 2026-12-20 使用者「一個訣做完也要直接自動跳下一個訣」：照目前版本的課次順序，找下一個還沒練熟的招式
   function nextMove(m) {
     const g = st(), v = verOf(g);
@@ -2658,7 +2724,7 @@ window.Gram = (() => {
     const i = ids.indexOf(m.id), rest = ids.slice(i + 1).concat(ids.slice(0, Math.max(0, i)));
     const id = rest.find(d => !(g.m[d] || {}).ok); return id ? MOVES.find(x => x.id === id) : null;
   }
-  function learn(m) {   // 招式總覽：列出所有式（一式一條大按鈕），點哪一式就練哪一式；或從第 1 式整招練、直接總複習
+  function learn(m, auto) {   // 招式總覽：列出所有式（一式一條大按鈕），點哪一式就練哪一式；或從第 1 式整招練、直接總複習
     const g = st(), fd = g.fd || {}, sk = ((g.m[m.id] || {}).sk) || {}, gm = hasGame();
     const cgR = LIST.find(x => x.id === m.id && x[verOf(g)]) || LIST.find(x => x.id === m.id) || {}, cgV = cgR[verOf(g)] ? verOf(g) : ['h', 'k', 'n', 'l'].find(k => cgR[k]), cgA = cgR[cgV] && cgForms(cgV, cgR[cgV]).length ? cgR[cgV] : null;
     root.innerHTML = `<button class="btn" id="grBack">← 招式列表</button>
@@ -2666,13 +2732,14 @@ window.Gram = (() => {
       ${gm ? `<p class="small" style="margin:0 0 8px;color:#6b5bd6">📜 累積練完 ${g.fc || 0} / ${FGRP} 式（哪一招的式都算，每一式第一次練完才算），滿 ${FGRP} 式＝練完一組的獎勵</p>` : ''}
       <button class="btn primary big" id="grStart" style="width:100%;margin-bottom:10px">▶ 從第 1 式開始練（共 ${m.forms.length} 式）</button>
       <div class="stack" style="gap:8px">${m.forms.map((f, i) => `<button class="gr-mv gr-fm" data-f="${i}"><span class="gr-cn">第 ${i + 1} 式</span><span>${esc(f.n)}${sk[i] ? ' <span class="gr-tag gr-due">略過</span>' : fd[m.id + ':' + i] ? ' <span class="gr-tag gr-ok">✓ 練過</span>' : ''}</span></button>`).join('')}</div>
-      <button class="btn big" id="grRev" style="width:100%;margin-top:10px">🌀 直接總複習</button>
+      <style>.gr-last{outline:4px solid #f2a900!important;outline-offset:2px}.gr-rv{display:flex;align-items:center;gap:8px;margin-top:16px;padding:8px;border-radius:22px;background:linear-gradient(180deg,#fffdf5,#fff4d2);border:2px solid #f2cd5c;box-shadow:0 3px 10px #b98a1a26;color:#2b2110}.gr-rv button{flex:0 0 30%;max-width:180px;min-width:0;min-height:66px;border:0;border-radius:16px;padding:6px 2px;font:inherit;font-weight:800;font-size:1.12em;line-height:1.25;white-space:nowrap;color:#fff;cursor:pointer;transition:transform .12s,filter .12s}.gr-rv button i{display:block;font-style:normal;font-size:1.35em;line-height:1.15}#grRevN{background:linear-gradient(180deg,#4a86ee,#2f6be0);box-shadow:0 3px 0 #2453b4}#grRev{background:linear-gradient(180deg,#f7934a,#e2701f);box-shadow:0 3px 0 #ad5010;text-shadow:0 1px 2px #8a3c0699}.gr-rv button:hover{filter:brightness(1.06)}.gr-rv button:active{transform:translateY(2px)}.gr-rv button:focus-visible{outline:3px solid #1f2937;outline-offset:2px}.gr-rv div{flex:1;min-width:0;text-align:center;line-height:1.3}.gr-rv b{display:block;font-size:1.65em;font-weight:900;line-height:1.2;white-space:nowrap}.gr-rv small{font-size:.95em;color:#6b5a34}@media(max-width:420px){.gr-rv{gap:4px;padding:7px}.gr-rv button{flex-basis:26%}.gr-rv b{font-size:min(1.65em,7.2vw)}}</style>
+      <div class="gr-rv" role="group" aria-label="直接測驗"><button type="button" id="grRevN"><i>📝</i>一般</button><div><b>直接測驗</b><small>考 ${m.forms.length} 題</small></div><button type="button" id="grRev"><i>🧺</i>遊戲</button></div>
       ${FUN_GAMES && cgA ? `<button class="btn big" id="grCg" style="width:100%;margin-top:10px;border-color:#8a5a1f;background:#fff3d1">🎮 純玩遊戲（這一課）${(g.cgb || {})[cgKey(cgV, cgA)] ? `・最高 ${g.cgb[cgKey(cgV, cgA)].toLocaleString()} 分` : ''}</button>` : ''}`;
     if (FUN_GAMES && cgA) root.querySelector('#grCg').onclick = () => playCatch(cgV, cgA, () => learn(m));
     root.querySelector('#grBack').onclick = home;
-    root.querySelector('#grStart').onclick = () => { queue = null; form(m, 0); };
+    root.querySelector('#grStart').onclick = () => { setWay('1'); queue = null; form(m, 0); };
     root.querySelectorAll('[data-f]').forEach(b => (b.onclick = () => { queue = null; form(m, +b.dataset.f); }));   // 2026-12-21 使用者「練完一式自動滾下一式 不要停」：從列表點哪一式，就從那一式一路往下練到總複習
-    root.querySelector('#grRev').onclick = () => { solo = false; review(m); };
+    root.querySelector('#grRev').onclick = () => { setWay('g'); reviewGame(m); }; root.querySelector('#grRevN').onclick = () => { setWay('n'); solo = false; review(m); }; wayBar(m, auto);
     window.scrollTo(0, 0);
   }
   // 2026-12-20 使用者：每一式「選對、選錯、是非」各 2 題（預設），排句子在練習模式裡勾；答對自動下一題、+800 金幣
@@ -2974,6 +3041,7 @@ window.Gram = (() => {
   }
   // 總複習：每一式留下來的那一題（沒練過），打亂；答對 8 成算練熟
   function review(m) {
+    revGame = false;
     root.innerHTML = `${bar(m, m.forms.length / (m.forms.length + 1), '總複習')}<div class="gr-card" style="text-align:center"><div class="gr-ct">🌀 總複習</div><div class="gr-cp">${m.forms.length} 式全部混在一起，每式 1 題（跳過的式也會考）。<br>答對 ${needOf(m)} 題以上就算<b>練熟</b>${skips(m) ? '（有跳過，要 9 成）' : ''}！</div></div><button class="btn primary big" id="grGo" style="width:100%">開始總複習</button>`;
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); remDone = new Set(); revWrong = new Set(); quiz(m, shuf(m.forms.map((f, i) => Object.assign(reviewQ(m, f, i).slice(), { fi: i }))), 0, 0, ok => done(m, ok), 0, true); };
     window.scrollTo(0, 0); clearTimeout(autoT); autoT = setTimeout(() => { const go = root.querySelector('#grGo'); if (go) go.click(); }, 2500);   // 不用按，自動開始
@@ -3015,8 +3083,7 @@ window.Gram = (() => {
     const rv = root.querySelector('#grRev'); if (rv) rv.onclick = () => review(m);
     root.querySelector('#grHome').onclick = () => { clearTimeout(autoT); home(); };
     root.querySelector('#grAgain').onclick = () => { clearTimeout(autoT); queue = null; form(m, 0); };
-    const wb = root.querySelector('#grWrong'); if (wb) wb.onclick = () => { clearTimeout(autoT); const L2 = [...revWrong].sort((a, b) => a - b); queue = null; remDone = new Set(); revWrong = new Set();   // 只補考答錯的題（每式換一題新的），補考對的加上去
-      quiz(m, shuf(L2.map(i => Object.assign(reviewQ(m, m.forms[i], i).slice(), { fi: i, rt: 1 }))), 0, 0, ok2 => done(m, ok + ok2, n0), 0, true); }; if (rv) rv.onclick = () => { clearTimeout(autoT); review(m); };
+    const wb = root.querySelector('#grWrong'); if (wb) wb.onclick = () => { clearTimeout(autoT); const L2 = [...revWrong].sort((a, b) => a - b); queue = null; revGame ? reviewGame(m, L2, ok, n0) : retest(m, L2, ok, n0); }; if (rv) rv.onclick = () => { clearTimeout(autoT); review(m); };
     if (pass && !was && L > L0 && O.levelUp) O.levelUp(L);
     const rw = pass ? reward(m, !was, !was) : (run = { q: 0, ok: 0, coins: 0 }, {});   // 整招獎勵只在總複習過關時給（2026-12-20 使用者）
     if (O.lm) { clearTimeout(autoT); O.lm(m, pass, root); return; }   // 學習地圖：這課還有下一招就接，沒有就回地圖（cnnread.js lmRun）
@@ -3079,7 +3146,7 @@ window.Gram = (() => {
   /* 2026-12-22 使用者「每組都得有配到自己的文法群」「高中也能導讀」：高中字庫每一課對到的文法招（今日任務排程用）。
      hsg 龍騰＝照課次（Review＝前面三課的招）；hsa/hsb/hsc 三民、hsj 翰林、hst 東大技高：查不到各課句型，先照同學期的進度平均對到龍騰的招（大約對應，不是課本原本的句型）；hst 高三下沒有龍騰對應，用高三上。 */
   const HSMAP = {"hsa":{"高一上 第 1 課":["g10a_that","g10a_link"],"高一上 第 2 課":["g10a_that","g10a_link"],"高一上 第 3 課":["g10a_itto","g10a_perf"],"高一上 第 4 課":["g10a_wh","g10a_pass"],"高一上 第 5 課":["g10a_rel"],"高一上 第 6 課":["g10a_make","g10a_because"],"高一上 第 7 課":["g10a_cleft","g10a_suchthat"],"高一上 第 8 課":["g10a_havepp","g10a_whto"],"高一上 第 9 課":["g10a_themore","g10a_sothat"],"高一上 第 10 課":["g10a_ptc","g10a_while"],"高一下 第 1 課":["g10b_sense","g10b_despite"],"高一下 第 2 課":["g10b_sense","g10b_despite"],"高一下 第 3 課":["g10b_where","g10b_asas"],"高一下 第 4 課":["g10b_hadpp","g10b_whether"],"高一下 第 5 課":["g10b_reduced","g10b_trouble"],"高一下 第 6 課":["g10b_allwhat","g10b_whichcl"],"高一下 第 7 課":["g10b_with","g10b_other"],"高一下 第 8 課":["g10b_keep","g10b_itthat"],"高一下 第 9 課":["g10b_ptcfront","g10b_upon"],"高一下 第 10 課":["g10b_said","g10b_nomatter"],"高二上 第 1 課":["g10a_themore","g10a_sothat","g10a_ptc"],"高二上 第 2 課":["g11b_essential","g10b_keep","g10a_suchthat"],"高二上 第 3 課":["g10a_cleft","g10a_havepp"],"高二上 第 4 課":["g12a_whoever","g10b_with","g10b_itthat"],"高二上 第 5 課":["g11b_if3"],"高二上 第 6 課":["g11a_findit","g10a_make"],"高二上 第 7 課":["g11b_if2","g11a_factthat","g10b_asas"],"高二上 第 8 課":["g11b_musthave","g10b_upon","g10a_whto"],"高二上 第 9 課":["g10b_said","g11a_saidto","g10b_whichcl"],"高二上 第 10 課":["g11b_suggest","g10b_keep"],"高二下 第 1 課":["g11b_suggest","g11b_asconc"],"高二下 第 2 課":["g11b_suggest","g11b_asconc"],"高二下 第 3 課":["g11b_if2"],"高二下 第 4 課":["g11b_essential"],"高二下 第 5 課":["g11b_seemhave"],"高二下 第 6 課":["g11b_if3"],"高二下 第 7 課":["g11b_notuntilinv"],"高二下 第 8 課":["g11b_butfor"],"高二下 第 9 課":["g11b_onlyinv","g11b_xtimes"],"高二下 第 10 課":["g11b_musthave"],"高三上 第 1 課":["g12a_whoever"],"高三上 第 2 課":["g12a_lest"],"高三上 第 3 課":["g12a_times"],"高三上 第 4 課":["g12a_cadj"],"高三上 第 5 課":["g12a_asif","g12a_time"],"高三上 第 6 課":["g12a_inv"]},"hsb":{"高一上 第 1 課":["g10a_that","g10a_link"],"高一上 第 2 課":["g10a_itto","g10a_perf"],"高一上 第 3 課":["g10a_wh","g10a_pass"],"高一上 第 4 課":["g10a_rel"],"高一上 第 5 課":["g10a_make","g10a_because"],"高一上 第 6 課":["g10a_cleft","g10a_suchthat"],"高一上 第 7 課":["g10a_havepp","g10a_whto"],"高一上 第 8 課":["g10a_themore","g10a_sothat"],"高一上 第 9 課":["g10a_ptc","g10a_while"],"高一下 第 1 課":["g10b_sense","g10b_despite"],"高一下 第 2 課":["g10b_where","g10b_asas"],"高一下 第 3 課":["g10b_hadpp","g10b_whether"],"高一下 第 4 課":["g10b_reduced","g10b_trouble"],"高一下 第 5 課":["g10b_allwhat","g10b_whichcl"],"高一下 第 6 課":["g10b_with","g10b_other"],"高一下 第 7 課":["g10b_keep","g10b_itthat"],"高一下 第 8 課":["g10b_ptcfront","g10b_upon"],"高一下 第 9 課":["g10b_said","g10b_nomatter"],"高二上 第 1 課":["g11a_findit","g11a_seems"],"高二上 第 2 課":["g11a_until","g11a_thatof"],"高二上 第 3 課":["g11a_notonly","g11a_bytime"],"高二上 第 4 課":["g11a_saidto","g11a_rather"],"高二上 第 5 課":["g11a_seenV","g11a_nowithout"],"高二上 第 6 課":["g11a_wasntuntil","g11a_neither"],"高二上 第 7 課":["g11a_factthat","g11a_canthelp"],"高二上 第 8 課":["g11a_ofwhich","g11a_hightime"],"高二上 第 9 課":["g11a_neverinv","g11a_noexag"],"高二下 第 1 課":["g11b_suggest","g11b_asconc"],"高二下 第 2 課":["g11b_if2"],"高二下 第 3 課":["g11b_essential"],"高二下 第 4 課":["g11b_seemhave"],"高二下 第 5 課":["g11b_if3"],"高二下 第 6 課":["g11b_notuntilinv"],"高二下 第 7 課":["g11b_butfor"],"高二下 第 8 課":["g11b_onlyinv","g11b_xtimes"],"高二下 第 9 課":["g11b_musthave"],"高二下 Review 1":["g11b_suggest","g11b_asconc","g11b_if2","g11b_essential"],"高二下 Review 2":["g11b_seemhave","g11b_if3","g11b_notuntilinv"],"高二下 Review 3":["g11b_butfor","g11b_onlyinv","g11b_xtimes","g11b_musthave"],"高三上 第 1 課":["g12a_whoever"],"高三上 第 2 課":["g12a_lest"],"高三上 第 3 課":["g12a_times"],"高三上 第 4 課":["g12a_cadj"],"高三上 第 5 課":["g12a_asif","g12a_time"],"高三上 第 6 課":["g12a_inv"]},"hsc":{"高一上 第 1 課":["g10a_that","g10a_link"],"高一上 第 2 課":["g10a_itto","g10a_perf"],"高一上 第 3 課":["g10a_wh","g10a_pass"],"高一上 第 4 課":["g10a_rel"],"高一上 第 5 課":["g10a_make","g10a_because"],"高一上 第 6 課":["g10a_cleft","g10a_suchthat"],"高一上 第 7 課":["g10a_havepp","g10a_whto"],"高一上 第 8 課":["g10a_themore","g10a_sothat"],"高一上 第 9 課":["g10a_ptc","g10a_while"]},"hsg":{"高一上 第 1 課":["g10a_that","g10a_link"],"高一上 第 2 課":["g10a_itto","g10a_perf"],"高一上 第 3 課":["g10a_wh","g10a_pass"],"高一上 第 4 課":["g10a_rel"],"高一上 第 5 課":["g10a_make","g10a_because"],"高一上 第 6 課":["g10a_cleft","g10a_suchthat"],"高一上 第 7 課":["g10a_havepp","g10a_whto"],"高一上 第 8 課":["g10a_themore","g10a_sothat"],"高一上 第 9 課":["g10a_ptc","g10a_while"],"高一上 Review 1":["g10a_that","g10a_link","g10a_itto","g10a_perf","g10a_wh","g10a_pass"],"高一上 Review 2":["g10a_rel","g10a_make","g10a_because","g10a_cleft","g10a_suchthat"],"高一上 Review 3":["g10a_havepp","g10a_whto","g10a_themore","g10a_sothat","g10a_ptc","g10a_while"],"高一下 第 1 課":["g10b_sense","g10b_despite"],"高一下 第 2 課":["g10b_where","g10b_asas"],"高一下 第 3 課":["g10b_hadpp","g10b_whether"],"高一下 第 4 課":["g10b_reduced","g10b_trouble"],"高一下 第 5 課":["g10b_allwhat","g10b_whichcl"],"高一下 第 6 課":["g10b_with","g10b_other"],"高一下 第 7 課":["g10b_keep","g10b_itthat"],"高一下 第 8 課":["g10b_ptcfront","g10b_upon"],"高一下 第 9 課":["g10b_said","g10b_nomatter"],"高一下 Review 1":["g10b_sense","g10b_despite","g10b_where","g10b_asas","g10b_hadpp","g10b_whether"],"高一下 Review 2":["g10b_reduced","g10b_trouble","g10b_allwhat","g10b_whichcl","g10b_with","g10b_other"],"高一下 Review 3":["g10b_keep","g10b_itthat","g10b_ptcfront","g10b_upon","g10b_said","g10b_nomatter"],"高二上 第 1 課":["g11a_findit","g11a_seems"],"高二上 第 2 課":["g11a_until","g11a_thatof"],"高二上 第 3 課":["g11a_notonly","g11a_bytime"],"高二上 第 4 課":["g11a_saidto","g11a_rather"],"高二上 第 5 課":["g11a_seenV","g11a_nowithout"],"高二上 第 6 課":["g11a_wasntuntil","g11a_neither"],"高二上 第 7 課":["g11a_factthat","g11a_canthelp"],"高二上 第 8 課":["g11a_ofwhich","g11a_hightime"],"高二上 第 9 課":["g11a_neverinv","g11a_noexag"],"高二上 Review 1":["g11a_findit","g11a_seems","g11a_until","g11a_thatof","g11a_notonly","g11a_bytime"],"高二上 Review 2":["g11a_saidto","g11a_rather","g11a_seenV","g11a_nowithout","g11a_wasntuntil","g11a_neither"],"高二上 Review 3":["g11a_factthat","g11a_canthelp","g11a_ofwhich","g11a_hightime","g11a_neverinv","g11a_noexag"],"高二下 第 1 課":["g11b_suggest","g11b_asconc"],"高二下 第 2 課":["g11b_if2"],"高二下 第 3 課":["g11b_essential"],"高二下 第 4 課":["g11b_seemhave"],"高二下 第 5 課":["g11b_if3"],"高二下 第 6 課":["g11b_notuntilinv"],"高二下 第 7 課":["g11b_butfor"],"高二下 第 8 課":["g11b_onlyinv","g11b_xtimes"],"高二下 第 9 課":["g11b_musthave"],"高二下 Review 1":["g11b_suggest","g11b_asconc","g11b_if2","g11b_essential"],"高二下 Review 2":["g11b_seemhave","g11b_if3","g11b_notuntilinv"],"高二下 Review 3":["g11b_butfor","g11b_onlyinv","g11b_xtimes","g11b_musthave"],"高三上 第 1 課":["g12a_whoever"],"高三上 第 2 課":["g12a_lest"],"高三上 第 3 課":["g12a_times"],"高三上 第 4 課":["g12a_cadj"],"高三上 第 5 課":["g12a_asif","g12a_time"],"高三上 第 6 課":["g12a_inv"]},"hsj":{"高一上 第 1 課":["g10a_that","g10a_link"],"高一上 第 2 課":["g10a_itto","g10a_perf"],"高一上 第 3 課":["g10a_wh","g10a_pass"],"高一上 第 4 課":["g10a_rel"],"高一上 第 5 課":["g10a_make","g10a_because"],"高一上 第 6 課":["g10a_cleft","g10a_suchthat"],"高一上 第 7 課":["g10a_havepp","g10a_whto"],"高一上 第 8 課":["g10a_themore","g10a_sothat"],"高一上 第 9 課":["g10a_ptc","g10a_while"],"高一下 第 1 課":["g10b_sense","g10b_despite"],"高一下 第 2 課":["g10b_sense","g10b_despite"],"高一下 第 3 課":["g10b_where","g10b_asas"],"高一下 第 4 課":["g10b_hadpp","g10b_whether"],"高一下 第 5 課":["g10b_reduced","g10b_trouble"],"高一下 第 6 課":["g10b_allwhat","g10b_whichcl"],"高一下 第 7 課":["g10b_with","g10b_other"],"高一下 第 8 課":["g10b_keep","g10b_itthat"],"高一下 第 9 課":["g10b_ptcfront","g10b_upon"],"高一下 第 10 課":["g10b_said","g10b_nomatter"],"高二上 第 1 課":["g11a_findit","g11a_seems"],"高二上 第 2 課":["g11a_findit","g11a_seems"],"高二上 第 3 課":["g11a_until","g11a_thatof"],"高二上 第 4 課":["g11a_notonly","g11a_bytime"],"高二上 第 5 課":["g11a_saidto","g11a_rather"],"高二上 第 6 課":["g11a_seenV","g11a_nowithout"],"高二上 第 7 課":["g11a_wasntuntil","g11a_neither"],"高二上 第 8 課":["g11a_factthat","g11a_canthelp"],"高二上 第 9 課":["g11a_ofwhich","g11a_hightime"],"高二上 第 10 課":["g11a_neverinv","g11a_noexag"],"高二下 第 1 課":["g11b_suggest","g11b_asconc"],"高二下 第 2 課":["g11b_suggest","g11b_asconc"],"高二下 第 3 課":["g11b_if2"],"高二下 第 4 課":["g11b_essential"],"高二下 第 5 課":["g11b_seemhave"],"高二下 第 6 課":["g11b_if3"],"高二下 第 7 課":["g11b_notuntilinv"],"高二下 第 8 課":["g11b_butfor"],"高二下 第 9 課":["g11b_onlyinv","g11b_xtimes"],"高二下 第 10 課":["g11b_musthave"],"高三上 第 1 課":["g12a_whoever"],"高三上 第 2 課":["g12a_lest"],"高三上 第 3 課":["g12a_times"],"高三上 第 4 課":["g12a_cadj"],"高三上 第 5 課":["g12a_asif","g12a_time"]},"hst":{"高一上 第 1 課":["g10a_that","g10a_link"],"高一上 第 2 課":["g10a_itto","g10a_perf"],"高一上 第 3 課":["g10a_wh","g10a_pass"],"高一上 第 4 課":["g10a_rel"],"高一上 第 5 課":["g10a_cleft","g10a_suchthat"],"高一上 第 6 課":["g10a_havepp","g10a_whto"],"高一上 第 7 課":["g10a_themore","g10a_sothat"],"高一下 第 1 課":["g10b_sense","g10b_despite"],"高一下 第 2 課":["g10b_where","g10b_asas"],"高一下 第 3 課":["g10b_hadpp","g10b_whether"],"高一下 第 4 課":["g10b_reduced","g10b_trouble"],"高一下 第 5 課":["g10b_with","g10b_other"],"高一下 第 6 課":["g10b_keep","g10b_itthat"],"高一下 第 7 課":["g10b_ptcfront","g10b_upon"],"高二上 第 1 課":["g11a_findit","g11a_seems"],"高二上 第 2 課":["g11a_until","g11a_thatof"],"高二上 第 3 課":["g11a_notonly","g11a_bytime"],"高二上 第 4 課":["g11a_saidto","g11a_rather"],"高二上 第 5 課":["g11a_wasntuntil","g11a_neither"],"高二上 第 6 課":["g11a_factthat","g11a_canthelp"],"高二上 第 7 課":["g11a_ofwhich","g11a_hightime"],"高二下 第 1 課":["g11b_suggest","g11b_asconc"],"高二下 第 2 課":["g11b_if2"],"高二下 第 3 課":["g11b_essential"],"高二下 第 4 課":["g11b_seemhave"],"高二下 第 5 課":["g11b_notuntilinv"],"高二下 第 6 課":["g11b_butfor"],"高二下 第 7 課":["g11b_onlyinv","g11b_xtimes"],"高三上 第 1 課":["g12a_whoever"],"高三上 第 2 課":["g12a_whoever"],"高三上 第 3 課":["g12a_lest"],"高三上 第 4 課":["g12a_times"],"高三上 第 5 課":["g12a_cadj"],"高三上 第 6 課":["g12a_asif","g12a_time"],"高三上 第 7 課":["g12a_inv"],"高三下 第 1 課":["g12a_whoever"],"高三下 第 2 課":["g12a_lest"],"高三下 第 3 課":["g12a_times"],"高三下 第 4 課":["g12a_cadj"],"高三下 第 5 課":["g12a_asif","g12a_time"],"高三下 第 6 課":["g12a_inv"]}};
-  return { arcade: playArc, sword: arcSword, lesAt, MOVES, LIST, HSMAP, home: () => { if (rvState) rvFinish(true); home(); },
+  return { dayEnd, arcade: playArc, sword: arcSword, lesAt, MOVES, LIST, HSMAP, home: () => { if (rvState) rvFinish(true); home(); },
     review1(id, fi, done, opt) { reviewList([[id, fi]], r => done && done(r.items[0] ? Object.assign({}, r.items[0], r.partial ? { partial: true } : {}) : { id, fi, ok: 0, n: 0, partial: true }), opt); },
     weak: () => { const w = st().cgw || {}; return Object.keys(w).filter(k => w[k] && w[k][0] === 1).sort((a, b) => w[a][1] - w[b][1]).map(k => { const i = k.lastIndexOf(':'); return [k.slice(0, i), +k.slice(i + 1)]; }); },   // 2026-12-23
     review: reviewList, mixTest, reviewStop: () => rvFinish(true), reviewing: () => !!rvState,

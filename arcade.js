@@ -226,7 +226,8 @@ window.Arcade = (() => {
     ["g10a_that", 0, "I think that ___.", "he is nice,she left,we can go,it is late,they know", "he nice,she leaving,we going,it late,they knowing", "that 後面要有主詞＋動詞"],
     ["g10a_that", 1, "I am ___ that he won.", "sure,glad,sad,surprised,proud", "surely,gladly,sadly,surprise,pride", "be＋形容詞＋that"],
     ["g10a_link", 1, "It looks ___.", "nice,sad,like snow,like rain,old,like water", "nicely,like sad,snow,rain,like old,water", "look＋形容詞；look like＋名詞"]];
-  const wrongNote = (g, o, w) => `要用 ${g.set.ok[o.i]}（${w}）`;
+  const okOf = (g, o) => g.set.ok[o.i] || g.set.ok[0];   // FG_20261225：一題一個答案的題組，錯的牌子都對到同一個答案
+  const wrongNote = (g, o, w) => `要用 ${okOf(g, o)}（${w}）`;
   // 6 關通關；這一課的題組（sets.own 組）較多就多幾關，最多 8 關
   const swN = g => Math.max(6, Math.min(8, g.sets.own || 0));
   const sword = {
@@ -272,7 +273,7 @@ window.Arcade = (() => {
           if (o.ok) { o.hp = 0; sword.mark(g, o, p, true); f.hits++; g.streak++; f.last = o.t; good(g, g.set.key + '|' + o.t, p.x, p.y); S.hit(f.hits + 1); buzz(12 + f.hits * 6); g.stopT = fxOn ? 0.035 + Math.min(0.06, f.hits * 0.012) : 0; g.shake = 3 + f.hits * 2; burst(g, p.x, p.y, 10 + f.hits * 5, 220 + f.hits * 40, ['#ffd84a', '#fff', '#ff8a5c', '#8fe3c8']); if (f.hits > 1) pop(g, `×${f.hits}`, p.x, p.y - p.h * 0.9, 24 + f.hits * 5, f.hits > 1 ? '#ffd84a' : '#fff'); if (f.hits === 3 && fxOn) g.slow = 0.35; if (!g.tiles.some(z => z.ok && z.hp)) { sword.land(g); return; } }
           else {   // 打錯：牌子變紅打叉、寫出正確的，扣一顆心（放手前就看得到會打到哪些字，所以不分第幾個）
             const free = !g.bad; g.bad = (g.bad || 0) + 1; o.hp = 0; sword.mark(g, o, p, false); burst(g, p.x, p.y, 12, 180, ['#ff6a5a', '#5a4a5e']); slip(g, g.set.key + '|' + o.t); g.wrong.set(o.t, wrongNote(g, o, g.set.why));
-            const y = clamp(p.y + p.h + 26, 80, g.H - 190); pop(g, `要用 ${g.set.ok[o.i]}`, g.W / 2, y, Math.min(30, g.W / (g.set.ok[o.i].length + 5) * 1.5), '#fff', '#b3202a', 2.6); note(g, g.set.why, y + 38, 22, '#ffd9d2', '#4a1020', 2.6);
+            const y = clamp(p.y + p.h + 26, 80, g.H - 190); pop(g, `要用 ${okOf(g, o)}`, g.W / 2, y, Math.min(30, g.W / (okOf(g, o).length + 5) * 1.5), '#fff', '#b3202a', 2.6); note(g, g.set.why, y + 38, 22, '#ffd9d2', '#4a1020', 2.6);
             sword.land(g, true); if (free) { g.streak = 0; g.shake = 8; S.bad(); buzz(40); pop(g, '這關第一次，不扣心', g.W / 2, y - 40, 21, '#fff3a8', '#4a1020', 2.2); } else hurt(g, o.t, wrongNote(g, o, g.set.why)); return;
           }
         }

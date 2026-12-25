@@ -5681,6 +5681,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   }
   let dlgPop = null;   // 開著的視窗（補充新字）：返回鍵先關它（2026-12-23）
   window.addEventListener('popstate', e => {
+    if (window.CatchGame && CatchGame.pop && CatchGame.pop(e)) return;   // FG_20261225
     if (window.Arcade && Arcade.pop && Arcade.pop(e)) return;   /*arc1223*/ // 小遊戲開著：返回鍵只關掉遊戲，留在這一頁
     if (dlgPop) { const f = dlgPop; dlgPop = null; f(); return; }
     if (window.GrowthPop && window.GrowthPop(e)) return;   // 境界／學習成長那一頁開著：上一頁只關掉它
@@ -6822,7 +6823,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (st.parts && Gram.part) {   // 每天幾式：一段一段練，練完今天的式（和該做的總複習）就回地圖接下一步
         const base = { get: () => load().gram, set: g => { const x = load(); x.gram = g; save(x); }, say: t => { try { Speech.stop(); Speech.say(t, 0.85); } catch (e) { /* */ } }, levelUp: L => toast(`📜 練成一課！御字術升到第 ${L} 層`, 3000) };
         const RR = () => lmRec(lmSt(), d, l), left = () => st.parts.filter(p => !lmGPartDone(RR(), p));
-        const fin = () => { lmMark(d, l, st.k); toast('📜 今天的文法練完了 👏', 2500); setTimeout(() => lmGo(d, l), 1200); };
+        const fin = () => { lmMark(d, l, st.k); setTimeout(() => clearInterval(lmTimer), 0);   // FG_20261225：念完今天的文法 → 選要不要玩一局，不玩就往下一站
+          if (!Gram.dayEnd) { toast('📜 今天的文法練完了 👏', 2500); return void setTimeout(() => lmGo(d, l), 1200); }
+          Gram.dayEnd(el, base, { d, l, fs: st.parts.flatMap(p => p.fs.map(i => [p.id, i])), label: '往下一站', go: () => lmGo(d, l) }); };
         let O;
         const nextPart = () => { const p = left()[0]; if (!p) return fin(); const R3 = RR(); Gram.part(el, O, p.id, p.fs.filter(i => !lmGHas(R3, p, i)), p.rev && !p.lgr, nextPart); };
         O = { ...base,

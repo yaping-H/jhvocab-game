@@ -12,13 +12,23 @@
      best（傳進來的）＝這一課以前的最高分；note＝開始畫面的一行字；remake(結果) → 再玩一次要換掉的設定 { items, note, … }；onResult 可以回傳一段 HTML 放在成績下面
    CatchGame.stop()：直接關掉（不叫 onDone／onQuit）
    CatchGame.fromGram(Gram, [[招 id, 第幾式], …] 或 招 id, 題數)、CatchGame.fromWords(這組的字, 干擾用的字, 題數) → items */
+/* FG_20261225：free＝當測驗用（沒有愛心、接錯不重出、need＝幾題過關、noEnd＝不出成績頁）、alt＝{ label, fn } 開始畫面的小按鈕、onAnswer(題, 對不對)＝每題第一次有結果時叫 */
 window.CatchGame = (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const LS = 'cnr-catch', RM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion:reduce)').matches, pref = (() => { try { return JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { return {}; } })();
   if (pref.nofx == null && RM) pref.nofx = true;
+  if (!(pref.v >= 1 && pref.v <= 5)) pref.v = pref.sp === 'slow' ? 1 : 3;   // 速度 1–5（慢、略慢、中、快、極快），沒選過的人用中
   const keep = () => { try { localStorage.setItem(LS, JSON.stringify(pref)); } catch (e) { /* */ } };
-  const FALL = { slow: 9, mid: 6.2 }, HEARTS = 3;
+  const VN = ['', '慢', '略慢', '中', '快', '極快'], FALL = [0, 6.6, 5.6, 4.6, 3.6, 2.6], READ = [0, 0, 1.15, 1, 0.9, 0.75], MUL = [0, 1, 1.2, 1.5, 2, 2.5], HEARTS = 3;   // 各速度：幾秒落地、看題時間的倍數（1＝自己按才掉）、分數倍數
+  const durOf = () => Math.max(1.5, FALL[pref.v] * Math.max(0.5, 1 - G.streak * 0.06));
+  const readOf = () => { const it = G.it, len = it.q.length + it.opts.join('').length; return ((hasGap(it) ? 2.6 : 1.6) + len * 0.055 + (G.at || G.o._now ? 0 : 2)) * 0.9 * READ[pref.v]; };
+  function setV(v) {   // 正在掉的時候也能換：位置不跳，只有接下來變快變慢
+    v = Math.max(1, Math.min(5, v)); if (v === pref.v) return; pref.v = v; keep(); const g = G; if (!g) return; hudV();
+    if (g.state === 'fall') { const d = durOf(); g.t *= d / g.dur; g.dur = d; g.gap = d * 0.17; }
+    if (g.state === 'read') { const k = g.read ? g.t / g.read : 0; g.read = readOf(); g.t = k * g.read; if (g.bar) g.bar.style.display = g.read ? '' : 'none'; }
+  }
+  function hudV() { const x = G.$('.cg-vs'); x.querySelector('b').textContent = '速度：' + VN[pref.v]; x.querySelector('[data-v="-1"]').disabled = pref.v <= 1; x.querySelector('[data-v="1"]').disabled = pref.v >= 5; }
   const pay = (streak, again) => (again ? 200 : Math.min(1400, 800 + 200 * Math.floor(streak / 3)));
   let G = null;   // 目前這一局
 
@@ -106,11 +116,12 @@ window.CatchGame = (() => {
 .cg-h{font-size:27px;font-weight:900;line-height:1.300}.cg-c{text-align:center}.cg-s{font:700 24px/1.400 "Segoe UI",Roboto,"PingFang TC","Microsoft JhengHei","WenQuanYi Zen Hei",sans-serif;margin:6px 0!important}.cg-you{font-size:19px;color:#9b2a18;font-weight:700}.cg-why{font-size:21px;font-weight:700;margin:8px 0 14px!important;background:#fff0bf;border-radius:12px;padding:8px 14px}
 .cg-card{border:2px solid #e0b84a;border-radius:14px;background:#fff;padding:12px 14px;margin:0 0 10px}.cg-card h4{margin:0 0 4px;font-size:21px;line-height:1.350}.cg-card .r{font-size:19px;line-height:1.600}.cg-card .r b{color:#b42318}.cg-card .e{border-top:1px dashed #d8c48a;margin-top:8px;padding-top:8px;font-size:20px;font-weight:600;line-height:1.400}.cg-card .e small{display:block;color:#5a6660;font-size:17px;font-weight:400}
 .cg-spk{border:2px solid #b9a26c!important;border-radius:24px;background:#fff;min-height:48px;padding:0 18px;font-weight:800;margin:4px 0 12px}
-.cg-sp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}.cg-sp button{min-height:66px;border-radius:14px;border:2px solid #b9a26c;background:#fff;font-weight:800;font-size:20px;line-height:1.250;padding:6px}.cg-sp button small{display:block;font-weight:500;font-size:16px}.cg-sp button[aria-pressed=true]{border-color:#17693f;background:#dcf2e1;box-shadow:inset 0 0 0 2px #17693f}
+.cg-sp{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.cg-sp button{min-width:0;min-height:54px;border-radius:14px;border:2px solid #b9a26c;background:#fff;font-weight:800;font-size:20px;padding:0;white-space:nowrap}.cg-spn{text-align:center;font-size:17px;line-height:1.45;margin:8px 0 4px!important}
+.cg-vs{position:relative;z-index:4;display:flex;align-items:center;justify-content:center;gap:6px;margin:6px auto 0}.cg-vs b{min-width:116px;text-align:center;font-size:18px;background:#fffaf0;border-radius:14px;padding:3px 8px}.cg-vs button{width:52px;height:42px;border-radius:21px;border:2px solid #b9a26c;background:#fffaf0;font-weight:900;font-size:22px;line-height:1;padding:0}.cg-vs button:disabled{opacity:.4;cursor:default}.cg-sp button[aria-pressed=true]{border-color:#17693f;background:#dcf2e1;box-shadow:inset 0 0 0 2px #17693f}
 .cg-st{display:flex;justify-content:center;gap:20px;margin:12px 0 14px}.cg-st div{text-align:center;font-size:17px}.cg-st div{white-space:nowrap}.cg-st b{display:block;font-size:34px;line-height:1.200;font-weight:900;font-variant-numeric:tabular-nums}
 .cg-li{border-top:1px solid #d8c48a;padding:12px 0}.cg-li .cg-s{font-size:21px;margin:0!important}
 @media (max-width:420px){.cg-hud{gap:6px;padding-left:8px;padding-right:8px}.cg-hud button{width:42px;height:42px;padding:8px}.cg-pg{font-size:16px}.cg-ht{gap:2px}.cg-ht svg{width:23px;height:22px}.cg-co{min-width:0;padding:0 9px;height:42px;font-size:16px}.cg-st{gap:12px}.cg-st b{font-size:25px}.cg-st div{font-size:16px}}
-@media (max-height:480px){.cg-hud{padding-top:4px;padding-bottom:3px}.cg-hud button,.cg-co{height:38px}.cg-hud button{width:38px;padding:7px}.cg-q{padding:3px 14px;border-width:2px}.cg-qt{font-size:23px!important}.cg-qt .cg-cue{display:inline;margin-right:.5em;font-size:.8em}.cg-tip{display:none}.cg-go{min-height:48px;top:48%}.cg-bd{padding-top:10px}.cg-ft{padding:6px 14px 8px}.cg-ft button{min-height:46px}}
+@media (max-height:480px){.cg-vs{position:absolute;top:calc(3px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);margin:0}.cg-vs button{height:38px;width:46px}.cg-hud{padding-top:4px;padding-bottom:3px}.cg-hud button,.cg-co{height:38px}.cg-hud button{width:38px;padding:7px}.cg-q{padding:3px 14px;border-width:2px}.cg-qt{font-size:23px!important}.cg-qt .cg-cue{display:inline;margin-right:.5em;font-size:.8em}.cg-tip{display:none}.cg-go{min-height:48px;top:48%}.cg-bd{padding-top:10px}.cg-ft{padding:6px 14px 8px}.cg-ft button{min-height:46px}}
 @media (min-width:700px) and (min-height:600px){.cg-ht svg{width:34px;height:32px}.cg-pg{font-size:21px}.cg-tip{font-size:21px}}
 @media (prefers-reduced-motion:reduce){.cg-p>div,.cg-p .l1,.cg-p .l2{animation:none!important}}`;
     document.head.appendChild(s);
@@ -147,11 +158,15 @@ window.CatchGame = (() => {
   const onCg = () => { try { return !!(history.state && history.state.cg); } catch (e) { return false; } };
   const hAdd = () => { if (!back && !onCg()) try { history.pushState({ cg: 1 }, ''); } catch (e) { /* */ } };
   const hDrop = () => setTimeout(() => { if (!G && !back && onCg()) { back = 'eat'; history.back(); } }, 0);
-  window.addEventListener('popstate', e => {
-    if (back) { const b = back; back = ''; if (b === 'eat') e.stopImmediatePropagation(); if (G) hAdd(); return; }
-    if (e.state && e.state.cg) { if (G) return; e.stopImmediatePropagation(); back = 'pass'; history.back(); return; }
-    if (G) { e.stopImmediatePropagation(); quit(true); }
-  }, true);
+  // FG_20261225：window 上的事件是照登記的先後叫的（capture 沒用），網站的返回處理會先跑 → 它先來問 CatchGame.pop(e)，true＝這次返回是遊戲的
+  const popH = e => {
+    if (e.cgDone != null) return e.cgDone; e.cgDone = false;
+    if (back) { const b = back; back = ''; if (G) hAdd(); return (e.cgDone = b === 'eat'); }
+    if (e.state && e.state.cg) { if (!G) { back = 'pass'; history.back(); } return (e.cgDone = true); }
+    if (G) { quit(true); return (e.cgDone = true); }
+    return false;
+  };
+  window.addEventListener('popstate', e => { if (popH(e)) e.stopImmediatePropagation(); }, true);
 
   /* ---------- 一局 ---------- */
   function run(el, o) {
@@ -159,12 +174,12 @@ window.CatchGame = (() => {
     const items = (o.items || []).filter(x => x && x.opts && x.opts.length > 1);
     if (!items.length) { if (o.onQuit) o.onQuit({ win: false, quit: true, score: 0, coins: 0, items: [], left: [] }); return false; }
     const ov = document.createElement('div'); ov.id = 'cgOv'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', '接答案'); ov.tabIndex = -1;
-    ov.innerHTML = `${SCENE}<div class="cg-hud"><button data-c="quit" aria-label="離開"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><button data-c="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button><span class="cg-pg"></span><span class="cg-ht" role="img"></span><span class="cg-co"><span>0</span>&nbsp;分${o.best > 0 ? '<i></i>' : ''}</span></div><div class="cg-q" aria-live="polite"><div class="cg-qt"></div></div><div class="cg-f"></div>`;
+    ov.innerHTML = `${SCENE}<div class="cg-hud"><button data-c="quit" aria-label="離開"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button><button data-c="pause" aria-label="暫停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button><span class="cg-pg"></span><span class="cg-ht" role="img"></span><span class="cg-co"><span>0</span>&nbsp;分${o.best > 0 ? '<i></i>' : ''}</span></div><div class="cg-q" aria-live="polite"><div class="cg-qt"></div></div><div class="cg-vs"><button data-v="-1" aria-label="慢一點">－</button><b aria-live="polite"></b><button data-v="1" aria-label="快一點">＋</button></div><div class="cg-f"></div>`;
     (el || document.body).appendChild(ov);
     const $ = s => ov.querySelector(s);
     G = { o, ov, $, all: items, queue: items.slice(), at: 0, done: new Map(), hearts: HEARTS, streak: 0, best: 0, coins: 0, pts: 0, pt: [], lv: 0, mids: 0, hold: 0, state: 'intro', px: 0, tx: null, key: 0, ans: [], tk: 0, lane: [], wrong: [], got: 0 };
     $('.cg-f').innerHTML = `<canvas class="cg-cv" aria-hidden="true"></canvas><div class="cg-p${o.hero ? ' hero' : ''}"><div>${o.hero ? `<svg class="cg-bk" viewBox="4 10 112 50">${BASKET}</svg><div class="cg-hero">${o.hero}</div>` : KID}</div></div>`;
-    G.pl = $('.cg-p'); G.cv = $('.cg-cv'); G.cx = G.cv.getContext('2d'); ov.dataset.lv = 0; hud(); bind(); size(); G.px = G.W / 2; place(0); intro();
+    G.pl = $('.cg-p'); G.cv = $('.cg-cv'); G.cx = G.cv.getContext('2d'); ov.dataset.lv = 0; hud(); hudV(); bind(); size(); G.px = G.W / 2; place(0); intro();
     if (o._now) { shut(); ask(); } G.last = performance.now(); G.raf = requestAnimationFrame(tick); ov.focus();
     return true;
   }
@@ -177,6 +192,7 @@ window.CatchGame = (() => {
   }
   function hud() {
     const { $ } = G; $('.cg-pg').textContent = `${Math.min(G.at + 1, G.queue.length)} / ${G.queue.length}`;
+    if (G.o.free) { $('.cg-ht').innerHTML = `<b style="font-size:17px;white-space:nowrap">對 ${G.got} 題${G.o.need ? `（${G.o.need} 題過關）` : ''}</b>`; $('.cg-co').style.display = 'none'; return; }
     $('.cg-ht').innerHTML = [0, 1, 2].map(i => HEART.replace('<svg', `<svg class="${i < G.hearts ? '' : 'x'}"`)).join(''); $('.cg-ht').setAttribute('aria-label', `還有 ${G.hearts} 顆心`);
     const c = $('.cg-co span'); if (c) c.textContent = G.pts.toLocaleString();
     const b = $('.cg-co i'); if (b) { b.style.transform = `scaleX(${Math.min(1, G.pts / G.o.best)})`; $('.cg-co').classList.toggle('near', G.pts >= G.o.best * 0.8); }
@@ -198,15 +214,14 @@ window.CatchGame = (() => {
     const longest = Math.max(...it.opts.flatMap(o => (/[\u3400-\u9fff]/.test(o) ? [o.slice(0, Math.min(4, o.length))] : o.split(' '))).map(w => cv.measureText(w).width));
     const fs = Math.max(15, Math.min(G.short ? 22 : G.W > 600 ? 32 : 27, mx / longest * 100 * 0.97));
     for (const a of G.ans) { const d = document.createElement('div'); d.className = 'cg-a'; d.style.width = G.lw * 0.96 + 'px'; d.innerHTML = umb(cols[a.l % 4]) + `<div class="cg-sl" style="font-size:${fs}px">${esc(a.t)}</div>`; d.querySelector('svg').style.width = Math.min(G.lw * 0.8, G.short ? 58 : G.W > 600 ? 120 : 82) + 'px'; G.$('.cg-f').appendChild(d); a.el = d; a.h = d.offsetHeight; a.y = 6; }
-    const slow = pref.sp !== 'mid', len = it.q.length + it.opts.join('').length;
-    G.read = slow ? 0 : (hasGap(it) ? 2.6 : 1.6) + len * 0.055 + (G.at || G.o._now ? 0 : 2);   // 「慢慢來」：看完自己按才開始掉
-    const b = document.createElement('button'); b.className = 'cg-go'; b.innerHTML = '看完了，開始掉' + (G.read ? '<i></i>' : ''); b.onclick = drop; G.$('.cg-f').appendChild(b); G.bar = b.querySelector('i');
+    G.read = readOf();   // 「慢」：看完自己按才開始掉
+    const b = document.createElement('button'); b.className = 'cg-go'; b.innerHTML = '看完了，開始掉<i></i>'; b.onclick = drop; G.$('.cg-f').appendChild(b); G.bar = b.querySelector('i'); if (!G.read) G.bar.style.display = 'none';
     if (G.at < 2) { const t = document.createElement('div'); t.className = 'cg-tip'; t.innerHTML = `<span>${matchMedia('(pointer:coarse)').matches ? '手指左右滑，用竹簍接' : '按 ← → 移動，用竹簍接'}</span>`; G.$('.cg-f').appendChild(t); }
     G.pl.classList.remove('joy', 'ouch'); draw(); void g;
   }
   function drop() {
     if (!G || G.state !== 'read') return; try { if (AC && AC.state !== 'running') AC.resume(); } catch (e) { /* */ } G.state = 'fall'; G.t = 0; G.ov.querySelectorAll('.cg-go,.cg-tip').forEach(x => x.remove());
-    G.dur = FALL[pref.sp === 'mid' ? 'mid' : 'slow'] * Math.max(0.6, 1 - G.streak * 0.05); G.gap = G.dur * 0.17; snd('drop'); G.ov.focus();
+    G.dur = durOf(); G.gap = G.dur * 0.17; snd('drop'); G.ov.focus();
   }
   const X = a => (a.l + 0.5) * G.lw;
   function draw() { const tm = performance.now() / 1000; for (const a of G.ans) { if (!a.el || a.stop) continue; const sw = Math.sin(tm * 1.7 + a.ph) * Math.min(5, G.lw * 0.05); a.el.style.transform = `translate3d(${a.l * G.lw + G.lw * 0.02 + sw}px,${a.y}px,0) rotate(${sw * 0.4}deg)`; } }
@@ -246,23 +261,23 @@ window.CatchGame = (() => {
   function good(a) {
     const g = G, it = g.it; g.state = 'show'; a.stop = true; a.el.classList.add('ok'); g.ans.forEach(b => { if (b !== a) b.el.classList.add('gone'); });
     const first = !g.done.has(it.key), mid = Math.abs(X(a) - g.px) < g.lw * 0.12; let c = 0; g.streak++; g.best = Math.max(g.best, g.streak);
-    const p = first ? Math.round((100 + 20 * Math.min(10, g.streak - 1) + (mid ? 50 : 0)) * (pref.sp === 'mid' ? 1.5 : 1)) : 20; if (mid) g.mids++; if (fxOn()) g.hold = g.streak >= 5 ? 0.09 : 0.06; g.pts += p;   // 分數：連對越多越高，「一般」速度 ×1.5；再接一次的題 20 分
-    if (first) { g.done.set(it.key, true); g.got++; if (g.o.earn) { try { c = +g.o.earn(it, pay(g.streak, it.again)) || 0; } catch (e) { /* */ } g.coins += c; } }
+    const p = first ? Math.round((100 + 20 * Math.min(10, g.streak - 1) + (mid ? 50 : 0)) * MUL[pref.v]) : 20; if (mid) g.mids++; if (fxOn()) g.hold = g.streak >= 5 ? 0.09 : 0.06; g.pts += p;   // 分數：連對越多越高，速度越快倍數越高；再接一次的題 20 分
+    if (first) { g.done.set(it.key, true); g.got++; if (g.o.onAnswer) try { g.o.onAnswer(it, true); } catch (e) { /* */ } if (g.o.earn) { try { c = +g.o.earn(it, pay(g.streak, it.again)) || 0; } catch (e) { /* */ } g.coins += c; } }
     snd('ok', g.streak - 1 + (mid ? 2 : 0)); buzz(g.streak >= 5 ? [18, 30, 18] : 18); mood(); burst(g.px, g.rim + 6, (mid ? 24 : 9) + Math.min(16, g.streak * 2), 300 + Math.min(160, g.streak * 20), PET); g.pl.classList.add('joy'); hud();
     const rec = g.o.best > 0 && !g.rec && g.pts > g.o.best; if (rec) g.rec = true;
-    fx((mid ? '<small style="color:#b3301c;font-size:23px">正中！</small>' : '') + `+${p} 分` + (g.streak > 1 ? `<small>連對 ${g.streak} 題${g.o.drop && g.o.goal && g.o.goal(g.streak) || ''}</small>` : '') + (c ? `<small style="color:#8a5200">金幣 +${c.toLocaleString()}</small>` : ''), g.short ? g.px + (g.px > g.W / 2 ? -1 : 1) * g.lw * 0.95 : g.px, g.short ? Math.max(2, g.rim - 95) : Math.max(4, g.rim - a.h - 112));
+    fx((mid ? '<small style="color:#b3301c;font-size:23px">正中！</small>' : '') + (g.o.free ? '對了！' : `+${p} 分`) + (g.streak > 1 ? `<small>連對 ${g.streak} 題${g.o.drop && g.o.goal && g.o.goal(g.streak) || ''}</small>` : '') + (c ? `<small style="color:#8a5200">金幣 +${c.toLocaleString()}</small>` : ''), g.short ? g.px + (g.px > g.W / 2 ? -1 : 1) * g.lw * 0.95 : g.px, g.short ? Math.max(2, g.rim - 95) : Math.max(4, g.rim - a.h - 112));
     if (rec) setTimeout(() => { if (G === g) fx('<span class="cg-lo">破紀錄了！</span>', g.W / 2, g.H * 0.12); }, 350);
     if (g.o.drop) { let t = ''; try { t = g.o.drop(g.streak) || ''; } catch (e) { /* */ } if (t) { g.loot = t; setTimeout(() => { if (G === g) { fx(`<span class="cg-lo">${t}</span>`, g.W / 2, g.H * 0.3); snd('win'); buzz([30, 40, 30, 40, 60]); burst(g.W / 2, g.H * 0.45, 30, 380, ['#ffd45e', '#fff3c4', '#e6ab3f']); } }, 650); } }
     if (hasGap(it)) g.$('.cg-qt').innerHTML = qHtml(it, it.opts[0]);
     setTimeout(() => { if (G === g && a.el) { a.el.style.transition = 'transform .35s ease-in,opacity .35s'; a.el.style.transform += ' translateY(34px) scale(.55)'; a.el.classList.add('gone'); } }, 420);
-    const min = new Promise(r => setTimeout(r, pref.sp === 'mid' ? 950 : 1500)), cap = new Promise(r => setTimeout(r, pref.sp === 'mid' ? 950 : 5000));
+    const min = new Promise(r => setTimeout(r, pref.v > 4 ? 750 : pref.v > 1 ? 950 : 1500)), cap = new Promise(r => setTimeout(r, pref.v > 4 ? 750 : pref.v > 1 ? 950 : 5000));
     const at = g.at; Promise.all([min, Promise.race([cap, talk([[full(it), 'en']])])]).then(() => { const go = () => { if (G !== g || g.at !== at || g.state !== 'show') return; if (g.box) return setTimeout(go, 300); next(); }; go(); });
   }
   function bad(a) {
-    const g = G, it = g.it; g.state = 'card'; g.streak = 0; g.hearts--; snd(a ? 'no' : 'miss'); buzz(a ? [60, 40, 60] : 90); mood(); if (fxOn()) { g.ov.classList.remove('shk'); void g.ov.offsetWidth; g.ov.classList.add('shk'); } { const y = g.ans.find(b => b.k === 0); if (!a && y) burst(X(y), g.H - g.gr, 12, 150, ['#c0ab78', '#e8dcb8']); } g.pl.classList.add('ouch'); if (a) { a.stop = true; a.el.classList.add('no'); }
+    const g = G, it = g.it; g.state = 'card'; g.streak = 0; if (!g.o.free) g.hearts--; snd(a ? 'no' : 'miss'); buzz(a ? [60, 40, 60] : 90); mood(); if (fxOn()) { g.ov.classList.remove('shk'); void g.ov.offsetWidth; g.ov.classList.add('shk'); } { const y = g.ans.find(b => b.k === 0); if (!a && y) burst(X(y), g.H - g.gr, 12, 150, ['#c0ab78', '#e8dcb8']); } g.pl.classList.add('ouch'); if (a) { a.stop = true; a.el.classList.add('no'); }
     g.ans.forEach(b => { if (b.k === 0) b.el.classList.add('ok'); });
-    if (!g.done.has(it.key)) { g.done.set(it.key, false); g.wrong.push({ it, got: a ? a.t : '' }); }
-    if (g.hearts > 0 && !it._re) g.queue.push(Object.assign({}, it, { _re: 1 }));   // 接錯的題最後再來一次
+    if (!g.done.has(it.key)) { g.done.set(it.key, false); g.wrong.push({ it, got: a ? a.t : '' }); if (g.o.onAnswer) try { g.o.onAnswer(it, false); } catch (e) { /* */ } }
+    if (g.hearts > 0 && !it._re && !g.o.free) g.queue.push(Object.assign({}, it, { _re: 1 }));   // 接錯的題最後再來一次
     hud(); setTimeout(() => { if (G === g) explain(it, a ? a.t : ''); }, 900);
   }
   function next() { G.at++; if (G.at >= G.queue.length) return end(true); ask(); }
@@ -277,9 +292,10 @@ window.CatchGame = (() => {
   const TG = `<div class="cg-tg"><button data-t="mute">聲音</button>${typeof navigator !== 'undefined' && navigator.vibrate ? '<button data-t="nobz">震動</button>' : ''}<button data-t="nofx">特效</button></div>`;
   function togs(b) { const L = { mute: '聲音', nobz: '震動', nofx: '特效' }; b.querySelectorAll('[data-t]').forEach(x => { const k = x.dataset.t, d = () => { x.setAttribute('aria-pressed', String(!pref[k])); x.textContent = L[k] + (pref[k] ? ' 關' : ' 開'); }; d(); x.onclick = () => { pref[k] = !pref[k]; keep(); d(); if (k === 'mute' && pref.mute) hush(); if (k === 'nofx' && pref.nofx) { G.pt = []; G.cx.clearRect(0, 0, G.W, G.H); } if (k === 'nobz') buzz(30); }; }); }
   function intro() {
-    const b = box(`<p class="cg-h cg-c">接答案</p>${G.o.title ? `<p class="cg-c">${esc(G.o.title)}</p>` : ''}${G.o.best ? `<p class="cg-c" style="font-weight:700">最高分 ${(+G.o.best).toLocaleString()}</p>` : ''}${G.o.note ? `<p class="cg-c">${esc(G.o.note)}</p>` : ''}<p style="margin-top:12px">先看題目，再左右移動，用竹簍接住<b>對的答案</b>，接得越正分數越高。接錯或漏接，會少一顆心。</p><div class="cg-sp"><button data-s="slow">慢慢來<small>看完自己按開始</small></button><button data-s="mid">一般<small>時間到自動掉</small></button></div>${TG}`, [['離開', () => quit(true)], ['開始', () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { /* */ } shut(); ask(); G.ov.focus(); }, 'p']]);
-    const dr = () => { b.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', String((pref.sp === 'mid' ? 'mid' : 'slow') === x.dataset.s))); };
-    b.querySelectorAll('[data-s]').forEach(x => (x.onclick = () => { pref.sp = x.dataset.s; keep(); dr(); })); dr(); togs(b);
+    const b = box(`<p class="cg-h cg-c">接答案</p>${G.o.title ? `<p class="cg-c">${esc(G.o.title)}</p>` : ''}${G.o.best ? `<p class="cg-c" style="font-weight:700">最高分 ${(+G.o.best).toLocaleString()}</p>` : ''}${G.o.note ? `<p class="cg-c">${esc(G.o.note)}</p>` : ''}<p style="margin-top:12px">先看題目，再左右移動，用竹簍接住<b>對的答案</b>，${G.o.rule || '接得越正分數越高。接錯或漏接，會少一顆心。'}</p><p style="margin:14px 0 6px;font-weight:800">掉落速度</p><div class="cg-sp">${[1, 2, 3, 4, 5].map(n => `<button data-s="${n}">${VN[n]}</button>`).join('')}</div><p class="cg-spn"></p>${TG}${G.o.alt ? `<button data-alt style="display:block;margin:6px auto 0;border:0;background:none;text-decoration:underline;font-size:18px;min-height:46px;padding:0 12px">${esc(G.o.alt.label)}</button>` : ''}`, [['離開', () => quit(true)], ['開始', () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) { /* */ } shut(); ask(); G.ov.focus(); }, 'p']]);
+    { const x = b.querySelector('[data-alt]'); if (x) x.onclick = () => { const f = G.o.alt.fn; stop(); f(); }; }
+    const dr = () => { b.querySelectorAll('[data-s]').forEach(x => x.setAttribute('aria-pressed', String(pref.v === +x.dataset.s))); b.querySelector('.cg-spn').innerHTML = (pref.v === 1 ? '看完題目自己按才開始掉' : '時間到自動掉') + (G.o.free ? '' : `，分數 ×${MUL[pref.v]}`) + '<br>玩到一半也可以按 ＋、－ 換速度'; };
+    b.querySelectorAll('[data-s]').forEach(x => (x.onclick = () => { setV(+x.dataset.s); dr(); })); dr(); togs(b);
   }
   const plain = h => String(h).replace(/<br\s*\/?>/g, '。').replace(/<[^>]+>/g, '').replace(/⚠️/g, '注意，').replace(/→/g, '，變成，').replace(/＋/g, '加').replace(/＝/g, '，等於，').replace(/…/g, '');
   function explain(it, got) {
@@ -292,11 +308,12 @@ window.CatchGame = (() => {
   }
   function pause() { if (!G || G.box || G.state === 'end') return; hush(); togs(box('<p class="cg-h cg-c" style="margin-bottom:12px">先休息一下</p>' + TG, [['離開', () => quit(true)], ['繼續', () => { shut(); G.ov.focus(); }, 'p']])); }
   function quit(sure) {
-    if (!G) return; if (!sure && G.state !== 'intro') { if (G.box) return; hush(); return void box('<p class="cg-h cg-c">要離開嗎？</p><p class="cg-c" style="margin-top:8px">已經接對的題會算，還沒玩到的下次再接。</p>', [['離開', () => quit(true)], ['繼續玩', () => { shut(); G.ov.focus(); }, 'p']]); }
+    if (!G) return; if (!sure && G.state !== 'intro') { if (G.box) return; hush(); return void box('<p class="cg-h cg-c">要離開嗎？</p><p class="cg-c" style="margin-top:8px">' + (G.o.quitTip || '已經接對的題會算，還沒玩到的下次再接。') + '</p>', [['離開', () => quit(true)], ['繼續玩', () => { shut(); G.ov.focus(); }, 'p']]); }
     const r = result(false); r.quit = true; const f = G.o.onQuit; stop(); if (f) f(r);
   }
   function result(win) { return { win, quit: false, score: G.pts, right: G.got, n: G.all.length, best: G.best, coins: G.coins, items: G.all.map(x => ({ key: x.key, ok: G.done.get(x.key) === true, seen: G.done.has(x.key) })), left: G.all.filter(x => !G.done.has(x.key)).map(x => x.key) }; }
   function end(win) {
+    if (G.o.noEnd) { const r = result(win), f = G.o.onDone; stop(); if (f) f(r); return; }
     G.state = 'end'; G.ov.querySelectorAll('.cg-a,.cg-go,.cg-tip').forEach(x => x.remove()); G.ans = []; snd(win ? 'win' : 'end');
     const r = result(win), o = G.o; let extra = ''; try { extra = (o.onResult && o.onResult(r)) || ''; } catch (e) { /* */ }
     const again = () => { stop(); run(null, Object.assign({}, o, { _now: true, best: Math.max(+o.best || 0, r.score), items: shuf(o.items) }, o.remake ? o.remake(r) : {})); };
@@ -317,6 +334,7 @@ window.CatchGame = (() => {
       if (L || R) { e.preventDefault(); g.key = L ? -1 : 1; }
       else if (k >= '1' && k <= '4' && +k <= g.ans.length) { g.key = 0; g.tx = (+k - 0.5) * g.lw; }
       else if (k === 'ArrowDown' || k === ' ' || k === 'Enter') { if (k === 'Enter' && document.activeElement && document.activeElement.matches('#cgOv .cg-hud button')) return; e.preventDefault(); if (!e.repeat) drop(); }
+      else if (k === '+' || k === '=' || k === '-') { e.preventDefault(); setV(pref.v + (k === '-' ? -1 : 1)); }
       else if (k === 'Escape' || k === 'p') pause();
     };
     g.ku = e => { if (/^(ArrowLeft|a|A)$/.test(e.key) && g.key < 0) g.key = 0; if (/^(ArrowRight|d|D)$/.test(e.key) && g.key > 0) g.key = 0; };
@@ -326,8 +344,9 @@ window.CatchGame = (() => {
     g.rs = () => { if (G !== g) return; const r = g.px / (g.W || 1); if (g.state === 'read' && !g.box) { size(); g.px = r * g.W; g.lane.pop(); return ask(); } size(); g.px = r * g.W; if (g.state === 'read') g.redo = true; for (const a of g.ans) if (a.el) a.el.style.width = g.lw * 0.96 + 'px'; place(0); };
     window.addEventListener('keydown', g.kd, true); window.addEventListener('keyup', g.ku, true); document.addEventListener('visibilitychange', g.vis); window.addEventListener('resize', g.rs);
     f.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; g.dn = true; at(e); try { f.setPointerCapture(e.pointerId); } catch (x) { /* */ } }); f.addEventListener('pointermove', e => { if (g.dn) at(e); }); ['pointerup', 'pointercancel'].forEach(n => f.addEventListener(n, () => { g.dn = false; }));
+    g.ov.querySelectorAll('[data-v]').forEach(x => (x.onclick = () => { setV(pref.v + +x.dataset.v); g.ov.focus(); }));
     g.ov.querySelector('[data-c=quit]').onclick = () => quit(); g.ov.querySelector('[data-c=pause]').onclick = pause;
   }
   function stop() { if (!G) return; const g = G; hush(); G = null; cancelAnimationFrame(g.raf); window.removeEventListener('keydown', g.kd, true); window.removeEventListener('keyup', g.ku, true); document.removeEventListener('visibilitychange', g.vis); window.removeEventListener('resize', g.rs); window.removeEventListener('blur', g.bl); window.removeEventListener('pagehide', g.ph); g.ov.remove(); hDrop(); }
-  return { run, stop, fromGram, fromWords, playing: () => !!G, _g: () => G };
+  return { run, stop, pop: popH, fromGram, fromWords, playing: () => !!G, _g: () => G };
 })();
