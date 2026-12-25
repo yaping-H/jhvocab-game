@@ -4949,7 +4949,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     on() { return OWN; } /* 2026-12-21 使用者：以後閱讀都維持促銷後的給分（不再限時） */, end: '12/26（六）晚上 12 點' };
   window.NQE = NQE;
   function novelMsg(e) {
-    if (e.origin !== NOVEL_URL) return;   // 只接受小說網站
+    const nf0 = document.getElementById('novelFrame'), ownA = e.origin === 'https://wordshu.pages.dev' && !!nf0 && e.source === nf0.contentWindow && /^(anim|ltshort|hlshort|smshort|syshort|ddshort)_/.test(String((e.data || {}).chapter || ''));   // RQSEG2_20261225
+    if (e.origin !== NOVEL_URL && !ownA) return;   // 只接受小說網站（和地圖嵌的單字術短文頁）
+    const RO = ownA ? e.origin : NOVEL_URL;
+    if (ownA) {
+      const d0 = e.data || {};
+      if (d0.type === 'wordshu-novel-quiz' && d0.ok) { let got = 0; try { got = lmRqAns(d0.chapter, +d0.q || 0, true) || 0; } catch (er) { /* */ } try { e.source.postMessage({ type: 'wordshu-novel-quiz-ok', chapter: d0.chapter, q: +d0.q || 0, got, had: !got, nqs: +(load().nqs) || 0 }, RO); } catch (er) { /* */ } return; }
+      if (d0.type === 'wordshu-novel-quiz-miss') { try { lmRqAns(d0.chapter, +d0.q || 0, false); } catch (er) { /* */ } return; }
+      if (!/^wordshu-(quiz-hello|add-word)$/.test(String(d0.type))) return;   // 進度由 lmRqAns 記；讀完、獎勵交給地圖（lmRqDone）
+    }
     const d = e.data || {};
     if (d.type === 'wordshu-add-word' && d.word) {
       if (window.__lmXa && document.getElementById('novelFrame') === nf && window.__lmXa(d)) return;   // GS1：地圖讀故事站：接在這一段後面背
@@ -4986,7 +4994,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       } catch (e2) { /* */ }
       // 2026-12-20 使用者「每次回去都回到第一章」：記住最後讀的那一章（跟著帳號），下次打開小說直接到那一章
       try { if (typeof d.url === 'string' && d.url.indexOf(NOVEL_URL + '/') === 0) { const sv = load(); sv.novelLast = { u: d.url.split('#')[0], t: Date.now() }; save(sv); } } catch (e2) { /* */ }
-      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, nqs: +(load().nqs) || 0, prog, ev: null }   /* 2026-12-21 使用者：閃爍的限時活動訊息關掉 */, NOVEL_URL); } catch (e2) { /* */ } });
+      Promise.resolve(window.DUEL_READY).then(() => { try { src.postMessage({ type: 'wordshu-quiz-on', on: true, nqs: +(load().nqs) || 0, prog, ev: null }   /* 2026-12-21 使用者：閃爍的限時活動訊息關掉 */, RO); } catch (e2) { /* */ } });
     } else if (d.type === 'wordshu-novel-quiz-prog' && d.chapter) {   // 小說測驗翻頁／答題：進度存進存檔（2026-12-20）
       const sv = load(); sv.novelqp = sv.novelqp || {};
       const o = sv.novelqp[d.chapter] || { page: 0, ans: {} }, a = d.ans && typeof d.ans === 'object' ? d.ans : {};
@@ -5066,7 +5074,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (got) toast(`讀完一章小說，+💰 ${n}`);
     }
   }
-  if (OWN) window.addEventListener('message', novelMsg);
+  window.addEventListener('message', OWN ? novelMsg : e => { const nf0 = document.getElementById('novelFrame'); if (nf0 && e.source === nf0.contentWindow && e.origin === 'https://wordshu.pages.dev') novelMsg(e); });   // RQSEG2_20261225
   // 點例句裡的字：意思、音標，還沒在生字裡的可以加入（跟影片選字加的字一樣，排進新單字），例句就用這一句
   function wordPop(lemma, anchor, ctx) {
     knownSet();
@@ -7147,14 +7155,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const pa = [...new Set(X.s.map(s => s[0]))].filter(p => p >= a && p < b), en = p => X.s.filter(s => s[0] === p).map(s => s[3]).join(' ');
     const whole = L.some(q => q[8] === N0 - 1) && X.b.length > 2;   // 最後一題問整篇：可以展開前面幾天念過的
     { // RQSEG_20261225 使用者：閱讀測驗用原本的短文頁（大字、字級、朗讀、點字…），只顯示這一段和這一段的題目
-      const pg = OWN && L.length && L.every(q => q[8] >= 0) ? (/short_/.test(st.sid) ? 'hs/' + ({ lt: '', hl: 'hl_', sm: 'sm_', sy: 'sy_', dd: 'dd_' }[st.sid.slice(0, 2)] || '') + st.sid.replace(/^[a-z]+short_/, '') : 'anim/' + st.sid) : null;
+      const pg = N0 > 0 && L.length ? (/short_/.test(st.sid) ? 'hs/' + ({ lt: '', hl: 'hl_', sm: 'sm_', sy: 'sy_', dd: 'dd_' }[st.sid.slice(0, 2)] || '') + st.sid.replace(/^[a-z]+short_/, '') : 'anim/' + st.sid) : null;
       if (pg) {
-        const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.map(q => q[8]).join(',')}`;
+        const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.filter(q => q[8] >= 0).map(q => q[8]).join(',')}${L.some(q => q[8] < 0) ? '&x=1' : ''}`;
         screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀測驗</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${src}" title="閱讀測驗" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
         const bye = () => window.removeEventListener('message', onS);
         const onS = e => {
           const f = document.getElementById('novelFrame'), x = e.data || {};
           if (!f) return bye();
+          if (e.source === f.contentWindow && x.type === 'wordshu-novel-has-quiz' && x.chapter === ch && L.some(q => q[8] < 0)) { try { f.contentWindow.postMessage({ type: 'wordshu-seg-extra', chapter: ch, qs: L.filter(q => q[8] < 0).map(q => ({ q: q[3], o: q[4], a: q[5], why: q[7], qe: q[1], oe: q[2], whye: q[6] })) }, new URL(f.src, location.href).origin); } catch (er) { /* */ } }   // RQSEG2_20261225
           if (e.source !== f.contentWindow || x.type !== 'wordshu-novel-quiz-seg' || x.chapter !== ch || +x.seg !== +st.no) return;
           bye(); setTimeout(() => { const kp = lmRqDone(ch, N0); lmMark(d, l, st.k); toast(`📗 閱讀測驗完成 👏${kp ? '，還有 1 片鑰匙拼圖' : ''}`, 2500); setTimeout(() => lmGo(d, l), 1500); }, 600);   // 等每題的金幣、進度先記好
         };
