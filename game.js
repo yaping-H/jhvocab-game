@@ -313,7 +313,7 @@ const Game = (() => {
   let _raw = null;   // 這一頁最後讀到／存進去的那份原文：和這台現在存的不一樣＝別的分頁存過，或沒存進去
   const same = () => { try { return localStorage.getItem(KEY) === _raw; } catch (e) { return false; } };
   const load = () => {
-    try { _raw = localStorage.getItem(KEY); const raw = JSON.parse(_raw || 'null'); if (raw && raw.v) G = { ...DEF(), ...raw, eq: raw.eq || {}, look: { ...DEF().look, ...(raw.look || {}) } }; } catch (e) { /* 壞掉就重來 */ }
+    try { _raw = localStorage.getItem(KEY); if (window.Sync && Sync.mark) Sync.mark(KEY, _raw);   /* SAVEGUARD20261225 */ const raw = JSON.parse(_raw || 'null'); if (raw && raw.v) G = { ...DEF(), ...raw, eq: raw.eq || {}, look: { ...DEF().look, ...(raw.look || {}) } }; } catch (e) { /* 壞掉就重來 */ }
     for (const id in G.rf2 || {}) if (!(G.rf || {})[id]) delete G.rf2[id];   // 以前送出時留下來的二階標記（沒有一階）：清掉，不然重做一階會直接變二階
   };
   let _t = null;

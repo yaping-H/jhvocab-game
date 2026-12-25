@@ -117,7 +117,7 @@ const Tank = (() => {
 
   const DEF = () => ({ v: 1, fish: [], decor: [], food: 0, color: 'sea', colors: ['sea'], up: [], seq: 0 });
   let T = DEF();
-  try { const raw = JSON.parse(localStorage.getItem(KEY) || 'null'); if (raw && raw.v) T = { ...DEF(), ...raw }; } catch (e) { /* ignore */ }
+  try { const s0 = localStorage.getItem(KEY); if (window.Sync && Sync.mark) Sync.mark(KEY, s0);   /* SAVEGUARD20261225 */ const raw = JSON.parse(s0 || 'null'); if (raw && raw.v) T = { ...DEF(), ...raw }; } catch (e) { /* ignore */ }
   if (!T.decor.includes('weed')) T.decor.unshift('weed'); // 每個靈魚池都送一棵水草
   // 舊資料：用「上次餵的日子」換算成時間（餓的速度改成每小時一點點）
   { const d = new Date(), td = Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 864e5);   // 跟 app.js 的 today() 一樣

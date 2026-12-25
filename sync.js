@@ -22,7 +22,7 @@
 
   let acc = parse(get(ACC)) || {};
   const meta = Object.assign({ t: {}, cloudT: 0, dirty: false, last: 0, err: '' }, parse(get(META)) || {});
-  const saveMeta = () => put(META, JSON.stringify(meta));
+  const saveMeta = () => { if (mineNow()) put(META, JSON.stringify(meta)); };   // SAVEGUARD20261225 這台已經換成別人：不寫到別人名下
   const saveAcc = () => put(ACC, JSON.stringify(acc));
   const on = () => !!(acc.id && acc.pw);
   let cloud = null;      // 上次跟雲端對齊時，雲端的內容（合併用）
@@ -30,16 +30,313 @@
   let timer = null, busy = false;
 
   /* ---------- 記錄哪個存檔什麼時候改過 ---------- */
+  /* ===== SAVEGUARD20261225 存檔保護（使用者 12-25：換裝置自動登出；同一台換帳號，另一個分頁把存檔寫到別人名下） =====
+     1. 這一頁登入的是誰，要和這台現在記的一樣才能寫、才能上傳；不一樣就停用這一頁。
+     2. 冒險版存檔、靈魚池標明是誰的（_own＝代號算出來的號碼），不符就不上傳、不合併。
+     3. 這兩份改成三方合併：只把這台新增、改掉的部分加到雲端那份，不再整份比時間。
+        每次上傳都編號（q），先把當時這台的內容記在這台（BASE 的 e）；雲端那份的 _ack 寫著「這台算到第幾號」，
+        對照編號就知道哪些已經算過。回應斷掉、頁面關掉都分得出來，不會加兩次。
+        _n＝第幾次存上雲端（只會變大）：比我們見過的小，就是舊版網頁把舊的蓋上去了，不採用，改用上次拿到的好的那份（g）。
+     ※ 用寫雲端的方式還原某人的存檔時：_n 設成目前的加 1，_own、_ack 照抄目前雲端的，t 設成當下；不然會被當成舊的。 */
+  const SAFE = VER === 'jhvocab-game' ? ['jhvocab-game:rpg', 'jhvocab-game:tank'] : [];
+  const BASE = 'jhvocab-sync:base:' + VER, OUT = 'jhvocab-sync:out:' + VER, BAKS = () => 'jhvocab-sync:old:' + VER + ':' + UID();
+  const MINE = ['cnr-novelq', 'cnr-rtpend', 'cnr-segdone', 'spin-local', 'kp-day', 'cnr-xtd', 'cnr-duel', 'cnr-tri', 'cnr-gmx', 'cnr-snp'];   // 今天拿過什麼的記號：每個人分開
+  const hash = t => { let h = 5381, g = 52711; for (const c of String(t)) { const n = c.codePointAt(0); h = Math.imul(h, 33) ^ n; g = Math.imul(g, 31) + n; } return (h >>> 0).toString(36) + (g >>> 0).toString(36); };
+  const UID = id => { const x = id === undefined ? acc.id : id; return x ? hash('own:' + String(x).toLowerCase()) : ''; };
+  const mineNow = () => ((parse(get(ACC)) || {}).id || '') === (acc.id || '');
+  const isO = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  const foreign = v => !!(v && v._own && v._own !== UID());
+  const seen = {};   // 這一頁的程式手上是從哪一份開始的
+  const mark = (k, s) => { if (SAFE.includes(k)) seen[k] = s; };   // game.js／fish.js 讀存檔時叫
+  // 別的分頁也會改這台的「什麼時候改過」：一起算
+  function fold() {
+    if (!mineNow()) return;
+    const m = parse(get(META)); if (!m) return;
+    for (const [k, t] of Object.entries(m.t || {})) if ((+t || 0) > (+meta.t[k] || 0)) meta.t[k] = +t;
+    if (m.dirty && !busy) meta.dirty = true;
+  }
   Storage.prototype.setItem = function (k, v) {
     if (this === ls && KEYS.includes(k)) {
       if (frozen) return;
-      const same = rawGet.call(this, k) === String(v);
-      rawSet.call(this, k, v);
-      if (!same) { meta.t[k] = Math.max(Date.now(), (+meta.t[k] || 0) + 1);   /* 別台的時鐘快：這台新改的一定要比拿到的那份新（2026-12-22） */ meta.dirty = true; saveMeta(); schedule(); }
+      if (!mineNow()) { stopOther(); return; }
+      v = String(v);
+      const cur = rawGet.call(this, k);
+      if (SAFE.includes(k)) {
+        const s0 = seen[k];
+        if (s0 && cur === null) { stopOther(); return; }   // 這台的紀錄剛被清掉（別的分頁換人）：不要寫回去
+        const mine = v;
+        if (s0 !== undefined && cur !== s0 && cur !== null) v = tabMerge(k, s0, v, cur);
+        if (cur !== v) { try { rawSet.call(this, k, v); } catch (e) { room(); rawSet.call(this, k, v); } }   // 放不下：先丟備份再試；還是不行就照舊丟錯，這次不算存過
+        seen[k] = mine;
+      } else rawSet.call(this, k, v);
+      const same = cur === v;
+      if (!same) { fold(); meta.t[k] = Math.max(Date.now(), (+meta.t[k] || 0) + 1);   /* 別台的時鐘快：這台新改的一定要比拿到的那份新（2026-12-22） */ meta.dirty = true; saveMeta(); schedule(); }
       return;
     }
     return rawSet.call(this, k, v);
   };
+  // 同一個網站開兩個分頁：另一個分頁剛存過 → 只加上這一頁改的部分
+  function tabMerge(k, s0, v, cur) {
+    const S = parse(s0) || {}, L = parse(v), C = parse(cur);
+    if (!L || !C || foreign(C) || (+C._n || 0) < (+S._n || 0) || (S._own && !C._own)) return v;   // 存著的那份比較舊（舊版網頁寫的）或是別人的：用這一頁的
+    try { return JSON.stringify(merge3(k, S, L, C, true, parse(get('jhvocab-game:coinx')))); } catch (e) { console.warn('tab', e); return v; }
+  }
+
+  /* ---------- 三方合併 ---------- */
+  const INNER = ['_n', '_own', '_ack', 'avs'];   // 記號和頭像小圖不拿來比
+  const canon = x => JSON.stringify(sortO(x, true));
+  function sortO(x, top) {
+    if (Array.isArray(x)) return x.map(y => sortO(y));
+    if (!isO(x)) return x;
+    const o = {}; for (const k of Object.keys(x).sort()) if (x[k] !== undefined && !(top && INNER.includes(k))) o[k] = sortO(x[k]); return o;
+  }
+  const RULE = {
+    'jhvocab-game:rpg': {
+      add: ['coins', 'earned', 'ls', 'spins', 'sspins', 'kp', 'xf', 'zf', 'xt', 'rbp', 'rbd', 'hg', 'hgu', 'ys', 'ticket2', 'wins', 'losses', 'bdg', 'bdu', 'bdtw', 'bdrw', 'bdl2w', 'boss', 'boss2', 'boss3', 'dup.*', 'it.*', 'dy.*', 'dg.n', 'dg.r'],
+      max: ['ext', 'v', 'notified', 'zjL', 'sxL', 'qxL', 'lu', 'chf', 'chOwn', 'intro', 'pzfix', 'rbfix1', 'nfix1', 'chfix1', 'rv.*', 'rvf.*', 'lsx.*', 'rbx.*', 'xfx.*', 'zfx.*', 'xtx.*', 'rbdx.*', 'hgx.*', 'ysx.*', 't2x.*', 'kpx.*', 'cgx.*', 'tkx.*', 'pzx.*', 'acx.*'],
+      or: ['q.*'], day: ['cv', 'dg'], whole: ['stk', 'bdRun'],
+    },
+    'jhvocab-game:tank': { add: ['food', 'spring', 'gems.*', 'gemAll.*'], max: ['v', 'seq', 'gseq', 'unl'], or: [], day: ['mc'], whole: [] },
+  };
+  // 在單字術賺的記在 coinx，遊戲頁打開時才加進來；兩台都加過同一筆的話只算一次
+  const CLAIM = [['spx', 'spins', 1], ['sspx', 'sspins', 1], ['lsx', 'ls'], ['rbx', 'rbp'], ['xfx', 'xf'], ['zfx', 'zf'], ['xtx', 'xt'], ['rbdx', 'rbd'], ['hgx', 'hg'], ['ysx', 'ys'], ['t2x', 'ticket2'], ['kpx', 'kp']];
+  const num = x => (typeof x === 'number' && isFinite(x) ? x : 0);
+  const both = (a, b, signed) => (a > 0 && b > 0 ? Math.min(a, b) : signed && a < 0 && b < 0 ? Math.max(a, b) : 0);
+  function twice(S, L, C, coinx) {   // 兩邊各自加過、其實是同一筆的：{ 欄位: 要扣回來多少 }
+    const o = {}, put1 = (p, n) => { if (n) o[p] = (o[p] || 0) + n; };
+    const ex = both(num(L.ext) - num(S.ext), num(C.ext) - num(S.ext)); put1('coins', ex); put1('earned', ex);
+    for (const [f, to, sg] of CLAIM) { const s = S[f] || {}, l = L[f] || {}, c = C[f] || {}; for (const d of Object.keys(l)) if (d in c) put1(to, both(num(l[d]) - num(s[d]), num(c[d]) - num(s[d]), sg)); }
+    for (const [d, z] of Object.entries((coinx && coinx.s) || {})) {   // 寶鼎獎品
+      const pz = (z && z.pz) || [], from = num((S.pzx || {})[d]), to = Math.min(num((L.pzx || {})[d]), num((C.pzx || {})[d]), pz.length);
+      for (let i = from; i < to; i++) { const [t, a, b] = String(pz[i]).split(':');
+        if (t === 'ls') put1('ls', +a || 0); else if (t === 'dy') put1('dy.' + a, +b || 1);
+        else if (t === 'gear') { const g = 'gear:' + a; put1('dup.' + g, both(num((L.dup || {})[g]) - num((S.dup || {})[g]), num((C.dup || {})[g]) - num((S.dup || {})[g])) ? 1 : 0); } }
+    }
+    for (const k of Object.keys(L.itc || {})) if (!k.startsWith('m:') && (C.itc || {})[k] && !(S.itc || {})[k]) { const i = 'it.' + k.split(':')[0]; put1(i, 1); }
+    for (const [k, e] of Object.entries(L.bdGot || {})) if (e && (C.bdGot || {})[k] && !(S.bdGot || {})[k]) for (const [p, n] of Object.entries(e.d || {})) if (typeof n === 'number') put1(p.replace('|', '.'), n);
+    return o;
+  }
+  const keyOf = x => (isO(x) ? (x.u != null && typeof x.u === 'string' ? 'u' + x.u : x.id != null ? 'i' + x.id : x.sp ? `${x.sp}|${(x.col || [])[0]}|${x.n}` : (() => { const { u, ...r } = x; return JSON.stringify(sortO(r)); })()) : 'p' + JSON.stringify(x));
+  const FEW = ['accHist', 'rvAcc', 'rw'];   // 最近幾次的紀錄：整份用後改的
+  function merge3(k, S, L, C, later, coinx) {   // S 上次算過的這台內容、L 這台現在、C 雲端（或另一個分頁）；later：這台比較晚改
+    S = S || {};
+    const inner = { ...(L._own || C._own ? { _own: L._own || C._own } : {}), ...(C._ack || L._ack ? { _ack: { ...(L._ack || {}), ...(C._ack || {}) } } : {}), ...(L._n || C._n ? { _n: Math.max(+L._n || 0, +C._n || 0) } : {}) };
+    const wrap = (v, av) => { const o = { ...v }; for (const f of INNER) delete o[f]; return { ...o, ...(av ? { avs: av } : {}), ...inner }; };
+    const cs = canon(S), cl = canon(L), cc = canon(C);
+    if (cl === cc || cc === cs) return wrap(L, L.avs || C.avs);
+    if (cl === cs) return wrap(C, C.avs || L.avs);
+    const R = RULE[k], T = k.endsWith(':rpg') ? twice(S, L, C, coinx) : {};
+    const is = (list, p) => list.includes(p) || list.includes(p.replace(/\..*$/, '.*'));
+    const eq = (a, b) => JSON.stringify(sortO(a)) === JSON.stringify(sortO(b));
+    const nil = x => !x || x === -1 || (Array.isArray(x) ? !x.length : isO(x) && Object.values(x).every(y => !y));
+    const go = (s, l, c, p) => {
+      if (is(R.add, p) && [s, l, c].every(x => x === undefined || x === null || typeof x === 'number')) {
+        if (l === undefined && c === undefined) return undefined;
+        const v = num(c) + num(l) - num(s) - (T[p] || 0); return p.includes('.') && v <= 0 && (l === undefined || c === undefined) ? undefined : Math.max(0, v); }
+      if (eq(l, s)) return c;
+      if (eq(c, s)) return l;
+      if (is(R.max, p)) return typeof l === 'boolean' || typeof c === 'boolean' ? !!(l || c) : l === undefined ? c : c === undefined ? l : num(l) >= num(c) ? l : c;
+      if (is(R.or, p)) return num(l) | num(c);
+      if (l === undefined) return c;
+      if (c === undefined) return l;
+      if (s === undefined && nil(l)) return c;   // 兩邊都是第一次有這一格，這台只是預設值
+      if (R.whole.includes(p)) return later ? l : c;
+      if (R.day.includes(p) && isO(l) && isO(c)) { if (l.d !== c.d) return (typeof l.d === 'number' ? l.d > c.d : String(l.d || '') > String(c.d || '')) ? l : c;
+        if (p === 'mc') return num(l.n) >= num(c.n) ? l : c; if (!s || s.d !== l.d) s = {}; }
+      if (Array.isArray(l) && Array.isArray(c)) {
+        const nm = p.split('.')[0]; if (FEW.includes(nm)) return later ? l : c;
+        const idx = a => { const m = new Map(), n = {}; for (const x of Array.isArray(a) ? a : []) { const q = keyOf(x); n[q] = (n[q] || 0) + 1; m.set(q + '#' + n[q], x); } return m; };
+        const ms = idx(s), ml = idx(l), mc = idx(c), o = [];
+        for (const [q, x] of mc) { if (ml.has(q)) o.push(isO(x) ? go(ms.get(q), ml.get(q), x, p + '.' + q) : x); else if (!ms.has(q) || !eq(ms.get(q), x)) o.push(x); }
+        for (const [q, x] of ml) if (!mc.has(q) && (!ms.has(q) || !eq(ms.get(q), x))) o.push(x);
+        return o;
+      }
+      if (isO(l) && isO(c)) { const o = {}, s1 = isO(s) ? s : {}; for (const q of new Set([...Object.keys(c), ...Object.keys(l)])) { const v = go(s1[q], l[q], c[q], p ? p + '.' + q : q); if (v !== undefined) o[q] = v; } return o; }
+      return later ? l : c;
+    };
+    const strip = x => { const o = { ...x }; for (const f of INNER) delete o[f]; return o; };
+    const v = go(strip(S), strip(L), strip(C), '');
+    if (k.endsWith(':rpg')) {   // 身上穿的那件已經送出或賣掉：脫下來
+      const own = new Set(v.owned || []), had = new Set([...(S.owned || []), ...(L.owned || []), ...(C.owned || [])]);
+      if (isO(v.eq)) { v.eq = { ...v.eq }; for (const [sl, id] of Object.entries(v.eq)) if (id && had.has(id) && !own.has(id)) v.eq[sl] = null; }
+      if (Array.isArray(v.owned)) v.owned = [...own];
+    } else {   // 同一條魚一邊在池裡、一邊在收納箱：只留一條（用後改的那邊）
+      const w = later ? L : C, box = new Set((w.box || []).map(keyOf)), fish = new Set((w.fish || []).map(keyOf)), fk = new Set((v.fish || []).map(keyOf));
+      const dup = new Set((v.box || []).map(keyOf).filter(q => fk.has(q)));
+      if (dup.size) { v.fish = v.fish.filter(x => !(dup.has(keyOf(x)) && box.has(keyOf(x)) && !fish.has(keyOf(x)))); const f2 = new Set(v.fish.map(keyOf)); v.box = v.box.filter(x => !f2.has(keyOf(x))); }
+    }
+    return wrap(v, (later ? L.avs : C.avs) || L.avs || C.avs);
+  }
+
+  /* ---------- 這台哪些已經算進雲端 ---------- */
+  // BASE：{ own, ak 這本帳在 _ack 裡的名字（換人時整本收起來，之後新開的一本用新名字，才不會互相蓋掉）, k: { 存檔: { n 見過最大的 _n, g 上次拿到的好的雲端那份, e: [{ q 編號, b 那次上傳時雲端的時間, v 當時這台的內容 }] } } }
+  const slim = v => { if (!v) return v; const o = { ...v }; delete o.avs; return o; };
+  const mkAk = () => Math.random().toString(36).slice(2, 12); let newAk = mkAk();
+  const mem = {};   // 這台放不下時，至少這一頁還記得
+  const jget = K => { const s = get(K), x = s === null ? mem[K] : parse(s); return x && x.own === UID() ? x : { own: UID(), ak: newAk, k: {} }; };   // 換人了就當沒有
+  function room() { try { for (let i = ls.length - 1; i >= 0; i--) { const q = ls.key(i); if (q && q.startsWith('jhvocab-sync:old:')) ls.removeItem(q); } } catch (e) { /* */ } }
+  function jput(K, x) {
+    if (!mineNow()) return false;
+    const s = JSON.stringify(x); mem[K] = x; put(K, s); if (get(K) === s) return true;
+    if (!K.startsWith('jhvocab-sync:old:')) { room(); put(K, s); if (get(K) === s) return true; }
+    try { ls.removeItem(K); } catch (e) { /* */ } return false;
+  }
+  const rec = (x, k) => (x.k[k] = x.k[k] || { n: 0, g: null, e: [] });
+  const ackOf = v => +(((v || {})._ack || {})[jget(BASE).ak]) || 0;
+  const entOf = (r, C) => r.e.find(p => p.q === ackOf(C)) || null;
+  const bad = (r, v) => foreign(v) || (+(v || {})._n || 0) < (r.n || 0);   // 別人的，或被舊版網頁蓋回舊的
+  // 換版前後：另一台還開著舊版網頁玩，它存的那份沒有編號，也沒有新版這邊的東西 → 不整份採用，只把它多出來的加進來。
+  // g0＝編號以前最後那份（它是從那裡玩起的）；要看得出真的是同一個人往下玩的（練過的字都還在、賺過的沒變少）才加
+  const grew = (a, b) => { const q = Object.keys(a.q || {}); return q.length >= 5 && q.every(w => w in (b.q || {})) && num(b.earned) >= num(a.earned) && Object.keys(a.rv || {}).every(w => w in (b.rv || {})); };
+  // 每次拿到雲端（或存成功）都對一次帳
+  function settle(C) {
+    if (!on() || !mineNow()) return;
+    const x = jget(BASE); let took = false;
+    for (const k of SAFE) {
+      const v = ((C.keys || {})[k] || {}).v, r = rec(x, k);
+      if (!v) { if (!r.e.length) r.e = [{ q: 0, b: 0, v: {} }]; continue; }   // 雲端還沒有這份：這台有的全部都是新的
+      if (bad(r, v)) {
+        if (!r.g && foreign(v)) C.mix = true;
+        else if (r.g && r.g0 && !v._n && !v._own && !foreign(r.g)) {
+          const h = hash(canon(v));
+          if (h !== r.took && (k.endsWith(':rpg') ? grew(r.g0, v) : took)) { r.g = slim(merge3(k, r.g0, v, r.g, false, coinxOf(C))); r.g0 = slim(v); r.took = h; took = true; }
+        }
+        continue;
+      }
+      const a = ackOf(v); if (r.e.some(p => p.q === a)) r.e = r.e.filter(p => p.q === a || (p.q > a && p.b === C.pt));   // 比較新的編號：雲端已經被別人改過的，那次一定沒存成
+      r.n = +v._n || 0; r.g = slim(v); if (!r.n) r.g0 = r.g;
+    }
+    jput(BASE, x);
+  }
+  // 合併用的雲端那份：不好的換成上次好的
+  function trunk(k, C) { const r = rec(jget(BASE), k), v = ((C.keys || {})[k] || {}).v; return v && !bad(r, v) ? v : r.g && !foreign(r.g) ? r.g : null; }
+  // 兩邊都有這份存檔時怎麼選；回傳 { win: a 這台｜b 雲端｜m 合併的, v }
+  function safeMerge(k, a, b, C0) {
+    const L = a.v || {}, C = trunk(k, { keys: { [k]: b } }), later = a.t >= b.t;
+    if (!C) return { win: 'a', v: L };
+    if (b.v && bad(rec(jget(BASE), k), b.v)) keepOld(k, b.v);
+    const x = jget(BASE), r = rec(x, k); let e = entOf(r, C);
+    if (!e) {   // 剛換成新版、第一次：雲端從上次對齊後沒人改過這份 → 這台的比較新；有人改過 → 用雲端的（這台的留一份備份）
+      const pt = (C0 && C0.pt) || 0, pr = (C0 && C0.prevT) || 0, eqLC = canon(L) === canon(C);
+      const mineLast = C0 && C0.sess && C0.sess.dev === DEV && a.t >= b.t;   // 雲端最後就是這台存的（可能回應斷掉，這台不知道）
+      const oursNew = r.old ? (+C._n || 0) === r.old && a.t >= b.t : (pt && pt === pr) || (pr && (b.t || 0) <= pr && a.t >= b.t) || mineLast;
+      delete r.old;
+      if (!oursNew && !eqLC) keepOld(k, L);
+      e = { q: ackOf(C), b: 0, v: slim(oursNew ? C : L) }; r.e = [e]; r.n = Math.max(r.n || 0, +C._n || 0); jput(BASE, x);
+    }
+    if ((+L._n || 0) < (+(e.v || {})._n || 0) || ((e.v || {})._own && !L._own)) { keepOld(k, L); return { win: 'b', v: C }; }   // 這台的被舊版分頁寫壞了
+    return { win: 'm', v: merge3(k, e.v, L, C, later, coinxOf(C0)) };
+  }
+  // 把合併好的寫回這台時：對帳的內容也要一起換成「以雲端這份為準」
+  function rebase(k, C) {
+    const c = trunk(k, C); if (!c) return;
+    const x = jget(BASE), r = rec(x, k), a = ackOf(c), e = entOf(r, c), cx = coinxOf(C);
+    r.e = [{ q: a, b: 0, v: slim(c) }, ...r.e.filter(p => p.q > a).map(p => ({ ...p, v: slim(e ? merge3(k, e.v, p.v, c, false, cx) : c) }))];
+    r.n = Math.max(r.n || 0, +c._n || 0); r.g = slim(c); jput(BASE, x);
+  }
+  const coinxOf = C0 => { const q = ((C0 && C0.keys && C0.keys['jhvocab-game:coinx']) || {}).v, p = parse(get('jhvocab-game:coinx')); return p && q ? mergeCoinx(p, q) : p || q || null; };
+  // 沒採用的那份留在這台（最近 3 份），要救時還在；放不下就少留幾份
+  function keepOld(k, v) {
+    if (!on() || !v) return;
+    const x = jget(BAKS()), a = Array.isArray(x.k[k]) ? x.k[k] : [], c = canon(v);
+    if (a.some(o => canon(o.v) === c)) return;
+    x.k[k] = [{ at: Date.now(), v: slim(v) }, ...a].slice(0, 3);
+    while (!jput(BAKS(), x) && x.k[k].length > 1) x.k[k].pop();
+  }
+  // 合併 → 編號 → 存上雲端；雲端那份寫著編號，下次拿到就知道算到哪裡
+  async function putMerged(L0, sess, keepalive) {
+    const x = jget(BASE), L = { keys: { ...L0.keys } }, Q = {};
+    for (const k of SAFE) {
+      const e = L.keys[k]; if (!e) continue;
+      const r = rec(x, k), c = trunk(k, cloud), wait = r.e.filter(p => p.q > ackOf(c)), last = wait[wait.length - 1];
+      if (wait.length >= 5) { L.keys[k] = { ...e, v: last.v }; Q[k] = last.q; }   // 一直不知道有沒有存成功：重送同一份，不再加新的編號
+      else Q[k] = Math.max(Date.now(), ackOf(c) + 1, ...r.e.map(p => p.q + 1));
+    }
+    const M = merge(L, cloud), y = jget(BASE);
+    for (const k of SAFE) {
+      const e = M.keys[k]; if (!e) continue;
+      const c = trunk(k, cloud) || {}, r = rec(y, k), ack = { ...(c._ack || {}) };
+      if (Q[k]) { ack[y.ak] = Q[k]; if (!r.e.some(p => p.q === Q[k])) r.e.push({ q: Q[k], b: meta.cloudT || 0, v: slim(L.keys[k].v) }); }
+      for (const d of Object.keys(ack).filter(d => d !== y.ak).sort((p, q) => ack[q] - ack[p]).slice(300)) delete ack[d];
+      M.keys[k] = { ...e, v: { ...e.v, _n: Math.max(+c._n || 0, +(e.v || {})._n || 0, r.n || 0) + 1, _own: UID(), _ack: ack } };
+    }
+    if (Object.keys(Q).length) jput(BASE, y);
+    const body = await pack({ ...M, ...(sess ? { sess } : {}) });
+    if (!mineNow()) { stopOther(); return { status: 0 }; }
+    const r = await call({ act: 'put', id: acc.id, pw: acc.pw, ver: VER, base: meta.cloudT, body }, 15000, keepalive);
+    if (!mineNow()) { stopOther(); return { status: 0 }; }
+    if (r.status === 200 && r.t > 0) { cloud = { ...M, sess, pt: r.t }; meta.cloudT = r.t; settle(cloud); return r; }
+    if (r.status !== 409) cloud = null;   // 不知道有沒有存進去：先重新拿一次再說
+    return r.status === 200 ? { status: 0 } : r;
+  }
+  // 畫面的程式載入前：把這台的存檔標上是誰的
+  function stamp() {
+    if (!on() || !mineNow()) return;
+    // 這台中間又跑過舊版網頁：它把雲端那份整份抄下來，卻沒記帳（_n 比帳上大）→ 舊帳作廢，等拿到雲端再重新對
+    const x = jget(BASE); let ch = false;
+    for (const k of SAFE) { const n = +(parse(get(k)) || {})._n || 0, r = x.k[k]; if (r && r.e.length && n > (r.n || 0)) { r.e = []; r.old = n; ch = true; } }
+    if (ch) jput(BASE, x);
+    for (const k of SAFE) { const v = parse(get(k)); if (v && !v._own) put(k, JSON.stringify({ ...v, _own: UID() })); else if (foreign(v)) { keepOld(k, v); try { ls.removeItem(k); } catch (e) { /* */ } } }
+  }
+  const ahead = () => SAFE.some(k => { const v = parse(get(k)); if (!v) return false; const r = rec(jget(BASE), k), e = entOf(r, r.g); return !!e && canon(v) !== canon(e.v || {}); });   // 這台有還沒算進雲端的
+  // 換人時這台還有沒存上雲端的：收在這台、記在他自己名下，下次他登入再接回去（下一個人看不到）
+  const LEFT = u => 'jhvocab-sync:left:' + VER + ':' + u, MY = u => 'jhvocab-sync:my:' + VER + ':' + u;
+  const lefts = u => { const o = []; try { for (let i = 0; i < ls.length; i++) { const q = ls.key(i); if (q === LEFT(u) || (q || '').startsWith(LEFT(u) + ':')) o.push(q); } } catch (e) { /* */ } return o.sort(); };   // 可能不只一份（連續幾次沒網路時換人）
+  function stash() {
+    if (!on() || !mineNow()) return false;
+    const x = { t: meta.t, cloudT: meta.cloudT, last: meta.last, raw: {} };
+    for (const k of [...KEYS, BASE]) { const s = get(k); if (s !== null) x.raw[k] = s; }
+    return jput(LEFT(UID()) + (lefts(UID()).length ? ':' + Date.now() : ''), x);
+  }
+  function unstash() {
+    const u = UID(), lk = lefts(u)[0], x = lk ? parse(get(lk)) : null, y = parse(get(MY(u)));
+    myBack(y);
+    if (!x || !x.raw) return false;
+    for (const [k, s] of Object.entries(x.raw)) put(k, s);
+    const ok = Object.entries(x.raw).every(([k, s]) => get(k) === s);
+    Object.assign(meta, { t: x.t || {}, cloudT: x.cloudT || 0, last: x.last || 0, dirty: true }); saveMeta();
+    if (ok) try { ls.removeItem(lk); } catch (e) { /* */ }
+    return true;
+  }
+  function myBack(y) { y = y || parse(get(MY(UID()))); if (y) for (const [k, s] of Object.entries(y)) if (get(k) === null) put(k, s); }
+  function keepMine() { if (!acc.id) return; const o = {}; for (const k of ['coinx-day', ...MINE]) { const s = get(k); if (s !== null) o[k] = s; } if (Object.keys(o).length) put(MY(UID()), JSON.stringify(o)); }
+  // 上次在這台換人時沒存完的（用打密碼的方式登入也接得回來）：現在這份先存好，再換成收著的那份，照平常合併
+  async function adopt() {
+    myBack();
+    for (let i = 0; i < 9 && lefts(UID()).length; i++) {
+      if (meta.dirty || ahead()) { meta.dirty = true; await push(false); if (meta.dirty || !mineNow()) return; }
+      const n = lefts(UID()).length;
+      for (const k of [...KEYS, BASE]) try { ls.removeItem(k); } catch (e) { /* */ }
+      delete mem[BASE]; newAk = mkAk(); cloud = null;
+      unstash();
+      if (lefts(UID()).length >= n) return;   // 放不下、拿不掉：不要一直重來
+    }
+  }
+  // 舊的手機瀏覽器不會解壓縮：自己解（以前解不開就當雲端是空的，會把雲端蓋掉）
+  function inflate(b) {
+    let p = 10, bit = 0, nb = 0; const f = b[3], out = [];
+    if (f & 4) p += 2 + b[p] + b[p + 1] * 256; if (f & 8) while (b[p++]); if (f & 16) while (b[p++]); if (f & 2) p += 2;
+    const bits = n => { while (nb < n) { if (p >= b.length) throw 0; bit |= b[p++] << nb; nb += 8; } const v = bit & ((1 << n) - 1); bit >>>= n; nb -= n; return v; };
+    const tree = L => { const c = new Array(16).fill(0), o = [0], s = []; for (const l of L) c[l]++; c[0] = 0; for (let i = 0; i < 15; i++) o[i + 1] = o[i] + c[i]; L.forEach((l, i) => { if (l) s[o[l]++] = i; }); return { c, s }; };
+    const sym = t => { let code = 0, first = 0, ix = 0; for (let l = 1; l < 16; l++) { code |= bits(1); const c = t.c[l]; if (code - c < first) return t.s[ix + code - first]; ix += c; first = (first + c) << 1; code <<= 1; } throw 0; };
+    const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LX = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    const DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DX = i => (i < 4 ? 0 : (i >> 1) - 1);
+    for (let end = 0; !end;) {
+      end = bits(1); const ty = bits(2);
+      if (ty === 0) { bit = nb = 0; const n = b[p] + b[p + 1] * 256; p += 4; for (let i = 0; i < n; i++) out.push(b[p++]); continue; }
+      if (ty === 3) throw 0;
+      let lt, dt;
+      if (ty === 1) { lt = tree(Array.from({ length: 288 }, (_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8))); dt = tree(new Array(30).fill(5)); }
+      else {
+        const hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4, cl = new Array(19).fill(0), L = [];
+        for (let i = 0; i < hc; i++) cl[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = bits(3);
+        const ct = tree(cl); while (L.length < hl + hd) { const s = sym(ct); if (s < 16) L.push(s); else { const v = s === 16 ? L[L.length - 1] : 0; let n = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); while (n--) L.push(v); } }
+        lt = tree(L.slice(0, hl)); dt = tree(L.slice(hl));
+      }
+      for (;;) { const s = sym(lt); if (s < 256) out.push(s); else if (s === 256) break; else { const n = LB[s - 257] + bits(LX[s - 257]), d0 = sym(dt), d = DB[d0] + bits(DX(d0)); for (let i = 0; i < n; i++) out.push(out[out.length - d]); } }
+    }
+    return new TextDecoder().decode(new Uint8Array(out));
+  }
 
   /* ---------- 合併 ---------- */
   function snap() {
@@ -48,6 +345,7 @@
       let v = parse(get(k));
       if (!v) continue;
       if (k.endsWith(':pron')) { v = { ...v }; delete v.pw; }
+      if (SAFE.includes(k) && foreign(v)) continue;   // SAVEGUARD20261225 這份標明是別人的：不上傳、不合併
       keys[k] = { v, t: meta.t[k] || 0 };
     }
     return { keys };
@@ -112,9 +410,10 @@
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
         ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergePt(a.v.pt, b.v.pt), ...mergeYs(a.v, b.v), ...mergeExam(a.v, b.v) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':coinx')) out.keys[k] = { v: mergeCoinx(a.v, b.v), t: Math.max(a.t, b.t) };
-      else if (k.endsWith(':tank') && !pick) out.keys[k] = { v: mergeTank(a.v, b.v, a.t >= b.t), t: Math.max(a.t, b.t) };
+      else if (k.endsWith(':tank') && !pick) { const sv = safeMerge(k, a, b, C); out.keys[k] = { v: sv.v, t: Math.max(a.t, b.t) }; }
       else if (k.endsWith(':rpg') && !pick) {   // 冒險版存檔：後存的那份為準；只會變多的計數兩邊取大的：光陰沙用掉的份數 hgu、互動魔王得到／用掉的次數 bdg／bdu（2026-12-21）
-        const w = a.t >= b.t ? a : b; let v = w.v || {};
+        const sv = safeMerge(k, a, b, C), w = sv.win === 'b' ? b : a; let v = sv.v || {};   // SAVEGUARD20261225 不再整份比時間：雲端那份＋這台新增的部分
+        if (sv.win !== 'm') { out.keys[k] = { v, t: Math.max(a.t, b.t) }; continue; }   // 有一份是舊的或別人的：不拿它的任何東西來補
         for (const f of ['hg', 'hgu', 'bdg', 'bdu', 'bdtw']) { const u = Math.max(+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0); if (u > (+v[f] || 0)) v = { ...v, [f]: u }; }
         for (const f of ['bdw1', 'bdrw1', 'bdTitle', 'bdPicked', 'bdl2w1', 'bdTitle2', 'bdn2w1', 'bdn3w1', 'bdn4w1' /* NBOSS1225 */]) { const t = [+((a.v || {})[f]) || 0, +((b.v || {})[f]) || 0].filter(x => x > 0); const e = t.length ? Math.min(...t) : 0; if (e && e !== (+v[f] || 0)) v = { ...v, [f]: e }; }   // 互動魔王第一次打贏（試玩／真實）、稱號、首勝獎勵選過的時間：有就算、取最早（2026-12-22 加真實魔王）
         { const o = (w === a ? b : a).v || {}; if (!v.shopSeen && o.shopSeen) v = { ...v, shopSeen: o.shopSeen }; }
@@ -145,7 +444,7 @@
           if (Object.keys(ok).length || Object.keys(runs).length) v = { ...v, bdOk: ok, bdRuns: runs };
           if (v.bdRun && v.bdRun.id && ok[v.bdRun.id]) v = { ...v, bdRun: null };
         }   // 商店新商品看過了（2026-12-22）：任一邊看過就算
-        out.keys[k] = v === (w.v || {}) ? w : { ...w, v };
+        out.keys[k] = { v, t: Math.max(a.t, b.t) };
       }
       else out.keys[k] = pick ? pick(k, a, b) : (a.t >= b.t ? a : b);
     }
@@ -422,15 +721,18 @@
       if (first[id] === d && !(out[d] = out[d] || []).includes(id)) out[d].push(id);
     return out;
   }
-  const differs = (x, y) => KEYS.some(k => JSON.stringify((x.keys[k] || {}).v || null) !== JSON.stringify(((y && y.keys && y.keys[k]) || {}).v || null));
+  const eqv = (k, x, y) => (SAFE.includes(k) ? (!x || !y ? !x === !y : canon(x) === canon(y)) : JSON.stringify(x || null) === JSON.stringify(y || null));
+  const differs = (x, y) => KEYS.some(k => !eqv(k, (x.keys[k] || {}).v, ((y && y.keys && y.keys[k]) || {}).v));
   // 把合併好的寫回這台（發音練習的會員密碼保留這台的）
-  function apply(M) {
+  function apply(M, C) {
+    if (!mineNow()) { stopOther(); return; }
     for (const k of KEYS) {
       const e = M.keys[k];
       if (!e) continue;
       let v = e.v;
       if (k.endsWith(':pron')) { const pw = (parse(get(k)) || {}).pw; v = { ...v }; if (pw) v.pw = pw; }
-      put(k, JSON.stringify(v));
+      if (SAFE.includes(k)) { v = { ...v, _own: UID() }; const old = get(BASE), c = C && trunk(k, C); if (c) { v._n = Math.max(+v._n || 0, +c._n || 0); rebase(k, C); } const js = JSON.stringify(v); put(k, js); if (get(k) !== js) { room(); put(k, js); } if (get(k) !== js) { if (old === null) { try { ls.removeItem(BASE); } catch (e) { /* */ } delete mem[BASE]; } else put(BASE, old); continue; }   /* 放不下：對帳的內容也退回去 */ }
+      else put(k, JSON.stringify(v));
       meta.t[k] = e.t || 0;
     }
     saveMeta();
@@ -451,7 +753,7 @@
     if (!s) return null;
     if (s.startsWith('gz:')) {
       const u = Uint8Array.from(atob(s.slice(3)), c => c.charCodeAt(0));
-      s = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+      s = window.DecompressionStream ? await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : inflate(u);
     }
     return parse(s);
   }
@@ -467,56 +769,162 @@
     } catch (e) { return { status: 0 }; } finally { clearTimeout(to); }
   }
   async function pull(ms) {
-    const r = await call({ act: 'get', id: acc.id, pw: acc.pw, ver: VER }, ms);
+    const t0 = meta.cloudT || 0, r = await call({ act: 'get', id: acc.id, pw: acc.pw, ver: VER }, ms);
     if (r.status === 401) { meta.err = 'pw'; saveMeta(); return null; }
     if (r.status !== 200) { meta.err = 'net'; saveMeta(); return null; }
     meta.err = '';
     let C = null;
     try { C = await unpack(r.body); } catch (e) { C = null; }
-    if (C && C.sess && C.sess.sid !== SID && C.sess.dev !== DEV && (C.sess.at || 0) > BORN) kicked();
+    if (r.body && (!C || !isO(C.keys))) { meta.err = 'net'; saveMeta(); return null; }   // 解不開不是「空的」：不能拿空的去蓋雲端
+    if (!mineNow()) { stopOther(); return null; }
+    if ((meta.cloudT || 0) !== t0) return null;   // 等的時候這一頁自己存過了：這份是舊的
+    C = C || { keys: {} }; C.pt = r.t || 0; C.prevT = t0; settle(C); seeSess(C);
+    if (C.mix && !kickedOn) { meta.err = 'mix'; saveMeta(); mixBar(); return null; }   // 雲端這份標明是別人的、這台又沒有好的可以補：先不動它
     return { C: C || { keys: {} }, t: r.t || 0 };
   }
-  /* ---------- 一個帳號不能兩邊玩（2026-12-19 使用者；大人、小孩各是自己的代號，分開算） ----------
-     每次存上雲端都記下是哪一頁、哪台（sess：sid＝這一頁，dev＝這台這個網站，at＝存的時間）。
-     這頁打開以後，別台／別的網站（單字術 ↔ 冒險版）又存過 → 這頁的資料已經舊了：停止存檔，請使用者重新載入拿最新的。
-     只是登入著、沒在玩的那台不會去蓋別人；同一台同一個網站的兩個分頁照舊靠合併＋回首頁重新整理。 */
+  /* ---------- 一個帳號一次只在一台用（2026-12-19 使用者；SAVEGUARD20261225 改成自動登出） ----------
+     每次存上雲端都記下現在是誰在用（sess：sid＝這一頁，dev＝這台這個網站，o＝哪個網站，fp＝這台裝置的特徵）。
+     有人在這一頁按了第一下，就把「現在用的是這裡」存上去；別台看到換人了，先補存、再登出。
+     同一台的別的分頁、別的網站（單字術 ↔ 冒險版）不算別台，靠合併就好。沒連上雲端時什麼都不做。
+     大人、小孩各是自己的代號，分開算。比的是「和我知道的不一樣了」，不看時鐘。 */
   const SID = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const DEV = (() => { try { let d = rawGet.call(ls, 'jhvocab-sync:dev'); if (!d) { d = Math.random().toString(36).slice(2); rawSet.call(ls, 'jhvocab-sync:dev', d); } return d; } catch (e) { return SID; } })();
-  const BORN = Date.now();
-  let kickedOn = false;
-  function kicked() {
+  const PAIR = 'jhvocab-sync:pair';
+  const pairs = () => { const a = parse(get(PAIR)); return Array.isArray(a) ? a : []; };
+  try {   // 從另一個網站按連結過來：網址帶著那邊的裝置號碼 → 記下是同一台
+    const u = new URL(location.href), d = u.searchParams.get('pd');
+    if (d) { if (/^[a-z0-9]{5,24}$/.test(d) && d !== DEV) put(PAIR, JSON.stringify([d, ...pairs().filter(x => x !== d)].slice(0, 6))); u.searchParams.delete('pd'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+  } catch (e) { /* */ }
+  let _fp = null;
+  function FP() {
+    if (_fp !== null) return _fp;
+    const n = navigator, touch = n.maxTouchPoints || 0; let gl = '';
+    try { const g = document.createElement('canvas').getContext('webgl'), x = g && g.getExtension('WEBGL_debug_renderer_info'); gl = g ? g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) : ''; } catch (e) { /* */ }
+    let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* */ }
+    return (_fp = hash([n.userAgent, n.platform, n.hardwareConcurrency, n.deviceMemory, touch, touch ? Math.max(screen.width, screen.height) + 'x' + Math.min(screen.width, screen.height) : '', n.language, tz, gl].join('|')));
+  }
+  let fails = 0, again = null, kickedOn = false, claimed = false, known, lastPull = 0;
+  const mySess = () => ({ sid: SID, dev: DEV, at: Date.now(), o: location.host, fp: FP(), pr: pairs() });
+  const sameDev = s => s.dev === DEV || !!(s.o && s.o !== location.host && ((s.fp && s.fp === FP()) || pairs().includes(s.dev) || (s.pr || []).includes(DEV)));
+  function seeSess(C) {
+    const s = C.sess; if (!s || !s.sid || kickedOn || frozen) return;
+    if (!s.o) return;   // 舊版網頁存的，分不出是不是同一台：不登出
+    if (known === undefined || s.sid === known || s.sid === SID || sameDev(s)) { known = s.sid; return; }
+    kicked(C);
+  }
+  // 有人真的在這一頁按了：告訴雲端「現在用的是這裡」
+  function watchUse() {
+    const use = e => {
+      if (claimed || kickedOn || frozen || !e.isTrusted || !on()) return;
+      claimed = true; meta.dirty = true; saveMeta();
+      clearTimeout(timer); timer = setTimeout(() => push(false), 300);
+    };
+    for (const t of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(t, use, { capture: true, passive: true });
+    window.addEventListener('storage', e => {
+      if (e.storageArea !== ls) return;
+      if ((e.key === ACC || e.key === null) && !mineNow()) stopOther();
+      else if (e.key === OUT && e.newValue && !kickedOn && !frozen && on()) { const o = parse(e.newValue); if (o && o.id === acc.id) kicked(null); }
+    });
+  }
+  function quiet() {
+    try { document.querySelectorAll('audio,video').forEach(m => m.pause()); } catch (e) { /* */ }
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* */ }
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* */ }
+  }
+  function cover(title, text, btns) {   // 蓋住整個畫面的說明
+    quiet();
+    const d = document.createElement('div'); d.id = 'syCover'; d.setAttribute('role', 'alertdialog');
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(20,24,40,.82);padding:20px';
+    d.innerHTML = `<div style="background:#fff;border-radius:16px;padding:24px 20px;width:100%;max-width:380px;box-sizing:border-box;text-align:center;line-height:1.6;color:#222"><b style="font-size:21px">${title}</b><p style="margin:10px 0 18px;font-size:16px">${text}</p>${btns.map((b, i) => `<button class="btn${i ? '' : ' primary'}" data-b="${i}" style="display:block;width:100%;font-size:${i ? 16 : 19}px;padding:12px;margin-top:10px">${b[0]}</button>`).join('')}</div>`;
+    d.querySelectorAll('[data-b]').forEach(b => { b.onclick = () => btns[+b.dataset.b][1](b); });
+    for (const t of ['keydown', 'keyup', 'keypress']) window.addEventListener(t, e => { if (document.contains(d) && !d.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    document.body.appendChild(d); const f = d.querySelector('button'); if (f) f.focus();
+    return d;
+  }
+  const outText = () => `<b>${esc(whoName(profs().find(x => x.id === acc.id) || { id: acc.id }))}</b> 剛剛在另一台裝置使用，所以這台自動登出了。<br>一個帳號一次只能在一台用，進度才不會亂掉。`;
+  const goOther = () => { try { ls.removeItem(OUT); sessionStorage.setItem('jhvocab-login', '1'); } catch (e) { /* */ } location.hash = 'switch'; location.reload(); };
+  // 別台開始用了：先擋住畫面，把這台還沒存的補上雲端，再登出
+  function kicked(C) {
     if (kickedOn) return;
-    kickedOn = true; frozen = true; clearTimeout(timer); timer = null;
-    const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(20,24,40,.6);padding:20px';
-    d.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px 20px;max-width:360px;text-align:center;line-height:1.6;color:#222"><b style="font-size:19px">這個帳號剛剛在別的地方玩過</b><p style="margin:10px 0 16px">' + (window.SITE && SITE.own || window.WS_PLAY ? '（另一台裝置，或另一個分頁、網站）' : '（另一台裝置，或單字術／冒險版另一邊）') + '一個帳號不能兩邊同時玩，這一頁先停止存檔，免得把新的進度蓋掉。</p><button class="btn primary" style="font-size:18px;padding:10px 18px">載入最新的進度</button></div>';
-    d.querySelector('button').onclick = () => location.reload();
-    document.body.appendChild(d);
+    kickedOn = true; clearTimeout(timer); timer = null;
+    put(OUT, JSON.stringify({ id: acc.id, at: Date.now() }));
+    const done = lastSave(C);
+    const wait = b => { b.disabled = true; b.textContent = '請稍等…'; return Promise.race([done, new Promise(r => setTimeout(r, 8000))]); };
+    cover('這台已經登出', outText(), [
+      ['在這台繼續用', async b => { await wait(b); try { ls.removeItem(OUT); sessionStorage.setItem('jhvocab-claim', '1'); } catch (e) { /* */ } location.reload(); }],
+      ['換別的帳號', async b => { await wait(b); goOther(); }]]);
+  }
+  async function lastSave(C) {
+    await new Promise(r => setTimeout(r, 900));   // 等畫面自己的存檔先寫完（遊戲存檔慢 0.3 秒）
+    for (let i = 0; busy && i < 60; i++) await new Promise(r => setTimeout(r, 100));
+    quiet();
+    busy = true;
+    try {
+      if (C) cloud = C;
+      for (let i = 0; i < 3 && mineNow() && !frozen; i++) {
+        if (i || !C || !cloud) { const p = await pull(8000); if (!p) break; cloud = p.C; meta.cloudT = p.t; } else meta.cloudT = C.pt;
+        const L = snap();
+        if (!differs(merge(L, cloud), cloud)) { meta.dirty = false; saveMeta(); break; }
+        const r = await putMerged(L, cloud.sess);   // 「現在誰在用」照雲端的，不搶回來
+        if (r.status === 200) { meta.dirty = false; meta.last = Date.now(); saveMeta(); break; }
+        if (r.status !== 409) { meta.dirty = true; saveMeta(); break; }
+      }
+    } catch (e) { console.warn('out', e); meta.dirty = true; saveMeta(); } finally { busy = false; frozen = true; }
+  }
+  // 重新整理、下次打開：還是登出的樣子，按一下就回來
+  function outCard(host, hash) {
+    try { if (sessionStorage.getItem('jhvocab-claim')) { sessionStorage.removeItem('jhvocab-claim'); claimed = true; } } catch (e) { /* */ }
+    const o = parse(get(OUT));
+    if (!o) return;
+    if (o.id !== acc.id || /^#(go-|switch|kid|adult|who)/.test(hash || '')) { try { ls.removeItem(OUT); } catch (e) { /* */ } return; }
+    return new Promise(res => {
+      const d = cover('這台已經登出', outText(), [
+        ['在這台繼續用', () => { try { ls.removeItem(OUT); } catch (e) { /* */ } d.remove(); claimed = true; meta.dirty = true; res(); }],
+        ['換別的帳號', goOther]]);
+      host.innerHTML = '';
+      window.addEventListener('storage', e => { if (e.key === ACC && !mineNow()) location.reload(); });
+    });
+  }
+  // 這台在另一個分頁換了帳號：這一頁不能再寫、不能再傳
+  let stopped = false;
+  function stopOther() {
+    if (stopped) return; stopped = true; frozen = true; clearTimeout(timer); timer = null;
+    const old = document.getElementById('syCover'); if (old) old.remove();
+    const show = () => cover('這台換過帳號了', '這台在另一個分頁換了帳號，所以這一頁先停用，免得把兩個人的紀錄混在一起。', [['重新載入', () => location.reload()]]);
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+  }
+  function mixBar() {
+    if (document.getElementById('syMix') || !document.body) return;
+    const d = document.createElement('div'); d.id = 'syMix'; d.textContent = '⚠️ 雲端的遊戲紀錄怪怪的，先停止同步，進度會留在這台。請按「回報問題」告訴我們。';
+    d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#fff3bf;color:#5c3c00;padding:10px 14px;text-align:center;font-size:15px';
+    d.onclick = () => d.remove(); document.body.appendChild(d);
   }
 
   async function push(keepalive) {
-    if (!on() || busy || frozen) return;
     clearTimeout(timer); timer = null;
-    busy = true; meta.dirty = false; saveMeta();
+    if (!on() || busy || frozen || kickedOn) return;
+    if (!mineNow()) { stopOther(); return; }
+    busy = true; meta.dirty = false;   // 還沒存成功以前，存在這台的記號仍是「有沒存的」（送到一半就關掉也不會漏）
     try {
-      const L = snap();
       if (!cloud) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; }
-      for (let i = 0; i < 2; i++) {
-        if (frozen) throw 0;   // 剛發現別的地方打開了：不要再存
-        const M = merge(L, cloud);
-        const r = await call({ act: 'put', id: acc.id, pw: acc.pw, ver: VER, base: meta.cloudT, body: await pack({ ...M, sess: { sid: SID, dev: DEV, at: Date.now() } }) }, 15000, keepalive);
-        if (r.status === 200) { cloud = M; meta.cloudT = r.t; meta.last = Date.now(); meta.err = ''; saveMeta(); return; }
+      for (let i = 0; i < 4; i++) {
+        if (!cloud) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; }
+        if (frozen || kickedOn) throw 0;   // 剛發現別的地方打開了：不要再存
+        // 每次都拿這台現在的（別的分頁可能剛存過）：拿舊的去比會變成「少掉了」
+        const r = await putMerged(snap(), claimed ? mySess() : cloud.sess, keepalive);
+        if (r.status === 200) { fails = 0; if (claimed) known = SID; meta.last = Date.now(); meta.err = ''; if (ahead()) meta.dirty = true;   /* 還有沒算進去的：等一下再存 */ saveMeta(); return; }
         if (r.status === 409) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; continue; }
         meta.err = r.status === 401 ? 'pw' : 'net';
         throw 0;
       }
       throw 0;
     } catch (e) {
-      meta.dirty = true; saveMeta();
-    } finally { busy = false; }
+      meta.dirty = true; if (!frozen || kickedOn) saveMeta();
+      if (!frozen && !kickedOn) { clearTimeout(again); again = setTimeout(() => push(false), Math.min(120000, 10000 * (fails = Math.min(12, fails + 1)))); }   // 沒存成功：過一下自己再試
+    } finally { busy = false; if (meta.dirty && !fails) schedule(); }
   }
   function schedule() {
-    if (!on() || frozen) return;
+    if (!on() || frozen || kickedOn) return;
     if (document.hidden) { clearTimeout(timer); timer = setTimeout(() => push(true), 100); return; }
     if (!timer) timer = setTimeout(() => push(false), 5000);   // 平常就常存（2026-12-19 使用者：時時同步，離開時才不會等很久）；原本 20 秒
   }
@@ -527,7 +935,7 @@
   async function check() {
     if (!on() || busy || frozen) return;
     const p = await pull(8000);
-    if (!p || kickedOn || p.t === meta.cloudT) return;
+    if (!p || kickedOn || busy || frozen || p.t === meta.cloudT) return;
     cloud = p.C; meta.cloudT = p.t; saveMeta();
     const L = snap(), M = merge(L, p.C);
     if (differs(L, M)) waitHomeThenReload(); else if (differs(M, p.C)) schedule();
@@ -538,8 +946,8 @@
     if (!on() || busy || frozen || pendingSince || document.hidden) return false;
     const p = await pull(8000);
     if (!p || busy || frozen || kickedOn || pendingSince || document.hidden) return false;
-    const k = 'jhvocab-game:rpg', L = snap(), v = x => JSON.stringify((x.keys[k] || {}).v || null);   // 結清只寫遊戲存檔，只比這一份
-    const tk = x => JSON.stringify((x.keys['jhvocab-game:tank'] || {}).v || null);
+    const k = 'jhvocab-game:rpg', L = snap(), v = x => { const z = (x.keys[k] || {}).v; return z ? canon(z) : 'null'; };   // 結清只寫遊戲存檔，只比這一份
+    const tk = x => { const z = (x.keys['jhvocab-game:tank'] || {}).v; return z ? canon(z) : 'null'; };
     if (p.t !== meta.cloudT && (v(L) !== v(p.C) || tk(L) !== tk(p.C))) return false;   // 雲端有新的上傳：遊戲存檔或魚池不一樣才算這一頁是舊的（別的分頁只背單字、上次上傳的回應斷掉都不算）
     return v(L) === v(merge(L, p.C));
   }
@@ -549,8 +957,11 @@
     const tick = () => {
       if (!atHome()) return setTimeout(tick, 3000);
       setTimeout(() => {   // 等畫面自己的存檔先寫完
+        if (frozen || kickedOn) return;
+        if (!cloud) { pendingSince = 0; return; }
+        if (busy) { setTimeout(tick, 1000); return; }
         const M = merge(snap(), cloud);
-        frozen = true; apply(M); meta.dirty = differs(M, cloud); saveMeta();
+        frozen = true; apply(M, cloud); meta.dirty = differs(M, cloud); saveMeta();
         location.reload();
       }, 800);
     };
@@ -637,13 +1048,14 @@
   }
 
   // 登入後第一次對齊：拿雲端 → 合併 → 寫回這台 → 存上雲端
-  async function firstSync(host) {
+  async function firstSync(host, back) {   // back：這台收著上次沒存完的紀錄，照平常合併
     const p = await pull(12000);
-    if (!p) return false;
+    if (!p) { if (!back) settle({ keys: {} }); return false; }   // SAVEGUARD20261225 沒連上：記下「這台是從空的開始」，之後只加上新賺的，不會用空的蓋掉雲端
     const L = snap();
     let pick = null;
     const gk = ['jhvocab-game:rpg', 'jhvocab-game:tank'];
-    if (VER === 'jhvocab-game' && gk.some(k => L.keys[k] && p.C.keys[k] && JSON.stringify(L.keys[k].v) !== JSON.stringify(p.C.keys[k].v))) {
+    if (back) pick = null;
+    else if (VER === 'jhvocab-game' && gk.some(k => L.keys[k] && p.C.keys[k] && JSON.stringify(L.keys[k].v) !== JSON.stringify(p.C.keys[k].v))) {
       const ans = await askGame(host, L, p.C);
       pick = (k, a, b) => (ans === 'local' ? { ...a, t: Date.now() } : b);
     } else if (Object.keys(p.C.keys).length) {
@@ -651,7 +1063,7 @@
     }
     const M = merge(L, p.C, pick);
     cloud = p.C; meta.cloudT = p.t;
-    apply(M);
+    apply(M, p.C);
     meta.dirty = differs(M, p.C); saveMeta();
     return true;
   }
@@ -748,11 +1160,21 @@
   }
   // 網址後面是 #switch（「登出／換人」）：先把這台還沒存的存上雲端，再把這台的紀錄清掉，重新登入；取消回傳 false
   async function switchUser() {
-    if (on() && meta.dirty) await push(false);
-    if (on() && meta.dirty && !confirm('這台還有紀錄沒存上雲端（可能沒網路）。現在換人，這些紀錄會不見。還是要換人嗎？')) return false;
-    for (const k of KEYS) { try { ls.removeItem(k); } catch (e) { /* */ } }
-    for (const k of [ACC, META, 'coinx-day']) { try { ls.removeItem(k); } catch (e) { /* */ } }
-    acc = {}; cloud = null;
+    fold(); if (on() && ahead()) meta.dirty = true;   // 別的分頁剛存的也算（SAVEGUARD20261225）
+    for (let i = 0; i < 3 && on() && meta.dirty; i++) {
+      const raw = KEYS.map(get); await push(false);
+      if (!mineNow()) { stopOther(); return new Promise(() => {}); }   // 等的時候別的分頁已經換成另一個人：這一頁不能再清
+      if (meta.dirty) break;
+      if (KEYS.some((k, n) => get(k) !== raw[n])) meta.dirty = true;   // 等的時候別的分頁又存了
+    }
+    if (on() && meta.dirty && !stash() && !confirm('這台還有紀錄沒存上雲端（可能沒網路）。現在換人，這些紀錄會不見。還是要換人嗎？')) return false;
+    keepMine();
+    // 先換掉「這台是誰」，再清紀錄：別的分頁一看到換人就停，不會把前一個人的寫進來
+    acc = {}; cloud = null; known = undefined;
+    try { ls.removeItem(ACC); } catch (e) { /* */ }
+    for (const k of [...KEYS, META, BASE, OUT, 'coinx-day', ...MINE]) { try { ls.removeItem(k); } catch (e) { /* */ } }
+    for (const k of SAFE) delete seen[k];
+    delete mem[BASE]; newAk = mkAk();
     Object.assign(meta, { t: {}, cloudT: 0, dirty: false, last: 0, err: '' });
     return true;
   }
@@ -929,8 +1351,8 @@
     const host = document.getElementById('app');
     watchdog(host);
     const hash = location.hash;
-    let fresh = false;   // 換成這台記得的另一個人 → 要先跟雲端對齊
-    const become = async p => { if (p.id === acc.id && on()) return; if (await switchUser()) { acc = { id: p.id, pw: p.pw }; saveAcc(); fresh = true; } };
+    let back = false, fresh = false;   // 換成這台記得的另一個人 → 要先跟雲端對齊
+    const become = async p => { if (p.id === acc.id && on()) return; if (await switchUser()) { acc = { id: p.id, pw: p.pw }; saveAcc(); back = unstash(); fresh = true; } };
     try {
       if (hash === '#switch' || hash === '#kid' || hash === '#who' || hash === '#adult' || /^#go-/.test(hash)) history.replaceState(null, '', location.pathname + location.search);
       // 不再每次問「誰要學？」：打開就是這台上次用的帳號；換人用首頁下面的「大人｜小孩」（2026-12-14）
@@ -956,19 +1378,20 @@
         if (p === 'other') await switchUser(); else await become(p);
       }
       try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ }
-      if (fresh) { host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>'; await firstSync(host); }
+      if (fresh) { host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>'; await firstSync(host, back); }
     } catch (e) { console.warn('switch', e); }
+    try { if (on() && !fresh) { await outCard(host, hash); await adopt(); } stamp(); } catch (e) { console.warn('out', e); }
     try {
       if (!acc.id && !acc.skip && window.SITE && SITE.own) { acc = { skip: true }; saveAcc(); }   // 單字術：沒帳號的直接當訪客進來，不先跳雲端帳號畫面；要登入按首頁或上面的「登入／建立帳號」（2026-12-18 使用者）
       else if (!acc.id && !acc.skip) {
         await new Promise(res => loginCard(host, { canSkip: true }, async ok => {
           if (!ok) { acc = { skip: true }; saveAcc(); return res(); }
           host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>';
-          await firstSync(host);
+          const bk = unstash(); await firstSync(host, bk);
           res();
         }));
         host.innerHTML = '<p class="muted center" style="margin-top:40px">載入中…</p>';
-      } else if (on() && navigator.onLine !== false) {
+      } else if (on() && !fresh && navigator.onLine !== false) {
         // 從另一個網站（單字術 ↔ 冒險版）按按鈕過來：多等一下雲端，進來就是同一份身家（2026-12-19 使用者）
         let cross = /^#go-(kid|adult)$/.test(location.hash);
         try { if (document.referrer && new URL(document.referrer).origin !== location.origin) cross = true; } catch (e) { /* */ }
@@ -977,16 +1400,17 @@
           cloud = p.C;
           const L = snap(), M = merge(L, p.C);
           meta.cloudT = p.t;
-          if (differs(L, M)) apply(M);
+          apply(M, p.C);   // 一樣也要做：帳要跟著換成以雲端這份為準（SAVEGUARD20261225）
           if (differs(M, p.C)) meta.dirty = true;
           saveMeta();
         }
       }
     } catch (e) { console.warn('sync', e); }
+    watchUse(); if (ahead()) meta.dirty = true;
     try { remember(); mountWho(); } catch (e) { console.warn('who', e); }
     await loadScripts(list);
     try { if (sessionStorage.getItem('jhvocab-login')) { sessionStorage.removeItem('jhvocab-login'); if (!on()) openLogin(); } } catch (e) { /* */ }
-    if (meta.dirty) schedule();
+    if (claimed && on()) { clearTimeout(timer); timer = setTimeout(() => push(false), 300); } else if (meta.dirty) schedule();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { hiddenAt = Date.now(); if (meta.dirty) push(true); }   // 離開／切到別的 app：馬上存上雲端（手機切走後計時器會停，2026-12-19 使用者）
       else if (Date.now() - hiddenAt > 30000) { check(); setTimeout(check, 8000); }   // 從別的網站（單字術）回來：那邊可能還在上傳，晚一點再看一次（2026-12-15）
@@ -999,9 +1423,9 @@
 
   // 只把雲端上某一個存檔（例如 CNN 跟讀複習）合併進這台，不重新整理畫面；有變動回傳 true
   async function pullKey(k) {
-    if (!on() || busy || frozen || !KEYS.includes(k)) return false;
+    if (!on() || busy || frozen || kickedOn || !KEYS.includes(k)) return false;
     const p = await pull(5000);
-    if (!p || kickedOn) return false;
+    if (!p || kickedOn || busy || frozen || !mineNow()) return false;
     cloud = p.C; meta.cloudT = p.t;
     const L = snap(), M = merge(L, p.C), e = M.keys[k];
     const changed = !!e && JSON.stringify(e.v) !== JSON.stringify((L.keys[k] || {}).v || null);
@@ -1019,6 +1443,7 @@
     let u; try { u = new URL(a.href, location.href); } catch (err) { return; }
     if (u.origin === location.origin || !OTHER.some(o => u.href.startsWith(o))) return;
     e.preventDefault(); leaving = true;
+    if (!u.searchParams.has('pd')) u.searchParams.set('pd', DEV);   // SAVEGUARD20261225 告訴另一個網站：是同一台
     const go = () => { location.href = u.href; };
     const tip = document.createElement('div');
     tip.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.75);font-size:18px';
@@ -1030,6 +1455,6 @@
       go();
     })();
   }, true);
-  window.Sync = { start, fresh, settingsHtml, bindSettings, push, pullKey, mountKids, openLogin, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
+  window.Sync = { start, mark, fresh, settingsHtml, bindSettings, push, pullKey, mountKids, openLogin, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
     get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; }, get isKid() { return isKid(); } };
 })();

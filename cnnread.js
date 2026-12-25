@@ -2861,7 +2861,7 @@
   #novelGate.ng-cont:after{display:none}#novelGate .ng-play{flex:none;display:flex;align-items:center;justify-content:center;width:58px;height:58px;border-radius:50%;background:#fff;color:#f76707;font-size:32px;padding-left:5px;box-shadow:0 2px 8px rgba(0,0,0,.2)}#novelGate.ng-cont b{font-size:17px}#novelGate.ng-cont .ng-p{display:inline-block;margin:4px 6px 0 0}
   @keyframes ngPulse{0%,100%{box-shadow:0 0 0 0 rgba(247,103,7,.6)}50%{box-shadow:0 0 0 10px rgba(247,103,7,0)}}
   @keyframes ngBob{50%{transform:translateY(-5px)}}
-  @media (max-width:560px){#novelGate{width:138px;right:6px;top:auto;bottom:90px}#novelGate:after{display:none}#novelGate .ng-ic{font-size:32px}}`;
+  @media (max-width:560px){#novelGate{width:138px;right:6px;top:auto;bottom:90px}#novelGate.ng-mini{bottom:176px}/*GM6_1225*/#novelGate:after{display:none}#novelGate .ng-ic{font-size:32px}}`;
       document.head.appendChild(st); }
     const sv = load(), done = Object.keys(sv.novelqd || {}).length, cp = window.Game && Game.chestProg ? Game.chestProg() : null;
     const left = Math.max(1, Math.ceil(20 - (+sv.nqs || 0)));
