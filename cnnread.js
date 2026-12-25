@@ -3618,23 +3618,136 @@
   const _noop = () => {
     return 0;
   };
+  /* PSET_20261225 */
+  // ⚙ 練習模式（2026-12-25 使用者選的 B 小按鈕＋一頁設定）：地圖集章卡下面的小按鈕、單字頁、今日任務的「練習模式」都開這一頁，選一次全部照這個練
+  //   存檔 s.pset＝{ b: {1～5: [項目…]} 課本, g: {…} 會考・托福・其他 }，s.pset_t＝改的時間（sync 誰後改用誰的）
+  //   b、g 沒有＝照建議表（TB_PLAN／GEN_PLAN）；1～5＝第 1、2、4、7、15 天。以前自己勾的 s.modes 不動：這裡改過的那幾天照這裡，其他天照舊；按「回到建議設定」才清掉
+  const PS_DAYS = [1, 2, 4, 7, 15], PS_KEYS = ['flash', 'quick', 'zh', 'listen', 'vowel', 'cons', 'spelleasy', 'spell'];
+  const PS_IC = { flash: '📇', quick: '⚡', zh: '👀', listen: '🔤', vowel: 'ae', cons: 'bd', spelleasy: '🎧', spell: '✏️' };
+  const psGet = () => { const p = load().pset; return p && typeof p === 'object' ? p : {}; };
+  const psOk = a => a.some(m => m !== 'flash' && m !== 'quick');   // 只有閃卡沒有題目，不算練習
+  const psClean = a => [...new Set((Array.isArray(a) ? a : []).map(m => (m === 'snipe' ? 'listen' : m === 'duel' ? 'spelleasy' : m)))].filter(m => PS_KEYS.includes(m));
+  const psDef = k => (k === 'b' ? TB_PLAN : GEN_PLAN);
+  const psOld = () => { const s = load(); return modesOwn() ? psClean((s.modes || []).filter(m => m !== 'duel' || s.g2)) : []; };   // 以前自己勾的（每天都一樣）；沒 g2 的聽寫遊戲是以前自動加的，不算
+  const psDay = (k, i) => { const a = psClean((psGet()[k] || {})[i]); return psOk(a) ? a : null; };   // 這一天在設定頁改過才有
+  const psPlan = (k, i) => psDay(k, i) || (modesOwn() ? null : psDef(k)[i] || psDef(k)[1]);   // 練習流程用；null＝這天還是照以前自己勾的（規則也照舊）
+  function psShow(k) {   // 設定頁顯示的
+    const o = psOld(), r = {};
+    for (let i = 1; i <= 5; i++) r[i] = psDay(k, i) || (o.length ? o : psDef(k)[i]).slice();
+    return r;
+  }
+  const psNow = o => Math.max(Date.now(), (+o || 0) + 1);   // 別台的時鐘比較快也不會蓋掉後改的
+  function psSetDay(k, i, a) {   // 只改這一天；其他天照原本的
+    const s = load(), p = { ...(s.pset || {}) }, d = { ...(p[k] || {}), [i]: a.slice() };
+    if (!modesOwn() && JSON.stringify(a) === JSON.stringify(psDef(k)[i])) delete d[i];   // 跟建議一樣就不存，以後建議表改了會跟著改
+    if (Object.keys(d).length) p[k] = d; else delete p[k];
+    s.pset = p; s.pset_t = psNow(s.pset_t); save(s);
+  }
+  function psReset() {
+    const s = load(); s.pset = {}; s.modes = []; s.gm = ''; s.goal = 1; s.rvcap = 0; (s.ghist = s.ghist || {})[ymd()] = SIZE;
+    for (const k of ['pset_t', 'modes_t', 'gm_t', 'goal_t', 'rvcap_t']) s[k] = psNow(s[k]);
+    save(s); try { localStorage.removeItem('cnr-xt0'); } catch (e) { /* */ }
+  }
+  const PS_CSS = `.lm-ps{position:absolute;right:2px;top:92px;width:74px;z-index:3;border:0;background:none;padding:0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;-webkit-tap-highlight-color:transparent}.lm-ps.up{top:12px}
+.lm-ps i{width:46px;height:46px;border-radius:50%;background:linear-gradient(#ffb45c,#ff922b);border:3px solid #fff;box-shadow:0 4px 0 #e8821e,0 6px 10px #8a5a1433;display:grid;place-items:center;transition:transform .15s}.lm-ps svg{width:27px;height:27px;display:block}.lm-ps:active i{transform:translateY(3px)}
+.lm-ps b{margin-top:7px;font-size:13px;font-weight:900;color:#5c3b0b;background:#fff;border-radius:12px;line-height:22px;width:66px;text-align:center;white-space:nowrap;box-shadow:0 2px 5px #8a5a1426}
+.ps{position:fixed;inset:0;z-index:100000;overflow:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#d0f0ff 0,#e6fcf5 13%,#d8f5c8 45%,#c8ecb2 100%) fixed;color:#5c3a0c;text-align:left}.ps *{box-sizing:border-box}
+.ps-in{max-width:520px;margin:0 auto;padding:calc(8px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}.ps button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ps-top{display:flex;align-items:center;gap:10px;min-height:62px}.ps-bk{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:#fff;font-size:21px!important;font-weight:900!important;color:#8a5a14!important;box-shadow:0 3px 0 #e9d3a6;padding:0}
+.ps-tt{flex:1;font-size:24px;font-weight:900;line-height:1.25}.ps-tt small{display:block;font-size:13px;font-weight:700;color:#4d6b3b}
+.ps-h{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:900;margin:10px 0 7px 6px;gap:8px}.ps-tabs{display:flex;gap:4px}.ps-tabs button{border:0;border-radius:14px;min-height:36px;padding:0 12px;font-size:14px;font-weight:900;background:#fff9;color:#5f6f48;white-space:nowrap}.ps-tabs .on{background:#fffdf5;color:#5c3a0c;box-shadow:0 2px 0 #e9d3a6}
+.ps-card{background:#fffdf5;border-radius:20px;padding:3px 12px;box-shadow:0 4px 0 #e9d3a6}.ps-card+.ps-card{margin-top:12px}
+.ps-row{display:flex;align-items:center;gap:6px;width:100%;min-height:54px;border:0;border-top:2px dashed #f3e3c6;background:none;padding:6px 0;text-align:left}.ps-row:first-child,.ps-ln:first-child{border-top:0}.ps-row>b{width:56px;flex:none;font-size:16px;font-weight:900;color:#d9480f;white-space:nowrap}.ps-row>em{margin-left:auto;font-style:normal;font-size:20px;font-weight:900;color:#c9a870}
+.ps-cs{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}.ps-c{display:inline-flex;align-items:center;gap:3px;border-radius:13px;padding:5px 6px;font-size:14px;font-weight:900;line-height:1.5;white-space:nowrap}.ps-c u{text-decoration:none}
+.ps [data-c=flash]{--b:#fff3bf;--f:#805000}.ps [data-c=quick]{--b:#ffe3cc;--f:#a0440a}.ps [data-c=zh]{--b:#d7ecff;--f:#17599c}.ps [data-c=listen]{--b:#eadfff;--f:#6236c2}.ps [data-c=vowel]{--b:#ffdeeb;--f:#a8275d}.ps [data-c=cons]{--b:#c9f5ec;--f:#0a6b5a}.ps [data-c=spelleasy]{--b:#dcf5c9;--f:#38701a}.ps [data-c=spell]{--b:#dfe4ff;--f:#3a45b8}
+.ps-c,.ps-it.on{background:var(--b)!important;color:var(--f)!important}
+.ps-ln{display:flex;align-items:center;gap:8px;min-height:52px;border-top:2px dashed #f3e3c6}.ps-ln>b{flex:1;font-size:16px;font-weight:900;white-space:nowrap}.ps-ln select{font:inherit;font-size:16px;font-weight:900;color:#5c3a0c;background:#f4efe4;border:0;border-radius:13px;min-height:40px;padding:0 10px;max-width:60%}
+.ps-pp{display:flex;background:#f4efe4;border-radius:14px;padding:3px}.ps-pp button{border:0;background:none;border-radius:11px;min-height:36px;padding:0 10px;font-size:14px;font-weight:900;color:#7a6c52;white-space:nowrap}.ps-pp .on{background:linear-gradient(#ffb45c,#ff922b);color:#5c2a00}
+.ps-wn{font-size:14px;line-height:1.5;color:#c92a2a;font-weight:700;margin:0 0 10px}.ps-rs{display:block;margin:16px auto 0;width:220px;min-height:46px;border:0;border-radius:23px;background:#fff;font-size:16px!important;font-weight:900!important;color:#8a5a14!important;box-shadow:0 3px 0 #dcc79c}
+.ps-dim{position:fixed;inset:0;background:#3b2a1066;display:flex;align-items:flex-end;justify-content:center}.ps-sh{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#fffdf5;border-radius:28px 28px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}.ps-sh h3{margin:0;font-size:22px;font-weight:900;color:#5c3a0c}.ps-sh h3 span{color:#d9480f}.ps-sh p{margin:2px 0 14px;font-size:14px;font-weight:700;color:#7a5c30}
+.ps-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 9px}.ps-it{position:relative;min-height:82px;border:3px solid transparent;border-radius:18px;background:#f4efe4;padding:4px 0;font-size:15px!important;font-weight:900!important;color:#85785f!important}.ps-it u{display:block;text-decoration:none;font-size:25px;line-height:34px;filter:grayscale(1);opacity:.6}.ps-it.on{border-color:var(--f)}.ps-it.on u{filter:none;opacity:1}.ps-it s{position:absolute;right:-7px;top:-10px;width:26px;height:26px;border-radius:50%;background:#e8590c;color:#fff;border:2px solid #fff;font-size:14px;line-height:22px;text-align:center;text-decoration:none}
+.ps-ok{display:block;width:100%;margin-top:20px;min-height:52px;border:0;border-radius:26px;font-size:20px!important;font-weight:900!important;color:#5c2a00!important;background:linear-gradient(#ffb45c,#ff922b);box-shadow:0 4px 0 #d9731a}.ps-ok:disabled{opacity:.45}
+@media (max-width:409px){.ps-it{font-size:13.5px!important}.ps-pp button{padding:0 7px}.ps-card{padding:3px 10px}.ps-row{gap:4px}.ps-row>b{width:47px;font-size:15px}.ps-row>em{font-size:17px}.ps-cs{gap:3px}.ps-c{padding:5px 4px;font-size:13px;gap:2px}}
+@media (max-width:354px){.ps-c u{display:none}.ps-c{padding:5px 4px}}
+body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-on #chestFloat,body.ps-on #rpFloat{display:none!important}`;
+  const psCss = () => { if (!document.getElementById('psCss')) { const st = document.createElement('style'); st.id = 'psCss'; st.textContent = PS_CSS; document.head.appendChild(st); } };
+  const PS_GEAR = '<svg viewBox="0 0 32 32" aria-hidden="true">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="13" y="1.5" width="6" height="8" rx="2.4" fill="#fff" transform="rotate(${a} 16 16)"/>`).join('') + '<circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.6" fill="#ff922b"/><circle cx="14" cy="15.4" r="1" fill="#5c2e00"/><circle cx="18" cy="15.4" r="1" fill="#5c2e00"/><path d="M14.4 17.6q1.6 1.6 3.2 0" stroke="#5c2e00" fill="none" stroke-linecap="round"/></svg>';
+  const psBtnHtml = low => { psCss(); return `<button class="lm-ps${low ? '' : ' up'}" id="lmPs" type="button"><i>${PS_GEAR}</i><b>練習模式</b></button>`; };
+  let psTab = '';
+  function psOpen(after) {   // after：有改過的話，關掉時重畫原本那一頁
+    if (document.getElementById('psPage')) return;
+    psCss();
+    if (!psTab) { let d = ''; try { d = (lmSt().lmap.cur || {}).d || localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } psTab = !d || isTbDeck(d) ? 'b' : 'g'; }
+    const w = document.createElement('div'); w.className = 'ps'; w.id = 'psPage'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '練習模式');
+    const snap = () => { const s = load(); return JSON.stringify([s.pset, s.modes, s.gm, s.goal, s.rvcap]); }, s0 = snap();
+    let sheet = null;
+    const pp = (n, v, L) => `<span class="ps-pp" data-n="${n}">${L.map(([k, t]) => `<button type="button" data-v="${k}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${t}</button>`).join('')}</span>`;
+    const ln = (t, x) => `<div class="ps-ln"><b>${t}</b>${x}</div>`;
+    const chip = m => `<span class="ps-c" data-c="${m}"><u>${PS_IC[m]}</u>${PL_NM[m]}</span>`;
+    const draw = () => {
+      const s = load(), T = psShow(psTab), y = w.scrollTop, g0 = goalN(s), rc = +s.rvcap || 0, gm = s.gm === 'g' || s.gm === 'n' ? s.gm : '';
+      const G = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; if (!G.includes(g0)) G.push(g0);
+      w.innerHTML = `<div class="ps-in"><div class="ps-top"><button type="button" class="ps-bk" data-x aria-label="返回">←</button><div class="ps-tt">練習模式<small>選一次，全部地方都照這個練</small></div>${LM_PIP}</div>
+        <div class="ps-h"><span>📖 單字</span><span class="ps-tabs"><button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>
+        <div class="ps-card">${PS_DAYS.map((d, i) => `<button type="button" class="ps-row" data-d="${i + 1}"><b>第${d}天</b><span class="ps-cs">${T[i + 1].map(chip).join('')}</span><em>›</em></button>`).join('')}</div>
+        <div class="ps-card">${ln('練習版本', pp('gm', gm, [['', '建議'], ['n', '一般'], ['g', '🎮 遊戲']]))}
+          ${ln('每天新字', `<select data-n="goal" aria-label="每天新字">${G.map(g => `<option value="${g}" ${g === g0 ? 'selected' : ''}>${g * SIZE} 字</option>`).join('')}</select>`)}
+          ${ln('每天複習上限', `<select data-n="rvcap" aria-label="每天複習上限">${RV_CAPS.map(c => `<option value="${c}" ${c === rc ? 'selected' : ''}>${c < 0 ? '不限' : c > 0 ? `${c} 組` : `自動 ${rvAuto(s)} 組`}</option>`).join('')}</select>`)}
+          ${rc > 0 && rc < rvAuto(s) ? `<p class="ps-wn">每天 ${g0 * SIZE} 個新字，大約要複習 ${rvAuto(s)} 組。只複習 ${rc} 組會越堆越多。</p>` : ''}
+          ${ln('段考練習', pp('xt', xtOff() ? '0' : '1', [['1', '開'], ['0', '關']]))}</div>
+        <button type="button" class="ps-rs" data-rs>↺ 回到建議設定</button></div>`;
+      w.scrollTop = y;
+    };
+    const pick = i => {
+      const a = psShow(psTab)[i].slice(), k = psTab;
+      sheet = document.createElement('div'); sheet.className = 'ps-dim';
+      const dr = () => {
+        sheet.innerHTML = `<div class="ps-sh"><h3><span>第 ${PS_DAYS[i - 1]} 天</span>要練什麼？</h3><p>照 1、2、3 的順序練，閃卡以外至少選一項</p><div class="ps-g">${PS_KEYS.map(m => `<button type="button" class="ps-it ${a.includes(m) ? 'on' : ''}" data-c="${m}" aria-pressed="${a.includes(m)}"><u>${PS_IC[m]}</u>${PL_NM[m]}${a.includes(m) ? `<s>${a.indexOf(m) + 1}</s>` : ''}</button>`).join('')}</div><button type="button" class="ps-ok" ${psOk(a) ? '' : 'disabled'}>好了</button></div>`;
+      };
+      dr(); w.appendChild(sheet); push();
+      sheet.onclick = e => {
+        e.stopPropagation();
+        const it = e.target.closest('.ps-it');
+        if (it) { const m = it.dataset.c, x = a.indexOf(m); if (x < 0) a.push(m); else a.splice(x, 1); return dr(); }
+        if (e.target.closest('.ps-ok')) { if (JSON.stringify(a) !== JSON.stringify(psShow(k)[i])) psSetDay(k, i, a); return shut(); }
+        if (e.target === sheet) shut();
+      };
+    };
+    const bye = () => { w.remove(); document.body.classList.remove('ps-on'); document.removeEventListener('keydown', key, true); if (after && snap() !== s0) after(); };
+    const push = () => { history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); dlgPop = pop; };
+    const pop = () => { shutting = false; if (sheet) { sheet = null; dlgPop = pop; draw(); return; } bye(); };   // 手機返回鍵：先關選項、再關這一頁（各有自己的一筆返回紀錄）
+    let shutting = false; const shut = () => { if (shutting) return; shutting = true; history.back(); };
+    const key = e => { if (e.key !== 'Escape' && e.key !== 'Enter') return; e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); shut(); } };
+    w.onclick = e => {
+      const q = x => e.target.closest(x); let b;
+      if (q('[data-x]')) return shut();
+      if ((b = q('[data-tab]'))) { psTab = b.dataset.tab; return draw(); }
+      if ((b = q('.ps-row'))) return pick(+b.dataset.d);
+      if (q('[data-rs]')) { if (confirm('單字的練習設定都回到建議設定嗎？（每天新字會變成 10 字；背過的字、進度都不會變）')) { psReset(); draw(); } return; }
+      if ((b = q('.ps-pp button'))) {
+        const n = b.parentNode.dataset.n, v = b.dataset.v;
+        if (n === 'gm') { gmSet(v); }
+        else if (n === 'xt') { try { if (v === '1') localStorage.removeItem('cnr-xt0'); else localStorage.setItem('cnr-xt0', '1'); } catch (er) { /* */ } }
+        draw();
+      }
+    };
+    w.onchange = e => {
+      const n = e.target.dataset.n, s = load();
+      if (n === 'goal') { s.goal = +e.target.value; s.goal_t = Date.now(); (s.ghist = s.ghist || {})[ymd()] = s.goal * SIZE; }
+      else if (n === 'rvcap') { s.rvcap = +e.target.value; s.rvcap_t = Date.now(); } else return;
+      save(s); draw();
+    };
+    draw(); document.body.appendChild(w); document.body.classList.add('ps-on'); document.addEventListener('keydown', key, true); push();
+  }
   function modesHtml() { return '<div class="cnr-modes" id="cnrModes"></div>'; }
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
     Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); { const nt = document.getElementById('cnrPlanNote'); if (nt) nt.style.display = modesOwn() ? 'none' : ''; } if (m.length && !tbSp(m)) toast('國高中課本的字從第二天起要練拼字：沒選聽寫易（或母音＋子音）的話，複習課本的組會自動加上聽寫易', 4500); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
-    { const o = document.getElementById('cnrXtRow'); if (o) o.remove();
-      const x = document.createElement('label'); x.id = 'cnrXtRow'; x.style.cssText = 'display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 2px 0;font-size:16px;line-height:1.4;cursor:pointer';
-      x.innerHTML = `<input type="checkbox" style="width:24px;height:24px;flex:none"${xtOff() ? '' : ' checked'}><span><b>段考練習</b>　國中課本的組，第 1、4、15 天練完再考 10 題</span>`;
-      x.querySelector('input').onchange = e => { try { if (e.target.checked) localStorage.removeItem('cnr-xt0'); else localStorage.setItem('cnr-xt0', '1'); } catch (er) { /* */ } };
-      host.insertAdjacentElement('afterend', x); }
-    { const old = document.getElementById('cnrPlanNote'); if (old) old.remove(); }
-    if (!modesOwn()) {
-      const nt = document.createElement('div'); nt.id = 'cnrPlanNote'; nt.className = 'muted'; nt.style.cssText = 'font-size:13px;margin:4px 2px 0;line-height:1.5';
-      nt.textContent = '還沒自己設定：每一組照第幾天自動安排練習（第 1、2、4、7、15 天各不同），當天的項目全部做完才算讀完；自己勾選後就照你勾的。';
-      host.insertAdjacentElement('afterend', nt);
-    }
+    for (const k of ['cnrXtRow', 'cnrPlanNote']) { const o = document.getElementById(k); if (o) o.remove(); }   // PSET：段考練習的開關、說明都在設定頁裡
+    { const sm = (sumHost || host).querySelector('.pm-sum'); if (sm) { sm.title = '練習模式'; sm.innerHTML = '<span class="pm-edit">⚙ 練習模式</span>';
+      sm.onclick = () => { try { localStorage.setItem('pm-modes-seen', '1'); } catch (e) { /* */ } host.classList.remove('pm-new'); if (host._sync) host._sync(); const td = !!document.querySelector('.cnr-today'); psOpen(() => showList('', td ? 'today' : 'new')); }; } }
     // 兩倍積分活動期間：「設定練習模式」一直發光，旁邊寫活動提示（2026-12-18 使用者）
     if (TRI.on()) {
       triCss();
@@ -3934,7 +4047,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     else if (step === 'les' && les) { les.classList.add('cnr-glow'); next(les, 'modes'); }
     else if (step === 'modes' && document.getElementById('cnrModeRow')) {   // 選完課：練習模式展開、發光；收起來（或改完）就換「開始背單字」
       const row = document.getElementById('cnrModeRow'), mh = document.getElementById('cnrModes');
-      row.classList.add('cnr-glow'); if (mh) mh.classList.add('cnr-glow'); if (mh && window.Practice) Practice.modesFold(mh, false);
+      row.classList.add('cnr-glow'); if (mh) mh.classList.add('cnr-glow');
       if (!row.dataset.gd) { row.dataset.gd = 1; row.addEventListener('click', () => setTimeout(() => { if (mh && mh.classList.contains('fold') && guideStep() === 'modes') set('go'); }, 0)); }
     }
     else if (step === 'go' && go) { go.classList.add('cnr-glow'); }
@@ -4873,8 +4986,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // 中翻英遊戲只在第一次學的時候玩；複習的組改成中翻英（一般）（2026-12-21 使用者：遊戲不用出現在複習）
       // 國高中課本的組（2026-12-23 使用者）：沒自己設定的照第幾次換練習；自己設定的照自己的，沒拼字就補聽寫易、第 1 天認字不到 3 項就補
       const tb = !r.p.sp && tbGroup(gr, byId), tbSt = wasNew || !gr.b || gr.b.all || gr.b.fresh ? 1 : (gr.b.stage || 1);
-      const pl = !r.p.sp && !modesOwn(), PL = tb ? TB_PLAN : GEN_PLAN;   // pl：沒自己設定練習模式 → 照第幾天的表，表上的全部做完才算（2026-12-23 使用者）
-      const M0 = pl ? (PL[tbSt] || PL[1]).slice() : (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
+      const PL = r.p.sp ? null : psPlan(tb ? 'b' : 'g', tbSt), pl = !!PL;   // pl：沒自己設定練習模式 → 照第幾天的表，表上的全部做完才算（2026-12-23 使用者）
+      const M0 = pl ? PL.slice() : (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
       if (pl) { /* 照表，不自動補項目 */ } else if (tb) {
         if (tbSt === 1) for (const m of TB_PLAN[1].filter(cntM)) { if (M0.filter(cntM).length + addM.length >= 3) break; if (!M0.includes(m)) addM.push(m); }
         if (tbSt !== 1 && !tbSp(M0)) addM.push('spelleasy');   // 第 1 天不補拼字（2026-12-24）
@@ -7088,7 +7201,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       <div class="lm-hd"><div><b>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　${/^jh[hkn]$/.test(d) && LM_CAPX[l] ? (steps.some(x => x.day === vd && /^test/.test(x.k)) ? '本課測驗（段考題）' : steps.capE && vd >= steps.capE ? '補充字（段考考過＋會考加強）＋文法' : `一天一段，${D} 段走完這一課`) : `（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）`}` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : isTfn(d) ? '讀故事 → 單字 → 複習，一段一段走' : '跟讀 → 單字，一段一段走'}</small></div>
         ${per && D > 1 ? `<div class="lm-days">${Array.from({ length: D }, (_, i) => i + 1).map(n => `<button data-day="${n}" class="${n === vd ? 'on ' : ''}${dayFin(n) ? 'ok' : n === today ? 'now' : ''}">${dayFin(n) ? '✓' : n}</button>`).join('')}</div>`
           : `<div class="lm-pc" title="${nDone} / ${vs.length}">${vs.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div>`}</div>
-      <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}${lmStampHtml()}
+      <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}${(x => x + psBtnHtml(!!x))(lmStampHtml())}
         <div class="lm-cloud" style="left:8%;top:18px"></div><div class="lm-cloud" style="left:62%;top:34px;animation-delay:-6s;transform:scale(.8)"></div>
         <svg class="lm-road" viewBox="0 0 100 ${H}" preserveAspectRatio="none">
           <path d="${curve(all)}" fill="none" stroke="#e9d3a6" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:30px"/>
@@ -7127,6 +7240,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       e.preventDefault(); b.click();
     }); }
     { const sb = root.querySelector('#lmStp'); if (sb) sb.onclick = lmStampInfo; }
+    { const b = root.querySelector('#lmPs'); if (b) b.onclick = () => psOpen(() => lmShow(head)); }
     if (!window.lmStpOn) { window.lmStpOn = 1; window.addEventListener('compass:change', () => { const o = document.getElementById('lmStp'); if (!o || !o.isConnected) return; const t = document.createElement('div'); t.innerHTML = lmStampHtml(); const nw = t.firstElementChild; if (nw) { o.replaceWith(nw); nw.onclick = lmStampInfo; } }); }
     { const nb = root.querySelector('#lmNx'); if (nb) nb.onclick = () => { lmVD = null; lmOpen(d, nxL); }; }
     { const nb = root.querySelector('#lmNxA'); if (nb) nb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.sk = R2.sk || {}; R2.sk[nx.k] = Date.now(); R2.t = Date.now(); save(s2); lmAfterFin = { d, l: nxL }; lmVD = null; lmGo(d, l); }; }

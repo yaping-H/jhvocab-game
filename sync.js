@@ -103,6 +103,7 @@
         // 練習模式：誰後改就用誰的
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         // 一般｜遊戲：誰後改就用誰的（2026-12-23）
+        ...((a.v.pset_t || b.v.pset_t) ? { pset: ((a.v.pset_t || 0) >= (b.v.pset_t || 0) ? a.v : b.v).pset || {}, pset_t: Math.max(a.v.pset_t || 0, b.v.pset_t || 0) } : {}),   // PSET_20261225 練習模式設定頁：誰後改用誰的，空的（回到建議設定）也算
         ...((a.v.gm_t || b.v.gm_t) ? { gm: ((a.v.gm_t || 0) >= (b.v.gm_t || 0) ? a.v : b.v).gm || '', gm_t: Math.max(a.v.gm_t || 0, b.v.gm_t || 0) } : {}),   // GMDEF1225 空的（回到建議設定）也算
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
