@@ -2992,7 +2992,7 @@
           const grade = b => String(b.name).replace(/[（(].*$/, '').trim();
           const vers = [...new Set(books().map(ver))], cv = ver(bk);
           return `<div class="cv-vrow"><select class="cv-ver" id="cvVer" aria-label="版本">${vers.map(x => `<option value="${esc(x)}" ${!novel && x === cv ? 'selected' : ''}>${esc(x || '全部')}版</option>`).join('')}</select>
-            <div class="cv-grades">${novel ? '' : books().filter(b => ver(b) === cv).map(b => `<button class="cv-gb ${b === bk ? 'on' : ''}" data-bk="${esc(b.id)}">${esc(grade(b))}</button>`).join('')}</div></div>`;
+            <div class="cv-grades">${setTimeout(fitHead, 0), novel ? '' : books().filter(b => ver(b) === cv).map(b => `<button class="cv-gb ${b === bk ? 'on' : ''}" data-bk="${esc(b.id)}">${esc(grade(b))}</button>`).join('')}</div></div>`;
         })();
       if (novel) {   // 高中小說(龍騰)：小說是另一個網站，嵌進來（2026-12-17 交接說明）；加生字、讀完的獎勵在 novelMsg
         document.getElementById('cvList').innerHTML = `<div class="novel-wrap"><iframe id="novelFrame" src="${(() => { try { const u = (load().novelLast || {}).u; if (u && u.indexOf(NOVEL_URL + '/') === 0) return u; } catch (e) { /* */ } return NOVEL_URL + '/'; })()}" title="${NOVEL}" allow="autoplay" loading="lazy"></iframe></div>`;
@@ -4293,11 +4293,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   setInterval(() => {
     const L = ['evtTip', 'shopTip', 'heroTip'].map(i => document.getElementById(i)).filter(Boolean); if (!L.length) return;
     const tb = document.querySelector('.cnr-tabs'), R = tb && tb.getBoundingClientRect(); let y = 0;
+    // RD1225B 手機：閱讀四選項（和小說上面那排）、跟讀的年級按鈕也不要蓋到；真的會蓋到才往下移
+    let Z = null; if (innerWidth <= 700) { const sg = document.querySelector('.rd-seg'), fr = document.getElementById('novelFrame'), e = sg || document.getElementById('cvPick');
+      if (e && e.offsetHeight) { const b = e.getBoundingClientRect(); Z = { top: b.top, bottom: sg && fr ? fr.getBoundingClientRect().top + 52 : b.bottom }; } }
     for (const t of L) {
       const mt = parseFloat(t.style.marginTop) || 0, r = t.getBoundingClientRect(), top = r.top - mt; let want = top;
       if (R && R.height && top < R.bottom + 4 && top + r.height > R.top - 4) want = R.bottom + 10;
       if (y && want < y) want = y;
       if (R && want < R.bottom && want + r.height > R.top - 4) want = R.bottom + 10;
+      if (Z && want < Z.bottom && want + r.height > Z.top - 4) want = Z.bottom + 10;   // RD1225B
       const v = Math.round(want - top); if (v !== mt) t.style.marginTop = v ? v + 'px' : ''; y = want + r.height + 6;
     }
   }, 150);
@@ -7897,7 +7901,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 #novelGate.ng-cont.tm-ng{min-width:0;max-width:calc(100vw - 32px)!important;box-sizing:border-box;flex-wrap:nowrap!important;min-height:44px;padding:4px 8px!important;margin:8px 0 6px!important;gap:5px!important;box-shadow:0 2px 0 #ffa94d!important}
 #novelGate.tm-ng .ng-play{width:28px!important;height:28px!important;font-size:calc(14px*var(--ft,1))!important}#novelGate.tm-ng b{font-size:calc(16px*var(--ft,1))!important;white-space:nowrap}
 #novelGate.tm-ng .tm-bdgs{flex:none;flex-wrap:nowrap}#novelGate.tm-ng .tm-bdg{font-size:calc(12px*var(--ft,1))!important;padding:1px 5px!important}
-#cnrList:has(>.rd-seg)>*{min-width:0;max-width:calc(100vw - 32px);box-sizing:border-box}#cnrList:has(>.rd-seg)>.cnr-tabs{max-width:none}
+.cv-gb{font-size:calc(15px*var(--ft,1))!important}#cnrList:has(>.rd-seg)>*{min-width:0;max-width:calc(100vw - 32px);box-sizing:border-box}#cnrList:has(>.rd-seg)>.cnr-tabs{max-width:none}
 body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!important;margin:0!important;bottom:calc(18px + env(safe-area-inset-bottom))}body:has(.rd-seg) #gStreak{left:122px!important;font-size:14px;padding:4px 9px}body:has(.cnr-tabs):has(.lm-foot) #gStreak{bottom:calc(104px + env(safe-area-inset-bottom))}
 }`;
       document.head.appendChild(st);
@@ -7909,6 +7913,9 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
           for (const n of b.childNodes) { if (n.nodeType !== 3) continue; const r = document.createRange(); r.selectNodeContents(n); tx += r.getBoundingClientRect().width; } }
         const room = tb.clientWidth - fx - (bs.length - 1) * (parseFloat(getComputedStyle(tb).columnGap) || 0) - 14;   // 每顆左右再留一點空
         if (tx > room && room > 0) tb.style.setProperty('--ft', Math.max(.5, room / tx).toFixed(3)); } }
+    const gr = document.querySelector('.cv-grades');   // RD1225B 年級按鈕
+    if (gr) { gr.style.removeProperty('--ft'); const wide = () => { const r = document.createRange(); return [...gr.children].some(b => { r.selectNodeContents(b); return r.getBoundingClientRect().width > b.clientWidth - 3; }); };
+      if (innerWidth <= 600) for (let k = 1; wide() && k > .5;) gr.style.setProperty('--ft', (k -= .03).toFixed(2)); }
     for (const e of document.querySelectorAll('.rd-seg, #novelGate.tm-ng')) { e.style.removeProperty('--ft'); if (innerWidth > 600) continue;
       for (let k = 1; e.scrollWidth > e.clientWidth && k > .5;) e.style.setProperty('--ft', (k -= .03).toFixed(2)); }
   }
