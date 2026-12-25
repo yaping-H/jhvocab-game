@@ -17,9 +17,22 @@
   const FULL = ['211e8eedab81ba379b45']; let fullId = null;
   const id = () => { try { return String((JSON.parse(localStorage.getItem('jhvocab-sync') || '{}') || {}).id || '').trim().toLowerCase(); } catch (e) { return ''; } };
   async function chk() { const u = id(); if (!u || !(window.crypto && crypto.subtle)) return; try { const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('manual:' + u)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20); if (FULL.includes(h)) fullId = u; } catch (e) { /* */ } }
-  const ready = chk();
+  // 補給某個帳號（2026-12-25 使用者：朋友沒拿到，補一頁）：{ 雜湊: 'book' 連秘笈一起給／'page' 只給一頁 }。只在本人登入的裝置上加欄位、只加一次（'msg:1'＝給了哪一頁），不碰雲端和其他進度；
+  // 給哪一頁照固定順序挑，兩台同時補也是同一頁
+  const GIVE = {'f03d62431c86d72c6281': 'book', '12ebddbd667c22d1ab4f': 'book'};
+  async function give() {
+    const u = id(); if (!u || !(window.crypto && crypto.subtle)) return;
+    try {
+      const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('manual:' + u)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 20), w = GIVE[h];
+      if (!w || u !== id()) return; const s = load(); if (s['msg:1']) return;
+      const at = Math.max(...Object.keys(s).filter(k => k.startsWith('msc:')).map(k => +k.slice(4)), 0), busy = s['msc:' + at], p = PARTS.find(q => !s['msp:' + q] && q !== busy);
+      if (!p) return; s['msg:1'] = p; if (w === 'book') s['msg:book'] = 1; s['msp:' + p] = Date.now(); save(s);
+    } catch (e) { /* */ }
+  }
+  const early = (s = load()) => !!s['msg:book'];   // 先給了秘笈：第 2 張卡直接拼裡面的頁
+  const ready = chk().then(give);
   const full = () => !!fullId && fullId === id();
-  const has = () => full() || stamps() >= FIRST + EVERY;
+  const has = () => full() || early() || stamps() >= FIRST + EVERY;
   const owned = (s = load()) => full() ? PARTS.slice() : PARTS.filter(p => s['msp:' + p]);
   const pick = L => L[Math.floor(Math.random() * L.length)];
   const pay = n => { try { if (n && window.Game && Game.addCoins) Game.addCoins(DUP * n); } catch (e) { /* */ } };
@@ -27,9 +40,9 @@
   // 排好每張卡拼哪一頁；拼滿的那一頁就給（離線時漏掉的也在這裡補）
   function settle() {
     if (full()) return;
-    const n = stamps(), at = cardOf(n); if (!at || at.card < 3) return;
-    const s = load(); let ch = false;
-    for (let j = 3; j <= at.card; j++) {
+    const n = stamps(), at = cardOf(n); const s = load(), j0 = early(s) ? 2 : 3; if (!at || at.card < j0) return;
+    let ch = false;
+    for (let j = j0; j <= at.card; j++) {
       const fin = j < at.card || at.k === EVERY; let p = s['msc:' + j];
       if (!p) { const L = PARTS.filter(q => !s['msp:' + q]); if (!L.length) break; p = s['msc:' + j] = pick(L); ch = true; }
       if (fin && !s['msp:' + p]) { s['msp:' + p] = Date.now(); ch = true; }
@@ -39,7 +52,7 @@
   // 第 n 個章是哪一張的第幾片：{ k, of: 'book'／頁, done: 這片剛好拼滿, all: 全書到齊 }；null＝不用拼（還在集羅盤、已經集滿全書、一般版）
   function piece(n) {
     const at = cardOf(n); if (!at || full()) return null;
-    if (at.card === 2) return { k: at.k, of: 'book', done: at.k === EVERY };
+    if (at.card === 2 && !early()) return { k: at.k, of: 'book', done: at.k === EVERY };
     settle(); const s = load(), p = s['msc:' + at.card]; return p ? { k: at.k, of: p, done: at.k === EVERY, name: NAME[p], label: label(p), all: owned(s).length === PARTS.length } : null;
   }
   // 打贏過的真實魔王（game.js 給 [[代號, 名字], …]）：每一隻只掉一次，上線前打贏的、還沒有秘笈時打贏的，之後一起補。回傳這次掉的
