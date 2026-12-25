@@ -117,6 +117,11 @@
     const sp = LS(POS);
     if (sp) { const [x, y] = clamp(sp.x, sp.y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; return; }
     const prac = document.querySelector('.cnr-play, .pr, #fc') || document.fullscreenElement || document.webkitFullscreenElement, low = prac ? Math.round(innerHeight * 0.18) : 16;   // 練習中放高一點（下面是答題按鈕），其他頁放最下面
+    if (prac && innerWidth <= 700 && document.querySelector('.pr-tools')) {   // GM3_1225：手機練習時，從最下面往上找一塊沒有按鈕的地方（不蓋選項）；找不到就照舊
+      const h = el.offsetHeight || 50, x0 = innerWidth - 10 - (el.offsetWidth || 50), tl = document.querySelector('.pr-tools').getBoundingClientRect();
+      const bs = [...document.querySelectorAll('#chestFloat,.pr button,.pr input,.pr select,.pr-kbd')].map(o => o.getBoundingClientRect()).filter(o => o.width);
+      for (let y = innerHeight - 14 - h; y >= tl.top - 4 && y > 60; y -= 4) if (!bs.some(o => o.right > x0 - 4 && o.top < y + h + 2 && o.bottom > y - 10)) { el.style.left = ''; el.style.right = '10px'; el.style.bottom = ''; el.style.top = y + 'px'; return; }
+    }
     el.style.left = ''; el.style.right = '10px'; el.style.top = ''; el.style.bottom = low + 'px';   // 右邊偏下：寶箱在上面，不重疊
     // 2026-12-22 使用者「手機板不見了」：碰到別的浮動按鈕（寶箱、小說播放鈕、全螢幕鈕）就往上讓開
     const h = el.offsetHeight || 50;

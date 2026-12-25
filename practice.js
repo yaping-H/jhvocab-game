@@ -16,7 +16,7 @@
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const zhO = (z) => { const t = zh1(z), c = t.split(/\s*[|｜\/]?\s*(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|det|int)\.(?:\s|$|(?=[\u3400-\u9fff（(]))/i)[0].trim(); return c || t; };   // GM1225
+  const zhO = (z) => { const t = zh1(z), c = t.split(/\s*[|｜\/]?\s*(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|det|int)\.(?:\s|$|(?=[\u3400-\u9fff（(]))/i)[0].trim() || t, d = c.replace(/\s*[（(][^（）()]*[）)]\s*/g, "").trim(); return /[\u3400-\u9fff]/.test(d) ? d : c; };   // GM1225 GM3_1225：括號裡的說明不放在選項裡
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // first meaning only, without the part of speech (vt. n. a. …), so the choices don't give the answer away
   const zh1 = (z) => String(z || "").split(/\n|；|;/)[0].trim().replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, "").trim() || String(z || "").trim();
@@ -80,6 +80,7 @@
   .pr-opts button { font-size:21px !important; font-weight:500; line-height:1.35; padding:14px 12px !important; color:var(--text,#1f2430) !important; }
   .pr-ex { font-size:19px; line-height:1.6; max-width:640px; margin:8px auto 2px; color:var(--text,#1f2430); }
   .pr-ex b { background:#fff1b8; border-radius:3px; padding:0 2px; }
+  .pr-zhb { font:inherit; font-size:15px; line-height:1.4; border:0; border-bottom:1px dashed currentColor; background:none; color:var(--muted,#6b7385); padding:4px 14px 2px; cursor:pointer; }
   .pr-ex { position:relative; }
   .pr-tk { cursor:pointer; border-bottom:1px dotted #9aa3b5; }
   .pr-tk:hover { background:#eef3ff; }
@@ -317,6 +318,7 @@
       box.querySelector(".pr-q").innerHTML = mode === "listen"
         ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph">${esc(w.ph)}</div>` : ""}<div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
         : `<div class="pr-word">${esc(dw(w))}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">選出正確的中文意思</div>`;
+      { const zb = box.querySelector(".pr-zhb"); if (zb) zb.onclick = () => { zb.parentNode.textContent = zb.parentNode.dataset.zh; }; }   // GM2_1225
       const pex = box.querySelector(".pr-ex");
       if (pex && P.onWord) pex.onclick = (e) => { const t = e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); };
       const opts = document.createElement("div"); opts.className = "pr-opts";
@@ -569,7 +571,7 @@
     // P.onWord：例句裡別的字可以點（看意思、加入生字）；正在考的字（加粗）不能點
     const tk = (t) => P.onWord ? esc(t).replace(/[A-Za-z][A-Za-z'’-]*/g, (x) => (!P.canWord || P.canWord(x, w)) ? `<span class="pr-tk">${x}</span>` : x) : esc(t);
     const en = m ? tk(ex.en.slice(0, m.index)) + `<b>${esc(m[0])}</b>` + tk(ex.en.slice(m.index + m[0].length)) : tk(ex.en);
-    return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}">${esc(ex.zh || "")}</div>`;
+    return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}">${ex.zh && P.exHide && P.exHide(w) ? `<button type="button" class="pr-zhb">看中文 ▾</button>` : esc(ex.zh || "")}</div>`;   // GM2_1225：複習的字先縮起來
   }
 
   // 題目上的音標旁邊放 🔧（發音不對：檢查、改音標或發音）；opts.onFix(字, 改好後的回呼) 由電腦版／手機版各自接

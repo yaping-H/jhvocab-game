@@ -4199,6 +4199,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     }
   }
   // 練習畫面右邊浮一個寶箱進度（2026-12-18 使用者）：還沒發現寶箱＝🎁 練了幾組 / 3；找到寶箱了＝🧩 鑰匙拼圖幾片 / 4
+  // GM3_1225：閱讀、段考的頁面還沒出來以前，寫「載入中…」（出來後就拿掉）
+  { const st = document.createElement('style'); st.textContent = `#novelFrame:not(.ld1),#examFrame:not(.ld1){background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='40'%3E%3Ctext x='80' y='26' text-anchor='middle' font-size='18' font-family='sans-serif' fill='%23808899'%3E載入中…%3C/text%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center 140px}`; document.head.appendChild(st);
+    document.addEventListener('load', e => { const f = e.target; if (f && (f.id === 'novelFrame' || f.id === 'examFrame')) f.classList.add('ld1'); }, true); }
+  // GM3_1225：手機練習時，🎁 放在單字左邊的空位（不蓋右邊的題號和語速）；單字太長放不下就照舊
+  const cfWord = (play, w) => { if (innerWidth > 700) return null; const o = play.querySelector('.pr-word, .pr-blanks'); if (!o || !o.offsetParent) return null; const g = document.createRange(); g.selectNodeContents(o); const r = g.getBoundingClientRect(); return r.width && r.left > w + 16 && r.top > 60 ? r.top - 4 : null; };
   (function chestFloat() {
     const st = document.createElement('style');
     st.textContent = `#chestFloat { position:fixed; z-index:50; display:flex; flex-direction:column; align-items:center; gap:2px; background:rgba(255,255,255,.92); border:2px solid #f0c14b; border-radius:14px; padding:6px 8px 5px; box-shadow:0 4px 12px rgba(0,0,0,.12); font:800 14px/1 sans-serif; color:#7a4b00; cursor:pointer; user-select:none; }
@@ -4256,7 +4261,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (play === nov && innerWidth <= 700 && document.querySelector('.rd-seg')) { el.style.left = '62px'; el.style.right = ''; el.style.bottom = ''; el.style.top = (innerHeight - 12 - (el.offsetHeight || 50)) + 'px'; }
       else if (play === nov) { el.style.left = ''; el.style.right = '6px'; el.style.bottom = ''; el.style.top = Math.max(r.top + 110, Math.round(innerHeight * 0.42)) + 'px'; }   // 小說：放在右邊中間，不擋上面的朗讀列和右下角的播放鈕
       else if (innerWidth - r.right >= w + 16) { el.style.left = (r.right + 12) + 'px'; el.style.right = ''; el.style.top = Math.max(80, Math.min(innerHeight - 140, r.top + 120)) + 'px'; el.style.bottom = ''; }
-      else { el.style.left = ''; el.style.right = '6px'; const ch = play.querySelector('.cnr-steps, .pr-head'); const cb = ch ? ch.getBoundingClientRect() : null; el.style.top = Math.max(60, (cb && cb.height > 50 ? cb.bottom - el.offsetHeight : r.top + 96)) + 'px'; el.style.bottom = ''; }   // 手機：放在關卡列第二行右邊的空位，不擋「1 / 9」
+      else { el.style.left = ''; el.style.right = '6px'; const ch = play.querySelector('.cnr-steps, .pr-head'); const cb = ch ? ch.getBoundingClientRect() : null; el.style.top = Math.max(60, (cb && cb.height > 50 ? cb.bottom - el.offsetHeight : r.top + 96)) + 'px'; el.style.bottom = '';
+        const wy = cfWord(play, w); if (wy != null) { el.style.right = ''; el.style.left = '6px'; el.style.top = wy + 'px'; } }   // 手機：放在關卡列第二行右邊的空位，不擋「1 / 9」
     };
     setInterval(tick, 600);
     // 寶箱下面：限時活動「三倍積分」的提示（2026-12-18 使用者）
@@ -5980,7 +5986,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     try { player && player.pauseVideo(); } catch (e) { /* */ }
     card.classList.add('prac');
     if (modes.includes('spell')) { if (!window.CLOZEX) host.innerHTML = '<p class="muted" style="text-align:center;padding:40px 0">載入句子…</p>'; await czLoad(); if (!host.isConnected || !alive(r)) return 'stop'; }
+    // GM2_1225：今天以前就學過的字（含複習的組）→ 例句中文先縮起來
+    const old = (() => { const o = new Set(); try { const s = load(), t = ymd(), L = s.studio ? studioBatches(s).out : (s.learn || {}); for (const d in L) if (d < t) (L[d] || []).forEach(i => o.add(i)); } catch (e) { /* */ } return o; })(), rvG = !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage > 1;
     const res = await Practice.run({
+      exHide: pw => rvG || old.has((pw.src || {}).id),
       host, title: ttl || gName(gr), modes, words, summary: last,
       // 錯題重練（2026-12-23 使用者）：算一項的練習，跳過＝答錯、做完一輪自動重練錯題（每個字一次，不能關）；有聽寫的組錯題留到最後用聽寫重練
       autoRetry: xo.autoRetry != null ? xo.autoRetry : !!onFinish && !xo.dict, skipAsWrong: !!onFinish && !!xo.dict, retryOnly: !!xo.retryOnly,
