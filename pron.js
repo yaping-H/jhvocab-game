@@ -430,13 +430,13 @@
         @media (max-width:600px){.al-x .al-bars{position:sticky;left:8px;width:calc(100vw - 84px);grid-template-columns:1fr}}`;
       document.head.appendChild(st);
     }
-    const L = (k.list || []).slice().sort((a, b) => (b.t || 0) - (a.t || 0));
+    const L = (k.list || []).filter(u => u.ver !== 'jhvocab').sort((a, b) => (b.t || 0) - (a.t || 0));
     if (!L.length) return '<p class="muted" style="margin:0">還沒有人送統計上來（登入的人打開網站，每小時送一次）</p>';
     const ago = (d, t) => { if (!d) return 999; return Math.round((new Date(t + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5); };
     const hmS = s => { const m = Math.floor((+s || 0) / 60); return m < 60 ? m + ' 分' : Math.floor(m / 60) + ' 小時 ' + (m % 60) + ' 分'; };
     const md = d => d ? (+d.slice(5, 7)) + '/' + (+d.slice(8, 10)) : '—';
     const f1 = v => (Math.round((+v || 0) * 10) / 10).toLocaleString();
-    const verName = v => v === 'jhvocab' ? '一般版' : '冒險版／單字術';
+    // ADMVER_20261225（使用者）：一般版的紀錄不列、也不標版本；伺服器資料還在，只是不顯示
     const rows = L.map((u, ui) => {
       const T = u.tot || {}, today = u.today || '', lastAny = LK.map(([c]) => (T[c] || {}).last || '').sort().pop() || '';
       const cell = c => {
@@ -452,10 +452,10 @@
         return `<div><h5 style="color:${col}">${nm}　<small class="muted">30 天：${v.filter(x => x > 0).length} 天有點數・${hmS(tv.reduce((a, b) => a + b, 0))}</small></h5><div class="al-ch">${v.map((x, j) => `<i title="${dl[j]}：${f1(x)} 點、${hmS(tv[j])}" style="height:${x ? Math.max(4, x / mx * 100) : 0}%;background:${col}"></i>`).join('')}</div>
           <div class="muted small" style="display:flex;justify-content:space-between"><span>${md(dl[0])}</span><span>${md(dl[29])}</span></div></div>`;
       }).join('');
-      return `<tr class="al-u" data-i="${ui}"><td><b>${esc(u.id)}</b><span class="al-tag">${verName(u.ver)}</span><small>送出 ${admTime(u.t)}</small>${warn.length ? `<small style="color:#b35c00;font-weight:600">⚠ ${warn.join('、')}</small>` : ''}</td><td><b>${f1(u.pts)}</b><small>本週 ${f1(u.week)}</small></td>${LK.map(([c]) => cell(c)).join('')}</tr>
+      return `<tr class="al-u" data-i="${ui}"><td><b>${esc(u.id)}</b><small>送出 ${admTime(u.t)}</small>${warn.length ? `<small style="color:#b35c00;font-weight:600">⚠ ${warn.join('、')}</small>` : ''}</td><td><b>${f1(u.pts)}</b><small>本週 ${f1(u.week)}</small></td>${LK.map(([c]) => cell(c)).join('')}</tr>
         <tr class="al-x" data-x="${ui}" hidden><td colspan="6"><div class="al-bars">${bars}</div></td></tr>`;
     }).join('');
-    return `<p class="muted small" style="margin:0 0 6px">${L.length} 筆（同一人用一般版、冒險版各一筆）。每格：修練點・練了幾天・練習時間・最後一天。<span class="al-old" style="padding:0 4px">橘色</span>＝這項超過 7 天沒做、但別的最近有在做。點一列看最近 30 天每天的點數。練習時間 12/22 才開始記。</p>
+    return `<p class="muted small" style="margin:0 0 6px">${L.length} 人。每格：修練點・練了幾天・練習時間・最後一天。<span class="al-old" style="padding:0 4px">橘色</span>＝這項超過 7 天沒做、但別的最近有在做。點一列看最近 30 天每天的點數。練習時間 12/22 才開始記。</p>
       <div class="adm-tw"><table class="adm-t al-t"><tr><th>代號</th><th>修練點<br>累積</th>${LK.map(([, nm]) => `<th>${nm}</th>`).join('')}</tr>${rows}</table></div>`;
   }
   function bindLearn(root) {
