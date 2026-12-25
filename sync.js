@@ -336,8 +336,8 @@
       m[id] = !o ? r : { ...o, ...r, best: Math.max(+o.best || 0, +r.best || 0) };
     }
     // 2026-12-21：每一式第一次練完（fd，御時碎片照這個算）兩台聯集；舊的御時碎片 ys 取大的、ysm 聯集（以前只留這台的）
-    const fd = { ...(gy.fd || {}), ...(gx.fd || {}) }, ysm = { ...(gy.ysm || {}), ...(gx.ysm || {}) };
-    const extra = { ...(Object.keys(fd).length ? { fd } : {}), ...(Object.keys(ysm).length ? { ysm } : {}), ...((gx.ys != null || gy.ys != null) ? { ys: Math.max(+gx.ys || 0, +gy.ys || 0) } : {}) };
+    const fd = { ...(gy.fd || {}), ...(gx.fd || {}) }, fx = { ...(gy.fx || {}), ...(gx.fx || {}) }, ysm = { ...(gy.ysm || {}), ...(gx.ysm || {}) };
+    const extra = { ...(Object.keys(fd).length ? { fd } : {}), ...(Object.keys(fx).length ? { fx } : {}), ...(Object.keys(ysm).length ? { ysm } : {}), ...((gx.ys != null || gy.ys != null) ? { ys: Math.max(+gx.ys || 0, +gy.ys || 0) } : {}) };
     /*catch1223*/ // 接答案：最高分取大的、接過的式聯集、今天有獎勵的局數取大的（不是同一天留比較晚的那天）
     const cgb = { ...(gy.cgb || {}) }; for (const [k, v] of Object.entries(gx.cgb || {})) cgb[k] = Math.max(+cgb[k] || 0, +v || 0);
     const cgf = { ...(gy.cgf || {}), ...(gx.cgf || {}) }, dn = d => String(d || '').split('-').reduce((a, n) => a * 100 + (+n || 0), 0);

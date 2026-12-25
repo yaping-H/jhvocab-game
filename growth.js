@@ -360,7 +360,7 @@
         <div class="gw-ptl">
           ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次`, w, AC.w)}
           ${row("🎤", "跟讀", `念過 ${(x.spkN != null ? x.spkN : x.spk).toLocaleString()} 句${x.spwN ? `・只看／純聽讀 ${x.spwN.toLocaleString()} 句` : ''}`, x.spk, AC.s)}
-          ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${x.gf.toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr, AC.g)}
+          ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${(x.gfN != null ? x.gfN : x.gf).toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr, AC.g)}
           ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq, AC.r)}
         </div>
         <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）。遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
@@ -678,7 +678,7 @@
       PTK.forEach(([k], i) => { for (const [d, v] of Object.entries(A[k].day)) put(d, i, +v); for (const [d, v] of Object.entries(A[k].td)) put(d, 4 + i, +v); });
       const tot = {};
       for (const [k] of PTK) { const o = A[k]; tot[k] = { p: r1(o.p), t: Math.round(o.t), days: o.days, first: o.first, last: o.last }; }
-      Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +(x.spkN != null ? x.spkN : x.spk) || 0;   /* SPW1_20261225 */ Object.assign(tot.g, { n: +x.gf || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0;
+      Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +(x.spkN != null ? x.spkN : x.spk) || 0;   /* SPW1_20261225 */ Object.assign(tot.g, { n: +(x.gfN != null ? x.gfN : x.gf) || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0;
       const r = await fetch(STAT_API, { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
         body: JSON.stringify({ id: String(a.id).toLowerCase(), pw: a.pw, ver: SEEN, site: location.hostname, today: R.today, pts: practiceOf(R), week: weekOf(R).week || 0, tot, days }) });   // pw：worker 拿去跟帳號系統確認是本人（不存），別人不能假冒
       let sv = 1; try { sv = (await r.clone().json()).saved; } catch (e) {}

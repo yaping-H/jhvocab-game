@@ -1519,7 +1519,7 @@
     const day = {}, add = (d, v) => { if (d && v) day[d] = (day[d] || 0) + v; };
     let spk = 0; for (const v of Object.values(s.spk || {})) if (Array.isArray(v)) spk += v.length;
     const spkN = spk; let spwN = 0; for (const [k, v] of Object.entries(s.spw || {})) if (Array.isArray(v)) { const a = (s.spk || {})[k] || []; spwN += v.filter(i => !a.includes(i)).length; } spk += spwN / 2;   // SPW1_20261225
-    const fd = (s.gram || {}).fd || {}, gf = Object.keys(fd).filter(k => fd[k]).length;
+    const fd = (s.gram || {}).fd || {}, fx = (s.gram || {}).fx || {}, gfN = Object.keys(fd).filter(k => fd[k]).length, gf = gfN + Object.keys(fx).filter(k => fx[k] && !fd[k]).length / 2;   // GX1_20261225：直接測驗答對、還沒逐式練的算半式（1 點）；gfN＝真的練完幾式
     let gr = 0;
     for (const dv of Object.values(s.pt || {})) for (const [d, o] of Object.entries(dv || {})) { if (!o) continue; add(d, (+o.s || 0) + 2 * (+o.gf || 0) + (+o.gr || 0)); gr += +o.gr || 0; }
     const skc = c => (/^(kangxuan|nanyi|hanlin2)_/.test(c) ? c.replace(/^[a-z0-9]+_/, '') : null);
@@ -1539,7 +1539,7 @@
       for (const k of ['tw', 'ts', 'tg', 'tr']) if (+o[k] > 0) tm[k][d] = (tm[k][d] || 0) + (+o[k]);
     }
     for (const e of ents) { if (!e.d) continue; const k = skc(e.c), v = !k || first[k] === e.c ? 2.5 : 1.25; act.r[e.d] = (act.r[e.d] || 0) + v; lr += v; }
-    return { tot: spk + 2 * gf + gr + nq, day, spk, spkN, spwN, gf, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
+    return { tot: spk + 2 * gf + gr + nq, day, spk, spkN, spwN, gf, gfN, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
              act, tm, base: { s: Math.max(0, spk - ls), g: Math.max(0, 2 * gf + gr - lg), r: Math.max(0, nq - lr) } };
   }
   function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）

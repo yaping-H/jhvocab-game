@@ -2697,7 +2697,7 @@ window.Gram = (() => {
       earn: gm ? it => { if (sk[it.fi]) return 0; const c = Game.earn('gram:mc:' + it.q, 800) || 0; run.coins += c; return c; } : null,
       onAnswer: (it, ok) => { run.q++; if (ok) run.ok++; markSeen(m.id, it.fi, it.x); try { if (typeof Game !== 'undefined' && Game.streak) Game.streak(ok); } catch (e) { /* */ } },
       onQuit: () => { if (el.isConnected) learn(m); },
-      onDone: r => { if (!el.isConnected) return; const bad = its.filter((x, k) => !r.items.find(y => y.key === x.key).ok); revWrong = new Set(bad.map(x => x.fi)); remDone = new Set(revWrong);
+      onDone: r => { if (!el.isConnected) return; const bad = its.filter((x, k) => !r.items.find(y => y.key === x.key).ok); revWrong = new Set(bad.map(x => x.fi)); remDone = new Set(revWrong); if (!sub) revRight = new Set(); its.forEach(x => { if (!revWrong.has(x.fi)) revRight.add(x.fi); });
         const nf = m.forms.length + 1, end = () => quiz(m, shuf(rest.map(i => Object.assign(reviewQ(m, m.forms[i], i).slice(), sub ? { fi: i, rt: 1 } : { fi: i }))), 0, 0, k => done(m, ok0 + r.right + k, n0), 0, true);
         const fix = () => { const b = bad.shift(); b ? remedy(m, b.fi, b.x, fix, (nf - 1) / nf) : end(); }; fix(); } });
   }
@@ -2847,7 +2847,7 @@ window.Gram = (() => {
   /* 2026-12-20 使用者「這組文法太簡單可以在字卡那裡按跳過…有跳的話要答對9成」：法卡上可以按「跳過」；跳過的式記在 r.sk（標「略過」，總複習那題不給金幣）；
      有跳過任何一式，總複習要 9 成（沒跳過 8 成）；整招的獎勵（活動券、練熟加碼、御時碎片）只在總複習過關時給；
      沒過：回去練總複習答錯的那幾式（queue），練完再總複習 */
-  let queue = null, revWrong = new Set(), partCb = null, partEnd = false;   // partCb：學習地圖只練幾式，練完呼叫（不進總複習）
+  let queue = null, revWrong = new Set(), revRight = new Set(), partCb = null, partEnd = false;   // partCb：學習地圖只練幾式，練完呼叫（不進總複習）
   const skips = m => Object.keys(((st().m[m.id] || {}).sk) || {}).length;
   const needOf = m => Math.ceil(m.forms.length * (skips(m) ? 0.9 : 0.75) - 1e-9);   // 2026-12-22：4 題對 3 題就過（約 75%）
   let solo = false, remDone = new Set();   // remDone：這一輪已經補練過的式（同一式只補一次）
@@ -2860,7 +2860,7 @@ window.Gram = (() => {
   function formCount(m, i, q0, ok0, c0, cb) {
     const g = st(), key = m.id + ':' + i; g.fd = g.fd || {};
     if (g.fd[key]) return cb();
-    try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gf', 1); } catch (e) { /* */ }   // 修練點：每式第一次練完 2 點（PTS20261221）
+    try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gf', (g.fx || {})[key] ? 0.5 : 1); } catch (e) { /* */ }   // 修練點：每式第一次練完 2 點（PTS20261221）；直接測驗已經拿過 1 點的補 1 點（GX1_20261225）
     if (TENSE.includes(m.id)) { const f0 = (YI() || {}).frag; setTimeout(() => ysPop(f0), 300); }   // 御時碎片 ×1（2026-12-21：時態的每一式第一次練完）
     if (!hasGame()) { g.fd[key] = 1; O.set(g); return cb(); }   // 一般版：只記「練過這一式」（御時碎片用），沒有一組的獎勵
     const dq = Math.max(0, run.q - q0), dok = Math.max(0, run.ok - ok0), dc = Math.max(0, run.coins - c0);
@@ -2950,7 +2950,7 @@ window.Gram = (() => {
       nx.onclick = () => { clearTimeout(autoT); need ? remedy(m, cfi, x, go, doneN) : go(); };
       run.q++; if (right) run.ok++;
       try { if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!right); } catch (e) { /* */ }   // MAPFIX_20261224：文法也算連對，答對 +1、答錯歸零
-      if (review && !right) revWrong.add(x.fi || 0);
+      if (review) (right ? revRight : revWrong).add(x.fi || 0);   // GX1_20261225：revRight＝這次總複習（含補考）答對的式，過關時給修練點
       const skd = review && (((st().m[m.id] || {}).sk) || {})[x.fi || 0];   // 跳過的式：總複習那題不給金幣
       if (right && !skd) try { if (typeof Game !== 'undefined' && Game.earn) run.coins += Game.earn('gram:' + x[0] + ':' + x[1], x.rv || (!review && (st().fd || {})[m.id + ':' + fi]) ? 200 : 800) || 0; } catch (e) { /* */ }   // 答對：金幣 +800（同一題每天算一次）
       // 2026-12-20 使用者「滾動要快一點，不要等按」：念完就自動往下（答對馬上走；答錯多停 2 秒讓他看）
@@ -3043,7 +3043,7 @@ window.Gram = (() => {
   function review(m) {
     revGame = false;
     root.innerHTML = `${bar(m, m.forms.length / (m.forms.length + 1), '總複習')}<div class="gr-card" style="text-align:center"><div class="gr-ct">🌀 總複習</div><div class="gr-cp">${m.forms.length} 式全部混在一起，每式 1 題（跳過的式也會考）。<br>答對 ${needOf(m)} 題以上就算<b>練熟</b>${skips(m) ? '（有跳過，要 9 成）' : ''}！</div></div><button class="btn primary big" id="grGo" style="width:100%">開始總複習</button>`;
-    root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); remDone = new Set(); revWrong = new Set(); quiz(m, shuf(m.forms.map((f, i) => Object.assign(reviewQ(m, f, i).slice(), { fi: i }))), 0, 0, ok => done(m, ok), 0, true); };
+    root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); remDone = new Set(); revWrong = new Set(); revRight = new Set(); quiz(m, shuf(m.forms.map((f, i) => Object.assign(reviewQ(m, f, i).slice(), { fi: i }))), 0, 0, ok => done(m, ok), 0, true); };
     window.scrollTo(0, 0); clearTimeout(autoT); autoT = setTimeout(() => { const go = root.querySelector('#grGo'); if (go) go.click(); }, 2500);   // 不用按，自動開始
   }
   /* 每一招練完＝練完一組單字的獎勵（2026-12-20 使用者「獎勵比照單字組練完一組」）：
@@ -3073,11 +3073,15 @@ window.Gram = (() => {
     if (pass) { delete r.sk; r.ok = 1; r.n = Math.min(GAP.length - 1, was ? (n0 || 0) + 1 : 0); r.next = today() + GAP[r.n] * DAY; }
     else if (was) { r.n = 0; r.next = today() + DAY; }
     if (pass && ptDue) { try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gr', n); } catch (e) { /* */ } }   // 修練點：到期複習過關，每式 1 點（PTS20261221）   // 複習沒過：明天再複習一次（練熟不會被拿掉）
+    /* GX1_20261225 沒逐式練、第一次直接測驗就過關（使用者 12-25）：答對的每一式 1 修練點（補考補對也算），記在 g.fx[招:式]；
+       之後真的練完那一式再補 1 點（formCount）。不動 g.fd：練過的勾、御時碎片、6 式獎勵都照舊。以前就過關的不補。 */
+    const fxN = pass && !was ? m.forms.map((f, i) => m.id + ':' + i).filter((k, i) => revRight.has(i) && !revWrong.has(i) && !(g.fd || {})[k] && !(g.fx || {})[k]) : [];
+    if (fxN.length) { g.fx = g.fx || {}; fxN.forEach(k => { g.fx[k] = 1; }); try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gf', fxN.length / 2); } catch (e) { /* */ } }
     O.set(g);
     const L = lvl();
     root.innerHTML = `<div class="card" style="text-align:center"><div style="font-size:48px">${pass ? '🎉' : '💪'}</div>
       <h3 class="gr-h">${m.name}・總複習：答對 ${ok} / ${n}</h3>
-      <p>${pass ? (was ? `複習過關！下次 ${GAP[r.n]} 天後再複習。` : (L > L0 ? `練熟了！<b>${lvName(L)}</b>！` : `練熟了！${L < 10 ? `再練熟 ${nextNeed()} 招，御字術升第 ${L + 1} 層。` : ''}`)) : `要答對 ${need} 題才算練熟${skipped ? '（有跳過的式，要 9 成）' : ''}。${revWrong.size ? `只要補考答錯的 ${revWrong.size} 題，再對 ${need - ok} 題就過！` : '再練一次吧！'}`}</p>
+      <p>${pass ? (was ? `複習過關！下次 ${GAP[r.n]} 天後再複習。` : (L > L0 ? `練熟了！<b>${lvName(L)}</b>！` : `練熟了！${L < 10 ? `再練熟 ${nextNeed()} 招，御字術升第 ${L + 1} 層。` : ''}`)) : `要答對 ${need} 題才算練熟${skipped ? '（有跳過的式，要 9 成）' : ''}。${revWrong.size ? `只要補考答錯的 ${revWrong.size} 題，再對 ${need - ok} 題就過！` : '再練一次吧！'}`}</p>${fxN.length ? `<p class="small" id="grFx" style="margin:4px 0 10px;color:#6b5bd6">修練點 <b>+${fxN.length}</b>（之後逐式練完，每一式再 +1）</p>` : ''}
       <div class="stack" style="gap:8px">${!pass && revWrong.size ? `<button class="btn primary big" id="grWrong">🔁 補考答錯的 ${revWrong.size} 題</button>` : ''}<button class="btn ${!pass && revWrong.size ? '' : 'primary big'}" id="grAgain" ${!pass && revWrong.size ? 'hidden' : ''}>${pass ? '再練一次' : '從第 1 式再練一次'}</button>${pass || revWrong.size ? '' : '<button class="btn" id="grRev">直接再做一次總複習</button>'}<button class="btn" id="grHome">回招式列表</button></div></div>`;
     root.querySelector('#grAgain').onclick = () => form(m, 0);
     const rv = root.querySelector('#grRev'); if (rv) rv.onclick = () => review(m);
