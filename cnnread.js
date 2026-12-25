@@ -7135,7 +7135,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 .rq-w{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:#f1f3f5;font-size:18px;line-height:1.65}.rq-w b{display:block;font-size:20px}.rq-w small{display:block;font-size:17px;color:#4b5563;margin-top:4px}
 .rq-c .btn.big{width:100%;margin-top:14px;font-size:20px;min-height:54px}
 @media (min-width:900px){.rq{grid-template-columns:1.15fr 1fr;align-items:start}.rq-p{position:sticky;top:64px;max-height:calc(100vh - 90px);overflow:auto}}
-@media (max-width:480px){.rq-p,.rq-c{padding:12px 14px}.rq-p p{font-size:19px}}`;
+@media (max-width:480px){.rq-p,.rq-c{padding:12px 14px}.rq-p p{font-size:19px}}
+.rq-p p{font-size:23px}.rq-q{font-size:23px}.rq-o button{font-size:21px}.rq-h b{font-size:20px}@media (max-width:480px){.rq-p p{font-size:21px}.rq-q{font-size:22px}.rq-o button{font-size:20px}}   /* RQSEG_20261225 字放大 */`;
   async function lmRqRun(d, l, st) {
     stopRun(); const me = tok;   // 還在讀的時候就去做別的：不要蓋掉那個畫面
     let X; try { X = await lmStLoad(st.sid); } catch (e) { if (me !== tok) return; toast('讀不到短文，請檢查網路後再試一次'); return lmOpen(d, l); }
@@ -7145,6 +7146,24 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const ch = lmStCh(st.sid), N0 = X.q.filter(q => q[8] >= 0).length, L = X.q.filter(q => q[0] === st.no), a = X.b[st.no - 1], b = X.b[st.no];
     const pa = [...new Set(X.s.map(s => s[0]))].filter(p => p >= a && p < b), en = p => X.s.filter(s => s[0] === p).map(s => s[3]).join(' ');
     const whole = L.some(q => q[8] === N0 - 1) && X.b.length > 2;   // 最後一題問整篇：可以展開前面幾天念過的
+    { // RQSEG_20261225 使用者：閱讀測驗用原本的短文頁（大字、字級、朗讀、點字…），只顯示這一段和這一段的題目
+      const pg = OWN && L.length && L.every(q => q[8] >= 0) ? (/short_/.test(st.sid) ? 'hs/' + ({ lt: '', hl: 'hl_', sm: 'sm_', sy: 'sy_', dd: 'dd_' }[st.sid.slice(0, 2)] || '') + st.sid.replace(/^[a-z]+short_/, '') : 'anim/' + st.sid) : null;
+      if (pg) {
+        const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.map(q => q[8]).join(',')}`;
+        screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀測驗</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${src}" title="閱讀測驗" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
+        const bye = () => window.removeEventListener('message', onS);
+        const onS = e => {
+          const f = document.getElementById('novelFrame'), x = e.data || {};
+          if (!f) return bye();
+          if (e.source !== f.contentWindow || x.type !== 'wordshu-novel-quiz-seg' || x.chapter !== ch || +x.seg !== +st.no) return;
+          bye(); setTimeout(() => { const kp = lmRqDone(ch, N0); lmMark(d, l, st.k); toast(`📗 閱讀測驗完成 👏${kp ? '，還有 1 片鑰匙拼圖' : ''}`, 2500); setTimeout(() => lmGo(d, l), 1500); }, 600);   // 等每題的金幣、進度先記好
+        };
+        if (window.__lmRqS) window.removeEventListener('message', window.__lmRqS);
+        window.__lmRqS = onS; window.addEventListener('message', onS);
+        document.getElementById('lmBk').onclick = () => { bye(); lmOpen(d, l); };
+        return;
+      }
+    }
     screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀測驗</b></div>
       <div class="rq" id="rqRoot"><div class="rq-p"><div class="rq-h"><b>${esc(X.t)}</b><button type="button" id="rqZh" aria-pressed="false">中文</button></div>
       ${whole && a > X.b[0] ? `<details style="margin:0 0 12px"><summary style="font-size:17px;font-weight:700;color:#a0611c;cursor:pointer;min-height:36px">前面念過的部分</summary>${[...new Set(X.s.map(s => s[0]))].filter(p => p < a).map(p => `<p>${esc(en(p))}<small>${esc(X.z[p] || '')}</small></p>`).join('')}</details>` : ''}
