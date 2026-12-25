@@ -4089,7 +4089,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
     const st = document.createElement('style'); st.id = 'exCss';
     st.textContent = `.cnr-tabs.lm6.ex7{gap:4px}.cnr-tabs.lm6.ex7 .btn,.cnr-tabs.lm6.ex7 .btn[data-tab="today"]{flex:2 1 auto!important;min-width:0;min-height:48px;white-space:nowrap;padding-left:4px!important;padding-right:4px!important;letter-spacing:0;line-height:1.2}
 .cnr-tabs.lm6.ex7 .btn[data-tab="today"]{flex-grow:4!important}
-@media (max-width:480px){.cnr-tabs.lm6.ex7{gap:3px;margin-left:-8px;margin-right:-8px}.cnr-tabs.lm6.ex7 .btn,.cnr-tabs.lm6.ex7 .btn[data-tab="today"]{font-size:clamp(14px,calc((100vw - 64px)/var(--tn)),19px)!important;padding-left:1px!important;padding-right:1px!important;letter-spacing:-.3px}.cnr-tabs.lm6.ex7 .tb-ic{display:none}}
+@media (max-width:480px){.cnr-tabs.lm6.ex7{gap:3px;margin-left:-8px;margin-right:-8px}.cnr-tabs.lm6.ex7 .btn,.cnr-tabs.lm6.ex7 .btn[data-tab="today"]{font-size:calc(clamp(14px,calc((100vw - 64px)/var(--tn)),19px)*var(--ft,1))!important;padding-left:1px!important;padding-right:1px!important;letter-spacing:-.3px}.cnr-tabs.lm6.ex7 .tb-ic{display:none}}
 .exam-wrap{grid-column:1/-1;width:100%;max-width:1100px;margin:14px auto 0;border-radius:16px;overflow:hidden;background:#faf5e9}
 #examFrame{display:block;width:100%;height:max(480px,calc(100vh - 150px));border:0;background:#faf5e9}
 .exam-wrap.novel-full{position:fixed;inset:0;z-index:2147483000;box-sizing:border-box;margin:0;max-width:none;border-radius:0;background:#faf5e9;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -4249,7 +4249,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (cfOn) return;   // 正在拖
       const sp = cfLS(CF_POS); if (sp) { const [x, y] = cfClamp(sp.x, sp.y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; return; }   // 拖過：放在記住的位置
       const r = play.getBoundingClientRect(), w = el.offsetWidth || 56;
-      if (play === nov) { el.style.left = ''; el.style.right = '6px'; el.style.bottom = ''; el.style.top = Math.max(r.top + 110, Math.round(innerHeight * 0.42)) + 'px'; }   // 小說：放在右邊中間，不擋上面的朗讀列和右下角的播放鈕
+      if (play === nov && innerWidth <= 700 && document.querySelector('.rd-seg')) { el.style.left = '62px'; el.style.right = ''; el.style.bottom = ''; el.style.top = (innerHeight - 12 - (el.offsetHeight || 50)) + 'px'; }
+      else if (play === nov) { el.style.left = ''; el.style.right = '6px'; el.style.bottom = ''; el.style.top = Math.max(r.top + 110, Math.round(innerHeight * 0.42)) + 'px'; }   // 小說：放在右邊中間，不擋上面的朗讀列和右下角的播放鈕
       else if (innerWidth - r.right >= w + 16) { el.style.left = (r.right + 12) + 'px'; el.style.right = ''; el.style.top = Math.max(80, Math.min(innerHeight - 140, r.top + 120)) + 'px'; el.style.bottom = ''; }
       else { el.style.left = ''; el.style.right = '6px'; const ch = play.querySelector('.cnr-steps, .pr-head'); const cb = ch ? ch.getBoundingClientRect() : null; el.style.top = Math.max(60, (cb && cb.height > 50 ? cb.bottom - el.offsetHeight : r.top + 96)) + 'px'; el.style.bottom = ''; }   // 手機：放在關卡列第二行右邊的空位，不擋「1 / 9」
     };
@@ -7875,7 +7876,31 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (typeof toast === 'function') toast('新字都篩完了，下面是全部的組');
   }
   // 每個分頁都跑（bindHead）：今日任務分頁上的「完成今日複習 有特殊機遇」改成角落小徽章；閱讀分頁「繼續上次的探險」改成一行＋小徽章
+  // RD1225 手機系統字放大時，分頁和閱讀上面幾排會擠在一起：放不下才把這幾排的字縮到剛好一排（文章的字不動）
+  function fitHead() {
+    if (!document.getElementById('rdCss')) { const st = document.createElement('style'); st.id = 'rdCss';
+      st.textContent = `@media (max-width:600px){
+.rd-seg{gap:6px!important}.rd-seg .btn{flex:1 0 auto!important;white-space:nowrap;min-height:44px;padding:6px 5px!important;font-size:calc(17px*var(--ft,1))!important;line-height:1.2}
+#novelGate.ng-cont.tm-ng{min-width:0;max-width:calc(100vw - 32px)!important;box-sizing:border-box;flex-wrap:nowrap!important;min-height:44px;padding:4px 8px!important;margin:8px 0 6px!important;gap:5px!important;box-shadow:0 2px 0 #ffa94d!important}
+#novelGate.tm-ng .ng-play{width:28px!important;height:28px!important;font-size:calc(14px*var(--ft,1))!important}#novelGate.tm-ng b{font-size:calc(16px*var(--ft,1))!important;white-space:nowrap}
+#novelGate.tm-ng .tm-bdgs{flex:none;flex-wrap:nowrap}#novelGate.tm-ng .tm-bdg{font-size:calc(12px*var(--ft,1))!important;padding:1px 5px!important}
+#cnrList:has(>.rd-seg)>*{min-width:0;max-width:calc(100vw - 32px);box-sizing:border-box}#cnrList:has(>.rd-seg)>.cnr-tabs{max-width:none}
+body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!important;margin:0!important;bottom:calc(18px + env(safe-area-inset-bottom))}body:has(.rd-seg) #gStreak{left:122px!important;font-size:14px;padding:4px 9px}body:has(.cnr-tabs):has(.lm-foot) #gStreak{bottom:calc(104px + env(safe-area-inset-bottom))}
+}`;
+      document.head.appendChild(st);
+      addEventListener('resize', fitHead); try { document.fonts.ready.then(fitHead); } catch (e) { /* */ } }
+    const tb = document.querySelector('.cnr-tabs.ex7');
+    if (tb) { tb.style.removeProperty('--ft');
+      if (innerWidth <= 480) { let tx = 0, fx = 0; const bs = [...tb.children].filter(b => b.offsetWidth);
+        for (const b of bs) { const c = getComputedStyle(b); fx += parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth);
+          for (const n of b.childNodes) { if (n.nodeType !== 3) continue; const r = document.createRange(); r.selectNodeContents(n); tx += r.getBoundingClientRect().width; } }
+        const room = tb.clientWidth - fx - (bs.length - 1) * (parseFloat(getComputedStyle(tb).columnGap) || 0) - 14;   // 每顆左右再留一點空
+        if (tx > room && room > 0) tb.style.setProperty('--ft', Math.max(.5, room / tx).toFixed(3)); } }
+    for (const e of document.querySelectorAll('.rd-seg, #novelGate.tm-ng')) { e.style.removeProperty('--ft'); if (innerWidth > 600) continue;
+      for (let k = 1; e.scrollWidth > e.clientWidth && k > .5;) e.style.setProperty('--ft', (k -= .03).toFixed(2)); }
+  }
   function tmHead() {
+    fitHead(); setTimeout(fitHead, 30);
     tmCssOn();
     const tg = document.querySelector('.cnr-tabs .qx-b .nqe-tag');
     if (tg) { let q = null; try { q = qxInfo(); } catch (e) { /* */ }
