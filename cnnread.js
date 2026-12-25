@@ -82,6 +82,7 @@
   const BADZH = { nigger: 'n. 黑人（極度侮辱的歧視字）', negro: 'n. 黑人（過時的舊稱，會冒犯人）' };   // 歧視字的中文寫清楚（說明在下面 BADW）
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};
+    for (const d of Object.values(D)) if (d && typeof d.name === 'string' && d.name.indexOf('（對應') >= 0) d.name = d.name.replace(/（對應(.+?)版(.*?)）/, '($1$2)');   // DN1_20261225 使用者：「國中(翰林)」
     // 大字庫（托福、雅思）的字放在另外的檔案（audio/deck_*.js，loadDecks 載入）
     if (window.CNN_DECKS) for (const [k, v] of Object.entries(window.CNN_DECKS)) if (D[k] && !(D[k].words || []).length) D[k].words = v;
     if (!_hyd && window.WORDS) {   // 國中的字：音標、中文用單字王本來的資料（words.js），cnn.js 只放編號和課次
@@ -1517,6 +1518,7 @@
     s = s || load();
     const day = {}, add = (d, v) => { if (d && v) day[d] = (day[d] || 0) + v; };
     let spk = 0; for (const v of Object.values(s.spk || {})) if (Array.isArray(v)) spk += v.length;
+    const spkN = spk; let spwN = 0; for (const [k, v] of Object.entries(s.spw || {})) if (Array.isArray(v)) { const a = (s.spk || {})[k] || []; spwN += v.filter(i => !a.includes(i)).length; } spk += spwN / 2;   // SPW1_20261225
     const fd = (s.gram || {}).fd || {}, gf = Object.keys(fd).filter(k => fd[k]).length;
     let gr = 0;
     for (const dv of Object.values(s.pt || {})) for (const [d, o] of Object.entries(dv || {})) { if (!o) continue; add(d, (+o.s || 0) + 2 * (+o.gf || 0) + (+o.gr || 0)); gr += +o.gr || 0; }
@@ -1537,7 +1539,7 @@
       for (const k of ['tw', 'ts', 'tg', 'tr']) if (+o[k] > 0) tm[k][d] = (tm[k][d] || 0) + (+o[k]);
     }
     for (const e of ents) { if (!e.d) continue; const k = skc(e.c), v = !k || first[k] === e.c ? 2.5 : 1.25; act.r[e.d] = (act.r[e.d] || 0) + v; lr += v; }
-    return { tot: spk + 2 * gf + gr + nq, day, spk, gf, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
+    return { tot: spk + 2 * gf + gr + nq, day, spk, spkN, spwN, gf, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
              act, tm, base: { s: Math.max(0, spk - ls), g: Math.max(0, 2 * gf + gr - lg), r: Math.max(0, nq - lr) } };
   }
   function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）
@@ -3145,6 +3147,7 @@
         if (playing) { const eb = document.getElementById('cvEnd'); if (eb && !eb.hidden) eb.hidden = true; }   // 又開始播（例如從 YouTube 的控制列）→ 收起片尾按鈕
         if (t < 0) continue;
         if (spHi) spHi(t);
+        if (spkH && spkH.tick) spkH.tick(t, playing);   // SPW1_20261225
         if (sp && !sp.stopped && t >= sp.v.t1) { sp.stopped = true; try { player.pauseVideo(); } catch (e) { /* */ } spEnd(sp, me); }   // 完整版：念完這一組的字就停，去練習
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
@@ -3190,7 +3193,7 @@
   .spk-tg { position:absolute; left:8px; top:8px; z-index:7; border:0; border-radius:999px; background:rgba(0,0,0,.6); color:#fff; font:inherit; font-size:15px; font-weight:700; padding:6px 12px; cursor:pointer; }
   .spk-tg.on { background:#e8590c; }
   .cnr-vid > div.spk-p { position:absolute; inset:auto 0 0 0; width:auto; height:auto; z-index:5; background:rgba(10,14,28,.88); color:#fff; padding:8px 12px 10px; max-height:80%; overflow-y:auto; text-align:center; box-sizing:border-box; }
-  .cnr-vid > div.spk-p[hidden] { display:none; }
+  .cnr-vid > div.spk-p[hidden] { display:none !important; }
   .cnr-vid > div.spk-p.mini { inset:8px auto auto 8px; border-radius:999px; padding:0 10px; height:32px; line-height:32px; font-size:13px; font-weight:700; background:rgba(0,0,0,.6); white-space:nowrap; overflow:hidden; pointer-events:none; } @media (max-width:480px) { .cnr-vid > div.spk-p.mini { font-size:12px; padding:0 7px; } }
   .cnr-vid > div.spk-p:not(.mini) { inset:0; max-height:none; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; padding:44px 14px 12px; }
   .spk-en { font-size:30px; line-height:1.3; font-weight:700; margin:2px 0 6px; max-width:100%; }
@@ -3402,20 +3405,21 @@
   // 2026-12-22 使用者「每念完3整支跟讀影片 才給」：新規則開始後念完的影片記在 hg3（各裝置合併＝聯集），每 HG_PER 支給 1 份；hgG＝新規則已經給了幾份（合併取大的，不會重複給）
   //   改規則前念完的影片（只在 hg 裡）不算進新進度、之前拿到的也不扣
   const HG_PER = 3;
-  const hgProg = () => { try { return Object.keys(load().hg3 || {}).length % HG_PER; } catch (e) { return 0; } };
+  const hgU = st => { const h = st.hg3 || {}; return Object.keys(h).length + Object.keys(st.hw3 || {}).filter(k => !h[k]).length / 2; };   // SPW1_20261225
+  const hgProg = () => { try { return hgU(load()) % HG_PER; } catch (e) { return 0; } };
   // 別台念完的影片同步過來後湊滿 3 支、但還沒給 → 打開跟讀時補給（先存 hgG 再給，不會重複）
   function hgSettle() {
     try {
       if (!(SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()))) return;
-      const st = load(), n3 = Object.keys(st.hg3 || {}).length, t = Math.floor(n3 / HG_PER), give = t - (st.hgG || 0);
+      const st = load(), n3 = hgU(st), t = Math.floor(n3 / HG_PER), give = t - (st.hgG || 0);
       if (give <= 0) return;
       st.hgG = t; save(st); for (let i = 0; i < give; i++) Game.addHg(); setTimeout(() => spkHgPop(give, n3 % HG_PER), 700);
     } catch (e) { /* */ }
   }
   function spkHgPop(give, k) {
     const w = document.createElement('div'); w.className = 'spk-hg';
-    w.innerHTML = give ? `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">得到「光陰沙」×${give} 份</div><div class="spk-hg-d">${give > 1 ? `跟讀影片湊滿 ${give * HG_PER} 支了！` : `又念完 ${HG_PER} 支跟讀影片了！`}<br>光陰沙放在「我的角色」的儲物袋，<br>撒進靈魚池，魚會長得更快……<br><small>每念完 ${HG_PER} 支跟讀影片得 1 份</small></div><button type="button" class="btn primary">收下</button></div>`
-      : `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">⌛ 光陰沙 ${k}/${HG_PER}</div><div class="spk-hg-d">這支影片每一句都跟讀過了！<br>再念完 ${HG_PER - k} 支跟讀影片，就得 1 份光陰沙</div><button type="button" class="btn primary">好</button></div>`;
+    w.innerHTML = give ? `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">得到「光陰沙」×${give} 份</div><div class="spk-hg-d">${give > 1 ? `一次湊滿 ${give} 份了！` : `又湊滿 ${HG_PER} 了！`}<br>光陰沙放在「我的角色」的儲物袋，<br>撒進靈魚池，魚會長得更快……<br><small>念完 1 支影片算 1、只看影片或純聽讀 1 篇算 0.5，滿 ${HG_PER} 得 1 份</small></div><button type="button" class="btn primary">收下</button></div>`
+      : `<div class="spk-hg-c"><div class="spk-hg-i">⏳</div><div class="spk-hg-t">⌛ 光陰沙 ${k}/${HG_PER}</div><div class="spk-hg-d">這支影片每一句都跟讀過了！<br>再湊 ${HG_PER - k} 就得 1 份光陰沙<br><small>念完 1 支算 1、只看影片或純聽讀算 0.5</small></div><button type="button" class="btn primary">好</button></div>`;
     w.onclick = e => { if (e.target === w || e.target.closest('button')) w.remove(); };
     (document.fullscreenElement || document.body).appendChild(w);
     try { spkCoinSnd(true); } catch (e) { /* */ }
@@ -3451,7 +3455,7 @@
       }).join('');
     };
     const head = () => `第 ${S.k + 1}／${idx.length} 句`;
-    const intro = () => (hgSettle(), show(`<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：每念完 ${HG_PER} 支跟讀影片（每一句都念過）得 1 份` : ''}</div>
+    const intro = () => (hgSettle(), show(`<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：念完 1 支影片算 1、只看影片或純聽讀 1 篇算 0.5，滿 ${HG_PER} 得 1 份` : ''}</div>
       <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只看影片</button></div>${autoBox()}`));
     // 播一句：從這句開頭播到結尾（多留 0.2 秒，不超過下一句），停住
     async function playSeg(g) {
@@ -3665,12 +3669,12 @@
           const st = load(); st.spk = st.spk || {};
           const a = st.spk[d.id] = st.spk[d.id] || [];
           const first = !a.includes(i);
-          if (first) { a.push(i); save(st); ptAdd('s', 1); }
+          if (first) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) ? 0.5 : 1); if (((st.spw || {})[d.id] || []).length) wDone(); }
           got = Game.earn((first ? 'spk:' : 'spk2:') + d.id + ':' + i, (first ? SPK_FIRST : SPK_AGAIN) * (combo ? 2 : 1)) || 0;   // 同一句每天算一次
           S.coins += got;
         } catch (e) { /* */ }
       }
-      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', 1); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（修練點）
+      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) ? 0.5 : 1); if (((st.spw || {})[d.id] || []).length) wDone(); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（修練點）
       if (got || !manual || combo) spkCoinSnd(combo);
       const el = sentEl(i); if (el) el.classList.add('spk-done');
       S.silent = 0;
@@ -3692,7 +3696,7 @@
           st.hg = st.hg || {};
           if (all.length && !st.hg[d.id] && all.every(j => a.includes(j))) {
             st.hg[d.id] = 1; st.hg3 = { ...(st.hg3 || {}), [d.id]: 1 };   // 龜石照舊看 hg（第一次念完整支就給）
-            const n3 = Object.keys(st.hg3).length, t = Math.floor(n3 / HG_PER), give = Math.max(0, t - (st.hgG || 0));
+            const n3 = hgU(st), t = Math.floor(n3 / HG_PER), give = Math.max(0, t - (st.hgG || 0));
             if (give) st.hgG = t;
             save(st); for (let i = 0; i < give; i++) Game.addHg(); setTimeout(() => spkHgPop(give, n3 % HG_PER), 700);
           }
@@ -3750,7 +3754,7 @@
       if (a === 'restart') return start(0);
       if (a === 'tvback') { halt(); spMode = null; return toList('', 'today'); }
       if (a === 'tvlearn') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.tv = false; sp.stopped = true; spEnd(sp, me); } return; }
-      if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); } return; }
+      if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); try { player.playVideo(); } catch (er) { /* */ } if (SPK_COIN) toast('▶ 只看影片：整支看完也有金幣和修練點', 2200); } return; }   // SPW1_20261225
       if (a === 'mine') {   // 聽自己剛剛念的：先不要自動往下（下一句／再聽再念按鈕留著）
         clearTimeout(S.autoT); S.autoMine = false;
         try { player.pauseVideo(); } catch (er) { /* */ }
@@ -3785,9 +3789,43 @@
       e.stopPropagation(); e.preventDefault();
       start(j);
     }, true);
+    // SPW1_20261225 只看影片：真的播過去的句子（每次前進不到 0.8 秒＝正常播放，快轉不算；播到那句長度 6 成）記在 st.spw，每句 0.5 修練點
+    //   整支每句都看過或念過 → 第一次給金幣（每句 300，每支一次，spwc 記著）；光陰沙還是要念
+    const SPW_COIN = 300, Wt = {}, wSeen = new Set(); let wT = -1;
+    const allI = d.sents.map((s, j) => j).filter(j => spkWords(d.sents[j][3]).length);   // 整支影片的句子（地圖上完整版分組時 idx 只有這一組）
+    const wDone = () => {   // 整支每句都看過或念過：第一次給金幣（只算只看、沒念過的句子）＋光陰沙 0.5
+      try {
+        const st = load(); st.spwc = st.spwc || {}; if (st.spwc[d.id]) return;
+        const w = (st.spw || {})[d.id] || [], sk = (st.spk || {})[d.id] || [];
+        if (!w.length || !allI.every(i => w.includes(i) || sk.includes(i))) return;
+        const n = w.filter(i => !sk.includes(i)).length;
+        st.spwc[d.id] = ymd(); if (n && !(st.hg3 || {})[d.id]) st.hw3 = { ...(st.hw3 || {}), [d.id]: 1 }; save(st);
+        if (!n || !(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) return;
+        const got = Game.earn('spw:' + d.id, SPW_COIN * n) || 0; if (got) { spkCoinSnd(false); toast(`🎬 整支看完 +${got.toLocaleString()} 金幣`, 2500); }
+        hgSettle(); if (Game.addHg) setTimeout(() => toast(`⌛ 光陰沙 ${hgProg()}/${HG_PER}`, 2200), 2700);
+      } catch (e) { /* */ }
+    };
+    const wTick = (t, playing) => {
+      const lt = wT; wT = t;
+      if (!playing || S.active || lt < 0) return;
+      const dt = t - lt; if (!(dt > 0 && dt < 0.8)) return;
+      let j = -1; for (const i of idx) { const s = d.sents[i]; if (s[1] <= t && t < s[2] + 0.2) { j = i; break; } }
+      if (j < 0 || wSeen.has(j)) return;
+      Wt[j] = (Wt[j] || 0) + dt;
+      const du = Math.max(0, d.sents[j][2] - d.sents[j][1]);
+      if (Wt[j] < Math.min(Math.max(0.5, 0.6 * du), 0.8 * (du + 0.2))) return;
+      wSeen.add(j);
+      try {
+        const st = load(); st.spw = st.spw || {}; const w = st.spw[d.id] = Array.isArray(st.spw[d.id]) ? st.spw[d.id] : [];
+        if (w.includes(j)) return wDone();
+        w.push(j); save(st);
+        if (!((st.spk || {})[d.id] || []).includes(j)) ptAdd('s', 0.5);
+        wDone();
+      } catch (e) { /* */ }
+    };
     drawTg();
     if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0); }, 300); else intro(); }   // 學習地圖：從上次念到的那一句接著
-    return { busy: () => S.active, cur: () => idx[S.k] };
+    return { busy: () => S.active, cur: () => idx[S.k], tick: wTick };
   }
 
   // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
@@ -4450,7 +4488,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     screen(`<div class="stack" id="cnrList">
       ${headHtml(tab)}
       <p class="muted small" id="cnrIntro" style="margin:0" hidden>${tab === 'today'
-        ? `每一組各算各的：背完那天算「第一天」，之後在第二、四、七、十五天各複習一次（照日曆天算）。哪一組某次沒做，就留在這裡等你（標「待補」），做完才從那天往後排下一次；覺得太簡單可以按組上的 ⋯ 跳過。每天最多複習幾組可以在下面「🔁 每天複習」選，多的自動排到之後（拖最久的先），不會不見。文法每天一站「文法總測驗」，到期的式混在一起考。`
+        ? `每個字各算各的：背完那天算「第一天」，之後在第二、四、七、十五天各複習一次（照日曆天算）。每天到期的字湊 10 個一組。沒做的字會留在這裡等你（標「待補」），做完才從那天往後排下一次；覺得太簡單可以按組上的 ⋯ 跳過。每天最多複習幾組可以在下面「🔁 每天複習」選，多的自動排到之後（拖最久的先），不會不見。文法每天一站「文法總測驗」，到期的式混在一起考。`
         : hasLes(deckSel()) ? `選一課，按「▶ 開始背單字」，從那課還沒背的組開始（每組最多 ${SIZE} 個）。有課文影片可以先看，看完會自動開始背。${isJH(deckSel()) ? '' : '也可以先「篩新字」，認得的就不用背。'}`
         : isFix(deckSel()) ? `選一段（每段 ${EX_PER} 個字），按「▶ 開始背單字」，從還沒背的組開始（每組最多 ${SIZE} 個）。也可以先「篩新字」，認得的就不用背。`
         : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日任務」。'}</p>
@@ -7230,13 +7268,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       document.getElementById('lmBk').onclick = () => { window.removeEventListener('message', onRd); window.__lmRd = null; lmOpen(d, l); };
     } else if (st.t === 'gsr' || st.t === 'gsq') {   // GS1_20261225 番外短文（讀故事，可切口說跟讀）／這一段的閱讀測驗（全部答對才算完成）
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
-      const g = st.gs, q = st.t === 'gsq', sp = !q && lmGsMode() === 's';   // 故事頁自己上面就有「口說跟讀｜純聽讀」：這裡只帶上次選的進去
+      const g = st.gs, q = st.t === 'gsq', sp = !q && lmGsMode() === 's', gsT0 = Date.now();   // 故事頁自己上面就有「口說跟讀｜純聽讀」：這裡只帶上次選的進去
       screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・${esc(st.name)}</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${lmGsUrl(g, q ? 'quiz' : 'read', sp)}" title="${esc(st.name)}" allow="autoplay; fullscreen; microphone"></iframe></div></div>`, { crumb: '學習地圖' });
       const bye = () => { window.removeEventListener('message', onG); if (window.__lmGs === onG) window.__lmGs = null; };
       const onG = e => {
         const f = document.getElementById('novelFrame'), x = e.data || {};
         if (!f) return bye();
         if (e.source !== f.contentWindow || x.type !== 'wordshu-gs' || x.l !== g.l || +x.d !== +g.d || x.st !== (q ? 'quiz' : 'read')) return;
+        if (!q) lmRdPay('rd:gs:' + g.l + ':' + g.d, f, gsT0, x.n);
         bye(); lmMark(d, l, st.k);
         if (q) toast(`📗 閱讀測驗完成${x.total ? `（第一次就答對 ${x.first || 0}/${x.total}）` : ''} 👏`, 2200);
         setTimeout(() => lmGo(d, l), q ? 1200 : 0);
@@ -7518,7 +7557,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const ni = nx && !rest ? vs.indexOf(nx) : -1;
     const dayFin = x => steps.filter(s => (s.day || 1) === x).every(s => lmOpt(s) || dnA[steps.indexOf(s)]);
     const lastDay = vd === D, away = per && nx ? lmAway(R) : 0;
-    const deckName = k => LM_TFN[k] ? LM_TFN[k].name : k === 'jhn' ? '國中 南一' : ((DECKS()[k] || {}).name || k).replace(/^(國中|高中)・/, '$1 ');
+    const deckName = k => LM_TFN[k] ? LM_TFN[k].name : k === 'jhn' ? '國中(南一)' : ((DECKS()[k] || {}).name || k).replace(/^(國中|高中)・/, '$1 ');
     const noVid = !steps.some(st => st.t === 'spk');
     const rowH = 112, top0 = 112, xs = [26, 64, 34, 72, 40, 66, 28, 60], H = top0 + vs.length * rowH + 110;
     const pts = vs.map((st, i) => [xs[i % xs.length], top0 + i * rowH]);
@@ -7936,6 +7975,16 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     e.preventDefault(); e.stopImmediatePropagation();
     b.click();
   }, true);
+  // SPW1_20261225 讀故事讀完（純聽讀、邊讀邊背都算）：英文句數從故事頁數（同網域），每句 0.5 修練點＋300 金幣，每一段只給一次；待不到每句 2 秒不算
+  function lmRdPay(key, f, t0, n0) {   // n0＝番外頁自己報的句數（SP1FIX_20261225）
+    try {
+      const st = load(); st.spw = st.spw || {}; if (st.spw[key]) return;
+      let n = +n0 || 0; if (!n) try { const tx = f.contentDocument.body.innerText || ''; n = (tx.match(/[A-Za-z][^.!?\n]*[.!?]/g) || []).length; } catch (e) { n = 0; }
+      n = Math.min(60, n); if (n < 1 || Date.now() - t0 < n * 2000) return;
+      st.spw[key] = Array.from({ length: n }, (_, i) => i); st.hw3 = { ...(st.hw3 || {}), [key]: 1 }; save(st); ptAdd('s', n / 2); try { hgSettle(); } catch (e) { /* */ }
+      if (SPK_COIN && typeof Game !== 'undefined' && Game.earn && (!Game.on || Game.on())) { const got = Game.earn('spw:' + key, 300 * n) || 0; if (got) { try { spkCoinSnd(false); } catch (e) { /* */ } setTimeout(() => toast(`📖 讀完這一段 +${got.toLocaleString()} 金幣`, 2500), 300); } }
+    } catch (e) { /* */ }
+  }
   function lmVidEnd(sp, me) {
     const box = document.getElementById('cvEnd'); if (!box) return;
     const { d, l, k } = sp.lm;

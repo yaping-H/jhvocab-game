@@ -98,6 +98,9 @@
         hgG: Math.max(+a.v.hgG || 0, +b.v.hgG || 0),   // 新規則已經給了幾份：取大的（不會重複給）
         ...((a.v.tvd || b.v.tvd) ? { tvd: [a.v.tvd || '', b.v.tvd || ''].sort().pop() } : {}),   // 今天的影片：哪天算過（2026-12-21，取比較晚的日期，兩台不重複算）   // 光陰沙漏：哪幾部影片送過（2026-12-21，兩台的聯集）
         spk: (() => { const x = a.v.spk || {}, y = b.v.spk || {}, o = {}; for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) o[k] = [...new Set([...(Array.isArray(x[k]) ? x[k] : []), ...(Array.isArray(y[k]) ? y[k] : [])])]; return o; })(),   // 跟讀：每部影片念對過的句子（兩台的聯集）   // 清心印：哪幾天拿過（2026-12-21，兩台的聯集）
+        spw: (() => { const x = a.v.spw || {}, y = b.v.spw || {}, o = {}; for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) o[k] = [...new Set([...(Array.isArray(x[k]) ? x[k] : []), ...(Array.isArray(y[k]) ? y[k] : [])])]; return o; })(),   // SPW1_20261225 只看影片／讀故事看過的句子（兩台的聯集）
+        spwc: { ...(b.v.spwc || {}), ...(a.v.spwc || {}) },   // SPW1_20261225 整支看完給過金幣的影片
+        hw3: { ...(b.v.hw3 || {}), ...(a.v.hw3 || {}) },   // SPW1_20261225 光陰沙：只看影片／純聽讀完的（算 0.5）
         studio: !!(a.v.studio || b.v.studio),   // 和電腦版連線的代號
         learn: mergeLearn(a.v.learn, b.v.learn),
         // 練習模式：誰後改就用誰的

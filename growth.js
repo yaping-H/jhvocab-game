@@ -359,7 +359,7 @@
           <div><div class="gw-k">本週修練點（試煉榜）</div><div class="gw-v">${(weekOf(R).week || 0).toLocaleString()} <small>點</small></div></div></div>
         <div class="gw-ptl">
           ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次`, w, AC.w)}
-          ${row("🎤", "跟讀", `念過 ${x.spk.toLocaleString()} 句`, x.spk, AC.s)}
+          ${row("🎤", "跟讀", `念過 ${(x.spkN != null ? x.spkN : x.spk).toLocaleString()} 句${x.spwN ? `・只看／純聽讀 ${x.spwN.toLocaleString()} 句` : ''}`, x.spk, AC.s)}
           ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${x.gf.toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr, AC.g)}
           ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq, AC.r)}
         </div>
@@ -678,7 +678,7 @@
       PTK.forEach(([k], i) => { for (const [d, v] of Object.entries(A[k].day)) put(d, i, +v); for (const [d, v] of Object.entries(A[k].td)) put(d, 4 + i, +v); });
       const tot = {};
       for (const [k] of PTK) { const o = A[k]; tot[k] = { p: r1(o.p), t: Math.round(o.t), days: o.days, first: o.first, last: o.last }; }
-      Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +x.spk || 0; Object.assign(tot.g, { n: +x.gf || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0;
+      Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +(x.spkN != null ? x.spkN : x.spk) || 0;   /* SPW1_20261225 */ Object.assign(tot.g, { n: +x.gf || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0;
       const r = await fetch(STAT_API, { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
         body: JSON.stringify({ id: String(a.id).toLowerCase(), pw: a.pw, ver: SEEN, site: location.hostname, today: R.today, pts: practiceOf(R), week: weekOf(R).week || 0, tot, days }) });   // pw：worker 拿去跟帳號系統確認是本人（不存），別人不能假冒
       let sv = 1; try { sv = (await r.clone().json()).saved; } catch (e) {}
