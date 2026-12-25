@@ -4801,6 +4801,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (e.origin !== NOVEL_URL) return;   // 只接受小說網站
     const d = e.data || {};
     if (d.type === 'wordshu-add-word' && d.word) {
+      if (window.__lmXa && document.getElementById('novelFrame') === nf && window.__lmXa(d)) return;   // GS1：地圖讀故事站：接在這一段後面背
       const lem = String(d.word).toLowerCase().trim();
       knownSet();
       if (lemmaWord.get(lem) || allW().find(x => x.w === lem)) { toast(`「${lem}」已經在你的生字裡`); return; }
@@ -6404,6 +6405,30 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     return lmGramP;
   }
   // ── 托福・小說版（tfn）──
+  // GS1_20261225 番外短文頁 gs/（寫高中學測加強連續短文那串做的；使用者 12-25：讀故事上面切換「口說跟讀｜純聽讀」→ 背單字 → 這一段的閱讀測驗）
+  const LM_GS = { 'tfn2_ch01|2': { l: 'tfn2_ch01', d: 2 } }, LM_GSH = { '高一上 第 1 課': 'b1_l01' };
+  const lmGsSeg = (cid, no) => LM_GS[cid + '|' + no] || null;
+  const lmGsMode = () => { try { return localStorage.getItem('lmGsMode') === 's' ? 's' : 'l'; } catch (e) { return 'l'; } };
+  const lmGsSet = m => { try { localStorage.setItem('lmGsMode', m); } catch (e) { /* */ } };
+  // class 有 tfn-rm：不會被上面「排好的字｜自己選字」的點擊接走
+  const lmGsSw = () => { const m = lmGsMode(); return `<span class="tfn-mode tfn-rm gs-sw"><button type="button" data-gm="s" aria-pressed="${m === 's'}" class="${m === 's' ? 'on' : ''}">🎤 口說跟讀</button><button type="button" data-gm="l" aria-pressed="${m === 'l'}" class="${m === 'l' ? 'on' : ''}">🎧 純聽讀</button></span>`; };
+  const lmGsUrl = (g, stn, sp) => `${OWN ? '' : 'https://wordshu.pages.dev/'}gs/index.html?l=${g.l}&d=${g.d}&st=${stn}${sp ? '&m=speak' : ''}`;
+  // 托福地圖讀故事站按「＋生字」（使用者 12-25「就等於念10個字+這些字」）：原本 10 個字是第 1 組，加的字是「自選組」（不湊滿；滿 10 個開下一組），今天背；沒背完的明天接著背；背完一組就進複習
+  //   存在這一課的記錄 R.xa[段] = [[字…], [字…]]；最後一組背完了，再加的字開新的一組。字庫找不到的字照舊（排進新單字或存在生字本）
+  function lmXaAdd(d, l, no, x) {
+    const lem = String(x.word || '').toLowerCase().trim(); if (!lem) return true;
+    const T = lmTfnC[d], c = T && T.ch[lmTfnN(l)], sg = c && (c.segs || [])[no - 1]; if (!sg) return false;
+    if ((sg.words || []).some(w => String(w).toLowerCase() === lem)) { toast(`「${lem}」本來就在這一段的 10 個字裡`); return true; }
+    const A = allP(), w = A.find(y => y.deck === 'toefl' && y.w.toLowerCase() === lem) || A.find(y => y.w.toLowerCase() === lem);
+    if (!w) return false;
+    if (plan().seen.has(w.id)) { toast(`「${lem}」已經背過了，會照常複習`); return true; }
+    const s = lmSt(), R = lmRec(s, d, l), xa = (R.xa = R.xa || {}), G = (xa[no] = xa[no] || []);
+    if (G.some(g => g.includes(lem))) { toast(`「${lem}」已經加過了`); return true; }
+    let j = G.length - 1; if (j < 0 || G[j].length >= 10 || R.s[`wx${no}_${j + 1}`] || (R.at && R.at.k === `wx${no}_${j + 1}`)) { G.push([]); j = G.length - 1; }
+    G[j].push(lem); R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s);
+    toast(`加入「${lem}」了：讀完背這一段的字，再背自選組 ${j + 1}`, 2200);
+    return true;
+  }
   const LM_TFN = { tfn: { dir: 'tfn', name: '托福進階1' }, tfn2: { dir: 'tfn2', name: '托福進階2' }, tfn3: { dir: 'tfn3', name: '托福普通版' } };   // 托福普通版《另一個林雨安》（2026-12-23）   // 托福進階1《最後一個字》、托福進階2《我還沒寫的自白書》（資料還沒放上去的那本不會出現）
   Object.keys(LM_TFN).forEach(k => (LM_DECKS[k] = { novel: 1 }));
   const lmTfnC = {}, lmTfnIx = {}, isTfn = d => !!LM_TFN[d];
@@ -6455,11 +6480,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   async function lmTfnRoute(d, l) {
     const T = await lmTfnLoad(d), c = T && T.ch[lmTfnN(l)]; if (!c) throw new Error('tfn');
     { const R = (lmSt().lmap.L || {})[lmKey(d, l)]; if (R && R.pk && R.pk.on) return lmTfnMin(c, lmTfnPickRoute(d, l, R)); }
-    const steps = [];
+    const steps = [], R0 = (lmSt().lmap.L || {})[lmKey(d, l)] || { s: {} }, R0s = R0.s || {}, cid0 = `${LM_TFN[d].dir}_ch${String(lmTfnN(l)).padStart(2, '0')}`;
     (c.segs || []).forEach((sg, i) => {
       const gr = lmTfnGr(d, l, `第 ${i + 1} 段`, sg.words || []);
       steps.push({ k: 'rd' + (i + 1), t: 'read', seg: sg, no: i + 1, name: `讀故事第 ${i + 1} 段`, ic: '📕', sub: `${(sg.words || []).length} 個新字在裡面`, day: i + 1 });
       if (gr) steps.push({ k: 'word' + (i + 1), t: 'word', capx: 1, gr, name: `單字第 ${i + 1} 組`, ic: '📖', sub: `${gr.ids.length} 個字`, day: i + 1 });
+      const gq = lmGsSeg(cid0, i + 1);   // 這一段有閱讀測驗（背完第 1 組就能做；這一段以前就走完的：選做）
+      if (gq) steps.push({ k: 'gsq' + (i + 1), t: 'gsq', gs: gq, name: '閱讀測驗', ic: '📗', sub: '考這一段，2 題', day: i + 1, old: !!(R0.fin || R0s['rev' + (i + 1)]) });
+      ((R0.xa || {})[i + 1] || []).forEach((ws, j) => { const gx = lmTfnGr(d, l, `第 ${i + 1} 段・自選組 ${j + 1}`, ws); if (gx) steps.push({ k: `wx${i + 1}_${j + 1}`, t: 'word', capx: 1, gr: gx, name: `自選組 ${j + 1}`, ic: '📖', sub: `${gx.ids.length} 個字`, day: i + 1, old: !!R0.fin }); });
       steps.push({ k: 'rev' + (i + 1), t: 'rev', name: '今日複習', ic: '🔁', day: i + 1 });
     });
     return lmTfnMin(c, steps);
@@ -6569,11 +6597,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const E = D + 1, RR = lmRec(lmSt(), d, l), old = !!RR.fin;
       steps.capE = E;   // 第一個補充字的段（地圖標題用）
       cdays.forEach(([, grs], i) => {
-        const day = E + i;
+        const day = E + i, gsH = d === 'hsg' && i < 3 && LM_GSH[l], gOld = old || !!(RR.pz || {})[day];   // GS1：番外短文（龍騰 高一上 第 1 課先上）：讀故事 → 單字 → 閱讀測驗；以前就走完的天：選做
+        if (gsH) steps.push({ k: 'gsr' + day, t: 'gsr', gs: { l: gsH, d: 4 + i }, name: '讀故事', ic: '📕', sub: '番外・第二十一名', day, old: gOld });
         for (const gr of grs) {
           const k = gr.b.deck === 'exs' ? 'capx' + (4 + grs.filter(x => x.b.deck === 'exs').indexOf(gr)) : 'cap' + gr.cn;
           steps.push({ k, t: 'word', capx: 1, gr, name: gr.b.deck === 'exs' ? '段考考過' : lmCxNm(d), ic: gr.b.deck === 'exs' ? '📝' : '🎯', sub: `${gr.ids.length} 個字`, day, old });   // 念完整課的人：補念
         }
+        if (gsH) steps.push({ k: 'gsq' + day, t: 'gsq', gs: { l: gsH, d: 4 + i }, name: '閱讀測驗', ic: '📗', sub: '考今天的故事，2 題', day, old: gOld });
         steps.push({ k: 'rev' + day, t: 'rev', name: '今日複習', ic: '🔁', day, old });
         addGram(day);
       });
@@ -6673,7 +6703,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const at = +R.s[st.k] || 0; return (load().qxd || {})[at ? ymd(new Date(at)) : ymd()] ? lmJue(st, true) : '';
   }
   const lmFinAll = (R, steps) => steps.every(st => lmOpt(st) || lmIsDone(R, st));
-  const lmNext = (R, steps) => steps.find(st => !lmIsDone(R, st) && !(st.old && /^(rq|spk)$/.test(st.t)) && !(lmOpt(st) && (R.sk || {})[st.k]));   // JHMAP_20261225：已過關那幾段新加的跟讀、閱讀測驗是選做，不拉回去
+  const lmNext = (R, steps) => steps.find(st => !lmIsDone(R, st) && !(st.old && /^(rq|spk|gsr|gsq)$/.test(st.t)) && !(lmOpt(st) && (R.sk || {})[st.k]));   // JHMAP_20261225：已過關那幾段新加的跟讀、閱讀測驗是選做，不拉回去
   // 今天的份走完了：前一天的每一步都做完、而且是今天做完的，還沒按「還想多走一段」→ 停下來（皮皮紮營）
   function lmStopDay(R, steps, nx) {
     if (!lmPer() || !nx || !(nx.day > 1) || R.more === ymd()) return false;
@@ -7083,7 +7113,25 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       };
       if (window.__lmRd) window.removeEventListener('message', window.__lmRd);   // 上一頁離開時留下的舊監聽先拿掉，免得記兩次
       window.__lmRd = onRd; window.addEventListener('message', onRd);
+      { const sw = document.querySelector('#cnrList .gs-sw'); if (sw) sw.onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-gm]'); if (!b || b.dataset.gm === lmGsMode()) return; lmGsSet(b.dataset.gm); window.removeEventListener('message', onRd); window.__lmRd = null; setTimeout(() => lmRun(d, l, st), 0); }; }
       document.getElementById('lmBk').onclick = () => { window.removeEventListener('message', onRd); window.__lmRd = null; lmOpen(d, l); };
+    } else if (st.t === 'gsr' || st.t === 'gsq') {   // GS1_20261225 番外短文（讀故事，可切口說跟讀）／這一段的閱讀測驗（全部答對才算完成）
+      if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
+      const g = st.gs, q = st.t === 'gsq', sp = !q && lmGsMode() === 's';   // 故事頁自己上面就有「口說跟讀｜純聽讀」：這裡只帶上次選的進去
+      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・${esc(st.name)}</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${lmGsUrl(g, q ? 'quiz' : 'read', sp)}" title="${esc(st.name)}" allow="autoplay; fullscreen; microphone"></iframe></div></div>`, { crumb: '學習地圖' });
+      const bye = () => { window.removeEventListener('message', onG); if (window.__lmGs === onG) window.__lmGs = null; };
+      const onG = e => {
+        const f = document.getElementById('novelFrame'), x = e.data || {};
+        if (!f) return bye();
+        if (e.source !== f.contentWindow || x.type !== 'wordshu-gs' || x.l !== g.l || +x.d !== +g.d || x.st !== (q ? 'quiz' : 'read')) return;
+        bye(); lmMark(d, l, st.k);
+        if (q) toast(`📗 閱讀測驗完成${x.total ? `（第一次就答對 ${x.first || 0}/${x.total}）` : ''} 👏`, 2200);
+        setTimeout(() => lmGo(d, l), q ? 1200 : 0);
+      };
+      if (window.__lmGs) window.removeEventListener('message', window.__lmGs);
+      window.__lmGs = onG; window.addEventListener('message', onG);
+      { const sw = document.querySelector('#cnrList .gs-sw'); if (sw) sw.onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-gm]'); if (!b || b.dataset.gm === lmGsMode()) return; lmGsSet(b.dataset.gm); bye(); setTimeout(() => lmRun(d, l, st), 0); }; }
+      document.getElementById('lmBk').onclick = () => { bye(); lmOpen(d, l); };
     } else if (st.t === 'anim') {
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
       screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${/^ltshort_/.test(st.aid) ? 'hs/' + st.aid.replace(/^ltshort_/, '') : 'anim/' + st.aid.replace(/^anim_/, '')}" title="短文" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
