@@ -1,6 +1,6 @@
 /* 🧭 傳物羅盤的蓋章（2026-12-22 使用者「一天最多給一個章」「累積十天」）：三個網站共用同一個檔案，只管資料，不畫畫面
    - 規則的字只寫在 RULE；要幾天只寫在 NEED
-   - 蓋章：走完學習地圖一段（地圖程式）或整個今日任務做完（cnnread.js dayStamp）時呼叫 Compass.mark()。一天一個欄位，兩邊都做完、兩台都做完也只有一章
+   - 蓋章：做完學習地圖任何一關（cnnread.js lmMark）或今日任務任何一組（dayStamp）時呼叫 Compass.mark()。一天一個欄位，兩邊都做完、兩台都做完也只有一章
      （mark 要放在 save(s) 之後，不然會被舊的那份存檔蓋掉）
    - 存在看單字的存檔（<版本>:cnnread）最外層，只加欄位：每一天一個欄位 'cpd:2026-12-22' = 1，啟用是 cpa = 1
      為什麼一天一個欄位、不放在一個物件裡：各網頁和電腦版合併這份存檔時，不認識的欄位會整欄留著，兩台不同天的章自然加在一起；
@@ -8,13 +8,13 @@
    - 日期用台灣時間；沒做的日子不會歸零；啟用以後不會關掉 */
 (function () {
   if (window.Compass) return;
-  const NEED = 10, RULE = '每天走完學習地圖一段，或做完今日任務，就蓋一章（一天最多一章），累積 10 章';
+  const NEED = 5, RULE = '每天做完學習地圖的任何一關，或今日任務的任何一組，就蓋一章（一天最多一章），集滿 5 章';   // STAMP5_20261225 使用者「羅盤改五個章 練完其中一個部分（打卡的概念）就給個章」；以前累積的照算，已經有 5 章以上＝直接集滿
   const VER = (window.SITE && window.SITE.ver) || ((document.querySelector('script[data-ver]') || {}).dataset || {}).ver || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab');   // 和 cnnread.js 同一個算法
   const KEY = VER + ':cnnread', P = 'cpd:', RX = /^cpd:\d{4}-\d\d-\d\d$/;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
   const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } };   // sync.js 看到存檔有改，會自己上傳
   const tw = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 10);
-  const fire = () => { try { window.dispatchEvent(new CustomEvent('compass:change', { detail: { count: count(), activated: activated() } })); } catch (e) { /* */ } };
+  const fire = stamped => { try { window.dispatchEvent(new CustomEvent('compass:change', { detail: { count: count(), activated: activated(), stamped: !!stamped } })); } catch (e) { /* */ } };
   const days = () => { const s = load(); return Object.keys(s).filter(k => RX.test(k) && s[k]).map(k => k.slice(P.length)).sort(); };
   const count = () => days().length;
   const activated = () => !!load().cpa;
@@ -22,7 +22,7 @@
   function mark() {   // 今天蓋章；今天已經有了就回 false
     const s = load(), k = P + tw(Date.now()); if (s[k]) return false;
     s[k] = 1; if (!save(s)) return false;
-    fire(); return true;
+    fire(true); return true;
   }
   function activate() {
     if (activated()) return true;

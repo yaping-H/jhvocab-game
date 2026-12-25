@@ -2673,7 +2673,7 @@ window.Gram = (() => {
     const pk = st().dayg, au = !o.again && (!gm || left > 0) && el.querySelector(pk === 'c' ? '#grDc' : pk === 's' ? '#grDs' : '#none'), an = au && (pk === 'c' ? '接答案' : '飛劍彈彈');   // 剛玩完或離開遊戲回來、今天獎勵拿完：不自動開遊戲
     if (au) au.style.boxShadow = '0 0 0 4px #f2a900';
     const b5 = el.querySelector('#grGo'), n5 = el.querySelector('#grDayT'), show5 = () => { if (au) n5.innerHTML = `上次選「${an}」，<b>${left5}</b> 秒後自動開始。點一下畫面就停，可以改選`; else b5.textContent = `不玩，往下一站（${left5}）▶`; }; show5(); if (!au) n5.textContent = `${left5} 秒後自動往下，點一下畫面就會停`;
-    tm = setInterval(() => { if (!b5.isConnected) return clearInterval(tm); if (document.hidden || document.querySelector('.modal.show,dialog[open]')) return; left5--; if (left5 > 0) return show5(); if (!au) return go(); halt(); au.click(); }, 1000);
+    tm = setInterval(() => { if (!b5.isConnected) return clearInterval(tm); if (document.hidden || document.querySelector('.modal.show,dialog[open],.qx-rite') /* RITEHOLD_20261225 */) return; left5--; if (left5 > 0) return show5(); if (!au) return go(); halt(); au.click(); }, 1000);
     box.closest('#grDay').parentNode.addEventListener('pointerdown', e => { if (tm && b5.isConnected && !e.target.closest('#grGo')) halt(); });
     const again = () => { if (el.isConnected) dayEnd(el, store, Object.assign({}, o, { again: 1 })); }, lb = o.label || '繼續';
     el.querySelector('#grDc').onclick = () => { keep('c'); playCatch(v, a, again, { fs: o.fs, title: '今天的文法', done: go, label: lb }); };
@@ -2713,7 +2713,7 @@ window.Gram = (() => {
     if (!auto) return idle();
     let k = 5; const show = () => { n.innerHTML = `上次選：<b>${w[1]}</b>，<b>${k}</b> 秒後自動開始。點一下畫面就停，可以改選。`; }; show();
     const stop = () => { if (!tm) return; clearInterval(tm); tm = 0; if (n.isConnected) idle(); };
-    let tm = setInterval(() => { if (!n.isConnected) return clearInterval(tm); if (document.hidden || document.querySelector('.modal.show,dialog[open]')) return; if (--k > 0) return show(); stop(); b.click(); }, 1000);
+    let tm = setInterval(() => { if (!n.isConnected) return clearInterval(tm); if (document.hidden || document.querySelector('.modal.show,dialog[open],.qx-rite') /* RITEHOLD_20261225 */) return; if (--k > 0) return show(); stop(); b.click(); }, 1000);
     ['pointerdown', 'wheel', 'keydown'].forEach(t => document.addEventListener(t, stop, { once: true, passive: true }));
   }
   function openMove(m) { const g0 = st(), v0 = verOf(g0), k0 = bkOf(v0, m); if (k0) bkSel[v0] = k0; const r = g0.m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m, !r.ok); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）

@@ -1595,14 +1595,16 @@
     } catch (e) { /* 沒有聲音也沒關係 */ }
   }
   // o = { n 第幾枚, need 下一層要幾枚, up 升到第幾層（0＝沒升層）, lvName, fx [效果], coins, note }
+  const riteQ = [];
   function qxRite(o) {
-    qxRiteCss();
+    if (document.querySelector('.qx-rite')) { riteQ.push(o); return null; }   // STAMP5_20261225：前一個還開著就排隊，收下再出現
+    qxRiteCss(); if (/\bsx\b/.test(o.cls || '')) sxCss();
     const d = document.createElement('div'); d.className = 'qx-rite' + (o.up ? ' up' : ' day') + (o.cls ? ' ' + o.cls : '');
     const dots = Array.from({ length: 22 }, (_, i) => `<i class="qx-dot ${i % 3 ? '' : 't'}" style="left:${(i * 47) % 100}%;animation-duration:${5 + (i * 7) % 6}s;animation-delay:${(i * 0.37) % 4}s;transform:scale(${0.6 + (i % 4) * 0.2})"></i>`).join('');
-    let t = 1.55; const at = () => (t += 0.35).toFixed(2) + 's';
+    let t = o.stage ? 2 : 1.55; const at = () => (t += 0.35).toFixed(2) + 's';
     const title = o.title || (o.up ? (o.up >= 4 ? '清心術・練成' : '清心術 突破') : `獲得第 ${o.n} 枚清心印`);
     d.innerHTML = `<div class="qx-mist"></div><div class="qx-rays"></div>${dots}
-      <div class="qx-stage">${o.up ? `<div class="qx-circle">${QX_CIRCLE}</div>` : ''}<div class="qx-ink"></div><div class="qx-ring"></div><div class="qx-ring b"></div><div class="qx-seal">${o.seal || QX_SEAL}</div></div>
+      <div class="qx-stage">${o.stage ? o.stage + '</div>' : `${o.up ? `<div class="qx-circle">${QX_CIRCLE}</div>` : ''}<div class="qx-ink"></div><div class="qx-ring"></div><div class="qx-ring b"></div><div class="qx-seal">${o.seal || QX_SEAL}</div></div>`}
       <div class="qx-title">${title}</div>
       ${o.up && o.lvName ? `<div class="qx-lv">${o.lvName}</div>` : ''}
       ${o.grid ? o.grid : ''}
@@ -1614,9 +1616,9 @@
       ${o.note ? `<div class="qx-hint" style="animation-delay:${at()}">${o.note}</div>` : ''}`;
     document.body.appendChild(d);
     qxSound();
-    setTimeout(() => { d.classList.add('shake'); try { navigator.vibrate && navigator.vibrate(40); } catch (e) { /* */ } }, 1000);
+    setTimeout(() => { d.classList.add('shake'); if (o.stage) d.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(40); } catch (e) { /* */ } }, 1000);
     const t0 = Date.now();
-    const close = () => { if (Date.now() - t0 < 1200) return; d.style.transition = 'opacity .35s'; d.style.opacity = '0'; setTimeout(() => d.remove(), 360); if (o.onClose) try { o.onClose(); } catch (e) { /* */ } };
+    let shut = 0; const close = () => { if (shut || Date.now() - t0 < (o.stage ? 1700 : 1200)) return; shut = 1; d.style.transition = 'opacity .35s'; d.style.opacity = '0'; setTimeout(() => { d.remove(); const q = riteQ.shift(); if (q) qxRite(q); }, 360); if (o.onClose) try { o.onClose(); } catch (e) { /* */ } };
     d.addEventListener('click', close);
     return d;
   }
@@ -1636,6 +1638,90 @@
       if (!riteOn()) { held++; if (held > 5) { clearInterval(iv); nb.click(); } } else held = 1;   // 關掉後約 1 秒沒有下一個畫面才接下去
     }, 200);
   }
+  /* ---------- STAMP5_20261225 蓋下去的動畫（2026-12-25 使用者「章給的時候要有儀式感 蓋上去的動畫 印也是」）：
+     手拿的木頭印章從上面落下、壓住、抬起來，紙上留下印。清心印和集章卡共用；三個網站都有 ---------- */
+  function sxCss() {
+    if (document.getElementById('sxCss')) return;
+    const st = document.createElement('style'); st.id = 'sxCss';
+    st.textContent = `
+.qx-rite.day.sx .qx-stage{width:min(88vw,360px);height:auto;margin-top:72px}
+.sx-paper{position:relative;width:min(44vw,176px);aspect-ratio:1;border-radius:14px;background:linear-gradient(160deg,#fffdf4,#f6e8c6);box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 0 0 2px #e6cf9c,inset 0 0 0 7px #fff8e4,inset 0 0 0 8px #ecd9ae;display:grid;place-items:center;animation:sxPaper .45s ease-out both,sxPress .34s .98s ease-out}
+.sx-paper .sx-im{width:70%;height:70%}
+.sx-card{position:relative;width:100%;box-sizing:border-box;padding:12px 12px 16px;border-radius:20px;background:linear-gradient(160deg,#fffdf4,#f8ebcb);box-shadow:0 14px 34px rgba(0,0,0,.5),inset 0 0 0 3px #f1d7b0;color:#8a5a14;animation:sxPaper .45s ease-out both,sxPress .34s .98s ease-out}
+.sx-card>b{display:block;font-size:17px;margin-bottom:10px}
+.sx-row{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.sx-c{position:relative;aspect-ratio:1;border-radius:50%;border:2px dashed #dcc393;background:#fffaf0;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:18px;color:#d3bb8a}
+.sx-c.on{border-color:transparent;background:none}
+.sx-c.prize{border:2px solid #f2b632;background:#fff6d4;font-size:26px}
+.sx-c.prize.on{border:2px solid #f2b632}
+.sx-c svg.sx-s{position:absolute;inset:-5%;width:110%;height:110%}
+.sx-im{position:relative;opacity:0;animation:sxInk .01s 1.46s linear forwards,sxWet 1.5s 1.46s ease-out}
+.sx-im svg{width:100%;height:100%;display:block;transform:rotate(-7deg)}
+.sx-c .sx-im{position:absolute;inset:-5%}
+.sx-tool{position:absolute;z-index:3;left:50%;bottom:50%;width:104px;margin-left:-52px;transform-origin:50% 100%;opacity:0;filter:drop-shadow(0 16px 12px rgba(0,0,0,.4));animation:sxTool 2s .3s both;pointer-events:none}
+.sx-c .sx-tool{width:86px;margin-left:-43px;bottom:22%}
+.sx-paper .sx-tool{width:min(41vw,164px);margin-left:max(-20.5vw,-82px);bottom:12%}
+.sx-tool svg{width:100%;display:block}
+.sx-puff{position:absolute;left:50%;top:50%;width:100%;height:100%;margin:-50% 0 0 -50%;border-radius:50%;border:4px solid rgba(224,49,49,.75);opacity:0;animation:qxRing 1s 1s ease-out forwards;pointer-events:none}
+.sx-puff.b{border-color:rgba(255,214,102,.9);animation-delay:1.12s}
+.qx-rite.sx .qx-title{animation-delay:1.85s}
+.qx-rite.sx .qx-grid{animation-delay:1.95s}.qx-rite.sx .qx-gcap{animation-delay:1.95s}
+.qx-rite.sx .qx-cell.now i{animation-delay:2.3s}.qx-rite.sx .qx-cell.now{animation-delay:2.9s}
+.qx-rite.sx.hit{animation:sxFlash .3s ease-out}
+.sx-get{position:relative;display:flex;flex-direction:column;align-items:center;margin-top:14px;opacity:0;animation:sxGet .8s 2.3s cubic-bezier(.2,1.5,.4,1) forwards}
+.sx-get span{filter:drop-shadow(0 0 18px rgba(255,214,102,.9))}
+@keyframes sxPaper{from{opacity:0;transform:translateY(30px) rotate(3deg)}to{opacity:1;transform:none}}
+@keyframes sxPress{0%{transform:none}35%{transform:translateY(7px) scale(.975)}100%{transform:none}}
+@keyframes sxTool{0%{opacity:0;transform:translate(26px,-62vh) rotate(16deg) scale(1.5);animation-timing-function:cubic-bezier(.3,0,.6,1)}12%{opacity:1}22%{opacity:1;transform:translate(8px,-120px) rotate(9deg) scale(1.15);animation-timing-function:cubic-bezier(.7,0,1,.6)}35%{opacity:1;transform:none}40%{transform:scale(1.05,.92)}56%{opacity:1;transform:scale(1.02,.96)}62%{transform:none}84%{opacity:1}100%{opacity:0;transform:translate(34px,-46vh) rotate(14deg) scale(1.2)}}
+@keyframes sxInk{to{opacity:1}}
+@keyframes sxWet{0%{filter:brightness(1.35) saturate(1.5) blur(1.5px)}100%{filter:none}}
+@keyframes sxFlash{0%{filter:brightness(1.5)}100%{filter:none}}
+@keyframes sxGet{0%{opacity:0;transform:scale(.2) rotate(-60deg)}100%{opacity:1;transform:none}}
+@media (max-height:700px){.sx-paper{width:128px}.qx-rite.day.sx .qx-stage{margin-top:44px;width:min(88vw,330px);height:auto}.sx-paper .sx-tool{width:120px;margin-left:-60px}}
+@media (prefers-reduced-motion:reduce){.sx-tool,.sx-puff{display:none}.sx-paper,.sx-card{animation:none}}`;
+    (document.head || document.documentElement).appendChild(st);
+  }
+  // 木頭印章（側面，原創圖）；底座顏色：集章＝紅、清心印＝玉
+  const sxTool = jade => { const k = jade ? 'j' : 'r'; return `<div class="sx-tool"><svg viewBox="0 0 120 150" aria-hidden="true"><defs>
+    <linearGradient id="sxW${k}" x1="0" x2="1"><stop offset="0" stop-color="${jade ? '#2f7d5f' : '#8a4b1c'}"/><stop offset=".38" stop-color="${jade ? '#a9ecce' : '#e9a75c'}"/><stop offset="1" stop-color="${jade ? '#1f5a44' : '#6f3911'}"/></linearGradient></defs>
+    <ellipse cx="60" cy="27" rx="27" ry="25" fill="url(#sxW${k})"/><ellipse cx="50" cy="17" rx="9" ry="6" fill="#fff" opacity=".4"/>
+    <path d="M47 46h26c-2 18 3 34 19 46H28c16-12 21-28 19-46z" fill="url(#sxW${k})"/>
+    <rect x="16" y="90" width="88" height="36" rx="7" fill="url(#sxW${k})"/><rect x="16" y="98" width="88" height="5" fill="#f2c94c"/>
+    <rect x="20" y="126" width="80" height="11" rx="3" fill="#b3121d"/></svg></div>`; };
+  // 集章的章：圓形朱印「到」（打卡），原創圖
+  const SX_DAO = `<svg class="sx-s" viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-9 50 50)"><circle cx="50" cy="50" r="44" fill="#fff1ee" stroke="#d6232b" stroke-width="5.5"/><circle cx="50" cy="50" r="36.5" fill="none" stroke="#d6232b" stroke-width="1.8" stroke-dasharray="5 3"/>
+    <text x="50" y="66" text-anchor="middle" font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,Noto Serif TC,serif" font-size="46" font-weight="700" fill="#d6232b">到</text></g></svg>`;
+  const SX_PUFF = '<i class="sx-puff"></i><i class="sx-puff b"></i>';
+  const sxPaper = seal => `<div class="sx-paper"><div class="sx-im">${seal}</div>${SX_PUFF}${sxTool(true)}</div>`;
+  // 集章卡：第 k 格是今天的，印章落在那一格
+  function sxCard(k, need, card, prize) {
+    let h = '';
+    for (let i = 1; i <= need; i++) { const pz = i === need && prize;
+      h += `<i class="sx-c${i < k ? ' on' : ''}${pz ? ' prize' : ''}">${i < k ? SX_DAO : pz ? '<span>🧭</span>' : i === k ? '' : i}${i === k ? `<span class="sx-im">${SX_DAO}</span>${SX_PUFF}${sxTool(false)}` : ''}</i>`; }
+    return `<div class="sx-card"><b>📅 集章卡${card > 1 ? `・第 ${card} 張` : ''}</b><div class="sx-row">${h}</div></div>`;
+  }
+  // 今天的章蓋好了：全畫面蓋章；第 5 個章＝得到傳物羅盤
+  function stRite() {
+    const C = window.Compass; if (!C || !C.days) return;
+    let n = 0; try { n = C.count(); } catch (e) { /* */ } if (!n) return;
+    const need = C.need || 5, k = (n - 1) % need + 1, card = Math.floor((n - 1) / need) + 1, game = lmGameOn(), on = !!(C.activated && C.activated());
+    const got = game && n === need, wait = game && !on && n > need;   // wait：早就集滿、還沒去啟用
+    sxCss(); lmCssOn();
+    try { localStorage.setItem('lmStpSeen', C.today()); } catch (e) { /* */ }   // 地圖角落的小卡不用再跳一次
+    qxRite({ cls: 'sx stp', stage: sxCard(k, need, card, game && card === 1), n,
+      title: got ? '得到傳物羅盤！' : '蓋章！', ok: got ? '收下羅盤' : '收下這個章',
+      grid: got && window.Gift && Gift.pic ? `<div class="sx-get"><span>${Gift.pic(92)}</span></div>` : '',
+      sub: got ? `<b>${need} 個章集滿了。</b><br>到儲物袋右上角點羅盤，啟用後就能送禮物給朋友。`
+        : wait ? `今天的章蓋好了。<br>你已經集滿 <b>${need}</b> 個章，傳物羅盤在儲物袋右上角等你啟用。`
+        : k === need ? `這張集滿了，已經累積 <b>${n}</b> 天。`
+        : `今天的章蓋好了，已經累積 <b>${n}</b> 天。${game && card === 1 ? `<br>再 <b>${need - k}</b> 個章得到 🧭 傳物羅盤` : ''}`,
+      note: '一天一個章，漏掉也不會歸零' });
+  }
+  // 蓋章的當下多半剛做完一組：等結算畫面出來再蓋；清心印、光陰沙、寶箱、對戰開著就排在後面
+  let stT = 0;
+  function stSoon(ms) { clearTimeout(stT); riteTill = Math.max(riteTill, Date.now() + ms + 200); stT = setTimeout(() => { if (ysBusy()) return stWait(); stRite(); }, ms); }
+  function stWait() { clearTimeout(stT); stT = setTimeout(() => { if (ysBusy()) return stWait(); stRite(); }, 700); }
+  window.addEventListener('compass:change', e => { if (e.detail && e.detail.stamped) stSoon(650); });
   // 清心術層數（3、7、15、30 印；2026-12-21 使用者）：三個網站一起用
   const QX_LV = [[3, 0.03, '第一層'], [7, 0.06, '第二層'], [15, 0.10, '第三層'], [30, 0.15, '練成']];
   const qxLvOf = n => QX_LV.filter(q => n >= q[0]).length;
@@ -1656,7 +1742,7 @@
     const lvLine = L ? `${nx ? `清心術${QX_LV[L - 1][2]}，離${nx[2]}還差 <b>${nx[0] - n}</b> 枚` : (plain ? '清心術已經練成' : '清心術已經練成，稱號「清心真人」')}` : `清心術：再 <b>${QX_LV[0][0] - n}</b> 枚練成第一層`;
     const levelUp = () => qxRite({ n, up, lvName: QX_LV[up - 1][2], sub: `累積 <b>${n}</b> 枚清心印，清心術${up >= 4 ? '大成' : '更上一層'}。`, fx: fxOf(up),
       note: nx ? `再 ${nx[0] - n} 枚清心印升下一層` : '清心術已經練成了，清心印會繼續累積' });
-    return qxRite({ n, grid: qxGrid(n), items: sumItems,
+    return qxRite({ n, cls: 'sx', stage: sxPaper(QX_SEAL), grid: qxGrid(n), items: sumItems,
       sub: (n === 1 ? (plain ? '今日複習全部完成，清心術開始修練！<br><small>每天做完複習就得 1 枚清心印，集滿就升層。</small><br>' : '今日複習全部完成，清心術開始修練！<br><small>清心術：對戰時受到的傷害會減少，層數越高減越多。</small><br>') : '今日複習全部完成，心更靜了一點。<br>').replace('今日複習全部完成', qxPart() ? '地圖的今日複習完成' : '今日複習全部完成') + lvLine,
       note: up ? '🌟 清心術要突破了……' : '每天把到期的複習做完，就能再得 1 枚（不用背新字）', onClose: up ? () => setTimeout(levelUp, 400) : null });
   }
@@ -1786,7 +1872,8 @@
   function dayStamp(onMap) {
     try {
       if (!window.Compass) return;
-      if (typeof window.CNR_todayState === 'function') { const x = window.CNR_todayState(); if (x && x.allOK === true && x.didAny === true) Compass.mark('daily'); return; }   // 今日任務自己的完成判斷（有就用它，變了會發 'cnr:today'）；didAny＝今天真的做完至少一樣，跳過的不算
+      if (typeof window.CNR_todayState === 'function') { const x = window.CNR_todayState(); if (x && x.didAny === true) Compass.mark('daily'); return; }   // STAMP5_20261225 使用者「練完其中一個部分就給個章（打卡）」：今天做完任何一組就蓋（以前要整個做完）
+        // 今日任務自己的完成判斷（有就用它，變了會發 'cnr:today'）；didAny＝今天真的做完至少一樣，跳過的不算
       const p = plan(); if (p.groups.some(g => !g.done) || (!p.groups.length && !onMap)) return;
       const go = () => { try { if (!window.Gram) return; const gv = gvPlan(p); if (p.groups.length + gv.length && gv.every(g => g.done)) Compass.mark('daily'); } catch (e) { /* */ } };
       if (window.Gram) go(); else lmGramLoad().then(go);   // 文法複習要等文法載入才知道有沒有
@@ -3692,7 +3779,7 @@
     for (const k of ['pset_t', 'modes_t', 'gm_t', 'goal_t', 'rvcap_t']) s[k] = psNow(s[k]);
     save(s); try { localStorage.removeItem('cnr-xt0'); } catch (e) { /* */ }
   }
-  const PS_CSS = `.lm-ps{position:absolute;right:2px;top:92px;width:74px;z-index:3;border:0;background:none;padding:0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;-webkit-tap-highlight-color:transparent}.lm-ps.up{top:12px}
+  const PS_CSS = `.lm-ps{position:absolute;right:2px;top:76px;width:74px;z-index:3;border:0;background:none;padding:0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;-webkit-tap-highlight-color:transparent}.lm-ps.up{top:12px}
 .lm-ps i{width:46px;height:46px;border-radius:50%;background:linear-gradient(#ffb45c,#ff922b);border:3px solid #fff;box-shadow:0 4px 0 #e8821e,0 6px 10px #8a5a1433;display:grid;place-items:center;transition:transform .15s}.lm-ps svg{width:27px;height:27px;display:block}.lm-ps:active i{transform:translateY(3px)}
 .lm-ps b{margin-top:7px;font-size:13px;font-weight:900;color:#5c3b0b;background:#fff;border-radius:12px;line-height:22px;width:66px;text-align:center;white-space:nowrap;box-shadow:0 2px 5px #8a5a1426}
 .ps{position:fixed;inset:0;z-index:100000;overflow:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#d0f0ff 0,#e6fcf5 13%,#d8f5c8 45%,#c8ecb2 100%) fixed;color:#5c3a0c;text-align:left}.ps *{box-sizing:border-box}
@@ -6232,11 +6319,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   const lmKey = (d, l) => `${d}|${l}`;
   const lmSt = () => { const s = load(); s.lmap = s.lmap || {}; s.lmap.L = s.lmap.L || {}; return s; };
   const lmRec = (s, d, l) => (s.lmap.L[lmKey(d, l)] = s.lmap.L[lmKey(d, l)] || { s: {} });
-  function lmMark(d, l, k) {
+  function lmMark(d, l, k, no) {   // no＝沒有真的做（今天沒有要複習的字）：打勾但不蓋章
     const s = lmSt(), R = lmRec(s, d, l);
     if (!R.s[k]) R.s[k] = Date.now();
     if (R.at && R.at.k === k) delete R.at;
     R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s);
+    if (!no) lmStampMark();   // STAMP5_20261225：地圖做完任何一關就蓋今天的章（一天一個）
   }
   function lmClearAt(d, l) { const s = lmSt(), R = lmRec(s, d, l); if (R.at) { delete R.at; R.t = Date.now(); save(s); } }
   function lmSetAt(d, l, at) {
@@ -6618,7 +6706,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   function lmStampHtml() {
     const C = window.Compass; if (!C || !C.days) return '';
     let days = []; try { days = (C.days() || []).slice().sort(); } catch (e) { return ''; }
-    const need = C.need || 10, n = days.length, t = C.today ? C.today() : ymd(), today = days.includes(t);   // 章用台灣日期，人在國外也要對得起來
+    const need = C.need || 5, n = days.length, t = C.today ? C.today() : ymd(), today = days.includes(t);   // 章用台灣日期，人在國外也要對得起來
     const k = n ? ((n - 1) % need) + 1 : 0, card = n ? Math.floor((n - 1) / need) + 1 : 1;   // 這張卡蓋了幾格、第幾張卡（集滿 10 格後從新的一張開始）
     let seen = ''; try { seen = localStorage.getItem('lmStpSeen') || ''; } catch (e) { /* */ }
     const anim = today && seen !== t; if (anim) try { localStorage.setItem('lmStpSeen', t); } catch (e) { /* */ }
@@ -6626,19 +6714,19 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     let h = '';
     for (let i = 1; i <= need; i++) {
       const on = i <= k, nx = i === k + 1 && !today;
-      h += `<i class="lm-st${on ? ' on' : ''}${on && i === k && anim ? ' new' : ''}${nx ? ' nx' : ''}${i === need && last ? ' end' : ''}">${i === need && last ? `<em>${last}</em>` : ''}${on ? (i === need && last ? '' : '<b>✔</b>') : i === need && last ? '' : i}</i>`;
+      h += `<i class="lm-st${on ? ' on' : ''}${on && i === k && anim ? ' new' : ''}${nx ? ' nx' : ''}${i === need && last ? ' end' : ''}">${i === need && last ? `<em>${last}</em>` : ''}${on ? (i === need && last ? '' : '<b>到</b>') : i === need && last ? '' : i}</i>`;
     }
     return `<button class="lm-stp" id="lmStp" type="button" aria-label="集印章"><small>${card > 1 ? `第 ${card} 張・` : ''}集章 <b>${k}</b>/${need}</small><span>${h}</span></button>`;
   }
   function lmStampInfo() {
-    const C = window.Compass || {}, game = lmGameOn(), ds = (() => { try { return C.days() || []; } catch (e) { return []; } })(), n = ds.length, need = C.need || 10, todayOk = ds.includes(C.today ? C.today() : ymd());
+    const C = window.Compass || {}, game = lmGameOn(), ds = (() => { try { return C.days() || []; } catch (e) { return []; } })(), n = ds.length, need = C.need || 5, todayOk = ds.includes(C.today ? C.today() : ymd());
     const w = document.createElement('div'); w.className = 'cnr-dlg';
     w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">📅 集印章</div>
-      <p style="margin:8px 0;line-height:1.6">${C.ruleText ? esc(C.ruleText) : '每天<b>走完學習地圖的一段</b>或<b>做完今日任務</b>，就蓋一個章。一天最多一個，不用連續，漏掉也不會歸零。'}</p>
+      <p style="margin:8px 0;line-height:1.6">${C.ruleText ? esc(C.ruleText) : '每天<b>做完學習地圖的任何一關</b>，或<b>今日任務的任何一組</b>，就蓋一個章。一天最多一個，不用連續，漏掉也不會歸零。'}</p>
       <p style="margin:8px 0;line-height:1.6">${game ? `集滿 ${need} 個章，得到 🧭 <b>傳物羅盤</b>：放在儲物袋右上角，點一下就能送禮物給朋友。` : '每天蓋一個章，看看自己累積了幾天。'}</p>
       <p class="muted small" style="margin:6px 0 10px">目前累積 ${n} 天${!game ? '' : n >= need ? '・🧭 已經得到了！' : `・再 ${need - n} 天`}</p>
       ${todayOk ? '<p class="small" style="margin:0 0 10px;color:#2b8a3e;font-weight:700">✔ 今天的章蓋好了</p>' : ''}
-      ${!todayOk && document.getElementById('lmGo') ? '<button class="btn primary big" style="width:100%;margin-bottom:8px" data-go>▶ 去走今天的一段</button>' : ''}<button class="btn${todayOk ? ' primary' : ''}" style="width:100%" data-x>好</button></div>`;
+      ${!todayOk && document.getElementById('lmGo') ? '<button class="btn primary big" style="width:100%;margin-bottom:8px" data-go>▶ 去走今天的一關</button>' : ''}<button class="btn${todayOk ? ' primary' : ''}" style="width:100%" data-x>好</button></div>`;
     document.body.appendChild(w);
     w.onclick = e => { if (e.target.closest('[data-go]')) { w.remove(); const g = document.getElementById('lmGo'); if (g) g.click(); return; } if (e.target === w || e.target.closest('[data-x]')) w.remove(); };
   }
@@ -6894,7 +6982,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'rev') {
       const { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done), dn = gs.length - left.length, need = Math.max(0, Math.min(LM_RV_MAX, gs.length) - dn);
-      if (!left.length || !need) { lmMark(d, l, st.k); toast(!gs.length ? '今天沒有要複習的字 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); if (gs.length) qxCheck(true); return lmGo(d, l); }
+      if (!left.length || !need) { lmMark(d, l, st.k, !gs.length); toast(!gs.length ? '今天沒有要複習的字 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); if (gs.length) qxCheck(true); return lmGo(d, l); }
       p.groups = left.slice(0, need); p.lm = lm; p.i0 = at ? at.i || 0 : 0;
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'pick') {   // 托福小說・自己選字：用閱讀器整章一路往下讀（有朗讀、點字查中文），點粗體字選要背的字（2026-12-23 使用者：和排好的字同一個介面）
@@ -7074,18 +7162,18 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 .lm-gift{position:absolute;left:calc(50% + 58px);z-index:3;border:0;background:none;padding:0;text-align:center;cursor:pointer;animation:lmHop 1.4s ease-in-out infinite;max-width:calc(50% - 64px)}.lm-gift span{display:block;font-size:44px;line-height:1;filter:drop-shadow(0 4px 0 #0002)}.lm-gift small{display:inline-block;margin-top:2px;background:#fff9db;border:2px solid #fcc419;border-radius:10px;padding:1px 6px;font-size:12px;font-weight:800;color:#8a5a14;line-height:1.35;white-space:nowrap}.lm-gift small:empty{display:none}
 .lm-stp{position:absolute;right:8px;top:8px;z-index:3;background:#fffdf5;border:2px solid #f1d7b0;border-radius:14px;padding:4px 7px 6px;box-shadow:0 3px 0 #e9d3a6;font:inherit;color:#8a5a14;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .lm-stp small{display:block;font-size:11px;font-weight:800;line-height:1.3;text-align:center}.lm-stp small b{color:#e03131;font-size:13px}
-.lm-stp span{display:grid;grid-template-columns:repeat(5,20px);gap:2px}
-.lm-st{position:relative;width:20px;height:20px;border-radius:50%;border:1.5px dashed #e2cfa8;font:700 9px/17px system-ui,sans-serif;font-style:normal;color:#d3bf99;text-align:center;background:#fff}
+.lm-stp span{display:grid;grid-template-columns:repeat(5,25px);gap:3px}
+.lm-st{position:relative;width:25px;height:25px;border-radius:50%;box-sizing:border-box;border:1.5px dashed #e2cfa8;font:700 11px/22px system-ui,sans-serif;font-style:normal;color:#d3bf99;text-align:center;background:#fff}
 .lm-st.nx{border-color:#f59f00;color:#f59f00;animation:lmStNx 1.4s ease-in-out infinite}
-.lm-st.on{border:2px solid #e03131;background:radial-gradient(circle,#ffe3e3 0,#ffc9c9 70%);color:#c92a2a;transform:rotate(-12deg);line-height:16px}
-.lm-st.on b{font-size:11px}
-.lm-st.end{border-style:solid;border-color:#fab005;background:#fff9db}.lm-st.end em{position:absolute;inset:0;font-style:normal;font-size:13px;line-height:17px;color:#000}.lm-st.end:not(.on){color:transparent}.lm-st.end.on{background:#fff3bf;border-color:#e03131}.lm-st.end.on em{font-size:15px}
+.lm-st.on{border:2px solid #e03131;background:radial-gradient(circle,#ffe3e3 0,#ffc9c9 70%);color:#c92a2a;transform:rotate(-12deg);line-height:21px}
+.lm-st.on b{font-size:14px;font-family:"Kaiti TC","BiauKai","DFKai-SB","STKaiti","KaiTi",serif}
+.lm-st.end{border-style:solid;border-color:#fab005;background:#fff9db}.lm-st.end em{position:absolute;inset:0;font-style:normal;font-size:16px;line-height:22px;color:#000}.lm-st.end:not(.on){color:transparent}.lm-st.end.on{background:#fff3bf;border-color:#e03131}.lm-st.end.on em{font-size:18px}
 .lm-st.new{animation:lmStamp .9s cubic-bezier(.2,1.6,.4,1) both}
 .lm-st.new::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:3px solid #ff8787;animation:lmInk .9s .25s ease-out both}
 @keyframes lmStamp{0%{transform:scale(3) rotate(-40deg);opacity:0}55%{transform:scale(.85) rotate(-8deg);opacity:1}75%{transform:scale(1.08) rotate(-14deg)}100%{transform:scale(1) rotate(-12deg)}}
 @keyframes lmInk{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.7);opacity:0}}
 @keyframes lmStNx{50%{transform:scale(1.12)}}
-@media (max-width:360px){.lm-stp span{grid-template-columns:repeat(5,18px)}.lm-st{width:18px;height:18px;line-height:15px}}
+@media (max-width:360px){.lm-stp span{grid-template-columns:repeat(5,22px)}.lm-st{width:22px;height:22px;line-height:19px}}
 .lm-time{position:absolute;left:10px;top:10px;z-index:3;background:#fffdf5;border:2px solid #f1d7b0;border-radius:14px;padding:4px 10px;font-size:14px;font-weight:800;color:#8a5a14;box-shadow:0 3px 0 #e9d3a6}.lm-time b{font-size:22px;color:#e8590c}
 .lm-rw{margin:4px auto 0;display:inline-block;background:#fff9db;border:2px solid #fcc419;border-radius:12px;padding:3px 8px;font-size:13px;line-height:1.5;color:#8a5a14;white-space:nowrap}
 .lm-skp{position:absolute;margin-left:30px;z-index:3;border:2px solid #ffc078;background:#fff4e6;color:#d9480f;border-radius:12px;padding:3px 9px;font:inherit;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;box-shadow:0 2px 0 #ffd8a8}
