@@ -3815,7 +3815,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const dk = localStorage.getItem('cnnDeck') || '', les = localStorage.getItem('cnrJhLes:' + dk) || localStorage.getItem('cnrPackPick2:' + dk) || '';
       let u = 0; for (const c of String((window.Sync && Sync.id) || '')) u = (u * 31 + c.charCodeAt(0)) >>> 0;   // 同一台換人：考卷進度分開放（只給號碼，不給代號）
       let sv = null; if (!OWN) { try { sv = localStorage.getItem(DEVK + ':' + u); } catch (e2) { /* */ } }
-      say({ type: 'wordshu-exam-on', coins, ver: { jhh: 'h', jhk: 'k', hsg: 'l' }[dk] || '', book: (les.match(/[七八九高][一二三]?[上下]/) || [''])[0], rec: load().exam || {}, u, sv });
+      say({ type: 'wordshu-exam-on', coins, ver: { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l', hsb: 's' }[dk] || '', book: (les.match(/[七八九高][一二三]?[上下]/) || [''])[0], rec: load().exam || {}, u, sv });
     } else if (d.type === 'wordshu-exam-view') {
       const w = f.parentElement, on = !!d.full;
       if (on !== w.classList.contains('novel-full')) { w.classList.toggle('novel-full', on); if (!on) window.scrollTo(0, 0); }
