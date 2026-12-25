@@ -41,7 +41,7 @@
     const worn = Object.values(G.eq || {});
     for (const id of Object.keys(G.rf || {})) {
       const it = g.ITEM[id]; if (!it || it.gift || !(G.owned || []).includes(id) || !g.RTIER || !g.RTIER[it.m]) continue;
-      out.push({ key: 'own|gear:' + id, rf: id, n: '⚒️ ' + ((G.rf2 || {})[id] ? '仙・' : '') + g.refName(it) + '（淬鍊過的' + it.n + '）' + (worn.includes(id) ? '・穿在身上，先換下來才能賣' : ''), max: 1, unit: (it.p || 0) + g.RTIER[it.m].cost * LS_COIN, worn: worn.includes(id) });
+      out.push({ key: 'own|gear:' + id, rf: id, n: '⚒️ ' + ((G.rf2 || {})[id] ? '極・' : '') + g.refName(it) + '（淬鍊過的' + it.n + '）' + (worn.includes(id) ? '・穿在身上，先換下來才能賣' : ''), max: 1, unit: (it.p || 0) + g.RTIER[it.m].cost * LS_COIN, worn: worn.includes(id) });
     }
     for (const c of CNT) if ((G[c.f] || 0) > 0) out.push({ key: 'q|' + c.f, n: c.n, max: G[c.f], unit: c.p });
     if (G.lu) out.push({ key: 'lu', n: '🔥 玄鐵爐', max: 1, unit: LU_COIN });
@@ -86,7 +86,7 @@
     }
     else { const k = it.key.slice(4); G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + qty; }
   }
-  function give(b) {   // 買到／下架拿回來：放進存檔（跟收禮物一樣）
+  function give(b, own) {   // 買到／下架拿回來：放進存檔（跟收禮物一樣）
     const g = A(), G = g.G(), got = [];
     const ls = Math.max(0, Math.floor(+b.ls || 0)); if (ls) { G.ls = (G.ls || 0) + ls; got.push(window.LS ? LS.full(ls) + ' 靈石' : `${fmt(ls)} 顆下品靈石`); }
     for (const c of CNT) { const n = Math.max(0, Math.floor(+((b.q || {})[c.f]) || 0)); if (n) { G[c.f] = (G[c.f] || 0) + n; got.push(`${c.n} ×${n}`); } }
@@ -95,7 +95,7 @@
       if (typeof k !== 'string' || /^(coin|ls):/.test(k) || !g.prizeOf(k)) continue;
       try { const x = g.grant(k); got.push(x.n + (x.dup ? '（你已經有了，放進「📦 重複的獎品」）' : '')); } catch (e) { /* */ }
     }
-    for (const id of (Array.isArray(b.rf) ? b.rf : []).slice(0, 5)) if (g.ITEM[id] && (G.owned || []).includes(id)) { (G.rf = G.rf || {})[id] = Date.now(); if (G.rfOff) delete G.rfOff[id]; const x2 = (Array.isArray(b.rf2) ? b.rf2 : []).includes(id); if (x2) (G.rf2 = G.rf2 || {})[id] = Date.now(); got.push('⚒️ 已經淬鍊過：' + (x2 ? '仙・' : '') + g.refName(g.ITEM[id])); }
+    for (const id of (Array.isArray(b.rf) ? b.rf : []).slice(0, 5)) if (g.ITEM[id] && (G.owned || []).includes(id)) { (G.rf = G.rf || {})[id] = Date.now(); if (G.rfOff) delete G.rfOff[id]; const x2 = (Array.isArray(b.rf2) ? b.rf2 : []).includes(id); if (x2) { (G.rf2 = G.rf2 || {})[id] = Date.now(); if (!own) (G.rf2p = G.rf2p || {})[id] = (G.rf2p || {})[id] || 1; /* NBOSS1225 買來的，不退淬鍊差額；自己下架的照退 */ } got.push('⚒️ 已經淬鍊過：' + (x2 ? '極・' : '') + g.refName(g.ITEM[id])); }
     for (const f of (Array.isArray(b.f) ? b.f : []).slice(0, 5)) { try { if (typeof Tank !== 'undefined' && Tank.putFish(f)) got.push('🐠 一條靈魚（放進靈魚池，滿了就放收納箱）'); } catch (e) { /* */ } }
     return got;
   }
@@ -166,7 +166,7 @@
       const r = await call({ act: 'unlist', lid: b.dataset.off });
       if (r.status !== 200 || !r.body) { alert(r.error === 'gone' ? '已經有人買走了，回拍賣區領錢吧。' : '沒有連上網路，等一下再試。'); return my(); }
       const G2 = A().G(); G2.mku = G2.mku || [];
-      if (!G2.mku.includes(b.dataset.off)) { G2.mku.push(b.dataset.off); if (G2.mku.length > 300) G2.mku = G2.mku.slice(-300); const got = give(parse(r.body) || {}); saveAll(); A().toast('拿回來了：' + got.join('、'), 2600); }
+      if (!G2.mku.includes(b.dataset.off)) { G2.mku.push(b.dataset.off); if (G2.mku.length > 300) G2.mku = G2.mku.slice(-300); const got = give(parse(r.body) || {}, true); saveAll(); A().toast('拿回來了：' + got.join('、'), 2600); }
       my(); if (refresh) refresh();
     });
     const sel = el.querySelector('#mkIt');

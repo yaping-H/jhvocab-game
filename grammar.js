@@ -2585,7 +2585,7 @@ window.Gram = (() => {
     const used = () => { const c = st().cgd; return c && c.d === t0() ? c.n || 0 : 0; };
     const mk = () => { const cf = st().cgf || {}; return (opt.fs ? CatchGame.fromGram({ MOVES }, opt.fs, 10) : cgItems(v, a)).map(x => Object.assign(x, { again: !!cf[x.id + ':' + x.fi] })); };
     let paid = false, on = false, rnd = 0, five = false, loot = [];
-    const fresh1 = () => { paid = false; five = false; loot = []; on = !!gm && used() < CG_DAY; const left = CG_DAY - used(); return { items: mk(), best: (st().cgb || {})[key] || 0, note: !gm ? '' : on ? `今天還有 ${left} 局有金幣和寶物。連對 5 題掉寶石，10 題全對再送靈石！` : '今天的 3 局獎勵拿完了，現在挑戰最高分！' }; };
+    const fresh1 = () => { paid = false; five = false; loot = []; on = !!gm && used() < CG_DAY; const left = CG_DAY - used(), its = mk(), N = its.length; /* CGNOTE_20261225 */ return { items: its, best: (st().cgb || {})[key] || 0, note: !gm ? '' : on ? `今天還有 ${left} 局有金幣和寶物。${N >= 8 ? `連對 5 題掉寶石，${N} 題全對再送靈石！` : N >= 5 ? '連對 5 題掉寶石！' : ''}` : '今天的 3 局獎勵拿完了，現在挑戰最高分！' }; };
     const count = () => { if (paid) return; paid = true; const g = st(); rnd = used() + 1; g.cgd = { d: t0(), n: rnd }; O.set(g); };   // 接對第一題才算用掉一局
     const items = fresh1(); if (!items.items.length) return alert('這一課沒有適合玩的題目，請選別課');
     const bk = () => { if (root && root.isConnected) back(); };

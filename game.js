@@ -50,9 +50,9 @@ const Game = (() => {
     qing: { n: '青冥', c: '#38d9a9', d: '#0c8a6c', l: '#c3fae8', g: '#63e6be' },
     zixiao: { n: '紫霄', c: '#9775fa', d: '#5f3dc4', l: '#ffe066', g: '#d0bfff' },
     // 第二階淬鍊（仙界碎片，2026-12-19 使用者）：原本的顏色，亮的地方和光暈變金色
-    xuan2: { n: '仙・玄鐵', c: '#55627a', d: '#2f3a4f', l: '#ffe066', g: '#ffd43b' },
-    qing2: { n: '仙・青冥', c: '#38d9a9', d: '#0c8a6c', l: '#ffe066', g: '#ffd43b' },
-    zixiao2: { n: '仙・紫霄', c: '#9775fa', d: '#5f3dc4', l: '#fff3bf', g: '#ffd43b' },
+    xuan2: { n: '極・玄鐵', c: '#55627a', d: '#2f3a4f', l: '#ffe066', g: '#ffd43b' },
+    qing2: { n: '極・青冥', c: '#38d9a9', d: '#0c8a6c', l: '#ffe066', g: '#ffd43b' },
+    zixiao2: { n: '極・紫霄', c: '#9775fa', d: '#5f3dc4', l: '#fff3bf', g: '#ffd43b' },
     founder: { n: '開山', c: '#c92a2a', d: '#8f1d1d', l: '#ffd43b' },
   };
   // 裝備表：價格依「一組 10 字 × 5 種題型 = 50 題，首次答對 1000」設計。
@@ -124,13 +124,13 @@ const Game = (() => {
   const myPts = () => { try { return window.Growth && Growth.pts ? Growth.pts() : 0; } catch (e) { return 0; } };
   const myWPts = () => { try { return window.Growth && Growth.wpts ? Growth.wpts() : myPts(); } catch (e) { return 0; } };   // 字訣術只看單字點（新字＋複習），淬鍊看總修練點（PTS20261221）
   // 我的角色看得到自己的練字點數＋下一個淬鍊門檻還差多少（2026-12-20 使用者）
-  const ptsLine = () => { const p = myPts(), L = [[200, '玄鐵淬鍊'], [600, '青冥淬鍊和仙・玄鐵'], [1200, '紫霄淬鍊'], [1800, '仙・青冥'], [3600, '仙・紫霄']]   /* 二階＝一階的 3 倍（2026-12-20 使用者） */, nx = L.find(x => x[0] > p);
+  const ptsLine = () => { const p = myPts(), L = [[200, '玄鐵淬鍊'], [600, '青冥淬鍊和極・玄鐵'], [1200, '紫霄淬鍊'], [1800, '極・青冥'], [3600, '極・紫霄']]   /* 二階＝一階的 3 倍（2026-12-20 使用者） */, nx = L.find(x => x[0] > p);
     return `<span class="g-ptsl" style="display:block;margin-top:4px"><span style="white-space:nowrap">📝 修練點 <b>${p.toLocaleString()}</b></span>${nx ? `<span class="muted">（再 ${(nx[0] - p).toLocaleString()} 點可以${nx[1]}）</span>` : ''}</span>`; };   // 自己一排（FIX20261222，2026-12-22 使用者「可以併下一排」）
   const refName = it => RTIER[it.m].n + (it.kind ? RNOUN[it.kind] : RNOUN[it.s]);
   const refd = it => it && RTIER[it.m] ? { ...it, m: RTIER[it.m].m, n: refName(it), atk: it.atk && it.atk + 2, def: it.def && it.def + 1, spd: it.spd && it.spd + 2, rf: 1 } : it;
   // 自己身上的裝備：淬鍊過、又沒切回原本外觀 → 用淬鍊後的樣子
   // 第二階淬鍊（2026-12-19 使用者「要蒐集仙界碎片才能第二階淬鍊」「都可以 但需要的仙界碎片不一樣」）：先淬鍊過一階；
-  // 要 XF_NEED[部位] 片仙界碎片＋1 顆星辰石；名字前加「仙・」、金色光暈、能力再升一級
+  // 要 XF_NEED[部位] 片仙界碎片＋1 顆星辰石；名字前加「極・」、金色光暈、能力再升一級
   // 仙界碎片只從單字術的小說閱讀測驗拿（每章答完固定 1 片，以後加文法）：記在 G.xf
   // 熔爐（2026-12-19 使用者「熔爐讓他先去買好了」「1個星辰石」）：放 10 片字訣碎片煉出字訣術第一層＝攻擊時 10% 機會連擊兩次（戰力×1.1）
   // 玄鐵爐（2026-12-19 使用者）：開寶箱有機會掉玄鐵碎片（G.xt）；集滿 10 片後再練 20 組單字（新學、複習都算，G.xtq）就能淬鍊成玄鐵爐＝自己做的熔爐（G.lu=2）
@@ -265,18 +265,18 @@ const Game = (() => {
   const RBP_LS = 10000, RBP_X = 1.1, RBP_H = 10;   // 紅豆丹：1 顆星辰石（1 萬顆下品）；2026-12-19 使用者改成回 10% 血一次≈戰力 1.1 倍（原本回滿 1.5 倍）
   const XF_NEED = {}, XF_LS = 1000;   /* 2026-12-20 使用者：二階改成 1 顆極品靈石＋3 片仙界碎片 */   // 2026-12-19 使用者：先萬用，每個部位都是 10 片（以後再分）
   const xfNeed = it => XF_NEED[it.s] || 3;
-  const refd2 = it => { const r = refd(it); return r && r.rf ? { ...r, m: r.m + '2', n: '仙・' + r.n, atk: r.atk && r.atk + 2, def: r.def && r.def + 1, spd: r.spd && r.spd + 2, rf: 2 } : r; };
+  const refd2 = it => { const r = refd(it); return r && r.rf ? { ...r, m: r.m + '2', n: '極・' + r.n, atk: r.atk && r.atk + 2, def: r.def && r.def + 1, spd: r.spd && r.spd + 2, rf: 2 } : r; };
   const eff = it => (it && (G.rf || {})[it.id] && !(G.rfOff || {})[it.id]) ? ((G.rf2 || {})[it.id] ? refd2(it) : refd(it)) : it;
   const ITEM = Object.fromEntries(ITEMS.map(x => [x.id, x]));
   /* 2026-12-20 使用者「滿級裝備＋9 成就必贏」：戰力改成 星錘霸主 1,200、幽冥鬼王 1,450、血煞魔尊 1,850（魔王 1,250＋妖獸 600）
      後面的魔王（2026-12-19 使用者：「C 當二階，有野獸的當三階」）：打贏前一隻才會出現，卡片自動換
      第二隻 幽冥鬼王：約 1,970（字訣術改 10% 後調整）＝全部道具（第二階淬鍊、紅豆丹、字訣術）帶齊也要答對率接近 100% 才每次都贏
      2026-12-20 使用者「85% 答對率加上字訣術就要能贏」「還得紅豆丹」：字訣術改三層後重調
-       幽冥鬼王 1,500＝全套仙・星耀＋答對率 85%＋字訣術第 1 層＋1 顆紅豆丹 → 每次都贏（沒有紅豆丹約 8 成）
+       幽冥鬼王 1,500＝全套極・星耀＋答對率 85%＋字訣術第 1 層＋1 顆紅豆丹 → 每次都贏（沒有紅豆丹約 8 成）
        血煞魔尊 1,900（魔王 1,300＋妖獸 600）＝同樣條件但字訣術要第 3 層 → 每次都贏（第 2 層約 3 成）
      2026-12-20 第四次（使用者「八上結束才能贏」）：幽冥鬼王 2,550＋幽冥霧（八上最後一課沒讀完 ×0.85）：答對率 85%＋字訣術・圓滿＋紅豆丹＋讀完八上（神識第 4 層）約 9 成；沒讀完八上 0%；字訣術第 10 層沒突破 2%；沒紅豆丹約 3 成
      2026-12-20 第三次（加神識）：幽冥鬼王 2,600＝答對率 85%＋字訣術・圓滿＋1 顆紅豆丹：沒有神識約 5 成、神識第 3 層約 75%、第 5 層約 86%、第 10 層幾乎必贏；字訣術第 10 層沒突破（神識第 10 層、紅豆丹）約 13%
-     2026-12-20 使用者「幽冥鬼王要有 10 層圓滿」：字訣術改十層＋圓滿後重調（全套二階仙・星耀、劍盾）
+     2026-12-20 使用者「幽冥鬼王要有 10 層圓滿」：字訣術改十層＋圓滿後重調（全套二階極・星耀、劍盾）
        幽冥鬼王 2,450＝答對率 85%＋字訣術・圓滿＋1 顆紅豆丹 → 約 9 成；第 10 層還沒突破（有紅豆丹）只有 2%
        血煞魔尊 9,000（魔王 6,000＋妖獸 3,000）：使用者「先設一個達不到的，以後中間再加小怪」→ 答對率 100%＋圓滿＋紅豆丹＋所有故事道具（約 5,100）也打不贏
      第三隻 血煞魔尊＋妖獸「噬月魘狼」：兩個一起出手，約 3,225（第二隻的 1.5 倍）＝魔王 2,150＋妖獸 1,075
@@ -294,7 +294,7 @@ const Game = (() => {
   const bossPow = b => power(b.eq, b.skill) + (b.beastP || 0);
   const bossPic = (b, sc) => b.beast
     ? `<div class="g-b2pic" style="--s:${sc}">${beastSvg(sc * 1.45)}<div class="g-b2man">${avatar(b.eq, b.look, sc, { star: true })}</div></div>`
-    : avatar(b.eq, b.look, sc, { star: true, ref: b === BOSS ? 2 : 0 });   // 星錘霸主穿的是仙・星耀
+    : avatar(b.eq, b.look, sc, { star: true, ref: b === BOSS ? 2 : 0 });   // 星錘霸主穿的是極・星耀
   // 妖獸「噬月魘狼」（原創像素圖）：雙角、紅眼、一排白牙
   const BEAST_PX = ['....H.......................H...', '....HH....................HH....', '.....HH..................HH.....', '.....HHH................HHH.....', '......HHH..............HHH......', '......HKKK............KKKH......', '.......KKKK..........KKKK.......', '......KKKKKKKKKKKKKKKKKKKKK.....', '.....KKKDDDDDDDDDDDDDDDDDKKK....', '....KKDDDDDDDDDDDDDDDDDDDDDKK...', '...KKDDDEEEDDDDDDDDDDEEEDDDDKK..', '...KDDDEEYEEDDDDDDDDEEYEEDDDDK..', '..KKDDDDEEEDDDDDDDDDDEEEDDDDDKK.', '..KDDDDDDDDDDDDDDDDDDDDDDDDDDDK.', '..KDDDDDDDDDDKKKKKKDDDDDDDDDDDK.', '..KKDDDDDDDDKKDDDDKKDDDDDDDDDKK.', '...KDDDDDDDDKDDNNDDKDDDDDDDDDK..', '...KKDDDDDDDKDDDDDDKDDDDDDDDKK..', '....KDDTDTDTDTDTDTDTDTDTDDDDK...', '....KKDDDDDDDDDDDDDDDDDDDDDKK...', '.....KKDTDTDTDTDTDTDTDTDTDKK....', '......KKDDDDDDDDDDDDDDDDDKK.....', '....SSSKKKKKKKKKKKKKKKKKKSSS....', '..SSSSSSSSSSSSSSSSSSSSSSSSSSSS..', '.SSSSSSSSSSSSSSSSSSSSSSSSSSSSSS.', 'SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS'];
   const BEAST_C = { H: '#d9c7a3', K: '#1a1026', D: '#3b2350', E: '#ff3355', Y: '#ffe066', N: '#140b1d', T: '#f1e7d0', S: '#3b235066' };
@@ -331,7 +331,7 @@ const Game = (() => {
   /* ---------------- 戰力 ---------------- */
   function stats(eq) {
     let atk = 0, def = 0, spd = 0;
-    // 2026-12-19 使用者「要設計從 100% 答對率才會贏開始，不足的用工具補足」：魔王穿第二階淬鍊（仙・星耀）全套
+    // 2026-12-19 使用者「要設計從 100% 答對率才會贏開始，不足的用工具補足」：魔王穿第二階淬鍊（極・星耀）全套
     for (const s of SLOTS) { const it = eq === G.eq ? eff(ITEM[eq[s]]) : eq === BOSS.eq ? refd2(ITEM[eq[s]]) : ITEM[eq[s]]; if (it) { atk += it.atk || 0; def += it.def || 0; spd += it.spd || 0; } }
     return { atk, def, spd };
   }
@@ -1300,7 +1300,7 @@ const Game = (() => {
     setTimeout(() => { try { toast('🏅 謝謝你是最早一起練單字的玩家！送你「開山弟子」稱號和限定披風，到「我的角色」換上吧！', 4500); } catch (e) { /* */ } }, 1500);
   }
   window.addEventListener('gw-est', () => { const el = document.getElementById('gMineAv'); if (el) el.innerHTML = aura(avatar(G.eq, G.look, 6));
-    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `${rootTag()}${wordLv()}${PVP && !document.getElementById('gMineAv') ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${G.bdTitle2 ? `　<span class="g-title">⚔ ${FIRST_L2.title}</span>` : ''}${ptsLine()}`; });
+    const lv = document.getElementById('gWordLv'); if (lv) lv.innerHTML = `${rootTag()}${wordLv()}${PVP && !document.getElementById('gMineAv') ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${G.bdTitle2 ? `　<span class="g-title">⚔ ${FIRST_L2.title}</span>` : ''}${nbTitles()}${ptsLine()}`; });
   // 角色縮圖（頭到腰）：存進存檔 avs，單字術最上面的人物按鈕用（只有方塊，沒有別的標籤）
   function thumb() {
     const svg = avatar(G.eq, G.look, 1);
@@ -1330,7 +1330,7 @@ const Game = (() => {
     $('#gAucDup').onclick = () => showDup(() => showAuction(back));
     // 玩家寄賣（market.js，打開拍賣區才載入；2026-12-20 使用者）
     { const box = document.getElementById('mkBox'), go = () => window.Market && box.isConnected && Market.mount(box, () => {});
-      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=7'; sc.onload = go; document.head.appendChild(sc); } }
+      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=8'; sc.onload = go; document.head.appendChild(sc); } }
     $('#gBack').onclick = () => back();
     $('#gToChar').onclick = () => showChar(() => showAuction(back));
   }
@@ -1398,14 +1398,15 @@ const Game = (() => {
     $$('[data-rft]').forEach(b => (b.onclick = () => {
       const id = b.dataset.rft; G.rfOff = G.rfOff || {};
       if (G.rfOff[id]) delete G.rfOff[id]; else G.rfOff[id] = 1;
-      save(true); toast(G.rfOff[id] ? `換回「${ITEM[id].n}」的樣子` : `換成「${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}」的樣子`); showShop(back, slot);
+      save(true); toast(G.rfOff[id] ? `換回「${ITEM[id].n}」的樣子` : `換成「${(G.rf2 || {})[id] ? '極・' : ''}${refName(ITEM[id])}」的樣子`); showShop(back, slot);
     }));
     $$('[data-rf2]').forEach(b => (b.onclick = () => {
       const it = ITEM[b.dataset.rf2], need = xfNeed(it);
-      if (!G.lu || !(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || myPts() < RTIER[it.m].pt * 3 || (G.xf || 0) < need || (G.ls || 0) < XF_LS) return;   // 2026-12-19 使用者：碎片都要丟進玄鐵爐
-      if (!confirm(`要用 ${need} 片仙界碎片和 1 顆極品靈石，把「${refName(it)}」第二階淬鍊成「仙・${refName(it)}」嗎？`)) return;
-      G.xf -= need; G.ls -= XF_LS; (G.rf2 = G.rf2 || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
-      save(true); hud(); buySound(); toast(`🌟 第二階淬鍊成功！「仙・${refName(it)}」`, 2600);
+      if (!G.lu || !(G.rf || {})[it.id] || (G.rf2 || {})[it.id] || myPts() < RTIER[it.m].pt * 3 || (G.xf || 0) < need || (G.ls || 0) < rf2Cost(it)) return;   // 2026-12-19 使用者：碎片都要丟進玄鐵爐
+      if (!confirm(`要用 ${need} 片仙界碎片和 ${RF2_K[it.s]} 顆上品靈石，把「${refName(it)}」第二階淬鍊成「極・${refName(it)}」嗎？\n打互動魔王的特效：${XIAN[it.s]}`)) return;
+      G.ls -= rf2Cost(it); (G.rf2p = G.rf2p || {})[it.id] = rf2Cost(it);
+      G.xf -= need; (G.rf2 = G.rf2 || {})[it.id] = Date.now(); if (G.rfOff) delete G.rfOff[it.id];
+      save(true); hud(); buySound(); toast(`🌟 第二階淬鍊成功！「極・${refName(it)}」`, 2600);
       showShop(back, slot);
     }));
     $('#gBack').onclick = back;
@@ -1430,9 +1431,9 @@ const Game = (() => {
         + `${xOk ? `<button class="btn ${gOk ? '' : 'primary '}small-btn" data-rf="${it.id}" data-via="xf" ${lsOk ? '' : 'disabled'}>${lsOk ? '淬鍊（用仙界碎片）' : '靈石不夠'}</button>` : ''}</div>`; }
     let row2 = '';
     if (done) {   // 第二階淬鍊（仙界碎片）
-      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), pt2 = t.pt * 3, ok = G.lu && pts >= pt2 && xf >= need && (G.ls || 0) >= XF_LS;
+      const d2 = (G.rf2 || {})[it.id], xf = G.xf || 0, need = xfNeed(it), pt2 = t.pt * 3, ok = G.lu && pts >= pt2 && xf >= need && (G.ls || 0) >= rf2Cost(it);
       const pic2 = `<div class="g-item-pic g-rfpic">${avatar({ [it.s]: it.id }, { skin: 0, shirt: 0, hair: 0 }, 1.6, { ref: 2 })}</div>`;
-      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：仙・${name}</b><span class="muted">${d2 ? '已完成第二階淬鍊' : `把 ${need} 片仙界碎片（你有 ${xf} 片）＋1 顆極品靈石放進玄鐵爐淬鍊。練習＋複習點數要累積到 ${pt2.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）。${G.lu ? '' : '<b>要先有玄鐵爐</b>。'}仙界碎片：單字術小說連續答對 20 題、或開寶箱，有機會掉`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : pts < pt2 ? '點數不足' : xf < need ? '碎片不夠' : '靈石不夠'}</button>`}</div>`;
+      row2 = `<div class="g-item g-rf g-rf2 ${d2 ? 'done' : ''}">${pic2}<div class="g-item-txt"><b>🌟 第二階淬鍊：極・${name}</b><span class="muted">${d2 ? `已完成第二階淬鍊・打互動魔王：${XIAN[it.s]}` : `<b>打互動魔王的特效：${XIAN[it.s]}</b><br>把 ${need} 片仙界碎片（你有 ${xf} 片）＋${RF2_K[it.s]} 顆上品靈石放進玄鐵爐淬鍊。練習＋複習點數要累積到 ${pt2.toLocaleString()} 點（你有 ${pts.toLocaleString()} 點）。${G.lu ? '' : '<b>要先有玄鐵爐</b>。'}仙界碎片：單字術小說連續答對 20 題、或開寶箱，有機會掉`}</span></div>${d2 ? '' : `<button class="btn primary small-btn" data-rf2="${it.id}" ${ok ? '' : 'disabled'}>${ok ? '淬鍊' : !G.lu ? '要玄鐵爐' : pts < pt2 ? '點數不足' : xf < need ? '碎片不夠' : '靈石不夠'}</button>`}</div>`;
     }
     return `<div class="g-item g-rf ${done ? 'done' : pts < t.pt ? 'locked' : ''} ${right.includes('g-rfbtns') ? 'g-rfm' : ''}">${pic}<div class="g-item-txt"><b>✨ 淬鍊：${name}</b><span class="muted">${note}</span></div>${right}</div>${row2}`;
   }
@@ -1456,7 +1457,7 @@ const Game = (() => {
     if (G.lu) ok(true, '玄鐵爐');
     else if ((G.xt || 0) >= XT_NEED) ok(false, `玄鐵爐：碎片集滿了，再練 ${Math.max(0, XT_Q - (G.xtq || 0))} 組單字（${G.xtq || 0} / ${XT_Q}）`);
     else ok(false, `玄鐵碎片 ${G.xt || 0} / ${XT_NEED}（集滿可以做玄鐵爐）`);
-    if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} 片（每件 3 片＋1 顆極品靈石）`);
+    if (eqd.length) ok(rf2 >= eqd.length, `第二階淬鍊：${rf2} / ${eqd.length} 件・仙界碎片 ${G.xf || 0} 片（每件 3 片＋上品靈石：披風 1 顆最便宜，武器 10 顆最貴）`);
     ok(!!sxLv(), sxLv() ? sxName(sxLv()) + (sxLv() < 10 ? `（再讀 ${sxLeft()} 章小說升一層）` : sxLv() === 10 ? '（讀到九上第 2 課拿到比武小本子就能突破）' : '') : '神識：讀完小說第 1 章就能領悟');
     ok(!!zjLv(), zjLv() ? zjName(zjLv()) + (zjLv() < 10 ? `（再 ${zjLeft().toLocaleString()} 單字點升一層）` : zjLv() === 10 ? `（${ZJ_NEED} 片字訣碎片可以突破成字訣術・圓滿）` : '') : '字訣術：讀完小說第 1 章，拿到「父親的書」就能學會');
     { const n = qxN(), L = qxLv(n); ok(L > 0, L ? `${qxName(L)}：受到的傷害少 ${Math.round(qxRed(L) * 100)}%${qxNext(n) ? `（再 ${qxNext(n)} 枚清心印升一層）` : ''}` : `清心術：今日複習全部完成得清心印，${QX[0][0]} 枚練成第一層（現在 ${n} 枚）`); }
@@ -1489,6 +1490,55 @@ const Game = (() => {
   // 2026-12-23 使用者「之後每次打贏給3500就好…之後每次打贏6000」「第一層要不要給5個中品 第二層給2個上品 這樣就好」
   const BD_L2 = true, L2_WIN = 6000, FIRST_L2 = { ls: 200, n: 2, lsName: '上品', title: '星錘破陣者・貳' };
   const bdL2Txt = () => `寶箱🎁＋${FIRST_L2.n} 顆${FIRST_L2.lsName}靈石💎＋稱號「${FIRST_L2.title}」`;
+  /* NBOSS1225 新魔王（2026-12-25 使用者「你能多生幾隻互動魔王嗎 破了才能繼續努力」「不要太好打」「第三隻至少要有好幾個蒐集全才能贏」「讓他打 不要讓他打贏就好」）：
+     破了前一隻才出現下一隻；入場、扣道具跟真實魔王一樣。win＝之後每次打贏的金幣；第一次打贏＝寶箱＋NB_K 顆上品靈石＋稱號。
+     節奏（使用者「大概6周可以過一隻?」「如果有十隻的話 就不會那麼容易沒魔王打了」）：一共十隻，每隻的門檻排成每天有練、比上一隻多約 6 週；先上 3 隻，第十隻留給無相天魔。單字對戰那三隻才是天花板，這裡的獎勵不要蓋過去
+     存檔：G.bdn2w1～bdn4w1＝第一次打贏的時間（sync.js 兩邊取最早）、G.bdn2w～bdn4w＝之後打贏的次數
+     need＝收集門檻（qx 清心印、zj 字訣術層、ys 御時碎片、yz 御字術層、sx 神識層、eq 裝備 0～1）：沒收集齊，牠有護體煞氣，打不贏（boss.js 的 AURA）。
+     清心印一天最多 1 枚，是控制節奏的那一樣：不管一天背多少字，都要大約 6 週 */
+  const NB_ALL = 10, NB_K = 2;
+  const NB = {
+    n2: { no: 1, n: '夜刹・千影刺客', s: '夜刹', win: 7000, title: '破影者', d: '分身、背刺、熄燈後的千影連斬', need: { qx: 35, zj: 4, ys: 25, yz: 2, sx: 3, eq: 0.75 } },
+    n3: { no: 2, n: '蝕心蛛后', s: '蛛后', win: 8000, title: '斬蛛者', d: '毒池、蛛網、咬到你會吸血', need: { qx: 70, zj: 6, ys: 40, yz: 3, sx: 5, eq: 0.85 } },
+    n4: { no: 3, n: '雷獄天君', s: '雷獄天君', win: 9000, title: '伏雷者', d: '避雷陣、連環雷、會電人的雷盾', need: { qx: 105, zj: 8, ys: 47, yz: 4, sx: 7, eq: 0.92 } }
+  };
+  const NBK = Object.keys(NB), nbWon = b => +G['bd' + b + 'w1'] || +((G.bdGot || {})['first-' + b] || {}).t || 0,   /* 另一台還是舊版時，合併可能漏掉 w1，看首勝的帳也算贏過 */
+    nbOpen = b => !!(b === 'n2' ? G.bdl2w1 : nbWon(NBK[NBK.indexOf(b) - 1]));
+  const nbFirst = b => `寶箱🎁＋${NB_K} 顆上品靈石💎＋稱號「${NB[b].title}」`;
+  const nbTitles = () => NBK.filter(nbWon).map(b => `　<span class="g-title">⚔ ${NB[b].title}</span>`).join('');
+  // 收集的程度：每一樣照進度算 0～1，arts＝平均；tips＝還沒到門檻的（打輸時魔王挑一樣來嘲諷，下面小字寫怎麼拿）
+  function nbArts(b, g) {
+    const N = NB[b || 'n2'].need, zj = zjLv(), qx = qxN(), sx = sxLv(); let Y = {}; try { Y = (window.CnnRead && CnnRead.yushi && CnnRead.yushi()) || {}; } catch (e) { /* */ }
+    const fr = +Y.frag || 0, yz = +Y.yz || 0, ysN = Math.min(N.ys, +Y.tot || N.ys), book = zjRead().book, c = (x, n) => Math.max(0, Math.min(1, x / n));
+    const L = [
+      ['qx', c(qx, N.qx), '沒練好清心術，就想跟我挑？異想天開！', `清心術：每天把今日複習全部做完，得 1 枚清心印；集到 ${N.qx} 枚，牠的煞氣就壓不住你（你現在 ${qx} 枚）`],
+      ['zj', c(zj, N.zj), '字訣術沒練熟，就想跟我挑？你的字劍連我的皮都劃不破！', !book && !zj ? '字訣術：先讀完小說第 1 章，拿到「父親的書」就能學會' : `字訣術：背新單字、做複習會累積單字點，${ZJ_PT[N.zj].toLocaleString()} 點到第 ${N.zj} 層（你現在第 ${zj} 層）`],
+      ['ys', c(fr, ysN) * (Y.stone ? 1 : 0.9), '連御時術都沒練好，你的時間就停在這裡吧！', !Y.stone && fr >= ysN ? '御時術：你的碎片夠了，還缺一個契機：把今日複習全部做完一次' : `御時術：到「文法」練時態，每一式第一次練完得 1 片御時碎片，要 ${ysN} 片（你現在 ${fr} 片）`],
+      ['yz', c(yz, N.yz), '御字術才這點程度？你的劍連方向都管不住！', `御字術：到「文法」把招練熟就會升層，每升一層，蓄力的金色就寬一點；要第 ${N.yz} 層（你現在第 ${yz} 層）`],
+      ['sx', c(sx, N.sx), '神識這麼弱，連我站在哪裡都看不清，也敢來送死？', `神識：到「閱讀」讀小說、答完題，第 1 章就領悟，之後每 5 章升一層；要第 ${N.sx} 層（你現在第 ${sx} 層）`],
+      ['eq', c(g, N.eq), '穿這身破銅爛鐵就來挑戰我？我一根手指就夠了！', '裝備：練單字存金幣，到「🛒 商店」把每個部位都換成更好的']
+    ];
+    // 其他五樣再多，清心印不夠還是壓得很低（節奏）
+    return { arts: Math.round(L.reduce((a, x) => a + x[1], 0) / L.length * (0.4 + 0.6 * L[0][1]) * 100) / 100, yz, xian: xianOn(), tips: L.filter(x => x[1] < 0.995).map(x => ({ k: x[0], q: x[2], h: x[3] })) };
+  }
+  /* 極・裝備（二階淬鍊）在互動魔王的特效（2026-12-25 使用者「好」）：穿在身上才有；效果在 bossdemo/boss.js（XI）。強弱照價錢排 */
+  const XIAN = { weapon: '每一劍多 8% 傷害', wings: '第一次快被打倒時，飛起來躲掉那一擊', shield: '每場擋下第一次大招（整片打、連斬、連環雷）', chest: '血量多 6%', helmet: '魔王的破綻多停 0.2 秒', boots: '紅色預警多一點時間', legs: '第一次被打中，傷害減半', cape: '完美閃躲容易一點' };
+  function xianOn() { const o = {}; for (const sl of SLOTS) { const id = G.eq[sl]; if (id && (G.rf || {})[id] && (G.rf2 || {})[id]) o[sl] = XIAN[sl]; } return o; }
+  /* 二階淬鍊的價錢（2026-12-25 使用者「依照重要性價錢不一樣 一百萬起跳 最貴一千萬」「好」）：一個部位一個價，單位＝顆上品靈石（1 顆＝100 萬金幣） */
+  const RF2_K = { cape: 1, legs: 2, boots: 3, helmet: 4, chest: 5, shield: 6, wings: 8, weapon: 10 }, rf2Cost = it => (RF2_K[it.s] || 10) * 100;
+  // 以前每件都付 1 顆極品靈石（1,000 顆下品）的，把差額退回，每件只退一次。G.rf2p[id]＝付的價錢（新價錢做的、退過的、跟別人買來的都有記號）；RF2_CUT 以前做的、沒有記號的才退
+  //   記帳 key 每件固定（rf2rb-id），兩台一起退也只算一份；記號跟著同一筆帳走
+  const RF2_CUT = Date.UTC(2026, 11, 27, 16);
+  function rf2Back() {
+    let back = 0, n = 0;
+    for (const [id, t] of Object.entries(G.rf2 || {})) {
+      const it = ITEM[id]; if (!it || !t || (G.rf2p || {})[id] || +t >= RF2_CUT || !(G.rf || {})[id]) continue;
+      const c = rf2Cost(it), key = 'rf2rb-' + id; if ((G.bdGot || {})[key]) { (G.rf2p = G.rf2p || {})[id] = c; continue; }
+      const snap = bdSnap(); (G.rf2p = G.rf2p || {})[id] = c; if (c < 1000) { G.ls = (G.ls || 0) + 1000 - c; back += 1000 - c; n++; } bdLedger(key, snap);
+    }
+    if (!n) return; save(true); hud();
+    setTimeout(() => toast(`💎 第二階淬鍊降價了！你做過的 ${n} 件，退還 ${back / 100} 顆上品靈石`, 5000), 600);
+  }
   const REAL_WIN = 3500;   // 真實魔王第二次起打贏的金幣（2026-12-23 使用者「之後每次打贏給3500就好」）
   // 第一次打贏真實魔王（2026-12-22 使用者「第一次打贏應該給個厲害的東西吧」「選擇開寶箱或上品靈石」）：二選一（每人一次，G.bdrw1＝打贏時間）＋稱號。要改改這裡
   //   還沒選＝有 G.bdrw1、沒有 G.bdPicked（沒選就關掉，回到我的角色會再跳出來，卡片上也有「領取」按鈕）；ls＝下品靈石的顆數（100＝1 顆上品靈石，存在 G.ls）
@@ -1503,7 +1553,7 @@ const Game = (() => {
      裝備：g＝(log 裝備戰力) 在「什麼都沒穿 → 跟魔王一樣全套星耀」之間的位置（0～1），換成攻擊、血量、減傷；
      字訣術＝攻擊時一定機率多一擊（半傷）、清心術＝受到的傷害再少、神識＝暴擊；不看答對率（這一戰不考英文） */
   const BD_A = [14, 7], BD_H = [86, 28], BD_R = 0.12;   // 模擬：鐵裝（g≈0.5）技巧普通約 5 成、技巧好 9 成以上；什麼都沒穿技巧好也有 9 成
-  function bdMe(real, l2) {
+  function bdMe(real, l2, b) {
     const g0 = Math.log(gearPower({})), gb = Math.log(gearPower(BOSS.eq)), g = Math.max(0, Math.min(1, (Math.log(gearPower(G.eq)) - g0) / (gb - g0)));
     const hp = Math.round(BD_H[0] + BD_H[1] * g), items = [];
     items.push({ k: 'tl', ic: '⚡', n: '掌心雷', q: 1, d: '每場送 1 顆：直接打 15' });
@@ -1524,39 +1574,40 @@ const Game = (() => {
     try { const Y = window.CnnRead && CnnRead.yushi && CnnRead.yushi(); if (Y && Y.ys && Y.cast) ys = { n: Y.cast.n, s: Y.cast.s, q: Y.cast.q, fr: Y.cast.fr, name: Y.ysName || '御時術' }; } catch (e) { /* */ }
     if (ys) items.push({ k: 'ys', ic: '⏳', n: ys.name, q: ys.n, d: `變慢 ${Math.round(ys.s * 100)}%、${ys.q} 回合${ys.fr ? '，第一次還會定住 1 回合' : ''}` });
     return { g: Math.round(g * 100) / 100, hp, atk: Math.round(BD_A[0] + BD_A[1] * g), red: Math.round((BD_R * g + qxRed(qxLv())) * 100) / 100,
-      zj: zjRate(), crit: sxCrit(sxLv()), ys, items, mode: real ? 'real' : BD_REAL ? 'phantom' : '', realOk: BD_REAL, first: l2 ? !G.bdl2w1 : !G.bdrw1, firstTxt: l2 ? bdL2Txt() : bdFirstTxt(), realWin: l2 ? L2_WIN : REAL_WIN, layer: l2 ? 2 : 1, refund: WIN_REFUND, pic: (() => { try { return avatar(G.eq, G.look, 2); } catch (e) { return ''; } })() };   // 2026-12-21 使用者：戰鬥裡的小人換成自己角色的樣子
+      zj: zjRate(), crit: sxCrit(sxLv()), ys, items, mode: real ? 'real' : BD_REAL ? 'phantom' : '', realOk: BD_REAL, first: b ? !nbWon(b) : l2 ? !G.bdl2w1 : !G.bdrw1, firstTxt: b ? nbFirst(b) : l2 ? bdL2Txt() : bdFirstTxt(), realWin: b ? NB[b].win : l2 ? L2_WIN : REAL_WIN, ...(b ? { boss: b } : {}), ...nbArts(b, g), layer: l2 ? 2 : 1, refund: WIN_REFUND, pic: (() => { try { return avatar(G.eq, G.look, 2); } catch (e) { return ''; } })() };   // 2026-12-21 使用者：戰鬥裡的小人換成自己角色的樣子
   }
   function bdFirstTxt() { const F = FIRST_REAL_WIN; return `開寶箱🎁 或 ${F.n} 顆${F.lsName}靈石💎（二選一）${F.title ? `＋稱號「${F.title}」` : ''}`; }
-  function bdGo(real, l2) {
+  function bdGo(real, l2, b) {
     G.bdu = (G.bdu || 0) + 1;
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    G.bdRun = { id, t: Date.now(), ...(real ? { real: 1 } : {}), ...(l2 ? { l2: 1 } : {}) };
+    G.bdRun = { id, t: Date.now(), ...(real ? { real: 1 } : {}), ...(l2 ? { l2: 1 } : {}), ...(b ? { b } : {}) };
     // 2026-12-22 同一個帳號兩台一起打：G.bdRun 只有一格，另一台同步過來就蓋掉 → 打贏領不到。每一場另外記在 G.bdRuns[id]（同步兩邊聯集），領過的記 G.bdOk[id]
     { const old = Date.now() - 7 * 864e5, R = {}; for (const [k, v] of Object.entries(G.bdRuns || {})) if (v && v.t > old) R[k] = v; R[id] = { ...G.bdRun }; G.bdRuns = R; }
     save(true);
-    try { sessionStorage.setItem('bd:me', JSON.stringify({ run: id, ...bdMe(real, l2) })); } catch (e) { /* */ }
+    try { sessionStorage.setItem('bd:me', JSON.stringify({ run: id, ...bdMe(real, l2, b) })); } catch (e) { /* */ }
     location.replace('bossdemo/?run=' + id + '&ret=' + encodeURIComponent(location.pathname + location.search + '#char'));
   }
-  function bdLaunch(back, real, l2) {
+  function bdLaunch(back, real, l2, b) {
+    b = b && NB[b] && nbOpen(b) ? b : ''; if (b) { real = true; l2 = false; }
     l2 = !!(l2 && BD_L2 && G.bdrw1); if (l2) real = true;   // 第二層一定是真實魔王
     real = !!(real && BD_REAL);
     if (bdLeft()) {
-      if (!confirm(real ? `挑戰${l2 ? '第二層・覺醒的星錘霸主' : '真實魔王'}會用掉 1 次（你還剩 ${bdLeft()} 次）。\n⚠️ 戰鬥中用掉的丹藥、道具會從背包扣（每場送的掌心雷、回春丹不扣）。\n${bdRefTxt()}。\n打輸或中途離開也算 1 次。` : `進入互動魔王戰會用掉 1 次（你還剩 ${bdLeft()} 次）。\n打輸或中途離開也算 1 次。`)) return;
-      return bdGo(real, l2);
+      if (!confirm(real ? `挑戰${b ? NB[b].n : l2 ? '第二層・覺醒的星錘霸主' : '真實魔王'}會用掉 1 次（你還剩 ${bdLeft()} 次）。\n⚠️ 戰鬥中用掉的丹藥、道具會從背包扣（每場送的掌心雷、回春丹不扣）。\n${bdRefTxt()}。\n打輸或中途離開也算 1 次。` : `進入互動魔王戰會用掉 1 次（你還剩 ${bdLeft()} 次）。\n打輸或中途離開也算 1 次。`)) return;
+      return bdGo(real, l2, b);
     }
     const n1 = tkLeft(), n2 = G.ticket2 || 0;
     if (!n1 && !n2) { toast('需要 1 張活動券：學完一組新單字可得 1 張', 2800); return; }
     screen(`<div class="stack g-page">
-      <div class="g-head"><h2>${l2 ? '🔥 第二層・入場' : real ? '🔥 真實魔王・入場' : '⚔ 互動魔王・入場'}</h2></div>
-      ${real ? `<p class="small" style="margin:0;color:#c92a2a;font-weight:700">⚠️ 戰鬥中用掉的丹藥、道具會從背包扣（每場送的掌心雷、回春丹不扣）。${bdRefTxt()}。${l2 ? (G.bdl2w1 ? `打贏 💰 ${fmt(L2_WIN)}` : `第一次打贏：${bdL2Txt()}`) : G.bdrw1 ? `打贏 💰 ${fmt(REAL_WIN)}` : `第一次打贏：${bdFirstTxt()}`}</p>` : ''}
+      <div class="g-head"><h2>${b ? `🔥 ${NB[b].n}・入場` : l2 ? '🔥 第二層・入場' : real ? '🔥 真實魔王・入場' : '⚔ 互動魔王・入場'}</h2></div>
+      ${real ? `<p class="small" style="margin:0;color:#c92a2a;font-weight:700">⚠️ 戰鬥中用掉的丹藥、道具會從背包扣（每場送的掌心雷、回春丹不扣）。${bdRefTxt()}。${b ? (nbWon(b) ? `打贏 💰 ${fmt(NB[b].win)}` : `第一次打贏：${nbFirst(b)}`) : l2 ? (G.bdl2w1 ? `打贏 💰 ${fmt(L2_WIN)}` : `第一次打贏：${bdL2Txt()}`) : G.bdrw1 ? `打贏 💰 ${fmt(REAL_WIN)}` : `第一次打贏：${bdFirstTxt()}`}</p>` : ''}
       <p class="muted small" style="margin:0">${real ? '打輸沒有獎勵' : BD_TRIAL ? `試玩期：打贏 💰 ${fmt(BD_REWARD)}，用的丹藥、道具都不會少` : G.bdw1 ? `打贏得 💰 ${fmt(BD_REWARD)}` : `第一次打贏直接開一個寶箱🎁，之後每次打贏 💰 ${fmt(BD_REWARD)}`}${real ? '' : '，打輸沒有'}。打輸或中途離開也算用掉 1 次。</p>
       <button class="btn primary big" id="gBd1" ${n1 ? '' : 'disabled'}>🎟️ 用 1 張活動券（玩 1 次）<br><small>你有 ${n1} 張</small></button>
       <button class="btn primary big" id="gBd3" ${n2 ? '' : 'disabled'}>🎫 用 1 張特級活動券（玩 3 次）<br><small>你有 ${n2} 張・剩下的次數會留著，隔天也能玩</small></button>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
     </div>`, { crumb: '互動魔王' });
     $('#gBack').onclick = back;
-    $('#gBd1').onclick = () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return; t.u = today(); t.us = 'bossdemo'; G.bdg = (G.bdg || 0) + 1; bdGo(real, l2); };
-    $('#gBd3').onclick = () => { if (!((G.ticket2 || 0) > 0)) return; G.ticket2--; G.bdg = (G.bdg || 0) + 3; bdGo(real, l2); };
+    $('#gBd1').onclick = () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return; t.u = today(); t.us = 'bossdemo'; G.bdg = (G.bdg || 0) + 1; bdGo(real, l2, b); };
+    $('#gBd3').onclick = () => { if (!((G.ticket2 || 0) > 0)) return; G.ticket2--; G.bdg = (G.bdg || 0) + 3; bdGo(real, l2, b); };
   }
   // 這一場還沒領：先看 G.bdRuns，再看舊的 G.bdRun；G.bdOk 有就是領過了
   const bdRunOf = id => (!id || (G.bdOk && G.bdOk[id])) ? null : ((G.bdRuns || {})[id] || (G.bdRun && G.bdRun.id === id ? G.bdRun : null));
@@ -1570,7 +1621,7 @@ const Game = (() => {
   // 2026-12-23 兩台幾秒內各領一場：存檔同步是「後存的那份為準」，另一台領的金幣、靈石、稱號就不見了。
   //   每次領獎（和第一次打贏的二選一）把「這次多了／少了什麼」記在 G.bdGot[key]＝{t, d: {欄位: 差多少}, ow: [新裝備]}，
   //   同步時另一份有、這份沒有的 key 補加上去（每個 key 只加一次）
-  const BD_LX = new Set(['notified', 'bdOk', 'bdRuns', 'bdRun', 'bdGot', 'acx', 'hg', 'hgu', 'bdg', 'bdu', 'bdtw', 'bdw1', 'bdrw1', 'bdTitle', 'bdPicked', 'bdl2w1', 'bdTitle2']);
+  const BD_LX = new Set(['notified', 'bdOk', 'bdRuns', 'bdRun', 'bdGot', 'acx', 'hg', 'hgu', 'bdg', 'bdu', 'bdtw', 'bdw1', 'bdrw1', 'bdTitle', 'bdPicked', 'bdl2w1', 'bdTitle2', ...NBK.map(b => 'bd' + b + 'w1')]);
   const bdSnap = () => JSON.parse(JSON.stringify(G));
   const bdNum = x => typeof x === 'number' && isFinite(x) && Math.abs(x) < 1e12;   // 時間戳記不算
   function bdLedger(key, before) {
@@ -1589,7 +1640,7 @@ const Game = (() => {
     let has = false; for (const sto of [sessionStorage, localStorage]) { try { has = has || !!sto.getItem('bd:res'); } catch (e) { /* */ } }
     if (!has) return null;
     const snap = bdSnap(), out = bdClaim0();
-    bdLedger('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), snap); save(true);
+    bdLedger(out && out.nbf ? 'first-' + out.nbf : 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), snap); save(true);
     return out;
   }
   function bdClaim0() {
@@ -1607,6 +1658,8 @@ const Game = (() => {
     const real = !!run.real;
     if (real) {   // 真實魔王：照這場用掉的扣（最多扣到 0）；打贏照 WIN_REFUND 還；第一次打贏＝稱號＋二選一，之後 REAL_WIN
       // 戰鬥中途的結果（partial：另一個分頁或按上一頁）先照用掉的扣，但這一場還留著（G.bdRun.ded 記已經扣的）；最後的結果來了再補扣或還回去
+      // NBOSS1225 打贏的那一隻要跟入場的是同一隻（不然開錯頁打示範魔王也能領大獎）
+      if (r.win && (!r.real || (r.boss || '') !== (run.b || '') || (+r.layer === 2) !== !!run.l2)) r.win = false;
       const ded = run.ded || {}, used = [], back = [];
       for (const k in BD_RK) {
         const u = Math.max(0, Math.floor(+((r.used || {})[k]) || 0)), had = Math.max(0, +ded[k] || 0);
@@ -1623,12 +1676,25 @@ const Game = (() => {
       if (r.partial) { run.ded = ded; save(true); return null; }
       const l2 = !!run.l2; if (l2) r.l2 = 1;
       bdSettle(id);
+      if (run.b && NB[run.b]) {   // NBOSS1225 新魔王：第一次打贏＝寶箱＋上品靈石＋稱號；之後 win
+        const b = run.b, D = NB[b]; r.b = b;
+        if (r.win && !nbWon(b)) {
+          G['bd' + b + 'w1'] = Date.now(); G.ls = (G.ls || 0) + NB_K * 100;
+          const c = lmChest(), got = (c ? c.got : []).concat([`💎 上品靈石 ×${NB_K}`, `⚔ 稱號「${D.title}」`]);
+          if (!c) addCoins(D.win);
+          save(true); r.chest = got; r.l2first = b; r.nbf = b; return r;
+        }
+        if (r.win) { G['bd' + b + 'w'] = (G['bd' + b + 'w'] || 0) + 1; addCoins(D.win); }
+        save(true);
+        setTimeout(() => toast((r.win ? `🏆 打倒${D.n}！+💰 ${fmt(D.win)}` : `💫 這次輸給了${D.s}，變強再來！`) + (r.usedTxt ? `\n🎒 用掉：${r.usedTxt}` : '') + (r.backTxt ? `\n💚 打贏了，還給你：${r.backTxt}` : ''), 3600), 200);
+        return r;
+      }
       if (l2) {   // 第二層：第一次打贏＝寶箱＋2 顆上品靈石＋稱號；之後 L2_WIN
         if (r.win && !G.bdl2w1) {
           G.bdl2w1 = Date.now(); G.bdTitle2 = G.bdTitle2 || Date.now(); G.ls = (G.ls || 0) + FIRST_L2.ls;
           const c = lmChest(), got = (c ? c.got : []).concat([`💎 ${FIRST_L2.lsName}靈石 ×${FIRST_L2.n}`, `⚔ 稱號「${FIRST_L2.title}」`]);
           if (!c) addCoins(L2_WIN);
-          save(true); r.chest = got; r.l2first = 1; return r;
+          save(true); r.chest = got; r.l2first = 1; r.nbf = 'l2'; return r;
         }
         if (r.win) { G.bdl2w = (G.bdl2w || 0) + 1; addCoins(L2_WIN); }
         save(true);
@@ -1681,13 +1747,14 @@ const Game = (() => {
     // 二選一也記帳（key 固定 'pick1'：兩台各選一次，同步時只會補一份）
     for (const bid of ['gBdPc', 'gBdPl']) { const bt = $('#' + bid), f = bt.onclick; bt.onclick = e => { if (!bdPending()) return f(e); const sn = bdSnap(), res = f(e); bdLedger('pick1', sn); save(true); return res; }; }
   }
-  function bdChestShow(got, next, usedTxt, first, l2) {   // 第一次打贏的開箱儀式（l2＝第二層）
+  function bdChestShow(got, next, usedTxt, first, l2) {   // 第一次打贏的開箱儀式（l2＝第二層；是字串就是新魔王的代號）
+    const nb = typeof l2 === 'string' ? NB[l2] : null, nx2 = nb ? NB[NBK[NBK.indexOf(l2) + 1]] : l2 ? NB.n2 : null;
     screen(`<div class="stack g-page g-chest-page">
-      <div class="g-head"><h2>🏆 第一次打倒${l2 ? '第二層星錘霸主' : first ? '真實魔王' : '互動魔王'}！</h2></div>
-      <p class="center" style="margin:0">星錘霸主掉下了一個寶箱……</p>
+      <div class="g-head"><h2>🏆 第一次打倒${nb ? nb.n : l2 ? '第二層星錘霸主' : first ? '真實魔王' : '互動魔王'}！</h2></div>
+      <p class="center" style="margin:0">${nb ? nb.s : '星錘霸主'}掉下了一個寶箱……</p>
       <div class="g-chest-stage" id="gBdSt">${CHEST_SVG}<div class="g-ch-glow"></div><div class="g-ch-prize">🎁</div></div>
       <p class="center" id="gBdGot" style="visibility:hidden;margin:0">寶箱打開了！裡面有：<br><b>${got.map(esc).join('<br>')}</b></p>
-            <p class="muted small center" style="margin:0">之後每次打贏得 💰 ${fmt(l2 ? L2_WIN : first ? REAL_WIN : BD_REWARD)}${usedTxt ? `<br>🎒 這場用掉：${esc(usedTxt)}` : ''}</p>
+            <p class="muted small center" style="margin:0">${nx2 ? `<b style="color:#c92a2a">🔥 新的魔王現身了：${nx2.n}！</b><br>` : nb ? '<b style="color:#c92a2a">🌑 下一隻魔王還在閉關，過一陣子就會現身！</b><br>' : ''}之後每次打贏得 💰 ${fmt(nb ? nb.win : l2 ? L2_WIN : first ? REAL_WIN : BD_REWARD)}${usedTxt ? `<br>🎒 這場用掉：${esc(usedTxt)}` : ''}</p>
       <div class="row" style="justify-content:center"><button class="btn primary big" id="gBdOk">太好了！</button></div>
     </div>`, { crumb: '寶箱' });
     const st = $('#gBdSt'); st.classList.add('shake');
@@ -1695,8 +1762,9 @@ const Game = (() => {
     $('#gBdOk').onclick = next;
   }
   function showChar(back) {
+    rf2Back();
     { const bdr = bdClaim();
-      const nx = () => { if (bdr && bdr.next === 'real') setTimeout(() => bdLaunch(() => showChar(back), true), 400); else if (bdr && bdr.again) setTimeout(() => bdLaunch(() => showChar(back), bdr.real, bdr.l2), 400); };
+      const nx = () => { if (bdr && bdr.next === 'real') setTimeout(() => bdLaunch(() => showChar(back), true), 400); else if (bdr && bdr.again) setTimeout(() => bdLaunch(() => showChar(back), bdr.real, bdr.l2, bdr.b), 400); };
       if (bdPending() && !bdPickLater) { bdPickShow(() => { if (bdr && bdr.chest) bdChestShow(bdr.chest, () => { showChar(back); nx(); }, bdr.usedTxt, false, bdr.l2first); else { showChar(back); if (bdr) nx(); } }, bdr && !bdr.chest && bdr.usedTxt, bdr && !bdr.chest && bdr.backTxt); return; }   // 第二層首勝的寶箱：選完第一層的獎勵再開
       if (bdr && bdr.chest) { bdChestShow(bdr.chest, () => { showChar(back); nx(); }, bdr.usedTxt, false, bdr.l2first); return; }
       nx(); }
@@ -1719,7 +1787,7 @@ const Game = (() => {
               : `<button class="g-slotb none" data-sl="${sl}">${n ? `＋ 穿上（<i>有 </i>${n} 件）` : '＋ 還沒有'}</button>`}</div>`; }).join('')}</div>
         </div>
         <div class="g-char-info">
-          <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${G.bdTitle2 ? `　<span class="g-title">⚔ ${FIRST_L2.title}</span>` : ''}${qxLv() >= 4 ? '　<span class="g-title">🌸 清心真人</span>' : ''}${ptsLine()}</div>
+          <div class="g-statline" id="gWordLv">${rootTag()}${wordLv()}${PVP ? `　勝 ${G.wins}・敗 ${G.losses}` : ''}${G.founder ? '　<span class="g-title">🏅 開山弟子</span>' : ''}${G.bdTitle ? `　<span class="g-title">⚔ ${FIRST_REAL_WIN.title}</span>` : ''}${G.bdTitle2 ? `　<span class="g-title">⚔ ${FIRST_L2.title}</span>` : ''}${nbTitles()}${qxLv() >= 4 ? '　<span class="g-title">🌸 清心真人</span>' : ''}${ptsLine()}</div>
           <div class="g-mine-test"><span>📚 單字量</span><button class="growth-btn" id="gMineRealm" title="我的單字量（境界、實力測驗、英雄榜）"></button><button class="btn gbtn" id="gMineTest">🎯 實力測驗</button></div>
           <div class="g-statline">⚔️ 攻擊 <b>${s.atk}</b>　🛡️ 防禦 <b>${s.def}</b>　🕊️ 飛行 <b>${s.spd}</b></div>
           ${G.xf || G.zf ? `<div class="g-statline">✨ 仙界碎片 <b>${G.xf || 0}</b>　📜 字訣碎片 <b>${G.zf || 0}</b></div>` : ''}
@@ -1754,7 +1822,9 @@ const Game = (() => {
         <button class="btn gbtn fight" id="gBossDemo" style="display:block;width:100%">⚔ 進入互動魔王戰${BD_REAL ? '（試玩・幻影）' : ''}${bdLeft() ? `（剩 ${bdLeft()} 次）` : ''}</button>
         ${bdPending() ? '<button class="btn primary" id="gBdPick" style="display:block;width:100%;margin-bottom:6px">🎁 領取第一次打倒真實魔王的獎勵</button>' : ''}
         ${BD_REAL && (G.bdtw || G.bdw1 || G.bdrw1) ? `<button class="btn gbtn fight" id="gBossReal" style="display:block;width:100%;margin-top:6px;background:#c92a2a">🔥 挑戰真實魔王（道具會消耗）<br><small>${G.bdrw1 ? `打贏 💰 ${fmt(REAL_WIN)}` : `第一次打贏：${bdFirstTxt()}`}</small></button>` : ''}
-        ${BD_L2 && G.bdrw1 ? `<button class="btn gbtn fight" id="gBossL2" style="display:block;width:100%;margin-top:6px;background:linear-gradient(90deg,#e8590c,#c92a2a)">🔥🔥 挑戰第二層・覺醒的星錘霸主<br><small>更快、更多招、會暴走・${G.bdl2w1 ? `打贏 💰 ${fmt(L2_WIN)}` : `第一次打贏：${bdL2Txt()}`}</small></button>` : ''}</div>
+        ${BD_L2 && G.bdrw1 ? `<button class="btn gbtn fight" id="gBossL2" style="display:block;width:100%;margin-top:6px;background:linear-gradient(90deg,#e8590c,#c92a2a)">🔥🔥 挑戰第二層・覺醒的星錘霸主<br><small>又變強了：連續追著打、假動作、暴走・${G.bdl2w1 ? `打贏 💰 ${fmt(L2_WIN)}` : `第一次打贏：${bdL2Txt()}`}</small></button>` : ''}
+        ${G.bdrw1 ? NBK.filter(b => nbOpen(b) || b === NBK.find(x => !nbOpen(x))).map(b => { const D = NB[b], on = nbOpen(b);   // NBOSS1225：開的都列出來，下一隻只看得到黑影
+          return `<button class="btn gbtn fight" ${on ? `data-nb="${b}"` : 'disabled'} style="display:flex;align-items:center;gap:10px;width:100%;margin-top:6px;text-align:left;background:${on ? 'linear-gradient(90deg,#2b0a3d,#7a1022)' : '#343a40'}"><img src="bossdemo/${b}.svg" alt="" style="flex:none;width:52px;height:63px;image-rendering:pixelated${on ? '' : ';filter:brightness(0);opacity:.7'}"><span style="flex:1;min-width:0">${on ? `${nbWon(b) ? '✅ ' : '🔥 '}新魔王 ${D.no}／${NB_ALL}・${D.n}<br><small>${D.d}<br>${nbWon(b) ? `打贏 💰 ${fmt(D.win)}` : `第一次打贏：${nbFirst(b)}`}</small>` : `🔒 新魔王 ${D.no}／${NB_ALL}・？？？<br><small>打倒${b === 'n2' ? '第二層的星錘霸主' : NB[NBK[NBK.indexOf(b) - 1]].s}，牠才會現身</small>`}</span></button>`; }).join('') + (NBK.every(nbWon) ? `<p class="small center" style="margin:6px 0 0;color:#ffc9c9">🌑 第 ${NBK.length + 1} 隻魔王還在閉關，過一陣子就會現身（一共 ${NB_ALL} 隻）</p>` : '') : ''}</div>
       </div>
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">
         ${Tank.preview()}
@@ -1800,6 +1870,7 @@ const Game = (() => {
     if ($('#gBdPick')) $('#gBdPick').onclick = () => bdPickShow(() => showChar(back));
     if ($('#gBossReal')) $('#gBossReal').onclick = () => bdLaunch(() => showChar(back), true);
     if ($('#gBossL2')) $('#gBossL2').onclick = () => bdLaunch(() => showChar(back), true, true);
+    $$('[data-nb]').forEach(x => (x.onclick = () => bdLaunch(() => showChar(back), true, false, x.dataset.nb)));
     $('#gBoss').onclick = () => {
       if (missing().length) { toast('要先穿齊頭盔、胸甲、護腿、靴子和武器，才能挑戰！', 2600); return; }
       if (G.bossDay === today()) { toast('今天已經挑戰過了，明天再來！先去學單字、買裝備吧。'); return; }
@@ -1931,7 +2002,7 @@ const Game = (() => {
     const mats = [
       ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前在「要帶什麼道具」勾選。戰鬥中可用，打完不會少。<br>📍 取得：玄鐵爐用紅豆丹碎片煉、拍賣區、別人送', undefined, undefined, 'q|rbp'],
       ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`, undefined, undefined, 'q|rbd'],
-      ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片＋1 顆極品靈石。', undefined, undefined, 'q|xf'],
+      ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片，加上品靈石（看部位，披風 1 顆到武器 10 顆）。', undefined, undefined, 'q|xf'],
       ['📜', '字訣碎片', G.zf || 0, zjLv() >= 11 ? '已經突破成字訣術・圓滿了。' : `字訣術練到第 10 層以後，放 ${ZJ_NEED} 片進玄鐵爐突破成字訣術・圓滿。`, undefined, undefined, 'q|zf'],
       ['⛏️', '玄鐵碎片', G.xt || 0, `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`, undefined, undefined, 'q|xt'],
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
@@ -1954,7 +2025,7 @@ const Game = (() => {
       zjLv() ? card('📜', zjName(zjLv()), null, zjTxt(zjLv()) + '。' + (zjLv() < 10 ? `再 ${zjLeft().toLocaleString()} 單字點升一層。` : zjLv() === 10 ? `放 ${ZJ_NEED} 片字訣碎片進玄鐵爐，突破成字訣術・圓滿。` : ''), false, undefined, 'art') : card('📜', '字訣術', null, '還沒有：讀完小說第 1 章，拿到「父親的書」就能學會。', true, undefined, 'art'),
       (Y => card('📜', Y.yz ? (Y.yz >= 10 ? '御字術・圓滿' : `御字術 第 ${Y.yz} 層`) : '御字術', null, yzTxt() || '在「文法」練熟招式就能修練。', !Y.yz, undefined, 'art'))(YS()),
       (Y => card('⏳', Y.ys ? `御時術 第${'一二三四'[Y.ys - 1]}層` : '御時術', null, Y.ys ? ysTxt() : Y.stone ? `集滿 10 片御時碎片就能領悟（現在 ${Y.frag} 片）。` : Y.frag ? '御時碎片似乎還缺一個契機……' : '？？？ 似乎與時間有關……', !Y.ys, undefined, 'art'))(YS()),
-      ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '仙・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`, false, undefined, 'own|gear:' + id)),
+      ...rfd.map(id => card((G.rf2 || {})[id] ? '🌟' : '✨', `${(G.rf2 || {})[id] ? '極・' : ''}${refName(ITEM[id])}`, null, `淬鍊過的「${ITEM[id].n}」${(G.rf2 || {})[id] ? '（第二階）' : ''}${G.eq[ITEM[id].s] === id ? '・穿在身上' : ''}`, false, undefined, 'own|gear:' + id)),
     ];
     // 🛡️ 沒穿的裝備：點一下就穿上；選了某一種，也把穿在身上的那件放在最前面（可以拿下）
     const gear = spare(slot), all = spare(), on = slot && ITEM[G.eq[slot]];
