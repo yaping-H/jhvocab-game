@@ -5565,9 +5565,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const ids = gr.ids || []; if (!ids.length) return null;
     let cap = !!(b.cap || b.capx || +b.part >= 4 || /-[4-9]$/.test(b.les || ''));   // 補充字組
     let deck = '', les = '';
-    if (b.deck) { if (!/^jh[hk]$/.test(b.deck)) return null; deck = b.deck; les = (b.les || '').replace(/-[4-9]$/, ''); }   // 補充字組（課名結尾 -4…）：用同一課的題目
+    if (b.deck) { if (!/^jh[hkn]$/.test(b.deck)) return null; deck = b.deck; les = (b.les || '').replace(/-[4-9]$/, ''); }   // 補充字組（課名結尾 -4…）：用同一課的題目
     else {   // 今天的複習組（照日期分的）：組裡多數字在國中翰林／康軒的哪一課
-      const D = DECKS(), order = localStorage.getItem('cnnDeck') === 'jhk' ? ['jhk', 'jhh'] : ['jhh', 'jhk'];
+      const D = DECKS(), dk0 = localStorage.getItem('cnnDeck'), order = [dk0, 'jhh', 'jhk', 'jhn'].filter((x, i, a) => /^jh[hkn]$/.test(x) && a.indexOf(x) === i);
       for (const dk of order) {
         const m = new Map(((D[dk] || {}).words || []).map(x => [x.id, x.les])), c = {}, hit = () => { const t = Object.entries(c).sort((x, y) => y[1] - x[1])[0]; return t && t[1] * 2 > gr.ids.length ? t[0] : ''; };
         for (const id of ids) { const l = m.get(id); if (l) c[l] = (c[l] || 0) + 1; }
