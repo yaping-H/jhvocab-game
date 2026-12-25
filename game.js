@@ -1767,7 +1767,7 @@ const Game = (() => {
       const nx = () => { if (bdr && bdr.next === 'real') setTimeout(() => bdLaunch(() => showChar(back), true), 400); else if (bdr && bdr.again) setTimeout(() => bdLaunch(() => showChar(back), bdr.real, bdr.l2, bdr.b), 400); };
       if (bdPending() && !bdPickLater) { bdPickShow(() => { if (bdr && bdr.chest) bdChestShow(bdr.chest, () => { showChar(back); nx(); }, bdr.usedTxt, false, bdr.l2first); else { showChar(back); if (bdr) nx(); } }, bdr && !bdr.chest && bdr.usedTxt, bdr && !bdr.chest && bdr.backTxt); return; }   // 第二層首勝的寶箱：選完第一層的獎勵再開
       if (bdr && bdr.chest) { bdChestShow(bdr.chest, () => { showChar(back); nx(); }, bdr.usedTxt, false, bdr.l2first); return; }
-      nx(); }
+      nx(); setTimeout(msDrop, 900); }
     setTimeout(calcWordLv, 0);
     founder();
     const s = stats(G.eq);
@@ -1988,6 +1988,28 @@ const Game = (() => {
   const hold = it => { G.owned = G.owned || []; if (it && !G.owned.includes(it.id)) G.owned.push(it.id); };   // 舊存檔壞掉、穿著卻不在清單裡的：先補回清單，拿下或換掉才不會不見
   const takeOff = sl => { const it = ITEM[G.eq[sl]]; hold(it); G.eq[sl] = null; save(true); hud(); if (it) toast(`拿下「${eff(it).n}」，放進儲物袋了`); };
   const wear = id => { const it = ITEM[id]; if (!it || !(G.owned || []).includes(id)) return; const old = ITEM[G.eq[it.s]]; hold(old); G.eq[it.s] = id; save(true); hud(); toast(`穿上「${eff(it).n}」${old && old !== it ? `，「${eff(old).n}」放回儲物袋` : ''}`); };
+  /* 📖 武功秘笈 MANUAL20261225（書在 manual.js）：儲物袋最上面的卡、每一門自己的進度、打贏魔王掉殘頁 */
+  function msMe() {
+    const Y = YS(), zl = zjLv(), sl = sxLv(), n = qxN(), nx = qxNext(n), s = stats(G.eq), on = SLOTS.map(x => ITEM[G.eq[x]]).filter(Boolean), rf = on.filter(it => rfLv(it.id)).length;
+    const dy = [['紅豆丹', G.rbp || 0], ...Object.keys(DY).map(k => [DY[k][1], (G.dy || {})[k] || 0])].filter(x => x[1] > 0).map(x => `${x[0]} ${x[1]}`);
+    return {
+      zijue: zl ? `你現在：${zjName(zl)}${zl < 10 ? `，再 ${zjLeft().toLocaleString()} 單字點升一層` : zl === 10 ? `，再來是圓滿（字訣碎片 ${G.zf || 0} / ${ZJ_NEED}）` : ''}` : '你還沒入門，先讀完小說第 1 章',
+      qingxin: `你有 ${n} 枚清心印${nx ? `，再 ${nx} 枚升${qxLv(n) ? '下一層' : '第一層'}` : '，清心術已經練成'}`,
+      yushi: !Y.stone ? `你有 ${Y.frag} 片御時碎片，還沒有龜石` : `你有 ${Y.frag} 片御時碎片${Y.ysNext ? `，再 ${Math.max(0, Y.ysNext - Y.frag)} 片升${Y.ys ? '下一層' : '第一層'}` : '，御時術已經到最高層'}`,
+      shenshi: sl ? `你現在：${sxName(sl)}${sl < 10 ? `，再讀 ${sxLeft()} 章升一層` : ''}` : '你還沒入門，先讀完小說第 1 章',
+      yuzi: `你練熟了 ${Y.yzN || 0} 招${Y.yzNext ? `，再 ${Y.yzNext - (Y.yzN || 0)} 招升到第 ${(Y.yz || 0) + 1} 層` : ''}`,
+      fabao: on.length ? `你穿著 ${on.length} 件：攻擊 ${s.atk}、防禦 ${s.def}、飛行 ${s.spd}` : '你還沒有穿裝備',
+      cuilian: `你有 ${myPts().toLocaleString()} 修練點，身上 ${rf} 件淬鍊過`,
+      danyao: dy.length ? `你有：${dy.join('、')}` : '你現在沒有丹藥'
+    };
+  }
+  const msOpen = (page, done) => Manual.open({ me: msMe(), page, onClose: done });
+  function msCard() {
+    if (!window.Manual) return ''; const m = Manual.info();
+    return `<button class="g-item" id="gMsBook" type="button" ${m.has ? '' : 'disabled'} style="width:100%;text-align:left;font:inherit;color:inherit;${m.has ? 'cursor:pointer;border-color:#1d3f63' : 'opacity:.6'}"><div class="g-item-pic" style="display:flex;align-items:center;justify-content:center"><div style="width:48px;line-height:0">${Manual.puzzle('book', m.has ? 6 : m.of === 'book' ? m.k : 0, { whole: m.has })}</div></div><div class="g-item-txt"><b>${m.has ? '武功秘笈' : '？？？'}${m.fresh ? ' <span style="background:#c22a20;color:#fff;font-size:12px;padding:1px 6px;border-radius:3px">有新的殘頁</span>' : ''}</b><span class="muted">${m.has ? (m.n >= m.all ? '八門全本，每一頁都到齊了。' : `拿到 ${m.n} / ${m.all} 頁，正在拼的殘片 ${m.k} / 6 片。`) : (m.of === 'book' ? `一本書的封面，拼了 ${m.k} / 6 片，再跑完 ${m.left} 天就拼好。` : '不知道是什麼書……先集滿 5 個章，再把殘片拼起來。')}</span></div>${m.has ? '<span class="btn gbtn small-btn">翻開</span>' : ''}</button>`;
+  }
+  const msWon = () => [['r', '真實的星錘霸主', G.bdrw1], ['l2', '星錘霸主第二層', G.bdl2w1], ...NBK.map(b => [b, NB[b].n, nbWon(b)])].filter(x => x[2]);
+  function msDrop() { if (!window.Manual || !G.on) return; const L = Manual.boss(msWon()); if (L.length) Manual.drop(L, p => msOpen(p)); }
   // o = { slot：只看哪一種裝備, gift：送禮模式（每次打開都是關的）, msg：剛才送出的訊息, y：捲到哪裡 }
   function showBag(back, o = {}) {
     const cp = window.Gift && Gift.compass ? Gift.compass() : null;   // 🧭 傳物羅盤（2026-12-22 使用者）：累積蓋滿 10 章才有，啟用後才能送禮物
@@ -2035,7 +2057,7 @@ const Game = (() => {
         ${worn ? (gm ? '<span class="g-worntag">穿在身上</span>' : `<button class="btn ghost small-btn" data-off="${slot}">拿下</button>`) : gm ? '' : '<button class="btn gbtn small-btn">穿上</button>'}</div>`; };
     screen(`<div class="stack g-page g-bagpage ${gm ? 'gifting' : ''}">
       <div class="g-head"><h2 style="margin:0">🎒 儲物袋</h2>${cp ? `<button class="g-cps ${gm ? 'go' : cp.on ? 'on' : cp.got ? 'got' : 'no'}" id="gBagGift">${Gift.pic(34)}<span>傳物羅盤<small>${gm ? '點我結束送禮' : cp.on ? '點我送禮物' : cp.got ? '✨ 點我啟用' : `${cp.n} / ${cp.need} 章`}</small></span></button>` : ''}</div>
-      ${gm ? `<div class="g-giftbar"><div>💝 <b>點一下要送的東西</b><small>灰色的不能送</small></div><button class="btn ghost small-btn" id="gGiftOff">✕ 不送了</button>${o.msg ? `<p class="g-giftok">🎁 ${esc(o.msg)}</p>` : ''}</div>` : ''}
+      ${gm ? `<div class="g-giftbar"><div>💝 <b>點一下要送的東西</b><small>灰色的不能送</small></div><button class="btn ghost small-btn" id="gGiftOff">✕ 不送了</button>${o.msg ? `<p class="g-giftok">🎁 ${esc(o.msg)}</p>` : ''}</div>` : msCard()}
       <h3 style="margin:6px 0 0">🛡️ 沒穿在身上的裝備 ${all.length} 件</h3>
       <div class="g-tabs g-bagtabs"><button class="${slot ? '' : 'on'}" data-bs="">全部</button>${SLOTS.map(x => `<button class="${x === slot ? 'on' : ''}" data-bs="${x}">${SLOT_NAME[x]}${spare(x).length ? ` ${spare(x).length}` : ''}</button>`).join('')}</div>
       <div class="g-gears">${on ? gcard(on, true) : ''}${gear.map(id => gcard(ITEM[id])).join('')}</div>
@@ -2052,6 +2074,7 @@ const Game = (() => {
       <button class="btn ghost" id="gBack">← 回去</button>
     </div>`);
     $('#gBack').onclick = () => back();
+    if ($('#gMsBook')) $('#gMsBook').onclick = () => msOpen('', () => { if (document.querySelector('.g-bagpage')) again(); });
     if (firstBag) { $$('[data-bk]').forEach(c => { G.bagSeen[c.dataset.bk] = 1; const nb = c.querySelector('.g-bagnew'); if (nb) nb.remove(); }); save(true); }   // 第一次打開：現在列出的都不算新；以後新增的道具才會有「新」
     $$('[data-bk]').forEach(c => (c.onclick = () => { const nb = c.querySelector('.g-bagnew'); if (!nb) return; nb.remove(); G.bagSeen[c.dataset.bk] = 1; save(true); }));
     $$('[data-bs]').forEach(b => (b.onclick = () => again({ slot: b.dataset.bs })));

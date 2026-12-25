@@ -18,8 +18,14 @@
   const days = () => { const s = load(); return Object.keys(s).filter(k => RX.test(k) && s[k]).map(k => k.slice(P.length)).sort(); };
   const count = () => days().length;
   const activated = () => !!load().cpa;
+  // MANUAL20261225：第 n 個章在第幾張卡的第幾格。有遊戲的版本：第 1 張 5 格＝羅盤，之後每張 6 格＝武功秘笈、殘頁；一般版每張都 5 格
+  const slot = (n, game) => { if (!n) return { card: 1, k: 0, need: NEED }; if (!game || n <= NEED) return { card: Math.floor((n - 1) / NEED) + 1, k: (n - 1) % NEED + 1, need: NEED }; const m = n - NEED - 1; return { card: Math.floor(m / 6) + 2, k: m % 6 + 1, need: 6 }; };
   const earned = () => activated() || count() >= NEED;
-  function mark() {   // 今天蓋章；今天已經有了就回 false
+  // 2026-12-25 使用者「羅盤拿到之後 印章是給跑完的才蓋章」：有遊戲的版本集滿 5 章以後，只有整段跑完（kind＝'full'）才蓋；一般版照舊
+  const RULE2 = '把學習地圖走完一段，或把整個今日任務做完，就蓋一章（一天最多一章）';
+  const gameOn = () => { try { return typeof Game !== 'undefined' && !!Game.lmChest && (!Game.on || !!Game.on()); } catch (e) { return false; } };
+  function mark(kind) {   // 今天蓋章；今天已經有了、或還沒跑完就回 false
+    if (kind !== 'full' && count() >= NEED && gameOn()) return false;
     const s = load(), k = P + tw(Date.now()); if (s[k]) return false;
     s[k] = 1; if (!save(s)) return false;
     fire(true); return true;
@@ -40,5 +46,5 @@
     }
     if (n) save(s);
   })();
-  window.Compass = { need: NEED, ruleText: RULE, today: () => tw(Date.now()), days, count, mark, earned, activated, activate };
+  window.Compass = { slot, ruleFull: RULE2, need: NEED, ruleText: RULE, today: () => tw(Date.now()), days, count, mark, earned, activated, activate };
 })();

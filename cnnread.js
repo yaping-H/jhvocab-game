@@ -1697,22 +1697,59 @@
   function sxCard(k, need, card, prize) {
     let h = '';
     for (let i = 1; i <= need; i++) { const pz = i === need && prize;
-      h += `<i class="sx-c${i < k ? ' on' : ''}${pz ? ' prize' : ''}">${i < k ? SX_DAO : pz ? '<span>🧭</span>' : i === k ? '' : i}${i === k ? `<span class="sx-im">${SX_DAO}</span>${SX_PUFF}${sxTool(false)}` : ''}</i>`; }
-    return `<div class="sx-card"><b>📅 集章卡${card > 1 ? `・第 ${card} 張` : ''}</b><div class="sx-row">${h}</div></div>`;
+      h += `<i class="sx-c${i < k ? ' on' : ''}${pz ? ' prize' : ''}">${i < k ? SX_DAO : pz ? `<span>${prize}</span>` : i === k ? '' : i}${i === k ? `<span class="sx-im">${SX_DAO}</span>${SX_PUFF}${sxTool(false)}` : ''}</i>`; }
+    return `<div class="sx-card"><b>📅 集章卡${card > 1 ? `・第 ${card} 張` : ''}</b><div class="sx-row" style="grid-template-columns:repeat(${need},1fr)">${h}</div></div>`;
+  }
+  /* MANUAL20261225 每天跑完（2026-12-25 使用者「每天任務做完能開寶相嗎」「就是地圖真的能跑完的」「印章是給跑完的才蓋章」「要有儀式感」）：
+     地圖走完一段（lmPartDone／lmFinish）或整個今日任務做完（todayState.allOK）→ 蓋章＋直接開一個寶箱，一天一次，記 'dfc:日期'（合併時整欄留著） */
+  let dfGot = null;
+  const dfSum = g => (g && g.length ? `<div class="qx-sum" style="margin-top:12px;animation-delay:2.4s"><b class="h">🎁 今天跑完，開一個寶箱</b>${g.map(x => `<div>${x}</div>`).join('')}</div>` : '');
+  const msStage = m => { msCss(); const [x, y] = Manual.spot(m.k); return `<div class="ms-pz">${Manual.puzzle(m.of, m.k, { now: 1, dark: 1 })}<div class="ms-sl" style="left:${x}%;top:${y}%"><div class="sx-im">${SX_DAO}</div>${SX_PUFF}${sxTool(false)}</div></div>`; };
+  function msCss() {
+    if (document.getElementById('msRiteCss')) return; const st = document.createElement('style'); st.id = 'msRiteCss';
+    st.textContent = '.qx-rite.day.sx .ms-pz{position:relative;width:min(50vw,205px);animation:sxPress .34s .98s ease-out}.ms-pz>svg{display:block;width:100%;height:auto;filter:drop-shadow(0 12px 20px rgba(0,0,0,.45))}.mz-now{animation:mzNow .6s .1s cubic-bezier(.3,1.3,.5,1) both}@keyframes mzNow{from{opacity:0;transform:translate(60px,-230px) rotate(18deg)}to{opacity:1;transform:none}}.ms-sl{position:absolute;width:34%;aspect-ratio:1;transform:translate(-50%,-50%)}.ms-sl .sx-im{width:100%;height:100%}.ms-sl .sx-tool{width:104px;margin-left:-52px;bottom:12%}@media (max-height:700px){.qx-rite.day.sx .ms-pz{width:150px}}@media (prefers-reduced-motion:reduce){.mz-now{animation:none}}';
+    document.head.appendChild(st);
+  }
+  function dfRite() {   // 前 5 個章的日子：章早就蓋了，跑完時只開寶箱
+    if (!dfGot) return; const g = dfGot; dfGot = null;
+    qxRite({ cls: 'dfc', seal: lmChest(true), title: '今天跑完了！', ok: '收下獎品', grid: dfSum(g) });
+  }
+  function dayFull(map) {
+    try {
+      if (!lmGameOn() || !Game.lmChest || !window.Compass) return;
+      if (map !== true) { const q = todayState(); if (!q.allOK || !q.didAny) return; }
+      const s = load(), k = 'dfc:' + Compass.today(); if (s[k]) return;
+      s[k] = Date.now(); save(s);
+      const c = Game.lmChest(); dfGot = c ? c.got : null;
+      if (Compass.mark('full')) return;   // 蓋了新的章：stRite 會把寶箱一起放進去
+      const go = () => { if (ysBusy()) return setTimeout(go, 700); dfRite(); };
+      riteTill = Math.max(riteTill, Date.now() + 1500); setTimeout(go, 1300);
+    } catch (e) { /* */ }
+  }
+  window.addEventListener('cnr:today', dayFull);
+  // 6 片拼好：整頁合起來，右下角再蓋一個紅印
+  function msRite(m) {
+    msCss(); const bk = m.of === 'book', T = bk ? '真傳' : '殘頁';
+    const seal = '<svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" rx="9" fill="#c9232b"/><rect x="13" y="13" width="74" height="74" rx="5" fill="none" stroke="#fff1ee" stroke-width="3"/><g font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,serif" font-size="32" font-weight="700" fill="#fff1ee" text-anchor="middle"><text x="67" y="46">秘</text><text x="67" y="79">笈</text><text x="33" y="46">' + T[0] + '</text><text x="33" y="79">' + T[1] + '</text></g></svg>';
+    qxRite({ cls: 'sx msr', stage: `<div class="ms-pz">${Manual.puzzle(m.of, 6, { whole: 1 })}<div class="ms-sl" style="left:80%;top:86%"><div class="sx-im">${seal}</div>${SX_PUFF}${sxTool(false)}</div></div>`, title: bk ? '恭喜拿到武功秘笈！' : '恭喜拿到秘笈殘頁！', ok: bk ? '收下秘笈' : '收下殘頁',
+      sub: bk ? '裡面只有總綱和丹藥，其他頁都是空白。<br>之後每 <b>6</b> 片殘片，再拼成一頁。' : `<b>${m.label}</b>夾進武功秘笈了。${m.all ? '<br>整本都到齊了！' : ''}`, note: '在「我的角色」的儲物袋最上面，點一下就翻開' });
   }
   // 今天的章蓋好了：全畫面蓋章；第 5 個章＝得到傳物羅盤
   function stRite() {
     const C = window.Compass; if (!C || !C.days) return;
     let n = 0; try { n = C.count(); } catch (e) { /* */ } if (!n) return;
-    const need = C.need || 5, k = (n - 1) % need + 1, card = Math.floor((n - 1) / need) + 1, game = lmGameOn(), on = !!(C.activated && C.activated());
-    const got = game && n === need, wait = game && !on && n > need;   // wait：早就集滿、還沒去啟用
+    const game = lmGameOn(), { k, card, need } = C.slot(n, game), on = !!(C.activated && C.activated());   // MANUAL20261225 羅盤之後改成 6 格一張：第 2 張＝武功秘笈，之後每張一份殘頁
+    let ms = null; try { ms = game && window.Manual ? Manual.piece(n) : null; } catch (e) { /* */ }   // 羅盤之後：每個章＝一片殘片
+    const ch = dfGot; dfGot = null;   // 今天跑完了：寶箱跟章一起開
+    const got = game && n === C.need, wait = game && !on && n > C.need && !ms;   // wait：早就集滿、還沒去啟用
     sxCss(); lmCssOn();
     try { localStorage.setItem('lmStpSeen', C.today()); } catch (e) { /* */ }   // 地圖角落的小卡不用再跳一次
-    qxRite({ cls: 'sx stp', stage: sxCard(k, need, card, game && card === 1), n,
-      title: got ? '得到傳物羅盤！' : '蓋章！', ok: got ? '收下羅盤' : '收下這個章',
-      grid: got && window.Gift && Gift.pic ? `<div class="sx-get"><span>${Gift.pic(92)}</span></div>` : '',
+    qxRite({ cls: 'sx stp', stage: ms ? msStage(ms) : sxCard(k, need, card, game && card === 1 ? '🧭' : ''), n, onClose: ms && ms.done ? () => msRite(ms) : null,
+      title: got ? '得到傳物羅盤！' : ms ? (ms.done ? '拼成一頁了！' : `拿到第 ${ms.k} 片殘片！`) : ch ? '今天跑完了！' : '蓋章！', ok: got ? '收下羅盤' : ms ? (ms.done ? '收下這一頁 ▶' : '收下殘片') : ch ? '收下獎品' : '收下這個章',
+      grid: got && window.Gift && Gift.pic ? `<div class="sx-get"><span>${Gift.pic(92)}</span></div>${dfSum(ch)}` : dfSum(ch),
       sub: got ? `<b>${need} 個章集滿了。</b><br>到儲物袋右上角點羅盤，啟用後就能送禮物給朋友。`
-        : wait ? `今天的章蓋好了。<br>你已經集滿 <b>${need}</b> 個章，傳物羅盤在儲物袋右上角等你啟用。`
+        : ms ? (ms.done ? '6 片剛好拼成一個長方形。' : `再跑完 <b>${6 - ms.k}</b> 天，就能拼成${ms.of === 'book' ? '秘笈的封面' : '一頁'}。`)
+        : wait ? `今天的章蓋好了。<br>你已經集滿 <b>${C.need}</b> 個章，傳物羅盤在儲物袋右上角等你啟用。`
         : k === need ? `這張集滿了，已經累積 <b>${n}</b> 天。`
         : `今天的章蓋好了，已經累積 <b>${n}</b> 天。${game && card === 1 ? `<br>再 <b>${need - k}</b> 個章得到 🧭 傳物羅盤` : ''}`,
       note: '一天一個章，漏掉也不會歸零' });
@@ -6706,32 +6743,34 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   function lmStampHtml() {
     const C = window.Compass; if (!C || !C.days) return '';
     let days = []; try { days = (C.days() || []).slice().sort(); } catch (e) { return ''; }
-    const need = C.need || 5, n = days.length, t = C.today ? C.today() : ymd(), today = days.includes(t);   // 章用台灣日期，人在國外也要對得起來
-    const k = n ? ((n - 1) % need) + 1 : 0, card = n ? Math.floor((n - 1) / need) + 1 : 1;   // 這張卡蓋了幾格、第幾張卡（集滿 10 格後從新的一張開始）
+    const n = days.length, t = C.today ? C.today() : ymd(), today = days.includes(t);   // 章用台灣日期，人在國外也要對得起來
+    const { k, card, need } = C.slot(n, lmGameOn());   // 這張卡蓋了幾格、第幾張卡（集滿 10 格後從新的一張開始）
     let seen = ''; try { seen = localStorage.getItem('lmStpSeen') || ''; } catch (e) { /* */ }
     const anim = today && seen !== t; if (anim) try { localStorage.setItem('lmStpSeen', t); } catch (e) { /* */ }
-    const last = card === 1 && lmGameOn() ? '🧭' : '';   // 第 1 張集滿＝傳物羅盤；一般版、第 2 張以後還沒定獎品：一般的章
+    const last = lmGameOn() && card === 1 ? '🧭' : '';
+    let mp = null; try { mp = n && lmGameOn() && window.Manual ? Manual.piece(n) : null; if (mp && mp.done && !today) mp = Manual.info().done ? null : { k: 0, of: 'book' }; } catch (e) { /* */ }   // MANUAL20261225 羅盤之後：小卡改成殘片拼圖
+    if (mp) return `<button class="lm-stp" id="lmStp" type="button" aria-label="秘笈殘片" style="display:flex;align-items:center;gap:6px;padding:4px 7px"><small>秘笈殘片<br><b>${mp.k}</b>/6</small><span style="display:block;width:32px;line-height:0">${Manual.puzzle(mp.of, mp.k)}</span></button>`;   // 第 1 張集滿＝傳物羅盤；一般版、第 2 張以後還沒定獎品：一般的章
     let h = '';
     for (let i = 1; i <= need; i++) {
       const on = i <= k, nx = i === k + 1 && !today;
       h += `<i class="lm-st${on ? ' on' : ''}${on && i === k && anim ? ' new' : ''}${nx ? ' nx' : ''}${i === need && last ? ' end' : ''}">${i === need && last ? `<em>${last}</em>` : ''}${on ? (i === need && last ? '' : '<b>到</b>') : i === need && last ? '' : i}</i>`;
     }
-    return `<button class="lm-stp" id="lmStp" type="button" aria-label="集印章"><small>${card > 1 ? `第 ${card} 張・` : ''}集章 <b>${k}</b>/${need}</small><span>${h}</span></button>`;
+    return `<button class="lm-stp" id="lmStp" type="button" aria-label="集印章"><small>${card > 1 ? `第 ${card} 張・` : ''}集章 <b>${k}</b>/${need}</small><span${need === 6 ? ' style="grid-template-columns:repeat(3,auto)"' : ''}>${h}</span></button>`;
   }
   function lmStampInfo() {
     const C = window.Compass || {}, game = lmGameOn(), ds = (() => { try { return C.days() || []; } catch (e) { return []; } })(), n = ds.length, need = C.need || 5, todayOk = ds.includes(C.today ? C.today() : ymd());
     const w = document.createElement('div'); w.className = 'cnr-dlg';
     w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">📅 集印章</div>
-      <p style="margin:8px 0;line-height:1.6">${C.ruleText ? esc(C.ruleText) : '每天<b>做完學習地圖的任何一關</b>，或<b>今日任務的任何一組</b>，就蓋一個章。一天最多一個，不用連續，漏掉也不會歸零。'}</p>
-      <p style="margin:8px 0;line-height:1.6">${game ? `集滿 ${need} 個章，得到 🧭 <b>傳物羅盤</b>：放在儲物袋右上角，點一下就能送禮物給朋友。` : '每天蓋一個章，看看自己累積了幾天。'}</p>
+      <p style="margin:8px 0;line-height:1.6">${game && n >= need && C.ruleFull ? esc(C.ruleFull) + '，還會開一個寶箱。不用連續，漏掉也不會歸零。' : C.ruleText ? esc(C.ruleText) : '每天<b>做完學習地圖的任何一關</b>，或<b>今日任務的任何一組</b>，就蓋一個章。一天最多一個，不用連續，漏掉也不會歸零。'}</p>
+      <p style="margin:8px 0;line-height:1.6">${game && n >= need ? (window.Manual && (Manual.full() || Manual.info().done) ? '📖 武功秘笈已經全部到齊了！' : '每個章得到一片殘片，6 片拼成一頁：先拼成 📖 <b>武功秘笈</b>的封面，之後拼裡面的每一頁。') : game ? `集滿 ${need} 個章，得到 🧭 <b>傳物羅盤</b>：放在儲物袋右上角，點一下就能送禮物給朋友。` : '每天蓋一個章，看看自己累積了幾天。'}</p>
       <p class="muted small" style="margin:6px 0 10px">目前累積 ${n} 天${!game ? '' : n >= need ? '・🧭 已經得到了！' : `・再 ${need - n} 天`}</p>
       ${todayOk ? '<p class="small" style="margin:0 0 10px;color:#2b8a3e;font-weight:700">✔ 今天的章蓋好了</p>' : ''}
-      ${!todayOk && document.getElementById('lmGo') ? '<button class="btn primary big" style="width:100%;margin-bottom:8px" data-go>▶ 去走今天的一關</button>' : ''}<button class="btn${todayOk ? ' primary' : ''}" style="width:100%" data-x>好</button></div>`;
+      ${!todayOk && document.getElementById('lmGo') ? '<button class="btn primary big" style="width:100%;margin-bottom:8px" data-go>▶ 去走今天的一' + (game && n >= need ? '段' : '關') + '</button>' : ''}<button class="btn${todayOk ? ' primary' : ''}" style="width:100%" data-x>好</button></div>`;
     document.body.appendChild(w);
     w.onclick = e => { if (e.target.closest('[data-go]')) { w.remove(); const g = document.getElementById('lmGo'); if (g) g.click(); return; } if (e.target === w || e.target.closest('[data-x]')) w.remove(); };
   }
   function lmPartDone(d, l, n, steps) {
-    const s = lmSt(), R = lmRec(s, d, l); R.pz = R.pz || {}; R.pz[n] = Date.now(); R.t = Date.now(); save(s); lmStampMark();
+    const s = lmSt(), R = lmRec(s, d, l); R.pz = R.pz || {}; R.pz[n] = Date.now(); R.t = Date.now(); save(s); lmStampMark(); dayFull(true);
     const spin = lmSup(), bonus = lmStreak(d, l, n);
     lmOpen(d, l);
     setTimeout(() => lmPartPop(d, l, n, steps, { spin, bonus }), 400);
@@ -7147,7 +7186,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   }
   function lmFinish(d, l, steps) {
     const s = lmSt(), R = lmRec(s, d, l), first = !R.fin;
-    if (first) { R.fin = Date.now(); save(s); lmStampMark(); }   // 第一次走完才蓋；重走已經走完的課不蓋
+    if (first) { R.fin = Date.now(); save(s); lmStampMark(); dayFull(true); }   // 第一次走完才蓋；重走已經走完的課不蓋
     // 獎勵（2026-12-21 使用者）：每一課第一次走完，直接開 1 次寶箱（送 1 把鑰匙＋寶箱一定在，照一般寶箱的掉落）；一般版沒有寶箱，只有完成畫面
     let chest = null;
     try { if (first && typeof Game !== 'undefined' && Game.lmChest && (!Game.on || Game.on())) chest = Game.lmChest(); } catch (e) { /* */ }
