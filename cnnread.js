@@ -2902,6 +2902,10 @@
     screen(`<div class="stack" id="cnrList">${head}<div class="novel-wrap"><button class="novel-fs" id="novelFs" type="button">⛶ 全螢幕</button><iframe id="novelFrame" src="https://wordshu-novel.pages.dev/" title="國高中小說" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '閱讀' });
     bindHead('novel');
     novelGate();
+    { const fit = () => { const f = document.getElementById('novelFrame'); if (!f || !f.closest('.novel-wrap')) { removeEventListener('resize', fit); return; }   // GM1225
+        f.style.height = f.style.minHeight = ''; if (innerWidth <= 700 || f.closest('.novel-full')) return;
+        const o = document.documentElement.scrollHeight - innerHeight; if (o > 0 && f.offsetHeight - o >= 420) { f.style.minHeight = '0'; f.style.height = (f.offsetHeight - o) + 'px'; } };
+      fit(); setTimeout(fit, 600); addEventListener('resize', fit); }
     // 全螢幕看小說（2026-12-18 使用者）：小說框蓋滿整個畫面，右上角「✕ 結束全螢幕」；電腦和 Android 另外叫瀏覽器全螢幕，iPhone 只蓋滿畫面
     const fsB = document.getElementById('novelFs'), wrap = fsB && fsB.parentElement;
     if (fsB) {

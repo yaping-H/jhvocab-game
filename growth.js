@@ -732,7 +732,7 @@
       return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">${rk ? `第 <b>${rk}</b> 名` : "還沒上榜"}</span></div>${join}</div>`;
     };
     async function fetchB(b) {
-      let r; try { r = await opts.hero(b.k === "talent" ? { act: "top" } : { act: "top", board: b.k }); } catch (e) { r = { status: 0 }; }
+      let r; try { r = await Promise.race([opts.hero(b.k === "talent" ? { act: "top" } : { act: "top", board: b.k }), new Promise((z) => setTimeout(() => z({ status: 0 }), 12000))]); } catch (e) { r = { status: 0 }; }   // GM1225
       if (b.k !== "talent" && r && r.status === 200 && r.board !== b.k) r = { status: 404 };   // 雲端還沒改：回的是舊榜
       if (r && (r.status === 404 || r.status === 400 && r.error === "act")) r = { status: 404 };
       got[b.k] = r; return r;

@@ -16,6 +16,7 @@
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const zhO = (z) => { const t = zh1(z), c = t.split(/\s*[|｜\/]?\s*(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|det|int)\.(?:\s|$|(?=[\u3400-\u9fff（(]))/i)[0].trim(); return c || t; };   // GM1225
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // first meaning only, without the part of speech (vt. n. a. …), so the choices don't give the answer away
   const zh1 = (z) => String(z || "").split(/\n|；|;/)[0].trim().replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, "").trim() || String(z || "").trim();
@@ -153,7 +154,7 @@
 
   // 4 options: the answer + 3 others (prefer the same first letter for English words)
   function options(P, w, key) {
-    const val = (x) => (key === "zh" ? zh1(x.zh) : x.w);
+    const val = (x) => (key === "zh" ? zhO(x.zh) : x.w);
     const right = val(w), seen = new Set([right.toLowerCase()]);
     // 意思重疊（也算對）的不要：每個意思拆開，一樣、包含、或有兩個字連在一起相同就算重疊
     const sens = (x) => String(x.zh || "").split(/\n|；|;|，|,|、|\//).map((t) => t.replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, "").replace(/[（(][^）)]*[）)]/g, "").replace(/[^\u3400-\u9fff]/g, "")).filter(Boolean);
@@ -339,7 +340,7 @@
             await say(); await sleep(400); res(!miss);
           } else {   // 選錯：顯示那個選項的意思
             miss = true; missed(P); b.classList.add("bad");
-            const x = P.pool.find((y) => (mode === "zh" ? zh1(y.zh) : y.w) === b.dataset.v);
+            const x = P.pool.find((y) => (mode === "zh" ? zhO(y.zh) : y.w) === b.dataset.v);
             if (x && !b.dataset.shown) { b.dataset.shown = 1; b.lastChild.textContent = mode === "zh" ? `${b.dataset.v}（${x.w}）` : `${b.dataset.v}（${zh1(x.zh)}）`; }
           }
         };
@@ -363,6 +364,7 @@
         if (mode === "cons") opts = shuffle(opts);
         const tried = wrongs[blanks[pos]] || new Set();   // 這一格選錯過的字母變灰、不能再按
         letters.innerHTML = opts.map((c) => `<button data-v="${c}" ${tried.has(c) ? 'disabled class="no"' : ""}>${c}</button>`).join("");
+        { const hh = q.querySelector(".pr-hint"); if (hh && /^剩兩個字母/.test(hh.textContent)) hh.textContent = mode === "vowel" ? "依序填入母音（可以直接按鍵盤 A E I O U）" : "依序填入子音（可以直接按鍵盤字母）"; }   // GM1B1225
       };
       fill();
       if (mode === "vowel") say3(); else say();
@@ -391,8 +393,10 @@
         };
         letters.onclick = (e) => { const b = e.target.closest("button"); if (b) pick(b.dataset.v, b); };
         P.onKey = (k) => { if (/^[a-z]$/i.test(k)) { const v = k.toLowerCase(); const btn = letters.querySelector(`[data-v="${v}"]`); if (mode === "vowel" ? VOW.includes(v) : btn) pick(v, btn); } };
-        P.hint = () => {   // 💡 提示：直接給目前這一格
+        P.hint = () => {   // 💡 提示：第一次只留兩個字母，再按才填上這一格（GM1225）
           if (P.locked) return; miss = true; missed(P);
+          { const want = chars[blanks[pos]].toLowerCase(), left = [...letters.querySelectorAll("button")].filter((x) => !x.disabled && x.dataset.v !== want);
+            if (left.length > 1) { const tr = (wrongs[blanks[pos]] = wrongs[blanks[pos]] || new Set()); shuffle(left).slice(1).forEach((x) => { tr.add(x.dataset.v); x.disabled = true; x.classList.add("no"); }); const hh = q.querySelector(".pr-hint"); if (hh) hh.textContent = "剩兩個字母，選一個；再按提示就直接填上"; return; } }
           const b = q.querySelector(`.b[data-i="${blanks[pos]}"]`); b.textContent = chars[blanks[pos]]; b.classList.remove("next"); b.classList.add("shown");
           pos++;
           if (pos < blanks.length) return fill();

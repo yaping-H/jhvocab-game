@@ -332,11 +332,18 @@ const Tank = (() => {
 
   /* ---------------- 活動（靈魚池右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
   const EVENTS = [
-    { id: 'music', icon: '🎵', n: '靈魚池音樂會', d: '20,000 金幣（金幣不夠也可以用靈石付）或 1 張特級活動券（一般活動券不能用）。音樂結束，缸裡每條魚都會照自己的機率吐一個寶物！打開你的喇叭，快來參加！', p: 20000, tk2: 1, run: () => playMusic(15, partyDrop) },
+    { id: 'music', icon: '🎵', n: '靈魚池音樂會', get d() { return (twDay() <= '2026-12-27' ? '1 張特級活動券（一般活動券不能用），限時到 12/27（日）24:00 也可以用 20,000 金幣（金幣不夠可用靈石付）。' : '1 張特級活動券（一般活動券不能用）。') + '音樂結束，缸裡每條魚都會照自己的機率吐一個寶物！打開你的喇叭，快來參加！一天最多 5 場。'; }, p: 20000, tk2: 1, lim: 5, coinUntil: '2026-12-27', run: () => playMusic(15, partyDrop) },
     // 自動餵食器（2026-12-21 使用者）：1 張一般活動券，只限今天
     { id: 'autofeed', icon: '🧚', n: '仙級自動餵食器', d: '用 1 張活動券，今天一整天（到 23:59）魚一餓就會自動餵，魚照樣長大。明天就失效，要再用一張。', tkOnly: 1 },
   ];
   const tk = () => (Game.tickets ? Game.tickets() : 0);
+  // 每天場數上限（MCLIM20261225 使用者「靈魚池演唱會 一天限五次」）：T.mc = {d: 台灣日期, n: 今天開了幾場}，換裝置也一起算（sync.js mergeTank 同一天取大的）
+  const evUsed = e => (e.lim && T.mc && T.mc.d === twDay() ? +T.mc.n || 0 : 0);
+  const evFull = e => !!e.lim && evUsed(e) >= e.lim;
+  const evCount = e => { if (!e.lim) return; const d = twDay(); T.mc = { d, n: (T.mc && T.mc.d === d ? +T.mc.n || 0 : 0) + 1 }; save(); };
+  const evFullMsg = e => `今天的 ${e.lim} 場「${e.n}」都開過了，明天再來！`;
+  // 金幣參加限時（使用者 12-25「限時到周日 周一開始這個活動就不能用錢換了」）：coinUntil 那天（台灣日期）過完就只收活動券
+  const evCoin = e => e.p && (!e.coinUntil || twDay() <= e.coinUntil);
   const tk2 = () => (Game.tickets2 ? Game.tickets2() : 0);   // 特級活動券（每天累計練完 3 組、其中有複習，送 1 張；2026-12-21 使用者）
   // 音樂會結束：缸裡每條魚（沒有餓到躺平的）照自己的機率吐 1 個寶物到缸底（2026-12-15 使用者）
   function partyDrop() {
@@ -381,11 +388,12 @@ const Tank = (() => {
     const el = document.createElement('div'); el.id = 'fkEvPop'; el.className = 'fk-evpop';
     const btns = (e, i) => e.tkOnly ? (afOn() ? '<button class="btn small-btn" disabled>今天已啟用 ✓</button>'
         : `<button class="btn primary small-btn" data-evt="${i}" ${tk() ? '' : 'disabled'}>${tk() ? '🎟️ 用 1 張活動券' : '沒有活動券'}</button>`)
-      : `<button class="btn primary small-btn" data-ev="${i}" ${Game.canPay(e.p) ? '' : 'disabled'}>${Game.canPay(e.p) ? '💰 參加' : Game.lack(e.p)}</button>
-      ${e.tk2 ? (tk2() ? `<button class="btn small-btn" data-evt2="${i}">🎫 用特級活動券</button>` : '<button class="btn small-btn fk-need2" disabled>需要特級活動券<small>每天累計 3 組（含複習）送</small></button>')
+      : evFull(e) ? `<button class="btn small-btn" disabled>今天 ${e.lim} 場都開過了<small>明天再來</small></button>`
+      : (!evCoin(e) ? '' : `<button class="btn primary small-btn" data-ev="${i}" ${Game.canPay(e.p) ? '' : 'disabled'}>${Game.canPay(e.p) ? '💰 參加' : Game.lack(e.p)}${e.coinUntil ? '<small style="display:block;white-space:normal;font-weight:400;max-width:6.5em;margin:0 auto">金幣限時到 12/27（日）</small>' : ''}</button>`)
+      + `${e.tk2 ? (tk2() ? `<button class="btn small-btn" data-evt2="${i}">🎫 用特級活動券</button>` : '<button class="btn small-btn fk-need2" disabled>需要特級活動券<small>每天累計 3 組（含複習）送</small></button>')
         : tk() ? `<button class="btn small-btn" data-evt="${i}">🎟️ 用活動券</button>` : ''}`;
     el.innerHTML = `<div class="fk-evbox"><h3>🎉 現在的活動</h3>${EVENTS.map((e, i) => `<div class="fk-evrow"><span class="fk-evic">${e.icon}</span>
-      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>${e.tkOnly ? `你有 🎟️ 活動券 ${tk()} 張` : `你有 💰 ${fmt(Game.coins())}、${LS.html(Game.ls())}、🎟️ 活動券 ${tk()} 張、🎫 特級活動券 ${tk2()} 張`}</small></div>
+      <div class="fk-evtx"><b>${e.n}</b><small>${e.d}</small><small>${e.tkOnly ? `你有 🎟️ 活動券 ${tk()} 張` : `你有 💰 ${fmt(Game.coins())}、${LS.html(Game.ls())}、🎟️ 活動券 ${tk()} 張、🎫 特級活動券 ${tk2()} 張`}</small>${e.lim ? `<small>今天開了 ${evUsed(e)} / ${e.lim} 場</small>` : ''}</div>
       <div class="fk-evbtns">${btns(e, i)}</div></div>`).join('')}
       <div class="row" style="justify-content:center"><button class="btn ghost" id="fkEvClose">關閉</button></div></div>`;
     document.body.appendChild(el);
@@ -393,10 +401,12 @@ const Tank = (() => {
     el.querySelector('#fkEvClose').onclick = () => el.remove();
     el.querySelectorAll('[data-ev]').forEach(b => (b.onclick = () => {
       const e = EVENTS[+b.dataset.ev];
+      if (evFull(e)) { toast(evFullMsg(e), 2500); return; }
+      if (!evCoin(e)) { toast('金幣參加已經結束，請用特級活動券', 2500); el.remove(); return; }
       if (!confirm(`要花 ${fmt(e.p)} 金幣參加「${e.n}」嗎？
 （你現在有 ${fmt(Game.coins())} 金幣）`)) return;
       if (!Game.pay(e.p)) return;
-      el.remove(); e.run();
+      evCount(e); el.remove(); e.run();
     }));
     el.querySelectorAll('[data-evt]').forEach(b => (b.onclick = () => {   // 活動券（以前叫對戰券）：一張換參加一次（2026-12-15 使用者）
       const e = EVENTS[+b.dataset.evt];
@@ -412,9 +422,10 @@ const Tank = (() => {
     }));
     el.querySelectorAll('[data-evt2]').forEach(b => (b.onclick = () => {   // 特級活動券
       const e = EVENTS[+b.dataset.evt2];
+      if (evFull(e)) { toast(evFullMsg(e), 2500); return; }
       if (!confirm(`要用 1 張特級活動券參加「${e.n}」嗎？（你有 ${tk2()} 張）`)) return;
       if (!Game.useTicket2 || !Game.useTicket2()) return;
-      el.remove(); e.run();
+      evCount(e); el.remove(); e.run();
     }));
   }
   // 靈魚池音樂：網頁自己用聲音合成（不用音樂檔，沒有版權問題）：慢慢的五聲音階琶音＋柔和的和弦
@@ -605,7 +616,8 @@ const Tank = (() => {
       if (TGEM[g.sp]) { T.gems[g.sp] = (T.gems[g.sp] || 0) + 1; (T.gemN = T.gemN || {})[g.sp] = (T.gemN[g.sp] || 0) + 1; }   // 淬鍊用寶石（新撿的）
       save();
       const r = el.getBoundingClientRect(), t = $('#fkTank').getBoundingClientRect();
-      fx(r.left - t.left, r.top - t.top - 10, [g.k === 'coin' ? `+${fmt(g.a)}` : `+1 ${lsGrade(g.a)}`, ...(TGEM[g.sp] ? [`+1 ${GEM[g.sp][0]}`] : [])]);
+      fx(r.left - t.left, r.top - t.top - 10, [g.k === 'coin' ? `+${fmt(g.a)}` : `+1 ${lsGrade(g.a)}`]);
+      if (TGEM[g.sp]) fx(r.left - t.left, r.top - t.top - 40, [`+1 ${GEM[g.sp][0]}`]);   // 寶石那行放高一點，兩行不會疊在一起（12-25）
       if (TGEM[g.sp]) { const gb = $('#fkGems'); if (gb) gb.innerHTML = gemBar(); }
       el.remove();
       if (g.k === 'coin') tone2([[1568, 0, 0.07], [2093, 0.07, 0.18]]); else tone2([[1319, 0, 0.1], [1760, 0.1, 0.12], [2637, 0.22, 0.3]]);

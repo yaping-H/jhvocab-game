@@ -2544,7 +2544,7 @@ window.Gram = (() => {
       <details class="gr-yu small"><summary><b>${lvName(L)}</b>${L < 10 ? `・還差 ${nextNeed()} 招` : ''}<span class="gr-sm">說明</span></summary>每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。練熟的招越多，<b>御字術</b>層數越高（國中 64 招到第 6 層，高中練完才走完 10 層）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>${lvName(L)}</b>（已練熟 ${movesDone()} 招${L < 10 ? `，下一層需 ${LV_NEED[L]} 招，還差 ${nextNeed()} 招` : ''}）</details>
       ${(() => { const Y = YI(), t = Y && window.CnnRead && CnnRead.ysLine ? CnnRead.ysLine() : ''; return t ? `<div class="small" style="margin:4px 0;color:#1c3f8a">⏳ ${t}</div>` : ''; })()}
       <div class="gr-ver" style="flex-wrap:wrap"><span class="small muted" style="white-space:nowrap">課本版本：</span>${Object.entries(VERS).map(([k, n]) => `<button class="btn ${k === v ? 'primary' : ''}" style="white-space:nowrap;flex:0 0 auto" data-v="${k}">${n}</button>`).join('')}</div>
-      <div class="gr-qm"><span class="small muted">練習模式</span><br>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
+      <div class="gr-qm"><span class="small muted">練習模式（總複習、補練用）</span><!--GM1225--><br>${MODES.map(([k, n]) => `<button class="btn ${qm()[k] ? 'primary' : ''}" data-qm="${k}">${n}</button>`).join('')}</div>
       <div class="gr-bks">${bks.map(k => `<button data-gbk="${k}" class="${k === bk ? 'on' : ''}">${bkName(k)}${bkDue.has(k) ? '<i title="有該複習的招式"></i>' : ''}</button>`).join('')}</div>
       <div class="stack" style="gap:8px">${html}</div>
       <p class="muted small" style="margin:0">照${VERS[v]}的課次排。</p>`;

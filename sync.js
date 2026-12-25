@@ -159,7 +159,11 @@
     const have = new Set([...(N.fish || []), ...(N.box || [])].map(id));   // 收納箱（2026-12-19）：收起來／拿出來的魚不會因為合併又多一條
     const add = (O.fish || []).filter(f => !have.has(id(f))), addB = (O.box || []).filter(f => !have.has(id(f)));
     // 光陰沙的加速（2026-12-21）：hgs 開始、hgb 結束時間，用結束比較晚的那份
-    const hg = (+O.hgb || 0) > (+N.hgb || 0) ? { hgs: O.hgs, hgb: O.hgb } : null;
+    const hg0 = (+O.hgb || 0) > (+N.hgb || 0) ? { hgs: O.hgs, hgb: O.hgb } : null;
+    // 靈魚池演唱會每天場數（MCLIM20261225）：同一天取大的、不同天用比較新的日期，換裝置不會歸零
+    const mn = N.mc || {}, mo = O.mc || {};
+    const mc = mo.d && (!mn.d || mo.d > mn.d || (mo.d === mn.d && (+mo.n || 0) > (+mn.n || 0))) ? { mc: { d: mo.d, n: +mo.n || 0 } } : null;
+    const hg = hg0 || mc ? { ...(hg0 || {}), ...(mc || {}) } : null;
     if (!add.length && !addB.length) return hg ? { ...N, ...hg } : N;
     return { ...N, fish: [...(N.fish || []), ...add], box: [...(N.box || []), ...addB], seq: Math.max(N.seq || 0, O.seq || 0), ...(hg || {}) };
   }
