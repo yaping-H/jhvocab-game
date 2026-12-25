@@ -2966,7 +2966,7 @@ window.Gram = (() => {
         if (!right) b.classList.add('wrong');
         lastSay = x.ex ? Promise.resolve() : sayP(q.includes('___') ? q.replace(/___/, opts[0]).replace(/ — /, '. ') : opts[0]);
         fb(right, why, right ? '' : opts[0]);
-        if ((x.ex || !right) && pf) root.querySelector('.gr-why')   /* GM3_1225：答錯也附法卡 */.insertAdjacentHTML('beforeend', `<div class="gr-exc"><b>📖 ${esc(pf.n)}</b><div class="gr-cp">${pf.p}</div></div>`);   // 段考題：答完附上這一式的法卡（不含例句）
+        if ((x.ex || (!right && x.mix)) && pf) root.querySelector('.gr-why')   /* GM5_1225：文法總測驗答錯不會回法卡，所以附在這裡；其他地方答錯會回法卡，不重複 */.insertAdjacentHTML('beforeend', `<div class="gr-exc"><b>📖 ${esc(pf.n)}</b><div class="gr-cp">${pf.p}</div></div>`);   // 段考題：答完附上這一式的法卡（不含例句）
       }));
     } else if (x[0] === 'order') {
       const [, sent, why] = x, words = sent.split(' '), pick = [];

@@ -2903,8 +2903,7 @@
     bindHead('novel');
     novelGate();
     { const fit = () => { const f = document.getElementById('novelFrame'); if (!f || !f.closest('.novel-wrap')) { removeEventListener('resize', fit); return; }   // GM1225
-        f.style.height = f.style.minHeight = ''; if (innerWidth <= 700 || f.closest('.novel-full')) return;
-        const o = document.documentElement.scrollHeight - innerHeight; if (o > 0 && f.offsetHeight - o >= 420) { f.style.minHeight = '0'; f.style.height = (f.offsetHeight - o) + 'px'; } };
+        if (window.__rdFit) window.__rdFit(); };
       fit(); setTimeout(fit, 600); addEventListener('resize', fit); }
     // 全螢幕看小說（2026-12-18 使用者）：小說框蓋滿整個畫面，右上角「✕ 結束全螢幕」；電腦和 Android 另外叫瀏覽器全螢幕，iPhone 只蓋滿畫面
     const fsB = document.getElementById('novelFs'), wrap = fsB && fsB.parentElement;
@@ -4204,6 +4203,35 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     document.addEventListener('load', e => { const f = e.target; if (f && (f.id === 'novelFrame' || f.id === 'examFrame')) f.classList.add('ld1'); }, true); }
   // GM3_1225：手機練習時，🎁 放在單字左邊的空位（不蓋右邊的題號和語速）；單字太長放不下就照舊
   const cfWord = (play, w) => { if (innerWidth > 700) return null; const o = play.querySelector('.pr-word, .pr-blanks'); if (!o || !o.offsetParent) return null; const g = document.createRange(); g.selectNodeContents(o); const r = g.getBoundingClientRect(); return r.width && r.left > w + 16 && r.top > 60 ? r.top - 4 : null; };
+  // GM5_1225（使用者 12-25 選「改成小紅點」）：魚缸、商店、英雄榜不再跳文字泡泡，有新消息時按鈕右上角亮一個紅點，點過就消失（魚餓了：點過今天就不再亮）
+  { const st = document.createElement('style'); st.textContent = `#evtTip,#shopTip,#heroTip{display:none!important}
+  #coinHud.shopnew,#hdRealm.heronew,.tank-hud.evt,.tank-hud.hung,#topbar .tank-hud.evt,#topbar .tank-hud.hung{animation:none!important;position:relative;overflow:visible!important}
+  #coinHud.shopnew::after,#hdRealm.heronew::after,.tank-hud.evt::after,body:not(.hg-seen) .tank-hud.hung::after{content:"";position:absolute;inset:-4px -4px auto auto!important;width:12px!important;height:12px!important;min-width:0;min-height:0;transform:none;margin:0;border-radius:50%;background:#e03131;border:2px solid #fff;box-sizing:border-box;pointer-events:none}`; document.head.appendChild(st);
+    const day = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), hg = () => { try { document.body.classList.toggle('hg-seen', localStorage.getItem('jhvocab:hgseen') === day()); } catch (e) { /* */ } };
+    hg(); setInterval(hg, 60000);
+    document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.tank-hud'); if (!t) return; try { if (t.classList.contains('evt')) { localStorage.setItem('jhvocab-game:evtseen', 'fish1'); t.classList.remove('evt'); } if (t.classList.contains('hung')) { localStorage.setItem('jhvocab:hgseen', day()); hg(); } } catch (er) { /* */ } }, true); }
+  // GM5_1225：閱讀區不要像塞在小框裡 → 寬度用滿視窗、高度貼到底（外面不再捲動）；打開故事時先收起「國中短文／高中短文…」那排，按「← 目錄」就回來
+  { const st = document.createElement('style'); st.textContent = `.novel-wrap.rd-bleed{max-width:none!important}body.rd-in .novel-wrap.rd-bleed{margin-top:12px}.novel-wrap.rd-bleed #novelFrame{border-radius:0;min-height:0}body.rd-in .rd-seg{display:none!important}`; document.head.appendChild(st);
+    let key = '', hello = false;
+    const fit = () => {
+      const f = document.getElementById('novelFrame'), w = f && f.closest('.novel-wrap');
+      if (!w) { key = ''; document.body.classList.remove('rd-in'); return; }
+      const clear = () => { w.classList.remove('rd-bleed'); w.style.width = w.style.marginLeft = w.style.marginBottom = f.style.height = f.style.minHeight = ''; key = ''; };
+      if (w.classList.contains('novel-full')) { if (w.classList.contains('rd-bleed')) clear(); return; }
+      if (!w.offsetParent) return;
+      const box = w.parentElement.getBoundingClientRect(), top = Math.round(f.getBoundingClientRect().top + scrollY), W = document.documentElement.clientWidth, H = innerHeight;
+      const k = [Math.round(box.left), Math.round(box.width), top, W, H].join(); if (k === key && w.classList.contains('rd-bleed')) return;
+      for (let n = w.nextElementSibling; n; n = n.nextElementSibling) if (n.offsetHeight && getComputedStyle(n).position !== 'fixed') return;   // 下面還有東西：照舊
+      const cs = getComputedStyle(w.parentElement), inL = box.left + parseFloat(cs.paddingLeft || 0) + parseFloat(cs.borderLeftWidth || 0);
+      w.classList.add('rd-bleed'); w.style.width = W + 'px'; w.style.marginLeft = -Math.round(inL) + 'px'; w.style.marginBottom = '0px';
+      const h = Math.max(420, H - top); f.style.minHeight = '0'; f.style.height = h + 'px';
+      const over = document.documentElement.scrollHeight - Math.max(H, top + h); if (over > 0) w.style.marginBottom = -over + 'px';
+      key = k;
+    };
+    window.__rdFit = fit; setInterval(fit, 300); addEventListener('resize', fit);
+    const inside = on => { document.body.classList.toggle('rd-in', on); key = ''; fit(); };
+    addEventListener('message', e => { const f = document.getElementById('novelFrame'); if (f && e.source === f.contentWindow && e.data && e.data.type === 'wordshu-quiz-hello') { hello = true; inside(true); } });
+    document.addEventListener('load', e => { if (e.target && e.target.id === 'novelFrame') { inside(hello); hello = false; } }, true); }
   (function chestFloat() {
     const st = document.createElement('style');
     st.textContent = `#chestFloat { position:fixed; z-index:50; display:flex; flex-direction:column; align-items:center; gap:2px; background:rgba(255,255,255,.92); border:2px solid #f0c14b; border-radius:14px; padding:6px 8px 5px; box-shadow:0 4px 12px rgba(0,0,0,.12); font:800 14px/1 sans-serif; color:#7a4b00; cursor:pointer; user-select:none; }
