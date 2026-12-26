@@ -2474,7 +2474,7 @@
       if (!mp4NoRng(u)) { bl = null; v.src = u; return; }
       const q = bl = { u, seek: null, play: false };
       if (v.getAttribute('src')) { try { v.pause(); } catch (e) { /* */ } }
-      const fin = x => { if (bl !== q) return; bl = null; v.addEventListener('loadedmetadata', () => { if (q.seek != null) { try { v.currentTime = q.seek; } catch (e) { /* */ } } if (q.play) { const r = v.play(); if (r && r.catch) r.catch(() => {}); } }, { once: true }); v.src = x; v.load(); };
+      const fin = x => { if (bl !== q) return; bl = null; v.addEventListener('loadedmetadata', () => { if (q.seek != null) { try { v.currentTime = q.seek; } catch (e) { /* */ } } if (q.play) { const r = v.play(); if (r && r.catch) r.catch(() => ldHide()); } }, { once: true }); v.src = x; v.load(); };
       mp4Blob(u).then(fin, () => fin(u));   // 抓不到就照舊直接播
     };
     v.id = el.id; setSrc(mp4Of(ytId));
@@ -2488,7 +2488,12 @@
     v.addEventListener('loadedmetadata', () => { if (v.paused && v.currentTime === 0 && !started) { peek = Math.min(1.5, (v.duration || 4) / 4); v.currentTime = peek; } });
     v.addEventListener('play', () => { if (peek >= 0 && Math.abs(v.currentTime - peek) < 0.1) v.currentTime = 0; peek = -1; });
     v.addEventListener('timeupdate', () => { if (end != null && v.currentTime >= end - 0.05) { end = null; v.pause(); } });
-    v.addEventListener('playing', () => { started = true; });
+    v.addEventListener('playing', () => { started = true; ldHide(); });
+    // LDN1_20261226 還沒開始播（慢網路在抓檔）：0.5 秒後顯示「載入中…」，開始播／暫停／出錯就收掉
+    let ldT = 0, ldE = null;
+    let ldX = 0; function ldHide() { clearTimeout(ldT); ldT = 0; clearInterval(ldX); ldX = 0; if (ldE) { ldE.remove(); ldE = null; } }
+    function ldShow() { if (ldT || ldE || (!bl && !v.paused && v.readyState >= 3)) return; ldT = setTimeout(() => { ldT = 0; if (ldE || (!bl && !v.paused && v.readyState >= 3) || !v.isConnected) return; ldE = document.createElement('div'); ldE.setAttribute('role', 'status'); ldE.style.cssText = 'position:fixed;left:50%;top:38%;transform:translateX(-50%);z-index:2147483000;background:rgba(17,24,39,.88);color:#fff;font-size:18px;font-weight:700;padding:12px 20px;border-radius:14px;pointer-events:none;box-shadow:0 4px 18px rgba(0,0,0,.3)'; ldE.textContent = /\.(mp3|m4a|aac|wav)(\?|$)/i.test(String(OWNMP4[cur] || '')) ? '🎧 聲音載入中…' : '⏳ 影片載入中…'; const fe = document.fullscreenElement || document.webkitFullscreenElement; (fe && fe.tagName !== 'VIDEO' ? fe : document.body).appendChild(ldE); const t9 = Date.now(); ldX = setInterval(() => { if (!v.isConnected || Date.now() - t9 > 90000) ldHide(); }, 1000); }, 500); }
+    v.addEventListener('error', ldHide); v.addEventListener('pause', () => { if (!bl) ldHide(); });
     v.addEventListener('ended', () => { if (onEnd) onEnd(); });
     v.addEventListener('error', () => { if (!started) { mp4Bad.add(cur); if (onFail) onFail(); } });
     // 影片還沒載好又換了字：只有最後一次算（以前會跳回前一個字的那一段）
@@ -2503,11 +2508,11 @@
       getCurrentTime: () => (bl && bl.seek != null ? bl.seek : v.currentTime),
       getPlayerState: () => (bl ? (bl.play ? 3 : 2) : v.ended ? 0 : v.paused ? 2 : 1),
       seekTo: x => { if (bl) { bl.seek = +x || 0; return; } try { v.currentTime = +x || 0; } catch (e) { /* */ } },
-      playVideo: () => { if (bl) { bl.play = true; if (!v.getAttribute('src')) { try { v.load(); } catch (e) { /* */ } } return; }   /* RG1b_20261226 iPhone 解鎖 */ const q = v.play(); if (q && q.catch) q.catch(() => {}); },
-      pauseVideo: () => { if (bl) bl.play = false; v.pause(); },
+      playVideo: () => { ldShow(); if (bl) { bl.play = true; if (!v.getAttribute('src')) { try { v.load(); } catch (e) { /* */ } } return; }   /* RG1b_20261226 iPhone 解鎖 */ const q = v.play(); if (q && q.catch) q.catch(() => ldHide()); },
+      pauseVideo: () => { ldHide(); if (bl) bl.play = false; v.pause(); },
       loadVideoById: o => { const s0 = +o.startSeconds || 0; end = o.endSeconds != null ? +o.endSeconds : null; at(o.videoId, s0, true); },
       cue: (id, s0) => { end = null; v.pause(); at(id, +s0 || 0, false); },   // B1_20261225：停在這個字的那一段，先不播
-      destroy: () => { bl = null; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* */ } },
+      destroy: () => { ldHide(); bl = null; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* */ } },
     };
     return Promise.resolve(A);
   }
@@ -3438,6 +3443,7 @@
         <div><div class="cv-en">${(k = 0, sentHtml(s))}</div><div class="cv-zh">${esc(s[4])}</div></div></div>`).join('');
       const n = Object.values(load().vadd || {}).filter(v => v.lid === d.id).length;
       document.getElementById('cvCnt').textContent = n ? `這部已加 ${n} 個生字` : '';
+      if (sp && sp.lm && !sp.v.ri && sp.v.vid !== sp.v.id && !sp.v.st) { const a = [], T0 = sp.v.t0 || 0, T1 = sp.v.t1 == null ? Infinity : sp.v.t1; d.sents.forEach((x, i) => { if (+x[1] >= T0 - 0.3 && +x[1] < T1 - 0.05) a.push(i); }); const L = sp.v.les && spSegList[sp.v.les.id]; if (a.length) sp.v = { ...sp.v, ri: [a[0], a[a.length - 1]], pm: sp.v.pm || (L ? L.length : 1) }; }   /* VFS1_20261226 切段的完整影片也只列今天這段 */
       if (sp && sp.lm && sp.v.ri) lmTdpCut(sp);   // FX7_TDP1_20261226 地圖：只列今天這一段
     };
     draw();
