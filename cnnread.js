@@ -1760,7 +1760,7 @@
     s = s || load();
     const day = {}, add = (d, v) => { if (d && v) day[d] = (day[d] || 0) + v; };
     let spk = 0; for (const v of Object.values(s.spk || {})) if (Array.isArray(v)) spk += v.length;
-    const spkN = spk; let spwN = 0; for (const [k, v] of Object.entries(s.spw || {})) if (Array.isArray(v)) { const a = (s.spk || {})[k] || []; spwN += v.filter(i => !a.includes(i)).length; } spk += spwN / 2;   // SPW1_20261225
+    const spkN = spk; let spwN = 0; for (const [k, v] of Object.entries(s.spw || {})) if (Array.isArray(v)) { if (k.startsWith('rdk:')) { const id = k.slice(4, k.lastIndexOf('~')), a = (s.spk || {})[id] || [], b = (s.spw || {})[id] || []; spwN += v.filter(i => !a.includes(i) && !b.includes(i)).length; continue; }   /* FX7_TDP1_20261226 按「讀完了」給的 2 點 */ const a = (s.spk || {})[k] || []; spwN += v.filter(i => !a.includes(i)).length; } spk += spwN / 2;   // SPW1_20261225
     const fd = (s.gram || {}).fd || {}, fx = (s.gram || {}).fx || {}, gfN = Object.keys(fd).filter(k => fd[k]).length, gf = gfN + Object.keys(fx).filter(k => fx[k] && !fd[k]).length / 2;   // GX1_20261225：直接測驗答對、還沒逐式練的算半式（1 點）；gfN＝真的練完幾式
     let gr = 0;
     for (const dv of Object.values(s.pt || {})) for (const [d, o] of Object.entries(dv || {})) { if (!o) continue; add(d, (+o.s || 0) + 2 * (+o.gf || 0) + (+o.gr || 0)); gr += +o.gr || 0; }
@@ -3436,11 +3436,13 @@
         <div><div class="cv-en">${(k = 0, sentHtml(s))}</div><div class="cv-zh">${esc(s[4])}</div></div></div>`).join('');
       const n = Object.values(load().vadd || {}).filter(v => v.lid === d.id).length;
       document.getElementById('cvCnt').textContent = n ? `這部已加 ${n} 個生字` : '';
+      if (sp && sp.lm && sp.v.ri) lmTdpCut(sp);   // FX7_TDP1_20261226 地圖：只列今天這一段
     };
     draw();
     const spHi = sp ? spCards(sp) : null;
     if (d.im) lmStImg(d, sp, me);
     spkH = spkSetup({ d, id, me, sp, box: document.getElementById('cvBox'), sents: document.getElementById('cvSents'), auto: spkAuto });
+    if (sp && sp.lm) lmRdkAdd(sp, me, () => spkH);   // FX7_RDS1_20261226 只有從學習地圖進來才有
     const fsb = document.getElementById('cvFs'), capF = document.getElementById('cvCapF');
     if (fsb) fsb.onclick = () => fsToggle(document.getElementById('cvBox'));
     if (capF) capF.onclick = e => { const w = e.target.closest('.cv-w'); if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, () => { draw(); capDraw(cur); }); };
@@ -3466,7 +3468,7 @@
       if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, draw);
     };
     // 播到哪一句就標起來
-    let cur = -1, curK = null;
+    let cur = -1, curK = null, spLT = -1, spLN = 0, spLP = false;   // SPK2_20261226 上一次的時間：跳過去的不算播完
     (async () => {
       while (me === tok && document.getElementById('cvSents')) {
         await sleep(120);
@@ -3477,7 +3479,8 @@
         if (t < 0) continue;
         if (spHi) spHi(t);
         if (spkH && spkH.tick) spkH.tick(t, playing);   // SPW1_20261225
-        if (sp && !sp.stopped && t >= sp.v.t1) { sp.stopped = true; try { player.pauseVideo(); } catch (e) { /* */ } spEnd(sp, me); }   // 完整版：念完這一組的字就停，去練習
+        if (sp && sp.lm) { const now = performance.now(); if (t < sp.v.t1) sp.jp = false; else if (spLT >= 0 && t - spLT > 1.5 + (spLP ? 2 * (now - spLN) / 1000 : 0)) sp.jp = true; spLN = now; spLP = playing; } spLT = t;   // SPK2_20261226 跳到今天這段後面：不算播完（回到今天這段再播完才算）
+        if (sp && !sp.stopped && t >= sp.v.t1 && !sp.jp) { sp.stopped = true; try { player.pauseVideo(); } catch (e) { /* */ } spEnd(sp, me); }   // 完整版：念完這一組的字就停，去練習
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
         if (spkH && spkH.busy() && spkH.cur() != null) k = spkH.cur();   // 跟讀中：停在正在念的這一句，念完才換下一句
@@ -3494,7 +3497,7 @@
         cur = k;
         if (k >= 0 && els[k]) {
           els[k].classList.add('on');
-          if (playing && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop')) {
+          if (playing && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop') && els[k].getClientRects().length) {   // FX7_TDP1_20261226 藏起來的句子不捲
             // 手機橫拿時字幕在右邊自己捲：捲那一欄就好；平常捲整頁
             if (sents.scrollHeight > sents.clientHeight + 4 && getComputedStyle(sents).overflowY !== 'visible') {
               const a = els[k].getBoundingClientRect(), b = sents.getBoundingClientRect();
@@ -3789,7 +3792,7 @@
     };
     const head = () => `第 ${S.k + 1}／${idx.length} 句`;
     const intro = () => (hgSettle(), show(`<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：念完 1 支影片算 1、只看影片或純聽讀 1 篇算 0.5，滿 ${HG_PER} 得 1 份` : ''}</div>
-      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只看影片</button></div>${autoBox()}`));
+      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">${tdpAud(d) ? '純聽讀' : '只看影片'}</button></div>${autoBox()}`));
     // 播一句：從這句開頭播到結尾（多留 0.2 秒，不超過下一句），停住
     async function playSeg(g) {
       if (!player) await Promise.race([playerReady, sleep(8000)]);
@@ -4053,12 +4056,12 @@
           const st = load(); st.spk = st.spk || {};
           const a = st.spk[d.id] = st.spk[d.id] || [];
           const first = !a.includes(i);
-          if (first) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) ? 0.5 : 1); if (((st.spw || {})[d.id] || []).length) wDone(); }
+          if (first) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) || rdkHas(st, d.id, i) ? 0.5 : 1);   /* FX7_TDP1_20261226 */ if (((st.spw || {})[d.id] || []).length) wDone(); }
           got = Game.earn((first ? 'spk:' : 'spk2:') + d.id + ':' + i, (first ? SPK_FIRST : SPK_AGAIN) * (combo ? 2 : 1)) || 0;   // 同一句每天算一次
           S.coins += got;
         } catch (e) { /* */ }
       }
-      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) ? 0.5 : 1); if (((st.spw || {})[d.id] || []).length) wDone(); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（修練點）
+      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) || rdkHas(st, d.id, i) ? 0.5 : 1);   /* FX7_TDP1_20261226 */ if (((st.spw || {})[d.id] || []).length) wDone(); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（修練點）
       if (got || !manual || combo) spkCoinSnd(combo);
       const el = sentEl(i); if (el) el.classList.add('spk-done');
       S.silent = 0;
@@ -4138,7 +4141,7 @@
       if (a === 'restart') return start(0);
       if (a === 'tvback') { halt(); spMode = null; return toList('', 'today'); }
       if (a === 'tvlearn') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.tv = false; sp.stopped = true; spEnd(sp, me); } return; }
-      if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); try { player.playVideo(); } catch (er) { /* */ } if (SPK_COIN) toast('▶ 只看影片：整支看完也有金幣和修練點', 2200); } return; }   // SPW1_20261225
+      if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); try { player.playVideo(); } catch (er) { /* */ } if (SPK_COIN) toast(tdpAud(d) ? '🎧 純聽讀：聽過的句子都有修練點，整篇故事聽完還有金幣' : '▶ 只看影片：整支看完也有金幣和修練點', 2200); /* FX7_TDP1_20261226 */ } return; }   // SPW1_20261225
       if (a === 'redoend') { S.redoEnd = true; return; }   // REC1_20261226
       if (a === 'mine') {   // 聽自己剛剛念的：先不要自動往下（下一句／再聽再念按鈕留著）
         clearTimeout(S.autoT); S.autoMine = false;
@@ -4205,13 +4208,13 @@
         const st = load(); st.spw = st.spw || {}; const w = st.spw[d.id] = Array.isArray(st.spw[d.id]) ? st.spw[d.id] : [];
         if (w.includes(j)) return wDone();
         w.push(j); save(st);
-        if (!((st.spk || {})[d.id] || []).includes(j)) ptAdd('s', 0.5);
+        if (!((st.spk || {})[d.id] || []).includes(j) && !rdkHas(st, d.id, j)) ptAdd('s', 0.5);   // FX7_TDP1_20261226
         wDone();
       } catch (e) { /* */ }
     };
     drawTg();
-    if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0); }, 300); else intro(); }   // 學習地圖：從上次念到的那一句接著
-    return { busy: () => S.active, cur: () => idx[S.k], tick: wTick };
+    if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0); }, 300); else intro(); } else if (sp && sp.lm) intro();   // SPK2_20261226 地圖：跟讀關著也先給兩個按鈕選   // 學習地圖：從上次念到的那一句接著
+    return { busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idx.slice(), did: d.id };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
   }
 
   // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
@@ -7588,7 +7591,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       for (const w of les) if (!got.has(w) && byW.has(w) && (fs.includes(w) || low.includes(' ' + tok(w).join(' ') + ' '))) { got.add(w); ws.push({ w: byW.get(w), zh: '', t0: s[1], t1: s[2] }); } }
     OWNMP4[vid] = `https://wordshu.pages.dev/${lmStDir(S.sid)}/audio/${lmStCh(S.sid)}.mp3`;
     return { ws, d: { id: vid, yt: vid, title: X.tz, sents, forms, words, les: [...les], im: X.im.map(x => [x[0], `https://wordshu.pages.dev/${lmStDir(S.sid)}/img/${x[1]}`]) },
-      v: { id: vid + '~' + S.no, vid, no: S.no, title: X.tz, st: 1, t0: S.no > 1 && mine[0] ? Math.max(0, mine[0][1] - 0.4) : 0, t1: nx ? nx[1] - 0.3 : Infinity, les: { id: S.sid, name: l, les: l } } };
+      v: { id: vid + '~' + S.no, vid, no: S.no, title: X.tz, st: 1, pm: D, ri: mine.length ? [X.s.indexOf(mine[0]), X.s.indexOf(mine[mine.length - 1])] : null,   /* FX7_TDP1_20261226 */ t0: S.no > 1 && mine[0] ? Math.max(0, mine[0][1] - 0.4) : 0, t1: nx ? nx[1] - 0.3 : Infinity, les: { id: S.sid, name: l, les: l } } };
   }
   // 插圖跟著朗讀換
   function lmStImg(d, sp, me) {
@@ -7804,7 +7807,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         const f = document.getElementById('novelFrame'), x = e.data || {};
         if (!f) return bye();
         if (e.source !== f.contentWindow || x.type !== 'wordshu-gs' || x.l !== g.l || +x.d !== +g.d || x.st !== (q ? 'quiz' : 'read')) return;
-        if (!q) lmRdPay('rd:gs:' + g.l + ':' + g.d, f, gsT0, x.n);
+        if (!q && !x.skip) lmRdPay('rd:gs:' + g.l + ':' + g.d, f, gsT0, x.n); else if (!q) lmRdkKey('rd:gs:' + g.l + ':' + g.d);   // FX7_TDP1_20261226   // FX7_RDS1_20261226 skip＝底下的「讀完了，開始背單字」
         bye(); lmMark(d, l, st.k);
         if (q) toast(`📗 閱讀測驗完成${x.total ? `（第一次就答對 ${x.first || 0}/${x.total}）` : ''} 👏`, 2200);
         if (q) setTimeout(() => lmGo(d, l), 1200);
@@ -8190,8 +8193,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (ni > 1) setTimeout(() => { const n = root.querySelector('.lm-n.now'); if (n && n.isConnected) window.scrollTo({ top: window.scrollY + n.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); }, 250);
     { const b = root.querySelector('#lmRvMore'); if (b) b.onclick = () => lmRvMore(d, l); }
     { const g = root.querySelector('#lmGift'); if (g) g.onclick = () => toast('🎁 完成這一段可以得到：' + lmIf.rw.join('、'), 3500); }
-    root.querySelector('#lmD').onchange = e => { const v = e.target.value, L2 = lmLesList(v), s = lmSt(), c = s.lmap.cur || {}; const ls = L2.includes(localStorage.getItem('cnrJhLes:' + v)) ? localStorage.getItem('cnrJhLes:' + v) : L2[0]; s.lmap.cur = { d: v, l: ls, t: c.t || 0 }; save(s); lmVD = null; lmShow(head); };
-    root.querySelector('#lmL').onchange = e => { const s = lmSt(), c = s.lmap.cur || {}; s.lmap.cur = { d, l: e.target.value, t: c.t || 0 }; save(s); lmVD = null; lmShow(head); };
+    root.querySelector('#lmD').onchange = e => { const v = e.target.value, L2 = lmLesList(v), s = lmSt(), c = s.lmap.cur || {}; try { if (c.d && c.l) localStorage.setItem('lmLastL:' + c.d, c.l); } catch (er) { /* */ } const ll = localStorage.getItem('lmLastL:' + v), lr = Object.entries((s.lmap || {}).L || {}).filter(([k]) => k.startsWith(v + '|') && L2.includes(k.slice(v.length + 1))).sort((x, y) => ((y[1] || {}).t || 0) - ((x[1] || {}).t || 0))[0]; const ls = L2.includes(ll) ? ll : lr ? lr[0].slice(v.length + 1) : L2.includes(localStorage.getItem('cnrJhLes:' + v)) ? localStorage.getItem('cnrJhLes:' + v) : L2[0]; /* LMD1_20261226 回到這個版本剛才的那一課 */ s.lmap.cur = { d: v, l: ls, t: c.t || 0 }; save(s); lmVD = null; lmShow(head); };
+    root.querySelector('#lmL').onchange = e => { const s = lmSt(), c = s.lmap.cur || {}; try { localStorage.setItem('lmLastL:' + d, e.target.value); } catch (er) { /* */ } s.lmap.cur = { d, l: e.target.value, t: c.t || 0 }; /* LMD1_20261226 */ save(s); lmVD = null; lmShow(head); };
     const gb = root.querySelector('#lmGo');
     if (gb) gb.onclick = () => {
       if (fin) { if (!confirm('這一課要重新走一次嗎？（背過的字、複習排程都不會變）')) return; const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.s = {}; delete R2.at; delete R2.sk; delete R2.gf; delete R2.more; R2.t = R2.r = Date.now(); save(s2); lmVD = null; return lmShow(head); }
@@ -8592,9 +8595,71 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
       const st = load(); st.spw = st.spw || {}; if (st.spw[key]) return;
       let n = +n0 || 0; if (!n) try { const tx = f.contentDocument.body.innerText || ''; n = (tx.match(/[A-Za-z][^.!?\n]*[.!?]/g) || []).length; } catch (e) { n = 0; }
       n = Math.min(60, n); if (n < 1 || Date.now() - t0 < n * 2000) return;
-      st.spw[key] = Array.from({ length: n }, (_, i) => i); st.hw3 = { ...(st.hw3 || {}), [key]: 1 }; save(st); ptAdd('s', n / 2); try { hgSettle(); } catch (e) { /* */ }
+      st.spw[key] = Array.from({ length: n }, (_, i) => i); st.hw3 = { ...(st.hw3 || {}), [key]: 1 }; save(st); ptAdd('s', Math.max(0, n - (st.spw['rdk:' + key + '~s'] || []).filter(i => i < n).length) / 2);   /* FX7_TDP1_20261226 */ try { hgSettle(); } catch (e) { /* */ }
       if (SPK_COIN && typeof Game !== 'undefined' && Game.earn && (!Game.on || Game.on())) { const got = Game.earn('spw:' + key, 300 * n) || 0; if (got) { try { spkCoinSnd(false); } catch (e) { /* */ } setTimeout(() => toast(`📖 讀完這一段 +${got.toLocaleString()} 金幣`, 2500), 300); } }
     } catch (e) { /* */ }
+  }
+  // FX7_RDS1_20261226 使用者 12-26「導讀有時想跳過，每篇底部做一顆讀完了、開始背單字的按鈕，捲到底就能按，也就通關」
+  //   按了＝這一站打勾（和念完一樣，接著 lmGo 開單字站）；金幣、修練點只算已經念過／看過的句子（照句給的不動），不給整支念完的光陰沙、整支看完的金幣
+  // FX7_TDP1_20261226 使用者 12-26：國中南一 七上 第 1 課第一天，短文跟讀只播今天那 9 句就結束，畫面卻列整篇 36 句（以為播到一半壞了）
+  //   地圖上的短文跟讀：只列今天這一段（前面的段收成一列可以點開，後面的不列），最後「今天到這裡，明天接著看」＋「讀完了」按鈕
+  //   只藏 DOM（.cv-s 的 data-i、d.sents 的編號都不動：時間、標亮、跟讀、spk／spw 存檔都照舊）
+  function lmTdpCut(sp) {
+    const ss = document.getElementById('cvSents'), r = sp.v.ri; if (!ss || !r) return;
+    const rows = [...ss.querySelectorAll('.cv-s[data-i]')]; if (!rows.length) return;
+    const pre = rows.filter(e => +e.dataset.i < r[0]), aft = rows.filter(e => +e.dataset.i > r[1]), M = +sp.v.pm || 1, N = +sp.v.no || 1;
+    aft.forEach(e => { e.style.display = 'none'; });
+    const shw = () => pre.forEach(e => { e.style.display = sp.tdpOpen ? '' : 'none'; });
+    shw();
+    const hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+    hd.innerHTML = (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 今天第 ${N} 段，共 ${M} 段</b>` : '')
+      + (pre.length ? `<button type="button" class="tdp-pre" style="font:inherit;font-size:16px;border:2px solid #dbe1ea;background:#fff;color:#4b5563;border-radius:12px;padding:6px 12px;min-height:40px;cursor:pointer"></button>` : '');
+    const tb = hd.querySelector('.tdp-pre');
+    const lab = () => { if (tb) tb.textContent = sp.tdpOpen ? `▾ 收起前面讀過的 ${pre.length} 句` : `▸ 前面讀過的 ${pre.length} 句（點開看）`; };
+    lab();
+    if (tb) tb.onclick = e => { e.stopPropagation(); sp.tdpOpen = !sp.tdpOpen; shw(); lab(); };
+    if (hd.innerHTML) ss.insertBefore(hd, rows[0]);
+    const en = document.createElement('div'); en.className = 'tdp-end'; en.style.cssText = 'padding:14px 6px 2px;text-align:center;font-size:18px;font-weight:700;color:#2f9e44';
+    en.textContent = N >= M ? '整篇讀完了 👏' : '今天到這裡，明天接著看 👋';
+    ss.appendChild(en);
+  }
+  // 沒有真的影片（短文朗讀 st_／sh_、mp3 音檔）：按鈕、提示寫「純聽讀」
+  function tdpAud(d) { try { return /^(st|sh)_/.test(String(d.yt || d.id || '')) || /\.(mp3|m4a|aac|wav)(\?|$)/i.test(OWNMP4[d.yt] || ''); } catch (e) { return false; } }
+  // 「讀完了，開始背單字」：+2 修練點，每一段一次。記在 st.spw['rdk:<影片 id>~<第幾段>']＝今天還沒念／聽過的 4 句（同步時 spw 是兩台聯集，不會重給）
+  //   總數（ptInfo）只算還沒真的念／聽過的那幾句：之後真的念完這段＝照原本的點數，已經給的 2 點不會重複；金幣不動（不碰 spw[影片 id]、spwc、hw3）
+  function rdkHas(st, id, i) { try { const P = 'rdk:' + id + '~', w = st.spw || {}; for (const k in w) if (k.startsWith(P) && Array.isArray(w[k]) && w[k].includes(i)) return true; } catch (e) { /* */ } return false; }
+  function lmRdkPay(sp, h) {
+    try {
+      if (!h || !h.idx || !h.did || !sp || !sp.v) return 0;
+      const id = h.did, key = 'rdk:' + id + '~' + (sp.v.no != null ? sp.v.no : sp.v.id), st = load(); st.spw = st.spw || {};
+      if (st.spw[key]) return 0;
+      const a = (st.spk || {})[id] || [], b = Array.isArray(st.spw[id]) ? st.spw[id] : [];
+      const m = h.idx().filter(i => !a.includes(i) && !b.includes(i) && !rdkHas(st, id, i)).slice(0, 4);
+      st.spw[key] = m; save(st); if (m.length) ptAdd('s', m.length / 2);
+      return m.length / 2;
+    } catch (e) { return 0; }
+  }
+  // 故事頁（gs）的「讀完了」：同樣 2 點，key＝lmRdPay 的 key；之後真的讀完那段，lmRdPay 照句數給、扣掉這 2 點
+  function lmRdkKey(key) {
+    try {
+      const st = load(); st.spw = st.spw || {}; const k = 'rdk:' + key + '~s'; if (st.spw[k] || st.spw[key]) return 0;
+      st.spw[k] = [0, 1, 2, 3]; save(st); ptAdd('s', 2); setTimeout(() => toast('📖 讀完這一段 +2 修練點', 2500), 400); return 2;
+    } catch (e) { return 0; }
+  }
+  function lmRdkAdd(sp, me, H) {
+    const ss = document.getElementById('cvSents'); if (!ss || !sp.lm || document.getElementById('lmRdk')) return;
+    const w = document.createElement('div'); w.className = 'lm-rdk'; w.style.cssText = 'padding:20px 12px calc(28px + env(safe-area-inset-bottom));text-align:center';
+    w.innerHTML = '<button class="btn primary big" id="lmRdk" type="button" style="width:100%;max-width:520px;font-size:20px">✅ 讀完了，開始背單字 ▶</button><p class="muted small" style="margin:6px 0 0">不用全部念完也能往下走' + (typeof Game !== 'undefined' && Game.earn && (!Game.on || Game.on()) ? '；金幣只算真的念過、聽過的句子' : '') + '<br>按了 +2 修練點（每一段一次）'   /* FX7_TDP1_20261226 */ + '</p>';
+    ss.after(w);
+    let busy = false;
+    w.querySelector('button').onclick = () => {
+      if (busy || me !== tok || spMode !== sp) return; busy = true;
+      const { d, l, k } = sp.lm;
+      try { const h = H(); if (h && h.stop) h.stop(); } catch (e) { /* */ }
+      const pg = lmRdkPay(sp, (() => { try { return H(); } catch (e) { return null; } })());   // FX7_TDP1_20261226
+      spFsExit(); stopRun(); lmMark(d, l, k); lmGo(d, l);
+      if (pg) setTimeout(() => toast(`📖 讀完這一段 +${pg} 修練點`, 2500), 400);
+    };
   }
   function lmVidEnd(sp, me) {
     const box = document.getElementById('cvEnd'); if (!box) return;
