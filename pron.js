@@ -395,7 +395,7 @@
       .adm-k small{color:#6b7280}
       .adm-ch{display:flex;align-items:flex-end;gap:3px;height:150px;padding:6px 0;overflow-x:auto}
       .adm-ch .c{flex:1 0 22px;max-width:60px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11px;color:#6b7280}
-      .adm-ch .b{width:100%;background:#4c6ef5;border-radius:4px 4px 0 0;position:relative;min-height:1px}
+      /*AC1_20261226 不准壓縮，不然高的會變一樣高*/.adm-ch .b{flex:none;width:100%;background:#4c6ef5;border-radius:4px 4px 0 0;position:relative;min-height:1px}
       .adm-ch .b i{position:absolute;left:0;right:0;bottom:0;background:#82c91e;border-radius:4px 4px 0 0}
       .adm-ch .n{font-weight:700;color:#333}
       .adm-tw{overflow-x:auto;max-height:420px;overflow-y:auto}
@@ -516,7 +516,7 @@
       try {
         const a = await admGet('/admin/activity?days=60');
         const L = (a.list || []).filter(x => !a.since || x.day >= a.since), mx = Math.max(1, maxOf(L.map(x => x.active)));
-        put('admAct', `<div class="adm-ch">${L.map(x => `<div class="c" title="${esc(x.day)}：${x.active} 人有用、${x.saved} 人存進度"><span class="n">${x.active}</span><div class="b" style="height:${x.active / mx * 100}%"><i style="height:${x.active ? x.saved / x.active * 100 : 0}%"></i></div>${esc(x.day.slice(5))}</div>`).join('')}</div>
+        put('admAct', `<div class="adm-ch" style="height:auto">${L.map(x => `<div class="c" title="${esc(x.day)}：${x.active} 人有用、${x.saved} 人存進度"><span class="n">${x.active}</span><div class="b" style="height:${(x.active / mx * 100).toFixed(1)}px"><i style="height:${x.active ? x.saved / x.active * 100 : 0}%"></i></div>${esc(x.day.slice(5))}</div>`).join('')}</div>
           <p class="muted small adm-lg" style="margin:0"><i style="background:#4c6ef5"></i>當天有用的人<i style="background:#82c91e"></i>其中有存進度的人・${esc(a.since || '')} 才開始記錄，之前沒有資料</p>`);
       } catch (e) { fail('admAct', e); }
       try {
@@ -586,7 +586,7 @@
             <div><h4>⚙️ Worker（${esc(W.script || '')}）</h4>
               ${q('今天請求數（UTC）', W.account_today_requests, W.free_per_day, num(W.account_today_requests), num(W.free_per_day) + ' 次／天', num(W.left_today) + ' 次')}
               <div class="muted small">本月共 ${num(W.month_requests)} 次</div>
-              ${BD.length ? `<div class="adm-ch">${BD.map((x, i) => `<div class="c" title="${esc(x.date)}：${num(x.requests)} 次${x.errors ? '、錯誤 ' + x.errors : ''}"><div class="b" style="height:${x.requests / bm * 85}%;${x.errors ? 'background:#e03131' : ''}"></div><span style="height:13px">${(i % 5 === 0 || i === BD.length - 1) ? esc((x.date || '').slice(8)) : ''}</span></div>`).join('')}</div><div class="muted small">本月每天請求數（滑鼠移上去看數字）</div>` : ''}</div>
+              ${BD.length ? `<div class="adm-ch">${BD.map((x, i) => `<div class="c" title="${esc(x.date)}：${num(x.requests)} 次${x.errors ? '、錯誤 ' + x.errors : ''}"><div class="b" style="height:${x.requests / bm * 80}%;${x.errors ? 'background:#e03131' : ''}"></div><span style="height:13px">${(i % 5 === 0 || i === BD.length - 1) ? esc((x.date || '').slice(8)) : ''}</span></div>`).join('')}</div><div class="muted small">本月每天請求數（滑鼠移上去看數字）</div>` : ''}</div>
           </div>`;
           if ((c.warnings || []).length) h += `<p style="color:#f08c00;margin:6px 0 0">⚠️ Cloudflare 警告：${c.warnings.map(w => esc(typeof w === 'string' ? w : JSON.stringify(w))).join('；')}</p>`;
           h += `<p class="muted small" style="margin:6px 0 0">${esc(c.month || '')}・本月、今天都以 UTC 計（台灣早上 8 點換日），免費額度是整個 Cloudflare 帳號合計・Cloudflare 統計會晚幾分鐘到幾小時・查詢時間 ${admTime(c.at)}${c.cached ? '（5 分鐘內的快取）' : ''}
