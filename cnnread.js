@@ -561,46 +561,162 @@
       a.play().catch(() => res(true));
     });
   }
-  // 今天的新字不夠目標：選字庫 → 篩字
-  function topUp(need) {
-    const ds = deckInfo().filter(d => d.left && !isJH(d.id));
+  /* NEXTGRP1226 今天的新字（2026-12-26 使用者「選了多益 就不能選組數」「前面單字選了後 這裡也要跳那一組」「不想篩字也得直接能進行上次的下一組」）：
+     視窗裡選字庫 → 哪一卷（課）→ 哪一組，三個選單一直看得到；預設＝單字分頁現在選的字庫、那一卷，上次背的那組之後第一組還沒背的。
+     ▶ 直接背這一組：不用篩，跟單字分頁點那一組一樣（同一個分組），背完接下一組，到今天的目標為止。
+     先篩字再背：原本的篩字，從選的那一組開始看。國中課本字庫照課背、不用篩，這顆改成到單字分頁那一課。
+     單字分頁和這裡共用同一份記錄：cnnDeck（字庫）、cnrJhLes:字庫（卷／課）、cnrGrpAt:字庫（上次背的那組的第一個字）。 */
+  /* NGP1226 背到哪裡跟著帳號走：s.ngp＝{ 字庫: [卷／課, 那組第一個字的編號, 改的時間] }。自己選、開始背的時候記（ngPut），
+     打開清單時雲端的比這台新就套用（ngPull）。換帳號就清掉上一個人的，重新套用。 */
+  const ngAcc = () => { try { const a = JSON.parse(localStorage.getItem('jhvocab-sync') || 'null'); return (a && a.id) || ''; } catch (e) { return ''; } };
+  const ngObj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const ngMark = () => { try { const m = JSON.parse(localStorage.getItem('cnrNgA') || 'null'); return m && typeof m === 'object' ? { a: m.a || '', t: ngObj(m.t) } : null; } catch (e) { return null; } };   // { a: 帳號, t: { 字庫: 這台套用到的時間 } }
+  const ngList = s => Object.entries(ngObj(s.ngp)).filter(([, v]) => Array.isArray(v) && +v[2] > 0 && +v[2] < Date.now() + 864e5);
+  function ngPut(dk, l, g) {
+    dk = dk || '';
+    const s = load(), m = ngMark() || { t: {} }, t = Math.max(Date.now(), ...ngList(s).map(([, v]) => +v[2] + 1));   // 兩台時鐘差一點：後選的一定比較新
+    s.ngp = { ...ngObj(s.ngp), [dk]: [l || '', +g || 0, t] }; save(s);
+    localStorage.setItem('cnrNgA', JSON.stringify({ a: ngAcc(), t: { ...m.t, [dk]: t } }));
+    if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+  }
+  function ngGuess(s, at) {   // 舊存檔沒有 ngp：最後一天背的字，看是哪個字庫、哪一組（這台之後自己選過就不用）
+    const L = s.learn || {}, d = Object.keys(L).filter(k => (L[k] || []).length && k <= ymd()).sort().pop(), t = d ? new Date(d + 'T00:00:00').getTime() : 0; if (!(t > at)) return null;
+    const last = L[d].slice(-SIZE), byId = new Map(allP().map(x => [x.id, x])), n = {};
+    for (const id of last) { const k = (byId.get(id) || {}).deck; if (k && DECKS()[k]) n[k] = (n[k] || 0) + 1; }
+    const dk = Object.keys(n).sort((x, y) => n[y] - n[x])[0]; if (!dk) return null;
+    const id = last.filter(x => (byId.get(x) || {}).deck === dk).pop(), g = jhGroups(dk, { seen: new Set(), dueIds: new Set() }).find(x => x.ids.includes(id));
+    return g ? [dk, [g.b.les, g.ids[0], t]] : null;
+  }
+  function ngPull(keep) {   // keep：只更新每個字庫的位置，不換現在的字庫
+    try {
+      const s = load(), D = DECKS(), acc = ngAcc(); let m = ngMark();
+      if (m && m.a && m.a !== acc) {   // 換人了：上一個人選的不要留給下一個人
+        for (const k of Object.keys(localStorage)) if (/^(cnnDeck(T|Last|LastT)?$|cnrGrpAt:|cnrJhLes:|cnrPackPick2:)/.test(k)) localStorage.removeItem(k);
+        m = null;
+      }
+      m = { a: acc, t: (m || {}).t || {} };
+      const all = ngList(s), ok = ([k]) => !k || (D[k] && (D[k].words || []).length);
+      let E = all.filter(ok), guess = false;
+      if (!all.length) { const x = ngGuess(s, localStorage.getItem('cnnDeck') != null ? +localStorage.getItem('cnnDeckT') || 1 : 0); if (x) { E = [x]; guess = true; } }
+      E.sort((x, y) => x[1][2] - y[1][2]);
+      const top = E[E.length - 1];
+      for (const [k, v] of E) {
+        if (!guess && !(+v[2] > (+m.t[k] || 0))) continue;
+        if (k) {
+          if (v[0]) { localStorage.setItem('cnrJhLes:' + k, v[0]); localStorage.setItem('cnrPackPick2:' + k, v[0]); }
+          if (+v[1]) localStorage.setItem('cnrGrpAt:' + k, String(+v[1])); else localStorage.removeItem('cnrGrpAt:' + k);
+        }
+        if (top[0] === k && !keep) { localStorage.setItem('cnnDeck', k); localStorage.setItem('cnnDeckT', String(+v[2])); }
+        if (!guess && !(keep && top[0] === k)) m.t[k] = +v[2];
+      }
+      localStorage.setItem('cnrNgA', JSON.stringify(m));
+    } catch (e) { console.warn('ngPull', e); }
+  }
+  // 單字分頁：這一卷要從哪一組開始（gs 的位置）：上次那組之後的 → 這卷前面漏掉的 → 都背過就第一組
+  function ngIn(dk, gs, b) {
+    const ia = tuAt(dk, gs, b);
+    let k = gs.findIndex((g, j) => j >= ia && g.b === b && g.isNew); if (k < 0) k = gs.findIndex(g => g.b === b && g.isNew);
+    return k < 0 ? gs.findIndex(g => g.b === b) : k;
+  }
+  const tuLesIn = (dk, has) => ['cnrJhLes:', 'cnrPackPick2:'].map(k => localStorage.getItem(k + dk)).find(l => l && has(l)) || '';
+  function tuGroups(dk, p) {   // 這個字庫的組（跟單字分頁同一份），拿掉劃掉的字；gs[i].isNew＝還有沒背過的字
+    const sk = skipSet(), byId = new Map(allP().map(w => [w.id, w]));
+    return jhGroups(dk, p).map(g => {
+      const ok = id => byId.has(id) && !sk.has(byId.get(id).w), ids = g.ids.filter(ok), newIds = g.newIds.filter(ok);
+      return ids.length === g.ids.length ? g : { ...g, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length };
+    });
+  }
+  function tuAt(dk, gs, b) {   // 上次背的那組在 b 這一卷的哪裡（gs 的位置；不在這卷 -1）；那個字篩掉了就照字庫順序找它後面的那組
+    const at = +localStorage.getItem('cnrGrpAt:' + dk) || 0; if (!at) return -1;
+    const k = gs.findIndex(g => g.b === b && g.ids.includes(at)); if (k >= 0) return k;
+    const ws = (DECKS()[dk] || {}).words || [], i = ws.findIndex(x => x.id === at); if (i < 0 || (ws[i].les && ws[i].les !== b.les)) return -1;
+    const pos = new Map(ws.map((x, j) => [x.id, j]));
+    return gs.findIndex(g => g.b === b && g.ids.some(id => pos.get(id) > i));
+  }
+  function tuNext(dk, gs) {   // 下一組要背第幾組（gs 的位置；都背過了 -1）
+    if (!gs.some(g => g.isNew)) return -1;
+    const les = [...new Set(gs.map(g => g.b))], L = tuLesIn(dk, l => les.some(b => b.les === l));
+    const rec = L ? null : recPack(dk, les, gs), i0 = Math.max(0, L ? gs.findIndex(g => g.b.les === L) : rec ? gs.findIndex(g => g.b === rec) : 0);
+    const ia = tuAt(dk, gs, gs[i0].b);
+    const from = i => gs.findIndex((g, j) => j >= i && g.isNew);
+    const inL = gs.findIndex((g, j) => j >= Math.max(i0, ia) && g.isNew && g.b === gs[i0].b);   // 先找這一卷上次那組之後的，再找這一卷前面漏掉的，再往後面的卷
+    if (inL >= 0) return inL;
+    const k = from(i0); return k >= 0 ? k : from(0);
+  }
+  const tuSave = (dk, g) => {   // 記住選的（單字分頁打開就是這個字庫、這一卷）
+    if (localStorage.getItem('cnnDeck') !== '') localStorage.setItem('cnnDeck', dk);   // ''＝單字分頁選了「自選影片單字」：不改掉
+    localStorage.setItem('cnnDeckT', String(Date.now())); localStorage.setItem('cnnDeckLast', dk); localStorage.setItem('cnnDeckLastT', String(Date.now()));
+    if (g) { localStorage.setItem('cnrJhLes:' + dk, g.b.les); localStorage.setItem('cnrPackPick2:' + dk, g.b.les); if (g.ids[0]) localStorage.setItem('cnrGrpAt:' + dk, String(g.ids[0])); ngPut(dk, g.b.les, g.ids[0]); }
+  };
+  const tuDeckNm = d => String(d.name).replace(/・(.+)$/, '（$1）');
+  function tuNextTx(p) {   // 今日的新字格：下一組是哪一組
+    const rc = tuRecent()[0]; if (!rc) return '';
+    const gs = tuGroups(rc.d, p), g = gs[tuNext(rc.d, gs)]; if (!g) return '';
+    return `${tuDeckNm(DECKS()[rc.d])} ${lesTx(g.b.les)} 第 ${g.g + 1} 組`;
+  }
+  function topUp(need, extra) {
+    const p = plan(), ds = deckInfo().filter(d => d.total).sort((a, b) => deckRank(a.id) - deckRank(b.id));
     if (!ds.length) return;
-    const p = plan(), owe = p.groups.filter(g => !g.b.fresh && g.b.stage > 1 && !g.done).length;
-    const rc = tuRecent().find(x => ds.some(d => d.id === x.d)), last = rc ? rc.d : ds[0].id;   // 建議＝最近在單字分頁／學習地圖／篩字用的字庫（2026-12-22）
+    const owe = p.groups.filter(g => !g.b.fresh && g.b.stage > 1 && !g.done).length, byId = new Map(allP().map(w => [w.id, w]));
+    const rc = tuRecent()[0], first = rc && ds.some(d => d.id === rc.d) ? rc.d : (ds.find(d => d.left) || ds[0]).id;
     const w = document.createElement('div'); w.className = 'cnr-dlg';
-    w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">新字還差 ${Math.ceil(need / SIZE)} 組</div>
-      <p class="muted small">今天的目標還差 ${need} 個新字。想從哪個字庫補？先快速看「認得／不認得」，只有不認得的字才加進來，接著就能背。</p>
-      ${owe ? `<p class="cnr-warn">今天還有 ${owe} 組複習沒讀，建議先讀完複習再補新字，免得越欠越多。</p>` : ''}
-      ${ds.map(d => `<label class="cnr-drow"><input type="radio" name="dk" value="${esc(d.id)}" ${d.id === last ? 'checked' : ''}> <b>${esc(d.tag)} ${esc(d.name)}</b><span class="muted small">還有 ${d.left} 個沒篩</span></label>`).join('')}
-      <label class="cnr-goal cnr-tupack" hidden>從哪一卷開始 <select id="tuPack"></select></label>
-      <div class="cnr-dbtn"><button class="btn" data-a="x">今天先不補</button><button class="btn primary" data-a="go">開始篩字 ▶</button></div></div>`;
+    w.innerHTML = `<div class="cnr-dbox tu-box"><div class="cnr-dt">${extra ? '再多背一組新字' : `今天還差 ${need} 個新字`}</div>
+      ${owe ? `<p class="cnr-warn">今天還有 ${owe} 組複習沒讀，建議先讀完複習再補新字。</p>` : ''}
+      <label class="tu-f"><span>字庫</span><select id="tuDk">${ds.map(d => `<option value="${esc(d.id)}" ${d.id === first ? 'selected' : ''}>${esc(tuDeckNm(d))}${isJH(d.id) ? '' : `（${d.left} 字沒篩）`}</option>`).join('')}</select></label>
+      <label class="tu-f"><span id="tuPackT">哪一卷</span><select id="tuPack"></select></label>
+      <label class="tu-f"><span>哪一組</span><select id="tuGrp"></select></label>
+      <p class="tu-ws" id="tuWs"></p>
+      <button class="btn primary big tu-go" data-a="go">▶ 直接背這一組<small>不用篩字</small></button>
+      <button class="btn tu-scr" data-a="scr"></button>
+      <div class="cnr-dbtn"><button class="btn" data-a="x">今天先不補</button></div></div>`;
     document.body.appendChild(w);
     // 手機返回鍵：先關這個視窗，不退頁（2026-12-23）；按鈕關掉時把這一筆歷史退掉（交給 popstate 收，不會多一筆）
     history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); dlgPop = () => w.remove();
     const tuClose = then => { w.remove(); dlgPop = then || (() => {}); history.back(); };
-    // 選了字庫之後可以選從哪一卷開始（2026-12-17 使用者）：預設是接著上次篩到的那一卷（沒篩過就是建議的那卷）；還有沒篩的字的卷才列出來
-    const pk = w.querySelector('#tuPack'), pkBox = w.querySelector('.cnr-tupack');
-    const packs = id => {
-      const d = ds.find(x => x.id === id); if (!d) return { names: [], def: '' };
-      const lw = new Set(d.leftW.map(x => x.w)), ws = (DECKS()[id] || {}).words || [];
-      const names = [...new Set(ws.filter(x => x.les && lw.has(x.w)).map(x => x.les))];
-      const first = fillFrom(id, d.leftW)[0];
-      const v = (load().decks || {})[id] || {}, used = v.last != null || Object.keys(v.add || {}).length || Object.keys(v.known || {}).length;
-      return { names, def: (first && first.les) || names[0] || '', tag: used ? '・接著上次' : '・建議', left: n => ws.filter(x => x.les === n && lw.has(x.w)).length };
+    const q = id => w.querySelector('#' + id), dkS = q('tuDk'), pkS = q('tuPack'), grS = q('tuGrp'), go = w.querySelector('[data-a=go]'), scr = w.querySelector('[data-a=scr]');
+    let gs = [], packs = [];   // packs：還有沒背的組的卷（課）
+    const cur = () => (grS.value === '' ? undefined : gs[+grS.value]);
+    const showW = () => { const g = cur(); q('tuWs').textContent = g ? g.ids.map(id => byId.get(id).w).join(' · ') : '這個字庫都背過了 👏 換一個字庫吧'; };
+    const fillG = k => {   // k：預設選哪一組（gs 的位置）
+      const b = packs[+pkS.value];
+      grS.innerHTML = gs.map((g, i) => [g, i]).filter(([g]) => g.b === b && g.isNew).map(([g, i]) => `<option value="${i}" ${i === k ? 'selected' : ''}>第 ${g.g + 1} 組（${g.newIds.length < g.ids.length ? `還有 ${g.newIds.length} 個沒背` : `${g.ids.length} 個字`}）</option>`).join('');
+      showW();
     };
-    const fillPk = () => {
-      const id = w.querySelector('input[name=dk]:checked').value, P = packs(id), D0 = rc && rc.d === id && rc.l && P.names.includes(rc.l) ? rc.l : P.def, tg = D0 === P.def ? P.tag : '・上次用的';
-      pkBox.hidden = P.names.length < 2;
-      pk.innerHTML = P.names.map(n => `<option value="${esc(n)}" ${n === D0 ? 'selected' : ''}>${esc(lesTx(n))}（${P.left(n)} 字沒篩）${n === D0 ? tg : ''}</option>`).join('');
+    const fillD = () => {
+      const dk = dkS.value, d = ds.find(x => x.id === dk), k = (gs = tuGroups(dk, p), tuNext(dk, gs));
+      packs = [...new Set(gs.filter(g => g.isNew).map(g => g.b))];
+      const nOf = b => gs.filter(g => g.b === b);
+      q('tuPackT').textContent = hasLes(dk) ? '哪一課' : '哪一卷';
+      pkS.innerHTML = packs.map((b, i) => { const a = nOf(b), n = a.filter(g => !g.isNew).length; return `<option value="${i}" ${k >= 0 && gs[k].b === b ? 'selected' : ''}>${esc(lesTx(b.les))}（${n ? `已背 ${n}/${a.length} 組` : `${a.length} 組`}）</option>`; }).join('');
+      fillG(k);
+      pkS.disabled = grS.disabled = go.disabled = k < 0;
+      scr.innerHTML = isJH(dk) ? '到單字分頁看這一課<small>有影片和全部生字</small>' : '先篩字再背<small>認得的跳過，只背不認得的</small>';
+      scr.hidden = !isJH(dk) && !d.left;
     };
-    fillPk();
-    w.querySelectorAll('input[name=dk]').forEach(r => (r.onchange = fillPk));
+    fillD();
+    dkS.onchange = fillD; pkS.onchange = () => fillG(-1); grS.onchange = showW;
     w.onclick = e => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.a === 'x') return tuClose();
-      const id = w.querySelector('input[name=dk]:checked').value, pack = pkBox.hidden ? '' : pk.value;
-      tuClose(() => screenDeck(id, need, n => showList(n ? `加進 ${n} 個新字，在「新單字（第一天）」可以開始背` : '', 'today'), null, pack));
+      const x = e.target.closest('button'); if (!x || x.disabled) return;
+      const a = x.dataset.a, dk = dkS.value, g = cur();
+      if (a === 'x') return tuClose();
+      Speech.unlock(); tuSave(dk, g);
+      if (a === 'go') return tuClose(() => tuPlay(dk, g));
+      if (isJH(dk)) return tuClose(() => { localStorage.setItem('cnnDeck', dk); showList('', 'new'); });
+      const had = new Set(Object.keys((((load().decks || {})[dk]) || {}).add || {}));
+      tuClose(() => screenDeck(dk, need, n => {
+        if (!n || !extra) return showList(n ? `加進 ${n} 個新字，在「新單字（第一次）」可以開始背` : '', 'today');
+        // 今天的目標已經到了：清單不會再排新字，剛篩的直接背
+        const s = load(), add = new Set(Object.keys((((s.decks || {})[dk]) || {}).add || {}).filter(x => !had.has(x))), ids = allP().filter(x => add.has(x.w)).map(x => x.id), G = [], b = { all: true, deck: dk };
+        for (let i = 0; i < ids.length; i += SIZE) { const a = ids.slice(i, i + SIZE); G.push({ b, g: G.length, ids: a, newIds: a.slice(), isNew: true, learned: false, done: false }); }
+        if (G.length) play({ ...plan(), groups: G, mode: 'all', td: 1 }, 0); else showList('', 'today');
+      }, null, g && { ws: g.ids.map(id => byId.get(id).w) }));
     };
+  }
+  function tuPlay(dk, g0) {   // 從這一組開始直接背；後面排的是這個字庫接下來還沒背的組（td：今日任務來的，背完回今日）
+    const p = plan(), gs = tuGroups(dk, p), k = gs.findIndex(g => g.b.les === g0.b.les && g.ids[0] === g0.ids[0]);
+    const list = gs.slice(Math.max(0, k)).filter((g, i) => g.isNew || !i);
+    if (k < 0 || !list.length) return showList('', 'today');
+    play({ ...p, groups: list, mode: 'all', td: 1 }, 0);
   }
   // 篩字：一個一個看，認得／不認得。湊到 target 個不認得的（或字庫看完）就存
   // pre：只篩這些字（托福、雅思：上面選的那一段）
@@ -610,9 +726,9 @@
     const ws = (DECKS()[did] || {}).words || [], at = new Map(ws.map((x, i) => [x.w, i]));
     const v = (load().decks || {})[did] || {};
     let pos = v.last != null && at.has(v.last) ? at.get(v.last) : -1;
-    if (pack) { const i = ws.findIndex(x => x.les === pack); if (i >= 0) pos = i - 1; }   // 補新字時自己選了哪一卷：從那一卷開始（2026-12-17 使用者）
-    if (pos < 0) { for (const k of Object.keys(v.add || {}).concat(Object.keys(v.known || {}))) if (at.has(k)) pos = Math.max(pos, at.get(k)); }
-    if (pos < 0 && /^(ielts|toefl|toeic|gre|ceec|cap)$/.test(did)) {
+    if (pack) { const i = pack.ws ? ws.findIndex(x => pack.ws.includes(x.w)) : ws.findIndex(x => x.les === pack); if (i >= 0) pos = i - 1; }   // 補新字時自己選了哪一卷：從那一卷開始（2026-12-17 使用者）
+    if (pos < 0 && !pack) { for (const k of Object.keys(v.add || {}).concat(Object.keys(v.known || {}))) if (at.has(k)) pos = Math.max(pos, at.get(k)); }
+    if (pos < 0 && !pack && /^(ielts|toefl|toeic|gre|ceec|cap)$/.test(did)) {
       const names = [...new Set(ws.map(x => x.les).filter(Boolean))];
       if (names.length) { const n = names[recIdx(did, names)]; pos = ws.findIndex(x => x.les === n) - 1; }
     }
@@ -1346,12 +1462,13 @@
     const d0 = localStorage.getItem('cnnDeck'); if (d0 && DECKS()[d0]) c.push({ d: d0, t: +localStorage.getItem('cnnDeckT') || 1, l: localStorage.getItem('cnrPackPick2:' + d0) || localStorage.getItem('cnrJhLes:' + d0) || '' });
     const cur = ((load().lmap || {}).cur) || {}; if (cur.d && DECKS()[cur.d]) c.push({ d: cur.d, t: +cur.t || 0, l: cur.l || '' });
     const d1 = localStorage.getItem('cnnDeckLast'); if (d1 && DECKS()[d1]) c.push({ d: d1, t: +localStorage.getItem('cnnDeckLastT') || 0, l: '' });
-    return c.sort((a, b) => b.t - a.t);
+    const top = d0 && DECKS()[d0] ? [c.shift()] : [];   // NEXTGRP1226 單字分頁選過字庫：就照那個
+    return top.concat(c.sort((a, b) => b.t - a.t));
   }
+  (() => { const st = document.createElement('style'); st.textContent = '.tu-box .tu-f{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:800}.tu-box .tu-f span{flex:0 0 3.4em}.tu-box .tu-f select{flex:1;min-width:0;width:100%;min-height:44px;font-size:16px;font-weight:700;padding:6px 8px;border-radius:12px}.tu-box .tu-ws{margin:6px 0 10px;padding:8px 10px;border-radius:12px;background:rgba(127,140,170,.12);font-size:15px;line-height:1.5;overflow-wrap:anywhere}.tu-box .tu-go,.tu-box .tu-scr{display:block;width:100%;margin:8px 0 0}.tu-box .tu-scr[hidden]{display:none}.tu-box .tu-go small,.tu-box .tu-scr small{display:block;font-size:12.5px;font-weight:600;opacity:.85}#cnrList .tm-top .tm-sn .tm-nx{display:block;margin-top:5px;font-size:12px;font-weight:700;line-height:1.35;white-space:normal;color:inherit}'; document.head.appendChild(st); })();   // NEXTGRP1226
   function tuClick() {
-    const rc = tuRecent()[0];
-    if (rc && isJH(rc.d)) { localStorage.setItem('cnnDeck', rc.d); if (rc.l) localStorage.setItem('cnrJhLes:' + rc.d, rc.l); return showList('', 'new'); }
-    const t = document.getElementById('cnrTopUp'); if (t) t.click(); else tmScreen();
+    const p = plan(), n = p.goal - p.doneNew - p.groups.filter(x => x.b.fresh).reduce((a, g) => a + g.ids.length, 0);   // NEXTGRP1226
+    if (deckInfo().some(d => d.total)) topUp(n > 0 ? n : SIZE, n <= 0); else tmScreen();
   }
   (() => { const st = document.createElement('style'); st.textContent = '#cnrList .tm-top .tm-sn .tm-go{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 4px;align-self:stretch;min-height:44px;margin-top:8px;padding:5px 8px;font-size:15.5px;font-weight:900;border-width:2px;border-radius:14px;white-space:normal;line-height:1.2;box-shadow:0 2px 0 #8ce99a}#cnrList .tm-top .tm-sn .tm-go small{font-size:12px;margin-left:0}'; document.head.appendChild(st); })();
   function plan() {
@@ -2059,9 +2176,9 @@
     setTimeout(() => qxShow(n, 0), 900);
   }
   // 今天的複習：第幾次讀 → 從第一次背那天算起的第幾天
-  const STAGE_NAME = ['', '第一天', '第二天', '第四天', '第七天', '第十五天'];
+  const STAGE_NAME = ['', '第一次', '第二次', '第三次', '第四次', '第五次'];   // TIMES1226 晚做的時候天數對不上，改寫第幾次
   const gNo = gr => (gr.no != null ? gr.no : gr.g) + 1;
-  const gName = gr => gr.b.spName ? gr.b.spName : gr.b.jh ? `${gr.b.les}・第 ${gr.g + 1} 組` : gr.b.all ? `單字庫・第 ${gr.g + 1} 組` : gr.b.fresh ? `第一天・第 ${gNo(gr)} 組` : `${gr.b.late ? '待補・' : ''}${STAGE_NAME[gr.b.stage]}・第 ${gNo(gr)} 組`;
+  const gName = gr => gr.b.spName ? gr.b.spName : gr.b.jh ? `${gr.b.les}・第 ${gr.g + 1} 組` : gr.b.all ? `單字庫・第 ${gr.g + 1} 組` : gr.b.fresh ? `第一次・第 ${gNo(gr)} 組` : `${gr.b.late ? '待補・' : ''}${STAGE_NAME[gr.b.stage]}・第 ${gNo(gr)} 組`;
 
   /* ---------- YouTube（只播那一句） ---------- */
   let ytReady = null, player = null, playerReady = null, ytFailed = false;
@@ -3991,7 +4108,7 @@
 .ps-tt{flex:1;font-size:24px;font-weight:900;line-height:1.25}.ps-tt small{display:block;font-size:13px;font-weight:700;color:#4d6b3b}
 .ps-h{display:flex;align-items:center;justify-content:space-between;font-size:18px;font-weight:900;margin:10px 0 7px 6px;gap:8px}.ps-tabs{display:flex;gap:4px}.ps-tabs button{border:0;border-radius:14px;min-height:36px;padding:0 12px;font-size:14px;font-weight:900;background:#fff9;color:#5f6f48;white-space:nowrap}.ps-tabs .on{background:#fffdf5;color:#5c3a0c;box-shadow:0 2px 0 #e9d3a6}
 .ps-card{background:#fffdf5;border-radius:20px;padding:3px 12px;box-shadow:0 4px 0 #e9d3a6}.ps-card+.ps-card{margin-top:12px}
-.ps-row{display:flex;align-items:center;gap:6px;width:100%;min-height:54px;border:0;border-top:2px dashed #f3e3c6;background:none;padding:6px 0;text-align:left}.ps-row:first-child,.ps-ln:first-child{border-top:0}.ps-row>b{width:56px;flex:none;font-size:16px;font-weight:900;color:#d9480f;white-space:nowrap}.ps-row>em{margin-left:auto;font-style:normal;font-size:20px;font-weight:900;color:#c9a870}
+.ps-row{display:flex;align-items:center;gap:6px;width:100%;min-height:54px;border:0;border-top:2px dashed #f3e3c6;background:none;padding:6px 0;text-align:left}.ps-row:first-child,.ps-ln:first-child{border-top:0}.ps-row>b{width:56px;flex:none;font-size:16px;font-weight:900;color:#d9480f;white-space:nowrap}.ps-row>b small{display:block;font-size:11.5px;font-weight:700;color:#a0714a;line-height:1.3}.ps-row>em{margin-left:auto;font-style:normal;font-size:20px;font-weight:900;color:#c9a870}
 .ps-cs{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}.ps-c{display:inline-flex;align-items:center;gap:3px;border-radius:13px;padding:5px 6px;font-size:14px;font-weight:900;line-height:1.5;white-space:nowrap}.ps-c u{text-decoration:none}
 .ps [data-c=flash]{--b:#fff3bf;--f:#805000}.ps [data-c=quick]{--b:#ffe3cc;--f:#a0440a}.ps [data-c=zh]{--b:#d7ecff;--f:#17599c}.ps [data-c=listen]{--b:#eadfff;--f:#6236c2}.ps [data-c=vowel]{--b:#ffdeeb;--f:#a8275d}.ps [data-c=cons]{--b:#c9f5ec;--f:#0a6b5a}.ps [data-c=spelleasy]{--b:#dcf5c9;--f:#38701a}.ps [data-c=spell]{--b:#dfe4ff;--f:#3a45b8}
 .ps-c,.ps-it.on{background:var(--b)!important;color:var(--f)!important}
@@ -4023,7 +4140,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       const G = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; if (!G.includes(g0)) G.push(g0);
       w.innerHTML = `<div class="ps-in"><div class="ps-top"><button type="button" class="ps-bk" data-x aria-label="返回">←</button><div class="ps-tt">練習模式<small>選一次，全部地方都照這個練</small></div>${LM_PIP}</div>
         <div class="ps-h"><span>📖 單字</span><span class="ps-tabs"><button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>
-        <div class="ps-card">${PS_DAYS.map((d, i) => `<button type="button" class="ps-row" data-d="${i + 1}"><b>第${d}天</b><span class="ps-cs">${T[i + 1].map(chip).join('')}</span><em>›</em></button>`).join('')}</div>
+        <div class="ps-card">${PS_DAYS.map((d, i) => `<button type="button" class="ps-row" data-d="${i + 1}"><b>第${i + 1}次<small>${i ? `隔 ${d - PS_DAYS[i - 1]} 天` : '背新字'}</small></b><span class="ps-cs">${T[i + 1].map(chip).join('')}</span><em>›</em></button>`).join('')}</div>
         <div class="ps-card">${ln('練習版本', pp('gm', gm, [['', '建議'], ['n', '一般'], ['g', '🎮 遊戲']]))}
           ${ln('每天新字', `<select data-n="goal" aria-label="每天新字">${G.map(g => `<option value="${g}" ${g === g0 ? 'selected' : ''}>${g * SIZE} 字</option>`).join('')}</select>`)}
           ${ln('每天複習上限', `<select data-n="rvcap" aria-label="每天複習上限">${RV_CAPS.map(c => `<option value="${c}" ${c === rc ? 'selected' : ''}>${c < 0 ? '不限' : c > 0 ? `${c} 組` : `自動 ${rvAuto(s)} 組`}</option>`).join('')}</select>`)}
@@ -4036,7 +4153,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       const a = psShow(psTab)[i].slice(), k = psTab;
       sheet = document.createElement('div'); sheet.className = 'ps-dim';
       const dr = () => {
-        sheet.innerHTML = `<div class="ps-sh"><h3><span>第 ${PS_DAYS[i - 1]} 天</span>要練什麼？</h3><p>照 1、2、3 的順序練，閃卡以外至少選一項</p><div class="ps-g">${PS_KEYS.map(m => `<button type="button" class="ps-it ${a.includes(m) ? 'on' : ''}" data-c="${m}" aria-pressed="${a.includes(m)}"><u>${PS_IC[m]}</u>${PL_NM[m]}${a.includes(m) ? `<s>${a.indexOf(m) + 1}</s>` : ''}</button>`).join('')}</div><button type="button" class="ps-ok" ${psOk(a) ? '' : 'disabled'}>好了</button></div>`;
+        sheet.innerHTML = `<div class="ps-sh"><h3><span>第 ${i} 次</span>要練什麼？</h3><p>照 1、2、3 的順序練，閃卡以外至少選一項</p><div class="ps-g">${PS_KEYS.map(m => `<button type="button" class="ps-it ${a.includes(m) ? 'on' : ''}" data-c="${m}" aria-pressed="${a.includes(m)}"><u>${PS_IC[m]}</u>${PL_NM[m]}${a.includes(m) ? `<s>${a.indexOf(m) + 1}</s>` : ''}</button>`).join('')}</div><button type="button" class="ps-ok" ${psOk(a) ? '' : 'disabled'}>好了</button></div>`;
       };
       dr(); w.appendChild(sheet); push();
       sheet.onclick = e => {
@@ -4077,7 +4194,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
-    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); { const nt = document.getElementById('cnrPlanNote'); if (nt) nt.style.display = modesOwn() ? 'none' : ''; } if (m.length && !tbSp(m)) toast('國高中課本的字從第二天起要練拼字：沒選聽寫易（或母音＋子音）的話，複習課本的組會自動加上聽寫易', 4500); }, sumHost || null);
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); { const nt = document.getElementById('cnrPlanNote'); if (nt) nt.style.display = modesOwn() ? 'none' : ''; } if (m.length && !tbSp(m)) toast('國高中課本的字從第二次起要練拼字：沒選聽寫易（或母音＋子音）的話，複習課本的組會自動加上聽寫易', 4500); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
     for (const k of ['cnrXtRow', 'cnrPlanNote']) { const o = document.getElementById(k); if (o) o.remove(); }   // PSET：段考練習的開關、說明都在設定頁裡
     { const sm = (sumHost || host).querySelector('.pm-sum'); if (sm) { sm.title = '練習模式'; sm.innerHTML = '<span class="pm-edit">⚙ 練習模式</span>';
@@ -4436,6 +4553,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     tab = tab || localStorage.getItem(TABKEY) || (guideStep() ? 'vid' : 'today');
     if (OWN && /[?&]tv=1/.test(location.search) && !sessionStorage.getItem('tvRt')) { sessionStorage.setItem('tvRt', '1'); tab = 'today'; }   // 從冒險版／一般版的「今天的影片」卡片過來：先到今日任務   // 第一次來的人：先到跟讀（第一步，2026-12-21 使用者）；老用戶停在上次的分頁／今日任務
     localStorage.setItem(TABKEY, tab);
+    if (tab === 'today' || tab === 'new') ngPull();   // NGP1226 別台（冒險版…）背到哪裡：比這台新就接過來
     if (tab === 'novel' && !OWN) tab = 'today';
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
     if (tab === 'novel') { css(); return showNovel(headHtml(tab)); }
@@ -4454,7 +4572,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // 第一天：還沒背的新單字＋今天已經背過的組，放在同一區（p.groups 裡本來就排在最前面）
       const first = p.groups.filter(x => x.b.fresh || x.b.stage === 1);
       if (first.length) {
-        html += `<div class="cnr-batch">新單字（第一天）<span>今天目標 ${p.goal} 個新字${p.doneNew ? `，已背 ${p.doneNew} 個` : ''}・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
+        html += `<div class="cnr-batch">新單字（第一次）<span>今天目標 ${p.goal} 個新字${p.doneNew ? `，已背 ${p.doneNew} 個` : ''}・讀完一組，那組就從今天開始排複習</span></div><div class="cnr-groups">`;
         for (const gr of first) {
           html += `<button class="cnr-g cnr-gc ${gr.done ? 'done' : ''}" data-i="${idx}"><span class="cnr-cut" role="button" title="劃掉太簡單的字">✂</span><b>第 ${gNo(gr)} 組 ${gr.done ? '✓' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
           idx++;
@@ -4463,7 +4581,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       }
       for (const b of p.due) {
         if (b.stage === 1) continue;
-        html += `<div class="cnr-batch">${b.late ? '⏳ 待補・' : ''}${STAGE_NAME[b.stage]}的單字<span>${b.stage === 5 ? '最後一次複習' : `第 ${b.stage} 次`}・${b.ids.length} 個字${b.late ? '・之前沒做，留著等你' : ''}</span></div><div class="cnr-groups">`;
+        html += `<div class="cnr-batch">${b.late ? '⏳ 待補・' : ''}${STAGE_NAME[b.stage]}的單字<span>${b.stage === 5 ? '最後一次複習・' : ''}${b.ids.length} 個字${b.late ? '・之前沒做，留著等你' : ''}</span></div><div class="cnr-groups">`;
         for (const gr of p.groups.filter(x => x.b === b)) {
           html += `<button class="cnr-g cnr-gc ${gr.done ? 'done' : ''}" data-i="${idx}"><span class="cnr-cut" role="button" title="劃掉太簡單的字">✂</span>${gr.rv && !gr.done ? '<span class="cnr-more" role="button" title="跳過這次／太簡單">⋯</span>' : ''}<b>第 ${gr.g + 1} 組 ${gr.done ? '✓' : ''}${b.late ? '<span class="cnr-late">待補</span>' : ''}${srcTag(gr)}</b><small>${wl(gr)}</small></button>`;
           idx++;
@@ -4527,7 +4645,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         // 托福、雅思：照單字量建議從哪一包開始（2026-12-14 使用者）；自己選過的就照自己選的
         const rec = recPack(dk, les, allF), pick = rec ? localStorage.getItem('cnrPackPick2:' + dk) : null;
         // 上次最後選的／背的那一課（卷）優先，下次進來直接按開始就接續（2026-12-18 使用者）
-        const cur = les.find(b => b.les === lastL) || (rec ? (les.find(b => b.les === pick) || rec) : (allF[firstNew] || allF[0] || {}).b);
+        const nxA = +localStorage.getItem('cnrGrpAt:' + dk) || 0, nxB = nxA && les.find(b => b.les === lastL && allF.some(g => g.b === b && g.ids.includes(nxA)) && !allF.some(g => g.b === b && g.isNew));   // NGP1226 上次那一卷整卷背完了：接下一卷
+        const cur = (nxB && (allF[tuNext(dk, allF)] || {}).b) || les.find(b => b.les === lastL) || (rec ? (les.find(b => b.les === pick) || rec) : (allF[firstNew] || allF[0] || {}).b);
         top += `<div class="cnr-lespick ${rec ? 'cnr-rec' : ''}">${rec ? '<div class="cnr-rech">⭐ 推薦學習起點</div>' : ''}<select id="cnrLes">${les.map((b, i) => { const gs = allF.filter(g => g.b === b), nl = gs.filter(g => g.learned).length;
           return `<option value="${i}" ${b === cur ? 'selected' : ''}>${b === rec ? '⭐ 建議・' : ''}${esc(lesTx(b.les))}（${nl ? `已背 ${nl}/${gs.length} 組` : `${gs.length} 組`}）${nl === gs.length ? ' ✓' : ''}</option>`; }).join('')}</select>
           ${rec ? '<p class="muted small" style="margin:0">依你的單字量和字頻推薦，也可以自己選別的卷。</p>' : ''}</div>
@@ -4543,7 +4662,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     screen(`<div class="stack" id="cnrList">
       ${headHtml(tab)}
       <p class="muted small" id="cnrIntro" style="margin:0" hidden>${tab === 'today'
-        ? `每個字各算各的：背完那天算「第一天」，之後在第二、四、七、十五天各複習一次（照日曆天算）。每天到期的字湊 10 個一組。沒做的字會留在這裡等你（標「待補」），做完才從那天往後排下一次；覺得太簡單可以按組上的 ⋯ 跳過。每天最多複習幾組可以在下面「🔁 每天複習」選，多的自動排到之後（拖最久的先），不會不見。文法每天一站「文法總測驗」，到期的式混在一起考。`
+        ? `每個字各算各的：背完算「第一次」，之後隔 1 天、再隔 2 天、3 天、8 天各複習一次（第二次到第五次，照日曆天算）。每天到期的字湊 10 個一組。沒做的字會留在這裡等你（標「待補」），做完才從那天往後排下一次；覺得太簡單可以按組上的 ⋯ 跳過。每天最多複習幾組可以在下面「🔁 每天複習」選，多的自動排到之後（拖最久的先），不會不見。文法每天一站「文法總測驗」，到期的式混在一起考。`
         : hasLes(deckSel()) ? `選一課，按「▶ 開始背單字」，從那課還沒背的組開始（每組最多 ${SIZE} 個）。有課文影片可以先看，看完會自動開始背。${isJH(deckSel()) ? '' : '也可以先「篩新字」，認得的就不用背。'}`
         : isFix(deckSel()) ? `選一段（每段 ${EX_PER} 個字），按「▶ 開始背單字」，從還沒背的組開始（每組最多 ${SIZE} 個）。也可以先「篩新字」，認得的就不用背。`
         : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日」。'}</p>
@@ -4584,7 +4703,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         if (!pw || !(await supUnlock(pw.trim()))) { if (pw) alert('密碼不對，或是網路沒連上'); dsel.value = deckSel(); return; }
         localStorage.setItem('cnnDeck', 'sup'); showList('', 'new'); return;
       }
-      localStorage.setItem('cnnDeck', dsel.value); showList('', 'new');
+      localStorage.setItem('cnnDeck', dsel.value); { const v = dsel.value; ngPull(1); ngPut(v, localStorage.getItem('cnrJhLes:' + v) || localStorage.getItem('cnrPackPick2:' + v), localStorage.getItem('cnrGrpAt:' + v)); } showList('', 'new');
     };
     const dgo = document.getElementById('cnrDeckGo');
     const dka = document.querySelector('.dk-all');
@@ -4707,7 +4826,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       })();
     }
     const lsg = document.getElementById('cnrLes');
-    if (lsg) lsg.addEventListener('change', () => { const b = [...new Set(list.groups.map(g => g.b))][+lsg.value]; if (b) localStorage.setItem('cnrJhLes:' + deckSel(), b.les); });   // 換了就記住（2026-12-18 使用者）
+    const lgTx = () => { const go = document.getElementById('cnrLesGo'), b = lsg && [...new Set(list.groups.map(g => g.b))][+lsg.value]; if (!go || !b) return;   // NGP1226 按鈕寫出要從哪一組開始
+      const g = list.groups[ngIn(deckSel(), list.groups, b)], n = go.querySelector('small') || go.appendChild(document.createElement('small')); n.style.cssText = 'display:block;font-size:13px;font-weight:700;opacity:.9'; n.textContent = g ? (g.isNew ? `從第 ${g.g + 1} 組開始` : '這裡都背過了，再背一次') : ''; };
+    lgTx();
+    if (lsg) lsg.addEventListener('change', () => { const b = [...new Set(list.groups.map(g => g.b))][+lsg.value]; if (b) { localStorage.setItem('cnrJhLes:' + deckSel(), b.les); localStorage.removeItem('cnrGrpAt:' + deckSel()); ngPut(deckSel(), b.les, 0); lgTx(); } });   // 換了就記住（2026-12-18 使用者）
     if (lsg && document.querySelector('.cnr-lesg')) lsg.addEventListener('change', () => document.querySelectorAll('.cnr-lesg').forEach(d => (d.style.display = d.dataset.li === lsg.value ? '' : 'none')));
     setTimeout(guideRun, 0);
     const lgo = document.getElementById('cnrLesGo');
@@ -4715,8 +4837,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       Speech.unlock();
       const bs = [...new Set(list.groups.map(g => g.b))], b = bs[+document.getElementById('cnrLes').value];
       if (b) localStorage.setItem('cnrJhLes:' + deckSel(), b.les);
-      let k = list.groups.findIndex(g => g.b === b && g.isNew);
-      if (k < 0) k = list.groups.findIndex(g => g.b === b);
+      const k = ngIn(deckSel(), list.groups, b);   // NGP1226 接上次那組之後
       if (k >= 0) play(list, k);
     };
     // 今日任務：每組右上角「✂ 劃字」，點了才先列出單字劃掉太簡單的；點組的其他地方就直接開始
@@ -4780,6 +4901,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   function play(p, k, seg0 = 0) {
     document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide');
     const g0 = p.groups[k];
+    if (p.mode === 'all' && !p.lm && g0.b.jh && g0.ids[0]) { localStorage.setItem('cnrJhLes:' + g0.b.deck, g0.b.les); localStorage.setItem('cnrGrpAt:' + g0.b.deck, String(g0.ids[0])); ngPut(g0.b.deck, g0.b.les, g0.ids[0]); }   // NEXTGRP1226 今日任務從這組往後接
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => allP().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
@@ -4804,7 +4926,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (firstYt) makePlayer(document.getElementById('cnrVid'), firstYt);
     fitVid(document.getElementById('cnrVidBox'));
     const r = run = { tok: ++tok, p, k, i: p.i0 || 0, paused: false, jump: null, seg0, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
-        document.getElementById('cnrBack').onclick = () => p.lm ? lmOpen(p.lm.d, p.lm.l) : p.sp ? spBackTo() : toList('', p.mode === 'all' ? 'new' : 'today');
+        document.getElementById('cnrBack').onclick = () => p.lm ? lmOpen(p.lm.d, p.lm.l) : p.sp ? spBackTo() : toList('', p.mode === 'all' && !p.td ? 'new' : 'today');
     document.getElementById('cnrEx').onclick = e => {
       const k = e.target.closest('.cnr-k'); if (!k) return;
       if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
@@ -5031,13 +5153,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           v.add = v.add || {}; v.known = v.known || {};
           if (v.add[lem]) { toast(`「${lem}」已經加過了`); return; }
           v.add[lem] = ymd(); delete v.known[lem]; save(s2); known = null; _aw = null;
-          toast(`加入「${lem}」了，會排進新單字（第一天）`);
+          toast(`加入「${lem}」了，會排進新單字（第一次）`);
         }).catch(() => toast(`「${lem}」不在單字術的字庫裡，先存在小說的生字本`));
         return;
       }
       st.vadd[lem] = { d: ymd(), id: info.id, t: lem, kk: info.kk, zh: d.zh || info.zh, pos: '', ex: '', exzh: '', form: lem, src: 'novel:' + String(d.source || '') };
       save(st); known = null;
-      toast(`加入「${lem}」了，會排進新單字（第一天）`);
+      toast(`加入「${lem}」了，會排進新單字（第一次）`);
     } else if (d.type === 'wordshu-quiz-hello') {   // 小說閱讀測驗（2026-12-19 使用者；測試中，只給測試帳號）
       const src = e.source;
       // 2026-12-20 使用者「同一題答三次、一直叫我回去讀第二章」：把存檔裡這章的測驗進度一起傳回去（跟著帳號同步）
@@ -5159,7 +5281,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         save(st);
         known = null;
         el.remove();
-        toast(`加入「${info.lem}」了，會排進新單字（第一天）`);
+        toast(`加入「${info.lem}」了，會排進新單字（第一次）`);
       }
     };
   }
@@ -5534,7 +5656,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           if (!r.gst.sum && act !== 'card') { act = await practice(r, gr, byId, [], null, true); if (!alive(r)) return; }   // 這一組的結算
         }
       }
-      if (act === 'stop') { r.settle(); if (r.p.lm) lmOpen(r.p.lm.d, r.p.lm.l); else if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
+      if (act === 'stop') { r.settle(); if (r.p.lm) lmOpen(r.p.lm.d, r.p.lm.l); else if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' && !r.p.td ? 'new' : 'today'); return; }
       if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next, true); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
       if (act === 'redo') { r.i = 0; continue; }
       if (!r.gst.marked && !r.p.sp) {   // 還沒算讀完：接著練今天還沒做的項目（新單字、複習、地圖都一樣）（2026-12-21 使用者）
@@ -5564,7 +5686,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (TRI.on() && !r.p.sp) {   // 限時活動：兩倍積分（這一組有玩遊戲版，或做了聽寫易＋錯題重作）
         const x = await triChallenge(r, { ...gr, ids: gr.ids.filter(id => !badW(byId.get(id))) }, byId);
         if (!alive(r)) return;
-        if (x === 'stop') { r.settle(); toList('', r.p.mode === 'all' ? 'new' : 'today'); return; }
+        if (x === 'stop') { r.settle(); toList('', r.p.mode === 'all' && !r.p.td ? 'new' : 'today'); return; }
       }
       if (act === 'card' && !(await wait(r, 1000))) return;   // 最後是閃卡：等 1 秒再接下一組
       if (wasNew && r.p.mode !== 'all') {   // 新單字讀完：重排今天的清單，先接下一組新單字，再複習
@@ -5573,6 +5695,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         if (k < 0) { toList(doneMsg(), 'today'); return; }
         if (r.p.groups[k].b.fresh || r.p.groups[k].b.stage === 1) { play(r.p, k); return; }
         r.k = k; r.i = 0; continue;
+      }
+      if (r.p.td) {   // NEXTGRP1226 今天的新字還不夠：接下一組；夠了就接還沒做的複習
+        const p2 = plan(); if (p2.doneNew < p2.goal && r.k + 1 < r.p.groups.length) { play(r.p, r.k + 1); return; }
+        const k = p2.groups.findIndex(g => !g.done); if (k < 0) { toList(doneMsg(), 'today'); return; }
+        play(p2, k); return;
       }
       if (r.p.mode === 'all') {   // 背新單字：照順序接下一組
         if (r.k + 1 >= r.p.groups.length) { toList('最後一組讀完了 👏', 'new'); return; }
@@ -6102,7 +6229,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           out.bind = (box, stopAuto) => {
             duelBind();
             box.querySelectorAll('#gSpin, #gSpinS, #gShop, #gFeed').forEach(b => b.addEventListener('click', () => { stopAuto(); stopRun(); }, true));
-            Game.bindResult(() => toList('', r.p.mode === 'all' ? 'new' : 'today'));
+            Game.bindResult(() => toList('', r.p.mode === 'all' && !r.p.td ? 'new' : 'today'));
           };
         } else if (battleOn) {   // 一般版：沒有金幣，結算畫面只多小怪
           battleOffer();
@@ -6115,8 +6242,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         // 今日任務（2026-12-21 使用者「我用今日任務練 練完沒有等兩秒就進去下一組」）：以前有天機寶鼎可以拉就停在結算，現在照樣倒數 3 秒自動下一組
         // （寶鼎次數是存著的，下一組的結算、商店都還能拉）。今天都做完了就停在結算；有小怪、聽寫遊戲、狙擊手照舊停住。
         // 倒數時按「⏸ 暫停」、捲動畫面、按任何按鈕都會停；Enter＝馬上繼續下一組
-        if (r.p.mode !== 'all' || r.p.lm) {   // MAPFIX_20261224：地圖也一樣，停 3 秒看成績，再自動往下一站
-          let more = true; if (!r.p.lm) try { more = plan().groups.some(x => !x.done); } catch (e) { /* */ }
+        if (r.p.mode !== 'all' || r.p.lm || r.p.td) {   // MAPFIX_20261224：地圖也一樣，停 3 秒看成績，再自動往下一站
+          let more = true; if (!r.p.lm) try { const q2 = plan(); more = q2.groups.some(x => !x.done) || !!(r.p.td && q2.doneNew < q2.goal && r.k + 1 < r.p.groups.length); } catch (e) { /* */ }
           const game = (out.html || '').includes('id="btGo"') || curModes().some(m => m === 'snipe' || m === 'duel');
           out.noAuto = !more || game;
         }
@@ -7827,7 +7954,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   const TM_XS = [30, 70, 36, 64, 28, 72, 40, 60];
   const TM_DEC = ['🌳', '🌷', '🍄', '🌲', '🌼', '🌸', '🌻', '🐞', '🦋', '🌿'];
   const TM_ST = ['', 'tm-new', 'tm-r2', 'tm-r4', 'tm-r7', 'tm-r15'];
-  const TM_KN = ['', '🌱 新單字', '複習・第二天', '複習・第四天', '複習・第七天', '複習・第十五天'];
+  const TM_KN = ['', '🌱 新單字', '複習・第二次', '複習・第三次', '複習・第四次', '複習・第五次'];
   // 清心印：on＝今天已經蓋了（紅色印章）；沒蓋＝虛線圓圈「？」
   const tmSeal = on => on
     ? `<svg class="tm-seal" viewBox="0 0 60 60" width="54" height="54" style="transform:rotate(-12deg)"><circle cx="30" cy="30" r="26" fill="#fff5f5" stroke="#e03131" stroke-width="4"/><circle cx="30" cy="30" r="20" fill="none" stroke="#e03131" stroke-width="1.5"/><text x="30" y="27" font-size="13" font-weight="900" fill="#e03131" text-anchor="middle">清心</text><text x="30" y="42" font-size="11" font-weight="900" fill="#e03131" text-anchor="middle">之印</text></svg>`
@@ -7925,6 +8052,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const tu0 = document.getElementById('cnrTopUp'), m = tu0 && /差 (\d+) 個/.exec(tu0.textContent);
       if (tu0) tu0.hidden = true;
       st[0].insertAdjacentHTML('beforeend', `<span class="tm-go">＋補充新字${m ? `<small>差 ${m[1]} 個</small>` : ''}</span>`);
+      try { const nx = tuNextTx(p); if (nx) st[0].insertAdjacentHTML('beforeend', `<small class="tm-nx">下一組：${esc(nx)}</small>`); } catch (e) { /* */ }   // NEXTGRP1226
       st[0].onclick = () => tuClick();   // 最近用的是國中課本字庫：到單字分頁那一課；其他：補充新字視窗（建議＝最近用的字庫和卷）   // 新字還沒滿：開原本的補充新字視窗；滿了：tmScreen
     }
     if (st[1]) {

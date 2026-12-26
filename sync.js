@@ -406,6 +406,8 @@
         // 一般｜遊戲：誰後改就用誰的（2026-12-23）
         ...((a.v.pset_t || b.v.pset_t) ? { pset: ((a.v.pset_t || 0) >= (b.v.pset_t || 0) ? a.v : b.v).pset || {}, pset_t: Math.max(a.v.pset_t || 0, b.v.pset_t || 0) } : {}),   // PSET_20261225 練習模式設定頁：誰後改用誰的，空的（回到建議設定）也算
         ...((a.v.gm_t || b.v.gm_t) ? { gm: ((a.v.gm_t || 0) >= (b.v.gm_t || 0) ? a.v : b.v).gm || '', gm_t: Math.max(a.v.gm_t || 0, b.v.gm_t || 0) } : {}),   // GMDEF1225 空的（回到建議設定）也算
+        // NGP1226 背到哪個字庫的哪一組：每個字庫各自誰後改用誰的
+        ...((a.v.ngp || b.v.ngp) ? { ngp: (() => { const o = {}; for (const q of [b.v.ngp, a.v.ngp]) for (const [k, v] of Object.entries(q && typeof q === 'object' ? q : {})) if (Array.isArray(v) && (!o[k] || (+v[2] || 0) >= (+o[k][2] || 0))) o[k] = v; return o; })() } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
         ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergePt(a.v.pt, b.v.pt), ...mergeYs(a.v, b.v), ...mergeExam(a.v, b.v) }, t: Math.max(a.t, b.t) };
