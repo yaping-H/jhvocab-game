@@ -3457,6 +3457,9 @@
   // iPad 的 Safari 預設假裝成 Mac，用觸控點數認；網址 ?iosfix=1 顯示測試列（比較提示音），?iosfix=0 這次先關掉
   const SPK_IOSDEV = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const spkIosQ = (/[?&]iosfix=([01])/.exec(location.search) || [])[1];
+  // REC1_20261226 手機／平板：麥克風一次只能給一個用，不能邊判斷邊錄
+  const SPK_AND = !SPK_IOSDEV && (/Android/i.test(navigator.userAgent) || (/Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 && !matchMedia('(any-pointer: fine)').matches));
+  const SPK_MOB = SPK_IOSDEV || SPK_AND || /Mobile/i.test(navigator.userAgent);
   const SPK_IOS = SPK_IOSDEV && 'speechSynthesis' in window && spkIosQ !== '0', SPK_IOST = SPK_IOS && spkIosQ === '1';
   if (SPK_IOS) document.addEventListener('click', () => spkSay(' ', 10), { capture: true, once: true });   // iOS 要在點擊時先叫一次語音，之後才能自動念
   const spkIosN = { ok: 0, no: 0 };   // 測試版畫面上的計數：聽到幾次、沒聽到幾次
@@ -3615,7 +3618,7 @@
     }
     // 換你念：語音辨識（沒有就等「我念過了」）
     // 錄自己念的（2026-12-21 使用者）：只留最後一句，給「🎧 聽我剛剛念的」；不上傳、不存
-    const recOK = () => !SPK_IOS && autoMine() && !S.noRecord && localStorage.getItem('spkNoRec') !== '1' && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+    const recOK = () => !SPK_MOB && autoMine() && !S.noRecord && localStorage.getItem('spkNoRec') !== '1' && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
     async function recStart() {
       if (!recOK()) return;
       try {
@@ -3650,8 +3653,59 @@
     // 自動回放自己的錄音（2026-12-21 使用者）：勾了就錄完先播一次自己念的，播完才往下；記在這台裝置
     const AUTOK = 'spkAutoMine2', autoMine = () => localStorage.getItem(AUTOK) === '1';   // 預設不勾、不錄音（使用者 12-21 晚：開錄音辨識變差）
     // 自動回放的勾選框：只要這台能錄音就一直顯示（2026-12-21 使用者找不到）；之前錄不到被關掉的，勾了就再試一次
-    const recCan = () => !SPK_IOS && !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    const recCan = () => !SPK_MOB && !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     const autoBox = () => recCan() ? `<label class="spk-auto"><input type="checkbox" id="spkAutoMine"${autoMine() && recOK() ? ' checked' : ''}> 🎧 自動回放我的錄音${recOK() || !autoMine() ? '' : localStorage.getItem('spkNoRec') === '1' ? '（這台邊錄音會聽不到你念，所以先關掉；勾了會再試）' : '（這台剛才錄不到，勾選再試一次）'}</label>` : '';
+    // REC1_20261226 錄一次聽聽看（Android）：這時辨識已經停了，單獨錄；念完停 1.5 秒自動收，先放開麥克風再播。只留在這一頁，不上傳、不存
+    const redoCan = () => SPK_AND && !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    const redoBtn = () => redoCan() ? '<button class="mine" data-s="redo">🎧 錄一次聽聽看</button>' : '';
+    const dropMine = () => { try { if (S.au) S.au.pause(); } catch (e) { /* */ } if (S.mine) { URL.revokeObjectURL(S.mine); S.mine = null; } };
+    async function redo(g) {
+      const i = idx[S.k], en = `${typeof who === 'function' ? who(i) : ''}<div class="spk-en">${enHtml(i)}</div>`, nextB = m => `<button${m ? ' class="main"' : ''} data-s="next">下一句 ▶</button>`;
+      const fail = msg => { if (!alive(g)) return; recOff(); show(`${en}<div class="spk-pass">✓ 這句已經過了</div><div class="spk-st">${msg}</div><div class="spk-b">${redoBtn()}${nextB(true)}</div>`); };
+      dropMine();
+      show(`${en}<div class="spk-turn wait" id="spkTurn">⏳ 準備麥克風…</div><div class="spk-b">${nextB()}</div>`);
+      let st = null, why = '';
+      for (let n = 0; n < 2 && !st; n++) {   // 辨識剛放開麥克風，系統可能慢一點：等一下，拿不到再試一次
+        await sleep(n ? 800 : 250); if (!alive(g)) return;
+        try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { why = e.name; if (why === 'NotAllowedError') break; }
+      }
+      if (!alive(g)) { if (st) st.getTracks().forEach(t => t.stop()); return; }   // 等的時候按了別的
+      if (!st) return fail(why === 'NotAllowedError' ? '要允許用麥克風才能錄音' : '麥克風現在打不開，等一下再試');
+      S.stream = st;
+      let mr, ac = null, ms = 0, said = false;
+      const ch = [];
+      const acOff = () => { try { if (ac) ac.close(); } catch (e) { /* */ } ac = null; };
+      try {
+        mr = S.mr = new MediaRecorder(st);
+        mr.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
+        mr._done = new Promise(res => { mr.onstop = mr.onerror = () => res(); });
+        mr.start();
+      } catch (e) { return fail('這台現在不能錄音'); }
+      S.redoEnd = false;
+      show(`${en}<div class="spk-turn" id="spkTurn"><span class="spk-mic">🔴</span> 錄音中，念這一句</div><div class="spk-st">念完會自動放給你聽</div><div class="spk-b"><button class="main" data-s="redoend">⏹ 念完了</button>${nextB()}</div>`);
+      let an = null, buf = null;
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => {}); an = ac.createAnalyser(); an.fftSize = 2048; ac.createMediaStreamSource(st).connect(an); buf = new Float32Array(an.fftSize); } catch (e) { an = null; }
+      const s1 = d.sents[i], t0 = Date.now(), max = Math.min(30000, Math.max(8000, (s1[2] - s1[1]) * 3000 + 5000));
+      let base = 1, loud = 0, lastLoud = 0;
+      while (alive(g) && !S.redoEnd && mr.state === 'recording' && Date.now() - t0 < max) {
+        await sleep(60);
+        if (!an) continue;
+        an.getFloatTimeDomainData(buf); let q = 0; for (const x of buf) q += x * x;
+        const v = Math.sqrt(q / buf.length); base = Math.min(base * 1.01 + 1e-5, Math.max(v, 0.002));   // 周圍的底噪
+        if (v > Math.max(0.012, base * 3)) { ms = Date.now(); if (++loud >= 3) { said = true; lastLoud = ms; } } else if (Date.now() - ms > 300) loud = 0;
+        if (said && Date.now() - lastLoud > 1500) break;   // 念完停 1.5 秒
+      }
+      acOff();
+      if (!alive(g)) { recOff(); return; }
+      try { if (mr.state !== 'inactive') mr.stop(); } catch (e) { /* */ }
+      await Promise.race([mr._done, sleep(1500)]);
+      recOff();   // 先放開麥克風再播：下一句才聽得到，聲音也才會從喇叭正常大聲
+      if (!alive(g)) return;
+      if (!ch.length) return fail('剛才沒有錄到，再試一次');
+      S.mine = URL.createObjectURL(new Blob(ch, { type: mr.mimeType || 'audio/webm' }));
+      show(`${en}<div class="spk-pass">🎧 這是你念的</div><div class="spk-b"><button class="mine" data-s="mine">🎧 再聽一次</button><button data-s="redo">🔴 再錄一次</button>${nextB(true)}</div>`);
+      await sleep(250); if (alive(g)) playMine();
+    }
     const playMine = () => new Promise(res => {   // 播自己剛剛念的；播完（或 15 秒）才 resolve
       if (!S.mine) return res(false);
       try { player.pauseVideo(); } catch (e) { /* */ }
@@ -3661,7 +3715,7 @@
     // 結果畫面：勾了自動回放 → 先播錄音，播完再等 wait 毫秒做 then；沒勾 → 等 wait0 毫秒
     const afterResult = (g, wait0, wait, then) => {
       clearTimeout(S.autoT);
-      if (autoMine() && S.mine) { S.autoMine = true; playMine().then(() => { if (alive(g) && S.autoMine) S.autoT = setTimeout(() => { if (alive(g)) then(); }, wait); }); }
+      if (!SPK_MOB && autoMine() && S.mine) { S.autoMine = true; playMine().then(() => { if (alive(g) && S.autoMine) S.autoT = setTimeout(() => { if (alive(g)) then(); }, wait); }); }
       else S.autoT = setTimeout(() => { if (alive(g)) then(); }, wait0);
     };
     p.addEventListener('change', e => { if (e.target.id === 'spkAutoMine') { try { localStorage.setItem(AUTOK, e.target.checked ? '1' : '0'); if (e.target.checked) { localStorage.removeItem('spkNoRec'); S.noRecord = false; } } catch (er) { /* */ } } });
@@ -3810,8 +3864,8 @@
       if (got || !manual || combo) spkCoinSnd(combo);
       const el = sentEl(i); if (el) el.classList.add('spk-done');
       S.silent = 0;
-      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div>${combo ? `<div class="spk-combo">Perfect!${got ? ' <span class="spk-x2">💰💰x2</span>' : ''}</div>` : ''}<div class="spk-pass">${soft ? '💪 念得很認真！我們往下一句' : manual ? '✓ 好！' : '✓ 說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine ? `<div class="spk-b">${mineBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
-      afterResult(g, S.mine ? 2600 : soft ? 1800 : got ? 1300 : 900, 500, () => next(g));   // 有錄音沒勾自動回放：多停一下，讓他可以按「聽我剛剛念的」
+      show(`<div class="spk-en">${hit ? enHtml(i, hit) : esc(d.sents[i][3])}</div>${combo ? `<div class="spk-combo">Perfect!${got ? ' <span class="spk-x2">💰💰x2</span>' : ''}</div>` : ''}<div class="spk-pass">${soft ? '💪 念得很認真！我們往下一句' : manual ? '✓ 好！' : '✓ 說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine || redoCan() ? `<div class="spk-b">${S.mine ? mineBtn() : redoBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
+      afterResult(g, S.mine || redoCan() ? 2600 : soft ? 1800 : got ? 1300 : 900, 500, () => next(g));   // 有錄音沒勾自動回放：多停一下，讓他可以按「聽我剛剛念的」
     }
     function next(g) {
       S.k++;
@@ -3866,7 +3920,7 @@
     async function step(g, replay) {
       if (!alive(g)) return;
       S.active = true; if (sp) sp.stopped = true;
-      stopRec();
+      stopRec(); if (SPK_MOB) dropMine();   // REC1_20261226
       if (replay && !(await playSeg(g))) return;
       listen(g);
     }
@@ -3887,6 +3941,7 @@
       if (a === 'tvback') { halt(); spMode = null; return toList('', 'today'); }
       if (a === 'tvlearn') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.tv = false; sp.stopped = true; spEnd(sp, me); } return; }
       if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); try { player.playVideo(); } catch (er) { /* */ } if (SPK_COIN) toast('▶ 只看影片：整支看完也有金幣和修練點', 2200); } return; }   // SPW1_20261225
+      if (a === 'redoend') { S.redoEnd = true; return; }   // REC1_20261226
       if (a === 'mine') {   // 聽自己剛剛念的：先不要自動往下（下一句／再聽再念按鈕留著）
         clearTimeout(S.autoT); S.autoMine = false;
         try { player.pauseVideo(); } catch (er) { /* */ }
@@ -3903,6 +3958,7 @@
       if (a === 'skip') { S.streak = 0; S.k++; if (S.k >= idx.length) return finish(g); return step(g, true); }
       if (a === 'said') return pass(g, i, null, '', true);
       if (a === 'next') return next(g);
+      if (a === 'redo') return redo(g);   // REC1_20261226
     };
     tg.onclick = e => {
       e.stopPropagation();
