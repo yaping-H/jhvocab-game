@@ -131,9 +131,10 @@
       if (fb2.innerHTML !== h) fb2.innerHTML = h; fb2.title = n ? `我的靈魚池：缸底有 ${n} 個寶物可以撿` : '我的靈魚池（冒險版）';
       const g = rpg(), xs = ledger().s || {}, tkx = g.tkx || {};
       let tk = (g.tickets || []).filter(t => !t.u).length;
+      let t2 = g.ticket2 || 0; for (const [d, o] of Object.entries(xs)) if (o) t2 += Math.max(0, (o.t2 || 0) - ((g.t2x || {})[d] || 0));
       for (const [d, o] of Object.entries(xs)) tk += Math.max(0, (o.tk || 0) - (tkx[d] || 0));   // 單字術給了、還沒進冒險版的活動券
       let hg = 0; try { hg = (((JSON.parse(localStorage.getItem('jhvocab-game:tank') || 'null') || {}).fish) || []).filter(f => 1 - (Date.now() - (f.ft || 0)) / (48 * 36e5) < 0.5).length; } catch (e) { /* */ }
-      evtHint(fb2, true, tk > 0 || balance() >= 20000, hg); }   // 有活動就閃（沒錢才會去賺，2026-12-15 使用者）
+      evtHint(fb2, true, tk > 0 || t2 > 0 || (Date.now() < Date.parse('2026-12-28T00:00:00+08:00') && balance() >= 20000), hg); }   // HGSTACK20261226 12/28 起金幣不能參加   // 有活動就閃（沒錢才會去賺，2026-12-15 使用者）
     try { spinHud(); } catch (e) { /* */ }
     if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   }
@@ -170,7 +171,7 @@
     const busy = () => (window.Practice && Practice.active) || document.querySelector('#fc, .gnav, .cnr-play, .pr, #plQ, .rl-ov');
     if (!show || evtGone || busy()) { if (h) h.remove(); if (show && busy()) evtGone = true; return; }
     if (!h) {
-      h = document.createElement('button'); h.id = 'evtTip'; h.type = 'button'; h.innerHTML = [hung ? `🍤 ${hung} 條魚餓了，快去餵！` : '', on ? (can ? '🎉 魚缸有活動囉！' : '🎉 魚缸有活動囉！快去賺金幣參加') : ''].filter(Boolean).join('<br>');
+      h = document.createElement('button'); h.id = 'evtTip'; h.type = 'button'; h.innerHTML = [hung ? `🍤 ${hung} 條魚餓了，快去餵！` : '', on ? (can ? '🎉 魚缸有活動囉！' : '🎉 魚缸有活動囉！快去練單字拿活動券') : ''].filter(Boolean).join('<br>');
       h.onclick = () => { evtGone = true; h.remove(); try { localStorage.setItem('jhvocab-game:evtseen', 'fish1'); } catch (e) { /* */ } fb.click(); };
       document.body.appendChild(h);
       setTimeout(() => { evtGone = true; h.remove(); }, 5000);   // 提示字出現 5 秒就收（按鈕繼續閃）（2026-12-15 使用者）

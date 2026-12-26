@@ -149,11 +149,23 @@ const Tank = (() => {
   const twDay = (t = Date.now()) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
   const afOn = () => T.af === twDay();
   /* 光陰沙（2026-12-21 使用者）：魚缸按「⌛ 撒一份光陰沙」用掉 1 份（冒險版 G.hgu＋1），整缸的魚 24 小時長大加速：
-     倍率照御時術層數 ×1.5／2／2.5／3（還沒有御時術 ×1.5）；加速中再撒＝從結束時間往後再加 24 小時。
+     倍率照御時術層數 ×1.5／2／2.5／3（還沒有御時術 ×1.5）。
+     HGSTACK20261226 使用者「光陰沙應要可以累計效果」選「速度疊加」：每份各自算 24 小時，同時有效的每一份都再加（倍率－1），例如 ×1.5、×2、×2.5。
+     每份記在 T.hgd = [{ id, s 撒下的時間 }]；魚一天長大一次，所以每份對每條魚只算一次：撒下之後第一次長大時算（到加速結束那一天為止），記在 f.hgc。
+     舊的 T.hgs／T.hgb（以前撒的，可能已經延長好幾天）不再寫入，照原本的算法用到時間到，和新的疊在一起。
      撒下時，卡在「靈氣已滿・缺契機」的魚馬上進化到二階（這就是契機）。存檔只新增 T.hgs（開始）、T.hgb（結束）。魚缸不會產出任何「術」的道具。 */
   const HG_MS = 24 * 36e5;
-  const hgOn = (t = Date.now()) => (+T.hgb || 0) > t && t >= (+T.hgs || 0);
+  const hgOld = (t = Date.now()) => (+T.hgb || 0) > t && t >= (+T.hgs || 0);   // 以前的算法撒的，還沒到期
+  const hgAll = () => (Array.isArray(T.hgd) ? T.hgd.filter(d => d && d.id && +d.s > 0) : []);
+  const hgEnds = (t = Date.now()) => [...(hgOld(t) ? [+T.hgb] : []), ...hgAll().filter(d => +d.s <= t && t < +d.s + HG_MS).map(d => +d.s + HG_MS)].sort((a, b) => a - b);   // 有效的每一份什麼時候結束
+  const hgOn = (t = Date.now()) => hgEnds(t).length > 0;
   const hgMult = () => { try { const Y = window.CnnRead && CnnRead.yushi && CnnRead.yushi(); return (Y && Y.fish) || 1.5; } catch (e) { return 1.5; } };
+  const hgSum = n => +(1 + (hgMult() - 1) * n).toFixed(2);   // n 份疊起來的倍率
+  function hgInc(f, t, day, use) {   // 這條魚這一次長大算幾天；use＝把用到的份記下來
+    let n = hgOld(t) ? 1 : 0;
+    for (const d of hgAll()) if (+d.s <= t && day <= dayNo(+d.s + HG_MS) && !(f.hgc && f.hgc[d.id])) { n++; if (use) f.hgc = { ...(f.hgc || {}), [d.id]: 1 }; }
+    return hgSum(n);
+  }
   const hgLeft = () => { try { return typeof Game !== 'undefined' && Game.hgLeft ? Game.hgLeft() : 0; } catch (e) { return 0; } };
   const dayNo = t => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 864e5);   // 跟 app.js 的 today() 一樣，只是可以算別的時間
   const canEat = () => T.fish.some(f => full(f) < 0.95);        // 不是全飽就可以餵
@@ -286,7 +298,7 @@ const Tank = (() => {
         ${fishHtml}
         ${T.up.includes('bubbles') ? '<div class="fk-machine"></div>' : ''}
         ${afOn() ? FEEDER : ''}
-        ${hgOn() ? `<div class="fk-hgfx" aria-hidden="true"><i></i><i></i><i></i></div><button class="fk-hgt" id="fkHgT" type="button">⌛ <b>${hgLeftTxt()}</b>　×${hgMult()}</button>` : ''}
+        ${hgOn() ? `<div class="fk-hgfx" aria-hidden="true"><i></i><i></i><i></i></div><button class="fk-hgt" id="fkHgT" type="button">${hgBadge()}</button>` : ''}
         <div class="fk-sand"></div>
         <div id="fkFx"></div>
         ${T.fish.length ? '' : '<div class="fk-empty">靈魚池還是空的～<br>去「靈魚池商店」買第一條魚吧！</div>'}
@@ -311,8 +323,14 @@ const Tank = (() => {
     $('#fkBox').onclick = () => showBox();
     const spb = document.getElementById('fkSpring'); if (spb) spb.onclick = useSpring;
     const hgb = document.getElementById('fkHg'); if (hgb) hgb.onclick = useHg;
-    const hgt = document.getElementById('fkHgT'); if (hgt) hgt.onclick = () => toast(`⌛ 光陰沙加速中：魚長大 ×${hgMult()}，還有 ${hgLeftTxt()}`, 2600);
+    const hgt = document.getElementById('fkHgT'); if (hgt) hgt.onclick = () => { const e = hgEnds(); if (e.length) toast(`⌛ 光陰沙加速中：${e.length} 份一起，魚長大 ×${hgSum(e.length)}。${e.length > 1 ? '每份還有 ' + e.map(hgLeftTxt).join('、') : '還有 ' + hgLeftTxt(e[0])}。每份對每條魚算一次`, 4200); };
     hgCss(); hgWatch();
+    if (+T.cp > 0 && !music) { const c = T.cp; setTimeout(() => {   // 上次音樂會沒放完就關掉了：補吐一次（別的分頁已經吐過就不再吐）
+      if (T.cp !== c || music || !document.getElementById('fkTank')) return;
+      let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* */ }
+      if (d && d.cp !== c) { T.cp = d.cp || 0; return; }
+      partyDrop(true);
+    }, Math.min(26000, Math.max(900, 26000 - (Date.now() - c)))); }
     $$('.fk-fish').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); poke(+el.dataset.i, el); }));
     $$('.fk-decor').forEach(el => dragDecor(el));
     const eb = document.getElementById('fkEdit');
@@ -332,7 +350,7 @@ const Tank = (() => {
 
   /* ---------------- 活動（靈魚池右邊中間一閃一閃的按鈕；以後的活動加在 EVENTS 就好）（2026-12-14 使用者） ---------------- */
   const EVENTS = [
-    { id: 'music', icon: '🎵', n: '靈魚池音樂會', get d() { return (twDay() <= '2026-12-27' ? '1 張特級活動券（一般活動券不能用），限時到 12/27（日）24:00 也可以用 20,000 金幣（金幣不夠可用靈石付）。' : '1 張特級活動券（一般活動券不能用）。') + '音樂結束，缸裡每條魚都會照自己的機率吐一個寶物！打開你的喇叭，快來參加！一天最多 5 場。'; }, p: 20000, tk2: 1, lim: 5, coinUntil: '2026-12-27', run: () => playMusic(15, partyDrop) },
+    { id: 'music', icon: '🎵', n: '靈魚池音樂會', get d() { return (twDay() <= '2026-12-27' ? '1 張特級活動券（一般活動券不能用），限時到 12/27（日）24:00 也可以用 20,000 金幣（金幣不夠可用靈石付）。' : '1 張特級活動券（一般活動券不能用）。') + '音樂結束，缸裡每條魚都會照自己的機率吐一個寶物！打開你的喇叭，快來參加！一天最多 5 場。'; }, p: 20000, tk2: 1, lim: 5, coinUntil: '2026-12-27', run: () => { const c = T.cp; playMusic(15, () => { if (T.cp === c) partyDrop(); }); } },
     // 自動餵食器（2026-12-21 使用者）：1 張一般活動券，只限今天
     { id: 'autofeed', icon: '🧚', n: '仙級自動餵食器', d: '用 1 張活動券，今天一整天（到 23:59）魚一餓就會自動餵，魚照樣長大。明天就失效，要再用一張。', tkOnly: 1 },
   ];
@@ -340,16 +358,17 @@ const Tank = (() => {
   // 每天場數上限（MCLIM20261225 使用者「靈魚池演唱會 一天限五次」）：T.mc = {d: 台灣日期, n: 今天開了幾場}，換裝置也一起算（sync.js mergeTank 同一天取大的）
   const evUsed = e => (e.lim && T.mc && T.mc.d === twDay() ? +T.mc.n || 0 : 0);
   const evFull = e => !!e.lim && evUsed(e) >= e.lim;
-  const evCount = e => { if (!e.lim) return; const d = twDay(); T.mc = { d, n: (T.mc && T.mc.d === d ? +T.mc.n || 0 : 0) + 1 }; save(); };
+  const evCount = e => { if (!e.lim) return; const d = twDay(); T.mc = { d, n: (T.mc && T.mc.d === d ? +T.mc.n || 0 : 0) + 1 }; if (+T.cp > 0) partyDrop(true); T.cp = Date.now(); save(); };   // 上一場還沒放完就再開：先把上一場的吐出來。 T.cp（HGSTACK20261226）：音樂還沒放完就關掉網頁，下次打開靈魚池補吐
+  const evNoFish = e => e.lim && !T.fish.some(f => hp(f) > 0);   // 沒有魚、或全部餓到躺平：開了也不會吐寶物，不收券
   const evFullMsg = e => `今天的 ${e.lim} 場「${e.n}」都開過了，明天再來！`;
   // 金幣參加限時（使用者 12-25「限時到周日 周一開始這個活動就不能用錢換了」）：coinUntil 那天（台灣日期）過完就只收活動券
   const evCoin = e => e.p && (!e.coinUntil || twDay() <= e.coinUntil);
   const tk2 = () => (Game.tickets2 ? Game.tickets2() : 0);   // 特級活動券（每天累計練完 3 組、其中有複習，送 1 張；2026-12-21 使用者）
   // 音樂會結束：缸裡每條魚（沒有餓到躺平的）照自己的機率吐 1 個寶物到缸底（2026-12-15 使用者）
-  function partyDrop() {
-    let n = 0;
-    T.fish.forEach(f => { if (hp(f) > 0) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); n++; } });
-    if (!n) return;
+  function partyDrop(late) {
+    let n = 0; T.cp = 0;
+    T.fish.forEach(f => { if (late === true || hp(f) > 0) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); n++; } });
+    if (!n) return save();
     save();
     if (curBack && document.getElementById('fkTank')) show(curBack);
     tone2([[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.3]]);
@@ -402,6 +421,7 @@ const Tank = (() => {
     el.querySelectorAll('[data-ev]').forEach(b => (b.onclick = () => {
       const e = EVENTS[+b.dataset.ev];
       if (evFull(e)) { toast(evFullMsg(e), 2500); return; }
+      if (evNoFish(e)) { toast('要先有吃飽的魚，音樂會才會吐寶物喔！先去餵魚吧', 2800); return; }
       if (!evCoin(e)) { toast('金幣參加已經結束，請用特級活動券', 2500); el.remove(); return; }
       if (!confirm(`要花 ${fmt(e.p)} 金幣參加「${e.n}」嗎？
 （你現在有 ${fmt(Game.coins())} 金幣）`)) return;
@@ -423,6 +443,7 @@ const Tank = (() => {
     el.querySelectorAll('[data-evt2]').forEach(b => (b.onclick = () => {   // 特級活動券
       const e = EVENTS[+b.dataset.evt2];
       if (evFull(e)) { toast(evFullMsg(e), 2500); return; }
+      if (evNoFish(e)) { toast('要先有吃飽的魚，音樂會才會吐寶物喔！先去餵魚吧', 2800); return; }
       if (!confirm(`要用 1 張特級活動券參加「${e.n}」嗎？（你有 ${tk2()} 張）`)) return;
       if (!Game.useTicket2 || !Game.useTicket2()) return;
       evCount(e); el.remove(); e.run();
@@ -703,8 +724,8 @@ const Tank = (() => {
   // 餵一條魚（t = 餵的時間）：一天第一次餵才算長大／進化／吐寶物的進度
   function feedFish(f, t, out) {
     const day = dayNo(t), alive = 1 - (t - (f.ft || 0)) / (EMPTY_H * 36e5) > 0, wasAdult = f.g >= 3;
-    const inc = hgOn(t) ? hgMult() : 1;   // 光陰沙加速中：這一天算 1.5～3 天
     if (f.ld !== day) {
+      const inc = hgInc(f, t, day, alive || wasAdult);   // 光陰沙：這一天多算幾天（餓到躺平、重新開始算的小魚不用掉加速）
       if (wasAdult) {
         f.ad = (f.ad || 0) + inc;
         // 第二次進化不會自動發生（2026-12-21 使用者「總之不能讓他們升 要說還缺契機」）：滿 90 天只顯示「靈氣已滿…還缺一個契機」；已經進化過的魚不變
@@ -715,7 +736,11 @@ const Tank = (() => {
       }
       f.st = alive ? (f.st || 0) + inc : 1;   // 沒有餓到躺平就算連續
       f.ld = day;
-      if (f.g < 3 && f.st >= growDays(f.g)) { f.g++; f.st = 0; out.grown.push(f); }
+      if (f.g < 3 && f.st >= growDays(f.g)) {   // 疊很多份時一次可能超過：多的天數接著算下一級，長成大魚後算進成魚天數
+        while (f.g < 3 && f.st >= growDays(f.g)) { f.st = +(f.st - growDays(f.g)).toFixed(2); f.g++; }
+        if (f.g >= 3 && f.st > 0) f.ad = (f.ad || 0) + f.st;
+        out.grown.push(f);
+      }
       if (f.g >= 3) f.st = 0;
     }
     f.fed = day; f.ft = t;
@@ -888,7 +913,8 @@ const Tank = (() => {
     return true;
   }
 
-  const hgLeftTxt = () => { const ms = Math.max(0, (+T.hgb || 0) - Date.now()), h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4); return h >= 24 ? `${Math.floor(h / 24)} 天 ${h % 24} 小時` : `${h}:${String(m).padStart(2, '0')}`; };
+  const hgBadge = () => { const e = hgEnds(); return `⌛ <b>×${hgSum(e.length)}</b>（${e.length} 份）還有 <b>${hgLeftTxt(e[e.length - 1])}</b>`; };
+  const hgLeftTxt = end => { const ms = Math.max(0, (+end || 0) - Date.now()), h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4); return h >= 24 ? `${Math.floor(h / 24)} 天 ${h % 24} 小時` : `${h}:${String(m).padStart(2, '0')}`; };
   function hgCss() {
     if (document.getElementById('fkHgCss')) return;
     const st = document.createElement('style'); st.id = 'fkHgCss';
@@ -913,7 +939,7 @@ const Tank = (() => {
       const el = document.getElementById('fkHgT');
       if (!el) return clearInterval(hgTimer);
       if (!hgOn()) { clearInterval(hgTimer); if (curBack) show(curBack, true); return; }
-      el.querySelector('b').textContent = hgLeftTxt();
+      el.innerHTML = hgBadge();   // 有一份到期時倍率也一起變
     }, 30000);
   }
   function evoRite(list, done) {   // 二階進化儀式（一條一條）
@@ -928,11 +954,12 @@ const Tank = (() => {
   }
   function useHg() {
     if (!T.fish.length || hgLeft() <= 0) return;
-    const on = hgOn(), x = hgMult();
-    if (!confirm(`要撒一份「光陰沙」到靈魚池嗎？\n整缸的魚 24 小時內長大 ×${x}${on ? '\n（現在還在加速中：再往後延長 24 小時）' : ''}\n還在等「契機」的魚會馬上進化。（還有 ${hgLeft()} 份）`)) return;
+    const n0 = hgEnds().length, x = hgSum(n0 + 1);
+    if (!confirm(`要撒一份「光陰沙」到靈魚池嗎？\n${n0 ? `現在 ${n0} 份、長大 ×${hgSum(n0)}，再撒一份變成 ×${x}。` : `整缸的魚長大 ×${x}。`}\n每份各算 24 小時，每條魚算一次：今天或明天餵魚、魚長大的時候算進去。\n還在等「契機」的魚會馬上進化。（還有 ${hgLeft()} 份）`)) return;
     if (!(typeof Game !== 'undefined' && Game.useHg && Game.useHg())) { toast('光陰沙不夠了'); return; }
     const now = Date.now();
-    if (on) T.hgb = (+T.hgb || now) + HG_MS; else { T.hgs = now; T.hgb = now + HG_MS; }
+    T.hgd = [...hgAll().filter(d => +d.s > now - 5 * 864e5), { id: 'h' + now.toString(36) + Math.random().toString(36).slice(2, 6), s: now }];   // 過期很久的順便清掉
+    T.fish.concat(T.box || []).forEach(f => { if (f.hgc) f.hgc = Object.fromEntries(Object.entries(f.hgc).filter(([k]) => T.hgd.some(d => d.id === k))); });
     const evo = T.fish.filter(f => f.g >= 3 && f.e === 1 && (f.ad || 0) >= EVO_DAYS[1]);
     evo.forEach(f => { f.e = 2; });
     save();
@@ -942,7 +969,7 @@ const Tank = (() => {
     try { tone2([[880, 0, 0.1], [1175, 0.12, 0.1], [1568, 0.24, 0.25]]); } catch (e) { /* */ }
     setTimeout(() => {
       if (curBack && document.getElementById('fkTank')) show(curBack, true);
-      toast(`⌛ 光陰沙撒下去了！整缸的魚 ${on ? '加速再延長 24 小時' : '24 小時長大'} ×${x}`, 2800);
+      toast(`⌛ 光陰沙撒下去了！${n0 ? `${n0 + 1} 份一起，` : ''}整缸的魚長大 ×${x}`, 2800);
       evoRite(evo, () => { if (evo.length && curBack && document.getElementById('fkTank')) show(curBack, true); });
     }, 1800);
   }

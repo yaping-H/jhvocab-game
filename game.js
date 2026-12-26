@@ -1185,7 +1185,7 @@ const Game = (() => {
     if (fb.innerHTML !== h) fb.innerHTML = h;
     fb.title = n ? `我的靈魚池：缸底有 ${n} 個寶物可以撿` : '我的靈魚池';
     let hg = 0; try { hg = (((JSON.parse(localStorage.getItem('jhvocab-game:tank') || 'null') || {}).fish) || []).filter(f => 1 - (Date.now() - (f.ft || 0)) / (48 * 36e5) < 0.5).length; } catch (e) { /* */ }
-    evtHint(fb, G.on, (G.tickets || []).filter(t => !t.u).length > 0 || G.coins >= 20000, G.on ? hg : 0, hg);   // 有活動就閃（沒錢才會去賺，2026-12-15 使用者）
+    evtHint(fb, G.on, (G.tickets || []).filter(t => !t.u).length > 0 || (G.ticket2 || 0) > 0 || (twDay() <= 20261227 && G.coins >= 20000), G.on ? hg : 0, hg);   // 有活動就閃（沒錢才會去賺，2026-12-15 使用者）
   }
 
   // 上方 🐠：有活動可以參加（有活動券或金幣夠）就閃得明顯一點，第一次進來再出一個提示「魚缸有活動囉！」；
@@ -1220,7 +1220,7 @@ const Game = (() => {
     const busy = () => (window.Practice && Practice.active) || document.querySelector('#fc, .gnav, .cnr-play, .pr, #plQ, .rl-ov');
     if (!show || evtGone || busy()) { if (h) h.remove(); if (show && busy()) evtGone = true; return; }
     if (!h) {
-      h = document.createElement('button'); h.id = 'evtTip'; h.type = 'button'; h.innerHTML = [hung ? `🍤 ${hung} 條魚餓了，快去餵！` : '', on ? (can ? '🎉 魚缸有活動囉！' : '🎉 魚缸有活動囉！快去賺金幣參加') : ''].filter(Boolean).join('<br>');
+      h = document.createElement('button'); h.id = 'evtTip'; h.type = 'button'; h.innerHTML = [hung ? `🍤 ${hung} 條魚餓了，快去餵！` : '', on ? (can ? '🎉 魚缸有活動囉！' : '🎉 魚缸有活動囉！快去練單字拿活動券') : ''].filter(Boolean).join('<br>');
       h.onclick = () => { evtGone = true; h.remove(); try { localStorage.setItem('jhvocab-game:evtseen', 'fish1'); } catch (e) { /* */ } fb.click(); };
       document.body.appendChild(h);
       setTimeout(() => { evtGone = true; h.remove(); }, 5000);   // 提示字出現 5 秒就收（按鈕繼續閃）（2026-12-15 使用者）
@@ -2047,10 +2047,10 @@ const Game = (() => {
       ['⛏️', '玄鐵碎片', G.xt || 0, G.lu ? `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能再煉一座玄鐵爐，拿去拍賣或送人。碎片也可以直接到商店「🔨 拍賣區」賣。` : `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`, undefined, undefined, 'q|xt'],
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
-      ['🎟️', '活動券', tkLeft(), '參加活動用。'],
+      ['🎟️', '活動券', tkLeft(), '可以開自動餵食器、拉一次天機寶鼎、打互動魔王 1 次，或送禮物給朋友。<br>📍 取得：每學完一組新單字得 1 張'],   // HGSTACK20261226
       ...Object.keys(DY).map(k => [DY[k][0], DY[k][1], (G.dy || {})[k] || 0, DY[k][2] + '。<br>📍 取得：特級天機寶鼎有機會抽到', undefined, 'dy:' + k]),
-      ['🎫', '特級活動券', G.ticket2 || 0, '參加靈魚池音樂會用。每天累計練完 3 組（要有複習）送 1 張。'],
-      ['⌛', '光陰沙', hgLeft(), `到靈魚池按「⌛ 撒一份光陰沙」，整缸的魚 24 小時長得更快。${G.hg ? `（已得 ${G.hg} 份、用掉 ${G.hgu || 0} 份）` : ''}<br>📍 取得：每念完 3 支跟讀影片（每一句都念過）得 1 份`, undefined, 'hg'],
+      ['🎫', '特級活動券', G.ticket2 || 0, '參加靈魚池音樂會，或打互動魔王 3 次。每天累計練完 3 組（要有複習）送 1 張。'],
+      ['⌛', '光陰沙', hgLeft(), `到靈魚池按「⌛ 撒一份光陰沙」，整缸的魚 24 小時長得更快，多撒幾份速度會疊加。${G.hg ? `（已得 ${G.hg} 份、用掉 ${G.hgu || 0} 份）` : ''}<br>📍 取得：每念完 3 支跟讀影片（每一句都念過）得 1 份`, undefined, 'hg'],
       YS().frag ? ['⏳', '御時碎片', YS().frag, `文法練時態，每一式第一次練完得 1 片（不會消耗）。${ysTxt()}`, undefined, 'ys:got'] : ['⏳', '？？？', null, '似乎與時間有關……', true, 'ys'],
     ];
     // 特殊寶石＝靈魚池寶石（存在靈魚池存檔）：一階淬鍊材料，也可以換金幣
