@@ -196,7 +196,7 @@ main { padding-bottom: 96px; }
 .fk-dz { display: inline-block; transform-origin: bottom center; }
 .fk-tank.editing .fk-decor { outline: 2px dashed rgba(255,255,255,.55); outline-offset: 2px; border-radius: 8px; }
 .fk-tank.editing .fk-decor.sel { outline: 3px solid #ffd43b; }
-.fk-edit { position: absolute; left: 8px; right: 8px; top: calc(62px + env(safe-area-inset-top)); z-index: 9; background: rgba(255,255,255,.95); border-radius: 14px; padding: 10px 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: #1d2433; }
+.fk-edit { position: absolute; left: 8px; right: 8px; top: var(--fkbar, calc(62px + env(safe-area-inset-top))); z-index: 9; background: rgba(255,255,255,.95); border-radius: 14px; padding: 10px 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: #1d2433; }
 .fk-edit[hidden] { display: none; }
 .fk-edit .fk-er { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fk-edit .fk-ez { min-width: 48px; text-align: center; font-weight: 700; }
@@ -720,3 +720,16 @@ main { padding-bottom: 96px; }
 .g-cps svg { flex: none; } .g-cps small { display: block; font-size: 14px; font-weight: 700; }
 .g-cps.no { background: #eef0f4; border-color: #c3c9d4; color: #5a6478; } .g-cps.no svg { filter: grayscale(1); opacity: .55; }
 .g-cps.got { animation: g-glow 1.4s ease-in-out infinite; } .g-cps.go { background: #c2255c; border-color: #8f1541; color: #fff; }
+
+/* TANKBAR20261227 靈魚池上方：放得下排一行，放不下時按鈕整排換到下一行（不會超出右邊）；手機：第一行返回＋寶石，下面是按鈕 */
+.fk-bar { flex-wrap:wrap; }
+.fk-bar .fk-sp { flex:1 1 auto; min-width:0; }
+.fk-btns { display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-width:0; }
+.fk-evbox { max-height:100%; overflow-y:auto; box-sizing:border-box; }   /* 矮的螢幕：活動視窗可以捲動，按得到「關閉」 */
+@media (max-width: 700px) {
+  .fk-bar { gap:8px; }
+  .fk-bar .fk-back { flex:none; }
+  .fk-bar .fk-sp { flex:1 1 0; }
+  .fk-bar .fk-gems { justify-content:flex-start; }
+  .fk-btns { flex:1 0 100%; gap:6px; }
+}

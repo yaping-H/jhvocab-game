@@ -307,12 +307,14 @@ const Tank = (() => {
       <div class="fk-bar">
         <button class="fk-mini fk-back" id="gBack">${window.RET_LABEL || '← 返回'}</button>
         <span class="fk-sp"><span class="fk-gems" id="fkGems">${gemBar()}</span></span>
+        <span class="fk-btns"><!-- TANKBAR20261227 放不下時整排換到下一行 -->
         <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
         ${T.spring ? `<button class="fk-mini" id="fkSpring" ${T.fish.length ? '' : 'disabled'}>💧 靈泉 ${T.spring}</button>` : ''}
         ${hgLeft() > 0 ? `<button class="fk-mini fk-hgb" id="fkHg" ${T.fish.length ? '' : 'disabled'}>⌛ 撒一份光陰沙（${hgLeft()}）</button>` : ''}
         ${canEdit ? '<button class="fk-mini" id="fkEdit">🛠️ 布置</button>' : ''}
         <button class="fk-mini" id="fkBox">📦 收納 ${T.box.length}</button>
         <button class="fk-mini" id="fkShop">🛒 商店</button>
+        </span>
       </div>
       <div class="fk-edit" id="fkEditBox" hidden></div>
     </div>`, { crumb: '我的靈魚池' });
@@ -484,10 +486,17 @@ const Tank = (() => {
     const tank = $('#fkTank');
     if (!tank) return;
     const W = () => tank.clientWidth, H = () => tank.clientHeight;
+    // TANKBAR20261227 上方按鈕那一條有多高：魚只在它下面游，布置面板和光陰沙標示也排在它下面
+    let topY = 24;
+    const readTop = () => {
+      const full = tank.closest('.fk-full'), bar = full && full.querySelector('.fk-bar'); if (!bar) return;
+      const b = bar.offsetHeight; topY = tank._top = Math.max(24, Math.min(b - 4, H() * 0.4)); full.style.setProperty('--fkbar', b + 'px');
+    };
+    readTop();
     const st = $$('.fk-fish', tank).map((el, i) => {
       const f = T.fish[+el.dataset.i];
       const fw = el.offsetWidth || 110, fh = el.offsetHeight || 80;
-      const o = { el, f, fw, fh, x: 10 + Math.random() * Math.max(1, W() - fw - 20), y: 24 + Math.random() * Math.max(1, H() - fh - 70), tx: 0, ty: 0, dir: 1, face: 1, ph: Math.random() * 6, b: el.querySelector('.fk-body'), sp: 0.5 + Math.random() * 0.6, boost: 0, px: 0, py: 0, cd: 0 };
+      const o = { el, f, fw, fh, x: 10 + Math.random() * Math.max(1, W() - fw - 20), y: topY + Math.random() * Math.max(1, H() - fh - 46 - topY), tx: 0, ty: 0, dir: 1, face: 1, ph: Math.random() * 6, b: el.querySelector('.fk-body'), sp: 0.5 + Math.random() * 0.6, boost: 0, px: 0, py: 0, cd: 0 };
       // 身體（不含名字和血條）在 el 裡的位置，碰撞用
       o.bt = o.b ? o.b.offsetTop : 0; o.bh = o.b ? o.b.offsetHeight : fh;
       o.tx = o.x; o.ty = o.y;
@@ -506,14 +515,14 @@ const Tank = (() => {
     const blocked = (o, x, y) => { const a = box(o, x, y); return obs.find(r => hit(a, r)); };
     const pick = o => {
       for (let k = 0; k < 6; k++) {
-        o.tx = 10 + Math.random() * Math.max(1, W() - o.fw - 20); o.ty = 24 + Math.random() * Math.max(1, H() - o.fh - 70);
+        o.tx = 10 + Math.random() * Math.max(1, W() - o.fw - 20); o.ty = topY + Math.random() * Math.max(1, H() - o.fh - 46 - topY);
         if (!blocked(o, o.tx, o.ty)) return;
       }
     };
     tank._fish = st;
     const tick = now => {
       if (!document.body.contains(tank)) return stop();
-      if (now - obsT > 500) { obsT = now; readObs(); }
+      if (now - obsT > 500) { obsT = now; readTop(); readObs(); }
       // 魚互相碰到：彈開，正面撞上的會掉頭
       for (let i = 0; i < st.length; i++) {
         const a = st[i]; if (!hp(a.f)) continue;
@@ -539,7 +548,7 @@ const Tank = (() => {
           continue;
         }
         if (o.eat > 0 && !o.cd) { o.tx = o.ftx; o.ty = o.fty; }   // 餵食中：繞完障礙、撞完別的魚，繼續往飼料游
-        const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy);
+        const dx = o.tx - o.x, dy = Math.max(topY, o.ty) - o.y, d = Math.hypot(dx, dy);
         if (d < 6) { if (o.eat > 0 && o.tx === o.ftx) o.eat = 0; pick(o); }
         if (o.eat > 0) o.eat--;
         const v = o.sp * (o.boost > 0 ? 6 : o.eat > 0 ? 2.2 : 1) * (hp(o.f) <= 0.25 && !(o.eat > 0) ? 0.5 : 1);
@@ -553,13 +562,13 @@ const Tank = (() => {
           else if (!o.cd) {
             o.cd = 50;
             const over = ob.t - o.bt - o.bh * 0.9 - 6;
-            if (over > 24 && Math.random() < 0.6) { o.ty = over; o.tx = Math.max(10, Math.min(W() - o.fw - 10, mx > 0 ? ob.r + 10 : ob.l - o.fw - 10)); }
-            else { o.tx = Math.max(10, Math.min(W() - o.fw - 10, o.x - Math.sign(mx || 1) * (120 + Math.random() * 160))); o.ty = Math.max(24, Math.min(o.ty, over > 24 ? over : o.y)); }
+            if (over > topY && Math.random() < 0.6) { o.ty = over; o.tx = Math.max(10, Math.min(W() - o.fw - 10, mx > 0 ? ob.r + 10 : ob.l - o.fw - 10)); }
+            else { o.tx = Math.max(10, Math.min(W() - o.fw - 10, o.x - Math.sign(mx || 1) * (120 + Math.random() * 160))); o.ty = Math.max(topY, Math.min(o.ty, over > topY ? over : o.y)); }
             mx = 0; my = 0;
           } else { mx *= 0.3; my = Math.min(my, 0) - 0.4; }
         }
         o.x += mx + o.px; o.y += my + o.py; o.px *= 0.9; o.py *= 0.9;
-        o.x = Math.max(4, Math.min(W() - o.fw - 4, o.x)); o.y = Math.max(16, Math.min(H() - o.fh - 24, o.y));
+        o.x = Math.max(4, Math.min(W() - o.fw - 4, o.x)); o.y = Math.max(topY - 4, Math.min(H() - o.fh - 24, o.y));
         if (Math.abs(dx) > 2) o.dir = dx > 0 ? 1 : -1;
         // 假 3D：轉身時用 rotateY 慢慢轉過去，游的時候身體微微擺動、往上下游會抬頭低頭
         o.face += (o.dir - o.face) * 0.09;
@@ -779,7 +788,7 @@ const Tank = (() => {
     const tank = $('#fkTank');
     const W = tank.clientWidth;
     const cx = W * (0.3 + Math.random() * 0.4);
-    fx(cx, -10, ['•', '•', '•', '•', '•', '•', '•', '•'], 'food');
+    fx(cx, Math.max(-10, (tank._top || 0) - 50), ['•', '•', '•', '•', '•', '•', '•', '•'], 'food');
     goEat(tank, cx);
     tone2([[660, 0, 0.1], [880, 0.1, 0.1], [1100, 0.2, 0.2]]);
     setTimeout(() => afterFeed(tank, out), 1400);
@@ -787,7 +796,7 @@ const Tank = (() => {
   // 每條魚都游到飼料那裡（比平常快一點），到了才再自己亂游（2026-12-16 使用者）
   function goEat(tank, cx, y0 = 30) {
     const W = tank.clientWidth;
-    (tank._fish || []).forEach(o => { o.ftx = Math.max(10, Math.min(W - o.fw - 10, cx - o.fw / 2 + Math.random() * 40 - 20)); o.fty = y0 + Math.random() * 50; o.tx = o.ftx; o.ty = o.fty; o.eat = 900; o.boost = 0; o.cd = 0; });
+    (tank._fish || []).forEach(o => { o.ftx = Math.max(10, Math.min(W - o.fw - 10, cx - o.fw / 2 + Math.random() * 40 - 20)); o.fty = Math.max(y0, (tank._top || 0) + 6) + Math.random() * 50; o.tx = o.ftx; o.ty = o.fty; o.eat = 900; o.boost = 0; o.cd = 0; });
   }
   function afterFeed(tank, out) {
     const { grown, evolved, gems } = out;
@@ -921,7 +930,7 @@ const Tank = (() => {
     st.textContent = `.fk-hgfx{position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 35%,rgba(255,214,90,.30),transparent 70%);box-shadow:inset 0 0 50px rgba(255,200,60,.45);animation:fkHgGlow 4s ease-in-out infinite alternate}
 .fk-hgfx i{position:absolute;left:50%;top:45%;width:30%;aspect-ratio:1;border-radius:50%;border:3px solid rgba(255,220,110,.85);box-shadow:0 0 12px rgba(255,214,90,.6);transform:translate(-50%,-50%) scale(.2);opacity:0;animation:fkHgRip 4.5s ease-out infinite}
 .fk-hgfx i:nth-child(2){animation-delay:1.5s}.fk-hgfx i:nth-child(3){animation-delay:3s}
-.fk-hgt{position:absolute;right:8px;top:calc(64px + env(safe-area-inset-top));z-index:6;border:1.5px solid rgba(255,214,90,.85);background:rgba(40,28,0,.55);color:#ffe8a3;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;cursor:pointer}
+.fk-hgt{position:absolute;right:8px;top:var(--fkbar,calc(64px + env(safe-area-inset-top)));z-index:6;border:1.5px solid rgba(255,214,90,.85);background:rgba(40,28,0,.55);color:#ffe8a3;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;cursor:pointer}
 .fk-hgt b{font-variant-numeric:tabular-nums}.fk-mini.fk-hgb{background:linear-gradient(#fff3c4,#ffd43b);border-color:#d4a017;color:#4a3500;font-weight:800}
 .fk-sandfall{position:absolute;top:-8px;width:4px;height:4px;border-radius:50%;background:#ffd43b;box-shadow:0 0 6px 2px rgba(255,214,90,.8);pointer-events:none;z-index:7;animation:fkSandFall linear forwards}
 .fk-evo{position:fixed;inset:0;z-index:2147483050;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding:24px;background:radial-gradient(ellipse at 50% 42%,#5a4300 0%,#1d1500 45%,#000 85%);animation:fkEvoIn .5s ease-out;cursor:pointer}
@@ -986,7 +995,7 @@ const Tank = (() => {
     });
     save();
     const tank = $('#fkTank');
-    if (tank) fx(tank.clientWidth / 2, -10, ['💧', '✨', '💧'], 'food');
+    if (tank) fx(tank.clientWidth / 2, Math.max(-10, (tank._top || 0) - 50), ['💧', '✨', '💧'], 'food');
     tone2([[784, 0, 0.12], [1047, 0.12, 0.12], [1319, 0.24, 0.3]]);
     setTimeout(() => {
       if (!curBack) return;
