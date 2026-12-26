@@ -168,7 +168,7 @@
       const sel = document.getElementById('cnrDeck'); if (sel) { const I = new Map(deckInfo().map(d => [d.id, d])); for (const o of sel.options) if (o.dataset.w && I.get(o.value)) { o.textContent = dkOptTx(I.get(o.value)); delete o.dataset.w; } }
     }));
   }
-  const dkOptTx = d => `${String(d.name).replace(/・(.+)$/, '（$1）')}${dkMiss(d.id) ? '' : `（共 ${d.total} 字）`}`;
+  const dkOptTx = d => (DECKS()[d.id] || {}).opt || `${String(d.name).replace(/・(.+)$/, '（$1）')}${dkMiss(d.id) ? '' : `（共 ${d.total} 字）`}`;   // TFBOPT_20261227 手機 360px 放得下：有 opt（托福小說）就用短名
   // 打開清單時要用的字庫還沒好：馬上換成「載入中」，好了自己接著開。回傳 true＝先不要畫
   let dkTok = 0;
   function dkHold(msg, tab) {
@@ -495,8 +495,9 @@
     for (const x of dws) { const k = x.les || ''; if (!L.length || L[L.length - 1][0] !== k) L.push([k, []]); L[L.length - 1][1].push(x); }
     for (const [k, xs] of L) {
       const gs = [];
-      for (let i = 0, g = 0; i < xs.length; i += SIZE, g++) {
-        const ids = [...new Set(xs.slice(i, i + SIZE).filter(x => byW.get(x.w) && !kn[x.w]).map(x => byW.get(x.w).id))];
+      const sz = ((DECKS().tfb || {}).sg || {})[k] || [];   // TFBSG_20261227 每天幾個字照地圖（cnn.js decks.tfb.sg），沒寫就是 10
+      for (let i = 0, g = 0; i < xs.length; i += (sz[g] || SIZE), g++) {
+        const ids = [...new Set(xs.slice(i, i + (sz[g] || SIZE)).filter(x => byW.get(x.w) && !kn[x.w]).map(x => byW.get(x.w).id))];
         if (ids.length) gs.push([g, ids]);
       }
       const b = { all: true, deck: 'tfb', jh: true, les: k, n: gs.length };
@@ -5028,14 +5029,18 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         let b = sel, l = sel ? secLeft(sel) : [];
         if (!l.length) for (const x of bs.slice(bs.indexOf(sel) + 1)) { const y = secLeft(x); if (y.length) { b = x; l = y; break; } }
         // 一次篩到這一重結束才停（2026-12-14 使用者）；中途可以按「完成」自己停
-        const pkOf = x => (/^第 \d+ 包/.exec(x.les) || /^[七八九][上下](?= )/.exec(x.les) || [''])[0], rest = bs.slice(bs.indexOf(b)).filter(x => pkOf(x) === pkOf(b));
+        const pkOf = x => (/^第 \d+ 包/.exec(x.les) || /^[七八九][上下](?= )/.exec(x.les) || [''])[0], rest = pkOf(b) ? bs.slice(bs.indexOf(b)).filter(x => pkOf(x) === pkOf(b)) : [b];   // SCRL_20261227 沒有「第 N 包／七上」的分課字庫（托福小說、高中、國小）：只算這一課
         l = rest.flatMap(secLeft);
         const chong = lesTx(pkOf(b)) || esc(lesTx(b.les));
+        const cnt = pkOf(b) ? { added: di.added || 0, known: di.known || 0 } : (() => {   // SCRL_20261227 這一課的已加入、認得
+          const lw = ((DECKS()[dk] || {}).words || []).filter(x => x.les === b.les), s0 = load(), kn = deckKn(s0, dk, (DECKS()[dk] || {}).words), off = cnnOff(s0), mine = new Set(allW().map(w => w.w).filter(w => !(off && off.has(w))));   // 和 deckInfo 一樣：任何字庫加過的都算已加入
+          return { added: lw.filter(x => mine.has(x.w) && !kn[x.w]).length, known: lw.filter(x => kn[x.w]).length };
+        })();
         document.querySelectorAll('#cnrScrGo').forEach(x => x.remove());
         scr.innerHTML = l.length ? `<button class="btn cnr-scrbtn" id="cnrScrGo">＋ 篩選要背的字<small>從${esc(lesTx(b.les))}開始，篩完${chong}自己停</small></button>
           ${recB && pkN(sel) < pkN(recB) ? `<p class="small" style="margin:0;color:#b07a00">這一卷比你建議的起點簡單：先按上面「篩選要背的字」快速看一遍，認得的直接劃掉，不認得的才排進來背。</p>` : ''}
           <div class="cnr-scrp"><div class="cnr-scrh">${chong}篩字進度${b === sel ? '' : '<small>（這一段篩完了）</small>'}</div>
-            <div class="cnr-scrg"><div class="cnr-big"><b>${l.length}</b>字待篩</div><div><small>已加入</small><b>${di.added || 0}</b></div><div><small>認得</small><b>${di.known || 0}</b></div></div>
+            <div class="cnr-scrg"><div class="cnr-big"><b>${l.length}</b>字待篩</div><div><small>已加入</small><b>${cnt.added}</b></div><div><small>認得</small><b>${cnt.known}</b></div></div>
             <p class="muted small" style="margin:0">中途隨時可以按「完成」停下來。認得的字不會加入練習。</p></div>`
           : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
         const g = document.getElementById('cnrScrGo'), lgo = document.getElementById('cnrLesGo');
