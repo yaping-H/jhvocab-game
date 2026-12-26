@@ -6574,7 +6574,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   const lmKey = (d, l) => `${d}|${l}`;
   const lmSt = () => { const s = load(); s.lmap = s.lmap || {}; s.lmap.L = s.lmap.L || {}; return s; };
   const lmRec = (s, d, l) => (s.lmap.L[lmKey(d, l)] = s.lmap.L[lmKey(d, l)] || { s: {} });
+  let lmLastK = null;   // NV1_20261226 剛做完哪一站：下一站從它後面找
   function lmMark(d, l, k, no) {   // no＝沒有真的做（今天沒有要複習的字）：打勾但不蓋章
+    lmLastK = { d, l, k, t: Date.now() };
     const s = lmSt(), R = lmRec(s, d, l);
     if (!R.s[k]) R.s[k] = Date.now();
     if (R.at && R.at.k === k) delete R.at;
@@ -7265,6 +7267,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   }
   // 開始（或接著做）某一步
   async function lmRun(d, l, st) {
+    lmLastK = null;   // NV2_20261226 開了新的一站，做完會再記
     const s = lmSt(), R = lmRec(s, d, l), at = R.at && R.at.k === st.k ? R.at : null;
     s.lmap.cur = { d, l, t: Date.now() }; save(s);
     try { Speech.unlock(); } catch (e) { /* */ }
@@ -7411,11 +7414,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           lm: (m, pass, root) => {   // 總複習結果
             const more = pass && left().length;
             const box = document.createElement('div'); box.className = 'lm-gnext';
-            box.innerHTML = `<button class="btn primary big" id="lmGx" style="width:100%">${!pass ? '📍 先回學習地圖（這招練熟才算過關）' : more ? '▶ 接著練今天的下一式' : '📍 回學習地圖，接下一步 ▶'}</button><p class="muted small center" id="lmGcd" style="margin:4px 0 0"></p>`;
+            box.innerHTML = `<button class="btn primary big" id="lmGx" style="width:100%">${!pass ? '⏩ 先往下一站（文法這站之後再考）' : more ? '▶ 接著練今天的下一式' : '📍 回學習地圖，接下一步 ▶'}</button>${!pass ? '<button class="btn" id="lmGm" style="width:100%;margin-top:8px">📍 回學習地圖</button>' : ''}<p class="muted small center" id="lmGcd" style="margin:4px 0 0"></p>`;   // NV1_20261226
             root.appendChild(box);
             let busy = false;
-            const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (!pass) lmOpen(d, l); else nextPart(); };
+            const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (!pass) { lmLastK = { d, l, k: st.k, t: Date.now() }; lmGo(d, l); } else nextPart(); };   // NV1_20261226 沒過：往下一站（這站不打勾）
             box.querySelector('#lmGx').onclick = go;
+            { const gm = box.querySelector('#lmGm'); if (gm) gm.onclick = () => { if (busy) return; busy = true; clearTimeout(lmGT); lmOpen(d, l); }; }
             let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (c <= 0) return go(); e2.textContent = `${c} 秒後${more ? '接著練' : '回學習地圖'}`; c--; lmGT = setTimeout(tk, 1000); };
             if (pass) tk();
           } };
@@ -7452,6 +7456,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const nx = lmFinAll(R, steps) ? null : lmNext(R, steps);
     if (!nx) return '完成這一課 🎉 ▶';
     if (lmNewPart(R, steps)) return '這一段完成 🎉 ▶';
+    { const pk = lmPick(R, steps, lmLastK, d, l); if (pk) { if (pk.map) return '回地圖 ▶'; if (pk.dlg) return '看今天的進度 ▶'; return lmOpt(pk.nx) ? '回地圖 ▶' : `下一關：${pk.nx.ic || ''} ${pk.nx.name} ▶`; } }   // NV2_20261226
     if (lmOpt(nx)) return '回地圖 ▶';
     return `下一關：${nx.ic || ''} ${nx.name} ▶`;
   }
@@ -7464,11 +7469,41 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     }
     const steps = await lmRoute(d, l), s = lmSt(), R = lmRec(s, d, l);
     if (lmFinAll(R, steps)) return lmFinish(d, l, steps);
-    const nx = lmNext(R, steps);
+    let nx = lmNext(R, steps);
     if (!nx) return lmFinish(d, l, steps);
     { const pn = lmNewPart(R, steps); if (pn) return lmPartDone(d, l, pn, steps); }   // 剛念完一段（1/3、2/3）：恭喜＋特級天機寶鼎
+    { const pk = lmPick(R, steps, lmLastK, d, l); lmLastK = null;   // NV1/NV2_20261226 從剛做完的那一站往後找；後面沒有、同一天前面還有 → 問他，不自動跳回去
+      if (pk) { if (pk.map) return lmOpen(d, l); if (pk.dlg) return lmDayLeft(d, l, steps, pk.dy, pk.nx); nx = pk.nx; } }
     if (lmOpt(nx)) return lmOpen(d, l);   // 加分站：回地圖讓他選要跟讀還是跳過
     lmRun(d, l, nx);
+  }
+  // NV2_20261226 剛做完 lk 那一站，下一步去哪（不改任何東西）：null＝照舊；{nx}＝開這站；{dlg,dy,nx}＝跳「今天的進度」；{map}＝回地圖
+  function lmPick(R, steps, lk, d, l) {
+    const i = lk && lk.d === d && lk.l === l ? steps.findIndex(x => x.k === lk.k) : -1;
+    if (i < 0) return null;
+    const dy = steps[i].day || 1, same = x => (x.day || 1) === dy, req = x => !lmOpt(x) && !lmIsDone(R, x);
+    const af = lmNext(R, steps.slice(i + 1).filter(same)); if (af) return { nx: af };
+    const bf = steps.slice(0, i).filter(same).find(req); if (bf) return { dlg: 1, dy, nx: bf };
+    const later = lmNext(R, steps.slice(i + 1)); if (later) return { nx: later };   // 今天都好了（只剩這站沒過）：往後面幾天
+    return lmIsDone(R, steps[i]) ? null : { map: 1 };   // 只剩這一站（文法沒過）：回地圖，不再開同一站
+  }
+  // NV1_20261226 今天後面的站都做完了，前面還有沒做的：列出來讓他選（去做／先回地圖），不直接跳回去
+  function lmDayLeft(d, l, steps, dy, nx) {
+    const R = lmRec(lmSt(), d, l), day = steps.filter(x => (x.day || 1) === dy && !lmOpt(x));
+    lmOpen(d, l);
+    const w = document.createElement('div'); w.className = 'cnr-dlg';
+    w.innerHTML = `<div class="cnr-dbox" style="max-width:420px"><div class="cnr-dt">今天的進度</div>`
+      + `<div style="display:grid;gap:6px;margin:10px 0 14px;font-size:18px">${day.map(x => `<div style="display:flex;gap:8px;align-items:center"><b style="width:26px;text-align:center;color:${lmIsDone(R, x) ? '#2f9e44' : '#adb5bd'}">${lmIsDone(R, x) ? '✓' : '○'}</b><span>${esc(x.name || '')}</span></div>`).join('')}</div>`
+      + `<p style="margin:0 0 12px;font-size:17px">還有 <b>${day.filter(x => !lmIsDone(R, x)).length}</b> 站沒做完。</p>`
+      + `<button type="button" class="btn primary big" id="lmDlGo" style="width:100%">▶ 去做：${esc(nx.name || '')}</button>`
+      + `<button type="button" class="btn" id="lmDlMap" style="width:100%;margin-top:8px">先回地圖</button></div>`;
+    document.body.appendChild(w);
+    let pushed = false;   // NV2：手機返回鍵只關這個視窗（同補新字視窗的做法）；lmOpen 可能正在退上一頁，等它弄完再加一筆
+    const tm = setTimeout(() => { if (!w.isConnected) return; history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); pushed = true; dlgPop = () => w.remove(); }, 600);
+    const close = then => { clearTimeout(tm); w.remove(); if (pushed) { pushed = false; dlgPop = then || (() => {}); history.back(); } else if (then) then(); };
+    w.querySelector('#lmDlGo').onclick = () => close(() => lmRun(d, l, nx));
+    w.querySelector('#lmDlMap').onclick = () => close();
+    w.onclick = e => { if (e.target === w) close(); };
   }
   function lmFinish(d, l, steps) {
     const s = lmSt(), R = lmRec(s, d, l), first = !R.fin;
@@ -7589,6 +7624,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   let lmFinP = null, lmFinBusy = false;   // 剛走完一課：地圖畫出來後放完成畫面
   // 回地圖（d、l：要顯示哪一課；記成「上次的課」）
   function lmOpen(d, l, o) {
+    lmLastK = null;   // NV2_20261226 自己回地圖：之後的「繼續」照地圖的順序
     stopRun(); clearInterval(lmTimer);
     if (d && l) { const s = lmSt(); s.lmap.cur = { d, l, t: Date.now() }; save(s); }
     lmFinP = o && o.fin ? o : null;
@@ -7613,6 +7649,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     } catch (e) { /* */ }
   }
   async function lmShow(head) {
+    lmLastK = null;   // NV2_20261226 地圖畫出來了（返回鍵、回列表也會到這）：地圖上的按鈕照地圖的順序
     screen(`<div class="stack" id="cnrList">${head}<div id="lmRoot"><p class="muted center" style="margin-top:30px">讀取這一課的路線…</p></div></div>`, { crumb: '學習地圖' });
     bindHead('map');
     lmCssOn();
