@@ -5721,7 +5721,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         marked = true; r.gst.marked = true; segPosSet(gr, null); markDone(gr); if (wasNew) tbwSet(gr.ids, tb ? 1 : 0); if (r.p.lm && !/^rev/.test(r.p.lm.k)) lmMark(r.p.lm.d, r.p.lm.l, r.p.lm.k); toast(wasNew ? `${gName(gr)}讀完了：從今天開始排複習` : `${gName(gr)}：今天的份讀完了`);
       }
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
-      r.settle = () => { const g = r.gst; if (g && !g.gd && g.q && g.marked && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0); const mp = !!(r.p.lm && /^rev/.test(r.p.lm.k)); setTimeout(() => qxCheck(mp), 0); };   // 第 4 個：這組的答對率（星錘霸主要看，2026-12-22）
+      r.settle = () => { const g = r.gst; if (g && !g.gd && g.marked /* TK2_20261226 回來時項目都做完了、這次 0 題也算 */ && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0); const mp = !!(r.p.lm && /^rev/.test(r.p.lm.k)); setTimeout(() => qxCheck(mp), 0); };   // 第 4 個：這組的答對率（星錘霸主要看，2026-12-22）
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
       // 一般｜遊戲：選遊戲時，有遊戲版的項目換成遊戲（同一個項目只出一次）；gmBase 把遊戲換回原本的項目名稱（記紀錄、判斷完成用）
       //   今天這一項遊戲沒打完（gmLost）、或上次一般版的錯題重練還沒練完：這一項今天就用一般版練完，不再回到遊戲（審查建議）

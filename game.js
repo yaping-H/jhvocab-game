@@ -646,11 +646,11 @@ const Game = (() => {
     if (wasNew || isRv) Object.assign(r, dayGroup(!wasNew));
     if (!chf()) { G.chq = (G.chq || 0) + 1; if (G.chq >= CH_N) { G.chf = 1; G.chq = 0; r.chest = 1; setTimeout(chestFound, 1500); } else if (G.chq === CH_N - 1) setTimeout(() => chestFound(true), 1500); save(true); }
     xtTick(1);
-    if (!wasNew) { r.reason = '這組之前練過了，再練一次不算天機寶鼎的題數（答對新的題目一樣有金幣）。'; return r; }
+    if (!wasNew) { r.reason = '這組的字以前就練過了：活動券和天機寶鼎題數只算第一次練的新單字（答對新的題目一樣有金幣）。'; return r; }
     G.spq = (G.spq || 0) + (q || 0);
     if (G.spq >= SPIN_Q) { G.spins = (G.spins || 0) + 1; G.spq = 0; r.spin = 1; }
     else r.reason = `天機寶鼎題數：${G.spq} / ${SPIN_Q}，練下一組新單字會接著算。`;
-    if (typeof acc === 'number' && (q || 0) >= 10 && !r.t2) { G.tickets.push({ g: 'cnr', title: '單字練習', acc: Math.min(1, Math.max(0, acc)), d: today(), id: 'c' + Date.now().toString(36) }); r.ticket = 1; }   // TK1_20261225 地圖、今日任務練完一組新單字：1 張活動券（和單字術一樣）
+    if (typeof acc === 'number' /* TK2_20261226 整組算讀完：分兩次做、字少的組也給 */ && !r.t2) { G.tickets.push({ g: 'cnr', title: '單字練習', acc: Math.min(1, Math.max(0, acc)), d: today(), id: 'c' + Date.now().toString(36) }); r.ticket = 1; }   // TK1_20261225 地圖、今日任務練完一組新單字：1 張活動券（和單字術一樣）
     save(true);
     return r;
   }
