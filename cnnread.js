@@ -4532,9 +4532,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     } else if (d.type === 'wordshu-exam-ans' && id) {   // 每張卷每題一輩子只給一次：第一次作答就對
       const st = load(), X = st.exam = st.exam || {}, o = X[id] = X[id] || {}, qs = a => (Array.isArray(a) ? a : []).filter(q => Number.isInteger(q) && q > 0 && q <= 120), win = [];
       // 修練點（EXPT20261226）：先記第一次有沒有答對，交卷才給。上線前作答過的題照以前拿過金幣的算
+      // d.y（EXPT20261226b）：上一次寫了、自己比對沒有評滿分的翻譯；只記修練點，不碰金幣
       if (!o.d) o.pv = 1;   // 還沒寫完過：之後就算另一台是舊版網頁先交卷，也算這次上線後的
       const won = q => exBit(o.c, q) || (!coins && !exBit(o.w, q));   // 沒有金幣的一般版不會有 c，看段考練習有沒有答錯過（w）
-      for (const [a, ok] of [[qs(d.r), 1], [qs(d.x), 0]]) for (const q of a) if (!exBit(o.pa, q)) { if (exBit(o.t, q) ? won(q) : ok) o.pr = exSet(o.pr, q); o.pa = exSet(o.pa, q); }
+      for (const [a, ok] of [[qs(d.r), 1], [qs(d.x), 0], [qs(d.y), 0]]) for (const q of a) if (!exBit(o.pa, q)) { if (exBit(o.t, q) ? won(q) : ok) o.pr = exSet(o.pr, q); o.pa = exSet(o.pa, q); }
       if (!coins) { save(st); return; }
       for (const q of qs(d.r)) { if (!exBit(o.t, q) && !exBit(o.c, q)) { o.c = exSet(o.c, q); win.push(q); } o.t = exSet(o.t, q); }
       for (const q of qs(d.x)) o.t = exSet(o.t, q);

@@ -337,7 +337,7 @@
 
   function detail(r) {
     if (!r) return `<span class="gw-note">點一下柱子看那天的紀錄</span>`;
-    if (S.mode === "cum" && S.cv === "p") { const f1 = (v) => (Math.round(v * 10) / 10).toLocaleString(); return `<b>${md(r.d)}</b>　累積修練點：${PTK.map(([k, , , nm, col]) => `<span style="color:${col}">${nm}</span> <b>${f1(r[k])}</b>`).join("・")}（共 ${f1(r.w + r.s + r.g + r.r)}）`; }
+    if (S.mode === "cum" && S.cv === "p") { const f1 = (v) => (Math.round(v * 10) / 10).toLocaleString(); return `<b>${md(r.d)}</b>　累積修練點：${PTK.map(([k, , , nm, col]) => `<span style="color:${col}">${nm}</span> <b>${f1(r[k])}</b>`).join("・")}（共 ${f1(r.w + r.s + r.g + r.r + (r.e || 0))}）`; }
     if (S.mode === "day") {
       const want = r.goal + r.due;
       return `<b>${md(r.d)}</b>　新學 <b>${r.n}</b> / 目標 ${r.goal}${r.goal && r.n >= r.goal ? " ★" : ""}　·　複習 <b>${r.r}</b> / 該複習 ${r.due}
@@ -355,8 +355,8 @@
     const AC = acts(R);   // 每一項練了幾天、多久（PTS2_20261222）
     const row = (ic, n, t, p, a) => `<div class="gw-ptr"><b>${ic} ${n}</b><span>${t}${a ? `<br><small class="gw-ptd">練了 ${a.days} 天・共 ${hm(a.t)}</small>` : ""}</span><span class="gw-pp">+${f(p)} 點</span></div>`;
     return `<div class="gw-card gw-pt">
-        <div class="gw-pth"><div><div class="gw-k">累積修練點（修為榜）</div><div class="gw-v">${practiceOf(R).toLocaleString()} <small>點</small></div></div>
-          <div><div class="gw-k">本週修練點（試煉榜）</div><div class="gw-v">${(weekOf(R).week || 0).toLocaleString()} <small>點</small></div></div></div>
+        <div class="gw-pth"><div><div class="gw-k">累積修練點（修為榜）</div><div class="gw-v">${f(ptRaw(R))} <small>點</small></div></div>
+          <div><div class="gw-k">本週修練點（試煉榜）</div><div class="gw-v">${f(wkRaw(R))} <small>點</small></div></div></div>
         <div class="gw-ptl">
           ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次`, w, AC.w)}
           ${row("🎤", "跟讀", `念過 ${(x.spkN != null ? x.spkN : x.spk).toLocaleString()} 句${x.spwN ? `・只看／純聽讀 ${x.spwN.toLocaleString()} 句` : ''}`, x.spk, AC.s)}
@@ -578,11 +578,14 @@
   const lsSet = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} };
   // 修練點（PTS20261221，2026-12-21 使用者）：單字點（新字＋複習，1 字 1 點）＋跟讀、文法、閱讀（R.xp，cnnread ptInfo 算）
   const wordPts = (R) => (R.rows || []).reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0);
-  const practiceOf = (R) => Math.floor(wordPts(R) + (R.xp ? +R.xp.tot || 0 : 0));   // 試煉榜：新字＋排進今日任務的複習（和「今日學習」那一排同一套）
+  const ptRaw = (R) => wordPts(R) + (R.xp ? +R.xp.tot || 0 : 0);   // 有 0.5 的原數字，只給畫面看；送雲端照舊用整數（EXPT20261226b）
+  const practiceOf = (R) => Math.floor(ptRaw(R));   // 試煉榜：新字＋排進今日任務的複習（和「今日學習」那一排同一套）
   // 本週（週一開始）新字＋複習：送給雲端當試煉榜的本週起點，第一次登榜前這週背的字也算（2026-12-18 使用者）
-  const weekOf = (R) => { const t = new Date(R.today + "T00:00:00"), mon = addDays(R.today, -((t.getDay() + 6) % 7)); const w = (R.rows || []).filter((r) => r.d >= mon);
+  const wkRaw = (R) => weekOf(R, 1).week || 0;
+  const weekOf = (R, raw) => { const t = new Date(R.today + "T00:00:00"), mon = addDays(R.today, -((t.getDay() + 6) % 7)); const w = (R.rows || []).filter((r) => r.d >= mon);
     const xd = (R.xp && R.xp.day) || {}, xw = Object.keys(xd).filter((d) => d >= mon && d <= R.today).reduce((a, d) => a + (+xd[d] || 0), 0);
-    return { week: Math.floor(w.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0) + xw), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
+    const ws = w.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0) + xw;
+    return { week: raw ? ws : Math.floor(ws), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
   async function heroAuto(R, opts) {
     // 沒做過實力測驗的人：自己按過「登榜」（這台記得暱稱）就照樣自動更新修為榜、試煉榜（2026-12-18：以前只更新測過的人，數字會停在登榜那天）
     if (!opts.hero || (R.cfg.hb == null && !lsGet(HERO_NICK)) || lsGet(HERO_OFF) || Date.now() - heroSent < 60000) return;
