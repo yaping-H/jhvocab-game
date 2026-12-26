@@ -569,6 +569,8 @@
   // 英雄榜要自己按「確認」登錄才上榜；登錄過的人之後每次打開會自動更新字數。
   // 預設暱稱「修士＋4 位數」只是輸入框裡的建議（由第一次測驗的時間算出來，不會露出代號）
   const HERO_OFF = "realmHeroOff";
+  // NICK_20261227：這三個記號照帳號分開（以前整台共用：換帳號登入會沿用上一個人的暱稱，而且自動上榜）
+  const heroK = (k) => { try { const a = JSON.parse(localStorage.getItem("jhvocab-sync") || "null"); return a && a.id ? k + ":" + String(a.id).toLowerCase() : k; } catch (e) { return k; } };
   const defNick = (c) => "修士" + String(1000 + (Math.floor(+c.hb_at || 0) % 9000));
   // 本週（台灣時間週一 00:00 起）新字＋複習：週中途才登榜的人，雲端用這個算這週到今天的字數（2026-12-18 使用者）
   const wkOf = (R) => { try { return weekOf(R); } catch (e) { return {}; } };
@@ -588,16 +590,17 @@
     return { week: raw ? ws : Math.floor(ws), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
   async function heroAuto(R, opts) {
     // 沒做過實力測驗的人：自己按過「登榜」（這台記得暱稱）就照樣自動更新修為榜、試煉榜（2026-12-18：以前只更新測過的人，數字會停在登榜那天）
-    if (!opts.hero || (R.cfg.hb == null && !lsGet(HERO_NICK)) || lsGet(HERO_OFF) || Date.now() - heroSent < 60000) return;
+    if (!opts.hero || lsGet(heroK(HERO_OFF)) || Date.now() - heroSent < 60000) return;
+    if (!lsGet(heroK(HERO_NICK)) && opts.account && !opts.account()) return;   // 沒登入：不用問雲端
     heroSent = Date.now();
     try {
-      let nick = lsGet(HERO_NICK);
+      let nick = lsGet(heroK(HERO_NICK));
       if (!nick) {   // 這台還沒記暱稱：先看雲端有沒有（別台取過的），沒有就用預設的
-        const t = await opts.hero({ act: "top" });
+        const t = await opts.hero({ act: "top", board: "total" });   // 修為榜：沒做過實力測驗的人也查得到
         if (!t || t.status !== 200 || t.noacc) return;
         if (!t.me || !t.me.nick) return;   // 還沒自己登錄過：不自動上榜
         nick = t.me.nick;
-        lsSet(HERO_NICK, nick);
+        lsSet(heroK(HERO_NICK), nick);
       }
       await opts.hero({ act: "submit", nick, ...wkOf(R), ...(R.cfg.hb != null ? { hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0 } : {}), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
     } catch (e) {}
@@ -706,7 +709,7 @@
     box.querySelector(".rl-back").onclick = back;
     box.querySelectorAll(".gw-x")[1].onclick = close;
     const list = box.querySelector(".hr-list"), me = box.querySelector(".hr-me");
-    const nick0 = (() => { try { return localStorage.getItem(HERO_NICK) || (c.hb != null ? defNick(c) : ""); } catch (e) { return ""; } })();
+    const nick0 = (() => { try { return localStorage.getItem(heroK(HERO_NICK)) || (c.hb != null ? defNick(c) : ""); } catch (e) { return ""; } })();
     const esc = (t) => String(t).replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]));
     // 三個榜（2026-12-18 使用者）：天資榜（實力測驗＝原本的英雄榜）、修為榜（累積背過的新字）、試煉榜（本週新字＋排進今日任務的複習）
     // 手機一頁三格，每格前三名；點一格放大看整份
@@ -730,7 +733,7 @@
       const unit = b.k === "talent" ? "字（天資）" : b.k === "total" ? "修練點（累積）" : `修練點（本週，新字 ${MY.week_new.toLocaleString()}）`;
       // 還沒上榜：直接在這一行取暱稱、按「登榜」（2026-12-18 使用者）
       // 登榜成功了，但這個榜雲端還沒開放（修為榜、試煉榜等新的 worker）：不要寫「還沒上榜」（2026-12-18 使用者）
-      const subd = !rk && lsGet("realmHeroSub") && (!r || r.status !== 200);
+      const subd = !rk && lsGet(heroK("realmHeroSub")) && (!r || r.status !== 200);
       if (subd) return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">已登榜</span></div><div class="hr-jt" style="font-size:12px;opacity:.75;margin-top:3px">這個榜開放後就會出現你的名次，數字會自動更新</div></div>`;
       const join = rk ? "" : `<div class="hr-join"><span>取暱稱</span><input class="hr-jn" maxlength="12" placeholder="不要用真名" value="${esc(nick0)}"><button class="rl-go hr-jb">登榜</button></div><div class="hr-jt" style="font-size:12px;opacity:.75;margin-top:3px;text-align:right">數字會自動更新，持續較勁</div><div class="hr-jm"></div>`;
       return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">${rk ? `第 <b>${rk}</b> 名` : "還沒上榜"}</span></div>${join}</div>`;
@@ -741,11 +744,12 @@
       if (r && (r.status === 404 || r.status === 400 && r.error === "act")) r = { status: 404 };
       got[b.k] = r; return r;
     }
+    const cloudEst = () => { const r = got.talent, m = r && r.status === 200 && r.me, x = m && m.rank ? (r.list || [])[m.rank - 1] : null; return x && x.nick === m.nick && +x.est > 0 ? +x.est : null; };
     const row = (b, r, x, k) => `<li class="${r.me && r.me.rank === k + 1 ? "me" : ""}"><span class="hr-r">${k < 3 ? ["🥇", "🥈", "🥉"][k] : k + 1}</span><span class="hr-n">${esc(x.nick)}</span>
           <span class="hr-l">${esc(b.sub(x) || "")}</span><span class="hr-e">${(isMe(r, x, k) && b.k !== "talent" ? myVal(b, r) : b.v(x)).toLocaleString()}</span></li>`;
     function cardHtml(b) {
       const r = got[b.k];
-      const untested = b.k === "talent" && est == null;
+      const untested = b.k === "talent" && est == null && cloudEst() == null;
       let body;
       if (!r) body = `<div class="rl-note">讀取中…</div>`;
       else if (r.status === 404) body = `<div class="hr-s2">🏗️ 即將開放</div>`;
@@ -766,11 +770,11 @@
           const a = first || got.total || got.week;
           if (a && a.noacc) { m.textContent = "要先建立帳號才能登榜。"; if (window.Sync && Sync.openLogin) Sync.openLogin(); else if (opts.login) opts.login(); return; }
           if (nick.length < 2) { m.textContent = "暱稱至少 2 個字。"; return; }
-          lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
+          lsSet(heroK(HERO_NICK), nick); lsSet(heroK(HERO_OFF), "");
           bt.disabled = true; m.textContent = "上傳中…";
           let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
           bt.disabled = false;
-          if (x && x.status === 200) { lsSet("realmHeroSub", "1"); return load(); }
+          if (x && x.status === 200) { lsSet(heroK("realmHeroSub"), "1"); return load(); }
           m.textContent = x && x.status === 404 ? "這個榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請重新登入。"
             : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? (c.hb == null ? "雲端還沒開放沒測過的人登榜，等修為榜開放後再按一次。" : `資料不對：${x.error || ""}`) : "上傳失敗，等一下再試。";
         };
@@ -800,7 +804,9 @@
       const mine = r && r.me;
       const nt = r && r.noacc;
       me.innerHTML = `<div class="hr-card">
-        ${est == null ? `<div>還沒做過實力測驗，天資榜上不去，但修為榜和試煉榜一樣可以上。</div>`
+        ${est == null && cloudEst() != null ? `<div>我的天資榜成績：<b>${rootOf(cloudEst()).n}</b>・${cloudEst().toLocaleString()} 字・目前第 <b>${mine.rank}</b> 名</div>
+        <div class="rl-note" style="margin:4px 0 0">這是雲端記著的實力測驗成績，不用重考。</div>`
+          : est == null ? `<div>還沒做過實力測驗，天資榜上不去，但修為榜和試煉榜一樣可以上。</div>`
           : `<div>我的天資榜成績：<b>${rootOf(est).n}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
         <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
         ${nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
@@ -815,7 +821,7 @@
       if (sb) sb.onclick = async () => {
         const nick = me.querySelector(".hr-nick").value.trim(), msg = me.querySelector(".hr-msg");
         if (nick.length < 2) { msg.textContent = "暱稱至少 2 個字。"; return; }
-        lsSet(HERO_NICK, nick); lsSet(HERO_OFF, "");
+        lsSet(heroK(HERO_NICK), nick); lsSet(heroK(HERO_OFF), "");
         sb.disabled = true; msg.textContent = "上傳中…";
         let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
         sb.disabled = false;
@@ -824,7 +830,7 @@
           : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? `資料不對：${x.error || ""}` : "上傳失敗，等一下再試。";
       };
       const lv = me.querySelector(".hr-leave");
-      if (lv) lv.onclick = async () => { if (!confirm("確定要退出英雄榜？（之後還可以再上榜）")) return; lsSet(HERO_NICK, ""); lsSet(HERO_OFF, "1"); try { await opts.hero({ act: "leave" }); } catch (e) {} load(); };
+      if (lv) lv.onclick = async () => { if (!confirm("確定要退出英雄榜？（之後還可以再上榜）")) return; lsSet(heroK(HERO_NICK), ""); lsSet(heroK(HERO_OFF), "1"); try { await opts.hero({ act: "leave" }); } catch (e) {} load(); };
     }
     load();
   }
