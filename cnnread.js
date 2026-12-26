@@ -7496,7 +7496,18 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         if (!q) lmRdPay('rd:gs:' + g.l + ':' + g.d, f, gsT0, x.n);
         bye(); lmMark(d, l, st.k);
         if (q) toast(`📗 閱讀測驗完成${x.total ? `（第一次就答對 ${x.first || 0}/${x.total}）` : ''} 👏`, 2200);
-        setTimeout(() => lmGo(d, l), q ? 1200 : 0);
+        if (q) setTimeout(() => lmGo(d, l), 1200);
+        else {   // GSGO_20261226 按鈕寫「去背這 N 個字」：直接開今天的單字站（蓋章等畫面收下才走；這中間按了上一頁就不走）
+          const n0 = lmBackN, go = async () => {
+            if (n0 !== lmBackN) return;
+            if (riteOn()) return void setTimeout(go, 400);
+            const ss = await lmRoute(d, l), i = ss.findIndex(y => y.k === st.k), w = i < 0 ? null : ss.slice(i + 1).find(y => y.t === 'word' && (y.day || 1) === (ss[i].day || 1));
+            if (n0 !== lmBackN) return;
+            clearInterval(lmTimer);
+            if (w) lmRun(d, l, w); else lmGo(d, l);
+          };
+          go();
+        }
       };
       if (window.__lmGs) window.removeEventListener('message', window.__lmGs);
       window.__lmGs = onG; window.addEventListener('message', onG);
