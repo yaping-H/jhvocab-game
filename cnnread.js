@@ -5564,6 +5564,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const gmBase = m => gmSub.get(m) || m;
       r.gmAble = !r.p.sp && !!window.DUEL_ON && gmCan.size > 0; r.gmNow = gmSub.size > 0;   // 這一組有可以換成遊戲的項目才顯示「一般｜遊戲」
       const segs = Practice.segments(runM.map(m => (gmSub.has(GM_MAP[m]) ? GM_MAP[m] : m)));
+      r.gst.miss = () => { try { const L = segL(), k = nxSeg(L), o = []; segs.forEach((sg, i) => { const m = gmBase(sg.card || sg.quiz[0]); if (!L.includes(m) && (pl ? M0.includes(m) : i === k)) o.push('①②③④⑤⑥⑦⑧'.charAt(i) + (PL_NM[m] || m)); }); return o; } catch (e) { return []; } };   // LP1_20261226 還沒做完的步驟（結果頁寫出來）
       let act = 'next', first = true;
       // 今天做到一半遇到換表（或段考小題中途離開）：表上的項目今天都做過了、還沒算讀完 → 直接算讀完，不用再做一次（2026-12-24）
       const preOK = pl && !(dictG && r.gst.rtw.size) && canMark() && (rv || (wasNew && (() => { const sn = plan().seen; return gr.newIds.some(id => !sn.has(id)); })()));
@@ -6219,7 +6220,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         if (typeof Game !== 'undefined' && Game.resultHtml) {
           // 天機寶鼎（2026-12-15 使用者）：新組答的題目累計，滿 20 題送 1 次；連續練完 3 組送超高級天機寶鼎（規則在 Game.groupDone）
           // 2026-12-19 使用者「遊戲只練了一題怎麼送拉霸」：這一組的練習真的做完（算讀完）才算天機寶鼎、連續三組、活動券；只玩遊戲不算
-          if (!g.gd) g.gd = g.marked && Game.groupDone ? Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0) : { spin: 0, sup: 0, reason: g.marked ? '' : '這一組還沒練完（只玩遊戲不算），天機寶鼎和活動券要練完練習題才算。' };
+          if (!g.gd) g.gd = g.marked && Game.groupDone ? Game.groupDone(g.q, !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0) : { spin: 0, sup: 0, reason: g.marked ? '' : (ms => (ms.length ? `這一組還差：${ms.join('、')}，做完才算讀完（天機寶鼎和活動券也是）。` : '這一組還沒練完（只玩遊戲不算），天機寶鼎和活動券要練完練習題才算。'))(g.miss ? g.miss() : []) };
           battleOffer();
           out.html = Game.resultHtml({ coins: g.coins, acc: g.q ? g.ok / g.q : 0, ...g.gd, q: 0, ok: g.ok });   // q:0＝不再出「🎯 第一次就答對」那行，結果頁只留上面「一次就對」一個分數（2026-12-23）
           // 補充包（字少）：一組練完就自動接下一組，一路滾到最後一組（2026-12-15 使用者）；天機寶鼎留在上面，之後再拉
@@ -6271,7 +6272,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           out.bind = (box, stopAuto) => {
             if (b1) b1(box, stopAuto);
             const nb = box.querySelector('.pr-actions button.primary'); if (!nb) return;
-            if (!r.gst.marked) { nb.dataset.label = nb.textContent = '繼續練這一組 ▶'; return; }
+            if (!r.gst.marked) { const ms = r.gst.miss ? r.gst.miss() : [], c = /（\d+ 秒後自動開始）$/.exec(nb.textContent); nb.dataset.label = ms.length ? `還差 ${ms[0]} ▶` : '繼續練這一組 ▶'; nb.textContent = nb.dataset.label + (c ? c[0] : ''); return; }   // LP1_20261226
             lmNextLabel(lm.d, lm.l).then(t => { if (t && nb.isConnected) { const c = /（\d+ 秒後自動開始）$/.exec(nb.textContent); nb.dataset.label = t; nb.textContent = t + (c ? c[0] : ''); } }).catch(() => { /* */ });
           };
         }
