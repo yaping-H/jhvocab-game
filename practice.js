@@ -591,13 +591,18 @@
   function hit(P, ok) {
     if (P.hitDone) return; P.hitDone = true; P.hitOk = !!ok;
     if (ok) chime();   // 第一次就答對：叮一聲（每一種題目都一樣，含聽寫易、聽寫難、錯題重作；2026-12-19 使用者）
-    if (P.onAnswer && P.curW) { try { P.onAnswer(P.curW, P.curMode, !!ok, !P.qSkip, !!P.inRetry); } catch (e) { /* */ } }   // 第 4 個：有自己寫完（聽寫按「看答案」的不算）
+    if (P.onAnswer && P.curW) { try { P.onAnswer(P.curW, P.curMode, !!ok, !P.qSkip, !!P.inRetry); } catch (e) { /* */ } }
+    if (P.afterHit) P.afterHit();   // 第 4 個：有自己寫完（聽寫按「看答案」的不算）
   }
   // 一題一題問（list 是這個題型要問的字）；回傳每一題的結果（按「下一題」跳過的是空的），中途離開回傳 "stop"
-  async function askList(P, opts, mode, list, tag) {
-    const got = [];   // 每一題的結果（上一題回去重做會蓋掉；按「下一題」跳過的不算）
-    for (let k = 0; k < list.length; k++) {
+  async function askList(P, opts, mode, list, tag, rs) {
+    const got = rs ? rs.g.map((x) => (x == null ? undefined : !!x)) : [];   // 每一題的結果（上一題回去重做會蓋掉；按「下一題」跳過的不算）
+    // RSM1226 記住做到第幾題（開始一題、答完一題都記；答完最後一題＝list.length）
+    const pos = (at) => { if (!tag && P.onPos) { try { P.onPos({ o: list.map((w) => w.w), k: at, g: Array.from({ length: got.length }, (_, i) => (got[i] == null ? null : got[i] ? 1 : 0)) }); } catch (e) { /* */ } } };
+    P.savePos = tag ? null : () => pos(list.length);
+    for (let k = rs ? rs.k : 0; k < list.length; k++) {
       if (!alive(P)) return "stop";
+      pos(k); P.afterHit = tag ? null : () => { got[k] = !!P.hitOk; pos(k + 1); };
       P.skip = null; P.hint = null; P.onKey = null; P.replay = null; P.qSkip = false;
       if (P.stopClip) P.stopClip();
       P.box.innerHTML = `<div class="pr nh"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")}${tag ? " · " + esc(tag) : ""} · ${MODES[mode]}</span>
@@ -659,7 +664,7 @@
     }
     return got;
   }
-  async function run(opts) {
+  async function run(opts) {   // RSM1226 resume：上次的位置 { o, k, g }；onPos：每一題開始時回報位置
     stop();
     css();
     const P = cur = { ...opts, closed: false, wrong: new Set(), right: 0, total: 0, finished: !!opts.finished, skipN: 0, inRetry: false };
@@ -676,8 +681,12 @@
     let pend = []; const skW = [];   // pend：要重練的 [題型, 字]；skW：跳過的 [題型, 字]
     if (auto && P.retryOnly) { for (const mode of modes) for (const w of opts.words) if (usable(mode, w)) pend.push([mode, w]); }
     else for (const mode of modes) {
-      const list = shuffle(opts.words.filter((w) => usable(mode, w)));
-      const got = await askList(P, opts, mode, list);
+      let list = shuffle(opts.words.filter((w) => usable(mode, w))), rs = P.finished ? null : opts.resume;
+      if (rs) {   // RSM1226 接著上次：同一批字、同樣順序，從那一題開始
+        const m = new Map(list.map((w) => [w.w, w])), o = Array.isArray(rs.o) ? rs.o.map((x) => m.get(x)) : [];
+        if (o.length === list.length && m.size === list.length && new Set(o).size === o.length && o.every(Boolean) && +rs.k >= 0 && +rs.k <= o.length) { list = o; rs = { k: +rs.k, g: Array.isArray(rs.g) ? rs.g : [] }; } else rs = null;
+      }
+      const got = await askList(P, opts, mode, list, "", rs);
       if (got === "stop") return "stop";
       list.forEach((w, k) => {
         const ok = got[k];
@@ -689,6 +698,7 @@
     if (asW && !auto) P.skipped = false;   // 錯題由呼叫的一方重練
     while (auto && pend.length) {
       if (P.onPend) { try { P.onPend(pend.map(([m, w]) => w.w)); } catch (e) { /* */ } }
+      if (!P.inRetry && P.savePos) P.savePos();   // 跳過的也算進成績之後再記一次
       P.inRetry = true; P.rtRound = (P.rtRound || 0) + 1;   // 第幾輪錯題重練（第 2 輪起加提示）
       const nl = [];
       for (const mode of [...new Set(pend.map((x) => x[0]))]) {
