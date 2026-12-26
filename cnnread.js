@@ -274,7 +274,7 @@
   // 國中字庫（康軒、翰林）：不用篩字，全部的字都當成選好的生字，照課每 10 個一組
   const isJH = did => /^jh/.test(did || '');
   // 照課次分組的字庫：國中（不用篩字）＋高中翰林（照課次，也可以篩字）
-  const hasLes = did => isJH(did) || /^hs[a-z]$/.test(did || '') || did === 'sup' || did === 'ele';   // 國小基礎字：年段＋主題（2026-12-18）   // 高中各版本分課字庫（hsa、hsb…）也照課次（2026-12-18）
+  const hasLes = did => isJH(did) || /^hs[a-z]$/.test(did || '') || did === 'sup' || did === 'ele' || did === 'tfb';   // 托福・另一個林雨安：照小說課次（2026-12-27）   // 國小基礎字：年段＋主題（2026-12-18）   // 高中各版本分課字庫（hsa、hsb…）也照課次（2026-12-18）
   // 內建字庫（國中、托福、雅思…）都照字庫順序先分好組，點了就背；國中照課次，其他每 50 字一段
   const isFix = did => !!did;
   const EX_PER = 50;
@@ -489,6 +489,29 @@
       send({ act: 'del', w: w.w }, local);
     };
   }
+  // TFBSEG_20261227 tfb：每課照小說的組（tfn3 segs）固定每 10 個一組；認得的字拿掉後那組變少，不從下一組補；整組都認得就不顯示，其他組的編號不變
+  function tfbSegGroups(dws, p, byW, kn) {
+    const out = [], L = [];
+    for (const x of dws) { const k = x.les || ''; if (!L.length || L[L.length - 1][0] !== k) L.push([k, []]); L[L.length - 1][1].push(x); }
+    for (const [k, xs] of L) {
+      const gs = [];
+      for (let i = 0, g = 0; i < xs.length; i += SIZE, g++) {
+        const ids = [...new Set(xs.slice(i, i + SIZE).filter(x => byW.get(x.w) && !kn[x.w]).map(x => byW.get(x.w).id))];
+        if (ids.length) gs.push([g, ids]);
+      }
+      const b = { all: true, deck: 'tfb', jh: true, les: k, n: gs.length };
+      gs.forEach(([g, ids], j) => { const newIds = ids.filter(id => !p.seen.has(id)); out.push({ b, g, gF: j === 0, gL: j === gs.length - 1, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length, dueToday: ids.some(id => p.dueIds.has(id)), done: false }); });
+    }
+    return out;
+  }
+  // TFBKN_20261227 托福・另一個林雨安（tfb）：托福字庫篩字按「認得」的字，在這裡也算認得（只讀合併，不寫進任何一份 known、不改存檔格式）
+  function deckKn(s, did, dws) {
+    const D = (s || load()).decks || {}, own = (D[did] || {}).known || {};
+    if (did !== 'tfb') return own;
+    const t = (D.toefl || {}).known || {}, inD = new Set((dws || []).map(x => x.w)), out = { ...own };
+    for (const k of Object.keys(t)) if (inD.has(k) && !out[k]) out[k] = t[k];
+    return out;
+  }
   function allP() {
     const aw = allW(), dk0 = localStorage.getItem('cnnDeck') || '', dk = dk0 + '|' + _dkP;   // FX7_DKL_20261226（dk0：原本的字庫，給下面 id 那行用）
     if (_ap && _apW === aw && _apK === dk) return _ap;
@@ -513,7 +536,8 @@
   function jhGroups(did, p) {
     const d = DECKS()[did]; if (!d) return [];
     const byW = new Map(allP().map(w => [w.w, w])), les = [], wLow = new Map(/^hs/.test(did) ? [...byW].map(([w, x]) => [x.id, w.toLowerCase()]) : []);
-    const dws = d.words || [], kn = isJH(did) ? {} : { ...(((load().decks || {})[did] || {}).known || {}) };
+    const dws = d.words || [], kn = isJH(did) ? {} : { ...deckKn(load(), did, dws) };   // TFBKN_20261227
+    if (did === 'tfb') return tfbSegGroups(dws, p, byW, kn);   // TFBSEG_20261227 tfb 照小說的組切，組的界線不會動
     if (did === 'sup') for (const l of skipSet()) kn[l] = 1;   // 補充包：劃掉（刪除）的字不排進組
     for (const [i, x] of dws.entries()) {
       const w = byW.get(x.w); if (!w || kn[x.w]) continue;   // 篩字時按「認得」的字不排進組
@@ -569,7 +593,7 @@
   function deckInfo() {   // 每個字庫：已加入、認得、還沒篩
     const s = load(), all = allW(), off = cnnOff(s), have = new Set(all.map(w => w.w).filter(w => !(off && off.has(w))));
     return Object.entries(DECKS()).filter(([, d]) => !d.hide).map(([id, d]) => {
-      const v = (s.decks || {})[id] || {}, kn = v.known || {};
+      const v = (s.decks || {})[id] || {}, kn = deckKn(s, id, d.words);   // TFBKN_20261227
       const added = all.filter(w => w.deck === id).length;
       // 國中：單字王裡已經學過的字直接跳過，不用再背一次
       const jw = typeof Store !== 'undefined' && Store.data && Store.data.words || {};
@@ -580,7 +604,7 @@
   // 字庫的全部生字，照課次（翰林：課內照影片出現的順序，🎬＝影片裡有）
   function deckAllHtml(did) {
     const d = DECKS()[did]; if (!d) return '';
-    const s = load(), v = (s.decks || {})[did] || {}, kn = v.known || {};
+    const s = load(), v = (s.decks || {})[did] || {}, kn = deckKn(s, did, d.words);   // TFBKN_20261227
     const off = cnnOff(s), mine = new Set(allW().map(w => w.w).filter(w => !(off && off.has(w))));   // 沒用過影片單字：CNN 的字不算已加入
     const jw = typeof Store !== 'undefined' && Store.data && Store.data.words || {};
     const les = [];
@@ -595,7 +619,7 @@
         <div class="dk-ws">${ws.map(x => `<span class="dk-w ${mine.has(x.w) ? 'in' : kn[x.w] || (x.j && jw[x.j]) ? 'kn' : ''}" data-w="${esc(x.w)}">${x.v ? '🎬' : ''}${esc(x.w)}<small>${esc(String(x.zh || '').split(/[；;,，]/)[0])}</small></span>`).join('')}</div></details>`).join('')}</div>`;
   }
   // 字庫選單由簡單到難（2026-12-14 使用者）：國中 → 高中 → 多益 → 托福 → 雅思 → GRE
-  const DECK_ORDER = ['ele', 'cap', 'jhk', 'jhh', 'jhn', 'ceec', 'hsh', 'hsj', 'hsa', 'hsb', 'hsc', 'hsg', 'hst', 'hsv', 'hsw', 'toeic', 'toefl', 'ielts', 'gre', 'sup'];   // 2026-12-19 使用者：國小基礎字最上面、補充包最下面（預設字庫還是會考，看 deckSel）   // 南一、三民、龍騰、東大：2026-12-18   // 會考（全）、學測（全）：2026-12-18
+  const DECK_ORDER = ['ele', 'cap', 'jhk', 'jhh', 'jhn', 'ceec', 'hsh', 'hsj', 'hsa', 'hsb', 'hsc', 'hsg', 'hst', 'hsv', 'hsw', 'toeic', 'toefl', 'tfb', 'ielts', 'gre', 'sup'];   // 2026-12-19 使用者：國小基礎字最上面、補充包最下面（預設字庫還是會考，看 deckSel）   // 南一、三民、龍騰、東大：2026-12-18   // 會考（全）、學測（全）：2026-12-18
   const deckRank = id => { const i = DECK_ORDER.indexOf(id); return i < 0 ? 50 : i; };
   const deckSel = () => { const v = localStorage.getItem('cnnDeck') || (guideStep() ? 'cap' : ''); return DECKS()[v] ? v : ''; };   // 第一次來的人：預設國中會考（全），不是空的自選影片單字
   /* ---------- 補充包（2026-12-15 使用者）：sup.bin 加密，輸入密碼才解得開；解開的鑰匙記在這台（cnrSupK） ---------- */
@@ -4903,7 +4927,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (!jh) html += '<div class="cnr-groups">';
       else html += `<div class="cnr-pan" id="cnrPanAll" hidden><div class="muted small" style="margin:0 0 6px">${new Set(allF.filter(g => !g.b.capx).map(g => g.b)).size} ${hasLes(dk) ? '課' : '段'}・${allF.length} 組</div>`;   // 各課、各組收在「全部生字」裡
       for (const gr of allF) {
-        if (jh && gr.g === 0) {
+        if (jh && (gr.gF != null ? gr.gF : gr.g === 0)) {   // TFBSEG_20261227：tfb 的組號可能跳號（整組認得就不顯示）
           const gs = allF.filter(x => x.b === gr.b), nl = gs.filter(x => x.learned).length;
           html += `<details class="cnr-les" ${allF[firstNew] && allF[firstNew].b === gr.b ? 'open' : ''}><summary><b>${esc(lesTx(gr.b.les))}</b> <small>${gs.reduce((a, x) => a + x.ids.length, 0)} 字・${gr.b.n} 組${nl ? `・已背 ${nl} 組` : ''}</small></summary><div class="cnr-groups">`;
         }
@@ -4915,7 +4939,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         html += gb;
         if (jh) grpH.set(gr.b, (grpH.get(gr.b) || '') + gb);   // 補充包：選了課，下面直接列出那課的組
         idx++;
-        if (jh && gr.g === gr.b.n - 1) html += '</div></details>';
+        if (jh && (gr.gL != null ? gr.gL : gr.g === gr.b.n - 1)) html += '</div></details>';   // TFBSEG_20261227
       }
       html += '</div>';
       if (di && !jh) html += deckAllHtml(dk);
