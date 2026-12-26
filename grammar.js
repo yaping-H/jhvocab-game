@@ -2684,6 +2684,7 @@ window.Gram = (() => {
   let revGame = false;
   const cgOne = (m, i) => { const sn = seenOf(m.id, i), x = CatchGame.fromGram({ MOVES }, [[m.id, i]], 99).map(y => Object.assign(y, { x: ['mc', y.q, y.opts, y.why] })).sort((p, q) => sn.indexOf(qh(p.x)) - sn.indexOf(qh(q.x)))[0]; return x && Object.assign(x, { card: null }); };
   async function reviewGame(m, sub, ok0 = 0, n0) {
+    if (!sub) { const cr = carry(m); if (cr) { revRight = new Set(cr.f); revWrong = new Set(); sub = cr.L; ok0 = cr.f.length; n0 = cr.n; } }   // FX7_GRT_20261226
     const el = root; clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
     await cgLoad(); if (root !== el || !el.isConnected) return;
     const L = sub || m.forms.map((f, i) => i), its = window.CatchGame ? shuf(L.map(i => cgOne(m, i)).filter(Boolean)) : [], norm = () => (sub ? retest(m, L, ok0, n0) : review(m));
@@ -2792,6 +2793,57 @@ window.Gram = (() => {
     return a.slice(0, 3).join('；') + '。';
   }
   let autoT = 0, lastSay = Promise.resolve();
+  /* FX7_PSE_20261226 蓋在上面的視窗（蓋章、寶箱／天機寶鼎、禮物…）開著：法卡先不念、不自動往下，關掉再接著（不會跳過）。
+     不列名單：看畫面中間最上面是不是「文法畫面以外、看得到、蓋住大半個畫面的 fixed 圖層」；隱藏、透明、不擋點擊的都不算，不會卡住 */
+  function grCover() {
+    try {
+      if (!root || !root.isConnected || document.hidden) return false;
+      const vw = innerWidth, vh = innerHeight, pts = [[vw / 2, vh / 2]], R = root.getBoundingClientRect();
+      if (R.width && R.bottom > 0 && R.top < vh) pts.push([R.left + R.width / 2, Math.max(1, Math.min(vh - 2, (Math.max(0, R.top) + Math.min(vh, R.bottom)) / 2))]);
+      for (const [x, y] of pts) {
+        const t = document.elementFromPoint(x, y);
+        if (!t || root.contains(t)) continue;
+        let L = null, op = 1;
+        for (let e = t; e && e !== document.documentElement; e = e.parentElement) {
+          const c = getComputedStyle(e); op *= +c.opacity;
+          if (c.visibility === 'hidden') op = 0;
+          if (!L && c.position === 'fixed') L = e;
+        }
+        if (!L || op < 0.15 || L.contains(root)) continue;
+        const B = L.getBoundingClientRect();
+        if (B.width >= vw * 0.5 && B.height >= vh * 0.3) return true;
+      }
+    } catch (e) { /* */ }
+    return false;
+  }
+  // 過 ms 自動按 b；蓋住的時間不算（聲音也停），關掉後至少再等 0.6 秒。clearTimeout(autoT) 照樣可以取消
+  function goFree(b, ms) {
+    clearTimeout(autoT); let left = ms;
+    const step = () => {
+      if (!b.isConnected) return;
+      if (grCover()) { left = Math.max(left, 600); try { SP() && SP().stop(); } catch (e) { /* */ } }
+      else if ((left -= 200) <= 0) return b.click();
+      autoT = setTimeout(step, 200);
+    };
+    autoT = setTimeout(step, Math.min(200, ms));
+  }
+  // 法卡念完自動開始：念到一半被蓋住就停，關掉後從頭再念一次
+  function cardAuto(go, sayFn, msFn) {
+    const tk = {}; root._grPse = tk; let cut = 0;
+    const live = () => go.isConnected && root && root._grPse === tk;
+    const iv = setInterval(() => { if (!live()) return clearInterval(iv); if (!cut && grCover()) { cut = 1; try { SP() && SP().stop(); } catch (e) { /* */ } } }, 200);
+    const wt = ms => new Promise(r => setTimeout(r, ms));
+    (async () => {
+      for (let n = 0; n < 20; n++) {
+        if (grCover()) { while (live() && grCover()) await wt(300); await wt(600); }
+        if (!live()) return clearInterval(iv);
+        cut = 0; const done = await sayFn();
+        if (!live()) return clearInterval(iv);
+        if (!cut) { clearInterval(iv); return goFree(go, msFn(done)); }
+      }
+      clearInterval(iv); if (live()) goFree(go, 6000);
+    })();
+  }
   let run = { q: 0, ok: 0, coins: 0 };   // 這一招這一輪答了幾題、答對幾題、賺多少（練完一招算獎勵用）
   // 念出來並回傳念完的時間點（沒有語音就當 1.5 秒）
   const sayP = t => { try { const S = SP(); if (S) { S.stop(); return Promise.resolve(S.say(t, 0.85)); } } catch (e) { /* */ } say(t); return new Promise(r => setTimeout(r, 1500)); };
@@ -2921,7 +2973,7 @@ window.Gram = (() => {
     clearTimeout(autoT);
     if (k0) return root.querySelector('#grGo').click();
     // 2026-12-20 使用者「不要等按」：字卡念完就自動開始練習（按 🔊 重聽不會自動跳）
-    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const done = await sayCard(f); if (go.isConnected) autoT = setTimeout(() => { if (go.isConnected) go.click(); }, done ? 1500 : 6000); }, 400);
+    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; cardAuto(go, () => sayCard(f), done => (done ? 1500 : 6000)); }, 400);   // FX7_PSE_20261226
   }
   // 一串題目：一題一題做，做完呼叫 onEnd(答對數)
   function quiz(m, qs, k, fi, onEnd, ok = 0, review) {
@@ -2957,7 +3009,7 @@ window.Gram = (() => {
       if (right && !skd) try { if (typeof Game !== 'undefined' && Game.earn) run.coins += Game.earn('gram:' + x[0] + ':' + x[1], x.rv || (!review && (st().fd || {})[m.id + ':' + fi]) ? 200 : 800) || 0; } catch (e) { /* */ }   // 答對：金幣 +800（同一題每天算一次）
       // 2026-12-20 使用者「滾動要快一點，不要等按」：念完就自動往下（答對馬上走；答錯多停 2 秒讓他看）
       clearTimeout(autoT);
-      if (!x.ex) Promise.race([lastSay, new Promise(r => setTimeout(r, right ? 2500 : 4000))]).then(() => { if (nx.isConnected) autoT = setTimeout(() => { if (nx.isConnected) nx.click(); }, right ? 250 : 1000); });   // 2026-12-22：答錯少等一點
+      if (!x.ex) Promise.race([lastSay, new Promise(r => setTimeout(r, right ? 2500 : 4000))]).then(() => { if (nx.isConnected) goFree(nx, right ? 250 : 1000); });   // FX7_PSE_20261226   // 2026-12-22：答錯少等一點
     };
     if (x[0] === 'mc') {
       const [, q, opts, why] = x, sh = shuf(opts);
@@ -3039,14 +3091,25 @@ window.Gram = (() => {
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 再答 ${extra.length} 題</button>`;
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ } quiz(m, extra, 0, i, cont, 0, false); };   // 按了就停止念
     window.scrollTo(0, 0); clearTimeout(autoT);
-    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const S = SP(); await sayCard(f, 'k'); if (go.isConnected) autoT = setTimeout(() => { if (go.isConnected) go.click(); }, S ? 900 : 4000); }, 300);
+    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const S = SP(); cardAuto(go, () => sayCard(f, 'k'), () => (S ? 900 : 4000)); }, 300);   // FX7_PSE_20261226
   }
   // 總複習：每一式留下來的那一題（沒練過），打亂；答對 8 成算練熟
+  /* FX7_GRT_20261226 總複習沒過再考（使用者 12-26）：今天這次總複習已經答對的式算數，重考只考還沒答對的式；累計答對到門檻就過關（獎勵照舊，只給一次）。
+     記在 g.m[招].rr = { d: 哪一天, f: [答對的式], n: 第一次考之前的複習次數 }；過關就刪掉，隔天不算 */
+  function carry(m) { try { const r = st().m[m.id], c = r && r.rr; if (!c || c.d !== today() || !Array.isArray(c.f)) return null;
+    const f = [...new Set(c.f.filter(i => i >= 0 && i < m.forms.length))], L = m.forms.map((x, i) => i).filter(i => !f.includes(i));
+    return f.length && L.length ? { f, L, n: c.n } : null; } catch (e) { return null; } }
+  function reviewCarry(m, c) {   // FX7_GRT_20261226
+    root.innerHTML = `${bar(m, m.forms.length / (m.forms.length + 1), '總複習（接著考）')}<div class="gr-card" style="text-align:center"><div class="gr-ct">🌀 總複習・接著考</div><div class="gr-cp">今天總複習已經答對 <b>${c.f.length}</b> 式，算數！<br>這次只考還沒答對的 <b>${c.L.length}</b> 式（每式 1 題）。<br>合起來答對 ${needOf(m)} 式以上就算<b>練熟</b>！</div></div><button class="btn primary big" id="grGo" style="width:100%">開始考剩下的 ${c.L.length} 式</button>`;
+    root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); remDone = new Set(); revWrong = new Set(); revRight = new Set(c.f); quiz(m, shuf(c.L.map(i => Object.assign(reviewQ(m, m.forms[i], i).slice(), { fi: i, rt: 1 }))), 0, 0, k => done(m, c.f.length + k, c.n), 0, true); };
+    window.scrollTo(0, 0); clearTimeout(autoT); autoT = setTimeout(() => { const go = root.querySelector('#grGo'); if (go) go.click(); }, 2500);
+  }
   function review(m) {
     revGame = false;
+    { const cr = carry(m); if (cr) return reviewCarry(m, cr); }   // FX7_GRT_20261226
     root.innerHTML = `${bar(m, m.forms.length / (m.forms.length + 1), '總複習')}<div class="gr-card" style="text-align:center"><div class="gr-ct">🌀 總複習</div><div class="gr-cp">${m.forms.length} 式全部混在一起，每式 1 題（跳過的式也會考）。<br>答對 ${needOf(m)} 題以上就算<b>練熟</b>${skips(m) ? '（有跳過，要 9 成）' : ''}！</div></div><button class="btn primary big" id="grGo" style="width:100%">開始總複習</button>`;
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); remDone = new Set(); revWrong = new Set(); revRight = new Set(); quiz(m, shuf(m.forms.map((f, i) => Object.assign(reviewQ(m, f, i).slice(), { fi: i }))), 0, 0, ok => done(m, ok), 0, true); };
-    window.scrollTo(0, 0); clearTimeout(autoT); autoT = setTimeout(() => { const go = root.querySelector('#grGo'); if (go) go.click(); }, 2500);   // 不用按，自動開始
+    window.scrollTo(0, 0); clearTimeout(autoT); { const go = root.querySelector('#grGo'); if (go) goFree(go, 2500); }   // 不用按，自動開始（FX7_PSE_20261226 蓋住時先等）
   }
   /* 每一招練完＝練完一組單字的獎勵（2026-12-20 使用者「獎勵比照單字組練完一組」）：
      照各版本 Game.groupDone 的規則：題數累計天機寶鼎（滿 20 題送 1 次）、連續 3 組（招）送超高級天機寶鼎、發現寶箱的組數；
@@ -3072,6 +3135,8 @@ window.Gram = (() => {
     const g = st(), r = g.m[m.id] = g.m[m.id] || { best: 0 }, was = !!r.ok, first = !r.done, L0 = lvl(), ptDue = was && r.next && today() >= r.next, n0 = rtN != null ? rtN : r.n;
     r.best = Math.max(r.best || 0, ok); r.of = n; r.done = 1; delete r.at; r.last = today();
     const pass = ok >= need;
+    try { if (pass) delete r.rr; else { const o = r.rr && r.rr.d === today() && Array.isArray(r.rr.f) ? r.rr : null, f = new Set([...((o && o.f) || []), ...revRight]); revWrong.forEach(i => f.delete(i));   // FX7_GRT_20261226
+      r.rr = { d: today(), f: [...f].filter(i => i >= 0 && i < n).sort((a, b) => a - b) }; const nn = o ? o.n : n0; if (nn != null) r.rr.n = nn; } } catch (e) { /* */ }
     if (pass) { delete r.sk; r.ok = 1; r.n = Math.min(GAP.length - 1, was ? (n0 || 0) + 1 : 0); r.next = today() + GAP[r.n] * DAY; }
     else if (was) { r.n = 0; r.next = today() + DAY; }
     if (pass && ptDue) { try { if (window.CnnRead && CnnRead.ptAdd) CnnRead.ptAdd('gr', n); } catch (e) { /* */ } }   // 修練點：到期複習過關，每式 1 點（PTS20261221）   // 複習沒過：明天再複習一次（練熟不會被拿掉）
@@ -3090,6 +3155,7 @@ window.Gram = (() => {
     root.querySelector('#grHome').onclick = () => { clearTimeout(autoT); home(); };
     root.querySelector('#grAgain').onclick = () => { clearTimeout(autoT); queue = null; form(m, 0); };
     const wb = root.querySelector('#grWrong'); if (wb) wb.onclick = () => { clearTimeout(autoT); const L2 = [...revWrong].sort((a, b) => a - b); queue = null; revGame ? reviewGame(m, L2, ok, n0) : retest(m, L2, ok, n0); }; if (rv) rv.onclick = () => { clearTimeout(autoT); review(m); };
+    try { const kf = !pass && r.rr ? r.rr.f.length : 0, p0 = root.querySelector('.card p'); if (kf && kf < n && p0) p0.insertAdjacentHTML('afterend', `<p class="small" id="grKeep" style="margin:4px 0 10px;color:#2e7d32">✅ 答對的 ${kf} 式今天都記住了，之後再考只考還沒答對的 ${n - kf} 式。</p>`); } catch (e) { /* */ }   // FX7_GRT_20261226
     if (pass && !was && L > L0 && O.levelUp) O.levelUp(L);
     const rw = pass ? reward(m, !was, !was) : (run = { q: 0, ok: 0, coins: 0 }, {});   // 整招獎勵只在總複習過關時給（2026-12-20 使用者）
     if (O.lm) { clearTimeout(autoT); O.lm(m, pass, root); return; }   // 學習地圖：這課還有下一招就接，沒有就回地圖（cnnread.js lmRun）
@@ -3098,7 +3164,7 @@ window.Gram = (() => {
     if (!pass && nm) { root.querySelector('#grHome').insertAdjacentHTML('beforebegin', `<button class="btn" id="grNxMv">⏩ 先往下一招（不拿過關獎勵）：${nm.ic || ''} ${esc(nm.name)}<br><span class="small muted">這招還沒練熟，之後可以回來再考</span></button>`);
       root.querySelector('#grNxMv').onclick = () => { clearTimeout(autoT); queue = null; openMove(nm); }; }
     if (pass && nm && !rw.stop) { const p2 = root.querySelector('.card p'); p2.insertAdjacentHTML('afterend', `<p class="gr-cor" id="grNx">⏩ 5 秒後自動進入下一招：${nm.ic || ''} ${esc(nm.name)}</p>`);
-      let t = 5; const tick = () => { const el = document.getElementById('grNx'); if (!el) return; if (--t <= 0) return openMove(nm); el.textContent = `⏩ ${t} 秒後自動進入下一招：${nm.ic || ''} ${nm.name}`; autoT = setTimeout(tick, 1000); }; autoT = setTimeout(tick, 1000); }
+      let t = 5; const tick = () => { const el = document.getElementById('grNx'); if (!el) return; if (grCover()) { autoT = setTimeout(tick, 1000); return; } if (--t <= 0) return openMove(nm);   /* FX7_PSE_20261226 */ el.textContent = `⏩ ${t} 秒後自動進入下一招：${nm.ic || ''} ${nm.name}`; autoT = setTimeout(tick, 1000); }; autoT = setTimeout(tick, 1000); }
   }
   // 鍵盤：1～9 選第幾個答案／字，Enter 或空白鍵＝下一題、開始
   document.addEventListener('keydown', e => {
@@ -3128,7 +3194,7 @@ window.Gram = (() => {
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 答 ${qs.length} 題</button>`;
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ } quiz(m, qs, 0, fi, ok => cb({ id, fi, ok, n: qs.length }), 0, false); };
     window.scrollTo(0, 0); clearTimeout(autoT);
-    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const S = SP(); await sayCard(f, 'p'); if (go.isConnected) autoT = setTimeout(() => { if (go.isConnected) go.click(); }, S ? 900 : 6000); }, 300);
+    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const S = SP(); cardAuto(go, () => sayCard(f, 'p'), () => (S ? 900 : 6000)); }, 300);   // FX7_PSE_20261226
   }
   function rvFinish(partial) { const r = rvState; if (!r) return; rvState = null; clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
     const res = { ok: r.items.reduce((a, b) => a + b.ok, 0), n: r.items.reduce((a, b) => a + b.n, 0), items: r.items }; if (partial) res.partial = true; try { r.done && r.done(res); } catch (e) { console.error(e); } }
