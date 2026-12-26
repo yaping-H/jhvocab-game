@@ -375,4 +375,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
   setInterval(tick, 1500);
   window.Report = { open, inbox: openInbox };
+  { const o = document.createElement('script'); o.src = 'https://wordshu.pages.dev/online.js'; o.async = true; document.head.appendChild(o); }   // OL1_20261226 後台的線上人數；載不到不影響別的
 })();

@@ -467,6 +467,7 @@
     screen(`<div class="card stack pr-admin">
       <h2 style="margin:0">🔧 後台</h2>
       <p class="muted small" style="margin:0" id="admPend"></p>
+      <div class="adm-sec"><h3>🟢 現在線上</h3><div id="admOnline" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>👥 會員總覽</h3><div id="admStats" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>📈 每天使用人數</h3><div id="admAct" class="muted">讀取中…</div></div>
       <div class="adm-sec"><h3>📈 大家的學習統計</h3><div id="admLearn" class="muted">讀取中…</div></div>
@@ -490,6 +491,18 @@
     $('#prAdmBack').onclick = () => { leave(); showStart(); };
     $('#prAdmRe').onclick = async () => { const k = await adminStats(); if (k) showAdmin(k); };
     const put = (id, h) => { const el = document.getElementById(id); if (el) { el.classList.remove('muted'); el.innerHTML = h; } };
+    // OL1_20261226 現在線上（wordshu-online）：開著後台時每分鐘更新一次
+    const olBox = document.getElementById('admOnline');
+    const onlineNow = async () => {
+      try {
+        const oa = acct(), r = await fetch('https://wordshu-online.s41335.workers.dev/admin/online', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: oa.id, pw: oa.spw }) });
+        const o = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(admErr(o.error || r.status));
+        if (olBox) { olBox.classList.remove('muted'); olBox.innerHTML = `<div class="pr-adm-big">${+o.n} 人</div><p style="margin:0">登入的 <b>${+o.member}</b> 人・訪客 <b>${+o.guest}</b> 人</p><p class="muted small" style="margin:0">最近約 5 分鐘內開著畫面的人（三個站合計，包含你自己）・${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })} 更新${o.full ? '<br>今天的計算次數用完了，明天早上 8 點恢復。' : ''}</p>`; }
+      } catch (e) { if (olBox) olBox.innerHTML = '<span style="color:#e03131">讀不到線上人數，一分鐘後再試。</span>'; }
+    };
+    onlineNow();
+    const olT = setInterval(() => { if (!olBox || !document.body.contains(olBox)) return clearInterval(olT); if (document.visibilityState === 'visible') onlineNow(); }, 60000);
     const fail = (id, e) => put(id, `<span style="color:#e03131">${esc(e.message || e)}</span>`);
     const maxOf = a => a.reduce((m, v) => Math.max(m, v || 0), 0);
     (async () => {
