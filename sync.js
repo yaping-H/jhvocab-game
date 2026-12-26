@@ -130,6 +130,7 @@
     const is = (list, p) => list.includes(p) || list.includes(p.replace(/\..*$/, '.*'));
     const eq = (a, b) => JSON.stringify(sortO(a)) === JSON.stringify(sortO(b));
     const nil = x => !x || x === -1 || (Array.isArray(x) ? !x.length : isO(x) && Object.values(x).every(y => !y));
+    const tank = k.endsWith(':tank'), knows = x => Array.isArray(x.fish) && num(x.seq) >= num(S.seq);   // seq 只會變大；比上次還小＝空的或很舊的魚缸，它沒有的魚不算拿走
     const go = (s, l, c, p) => {
       if (is(R.add, p) && [s, l, c].every(x => x === undefined || x === null || typeof x === 'number')) {
         if (l === undefined && c === undefined) return undefined;
@@ -146,25 +147,37 @@
         if (p === 'mc') return num(l.n) >= num(c.n) ? l : c; if (!s || s.d !== l.d) s = {}; }
       if (Array.isArray(l) && Array.isArray(c)) {
         const nm = p.split('.')[0]; if (FEW.includes(nm)) return later ? l : c;
+        const gone = tank && knows(L) && knows(C);   // FISHBACK 缸底的寶石也一樣：撿走的不會再跑回來
         const idx = a => { const m = new Map(), n = {}; for (const x of Array.isArray(a) ? a : []) { const q = keyOf(x); n[q] = (n[q] || 0) + 1; m.set(q + '#' + n[q], x); } return m; };
         const ms = idx(s), ml = idx(l), mc = idx(c), o = [];
-        for (const [q, x] of mc) { if (ml.has(q)) o.push(isO(x) ? go(ms.get(q), ml.get(q), x, p + '.' + q) : x); else if (!ms.has(q) || !eq(ms.get(q), x)) o.push(x); }
-        for (const [q, x] of ml) if (!mc.has(q) && (!ms.has(q) || !eq(ms.get(q), x))) o.push(x);
+        for (const [q, x] of mc) { if (ml.has(q)) o.push(isO(x) ? go(ms.get(q), ml.get(q), x, p + '.' + q) : x); else if (!ms.has(q) || (!gone && !eq(ms.get(q), x))) o.push(x); }
+        for (const [q, x] of ml) if (!mc.has(q) && (!ms.has(q) || (!gone && !eq(ms.get(q), x)))) o.push(x);
         return o;
       }
       if (isO(l) && isO(c)) { const o = {}, s1 = isO(s) ? s : {}; for (const q of new Set([...Object.keys(c), ...Object.keys(l)])) { const v = go(s1[q], l[q], c[q], p ? p + '.' + q : q); if (v !== undefined) o[q] = v; } return o; }
       return later ? l : c;
     };
     const strip = x => { const o = { ...x }; for (const f of INNER) delete o[f]; return o; };
+    // FISHBACK20261226 靈魚池和收納箱一起看，每條魚只會在一個地方：
+    //   上次對帳時就有、現在有一邊沒有 → 被拿走了（送人、寄賣、從雲端清掉），兩邊都不留；另一邊只是過了一天、餵過、長大了，不算新的魚。
+    //   上次沒有的 → 新買、新收到的，留著。只有一邊換過地方 → 照換過的那邊；兩邊都換過 → 用後改的。
+    function pond(v) {
+      const side = x => { const m = new Map(), n = {}; for (const at of ['fish', 'box']) for (const f of Array.isArray(x[at]) ? x[at] : []) { if (!isO(f)) continue; const own = typeof f.u === 'string' && f.u; let q = own ? 'u' + f.u + '|' + f.sp : keyOf(f); if (!own) { n[q] = (n[q] || 0) + 1; q += '#' + n[q]; } if (!m.has(q)) m.set(q, { at, f }); } return m; };
+      const s = side(S), l = side(L), c = side(C), o = { fish: [], box: [] };
+      const put1 = (at, f) => { if (at === 'fish' && f.bt) { f = { ...f }; delete f.bt; } else if (at === 'box' && !f.bt) f = { ...f, bt: Date.now() }; o[at].push(f); };
+      for (const q of new Set([...c.keys(), ...l.keys()])) {
+        const s1 = s.get(q), l1 = l.get(q), c1 = c.get(q);
+        if (l1 && c1) put1(s1 && l1.at === s1.at ? c1.at : s1 && c1.at === s1.at ? l1.at : (later ? l1 : c1).at, go(s1 && s1.f, l1.f, c1.f, 'fish.' + q));
+        else if (!s1 || !(l1 ? knows(C) : knows(L)) || (s1.at === 'box' && !Array.isArray((l1 ? C : L).box))) put1((l1 || c1).at, (l1 || c1).f);
+      }
+      if (v.fish || o.fish.length) v.fish = o.fish; if (v.box || o.box.length) v.box = o.box;
+    }
     const v = go(strip(S), strip(L), strip(C), '');
+    if (tank) pond(v);
     if (k.endsWith(':rpg')) {   // 身上穿的那件已經送出或賣掉：脫下來
       const own = new Set(v.owned || []), had = new Set([...(S.owned || []), ...(L.owned || []), ...(C.owned || [])]);
       if (isO(v.eq)) { v.eq = { ...v.eq }; for (const [sl, id] of Object.entries(v.eq)) if (id && had.has(id) && !own.has(id)) v.eq[sl] = null; }
       if (Array.isArray(v.owned)) v.owned = [...own];
-    } else {   // 同一條魚一邊在池裡、一邊在收納箱：只留一條（用後改的那邊）
-      const w = later ? L : C, box = new Set((w.box || []).map(keyOf)), fish = new Set((w.fish || []).map(keyOf)), fk = new Set((v.fish || []).map(keyOf));
-      const dup = new Set((v.box || []).map(keyOf).filter(q => fk.has(q)));
-      if (dup.size) { v.fish = v.fish.filter(x => !(dup.has(keyOf(x)) && box.has(keyOf(x)) && !fish.has(keyOf(x)))); const f2 = new Set(v.fish.map(keyOf)); v.box = v.box.filter(x => !f2.has(keyOf(x))); }
     }
     return wrap(v, (later ? L.avs : C.avs) || L.avs || C.avs);
   }
