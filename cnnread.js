@@ -940,7 +940,7 @@
       <p class="muted small" style="margin:6px 0 10px">${gr.b.late ? '這組的複習在等你補。' : '這組今天要複習。'}覺得太簡單可以跳過：</p>
       <div style="display:flex;flex-direction:column;gap:8px">
         <button class="btn" data-a="skip">⏭ 跳過這次<small style="display:block;font-weight:400;opacity:.75">這次算複習過，下一次照時間往後排；這次不給獎勵</small></button>
-        <button class="btn" data-a="easy">✓ 這組太簡單，不用再複習<small style="display:block;font-weight:400;opacity:.75">之後不再出現；今日任務最下面可以救回來</small></button>
+        <button class="btn" data-a="easy">✓ 這組太簡單，不用再複習<small style="display:block;font-weight:400;opacity:.75">之後不再出現；「今日」最下面可以救回來</small></button>
         <button class="btn" data-a="x">取消</button></div></div>`;
     document.body.appendChild(w);
     const close = () => w.remove();
@@ -4164,7 +4164,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     // 標題那一行拿掉（我的單字量移到最上面那條，和金幣同一排）；分頁最後一顆 ℹ️ 打開這頁的說明（2026-12-14 使用者）
     // 單字術：最左和最右互調（單字庫、今日任務、影片學習）（2026-12-16 使用者）
     // （2026-12-23 使用者：數字拿掉，擠出位置給「段考」）① 單字庫 ② 今日任務：第一步、第二步（2026-12-18 使用者：一直留著）
-    const TB = [['vid', '跟讀'], ['today', '今日任務'], ['new', '單字']];   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
+    const TB = [['vid', '跟讀'], ['today', '今日'], ['new', '單字']];   // TABNAME1226 分頁叫「今日」（頁面標題還是今日任務）   // 單字術叫「影片/小說」（2026-12-17 使用者；原本叫影片學習）
     lmCssOn();
     exCss();
     return `<div class="cnr-tabs lm6 ex7" style="--tn:${OWN ? 17 : 14.8}">${[['map', '<span class="tb-ic">🗺 </span>地圖'], ...(OWN ? [TB[0], TB[2], TB[1], ['gram', '文法'], ['novel', '閱讀']] : [TB[0], TB[2], TB[1], ['gram', '文法']]), ['exam', '段考']]   /* 2026-12-21 使用者：跟讀放第一、文法在閱讀前面（三個版本：① 跟讀 ② 單字 ③ 今日任務） */.map(([k, t]) => (k === 'novel' && false ? nqeTab(tab === k) : k === 'today' && qxTabOn() ? qxTab(tab === k, t) : `<button class="btn ${tab === k ? 'primary' : ''}" data-tab="${k}">${t}</button>`)).join('')}</div><div class="cnr-ihelp"><button class="cnr-ib2" id="cnrIntroT" title="這頁怎麼用" aria-label="這頁怎麼用" hidden>ℹ️ 這頁怎麼用</button></div>`;   // 2026-12-20 使用者：分頁那一排的 ℹ️ 換成「文法」，說明移到這裡（不顯眼）
@@ -4485,7 +4485,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       pre = `<label class="cnr-goal cnr-deck">字庫 <select id="cnrDeck">${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${d.id === dk ? 'selected' : ''}>${esc(String(d.name).replace(/・(.+)$/, '（$1）'))}（共 ${d.total} 字）</option>`).join('')}<option value="" ${dk ? '' : 'selected'}>自選影片單字</option>${DECKS().sup ? '' : '<option value="__sup">🔒 補充包（要密碼）</option>'}</select></label>`;   // 自選影片單字、補充包放最後（2026-12-18 使用者）
       if (di && jh) {
         const nL = allF.filter(g => g.learned).length;
-        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) || (hasLes(dk) && window.SITE && SITE.own) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日任務」。已背 <b>${nL}</b> / ${allF.length} 組。${window.SITE && SITE.own ? ((dk === 'jhh' || dk === 'hsh' || dk === 'jhk') ? '課次對應只供參考，本站與出版社無關；例句和發音都是我們自己做的。' : '') : dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
+        help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) || (hasLes(dk) && window.SITE && SITE.own) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日」。已背 <b>${nL}</b> / ${allF.length} 組。${window.SITE && SITE.own ? ((dk === 'jhh' || dk === 'hsh' || dk === 'jhk') ? '課次對應只供參考，本站與出版社無關；例句和發音都是我們自己做的。' : '') : dk === 'jhh' || dk === 'hsh' ? '🎬＝翰林影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
       } else if (di) top += `${(help = `<p class="muted small" style="margin:0">${esc(di.name)}：已加入 <b>${di.added}</b> 個、本來就認得 ${di.known} 個、還有 ${di.left} 個沒篩。先快速看一遍「認得／不認得」，只有不認得的才加進來背。</p>`, '')}
         ${di.left ? '<button class="btn cnr-topup" id="cnrDeckGo">＋ 篩新字，加一組（10 個不認得的）</button>' : '<p style="margin:0"><b>這個字庫都篩完了 👏</b></p>'}`;
       const vSet = new Set(((DECKS()[dk] || {}).words || []).filter(x => x.v).map(x => x.w));
@@ -4525,7 +4525,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         // 托福、雅思等：也可以先篩字（認得的不用背，不認得的加進「自選」那邊一起背）
         if (di) top += `<div class="stack" id="cnrScr" style="gap:8px"></div><div class="cnr-foot">${rec && dk === 'toeic' ? '<p class="muted small" style="margin:0">多益分三卷：第 1 卷是國高中課本以外的字（銜接高中畢業後），第 2 卷（高中）是大考 3–6 級的字，第 3 卷（國中小）是國中小的基礎字。看自己的程度決定從哪一卷開始。</p>' : ''}${dk === 'ceec' ? '<p class="muted small" style="margin:0">學測 6,000 字照大考的級數排：第 N 卷就是第 N 級，卷裡照常見度從簡單到難。國中就學過的 2,000 字（和第 1 級的基本字）放在最後的「國中 2000 字」，所以從第 2 卷開始。⭐ 是照你的單字量建議的起點。<br>資料來源：大學入學考試中心《高中英文參考詞彙表（111學年度起適用）》（非營利使用）。</p>' : ''}${dk === 'cap' ? '<p class="muted small" style="margin:0">會考 2,000 字：第 1 卷是基本 1,200 字，第 2 卷是進階 800 字，卷裡照常見度從簡單到難。<br>資料來源：教育部十二年國教課綱英語文「參考字彙表」。</p>' : ''}${rec && !/^(toeic|ceec|cap)$/.test(dk) ? '<p class="muted small" style="margin:0">第 1 卷是最常見的字，卷數越高越後面、越少見也越難；很簡單的字放在最後的「基礎字（國中小）」。⭐ 是照你的單字量建議的起點（' + (tested() ? '照你的單字量算，偏難一點' : '還沒做實力測驗，先當作 7,000 字') + '）。</p>' : ''}</div>`;   // 篩字跟著上面選的那一段（下面 paintScr 畫）
       } else top += nNewF ? `<button class="btn primary big" id="cnrGo">▶ 背下一組新單字（還有 ${nNewF} 個字）</button>`
-        : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進今日任務。</p>'
+        : allF.length ? '<p class="muted" style="margin:0">這裡的字都背過了，都已經排進「今日」。</p>'
         : `<p class="muted" style="margin:0">${di ? '還沒有從這個字庫加字。按上面的按鈕開始。' : '還沒有影片抓的字。'}</p>`;
     }
     screen(`<div class="stack" id="cnrList">
@@ -4534,7 +4534,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         ? `每個字各算各的：背完那天算「第一天」，之後在第二、四、七、十五天各複習一次（照日曆天算）。每天到期的字湊 10 個一組。沒做的字會留在這裡等你（標「待補」），做完才從那天往後排下一次；覺得太簡單可以按組上的 ⋯ 跳過。每天最多複習幾組可以在下面「🔁 每天複習」選，多的自動排到之後（拖最久的先），不會不見。文法每天一站「文法總測驗」，到期的式混在一起考。`
         : hasLes(deckSel()) ? `選一課，按「▶ 開始背單字」，從那課還沒背的組開始（每組最多 ${SIZE} 個）。有課文影片可以先看，看完會自動開始背。${isJH(deckSel()) ? '' : '也可以先「篩新字」，認得的就不用背。'}`
         : isFix(deckSel()) ? `選一段（每段 ${EX_PER} 個字），按「▶ 開始背單字」，從還沒背的組開始（每組最多 ${SIZE} 個）。也可以先「篩新字」，認得的就不用背。`
-        : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日任務」。'}</p>
+        : `影片裡選的字照加入的順序，每 ${SIZE} 個一組。按「▶ 背下一組新單字」開始。`}${tab === 'today' ? '' : '讀完的組，從今天起排進「今日」。'}</p>
       ${msg ? `<p style="margin:0">${esc(msg)}</p>` : ''}
       ${tab === 'new' ? `<div class="cnr-bar" id="cnrBar">${help ? '<button class="cnr-tg" data-t="cnrPanHelp">ℹ️ 說明</button>' : ''}${jhv ? '<button class="cnr-tg" data-t="cnrPanAll">📖 全部生字</button>' : ''}</div>` : ''}
       ${tab === 'today' ? '' : modesHtml()}
@@ -4725,7 +4725,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     screen(`<div class="card">
       <button class="cnr-back" id="cnrBack">← 回列表</button>
       <h3 style="margin:6px 0 4px">${esc(gName(gr))}：先看看這 ${ws.length} 個字</h3>
-      <p class="muted small" style="margin:0 0 10px">太簡單的字點一下劃掉（變灰色），以後就不會再排進複習。不小心劃錯，再點一下就好；在「今日任務」最下面的「已略過的字」也能救回來。</p>
+      <p class="muted small" style="margin:0 0 10px">太簡單的字點一下劃掉（變灰色），以後就不會再排進複習。不小心劃錯，再點一下就好；在「今日」最下面的「已略過的字」也能救回來。</p>
       <div class="picks" id="cnrPk"></div>
       <div class="row pk-go" style="justify-content:space-between;margin-top:12px;gap:8px;flex-wrap:wrap"><span class="muted small" id="cnrPkInfo"></span><span style="flex:1"></span><button class="btn" id="cnrPkDel" style="border-color:#e06c75;color:#c0392b" hidden></button><button class="btn primary" id="cnrPkGo"></button></div>
     </div>`, { crumb: '看影片學單字' });
@@ -5762,7 +5762,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     nqeTab(false);   // 借用閱讀活動的樣式
     const q = qxTabQ, ok = q.got || q.D >= q.M;
     if (!document.getElementById('qxTabCss')) { const st = document.createElement('style'); st.id = 'qxTabCss';
-      st.textContent = '.qx-b.ok{animation:none;border-color:#2f9e6a !important}.qx-b.ok .nqe-tag{background:linear-gradient(160deg,#51cf66,#2f9e6a)}.qx-b.ok .nqe-tag:after{border-top-color:#2f9e6a}'; document.head.appendChild(st); }
+      st.textContent = /* NOBLINK1226 今日任務不閃 */ '.qx-b,.qx-b .nqe-tag{animation:none !important}.qx-b.ok{animation:none;border-color:#2f9e6a !important}.qx-b.ok .nqe-tag{background:linear-gradient(160deg,#51cf66,#2f9e6a)}.qx-b.ok .nqe-tag:after{border-top-color:#2f9e6a}'; document.head.appendChild(st); }
     return `<button class="btn nqe-b qx-b ${ok ? 'ok' : ''} ${cur ? 'primary' : ''}" data-tab="today"><span class="nqe-tag">${ok ? '<b>🌸 今日清心印 ✓</b>' : `<b>✨ 完成今日複習</b><br>有特殊機遇（${q.D}/${q.M}）`}</span>${t}</button>`;
   }
   // 閱讀活動：小說分頁的按鈕發亮，上面浮一個小牌子（2026-12-19 使用者）
@@ -7276,7 +7276,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'rev') {
       const { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done), dn = gs.length - left.length, need = Math.max(0, Math.min(LM_RV_MAX, gs.length) - dn);
-      if (!left.length || !need) { lmMark(d, l, st.k, !gs.length); toast(!gs.length ? '今天沒有要複習的字 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在今日任務慢慢補` : '今天的複習已經做完了 ✓', 3000); if (gs.length) qxCheck(true); return lmGo(d, l); }
+      if (!left.length || !need) { lmMark(d, l, st.k, !gs.length); toast(!gs.length ? '今天沒有要複習的字 ✓' : left.length ? `今天已經複習 ${dn} 組 ✓ 其他的在「今日」慢慢補` : '今天的複習已經做完了 ✓', 3000); if (gs.length) qxCheck(true); return lmGo(d, l); }
       p.groups = left.slice(0, need); p.lm = lm; p.i0 = at ? at.i || 0 : 0;
       play(p, 0, at ? at.si || 0 : 0);
     } else if (st.t === 'pick') {   // 托福小說・自己選字：用閱讀器整章一路往下讀（有朗讀、點字查中文），點粗體字選要背的字（2026-12-23 使用者：和排好的字同一個介面）
