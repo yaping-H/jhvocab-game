@@ -25,7 +25,6 @@
   let down = false;   // 伺服器還沒開 /gift
   // 數量型的寶物（2026-12-19 使用者：紅豆丹不能賣可以送；碎片、玄鐵爐可以送；只有字訣術不能送）
   const CNT = [{ f: 'rbp', n: '🔴 紅豆丹', d: '不能賣，可以送' }, { f: 'xf', n: '✨ 仙界碎片' }, { f: 'zf', n: '📜 字訣碎片' }, { f: 'xt', n: '⛏️ 玄鐵碎片' }];
-  const LU_LS = 1000;   // 玄鐵爐的價錢（1 顆極品靈石＝1,000 顆下品）：收的人已經有爐子就換成這個
 
   async function call(body, ms = 12000) {
     const a = acc();
@@ -240,7 +239,7 @@
       if (c) { G.coins = (G.coins || 0) + c; got.push(`💰 ${fmt(c)} 金幣`); }
       if (ls) { G.ls = (G.ls || 0) + ls; got.push(LS.full(ls) + ' 靈石'); }
       for (const cc of CNT) { const n = Math.min(LIMIT.q, Math.max(0, Math.floor(+((b.q || {})[cc.f]) || 0))); if (n) { G[cc.f] = (G[cc.f] || 0) + n; got.push(`${cc.n} ×${n}`); } }
-      if (b.lu) { if (G.lu) { G.ls = (G.ls || 0) + LU_LS; got.push('🔥 玄鐵爐（你已經有一個了，換成 1 顆極品靈石）'); } else { G.lu = 2; got.push('🔥 玄鐵爐'); } }
+      if (b.lu) { if (G.lu) { /* KEEPDUP20261226 */ G.dup = G.dup || {}; G.dup['lu:1'] = (G.dup['lu:1'] || 0) + 1; got.push('🔥 玄鐵爐（你已經有一個了，放進「📦 重複的獎品」）'); } else { G.lu = 2; got.push('🔥 玄鐵爐'); } }
       for (const k of (Array.isArray(b.k) ? b.k : []).slice(0, LIMIT.k)) {
         if (typeof k !== 'string' || /^(coin|ls):/.test(k) || !A.prizeOf(k)) continue;
         try { const x = A.grant(k); got.push(x.n + (x.dup ? '（你已經有了，放進「📦 重複的獎品」）' : '')); } catch (e) { /* */ }
@@ -297,7 +296,7 @@
     const A = api(), G = A.G();
     if (r.c) G.coins = (G.coins || 0) + r.c; if (r.ls) G.ls = (G.ls || 0) + r.ls;
     for (const [f, n] of Object.entries(r.q || {})) if (n > 0) G[f] = (G[f] || 0) + n;
-    if (r.lu) { if (G.lu) G.ls = (G.ls || 0) + LU_LS; else G.lu = r.lu; }
+    if (r.lu) { if (G.lu) { G.dup = G.dup || {}; G.dup['lu:1'] = (G.dup['lu:1'] || 0) + 1; } else G.lu = r.lu; }
     for (const o of r.own || []) A.putBack(o.id, o);
     for (const [k, n] of Object.entries(r.dup || {})) { G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + n; }
     const t = (G.tickets || []).find(x => x.us === 'gift' && x.u === r.tk); if (t) { delete t.u; delete t.us; }
@@ -362,7 +361,7 @@
     sending = true; flying = b.n;
     try {
       const now = Date.now(), rec = { t: now, tk: now, id: acc().id, to: toId, s: b.s, c: b.c, ls: b.ls, q: b.q, lu: b.lu ? G.lu : 0, own: [], dup: {} };
-      if (b.c) G.coins -= b.c; if (b.ls) G.ls = (G.ls || 0) - b.ls; for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) - b.q[c.f]; if (b.lu) G.lu = 0;
+      if (b.c) G.coins -= b.c; if (b.ls) G.ls = (G.ls || 0) - b.ls; for (const c of CNT) if (b.q[c.f]) G[c.f] = (G[c.f] || 0) - b.q[c.f]; if (b.lu) { const x = (G.dup || {})['lu:1'] || 0; if (x > 1) G.dup['lu:1'] = x - 1; else if (x) delete G.dup['lu:1']; else G.lu = 0; }   // 先送多的那座
       for (const [sk, n] of items) {
         const k = real(sk);
         if (sk.startsWith('own|')) {   // 這件離開了，淬鍊的標記（一階、二階、切換）一起拿走
@@ -511,7 +510,7 @@
           <div class="gf-row"><label>💰 金幣</label><input type="number" id="gfC" min="0" max="${G.coins || 0}" step="100" value="0"><button class="btn ghost gf-max" id="gfCmax">全部</button><span class="muted small">有 ${fmt(G.coins || 0)}</span></div>
           <div class="gf-row"><label>${window.LS ? LS.icon('下品', 18) : '💎'} 靈石</label><input type="number" id="gfL" min="0" max="${G.ls || 0}" step="1" value="0"><span class="muted small">下品顆數，有 ${window.LS ? LS.full(G.ls || 0) : fmt(G.ls || 0)}</span></div>
           ${CNT.filter(c => (G[c.f] || 0) > 0).map(c => `<div class="gf-row"><label>${c.n}</label><input type="number" data-cnt="${c.f}" min="0" max="${G[c.f]}" step="1" value="0"><span class="muted small">有 ${fmt(G[c.f])}${c.d ? `（${c.d}）` : ''}</span></div>`).join('')}
-          ${G.lu ? `<div class="gf-row"><label>🔥 玄鐵爐</label><label style="min-width:0;font-weight:400"><input type="checkbox" id="gfLu"> 送出（送了自己就沒有了；字訣術還在）</label></div>` : ''}
+          ${G.lu ? `<div class="gf-row"><label>🔥 玄鐵爐</label><label style="min-width:0;font-weight:400"><input type="checkbox" id="gfLu"> 送出（${(G.dup || {})['lu:1'] ? `你有 ${1 + G.dup['lu:1']} 座，送多的那座` : '送了自己就沒有了；字訣術還在'}）</label></div>` : ''}
           <div class="gf-list">
             ${gear.length ? '<div class="muted small">🛡️ 裝備（身上穿的不能送，先換下來）</div>' : ''}
             ${gear.map(it => { const x = A.prizeOf('gear:' + it.id) || { n: it.n }; return `<div class="gf-it" data-k="own|gear:${it.id}" data-max="1"><div class="gf-pic">${pic(x)}</div><div class="gf-n">${esc(it.n)}${(G.rf || {})[it.id] ? ' <span class="gf-cnt">（淬鍊過，送出後對方拿到的是原本的樣子）</span>' : ''}</div></div>`; }).join('')}

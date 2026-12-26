@@ -135,7 +135,7 @@ const Game = (() => {
   // 熔爐（2026-12-19 使用者「熔爐讓他先去買好了」「1個星辰石」）：放 10 片字訣碎片煉出字訣術第一層＝攻擊時 10% 機會連擊兩次（戰力×1.1）
   // 玄鐵爐（2026-12-19 使用者）：開寶箱有機會掉玄鐵碎片（G.xt）；集滿 10 片後再練 20 組單字（新學、複習都算，G.xtq）就能淬鍊成玄鐵爐＝自己做的熔爐（G.lu=2）
   const RBD_NEED = 10;   // 紅豆丹碎片：10 片放進玄鐵爐煉成 1 顆紅豆丹
-  const XT_NEED = 10, XT_Q = 20, luName = () => '玄鐵爐'   /* 2026-12-19 使用者：爐子只有玄鐵爐 */, xtTick = n => { if (!G.lu && (G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
+  const XT_NEED = 10, XT_Q = 20, luName = () => '玄鐵爐'   /* 2026-12-19 使用者：爐子只有玄鐵爐 */, xtTick = n => { if ((G.xt || 0) >= XT_NEED) G.xtq = (G.xtq || 0) + n; };
   const LU_LS = 1000 /* 2026-12-19 使用者：星辰石太貴，改 1 顆極品靈石 */, ZJ_NEED = 10;
   /* 字訣術十層（2026-12-20 使用者「總共有十層」「每讀 3 章晉一級」「大圓滿要突破字訣術就變成御字訣術」「字打的時候就 100% 中，畫面會變成很多字」）
      讀完小說第 1 章（任一版本的第一章）拿到「父親的書」＝第 1 層；之後每讀完 3 章（閱讀測驗答完）升一層，第 10 層＝大圓滿
@@ -315,6 +315,7 @@ const Game = (() => {
   const load = () => {
     try { _raw = localStorage.getItem(KEY); if (window.Sync && Sync.mark) Sync.mark(KEY, _raw);   /* SAVEGUARD20261225 */ const raw = JSON.parse(_raw || 'null'); if (raw && raw.v) G = { ...DEF(), ...raw, eq: raw.eq || {}, look: { ...DEF().look, ...(raw.look || {}) } }; } catch (e) { /* 壞掉就重來 */ }
     for (const id in G.rf2 || {}) if (!(G.rf || {})[id]) delete G.rf2[id];   // 以前送出時留下來的二階標記（沒有一階）：清掉，不然重做一階會直接變二階
+    if (!G.lu && (G.dup || {})['lu:1'] > 0) { G.lu = 2; if (!--G.dup['lu:1']) delete G.dup['lu:1']; }   // KEEPDUP20261226 自己那座送出、賣掉了，還有多的：拿一座來用
   };
   let _t = null;
   const save = now => {
@@ -540,9 +541,9 @@ const Game = (() => {
         if (key === 'food') { const g = Tank.grantPrize('food'); msg = `🎉 開到「${g.n}」！已經放進靈魚池`; }
         else if (k === 'ls' && !LSN[+v]) { G.ls = (G.ls || 0) + (+v); save(true); msg = `🎉 開到 <b>${v} 顆下品靈石</b>！已經放進靈石袋`; }
         else msg = grant(key).msg.replace('抽到', '開到');
-        // 2026-12-20 使用者：每個寶箱「一般品 1 樣＋高級品 1 樣」。高級品：玄鐵碎片 50%（已有玄鐵爐→改仙界碎片）、仙界 20%、字訣 20%、紅豆丹碎片 10%（驚喜，說明只寫「可能有」）
+        // 2026-12-20 使用者：每個寶箱「一般品 1 樣＋高級品 1 樣」。高級品：玄鐵碎片 50%（已有玄鐵爐→仙界碎片＋玄鐵碎片）、仙界 20%、字訣 20%、紅豆丹碎片 10%（驚喜，說明只寫「可能有」）
         { let r = Math.random(), hk = r < 0.5 ? 'xt' : r < 0.7 ? 'xf' : r < 0.9 ? 'zf' : 'rbd';   /* 使用者：玄鐵 50、仙界 20、字訣 20、紅豆丹 10 */
-          if (hk === 'xt' && G.lu) hk = 'xf';
+          if (hk === 'xt' && G.lu) { hk = 'xf'; G.xt = (G.xt || 0) + 1; msg += `<br>⛏️ 還有 <b>1 片玄鐵碎片</b>！（你有 ${G.xt} 片）`; }   // KEEPDUP20261226 有爐子了：仙界碎片照給，玄鐵碎片另外多給
           if (hk === 'xt') { G.xt = (G.xt || 0) + 1; msg += `<br>⛏️ 還有 <b>1 片玄鐵碎片</b>！（${G.xt} / ${XT_NEED}）`; }
           else if (hk === 'xf') { G.xf = (G.xf || 0) + 1; msg += `<br>✨ 還有 <b>1 片仙界碎片</b>！（你有 ${G.xf} 片）`; }
           else if (hk === 'zf') { G.zf = (G.zf || 0) + 1; msg += `<br>📜 還有 <b>1 片字訣碎片</b>！（你有 ${G.zf} 片）`; }
@@ -769,21 +770,37 @@ const Game = (() => {
     return gi && !gi.gift && gi.p ? gearBack(gi) : Math.max(500, Math.round(x.p / 2)); };
   // 2026-12-20 使用者：裝備商店有賣的東西可以賣回裝備商店，一律 9 折
   const gearBack = it => Math.floor((it.p || 0) * 0.9);
-  const dupCount = () => Object.values(G.dup || {}).reduce((a, n) => a + n, 0);
+  /* KEEPDUP20261226 使用者「多的碎片…不要直接賣 讓牠們自己去商店賣 系統不能直接賣掉重複的東西」
+     G.dup 多兩種：'lu:1' 多的玄鐵爐（賣給商店＝10 片碎片的價錢；要賣高價去拍賣）、'page:頁' 重複的秘笈殘頁（1,000 金幣，同以前自動換的）。不放進 prizeOf，所以不會被抽到；送人、寄賣玄鐵爐走原本的 lu。
+     可以賣的碎片：做好第一座玄鐵爐之後的玄鐵碎片、字訣術圓滿之後的字訣碎片；還要用的不給賣，免得賣錯。一片賣拍賣參考價 300,000 的一半 */
+  const SHARD_COIN = 150000, shards = () => [['xt', '⛏️', '玄鐵碎片', '可以再煉一座玄鐵爐，也可以賣', !!G.lu], ['zf', '📜', '字訣碎片', '字訣術已經圓滿，用不到了', zjLv() >= 11]].filter(x => x[4] && (G[x[0]] || 0) > 0);
+  const dupInfo = k => {
+    if (k === 'lu:1') return { n: '🔥 玄鐵爐（多的）', coin: SHARD_COIN * XT_NEED, pic: () => LU_PIC, note: '也可以在拍賣區寄賣或送人' };
+    if (k.startsWith('page:')) { return { n: (window.Manual && Manual.pageName && Manual.pageName(k.slice(5))) || '秘笈殘頁', coin: 1000, pic: () => '<span class="g-sl-emo">📖</span>' }; }
+    const x = prizeOf(k); return x && { n: x.n, coin: sellPrice(k), pic: x.pic };
+  };
+  const fresh = () => same() || (alert('別的分頁剛玩過，這一頁是舊的。請重新整理再按一次，東西都還在。'), false);   // 舊的一頁不能賣、不能煉，免得同一件算兩次
+  const addDup = k => { G.dup = G.dup || {}; G.dup[k] = (G.dup[k] || 0) + 1; save(true); };
+  const dupCount = () => Object.values(G.dup || {}).reduce((a, n) => a + n, 0) + shards().reduce((a, x) => a + G[x[0]], 0);
   // 重複的獎品：一件一件賣（半價）
   function showDup(back) {
     const L = Object.entries(G.dup || {}).filter(([, n]) => n > 0);
     screen(`<div class="stack g-page">
       <div class="g-head"><h2>📦 重複的獎品</h2><div class="g-coins">💰 ${fmt(G.coins)}</div></div>
-      <p class="muted small" style="margin:0">天機寶鼎抽到已經有的東西會放在這裡，可以賣掉換金幣（裝備商店有賣的裝備 9 折，其他半價）。</p>
-      <div class="g-shop">${L.length ? L.map(([k, n]) => { const x = prizeOf(k); if (!x) return '';
-        return `<div class="g-item"><div class="g-item-pic">${x.pic(56)}</div><div class="g-item-txt"><b>${x.n}</b><span class="muted">有 ${n} 個</span><span class="g-price">賣：💰 ${fmt(sellPrice(k))}</span></div>
-          <button class="btn small-btn" data-sell="${k}">賣 1 個</button></div>`; }).join('') : '<p class="muted">目前沒有重複的獎品。</p>'}</div>
+      <p class="muted small" style="margin:0">已經有的東西和多的碎片都會留在這裡，系統不會自動賣掉，想賣再賣（裝備商店有賣的裝備 9 折，其他大多半價）。</p>
+      <div class="g-shop">${shards().map(([f, e, n, why]) => `<div class="g-item"><div class="g-item-pic"><span class="g-sl-emo">${e}</span></div><div class="g-item-txt"><b>${n}</b><span class="muted">有 ${fmt(G[f])} 片・${why}</span><span class="g-price">1 片賣：💰 ${fmt(SHARD_COIN)}</span></div>
+          <span style="display:flex;flex-direction:column;gap:4px;flex-shrink:0"><button class="btn small-btn" data-sh="${f}">賣 1 片</button>${G[f] > 1 ? `<button class="btn ghost small-btn" data-sh="${f}" data-all="1">全部賣</button>` : ''}</span></div>`).join('')}${L.length ? L.map(([k, n]) => { const x = dupInfo(k); if (!x) return '';
+        return `<div class="g-item"><div class="g-item-pic">${x.pic(56)}</div><div class="g-item-txt"><b>${x.n}</b><span class="muted">有 ${n} 個</span><span class="g-price">賣：💰 ${fmt(x.coin)}</span>${x.note ? `<span class="muted">${x.note}</span>` : ''}</div>
+          <span style="display:flex;flex-direction:column;gap:4px;flex-shrink:0"><button class="btn small-btn" data-sell="${k}">賣 1 個</button>${n > 1 ? `<button class="btn ghost small-btn" data-sell="${k}" data-all="1">全部賣</button>` : ''}</span></div>`; }).join('') : dupCount() ? '' : '<p class="muted">目前沒有重複的獎品。</p>'}</div>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button></div>
     </div>`, { crumb: '重複的獎品' });
     $('#gBack').onclick = back;
-    $$('[data-sell]').forEach(b => (b.onclick = () => { const k = b.dataset.sell; if (!(G.dup[k] > 0)) return;
-      G.dup[k]--; if (!G.dup[k]) delete G.dup[k]; addCoins(sellPrice(k)); toast(`賣掉了，+💰 ${fmt(sellPrice(k))}`); showDup(back); }));
+    $$('[data-sell]').forEach(b => (b.onclick = () => { const k = b.dataset.sell, x = dupInfo(k); if (!fresh() || !x || !((G.dup || {})[k] > 0)) return;
+      const n = b.dataset.all ? G.dup[k] : 1, c = n * x.coin; if (n > 1 && !confirm(`要把 ${fmt(n)} 個「${x.n}」全部賣掉，換 ${fmt(c)} 金幣嗎？`)) return;
+      if (!fresh() || ((G.dup || {})[k] || 0) < n) return; G.dup[k] -= n; if (!G.dup[k]) delete G.dup[k]; addCoins(c); toast(`賣掉了，+💰 ${fmt(c)}`); showDup(back); }));
+    $$('[data-sh]').forEach(b => (b.onclick = () => { const f = b.dataset.sh, s = shards().find(x => x[0] === f); if (!fresh() || !s) return;
+      const n = b.dataset.all ? G[f] : 1, c = n * SHARD_COIN; if (n > 1 && !confirm(`要把 ${fmt(n)} 片${s[2]}全部賣掉，換 ${fmt(c)} 金幣嗎？`)) return;
+      if (!fresh() || (G[f] || 0) < n) return; G[f] -= n; if (f === 'xt' && G.xt < XT_NEED) G.xtq = 0; addCoins(c); toast(`賣掉 ${fmt(n)} 片${s[2]}，+💰 ${fmt(c)}`); showDup(back); }));
   }
   let spinning = false;
   const NEXT_TXT = '▶ 背下一組單字';
@@ -1320,18 +1337,18 @@ const Game = (() => {
     screen(`<div class="stack g-page">
       ${shopSwitch('auc')}
       <h3 style="margin:4px 0 0">🔨 稀有拍賣品</h3>
-      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你已經有${luName()}了。` : ''}字訣術練到第 10 層以後，放進 ${ZJ_NEED} 片字訣碎片就能突破成「字訣術・圓滿」。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
+      <div class="g-item g-lu"><div class="g-item-pic">${LU_PIC}</div><div class="g-item-txt"><b>🔥 玄鐵爐</b><span class="muted">${G.lu ? `你有 ${1 + ((G.dup || {})['lu:1'] || 0)} 座${luName()}。` : ''}字訣術練到第 10 層以後，放進 ${ZJ_NEED} 片字訣碎片就能突破成「字訣術・圓滿」。${G.lu ? '' : `<br>商店缺貨中……天機寶鼎有機會尋得玄鐵碎片。`}</span><span class="g-price">${LS.icon('極品', 16)} 1 顆極品靈石</span></div>${G.lu ? '<button class="btn ghost small-btn" disabled>已擁有</button>' : '<button class="btn ghost small-btn" disabled>缺貨</button>'}</div>   <!-- 2026-12-19 使用者：玄鐵爐也缺貨買不到，只能自己找玄鐵碎片做 -->
       <div class="g-item g-rbp"><div class="g-item-pic">${RBP_PIC}</div><div class="g-item-txt"><b>🔴 紅豆丹</b><span class="muted">帶在身上：對戰或挑戰魔王時，血量低於一半會自動回 10% 的血一次。戰鬥中可用，打完不會少。商店缺貨中……聽說小說區可以找到。你有 <b>${G.rbp || 0}</b> 顆</span><span class="g-price">${LS.icon('星辰石', 16)} 1 顆星辰石</span></div><button class="btn ghost small-btn" disabled>缺貨</button></div>
       <div id="mkBox"></div>
       <h3 style="margin:8px 0 0">💰 賣給商店</h3>
-      <div class="g-item"><div class="g-item-txt"><b>📦 重複的獎品</b><span class="muted">天機寶鼎抽到已經有的東西，可以賣掉換金幣（半價）。現在有 <b>${dupCount()}</b> 件</span></div><button class="btn small-btn" id="gAucDup" ${dupCount() ? '' : 'disabled'}>去賣</button></div>
+      <div class="g-item"><div class="g-item-txt"><b>📦 重複的獎品</b><span class="muted">已經有的東西、多的碎片都留在這裡，想賣再賣。現在有 <b>${dupCount()}</b> 件</span></div><button class="btn small-btn" id="gAucDup" ${dupCount() ? '' : 'disabled'}>去賣</button></div>
       <div class="row"><button class="btn ghost" id="gBack">← 回去</button><button class="btn gbtn" id="gToChar" style="margin-left:auto">🧍 看我的角色</button></div>
     </div>`, { crumb: '拍賣區' });
     bindShopSwitch(back);
     $('#gAucDup').onclick = () => showDup(() => showAuction(back));
     // 玩家寄賣（market.js，打開拍賣區才載入；2026-12-20 使用者）
     { const box = document.getElementById('mkBox'), go = () => window.Market && box.isConnected && Market.mount(box, () => {});
-      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=8'; sc.onload = go; document.head.appendChild(sc); } }
+      if (window.Market) go(); else { const sc = document.createElement('script'); sc.src = 'market.js?v=9'; sc.onload = go; document.head.appendChild(sc); } }
     $('#gBack').onclick = () => back();
     $('#gToChar').onclick = () => showChar(() => showAuction(back));
   }
@@ -1799,7 +1816,7 @@ const Game = (() => {
           <div class="g-mine-btns">${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
           <div class="g-furn-pop" id="gFurnPop" hidden><div class="g-furn-card"><h3>🔥 玄鐵爐</h3>
           ${G.rbd ? `<div class="g-statline">🔴 紅豆丹碎片 <b>${G.rbd}</b> / ${RBD_NEED}${G.rbd >= RBD_NEED ? (G.lu ? `　<button class="btn primary small-btn" id="gRbdMake">放進玄鐵爐煉 1 顆紅豆丹</button>` : '　要有玄鐵爐才能煉成紅豆丹') : ''}${G.rbp ? `　（紅豆丹 ${G.rbp} 顆）` : ''}</div>` : ''}
-          ${!G.lu && G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">淬鍊成玄鐵爐</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能淬鍊成玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : '　集滿就能開始淬鍊玄鐵爐'}</div>` : ''}
+          ${G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">${G.lu ? '再煉一座玄鐵爐' : '淬鍊成玄鐵爐'}</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能${G.lu ? '再煉一座' : '淬鍊成'}玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : `　集滿就能${G.lu ? '再煉一座玄鐵爐，拿去拍賣或送人' : '開始淬鍊玄鐵爐'}`}</div>` : ''}
           ${zjLv() ? `<div class="g-statline">📜 ${zjName(zjLv())}：${zjTxt(zjLv())}</div>${zjUpLine()}` : `<div class="g-statline muted small">📜 字訣術：讀完小說第 1 章，拿到「父親的書」就能學會${G.zf ? `（字訣碎片 ${G.zf} 片，留著大圓滿突破用）` : ''}</div>`}
           ${G.lu ? '' : '<div class="g-statline muted small">玄鐵爐要用玄鐵碎片淬鍊出來（開寶箱、小說答對累計會掉）。有了玄鐵爐，才能把紅豆丹碎片、字訣碎片煉成東西。</div>'}
           ${G.lu ? '<div class="g-statline"><button class="btn gbtn" id="gFurnShop">⚒️ 用仙界碎片淬鍊裝備（裝備商店）</button></div>' : ''}
@@ -1850,8 +1867,8 @@ const Game = (() => {
       showChar(back);
     }; }
     { const xm = document.getElementById('gXtMake'); if (xm) xm.onclick = () => {
-      if (G.lu || (G.xt || 0) < XT_NEED || (G.xtq || 0) < XT_Q) return;
-      G.xt -= XT_NEED; G.xtq = 0; G.lu = 2; save(true); buySound(); toast('🔥 玄鐵碎片在火裡熔成一體……淬鍊出「玄鐵爐」！', 3400);
+      if (!fresh() || (G.xt || 0) < XT_NEED || (G.xtq || 0) < XT_Q) return;
+      const more = !!G.lu; G.xt -= XT_NEED; G.xtq = 0; if (more) addDup('lu:1'); else { G.lu = 2; save(true); } buySound(); toast(more ? `🔥 又煉出一座「玄鐵爐」！（你有 ${1 + G.dup['lu:1']} 座）多的可以到拍賣區寄賣或送人` : '🔥 玄鐵碎片在火裡熔成一體……淬鍊出「玄鐵爐」！', 3400);
       showChar(back);
     }; }
     { const up = document.getElementById('gZjUp'); if (up) up.onclick = () => {
@@ -2026,8 +2043,8 @@ const Game = (() => {
       ['🔴', '紅豆丹', G.rbp || 0, '血少一半時自動回 10% 的血。開打前在「要帶什麼道具」勾選。戰鬥中可用，打完不會少。<br>📍 取得：玄鐵爐用紅豆丹碎片煉、拍賣區、別人送', undefined, undefined, 'q|rbp'],
       ['🔴', '紅豆丹碎片', G.rbd || 0, `集滿 ${RBD_NEED} 片，放進玄鐵爐煉成 1 顆紅豆丹。`, undefined, undefined, 'q|rbd'],
       ['✨', '仙界碎片', G.xf || 0, '第二階淬鍊用：每件裝備 3 片，加上品靈石（看部位，披風 1 顆到武器 10 顆）。', undefined, undefined, 'q|xf'],
-      ['📜', '字訣碎片', G.zf || 0, zjLv() >= 11 ? '已經突破成字訣術・圓滿了。' : `字訣術練到第 10 層以後，放 ${ZJ_NEED} 片進玄鐵爐突破成字訣術・圓滿。`, undefined, undefined, 'q|zf'],
-      ['⛏️', '玄鐵碎片', G.xt || 0, `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`, undefined, undefined, 'q|xt'],
+      ['📜', '字訣碎片', G.zf || 0, zjLv() >= 11 ? '已經突破成字訣術・圓滿了。多的會留著，可以到商店「🔨 拍賣區」的「📦 重複的獎品」賣掉。' : `字訣術練到第 10 層以後，放 ${ZJ_NEED} 片進玄鐵爐突破成字訣術・圓滿。`, undefined, undefined, 'q|zf'],
+      ['⛏️', '玄鐵碎片', G.xt || 0, G.lu ? `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能再煉一座玄鐵爐，拿去拍賣或送人。碎片也可以直接到商店「🔨 拍賣區」賣。` : `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`, undefined, undefined, 'q|xt'],
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
       ['🎟️', '活動券', tkLeft(), '參加活動用。'],
@@ -2042,7 +2059,7 @@ const Game = (() => {
     const gemsC = TG.map(([sp, n, f, u]) => card('💎', n, tg(sp), `一階淬鍊材料（${u}，每件 3 顆），也可以到「💎 靈石換金幣」賣成金幣。<br>📍 取得：養${f}，每餵飽 3 天在缸底撿`, tg(sp) ? false : 'fade', 'gem:' + sp));
     const rfd = (G.owned || []).filter(id => (G.rf || {})[id] && ITEM[id]);
     const treas = [
-      G.lu ? card('🔥', '玄鐵爐', null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。', false, undefined, 'lu') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true, undefined, 'lu'),
+      G.lu ? card('🔥', '玄鐵爐', (G.dup || {})['lu:1'] ? 1 + G.dup['lu:1'] : null, '自己煉出來的熔爐：煉紅豆丹、煉字訣術、第二階淬鍊都要用。' + ((G.dup || {})['lu:1'] ? '自己用 1 座，多的可以到拍賣區寄賣或送人。' : ''), false, undefined, 'lu') : card('🔥', '玄鐵爐', null, `還沒有：集滿 ${XT_NEED} 片玄鐵碎片，再練 ${XT_Q} 組單字就能煉出來。`, true, undefined, 'lu'),
       card('🌸', qxLv() ? qxName(qxLv()) : '清心術', null, qxTxt(), !qxLv(), undefined, 'art'),
       sxLv() ? card('👂', sxName(sxLv()), null, sxTxt(sxLv()) + '。' + (sxLv() < 10 ? `再讀 ${sxLeft()} 章小說升一層。` : sxLv() === 10 ? '讀到九上第 2 課拿到「比武小本子」就能突破成神識・圓滿。' : ''), false, undefined, 'art') : card('👂', '神識', null, '還沒有：讀完小說第 1 章就能領悟。', true, undefined, 'art'),
       zjLv() ? card('📜', zjName(zjLv()), null, zjTxt(zjLv()) + '。' + (zjLv() < 10 ? `再 ${zjLeft().toLocaleString()} 單字點升一層。` : zjLv() === 10 ? `放 ${ZJ_NEED} 片字訣碎片進玄鐵爐，突破成字訣術・圓滿。` : ''), false, undefined, 'art') : card('📜', '字訣術', null, '還沒有：讀完小說第 1 章，拿到「父親的書」就能學會。', true, undefined, 'art'),
@@ -2063,6 +2080,7 @@ const Game = (() => {
       <div class="g-tabs g-bagtabs"><button class="${slot ? '' : 'on'}" data-bs="">全部</button>${SLOTS.map(x => `<button class="${x === slot ? 'on' : ''}" data-bs="${x}">${SLOT_NAME[x]}${spare(x).length ? ` ${spare(x).length}` : ''}</button>`).join('')}</div>
       <div class="g-gears">${on ? gcard(on, true) : ''}${gear.map(id => gcard(ITEM[id])).join('')}</div>
       ${gear.length ? '' : `<p class="muted" style="margin:0">${slot ? `沒有${on ? '別的' : ''}${SLOT_NAME[slot]}，可以到商店買。` : (G.owned || []).length ? '裝備都穿在身上了。拿下來的會放在這裡。' : '還沒有裝備，可以到商店買。'}</p>${gm ? '' : '<div><button class="btn gbtn" id="gBagShop">🛒 去商店</button></div>'}`}
+      ${!gm && dupCount() ? `<button class="g-item" id="gBagDup" type="button" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="g-item-pic"><span class="g-sl-emo">📦</span></div><div class="g-item-txt"><b>重複的獎品　<span style="color:#b26a00">× ${fmt(dupCount())}</span></b><span class="muted">多的裝備、獎品和碎片都留著，想賣再點進來賣。</span></div></button>` : ''}
       <h3 style="margin:6px 0 0">📖 機緣道具 ${NIT.filter(got).length} / ${NIT.length}</h3>
       <p class="muted small" style="margin:0">${NIT.every(got) ? '全部找到了！' : '機緣藏在小說裡……讀完故事裡出現它的那一課，它就會來找你。'}</p>
       <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}${YS().stone ? card(gsPic(), '龜石', null, '溫潤又沉穩的石頭，能讓時間的碎片聚在一起（御時術的契機）。永久持有，不會消耗。', false, 'stone:got') : card('🌑', '？？？', null, '傳說有一顆沉穩的石頭，能讓時間的碎片聚在一起……', true, 'stone')}</div>
@@ -2079,6 +2097,7 @@ const Game = (() => {
     if (firstBag) { $$('[data-bk]').forEach(c => { G.bagSeen[c.dataset.bk] = 1; const nb = c.querySelector('.g-bagnew'); if (nb) nb.remove(); }); save(true); }   // 第一次打開：現在列出的都不算新；以後新增的道具才會有「新」
     $$('[data-bk]').forEach(c => (c.onclick = () => { const nb = c.querySelector('.g-bagnew'); if (!nb) return; nb.remove(); G.bagSeen[c.dataset.bk] = 1; save(true); }));
     $$('[data-bs]').forEach(b => (b.onclick = () => again({ slot: b.dataset.bs })));
+    if ($('#gBagDup')) $('#gBagDup').onclick = () => showDup(() => showBag(back, { slot }));
     if ($('#gBagShop')) $('#gBagShop').onclick = () => showShop(() => showBag(back, { slot }), slot);
     if ($('#gBagGift')) $('#gBagGift').onclick = () => (cp.on ? again({ gift: !gm, y: 0 }) : Gift.compassInfo(() => again()));
     if (gm) {   // 送禮模式：點一下 → gift.js 跳出確認（不能送的說原因）
@@ -2629,13 +2648,13 @@ const Game = (() => {
     else if (k === 'ls' && !LSN[+v]) { G.ls = (G.ls || 0) + (+v); got.push(`💎 ${v} 顆下品靈石`); }
     else { const gr = grant(key); got.push((k === 'coin' ? '💰 ' : k === 'ls' ? '💎 ' : '') + gr.n); }
     let r = Math.random(), hk = r < 0.5 ? 'xt' : r < 0.7 ? 'xf' : r < 0.9 ? 'zf' : 'rbd';   // 高級品：和寶箱一樣
-    if (hk === 'xt' && G.lu) hk = 'xf';
+    if (hk === 'xt' && G.lu) { hk = 'xf'; G.xt = (G.xt || 0) + 1; got.push('⛏️ 1 片玄鐵碎片'); }   // KEEPDUP20261226
     G[hk] = (G[hk] || 0) + 1;
     got.push({ xt: '⛏️ 1 片玄鐵碎片', xf: '✨ 1 片仙界碎片', zf: '📜 1 片字訣碎片', rbd: '🔴 1 片紅豆丹碎片' }[hk]);
     save(true); hud();
     return { got };
   }
-  return { bdMe, lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, addSup: () => { if (!G.on) return; G.sspins = (G.sspins || 0) + 1; save(true); hud(); }, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addGem: () => { if (!G.on || typeof Tank === 'undefined' || !Tank.addGem) return ''; const k = pickGem().split(':')[1]; Tank.addGem(k, 1); save(true); hud(); return GEMS[k][0] + ' ×1'; },   /* catch1223 接答案連對 5 題：1 顆魚缸寶石 */ addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); }, hgLeft: () => hgLeft(), useHg: () => { if (hgLeft() <= 0) return false; G.hgu = (G.hgu || 0) + 1; save(true); hud(); return true; },   /* 光陰沙：靈魚池撒一份（2026-12-21） */   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
+  return { addDup, bdMe, lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, addSup: () => { if (!G.on) return; G.sspins = (G.sspins || 0) + 1; save(true); hud(); }, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addGem: () => { if (!G.on || typeof Tank === 'undefined' || !Tank.addGem) return ''; const k = pickGem().split(':')[1]; Tank.addGem(k, 1); save(true); hud(); return GEMS[k][0] + ' ×1'; },   /* catch1223 接答案連對 5 題：1 顆魚缸寶石 */ addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); }, hgLeft: () => hgLeft(), useHg: () => { if (hgLeft() <= 0) return false; G.hgu = (G.hgu || 0) + 1; save(true); hud(); return true; },   /* 光陰沙：靈魚池撒一份（2026-12-21） */   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _gift: { G: () => G, same, save, hud, grant, putBack, refine, prizeOf, ITEM, buySound, shopSwitch, bindShopSwitch, screen: (h, o) => screen(h, o), toast: (m, ms) => toast(m, ms) },   // 送禮物（gift.js）用
     _mk: { G: () => G, save, hud, grant, putBack, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };

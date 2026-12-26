@@ -44,7 +44,7 @@
       out.push({ key: 'own|gear:' + id, rf: id, n: '⚒️ ' + ((G.rf2 || {})[id] ? '極・' : '') + g.refName(it) + '（淬鍊過的' + it.n + '）' + (worn.includes(id) ? '・穿在身上，先換下來才能賣' : ''), max: 1, unit: (it.p || 0) + g.RTIER[it.m].cost * LS_COIN, worn: worn.includes(id) });
     }
     for (const c of CNT) if ((G[c.f] || 0) > 0) out.push({ key: 'q|' + c.f, n: c.n, max: G[c.f], unit: c.p });
-    if (G.lu) out.push({ key: 'lu', n: '🔥 玄鐵爐', max: 1, unit: LU_COIN });
+    if (G.lu) out.push({ key: 'lu', n: '🔥 玄鐵爐' + ((G.dup || {})['lu:1'] ? `（你有 ${1 + G.dup['lu:1']} 座，先賣多的）` : ''), max: 1, unit: LU_COIN });
     try { if (typeof Tank !== 'undefined' && Tank.sellFish) for (const f of Tank.sellFish()) if (f.big) out.push({ key: 'fish|' + f.u, n: f.n, max: 1, unit: f.p }); } catch (e) { /* */ }
     return out;
   }
@@ -64,7 +64,7 @@
     const G = A().G();
     if (it.key.startsWith('fish|')) { const f = Tank.takeFish(it.key.slice(5)); if (!f) return false; b.f = [f]; return true; }
     if (it.key === 'ls') G.ls -= qty;
-    else if (it.key === 'lu') G.lu = 0;
+    else if (it.key === 'lu') { const x = (G.dup || {})['lu:1'] || 0; if (x > 1) G.dup['lu:1'] = x - 1; else if (x) delete G.dup['lu:1']; else G.lu = 0; }
     else if (it.key.startsWith('q|')) { const f = it.key.slice(2); G[f] = (G[f] || 0) - qty; }
     else if (it.key.startsWith('own|')) { const id = it.key.slice(9); G.owned = G.owned.filter(x => x !== id); if (G.rf) delete G.rf[id]; if (G.rf2) delete G.rf2[id]; if (G.rfOff) delete G.rfOff[id]; }
     else { const k = it.key.slice(4); G.dup[k] = (G.dup[k] || 0) - qty; if (G.dup[k] <= 0) delete G.dup[k]; }
@@ -75,7 +75,7 @@
     const G = A().G();
     if (it.key.startsWith('fish|')) (b.f || []).forEach(f => Tank.putFish(f));
     else if (it.key === 'ls') G.ls = (G.ls || 0) + qty;
-    else if (it.key === 'lu') { if (G.lu) G.ls = (G.ls || 0) + 1000; else G.lu = was.lu; }
+    else if (it.key === 'lu') { if (G.lu) { G.dup = G.dup || {}; G.dup['lu:1'] = (G.dup['lu:1'] || 0) + 1; } else G.lu = was.lu; }
     else if (it.key.startsWith('q|')) { const f = it.key.slice(2); G[f] = (G[f] || 0) + qty; }
     else if (it.key.startsWith('own|')) {
       const id = it.key.slice(9), g = A(); if (g.putBack) return g.putBack(id, was);
@@ -90,7 +90,7 @@
     const g = A(), G = g.G(), got = [];
     const ls = Math.max(0, Math.floor(+b.ls || 0)); if (ls) { G.ls = (G.ls || 0) + ls; got.push(window.LS ? LS.full(ls) + ' 靈石' : `${fmt(ls)} 顆下品靈石`); }
     for (const c of CNT) { const n = Math.max(0, Math.floor(+((b.q || {})[c.f]) || 0)); if (n) { G[c.f] = (G[c.f] || 0) + n; got.push(`${c.n} ×${n}`); } }
-    if (b.lu) { if (G.lu) { G.ls = (G.ls || 0) + 1000; got.push('🔥 玄鐵爐（你已經有一個了，換成 1 顆極品靈石）'); } else { G.lu = 2; got.push('🔥 玄鐵爐'); } }
+    if (b.lu) { if (G.lu) { /* KEEPDUP20261226 */ G.dup = G.dup || {}; G.dup['lu:1'] = (G.dup['lu:1'] || 0) + 1; got.push('🔥 玄鐵爐（你已經有一個了，放進「📦 重複的獎品」）'); } else { G.lu = 2; got.push('🔥 玄鐵爐'); } }
     for (const k of (Array.isArray(b.k) ? b.k : []).slice(0, 30)) {
       if (typeof k !== 'string' || /^(coin|ls):/.test(k) || !g.prizeOf(k)) continue;
       try { const x = g.grant(k); got.push(x.n + (x.dup ? '（你已經有了，放進「📦 重複的獎品」）' : '')); } catch (e) { /* */ }

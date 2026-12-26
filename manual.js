@@ -1,7 +1,7 @@
 /* 📖 武功秘笈 MANUAL20261225（2026-12-25 使用者：先拿到空白的秘笈，頁要收集；羅盤之後跑完一天才蓋章；「就是一頁的某個角」「拿六次剛好拚出一個長方形」；每一隻、每一層魔王第一次打贏也給一頁、可能重複）
    - 這個檔由 secret-manual/game/build_manual.py 產生，書的內容改 index.html 再重跑
    - 前 5 個章＝羅盤；之後每個章＝一片殘片，6 片拼成一張：第 2 張卡＝秘笈封面（得到書，裡面有總綱＋丹藥），之後每張＝隨機一頁還沒有的（開始拼的時候就決定）
-   - 每一隻／每一層「真實」的互動魔王第一次打贏隨機掉一頁（可能重複，重複的換 DUP 金幣；不會掉正在拼的那一頁）
+   - 每一隻／每一層「真實」的互動魔王第一次打贏隨機掉一頁（可能重複，重複的放進「重複的獎品」，自己拿去賣 DUP 金幣；不會掉正在拼的那一頁）
    - 存在看單字的存檔（<版本>:cnnread）最外層，只加欄位，合併時不認識的欄位整欄留著：
      'msp:頁'＝拿到的時間、'msc:第幾張卡'＝那張卡拼的是哪一頁、'msb:魔王'＝那隻魔王掉哪一頁（後面有 * ＝重複）、'mss:頁'＝翻開看過了 */
 (function () {
@@ -35,7 +35,8 @@
   const has = () => full() || early() || stamps() >= FIRST + EVERY;
   const owned = (s = load()) => full() ? PARTS.slice() : PARTS.filter(p => s['msp:' + p]);
   const pick = L => L[Math.floor(Math.random() * L.length)];
-  const pay = n => { try { if (n && window.Game && Game.addCoins) Game.addCoins(DUP * n); } catch (e) { /* */ } };
+  // KEEPDUP20261226 使用者「系統不能直接賣掉重複的東西」：重複的頁留著，讓玩家自己賣（舊的 game.js 沒有 addDup 才照舊給金幣）
+  const pay = L => { try { if (!L.length || typeof Game === 'undefined') return;   /* game.js 的 Game 不在 window 上：以前寫 window.Game，金幣其實沒給到 */ if (Game.addDup) L.forEach(x => Game.addDup('page:' + x.part)); else if (Game.addCoins) Game.addCoins(DUP * L.length); } catch (e) { /* */ } };
   const cardOf = n => (n <= FIRST ? null : { card: Math.floor((n - FIRST - 1) / EVERY) + 2, k: (n - FIRST - 1) % EVERY + 1 });
   // 排好每張卡拼哪一頁；拼滿的那一頁就給（離線時漏掉的也在這裡補）
   function settle() {
@@ -64,7 +65,7 @@
       const p = pick(PARTS.filter(q => q !== busy)), dup = own.includes(p); s['msb:' + b] = p + (dup ? '*' : ''); if (!dup) s['msp:' + p] = Date.now(); out.push({ part: p, dup, label: label(p), boss: n });
     }
     if (!out.length || !save(s)) return [];
-    pay(out.filter(x => x.dup).length); return out;
+    pay(out.filter(x => x.dup)); return out;
   }
   const info = () => { settle(); const o = owned(), s = load(), n = stamps(), pc = piece(n); return { has: has(), n: o.length, all: PARTS.length, done: o.length === PARTS.length, fresh: full() ? 0 : o.filter(p => !s['mss:' + p]).length, left: Math.max(0, FIRST + EVERY - n), k: pc && !pc.done ? pc.k : 0, of: pc && !pc.done ? pc.of : '', next: EVERY - (pc && !pc.done ? pc.k : 0) }; };
 
@@ -277,9 +278,9 @@ ${A.map(sec).join('')}${wrapLock(WHERE, 'where-it-works', '每門功夫用在哪
   function drop(L, onOpen) {
     const d = document.createElement('div'), nw = L.find(x => !x.dup);
     d.style.cssText = 'position:fixed;inset:0;z-index:2147482900;display:grid;place-items:center;padding:20px;background:rgba(10,20,35,.72);font-family:inherit';
-    d.innerHTML = `<div style="background:#f4f5f1;color:#1b1d20;max-width:360px;width:100%;max-height:86vh;overflow:auto;box-sizing:border-box;padding:22px 20px;text-align:center;border:3px solid #1d3f63" role="dialog" aria-modal="true"><h2 style="margin:0 0 8px;font-size:24px">魔王掉下秘笈殘頁！</h2>${L.map(x => `<p style="margin:0 0 12px;line-height:1.6;font-size:17px">${x.boss}：<b>${x.label}</b><br>${x.dup ? `已經有了，換成 💰 ${DUP.toLocaleString()} 金幣` : '夾進武功秘笈了'}</p>`).join('')}<div style="display:flex;gap:10px;justify-content:center">${nw ? '<button class="btn primary big" data-o type="button">翻開看看</button>' : ''}<button class="btn big${nw ? '' : ' primary'}" data-x type="button">收下</button></div></div>`;
+    d.innerHTML = `<div style="background:#f4f5f1;color:#1b1d20;max-width:360px;width:100%;max-height:86vh;overflow:auto;box-sizing:border-box;padding:22px 20px;text-align:center;border:3px solid #1d3f63" role="dialog" aria-modal="true"><h2 style="margin:0 0 8px;font-size:24px">魔王掉下秘笈殘頁！</h2>${L.map(x => `<p style="margin:0 0 12px;line-height:1.6;font-size:17px">${x.boss}：<b>${x.label}</b><br>${x.dup ? `已經有了，先收進「📦 重複的獎品」，想賣再到商店賣（💰 ${DUP.toLocaleString()}）` : '夾進武功秘笈了'}</p>`).join('')}<div style="display:flex;gap:10px;justify-content:center">${nw ? '<button class="btn primary big" data-o type="button">翻開看看</button>' : ''}<button class="btn big${nw ? '' : ' primary'}" data-x type="button">收下</button></div></div>`;
     document.body.appendChild(d);
     d.onclick = e => { if (e.target.closest('[data-o]')) { d.remove(); onOpen(nw.part); } else if (e.target.closest('[data-x]')) d.remove(); };
   }
-  window.Manual = { ready, has, full, info, piece, puzzle, spot, boss, settle, open, close, drop, parts: PARTS };
+  window.Manual = { pageName: p => (NAME[p] ? `秘笈殘頁${label(p)}` : ''), ready, has, full, info, piece, puzzle, spot, boss, settle, open, close, drop, parts: PARTS };
 })();

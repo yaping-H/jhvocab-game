@@ -584,7 +584,7 @@
     else if (key === 'ls:10') { (o.pz = o.pz || []).push('ls:10'); got.push('💎 1 顆中品靈石'); }
     else { const n = +key.slice(3); o.ls = (o.ls || 0) + n; got.push(`💎 ${n} 顆下品靈石`); }
     let q = Math.random(), hk = q < 0.5 ? 'xt' : q < 0.7 ? 'xf' : q < 0.9 ? 'zf' : 'rbd';
-    if (hk === 'xt' && rpg().lu) hk = 'xf';
+    if (hk === 'xt' && rpg().lu) { hk = 'xf'; o.xt = (o.xt || 0) + 1; got.push('⛏️ 1 片玄鐵碎片'); }   // KEEPDUP20261226 有爐子了：仙界碎片照給，玄鐵碎片另外多給
     o[hk] = (o[hk] || 0) + 1;
     got.push({ xt: '⛏️ 1 片玄鐵碎片', xf: '✨ 1 片仙界碎片', zf: '📜 1 片字訣碎片', rbd: '🔴 1 片紅豆丹碎片' }[hk]);
     put(x); hud();
