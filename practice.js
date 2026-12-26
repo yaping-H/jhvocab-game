@@ -691,7 +691,7 @@
       list.forEach((w, k) => {
         const ok = got[k];
         if (ok == null) { P.skipped = true; if (!asW) return; P.skipN++; P.total++; P.wrong.add(w); pend.push([mode, w]); skW.push([mode, w.w]); return; }   // 跳過沒答（2026-12-19 使用者：聽寫要每一題都答才算）
-        P.total++; if (ok) P.right++; else { P.wrong.add(w); pend.push([mode, w]); }
+        P.total++; if (ok) P.right++; else { P.wrong.add(w); if (mode !== "spell") pend.push([mode, w]); }   // 句子填空填完就不重練（2026-12-26 使用者）；跳過的在上一行
       });
     }
     if (asW && P.onStats) { try { P.onStats({ skip: P.skipN, skipW: skW }); } catch (e) { /* */ } }   // 跳過的照錯題算（結果頁、錯題）
