@@ -529,6 +529,7 @@
       #topbar #homeBtn, #topbar #coinHud, #topbar .tank-hud, #topbar #hdRealm, #topbar #hdGrowth{position:relative}
       #topbar #homeBtn::after, #topbar #coinHud::after, #topbar .tank-hud::after, #topbar #hdRealm::after, #topbar #hdGrowth::after{content:""; position:absolute; left:-2px; right:-2px; top:-8px; bottom:-8px} }
     @media (max-width:400px){ #topbar{gap:3px !important} #coinHud{font-size:13px !important; padding:5px 5px !important} #topbar .tank-hud.ls-hud{gap:5px !important} #topbar #hdRealm{padding:5px 5px !important; font-size:12px !important} #topbar #hdGrowth{padding:5px 4px !important; font-size:12px !important} #topbar #homeBtn::before{content:"←單字術"; font-size:15px} #topbar{gap:2px !important; padding-right:3px !important} #coinHud{padding:5px 4px !important} }
+    @media (max-width:400px){ #topbar{max-width:100vw; box-sizing:border-box; overflow-x:auto; overflow-y:hidden; scrollbar-width:none} #topbar::-webkit-scrollbar{display:none} #topbar .tank-hud.sp-hud{width:28px !important; font-size:15px} #spinHud{gap:2px} }   /* HUD360_20261227 不撐寬整頁 */
     .sp-hud { font:inherit; font-weight:800; cursor:pointer; background:#fde68a; border:2px solid #f1c04a; border-radius:10px; padding:2px 6px; }
     .sp-hud.sup { background:linear-gradient(#fff3b0,#f7c948); border-color:#b8860b; }
     .ls-hud { font-weight:800; font-size:13px; color:#475569; text-decoration:none; white-space:nowrap; }

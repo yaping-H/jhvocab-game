@@ -8764,7 +8764,14 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     const b = document.createElement('button'); b.type = 'button'; b.id = 'spNx'; b.className = 'sp-fsb';
     b.style.cssText = 'margin-left:auto;background:#2f9e44;color:#fff;font-size:15px;padding:9px 12px;white-space:nowrap';
     b.textContent = '下一段 ▶'; b.title = nr.l !== l ? `${nr.l}・第 1 段` : (nr.st.name || '下一段');
-    const fs = document.getElementById('spFs'); if (fs) { t.insertBefore(b, fs); fs.style.marginLeft = '6px'; } else t.appendChild(b);
+    const ss = document.getElementById('cvSents');
+    if (innerWidth < 520 && ss) {   // CRD2_20261227 窄螢幕：不放在影片上面那排（會蓋住跟讀開關和第幾句）
+      let hd = ss.querySelector('.tdp-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center'; ss.prepend(hd); }
+      b.style.cssText = 'margin-left:auto;border:0;background:#2f9e44;color:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:16px;font-weight:800;white-space:nowrap;min-height:40px;cursor:pointer';
+      b.className = ''; hd.appendChild(b);
+    } else {
+      const fs = document.getElementById('spFs'); if (fs) { t.insertBefore(b, fs); fs.style.marginLeft = '6px'; } else t.appendChild(b);
+    }
     let busy = false;
     b.onclick = e => {
       e.stopPropagation(); if (busy || me !== tok || spMode !== sp) return; busy = true;
