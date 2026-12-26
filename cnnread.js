@@ -5210,6 +5210,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     fitVid(document.getElementById('cnrVidBox'));
     const r = run = { tok: ++tok, p, k, i: p.i0 || 0, paused: false, jump: null, seg0, auto, again: p.groups.every(g => g.done) };   // again：開始時今天的都讀過了（重新複習）
         document.getElementById('cnrBack').onclick = () => p.lm ? lmOpen(p.lm.d, p.lm.l) : p.sp ? spBackTo() : toList('', p.mode === 'all' && !p.td ? 'new' : 'today');
+    if (p.lm) lmToSpk(p.lm, r);   // CRD1_20261226 背單字畫面「🎤 回跟讀」
     document.getElementById('cnrEx').onclick = e => {
       const k = e.target.closest('.cnr-k'); if (!k) return;
       if (!r.paused) document.getElementById('cnrPause').click();   // 先暫停，看完按「繼續」
@@ -7026,13 +7027,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const s = lmSt(), R = lmRec(s, d, l);
     if (!R.s[k]) R.s[k] = Date.now();
     if (R.at && R.at.k === k) delete R.at;
-    R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s);
+    if (R.atw && R.atw.k === k) delete R.atw;   // CRD1_20261226
+    R.t = Date.now(); s.lmap.cur = (lmCrOg && (lmCrOg.d !== d || lmCrOg.l !== l) ? { d: lmCrOg.d, l: lmCrOg.l, t: Date.now() } : { d, l, t: Date.now() }); save(s);   // CRD1_20261226
     if (!no) lmStampMark();   // STAMP5_20261225：地圖做完任何一關就蓋今天的章（一天一個）
   }
-  function lmClearAt(d, l) { const s = lmSt(), R = lmRec(s, d, l); if (R.at) { delete R.at; R.t = Date.now(); save(s); } }
+  function lmClearAt(d, l) { const s = lmSt(), R = lmRec(s, d, l); if (R.at || R.atw) { delete R.at; delete R.atw; R.t = Date.now(); save(s); } }   // CRD1_20261226 atw 一起清
   function lmSetAt(d, l, at) {
     const s = lmSt(), R = lmRec(s, d, l);
-    R.at = { ...at, t: Date.now() }; R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s);
+    R.at = { ...at, t: Date.now() }; R.t = Date.now(); s.lmap.cur = (lmCrOg && (lmCrOg.d !== d || lmCrOg.l !== l) ? { d: lmCrOg.d, l: lmCrOg.l, t: Date.now() } : { d, l, t: Date.now() }); save(s);   // CRD1_20261226
   }
   // 課名 → 文法課次：「八上 第 5 課」→ [8, 0, 5]；七上第 1 課也包含 Starter／Get Ready（第 0 課）
   function lmGramIds(d, l) {
@@ -7717,10 +7719,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     ask(i0);   // 上次答到一半：從還沒答的那一題接著
   }
   // 開始（或接著做）某一步
-  async function lmRun(d, l, st) {
+  let lmCrOg = null;   // CRD1_20261226 續讀下一篇開的：原本那一課 { d, l }
+  let lmCrCh = [], lmWq = null, lmWqO = null, lmWqA = false;   // CRD1_20261226 續讀時讀完的篇 [{d,l,k}]；要連著背的單字組 [{d,l,st}]＋背完回哪一課
+  async function lmRun(d, l, st, og) {
+    lmCrOg = og || null; if (!og) { lmCrCh = []; lmWq = null; lmWqO = null; lmWqA = false; }   // CRD1_20261226
     lmLastK = null;   // NV2_20261226 開了新的一站，做完會再記
-    const s = lmSt(), R = lmRec(s, d, l), at = R.at && R.at.k === st.k ? R.at : null;
-    s.lmap.cur = { d, l, t: Date.now() }; save(s);
+    const s = lmSt(), R = lmRec(s, d, l), at = R.at && R.at.k === st.k ? R.at : R.atw && R.atw.k === st.k ? R.atw : null;   // CRD1_20261226 atw＝按「回跟讀」前背到哪裡
+    s.lmap.cur = (lmCrOg && (lmCrOg.d !== d || lmCrOg.l !== l) ? { d: lmCrOg.d, l: lmCrOg.l, t: Date.now() } : { d, l, t: Date.now() }); save(s);   // CRD1_20261226
     try { Speech.unlock(); } catch (e) { /* */ }
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; homeLabel(true); }
     const lm = { d, l, k: st.k };
@@ -7914,6 +7919,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   // 做完一步：找最前面還沒做完的那一步接著做；全部做完 → 完成畫面
   // 結算頁主按鈕的字：跟 lmGo 走同一套判斷
   async function lmNextLabel(d, l) {
+    if (lmWq && lmWqA && lmLastK && lmWq.some(q => q.d === lmLastK.d && q.l === lmLastK.l && q.st.k === lmLastK.k) && lmWq.some(x => !lmIsDone(lmRec(lmSt(), x.d, x.l), x.st))) return '再背下一組，或往下走 ▶';   // CRD1_20261226
     const steps = await lmRoute(d, l), R = lmRec(lmSt(), d, l);
     return lmNxLab(d, l, steps, R, lmLastK, 0);   // FX7_TDT_20261226
   }
@@ -7941,7 +7947,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (lmFinAll(R, steps)) return lmFinish(d, l, steps);
     let nx = lmNext(R, steps);
     if (!nx) return lmFinish(d, l, steps);
-    { const pn = lmNewPart(R, steps); if (pn) return lmPartDone(d, l, pn, steps); }   // 剛念完一段（1/3、2/3）：恭喜＋特級天機寶鼎
+    { const pn = lmNewPart(R, steps); if (pn) return lmPartDone(d, l, pn, steps); }   // CRD1：恭喜畫面在單字組之前
+    if (lmWq && lmWqA && !(lmWq && lmWqA && lmLastK && lmWq.some(q => q.d === lmLastK.d && q.l === lmLastK.l && q.st.k === lmLastK.k))) { lmWq = null; lmWqO = null; lmWqA = false; }   // 中間做了別的站：不再接著問
+    if (lmWq) {   // CRD1_20261226 續讀那幾篇的單字：第一組直接開；之後每背完一組問「再背下一組／往下走」
+      const left = lmWq.filter(q => !lmIsDone(lmRec(lmSt(), q.d, q.l), q.st));
+      if (!left.length) { lmWq = null; lmWqO = null; }
+      else if (!lmWqA) { lmWqA = true; lmWq = left; const q = left[0]; return lmRun(q.d, q.l, q.st, lmWqO); }
+      else return lmWqAsk(d, l, left);
+    }
+    // 剛念完一段（1/3、2/3）：恭喜＋特級天機寶鼎
     { const pk = lmPick(R, steps, lmLastK, d, l); lmLastK = null;   // NV1/NV2_20261226 從剛做完的那一站往後找；後面沒有、同一天前面還有 → 問他，不自動跳回去
       if (pk) { if (pk.map) return lmOpen(d, l); if (pk.dlg) return lmDayLeft(d, l, steps, pk.dy, pk.nx); nx = pk.nx; } }
     if (lmOpt(nx)) return lmOpen(d, l);   // 加分站：回地圖讓他選要跟讀還是跳過
@@ -8096,6 +8110,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   // 回地圖（d、l：要顯示哪一課；記成「上次的課」）
   function lmOpen(d, l, o) {
     lmLastK = null;   // NV2_20261226 自己回地圖：之後的「繼續」照地圖的順序
+    lmWq = null; lmWqO = null;   // CRD1_20261226
     stopRun(); clearInterval(lmTimer);
     if (d && l) { const s = lmSt(); s.lmap.cur = { d, l, t: Date.now() }; save(s); }
     lmFinP = o && o.fin ? o : null;
@@ -8205,7 +8220,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     root.querySelector('#lmL').onchange = e => { const s = lmSt(), c = s.lmap.cur || {}; try { localStorage.setItem('lmLastL:' + d, e.target.value); } catch (er) { /* */ } s.lmap.cur = { d, l: e.target.value, t: c.t || 0 }; /* LMD1_20261226 */ save(s); lmVD = null; lmShow(head); };
     const gb = root.querySelector('#lmGo');
     if (gb) gb.onclick = () => {
-      if (fin) { if (!confirm('這一課要重新走一次嗎？（背過的字、複習排程都不會變）')) return; const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.s = {}; delete R2.at; delete R2.sk; delete R2.gf; delete R2.more; R2.t = R2.r = Date.now(); save(s2); lmVD = null; return lmShow(head); }
+      if (fin) { if (!confirm('這一課要重新走一次嗎？（背過的字、複習排程都不會變）')) return; const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.s = {}; delete R2.at; delete R2.atw; delete R2.sk; delete R2.gf; delete R2.more; R2.t = R2.r = Date.now(); save(s2); lmVD = null; return lmShow(head); }
       lmRun(d, l, nx);
     };
     if (!window.lmEnterOn) { window.lmEnterOn = 1; document.addEventListener('keydown', e => {
@@ -8655,6 +8670,7 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     } catch (e) { return 0; }
   }
   function lmRdkAdd(sp, me, H) {
+    lmCrTop(sp, me, H);   // CRD1_20261226 右上角「下一段 ▶」
     const ss = document.getElementById('cvSents'); if (!ss || !sp.lm || document.getElementById('lmRdk')) return;
     const w = document.createElement('div'); w.className = 'lm-rdk'; w.style.cssText = 'padding:20px 12px calc(28px + env(safe-area-inset-bottom));text-align:center';
     w.innerHTML = '<button class="btn primary big" id="lmRdk" type="button" style="width:100%;max-width:520px;font-size:20px">✅ 讀完了，開始背單字 ▶</button><p class="muted small" style="margin:6px 0 0">不用全部念完也能往下走' + (typeof Game !== 'undefined' && Game.earn && (!Game.on || Game.on()) ? '；金幣只算真的念過、聽過的句子' : '') + '<br>按了 +2 修練點（每一段一次）'   /* FX7_TDP1_20261226 */ + '</p>';
@@ -8665,16 +8681,148 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
       const { d, l, k } = sp.lm;
       try { const h = H(); if (h && h.stop) h.stop(); } catch (e) { /* */ }
       const pg = lmRdkPay(sp, (() => { try { return H(); } catch (e) { return null; } })());   // FX7_TDP1_20261226
-      spFsExit(); stopRun(); lmMark(d, l, k); lmGo(d, l);
+      const og = lmCrOg && (lmCrOg.d !== d || lmCrOg.l !== l) ? lmCrOg : null;   // CRD1_20261226 續讀別課：回原本那一課
+      spFsExit(); stopRun(); lmMark(d, l, k); lmCrOg = null; lmCrWords(og || { d, l }, { d, l, k });
       if (pg) setTimeout(() => toast(`📖 讀完這一段 +${pg} 修練點`, 2500), 400);
     };
   }
+  // CRD1_20261226 跟讀讀完之後的下一篇：同一課後面還沒讀的跟讀；這課後面沒有 → 下一課的第 1 段（還沒讀過才算）
+  async function lmCrFind(d, l, k) {
+    const R = lmRec(lmSt(), d, l), steps = await lmRoute(d, l), i = steps.findIndex(x => x.k === k); if (i < 0) return null;
+    const nx = steps.slice(i + 1).find(x => x.t === 'spk' && !lmIsDone(R, x)); if (nx) return { d, l, st: nx };
+    const LL = lmLesList(d), li = LL.indexOf(l), l2 = li < 0 ? '' : LL[li + 1]; if (!l2) return null;
+    const R2 = lmRec(lmSt(), d, l2), s2 = await lmRoute(d, l2), f = s2.find(x => x.t === 'spk');
+    return f && !lmIsDone(R2, f) ? { d, l: l2, st: f } : null;
+  }
+  async function lmCrAsk(d, l, k, O) {
+    const t0 = tok; let nr = null; try { nr = await lmCrFind(d, l, k); } catch (e) { nr = null; }
+    if (!nr) { toast('跟讀完成 ✓ 接著練這一段的單字', 2000); return lmCrWords(O, { d, l, k }); }
+    const n0 = lmBackN; await new Promise(r => { const f = () => (riteOn() ? setTimeout(f, 400) : r()); setTimeout(f, 300); });   // 蓋章的畫面收下了再問
+    if (lmBackN !== n0 || tok !== t0 || document.querySelector('.cnr-dlg')) return;   // 這中間按了上一頁、開了別的：不問
+    let lab = '▶ 開始背單字'; try { lab = await lmNextLabel(O.d, O.l); } catch (e) { /* */ }
+    if (/^(回地圖|看今天的進度)/.test(lab)) lab = '📍 ' + lab; else if (!/^▶/.test(lab)) lab = '▶ ' + lab;
+    const lk = lmLastK, ch = [...lmCrCh], cur = { d, l, k };
+    { const n = ch.length + 1; let qq = []; try { qq = await lmCrWq([...ch, cur]); } catch (e) { qq = []; } if (qq.length > 1 && n > 1) lab = `▶ 背這 ${n} 篇的 ${qq.length} 組單字`; else if (qq.length === 1 && (qq[0].d !== O.d || qq[0].l !== O.l)) lab = `▶ 開始背單字（${qq[0].l}）`; }
+    const wq = lmWq ? { q: lmWq, o: lmWqO } : null; if (wq) lab = '▶ 繼續背單字';   // 背單字中途按了回跟讀
+    lmOpen(O.d, O.l); lmCrCh = ch; if (wq) { lmWq = wq.q; lmWqO = wq.o; lmWqA = true; }
+    const sub = nr.l !== l ? `${nr.l}・第 1 段` : `${nr.st.name || '下一段'}${nr.st.day ? `（第 ${nr.st.day} 天的）` : ''}`;
+    const w = document.createElement('div'); w.className = 'cnr-dlg';
+    w.innerHTML = `<div class="cnr-dbox" style="max-width:420px"><div class="cnr-dt">讀完了 ✓</div>`
+      + `<button type="button" class="btn primary big" id="lmCrGo" style="width:100%;margin:12px 0 10px">${esc(lab)}</button>`
+      + `<button type="button" class="btn big" id="lmCrNx" style="width:100%;margin:0 0 10px;line-height:1.3">📖 續讀下一篇<br><small style="font-size:15px;font-weight:400">${esc(sub)}</small></button>`
+      + `<button type="button" class="btn" id="lmCrMap" style="width:100%">📍 回地圖</button>`
+      + `<p class="muted small" style="margin:10px 0 0">先讀的那篇會記成讀完；單字、複習、文法還是要回來做。</p></div>`;
+    document.body.appendChild(w);
+    let pushed = false;
+    const tm = setTimeout(() => { if (!w.isConnected) return; history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); pushed = true; dlgPop = () => w.remove(); }, 600);
+    const close = then => { clearTimeout(tm); w.remove(); if (pushed) { pushed = false; dlgPop = then || (() => {}); history.back(); } else if (then) then(); };
+    w.querySelector('#lmCrGo').onclick = () => close(() => { if (wq && lmWq) { lmWqA = false; lmLastK = null; return lmGo(O.d, O.l); } lmCrWords(O, cur, lk); });
+    w.querySelector('#lmCrNx').onclick = () => close(() => { lmVD = null; lmCrCh.push(cur); lmRun(nr.d, nr.l, nr.st, O); });
+    w.querySelector('#lmCrMap').addEventListener('click', () => { lmCrCh = []; lmWq = null; lmWqO = null; });
+    w.querySelector('#lmCrMap').onclick = () => close();
+  }
+  // CRD1_20261226 跟讀畫面右上角「下一段 ▶」：隨時可以跳到下一段（同一課下一天的跟讀；最後一段接下一課第 1 段）。
+  //   沒讀完就按＝先跳過去看：這一段不算完成、不給點數（只停掉、不記）；整個版本最後一段沒有下一段就不出現
+  async function lmCrTop(sp, me, H) {
+    const t = document.getElementById('cvTitle'); if (!t || !sp.lm || document.getElementById('spNx')) return;
+    const { d, l, k } = sp.lm; let nr = null;
+    try {
+      const steps = await lmRoute(d, l), i = steps.findIndex(x => x.k === k), nx = i < 0 ? null : steps.slice(i + 1).find(x => x.t === 'spk');
+      if (nx) nr = { d, l, st: nx };
+      else if (i >= 0) { const LL = lmLesList(d), li = LL.indexOf(l), l2 = li < 0 ? '' : LL[li + 1]; if (l2) { const f = (await lmRoute(d, l2)).find(x => x.t === 'spk'); if (f) nr = { d, l: l2, st: f }; } }
+    } catch (e) { nr = null; }
+    if (!nr || me !== tok || spMode !== sp || !t.isConnected || document.getElementById('spNx')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'spNx'; b.className = 'sp-fsb';
+    b.style.cssText = 'margin-left:auto;background:#2f9e44;color:#fff;font-size:15px;padding:9px 12px;white-space:nowrap';
+    b.textContent = '下一段 ▶'; b.title = nr.l !== l ? `${nr.l}・第 1 段` : (nr.st.name || '下一段');
+    const fs = document.getElementById('spFs'); if (fs) { t.insertBefore(b, fs); fs.style.marginLeft = '6px'; } else t.appendChild(b);
+    let busy = false;
+    b.onclick = e => {
+      e.stopPropagation(); if (busy || me !== tok || spMode !== sp) return; busy = true;
+      const O = lmCrOg || { d, l };
+      try { const h = H(); if (h && h.stop) h.stop(); } catch (er) { /* */ }
+      stopRun(); lmVD = null; toast(nr.l !== l ? `📖 接著讀${nr.l}` : '📖 接著讀下一段', 1800);
+      lmRun(nr.d, nr.l, nr.st, O);
+    };
+    // 使用者 23:40「尾也能寫續讀下一篇」：底下「讀完了」旁邊再一顆＝這一段算讀完（+2 修練點，每段一次，同「讀完了」），接著讀下一篇
+    const rk = document.getElementById('lmRdk');
+    if (rk && !document.getElementById('lmCrRd')) {
+      const c = document.createElement('button'); c.type = 'button'; c.id = 'lmCrRd'; c.className = 'btn big';
+      c.style.cssText = 'width:100%;max-width:520px;font-size:19px;margin-top:10px;line-height:1.3';
+      c.innerHTML = '📖 讀完了，續讀下一篇 ▶<br><small style="font-size:15px;font-weight:400"></small>';
+      c.querySelector('small').textContent = nr.l !== l ? `${nr.l}・第 1 段（單字之後再背）` : `${nr.st.name || '下一段'}（單字之後再背）`;
+      rk.after(c);
+      c.onclick = () => {
+        if (busy || me !== tok || spMode !== sp) return; busy = true;
+        const O = lmCrOg || { d, l };
+        try { const h = H(); if (h && h.stop) h.stop(); } catch (er) { /* */ }
+        const pg = lmRdkPay(sp, (() => { try { return H(); } catch (er) { return null; } })());
+        spFsExit(); stopRun(); lmMark(d, l, k); lmVD = null; lmCrCh.push({ d, l, k });
+        if (pg) setTimeout(() => toast(`📖 讀完這一段 +${pg} 修練點`, 2500), 400);
+        lmRun(nr.d, nr.l, nr.st, O);
+      };
+    }
+  }
+  // CRD1_20261226 背單字畫面「🎤 回跟讀」：回這一天的跟讀；背到第幾項第幾個字另外記（R.atw），讀完按「開始背單字」從那裡接著背
+  async function lmToSpk(lm, r) {
+    let sk = null; try { const steps = await lmRoute(lm.d, lm.l), w = steps.find(x => x.k === lm.k); if (w && w.t === 'word') sk = steps.find(x => x.t === 'spk' && (x.day || 1) === (w.day || 1)); } catch (e) { sk = null; }
+    const bk = document.getElementById('cnrBack'); if (!sk || run !== r || !bk || document.getElementById('lmToSpk')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'lmToSpk'; b.className = bk.className; b.textContent = '🎤 回跟讀'; b.style.marginLeft = '8px';
+    bk.after(b);
+    b.onclick = () => {
+      if (run !== r) return;
+      try { const s = lmSt(), R = lmRec(s, lm.d, lm.l); R.atw = { k: lm.k, si: r.si || 0, i: r.i || 0, t: Date.now() }; R.t = Date.now(); save(s); } catch (e) { /* */ }
+      const og = lmCrOg; stopRun(); lmVD = null; lmRun(lm.d, lm.l, sk, og || undefined);
+    };
+  }
+  // CRD1_20261226 續讀的單字組背完一組：再背下一組，或往下走（剛背完那一天接下來的站）
+  async function lmWqAsk(d, l, left) {
+    const n0 = lmBackN, t0 = tok; await new Promise(r => { const f = () => (riteOn() ? setTimeout(f, 400) : r()); setTimeout(f, 300); });
+    if (lmBackN !== n0 || tok !== t0 || document.querySelector('.cnr-dlg')) return;
+    const lk = lmLastK, O = lmWqO, q = left[0];
+    let lab = '▶ 往下走'; try { const steps = await lmRoute(d, l); lab = lmNxLab(d, l, steps, lmRec(lmSt(), d, l), lk, 0); } catch (e) { /* */ }
+    if (/^(回地圖|看今天的進度)/.test(lab)) lab = '📍 ' + lab; else if (!/^▶/.test(lab)) lab = '▶ 往下走・' + lab;
+    lmOpen(d, l);
+    const w = document.createElement('div'); w.className = 'cnr-dlg';
+    w.innerHTML = `<div class="cnr-dbox" style="max-width:420px"><div class="cnr-dt">這一組背完了 ✓</div>`
+      + `<button type="button" class="btn primary big" id="lmWqGo" style="width:100%;margin:12px 0 10px;line-height:1.3">📖 再背下一組<br><small style="font-size:15px;font-weight:400"></small></button>`
+      + `<button type="button" class="btn big" id="lmWqNo" style="width:100%;margin:0 0 10px">${esc(lab)}</button>`
+      + `<button type="button" class="btn" id="lmWqMap" style="width:100%">📍 回地圖</button>`
+      + `<p class="muted small" style="margin:10px 0 0">今天沒背完的組不會漏掉，下次打開地圖就從那一組開始。</p></div>`;
+    w.querySelector('#lmWqGo small').textContent = `${q.st.name}${q.l !== l ? `（${q.l}）` : ''}・還有 ${left.length} 組`;
+    document.body.appendChild(w);
+    let pushed = false;
+    const tm = setTimeout(() => { if (!w.isConnected) return; history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); pushed = true; dlgPop = () => w.remove(); }, 600);
+    const close = then => { clearTimeout(tm); w.remove(); if (pushed) { pushed = false; dlgPop = then || (() => {}); history.back(); } else if (then) then(); };
+    w.querySelector('#lmWqGo').onclick = () => close(() => { lmWq = left; lmWqO = O; lmWqA = true; lmVD = null; lmRun(q.d, q.l, q.st, O); });
+    w.querySelector('#lmWqNo').onclick = () => close(() => { lmLastK = lk; lmGo(d, l); });
+    w.querySelector('#lmWqMap').onclick = () => close();
+  }
+  // CRD1_20261226 這幾篇（續讀讀完的＋剛讀完的）那幾天還沒背的單字組
+  async function lmCrWq(list) {
+    const out = [], seen = new Set();
+    for (const e of list) {
+      const key = e.d + '|' + e.l + '|' + e.k; if (seen.has(key)) continue; seen.add(key);
+      const steps = await lmRoute(e.d, e.l), sp = steps.find(x => x.k === e.k); if (!sp) continue;
+      const R = lmRec(lmSt(), e.d, e.l), dy = sp.day || 1;
+      steps.filter(x => x.t === 'word' && (x.day || 1) === dy && !lmIsDone(R, x)).forEach(x => { if (!out.some(y => y.d === e.d && y.l === e.l && y.st.k === x.k)) out.push({ d: e.d, l: e.l, st: x }); });
+    }
+    return out;
+  }
+  // 讀完這一篇、要去背單字：續讀過好幾篇 → 排好那幾篇的單字組一組一組背；只有一篇 → 照舊
+  async function lmCrWords(O, cur, lk) {
+    if (lmWq && lmWq.length) { lmCrCh = []; lmWqA = false; lmLastK = null; return lmGo(O.d, O.l); }   // 背單字中途回跟讀：回去接著背那一組
+    const list = [...lmCrCh, cur]; lmCrCh = [];
+    let q = []; try { q = await lmCrWq(list); } catch (e) { q = []; }
+    if (q.length > 1 || (q.length === 1 && (q[0].d !== O.d || q[0].l !== O.l))) { lmWq = q; lmWqO = O; lmWqA = false; if (q.length > 1) toast(`📖 讀了 ${list.length} 篇，接著背這 ${q.length} 組單字`, 2600); lmLastK = null; return lmGo(q[0].d, q[0].l); }
+    lmLastK = lk === undefined ? lmLastK : lk; return lmGo(O.d, O.l);
+  }
   function lmVidEnd(sp, me) {
     const box = document.getElementById('cvEnd'); if (!box) return;
-    const { d, l, k } = sp.lm;
-    lmMark(d, l, k);
+    const { d, l, k } = sp.lm, og = lmCrOg && (lmCrOg.d !== d || lmCrOg.l !== l) ? lmCrOg : null;   // CRD1_20261226
+    lmMark(d, l, k); lmCrOg = null;
     if (me !== tok) return;
-    spFsExit(); toast('跟讀完成 ✓ 接著練這一段的單字', 2000); stopRun(); return lmGo(d, l);   // 直接走下一步，不用再按（2026-12-21 使用者）
+    spFsExit(); stopRun(); return lmCrAsk(d, l, k, og || { d, l });   // CRD1_20261226 有下一篇：問要背單字還是續讀   // 直接走下一步，不用再按（2026-12-21 使用者）
     box.innerHTML = `<button class="cv-end-main" data-e="go">▶ 下一步<small>這一段跟讀完成 ✓</small><small id="cvEndCd"></small></button>
       <div class="cv-end-row"><button data-e="map">📍 學習地圖<small>看整課路線</small></button><button data-e="again">🔁 再看一次<small>從頭播</small></button></div>`;
     box.hidden = false;
