@@ -5513,7 +5513,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       r.gst.dict = dictG; r.gst.rtw = new Map(dictG ? Object.entries(rtPendG(gr)) : []);   // 字 → 重練用的聽寫（離開再回來接著練）
       r.gst.rtSave = () => { rtPendGSet(gr, r.gst.rtw); rtPut(gr.ids.join(',') + '|q', r.gst.rtw.size ? [r.gst.q, r.gst.ok, r.gst.sk || 0, [...r.gst.bad]] : null); };   // |q：這組已經答的題數、答對數（2026-12-23）
       r.gst.rtAdd = (w, m) => { if (!dictG) return; const x = rtM(m); if (!r.gst.rtw.has(w) || x === 'spell') { r.gst.rtw.set(w, x); r.gst.rtSave(); } };
-      const segL = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return L; };
+      const segR = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return L; };   // LP2 真的做過的
+      const segL = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return [...L, ...runM.filter(m => (m === 'flash' || m === 'quick') && !L.includes(m))]; };   // LP2_20261226 閃卡跳過也算做過
       // 課本組什麼時候算讀完：第 1 天做完 need 項認字（閃卡也算），只做聽寫易不算；第 2 天起要練到拼字（2026-12-23、12-24 使用者）
       const tbNeed = tb && tbSt === 1 ? need : 0, tbSpOK = L => tbSt === 1 || tbSp(L), tbOK = L => tbSpOK(L) && L.filter(cntM).length >= tbNeed;   // 第 1 天不要求拼字（2026-12-24）
       const plOK = L => M0.every(m => L.includes(m));   // 照表：今天表上的項目都做完
@@ -5541,7 +5542,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
             return;
           }
         } else if (need > 1 && sg && !/^spell/.test(m)) {   // 聽寫做完一項就直接算完成
-          const n = segDone(gr, m);
+          const n = Math.max(segDone(gr, m), segL().length);   // LP2_20261226 閃卡也算
           if (n < need) { toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }
         }
         if (dictG && r.gst.rtw.size) { r.gst.wantMark = true; return; }   // 有聽寫的組：錯題用聽寫重練完才算讀完
@@ -5573,7 +5574,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       { const a = (rtGet().g || {})[gr.ids.join(',') + '|q']; if (s0 === segs.length && Array.isArray(a)) { r.gst.q = +a[0] || 0; r.gst.ok = +a[1] || 0; r.gst.sk = +a[2] || 0; for (const w of Array.isArray(a[3]) ? a[3] : []) r.gst.bad.add(w); r.gst.rsm = 1; } else if (a) rtPut(gr.ids.join(',') + '|q', null); }   // 項目都做完了、只剩錯題重練：直接重練
       for (let si = s0; si < segs.length; si++) {
         const sg = segs[si]; let gq = gr;
-        if (pl && si > s0 && segL().includes(gmBase(sg.card || sg.quiz[0]))) continue;   // 照表：接下去的項目今天做過就跳過（自己點的那一項照樣練）
+        if (pl && si > s0 && segR().includes(gmBase(sg.card || sg.quiz[0]))) continue;   // LP2：真的做過才跳（閃卡沒看過照樣出）   // 照表：接下去的項目今天做過就跳過（自己點的那一項照樣練）
         steps(r, segs, si); r.si = si; r.p.i0 = 0;   // 學習地圖記位置用
         if (sg.card) {
           r.noClip = sg.card === 'quick';   // 快速閃卡：不播原句
@@ -5661,7 +5662,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next, true); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
       if (act === 'redo') { r.i = 0; continue; }
       if (!r.gst.marked && !r.p.sp) {   // 還沒算讀完：接著練今天還沒做的項目（新單字、複習、地圖都一樣）（2026-12-21 使用者）
-        let L1 = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L1 = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ }
+        const L1 = segL();   // LP2_20261226
         const k3 = nxSeg(L1);
         if (k3 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 6) { toast(`這一組還要再練 ${Math.max(1, leftN(L1))} 項才算讀完，接著練`, 3000); r.seg0 = k3; r.i = 0; continue; }
       }
@@ -5675,7 +5676,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           if (x === 'stop') { r.settle(); lmOpen(r.p.lm.d, r.p.lm.l); return; }
         }
         if (!r.gst.marked) {   // 還沒算讀完：接著練今天還沒做的項目，不退回地圖（2026-12-21 使用者「明明都答對過不去」）
-          let L0 = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L0 = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ }
+          const L0 = segL();   // LP2_20261226
           const k2 = nxSeg(L0);
           if (k2 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 6) { toast(`這一組還要再練 ${Math.max(1, leftN(L0))} 項才算讀完，接著練`, 3000); r.seg0 = k2; r.i = 0; continue; }
         }
