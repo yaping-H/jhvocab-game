@@ -1709,6 +1709,7 @@
     const v = q => { const e = document.querySelector(q); return !!(e && e.getClientRects().length); };
     if (v('#duelOv')) return '';   // 聽寫遊戲
     if (v('#gramRoot')) return 'tg';
+    if (document.body.classList.contains('exam-on') && v('#examFrame')) return 'te';   // 段考：打開一張卷才算（EXPT20261226）
     if (v('#novelFrame')) return 'tr';
     if (v('#cnrWord') || v('#cnrPrac .pm-sum') || v('.pr-head') || v('#app .steps') || v('#fc')) return 'tw';
     if (v('#spkTg') || v('#cvBox')) return 'ts';
@@ -1729,19 +1730,32 @@
     const mark = () => { PTT.inAt = Date.now(); };
     for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll']) document.addEventListener(ev, mark, { capture: true, passive: true });
     window.addEventListener('blur', () => { const e = document.activeElement; if (e && e.tagName === 'IFRAME') mark(); });   // 點進小說（iframe 裡的點擊外面收不到）
-    window.addEventListener('message', e => { const f = document.getElementById('novelFrame'); if (f && e.source === f.contentWindow) mark(); });
+    window.addEventListener('message', e => { const f = document.getElementById('novelFrame'); if (f && e.source === f.contentWindow) mark(); const x = document.getElementById('examFrame'); if (x && e.source === x.contentWindow && /^wordshu-exam-(view|ans|done)$/.test((e.data || {}).type)) mark(); });
     setInterval(() => {
       if (Date.now() - PTT.at > 600000 || (PTT.d && PTT.d !== ymd())) ptFlush();
       const k = ptActNow();
       if (PTG.at && (k !== 'tg' ? Date.now() - PTG.at > 3000 : Date.now() - PTG.at > 120000) && window.Growth && Growth.statsDue) { if (Growth.statsDue()) ptFlush(); else if (Date.now() - PTG.at > 900000) PTG.at = 0; }   // 送成功後 statsDue 就是 false
       if (document.visibilityState !== 'visible' || !k) return;
-      if (Date.now() - PTT.inAt < (k === 'tr' ? 180000 : 60000) || ptMedia()) { PTT.d = PTT.d || ymd(); PTT.acc[k] = (PTT.acc[k] || 0) + 1; }   // 閱讀一頁可能看比較久：3 分鐘
+      if (Date.now() - PTT.inAt < (k === 'tr' || k === 'te' ? 180000 : 60000) || ptMedia()) { PTT.d = PTT.d || ymd(); PTT.acc[k] = (PTT.acc[k] || 0) + 1; }   // 閱讀一頁可能看比較久：3 分鐘
     }, 1000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') ptFlush(); });
     window.addEventListener('pagehide', ptFlush);
   })();
   // 累積：跟讀念過的句子、文法練完的式、閱讀第一次答對的題目都從存檔直接數（以前做過的也算）；文法複習只從上線那天開始記
   // 本週：照日期（跟讀、文法看 pt；閱讀看 novelq 的日期）
+  // 段考的修練點（EXPT20261226，2026-12-26 使用者「照題算 一題0.5可以」）。存在 st.exam[卷]：
+  //   pa 作答過、pr 第一次就答對（十六進位，一格 4 題；沒有金幣的一般版也記）、pq { 日期: 那天交卷拿到點的題 }、pu 給點時一題幾點、pv 這張是上線後才寫完的
+  // 同一題出現在兩個日期（兩台各交一次）只算早的那天
+  function exPts(X) {
+    const r = { p: 0, n: 0, c: 0, day: {} }, bit = (h, q) => !!(parseInt((h || '')[(q - 1) >> 2] || '0', 16) & (1 << ((q - 1) & 3)));
+    for (const o of Object.values(X || {})) {
+      if (!o || !o.pq) continue;
+      const u = +o.pu || 0, seen = {}; let n = 0;
+      for (const d of Object.keys(o.pq).sort()) { let k = 0; for (let q = 1; q <= 120; q++) if (!seen[q] && bit(o.pq[d], q)) { seen[q] = 1; k++; } if (k) { r.day[d] = (r.day[d] || 0) + k * u; n += k; } }
+      if (n) { r.n += n; r.c++; r.p += n * u; }
+    }
+    return r;
+  }
   function ptInfo(s) {
     s = s || load();
     const day = {}, add = (d, v) => { if (d && v) day[d] = (day[d] || 0) + v; };
@@ -1756,18 +1770,19 @@
     const chD = {}; for (const e of ents) if (!(e.c in chD) || e.d < chD[e.c]) chD[e.c] = e.d;
     const first = {}; for (const c of Object.keys(chD).sort()) { const k = skc(c); if (k && (!first[k] || chD[c] < chD[first[k]])) first[k] = c; }   // 同一課最早讀的版本算全分
     let nq = 0; for (const e of ents) { const k = skc(e.c), v = !k || first[k] === e.c ? 2.5 : 1.25; nq += v; add(e.d, v); }
+    const xp = exPts(s.exam); for (const [d, v] of Object.entries(xp.day)) add(d, v);   // 段考（EXPT20261226）：從存檔直接算，兩台一起寫也不會重複算
     const gm = (s.gram || {}).m || {}, mv = Object.keys(gm).filter(k => (gm[k] || {}).ok).length;
     // PTS2_20261222：各項每天的點數 act、練習秒數 tm；12/21 以前的跟讀、文法沒有日期（閱讀沒日期的也一樣）→ base，畫累積線時算在 12/21
-    const act = { s: {}, g: {}, r: {} }, tm = { tw: {}, ts: {}, tg: {}, tr: {} }; let ls = 0, lg = 0, lr = 0;
+    const act = { s: {}, g: {}, r: {}, e: xp.day }, tm = { tw: {}, ts: {}, tg: {}, tr: {}, te: {} }; let ls = 0, lg = 0, lr = 0;
     for (const dv of Object.values(s.pt || {})) for (const [d, o] of Object.entries(dv || {})) {
       if (!o) continue;
       const vs = +o.s || 0, vg = 2 * (+o.gf || 0) + (+o.gr || 0);
       if (vs) { act.s[d] = (act.s[d] || 0) + vs; ls += vs; }
       if (vg) { act.g[d] = (act.g[d] || 0) + vg; lg += vg; }
-      for (const k of ['tw', 'ts', 'tg', 'tr']) if (+o[k] > 0) tm[k][d] = (tm[k][d] || 0) + (+o[k]);
+      for (const k of ['tw', 'ts', 'tg', 'tr', 'te']) if (+o[k] > 0) tm[k][d] = (tm[k][d] || 0) + (+o[k]);
     }
     for (const e of ents) { if (!e.d) continue; const k = skc(e.c), v = !k || first[k] === e.c ? 2.5 : 1.25; act.r[e.d] = (act.r[e.d] || 0) + v; lr += v; }
-    return { tot: spk + 2 * gf + gr + nq, day, spk, spkN, spwN, gf, gfN, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
+    return { tot: spk + 2 * gf + gr + nq + xp.p, ex: xp.p, exN: xp.n, exC: xp.c, day, spk, spkN, spwN, gf, gfN, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
              act, tm, base: { s: Math.max(0, spk - ls), g: Math.max(0, 2 * gf + gr - lg), r: Math.max(0, nq - lr) } };
   }
   function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）
@@ -4454,7 +4469,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
   /* EXAM20261223 */
   // 「段考」分頁（2026-12-23 使用者：放最後、拿掉 1 2 3、七個分頁同一排）：考卷網頁在單字術自己的 /exam/，三個版本都嵌同一份
   //   考卷那邊只管出題；金幣、最高分記在存檔 st.exam（跟著帳號同步）：{ 卷: { t:作答過的題, c:給過金幣的題（十六進位，一格 4 題）, b:最高分, d:第一次寫完的日期 } }
-  const EXAM_HOST = 'https://wordshu.pages.dev', EXAM_COIN = 1000;
+  const EXAM_HOST = 'https://wordshu.pages.dev', EXAM_COIN = 1000, EXAM_PT = 0.5;   // EXAM_PT（EXPT20261226）：段考第一次就答對，每題幾點修練點（要調改這裡）
   function exCss() {
     if (document.getElementById('exCss')) return;
     const st = document.createElement('style'); st.id = 'exCss';
@@ -4514,8 +4529,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     } else if (d.type === 'wordshu-exam-keep' && !OWN && typeof d.sv === 'string' && d.sv.length < 2e6) {   // 別的網站嵌進來時，瀏覽器可能清掉考卷那頁的進度 → 放這邊
       let u = 0; for (const c of String((window.Sync && Sync.id) || '')) u = (u * 31 + c.charCodeAt(0)) >>> 0;
       try { localStorage.setItem(DEVK + ':' + u, d.sv); } catch (e2) { /* */ }
-    } else if (d.type === 'wordshu-exam-ans' && id && coins) {   // 每張卷每題一輩子只給一次：第一次作答就對
+    } else if (d.type === 'wordshu-exam-ans' && id) {   // 每張卷每題一輩子只給一次：第一次作答就對
       const st = load(), X = st.exam = st.exam || {}, o = X[id] = X[id] || {}, qs = a => (Array.isArray(a) ? a : []).filter(q => Number.isInteger(q) && q > 0 && q <= 120), win = [];
+      // 修練點（EXPT20261226）：先記第一次有沒有答對，交卷才給。上線前作答過的題照以前拿過金幣的算
+      if (!o.d) o.pv = 1;   // 還沒寫完過：之後就算另一台是舊版網頁先交卷，也算這次上線後的
+      const won = q => exBit(o.c, q) || (!coins && !exBit(o.w, q));   // 沒有金幣的一般版不會有 c，看段考練習有沒有答錯過（w）
+      for (const [a, ok] of [[qs(d.r), 1], [qs(d.x), 0]]) for (const q of a) if (!exBit(o.pa, q)) { if (exBit(o.t, q) ? won(q) : ok) o.pr = exSet(o.pr, q); o.pa = exSet(o.pa, q); }
+      if (!coins) { save(st); return; }
       for (const q of qs(d.r)) { if (!exBit(o.t, q) && !exBit(o.c, q)) { o.c = exSet(o.c, q); win.push(q); } o.t = exSet(o.t, q); }
       for (const q of qs(d.x)) o.t = exSet(o.t, q);
       save(st);
@@ -4523,6 +4543,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       say({ type: 'wordshu-exam-got', id, got, q: win });
     } else if (d.type === 'wordshu-exam-done' && id && +d.score >= 0 && +d.score <= 100) {
       const st = load(), X = st.exam = st.exam || {}, o = X[id] = X[id] || {};
+      const old = !!o.d && !o.pv;   // 上線前就寫完過的卷：不補發修練點（EXPT20261226）
+      if (!old) {
+        o.pv = 1; const has = q => Object.values(o.pq || {}).some(h => exBit(h, q)), T = ymd(), wr = q => !Array.isArray(d.a) || d.a.includes(q); let n = 0, h = (o.pq || {})[T] || '';
+        for (let q = 1; q <= 120; q++) if ((exBit(o.pa, q) ? exBit(o.pr, q) : exBit(o.c, q) && wr(q)) && !has(q)) { h = exSet(h, q); n++; }
+        if (n) { o.pq = { ...(o.pq || {}), [T]: h }; if (!o.pu) o.pu = EXAM_PT; }
+        const all = exPts({ x: o }); say({ type: 'wordshu-exam-pts', id, n, got: n * (+o.pu || 0), tot: all.p });
+      } else say({ type: 'wordshu-exam-pts', id, old: 1 });
       o.b = Math.max(+o.b || 0, Math.round(+d.score)); if (!o.d) o.d = ymd(); save(st);
     }
   });

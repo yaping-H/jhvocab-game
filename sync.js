@@ -518,7 +518,9 @@
     const o = {};
     for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
       const p = (a || {})[k] || {}, q = (b || {})[k] || {}, r = o[k] = { ...q, ...p };
-      for (const f of ['t', 'c', 'w', 'k']) if (p[f] || q[f]) r[f] = or(p[f], q[f]);
+      for (const f of ['t', 'c', 'w', 'k', 'pa', 'pr']) if (p[f] || q[f]) r[f] = or(p[f], q[f]);
+      if (p.pq || q.pq) { r.pq = {}; for (const d of [...new Set([...Object.keys(p.pq || {}), ...Object.keys(q.pq || {})])].sort()) r.pq[d] = or((p.pq || {})[d], (q.pq || {})[d]); }   // 修練點 EXPT20261226：哪天交卷拿到哪幾題
+      for (const f of ['pu', 'pv']) if (p[f] || q[f]) r[f] = Math.max(+p[f] || 0, +q[f] || 0);
       if (p.b != null || q.b != null) r.b = Math.max(+p.b || 0, +q.b || 0);
       const d = [p.d, q.d].filter(Boolean).sort()[0]; if (d) r.d = d;
     }

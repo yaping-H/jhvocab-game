@@ -362,8 +362,9 @@
           ${row("🎤", "跟讀", `念過 ${(x.spkN != null ? x.spkN : x.spk).toLocaleString()} 句${x.spwN ? `・只看／純聽讀 ${x.spwN.toLocaleString()} 句` : ''}`, x.spk, AC.s)}
           ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${(x.gfN != null ? x.gfN : x.gf).toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr, AC.g)}
           ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq, AC.r)}
+          ${row("📝", "段考", `第一次答對 ${(+x.exN || 0).toLocaleString()} 題・寫完 ${(+x.exC || 0).toLocaleString()} 張`, +x.ex || 0, AC.e)}
         </div>
-        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）。遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
+        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）、段考第一次答對 1 題 0.5 點（交卷才給，重寫不再給）。遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
       </div>`;
   }
   function render(box, R, opts) {
@@ -601,11 +602,11 @@
   // 首頁打開時也同步一次（只更新已經登錄過的人）
   // ---------- PTS2_20261222（2026-12-22 使用者）：各項的天數、練習時間、每天點數、累積線、後台統計 ----------
   const PT_START = "2026-12-21";   // 跟讀、文法從這天開始記日期；之前做過的當作這天一次補進來，累積線最後才會等於總數
-  const PTK = [["w", "tw", "📘", "單字", "#36b37e"], ["s", "ts", "🎤", "跟讀", "#f08c00"], ["g", "tg", "📐", "文法", "#7048e8"], ["r", "tr", "📖", "閱讀", "#1c7ed6"]];
+  const PTK = [["w", "tw", "📘", "單字", "#36b37e"], ["s", "ts", "🎤", "跟讀", "#f08c00"], ["g", "tg", "📐", "文法", "#7048e8"], ["r", "tr", "📖", "閱讀", "#1c7ed6"], ["e", "te", "📝", "段考", "#e64980"]];   // 段考：EXPT20261226
   function acts(R) {
     const x = R.xp || {}, A = x.act || {}, T = x.tm || {}, B = x.base || {};
     const dw = {}; for (const r of R.rows || []) if ((r.n || 0) + (r.r || 0) > 0) dw[r.d] = (r.n || 0) + (r.r || 0);
-    const P = { w: wordPts(R), s: +x.spk || 0, g: 2 * (+x.gf || 0) + (+x.gr || 0), r: +x.nq || 0 };
+    const P = { w: wordPts(R), s: +x.spk || 0, g: 2 * (+x.gf || 0) + (+x.gr || 0), r: +x.nq || 0, e: +x.ex || 0 };
     const out = {};
     for (const [k, tk] of PTK) {
       const day = k === "w" ? dw : (A[k] || {}), td = T[tk] || {};
@@ -618,12 +619,12 @@
   function cumPts(R) {   // 每天的累積修練點（全部的天；畫圖時再切 7 天／30 天）
     const a = acts(R), rows = R.rows || [], d0 = rows.length ? rows[0].d : R.today;
     const bd = (rows.find((r) => r.d >= PT_START) || rows[rows.length - 1] || {}).d;
-    const c = { w: 0, s: 0, g: 0, r: 0 };
-    for (const k of ["s", "g", "r"]) for (const [d, v] of Object.entries(a[k].day)) if (d < d0) c[k] += +v || 0;   // 比第一天還早的算在第一天
+    const c = { w: 0, s: 0, g: 0, r: 0, e: 0 };
+    for (const k of ["s", "g", "r", "e"]) for (const [d, v] of Object.entries(a[k].day)) if (d < d0) c[k] += +v || 0;   // 比第一天還早的算在第一天
     return rows.map((r) => {
       c.w += (r.n || 0) + (r.r || 0);
-      for (const k of ["s", "g", "r"]) { c[k] += +a[k].day[r.d] || 0; if (r.d === bd) c[k] += a[k].base; }
-      return { d: r.d, w: c.w, s: c.s, g: c.g, r: c.r };
+      for (const k of ["s", "g", "r", "e"]) { c[k] += +a[k].day[r.d] || 0; if (r.d === bd) c[k] += a[k].base; }
+      return { d: r.d, w: c.w, s: c.s, g: c.g, r: c.r, e: c.e };
     });
   }
   function chartPts(host, R, onPick) {
@@ -674,11 +675,11 @@
     try {
       if (!R) R = compute(await opts.load());
       const A = acts(R), x = R.xp || {}, cut = addDays(R.today, -59), days = {}, r1 = (v) => Math.round((+v || 0) * 10) / 10;
-      const put = (d, i, v) => { if (!v || d < cut || d > R.today) return; const o = (days[d] = days[d] || [0, 0, 0, 0, 0, 0, 0, 0]); o[i] = r1(o[i] + v); };
-      PTK.forEach(([k], i) => { for (const [d, v] of Object.entries(A[k].day)) put(d, i, +v); for (const [d, v] of Object.entries(A[k].td)) put(d, 4 + i, +v); });
+      const put = (d, i, v) => { if (!v || d < cut || d > R.today) return; const o = (days[d] = days[d] || [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]); o[i] = r1(o[i] + v); };
+      PTK.forEach(([k], i) => { for (const [d, v] of Object.entries(A[k].day)) put(d, i < 4 ? i : 8, +v); for (const [d, v] of Object.entries(A[k].td)) put(d, i < 4 ? 4 + i : 9, +v); });   // 前 8 格照舊，段考放第 9、10 格
       const tot = {};
       for (const [k] of PTK) { const o = A[k]; tot[k] = { p: r1(o.p), t: Math.round(o.t), days: o.days, first: o.first, last: o.last }; }
-      Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +(x.spkN != null ? x.spkN : x.spk) || 0;   /* SPW1_20261225 */ Object.assign(tot.g, { n: +(x.gfN != null ? x.gfN : x.gf) || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0;
+      Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +(x.spkN != null ? x.spkN : x.spk) || 0;   /* SPW1_20261225 */ Object.assign(tot.g, { n: +(x.gfN != null ? x.gfN : x.gf) || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0; tot.e.n = +x.exN || 0;
       const r = await fetch(STAT_API, { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
         body: JSON.stringify({ id: String(a.id).toLowerCase(), pw: a.pw, ver: SEEN, site: location.hostname, today: R.today, pts: practiceOf(R), week: weekOf(R).week || 0, tot, days }) });   // pw：worker 拿去跟帳號系統確認是本人（不存），別人不能假冒
       let sv = 1; try { sv = (await r.clone().json()).saved; } catch (e) {}
@@ -708,7 +709,7 @@
     // 手機一頁三格，每格前三名；點一格放大看整份
     const BOARDS = [
       { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的靈根", v: (x) => +x.est, sub: (x) => rootOf(x.est).n },
-      { k: "total", n: "修為榜", ic: "📜", d: "累積修練點（單字、跟讀、文法、閱讀）", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
+      { k: "total", n: "修為榜", ic: "📜", d: "累積修練點（單字、跟讀、文法、閱讀、段考）", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
       { k: "week", n: "試煉榜", ic: "⚔️", d: "本週修練點・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: () => "" },   // HERO_20261225：雲端的 week_new＝本週總點數，不是新字數，不顯示
     ];
     const got = {};
