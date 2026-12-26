@@ -2148,9 +2148,21 @@
   // 用 YouTube 編號查：這部有沒有自己的檔案（catalog 裡的 mp4）；播不出來的記起來，改回 YouTube
   const OWNMP4 = {}, mp4Bad = new Set();
   const mp4Of = id => (!mp4Bad.has(id) && OWNMP4[id]) || '';   // JHMAP_20261225：OWNMP4 只有自己的檔案，三個網站都能用
+  // RG1_20261226 單字術自己網站上的檔案不支援分段下載：先整個抓下來（同一個檔只抓一次）
+  const mp4NoRng = u => /^https:\/\/wordshu\.pages\.dev\//.test(u) || (!!u && !/^(https?:|blob:|data:)/.test(u));
+  const mp4BlobC = {};
+  const mp4Blob = u => mp4BlobC[u] || (mp4BlobC[u] = fetch(u).then(r => { if (!r.ok) throw new Error('net'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(e => { delete mp4BlobC[u]; throw e; }));
   function mp4Make(el, ytId, onEnd, onFail) {
     const v = document.createElement('video');
-    v.id = el.id; v.src = mp4Of(ytId);
+    let bl = null;   // RG1_20261226 還在抓檔：{ u, seek, play }
+    const setSrc = u => {
+      if (!mp4NoRng(u)) { bl = null; v.src = u; return; }
+      const q = bl = { u, seek: null, play: false };
+      if (v.getAttribute('src')) { try { v.pause(); } catch (e) { /* */ } }
+      const fin = x => { if (bl !== q) return; bl = null; v.addEventListener('loadedmetadata', () => { if (q.seek != null) { try { v.currentTime = q.seek; } catch (e) { /* */ } } if (q.play) { const r = v.play(); if (r && r.catch) r.catch(() => {}); } }, { once: true }); v.src = x; v.load(); };
+      mp4Blob(u).then(fin, () => fin(u));   // 抓不到就照舊直接播
+    };
+    v.id = el.id; setSrc(mp4Of(ytId));
     v.controls = true; v.playsInline = true; v.preload = 'metadata';
     v.setAttribute('playsinline', ''); v.setAttribute('controlslist', 'nodownload' + (FS_OK ? ' nofullscreen' : ''));   // ⋮ 裡有播放速度（最多 2 倍）（2026-12-16 使用者）；能用自己的全螢幕（有字幕）就不用影片自己的
     v.style.cssText = 'width:100%;height:100%;background:#000;display:block;object-fit:contain';
@@ -2168,19 +2180,19 @@
     let ld = 0;
     const at = (id, s0, play) => {
       const k = ++ld, go = () => { if (k !== ld) return; peek = -1; try { v.currentTime = s0; } catch (e) { /* */ } if (play) A.playVideo(); };
-      if (id !== cur) { cur = id; v.src = mp4Of(id); v.addEventListener('loadedmetadata', go, { once: true }); v.load(); }
+      if (id !== cur) { cur = id; v.addEventListener('loadedmetadata', go, { once: true }); const u = mp4Of(id); setSrc(u); if (!bl) v.load(); }
       else if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
     };
     const A = {
       iframe: v,
-      getCurrentTime: () => v.currentTime,
-      getPlayerState: () => (v.ended ? 0 : v.paused ? 2 : 1),
-      seekTo: x => { try { v.currentTime = +x || 0; } catch (e) { /* */ } },
-      playVideo: () => { const q = v.play(); if (q && q.catch) q.catch(() => {}); },
-      pauseVideo: () => v.pause(),
+      getCurrentTime: () => (bl && bl.seek != null ? bl.seek : v.currentTime),
+      getPlayerState: () => (bl ? (bl.play ? 3 : 2) : v.ended ? 0 : v.paused ? 2 : 1),
+      seekTo: x => { if (bl) { bl.seek = +x || 0; return; } try { v.currentTime = +x || 0; } catch (e) { /* */ } },
+      playVideo: () => { if (bl) { bl.play = true; if (!v.getAttribute('src')) { try { v.load(); } catch (e) { /* */ } } return; }   /* RG1b_20261226 iPhone 解鎖 */ const q = v.play(); if (q && q.catch) q.catch(() => {}); },
+      pauseVideo: () => { if (bl) bl.play = false; v.pause(); },
       loadVideoById: o => { const s0 = +o.startSeconds || 0; end = o.endSeconds != null ? +o.endSeconds : null; at(o.videoId, s0, true); },
       cue: (id, s0) => { end = null; v.pause(); at(id, +s0 || 0, false); },   // B1_20261225：停在這個字的那一段，先不播
-      destroy: () => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* */ } },
+      destroy: () => { bl = null; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* */ } },
     };
     return Promise.resolve(A);
   }
