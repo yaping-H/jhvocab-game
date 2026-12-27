@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=c4614c62'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=f188d6d3'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -4750,7 +4750,7 @@ window.ZHP = window.ZHP || (() => {
   /* PSET_20261225 */
   // ⚙ 練習模式（2026-12-25 使用者選的 B 小按鈕＋一頁設定）：地圖集章卡下面的小按鈕、單字頁、今日任務的「練習模式」都開這一頁，選一次全部照這個練
   //   存檔 s.pset＝{ b: {1～5: [項目…]} 課本, g: {…} 會考・托福・其他 }，s.pset_t＝改的時間（sync 誰後改用誰的）
-  //   b、g 沒有＝照建議表（TB_PLAN／GEN_PLAN）；1～5＝第 1、2、4、7、15 天。以前自己勾的 s.modes 不動：這裡改過的那幾天照這裡，其他天照舊；按「回到建議設定」才清掉
+  //   b、g 沒有＝照建議表（TB_PLAN／GEN_PLAN）；1～5＝第 1、2、4、7、15 天。以前自己勾的 s.modes 不動：這裡改過的那幾天照這裡，其他天照舊；按「還原預設」才清掉
   const PS_DAYS = [1, 2, 4, 7, 15], PS_KEYS = ['flash', 'quick', 'zh', 'listen', 'vowel', 'cons', 'spelleasy', 'spell'];
   const PS_IC = { flash: '📇', quick: '⚡', zh: '👀', listen: '🔤', vowel: 'ae', cons: 'bd', spelleasy: '🎧', spell: '✏️' };
   const psGet = () => { const p = load().pset; return p && typeof p === 'object' ? p : {}; };
@@ -4772,7 +4772,21 @@ window.ZHP = window.ZHP || (() => {
     if (Object.keys(d).length) p[k] = d; else delete p[k];
     s.pset = p; s.pset_t = psNow(s.pset_t); save(s);
   }
+  /* RST_20261227 使用者「這顆太大顆了 老是不小心按到」「以為是上一頁」：改成上面的小字「還原預設」，先問、還原後可以復原 */
+  const PS_F = ['pset', 'modes', 'gm', 'goal', 'rvcap'], psXt = () => { try { return localStorage.getItem('cnr-xt0'); } catch (e) { return null; } };
+  const psSnap = () => { const s = load(); return JSON.stringify([...PS_F.map(k => s[k]), psXt()]); };
+  let psUndoD = null;   // 還原前的設定；之後又改過（或別台改過）就不能復原
+  function psUndo() {
+    const u = psUndoD; psUndoD = null; if (!u || psSnap() !== u.now) return;
+    const s = load(); for (const k of PS_F) { s[k] = u.v[k]; s[k + '_t'] = psNow(s[k + '_t']); }
+    const h = (s.ghist = s.ghist || {}); if (u.gh == null) delete h[u.day]; else h[u.day] = u.gh;
+    save(s); try { if (u.xt == null) localStorage.removeItem('cnr-xt0'); else localStorage.setItem('cnr-xt0', u.xt); } catch (e) { /* */ }
+  }
   function psReset() {
+    const o = load(), day = ymd(); psUndoD = { v: { pset: o.pset || {}, modes: o.modes || [], gm: o.gm || '', goal: goalN(o), rvcap: +o.rvcap || 0 }, gh: (o.ghist || {})[day], day, xt: psXt() };
+    psResetDo(); psUndoD.now = psSnap();
+  }
+  function psResetDo() {
     const s = load(); s.pset = {}; s.modes = []; s.gm = ''; s.goal = 1; s.rvcap = 0; (s.ghist = s.ghist || {})[ymd()] = SIZE;
     for (const k of ['pset_t', 'modes_t', 'gm_t', 'goal_t', 'rvcap_t']) s[k] = psNow(s[k]);
     save(s); try { localStorage.removeItem('cnr-xt0'); } catch (e) { /* */ }
@@ -4792,12 +4806,15 @@ window.ZHP = window.ZHP || (() => {
 .ps-c,.ps-it.on{background:var(--b)!important;color:var(--f)!important}
 .ps-ln{display:flex;align-items:center;gap:8px;min-height:52px;border-top:2px dashed #f3e3c6}.ps-ln>b{flex:1;font-size:16px;font-weight:900;white-space:nowrap}.ps-ln select{font:inherit;font-size:16px;font-weight:900;color:#5c3a0c;background:#f4efe4;border:0;border-radius:13px;min-height:40px;padding:0 10px;max-width:60%}
 .ps-pp{display:flex;background:#f4efe4;border-radius:14px;padding:3px}.ps-pp button{border:0;background:none;border-radius:11px;min-height:36px;padding:0 10px;font-size:14px;font-weight:900;color:#7a6c52;white-space:nowrap}.ps-pp .on{background:linear-gradient(#ffb45c,#ff922b);color:#5c2a00}
-.ps-wn{font-size:14px;line-height:1.5;color:#c92a2a;font-weight:700;margin:0 0 10px}.ps-rs{display:block;margin:16px auto 0;width:220px;min-height:46px;border:0;border-radius:23px;background:#fff;font-size:16px!important;font-weight:900!important;color:#8a5a14!important;box-shadow:0 3px 0 #dcc79c}
+.ps-wn{font-size:14px;line-height:1.5;color:#c92a2a;font-weight:700;margin:0 0 10px}.ps-rs{border:0;background:none;min-height:32px;padding:0 5px;font-size:12.5px!important;font-weight:700!important;color:#5f6f48!important;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.ps-un{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 9px;padding:5px 6px 5px 14px;border-radius:16px;background:#fff3bf;font-size:15px;font-weight:700}.ps-un button{border:0;border-radius:12px;min-height:36px;padding:0 16px;background:#fff;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #e9d3a6}.ps-dim.mid{align-items:center;padding:16px}.ps-ask{width:100%;max-width:360px;max-height:92vh;overflow:auto;background:#fffdf5;border-radius:22px;padding:20px 18px 18px}.ps-ask h3{margin:0 0 8px;font-size:21px;font-weight:900;color:#5c3a0c}.ps-ask p{margin:0;font-size:15.5px;line-height:1.55}.ps-ask ul{margin:4px 0 10px;padding-left:22px;font-size:15.5px;line-height:1.65}.ps-ask div{display:flex;gap:10px;margin-top:16px}.ps-ask div button{flex:1;min-height:48px;border-radius:24px;font-size:17px;font-weight:900}.ps-ask [data-no]{border:0;background:linear-gradient(#ffb45c,#ff922b);color:#5c2a00}.ps-ask [data-yes]{border:2px solid #e3d2ab;background:#fff;color:#7a5c30}
 .ps-dim{position:fixed;inset:0;background:#3b2a1066;display:flex;align-items:flex-end;justify-content:center}.ps-sh{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#fffdf5;border-radius:28px 28px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}.ps-sh h3{margin:0;font-size:22px;font-weight:900;color:#5c3a0c}.ps-sh h3 span{color:#d9480f}.ps-sh p{margin:2px 0 14px;font-size:14px;font-weight:700;color:#7a5c30}
 .ps-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 9px}.ps-it{position:relative;min-height:82px;border:3px solid transparent;border-radius:18px;background:#f4efe4;padding:4px 0;font-size:15px!important;font-weight:900!important;color:#85785f!important}.ps-it u{display:block;text-decoration:none;font-size:25px;line-height:34px;filter:grayscale(1);opacity:.6}.ps-it.on{border-color:var(--f)}.ps-it.on u{filter:none;opacity:1}.ps-it s{position:absolute;right:-7px;top:-10px;width:26px;height:26px;border-radius:50%;background:#e8590c;color:#fff;border:2px solid #fff;font-size:14px;line-height:22px;text-align:center;text-decoration:none}
 .ps-ok{display:block;width:100%;margin-top:20px;min-height:52px;border:0;border-radius:26px;font-size:20px!important;font-weight:900!important;color:#5c2a00!important;background:linear-gradient(#ffb45c,#ff922b);box-shadow:0 4px 0 #d9731a}.ps-ok:disabled{opacity:.45}
 @media (max-width:409px){.ps-it{font-size:13.5px!important}.ps-pp button{padding:0 7px}.ps-card{padding:3px 10px}.ps-row{gap:4px}.ps-row>b{width:47px;font-size:15px}.ps-row>em{font-size:17px}.ps-cs{gap:3px}.ps-c{padding:5px 4px;font-size:13px;gap:2px}}
-@media (max-width:354px){.ps-c u{display:none}.ps-c{padding:5px 4px}}
+@media (max-width:409px){.ps-h{gap:4px}.ps-tabs button{padding:0 9px}}
+@media (max-width:389px){.ps-h{font-size:17px;margin-left:2px}.ps-tabs{gap:2px}.ps-tabs button{padding:0 7px;font-size:13px}.ps-rs{padding:0 3px;font-size:12px!important}}
+@media (max-width:354px){.ps-h>span:first-child i{display:none}.ps-tabs button{padding:0 5px;font-size:12.5px}.ps-c u{display:none}.ps-c{padding:5px 4px}}
+.ps.en .ps-row>b{width:82px}.ps.en .ps-row>b small{white-space:normal}.ps.en .ps-ln{flex-wrap:wrap;padding:6px 0}.ps.en .ps-ln>.ps-pp,.ps.en .ps-ln>select{margin-left:auto}
 body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-on #chestFloat,body.ps-on #rpFoot{display:none!important}`;
   const psCss = () => { if (!document.getElementById('psCss')) { const st = document.createElement('style'); st.id = 'psCss'; st.textContent = PS_CSS; document.head.appendChild(st); } };
   const PS_GEAR = '<svg viewBox="0 0 32 32" aria-hidden="true">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="13" y="1.5" width="6" height="8" rx="2.4" fill="#fff" transform="rotate(${a} 16 16)"/>`).join('') + '<circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.6" fill="#ff922b"/><circle cx="14" cy="15.4" r="1" fill="#5c2e00"/><circle cx="18" cy="15.4" r="1" fill="#5c2e00"/><path d="M14.4 17.6q1.6 1.6 3.2 0" stroke="#5c2e00" fill="none" stroke-linecap="round"/></svg>';
@@ -4807,7 +4824,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
     if (document.getElementById('psPage')) return;
     psCss();
     if (!psTab) { let d = ''; try { d = (lmSt().lmap.cur || {}).d || localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } psTab = !d || isTbDeck(d) ? 'b' : 'g'; }
-    const w = document.createElement('div'); w.className = 'ps'; w.id = 'psPage'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '練習模式');
+    const w = document.createElement('div'); w.className = uiEn() ? 'ps en' : 'ps'; w.id = 'psPage'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '練習模式');
     const snap = () => { const s = load(); return JSON.stringify([s.pset, s.modes, s.gm, s.goal, s.rvcap]); }, s0 = snap();
     let sheet = null;
     const pp = (n, v, L) => `<span class="ps-pp" data-n="${n}">${L.map(([k, t]) => `<button type="button" data-v="${k}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${t}</button>`).join('')}</span>`;
@@ -4817,14 +4834,13 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       const s = load(), T = psShow(psTab), y = w.scrollTop, g0 = goalN(s), rc = +s.rvcap || 0, gm = s.gm === 'g' || s.gm === 'n' ? s.gm : '';
       const G = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; if (!G.includes(g0)) G.push(g0);
       w.innerHTML = `<div class="ps-in"><div class="ps-top"><button type="button" class="ps-bk" data-x aria-label="返回">←</button><div class="ps-tt">練習模式<small>選一次，全部地方都照這個練</small></div>${LM_PIP}</div>
-        <div class="ps-h"><span>📖 單字</span><span class="ps-tabs"><button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>
+        <div class="ps-h"><span><i style="font-style:normal">📖 </i>單字</span><button type="button" class="ps-rs" data-rs>還原預設</button><span class="ps-tabs"><button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>${psUndoD && psSnap() === psUndoD.now ? '<div class="ps-un" role="status"><span>已經還原成預設設定</span><button type="button" data-un>復原</button></div>' : ''}
         <div class="ps-card">${PS_DAYS.map((d, i) => `<button type="button" class="ps-row" data-d="${i + 1}"><b>第${i + 1}次<small>${i ? `隔 ${d - PS_DAYS[i - 1]} 天` : '背新字'}</small></b><span class="ps-cs">${T[i + 1].map(chip).join('')}</span><em>›</em></button>`).join('')}</div>
         <div class="ps-card">${ln('練習版本', pp('gm', gm, [['', '建議'], ['n', '一般'], ['g', '🎮 遊戲']]))}
           ${ln('每天新字', `<select data-n="goal" aria-label="每天新字">${G.map(g => `<option value="${g}" ${g === g0 ? 'selected' : ''}>${g * SIZE} 字</option>`).join('')}</select>`)}
           ${ln('每天複習上限', `<select data-n="rvcap" aria-label="每天複習上限">${RV_CAPS.map(c => `<option value="${c}" ${c === rc ? 'selected' : ''}>${c < 0 ? '不限' : c > 0 ? `${c} 組` : `自動 ${rvAuto(s)} 組`}</option>`).join('')}</select>`)}
           ${rc > 0 && rc < rvAuto(s) ? `<p class="ps-wn">每天 ${g0 * SIZE} 個新字，大約要複習 ${rvAuto(s)} 組。只複習 ${rc} 組會越堆越多。</p>` : ''}
-          ${ln('段考練習', pp('xt', xtOff() ? '0' : '1', [['1', '開'], ['0', '關']]))}</div>
-        <button type="button" class="ps-rs" data-rs>↺ 回到建議設定</button></div>`;
+          ${ln('段考練習', pp('xt', xtOff() ? '0' : '1', [['1', '開'], ['0', '關']]))}</div></div>`;
       w.scrollTop = y;
     };
     const pick = i => {
@@ -4842,6 +4858,13 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
         if (e.target === sheet) shut();
       };
     };
+    const ask = () => {
+      sheet = document.createElement('div'); sheet.className = 'ps-dim mid';
+      sheet.innerHTML = `<div class="ps-ask" role="alertdialog" aria-label="還原預設"><h3>還原成預設設定？</h3><p>課本和其他字庫的都會一起還原：</p><ul><li>每一次要練的項目</li><li>練習版本：建議</li><li>每天新字：10 字</li><li>每天複習上限：自動</li><li>段考練習：開</li></ul><p>背過的字和進度都不會變。</p><div><button type="button" data-no>取消</button><button type="button" data-yes>確定還原</button></div></div>`;
+      w.appendChild(sheet); push(); sheet.querySelector('[data-no]').focus();
+      const me = sheet; let done = false;
+      sheet.onclick = e => { e.stopPropagation(); if (done) return; const y = e.target.closest('[data-yes]'); if (!y && !e.target.closest('[data-no]') && e.target !== me) return; done = true; if (y) psReset(); shut(); };
+    };
     const bye = () => { w.remove(); document.body.classList.remove('ps-on'); document.removeEventListener('keydown', key, true); if (after && snap() !== s0) after(); };
     const push = () => { history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); dlgPop = pop; };
     const pop = () => { shutting = false; if (sheet) { sheet = null; dlgPop = pop; draw(); return; } bye(); };   // 手機返回鍵：先關選項、再關這一頁（各有自己的一筆返回紀錄）
@@ -4852,7 +4875,8 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       if (q('[data-x]')) return shut();
       if ((b = q('[data-tab]'))) { psTab = b.dataset.tab; return draw(); }
       if ((b = q('.ps-row'))) return pick(+b.dataset.d);
-      if (q('[data-rs]')) { if (confirm('單字的練習設定都回到建議設定嗎？（每天新字會變成 10 字；背過的字、進度都不會變）')) { psReset(); draw(); } return; }
+      if (q('[data-rs]')) return ask();
+      if (q('[data-un]')) { psUndo(); return draw(); }
       if ((b = q('.ps-pp button'))) {
         const n = b.parentNode.dataset.n, v = b.dataset.v;
         if (n === 'gm') { gmSet(v); }
