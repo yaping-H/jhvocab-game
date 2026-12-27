@@ -318,9 +318,10 @@
       box.querySelector(".pr-q").innerHTML = mode === "listen"
         ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph">${esc(w.ph)}</div>` : ""}<div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
         : `<div class="pr-word">${esc(dw(w))}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">選出正確的中文意思</div>`;
-      { const zb = box.querySelector(".pr-zhb"); if (zb) zb.onclick = () => { zb.parentNode.textContent = zb.parentNode.dataset.zh; }; }   // GM2_1225
+      const zb = box.querySelector(".pr-zhb"), openZh = () => { if (zb && zb.isConnected) zb.parentNode.textContent = zb.parentNode.dataset.zh; };   // ZH1_1227：按了才展開例句中文
+      if (zb) zb.onclick = openZh;
       const pex = box.querySelector(".pr-ex");
-      if (pex && P.onWord) pex.onclick = (e) => { const t = e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); };
+      if (pex) pex.onclick = (e) => { if (e.target.closest(".cnr-pop")) return; const t = P.onWord && e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); else openZh(); };
       const opts = document.createElement("div"); opts.className = "pr-opts";
       opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(mode === "listen" ? ((P.pool.find((y) => y.w === v) || (w.w === v ? w : {})).c || v) : v)}</button>`).join("");
       box.querySelector(".pr-q").appendChild(opts);
@@ -336,7 +337,6 @@
             const rv = document.createElement("div"); rv.className = "pr-rv";
             rv.innerHTML = `<b>${esc(dw(w))}</b>${w.ph ? `<span class="pr-rv-ph">${esc(w.ph)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
             opts.after(rv);
-            const ez = box.querySelector(".pr-exzh"); if (ez) ez.textContent = ez.dataset.zh || "";
             hit(P, !miss);
             if (mode === "zh") { await sleep(900); res(!miss); return; }   // 看英選中：選對就不再念，看一下那一行就下一題
             await say(); await sleep(400); res(!miss);
@@ -562,7 +562,7 @@
 
   const skipTold = (h) => { if (h) h.innerHTML = '<b style="color:#b45309">照著淡淡的答案填一次，填完就下一題</b>'; };
 
-  // 例句（看英選中用）：英文，生字加粗；中文先藏著，答對才顯示
+  // 例句（看英選中用）：英文，生字加粗；中文先收起來，按了才展開（2026-12-27 使用者）
   function exHtml(P, w) {
     const ex = P.example && P.example(w);
     if (!ex || !ex.en) return "";
@@ -571,7 +571,7 @@
     // P.onWord：例句裡別的字可以點（看意思、加入生字）；正在考的字（加粗）不能點
     const tk = (t) => P.onWord ? esc(t).replace(/[A-Za-z][A-Za-z'’-]*/g, (x) => (!P.canWord || P.canWord(x, w)) ? `<span class="pr-tk">${x}</span>` : x) : esc(t);
     const en = m ? tk(ex.en.slice(0, m.index)) + `<b>${esc(m[0])}</b>` + tk(ex.en.slice(m.index + m[0].length)) : tk(ex.en);
-    return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}">${ex.zh && P.exHide && P.exHide(w) ? `<button type="button" class="pr-zhb">看中文 ▾</button>` : esc(ex.zh || "")}</div>`;   // GM2_1225：複習的字先縮起來
+    return `<div class="pr-ex">${en}</div><div class="pr-exzh" data-zh="${esc(ex.zh || "")}">${ex.zh ? `<button type="button" class="pr-zhb">看中文 ▾</button>` : ""}</div>`;
   }
 
   // 題目上的音標旁邊放 🔧（發音不對：檢查、改音標或發音）；opts.onFix(字, 改好後的回呼) 由電腦版／手機版各自接
