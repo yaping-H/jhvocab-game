@@ -83,6 +83,16 @@
 #rpBox.tight .rp-card > textarea { min-height:84px; }
 #rpBox .rp-ok1 { text-align:center; padding:10px 0 4px; }
 #rpBox .rp-ok1 b { display:block; font-size:22px; color:#1e8449; margin-bottom:6px; }
+#rpBox .rp-pics { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+#rpBox .rp-pics .rp-add { font-size:14px; padding:7px 12px; }
+#rpBox .rp-pic { position:relative; width:58px; height:76px; }
+#rpBox .rp-pic img { width:100%; height:100%; object-fit:cover; border:1px solid #bbb; border-radius:8px; display:block; }
+#rpBox .rp-pic button { position:absolute; top:-8px; right:-8px; width:26px; height:26px; padding:0; border-radius:50%; background:#6b6f7a; color:#fff; border:2px solid #fff; font-size:12px; line-height:20px; }
+#rpBox .rp-pt { color:#777; font-size:12px; line-height:1.4; margin:6px 0 0; }
+#rpAdmin .rp-ims { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
+#rpAdmin .rp-ims img { height:120px; max-width:160px; object-fit:cover; border:1px solid #bbb; border-radius:8px; cursor:zoom-in; }
+#rpBig { position:fixed; inset:0; z-index:9700; background:rgba(0,0,0,.85); overflow:auto; padding:12px; box-sizing:border-box; text-align:center; cursor:zoom-out; }
+#rpBig img { max-width:100%; }
 #rpBox .rp-tip { color:#777; font-size:13px; margin:0 0 8px; }
 #rpHome { display:block; margin:10px auto 0; background:none; border:1px solid #c9d6ee; border-radius:10px; padding:6px 14px; font:700 14px sans-serif; color:#2f5fa8; cursor:pointer; }
 #rpAdmin { margin:14px auto; max-width:640px; text-align:left; }
@@ -211,6 +221,31 @@
     setTimeout(() => box.remove(), more ? 8000 : 4000);
   }
 
+  /* ---------- 附截圖（RPS1_20261227 使用者：讓他也能送截圖） ---------- */
+  const PIC_N = 3, PIC_MAX = 250000;   // 每張縮到 25 萬字（約 190KB）以內；雲端上限是 40 萬字
+  let pics = [];   // 還沒送出的圖（base64）；關掉視窗再打開還在，送出後清空
+  // 在手機上先縮小、重存成 JPEG（順便去掉照片裡的拍攝地點等資料）
+  async function shrink(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+      const w0 = im.naturalWidth, h0 = im.naturalHeight; if (!w0 || !h0) throw new Error('size');
+      for (const [px, q] of [[3.5e6, .75], [2e6, .65], [1.2e6, .6], [7e5, .55], [3.5e5, .5]]) {   // 照總點數縮，長截圖的字才看得清楚
+        const k = Math.min(1, Math.sqrt(px / (w0 * h0)), 8000 / Math.max(w0, h0)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w0 * k)); c.height = Math.max(1, Math.round(h0 * k));
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+        const d = c.toDataURL('image/jpeg', q).split(',')[1] || '';
+        if (d.startsWith('/9j/') && d.length <= PIC_MAX) return d;
+      }
+      throw new Error('big');
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const src = d => 'data:image/jpeg;base64,' + d;
+  function big(d) {
+    const o = document.createElement('div'); o.id = 'rpBig'; const i = document.createElement('img'); i.src = src(d); i.alt = '截圖'; o.appendChild(i);
+    o.onclick = () => o.remove(); fsHost().appendChild(o);
+  }
+
   /* ---------- 展開打字 ---------- */
   function open(write) {
     if (document.getElementById('rpBox')) return;
@@ -222,6 +257,8 @@
       ${ni ? `<button type="button" class="rp-inb">📬 看管理員的回覆（${ni}）</button>` : ''}
       <p class="rp-tip">哪裡怪怪的、哪個字不對、哪個按鈕按不了，都可以寫。會一起送出：${a ? '你的代號' : '（訪客）'}、現在這一頁${at ? '（' + esc(at) + '）' : ''}、${esc(dev().split('・').slice(0, 2).join('・'))}。</p>
       <textarea maxlength="1000" placeholder="例如：今日任務第 3 組，按「下一題」沒反應"></textarea>
+      <div class="rp-pics"></div><input type="file" accept="image/*" multiple hidden>
+      <p class="rp-pt">截圖最多 3 張，只有管理員看得到，60 天後自動刪除。送出前請看一下，別拍到密碼或個人資料。</p>
       <div class="rp-msg"></div>
       <div class="rp-row"><span class="rp-n">0 / 1000</span><button type="button" class="rp-no">取消</button><button type="button" class="rp-go">送出</button></div>
     </div>`;
@@ -231,24 +268,43 @@
     const cnt = () => { n.textContent = ta.value.length + ' / 1000'; };
     cnt();
     ta.oninput = () => { cnt(); LS(DRAFT, ta.value || null); };
-    const close = () => box.remove();
+    const pb = box.querySelector('.rp-pics'), fi = box.querySelector('input[type=file]');
+    let busy = false, sending = false;   // 處理圖片或送出中：不給關，免得畫面和真正送出的圖對不起來
+    const say = t => { msg.className = 'rp-msg err'; msg.textContent = t; };
+    const drawPics = () => {
+      pb.innerHTML = pics.map((d, i) => `<div class="rp-pic"><img alt="截圖 ${i + 1}"><button type="button" data-i="${i}" aria-label="拿掉第 ${i + 1} 張">✕</button></div>`).join('') + (pics.length < PIC_N ? `<button type="button" class="rp-add"${busy ? ' disabled' : ''}>${busy ? '處理中…' : '📷 加截圖'}</button>` : '');
+      pb.querySelectorAll('img').forEach((im, i) => { im.src = src(pics[i]); im.onclick = () => big(pics[i]); });
+      pb.querySelectorAll('.rp-pic button').forEach(x => { x.onclick = () => { if (go.disabled) return; pics.splice(+x.dataset.i, 1); drawPics(); }; });
+      const ad = pb.querySelector('.rp-add'); if (ad) ad.onclick = () => { if (!go.disabled) fi.click(); };
+    };
+    fi.onchange = async () => {
+      const fs = [...fi.files]; fi.value = ''; if (!fs.length) return;
+      busy = go.disabled = true; msg.textContent = ''; drawPics();
+      let bad = 0; const over = fs.length > PIC_N - pics.length;
+      for (const f of fs.slice(0, PIC_N - pics.length)) { try { pics.push(await shrink(f)); } catch (e) { bad++; } }
+      busy = go.disabled = false; drawPics();
+      if (bad) say('有圖片讀不出來，請改用截圖或 JPG、PNG'); else if (over) say('最多 3 張，多的沒有加進來');
+    };
+    drawPics();
+    const close = () => { if (!busy && !sending) box.remove(); };
     box.querySelector('.rp-no').onclick = close;
     box.addEventListener('click', e => { if (e.target === box) close(); });
-    const ib = box.querySelector('.rp-inb'); if (ib) ib.onclick = () => { close(); openInbox(); };
+    const ib = box.querySelector('.rp-inb'); if (ib) ib.onclick = () => { if (busy || sending) return; close(); openInbox(); };
     go.onclick = async () => {
       const text = ta.value.trim();
       if (!text) { msg.className = 'rp-msg err'; msg.textContent = '請先寫下遇到的問題'; ta.focus(); return; }
-      go.disabled = true; go.textContent = '送出中…'; msg.className = 'rp-msg'; msg.textContent = '';
+      sending = go.disabled = true; go.textContent = '送出中…'; msg.className = 'rp-msg'; msg.textContent = '';
       const ac = acct();
       try {
-        const r = await call({ act: 'send', text, did: did(), pw: ac ? ac.pw : undefined, meta: { id: ac ? ac.id : '', site: site(), page: pg, dev: dev(), ua: navigator.userAgent } });
+        const r = await Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('slow')), 60000)), call({ act: 'send', text, imgs: pics.length ? pics : undefined, did: did(), pw: ac ? ac.pw : undefined, meta: { id: ac ? ac.id : '', site: site(), page: pg, dev: dev(), ua: navigator.userAgent } })]);
         if (!r.ok) throw new Error(r.status === 429 ? 'limit' : 'fail');
         LS(SENT, 1); if (r.j.rid) LS(MINE, [r.j.rid].concat(LS(MINE) || []).slice(0, 50));   // 記住這台送過哪幾則（收回覆用）
+        sending = false; const lost = pics.length - (+r.j.imgs || 0); pics = [];
         LS(DRAFT, null); ta.value = '';
-        thanks(box, '');
+        thanks(box, lost > 0 ? '文字收到了，但有 ' + lost + ' 張圖沒存到（今天的圖片可能滿了）' : '');
       } catch (e) {
-        msg.className = 'rp-msg err'; msg.textContent = e.message === 'limit' ? '今天送太多次了，明天再試' : '送出失敗，請稍後再試';
-        go.disabled = false; go.textContent = '送出';
+        msg.className = 'rp-msg err'; msg.textContent = e.message === 'limit' ? '今天送太多次了，明天再試' : pics.length ? '送出失敗。請再試一次，還是不行就先拿掉截圖再送' : '送出失敗，請稍後再試';
+        sending = go.disabled = false; go.textContent = '送出';
       }
     };
     setTimeout(() => ta.focus(), 50);
@@ -380,6 +436,7 @@
       ${items.map(x => `<div class="rp-it${x.done ? ' done' : ''}" data-rid="${esc(x.rid)}">
         <div class="rp-meta">${esc(fmt(x.t))}・<b>${esc(x.id)}</b>${x.dh === undefined && x.cs !== undefined && x.id !== '訪客' && !x.idv ? '（代號沒驗證）' : ''}・${esc(x.site)}・${esc(x.dev)}${x.fu ? '<span class="rp-fu">💬 有追問</span>' : ''}</div>
         <div class="rp-txt">${esc(x.text)}</div>
+        ${x.im ? `<div class="rp-ims"><button type="button" class="btn rp-sh">📷 看截圖（${+x.im || 0}）</button></div>` : ''}
         <div class="rp-meta">📄 ${esc(x.page)}</div>
         ${(x.th || []).length ? `<div class="rp-thr">${x.th.map(m => `<div class="rp-meta"><b>${m.by === 'a' ? '📮 我回覆' : '💬 對方追問'}</b>・${esc(fmt(m.t))}</div><div class="rp-bub ${m.by === 'a' ? 'a' : 'u'}">${esc(m.text)}</div>`).join('')}</div>` : ''}
         <div class="rp-rbox" hidden><textarea maxlength="1000" placeholder="回覆給對方（對方開網站時會看到）"></textarea></div>
@@ -390,6 +447,15 @@
     card.querySelectorAll('.rp-it').forEach(it => {
       const rid = it.dataset.rid, x = items.find(y => y.rid === rid);
       it.querySelector('.rp-done').onclick = async () => { const a = acct(); const r = await call({ act: 'done', id: a.id, pw: a.pw, rid, done: !x.done }).catch(() => null); if (r && r.ok) reload(); else tip('沒改成功，請再試一次'); };
+      const sh = it.querySelector('.rp-sh');
+      if (sh) sh.onclick = async () => {   // 按了才去拿圖（要管理員的代號密碼，沒有公開網址）
+        const a = acct(); if (!a) return; sh.disabled = true; sh.textContent = '讀取中…';
+        const rs = await Promise.all([...Array(Math.min(PIC_N, +x.im || 0))].map((_, i) => call({ act: 'img', id: a.id, pw: a.pw, rid, n: i + 1 }).catch(() => null)));
+        const ok = rs.filter(r => r && r.ok && /^[A-Za-z0-9+/=]+$/.test(r.j.data || ''));
+        if (!ok.length) { const gone = rs.every(r => r && r.status === 404); sh.disabled = gone; sh.textContent = gone ? '截圖已過期（只留 60 天）' : '📷 沒讀到，再按一次'; return; }
+        const w = sh.parentNode; w.innerHTML = ''; ok.forEach(r => { const i = document.createElement('img'); i.src = src(r.j.data); i.alt = '截圖'; i.onclick = () => big(r.j.data); w.appendChild(i); });
+        if (ok.length < rs.length) { sh.disabled = false; sh.textContent = `📷 有 ${rs.length - ok.length} 張沒讀到，再讀一次`; w.appendChild(sh); }
+      };
       const rb = it.querySelector('.rp-rbox'), rta = rb.querySelector('textarea'), rp = it.querySelector('.rp-rp');
       rp.onclick = async () => {
         if (rb.hidden) { rb.hidden = false; rp.textContent = '送出回覆'; rta.focus(); return; }
