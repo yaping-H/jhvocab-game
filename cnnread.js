@@ -4175,7 +4175,7 @@
       const i = idx[S.k], tw = spkWords(d.sents[i][3]);
       const tail = '<button data-s="replay">🔁 再聽一次</button><button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>';
       if (!SPK_SR || S.noSR) {
-        show(`${who(i)}<div class="spk-en">${enHtml(i)}</div><div class="spk-turn"><span class="spk-mic">🎤</span> 換你念！</div><div class="spk-st">念完按「我念過了」</div><div class="spk-b"><button class="main" data-s="said">✓ 我念過了</button>${tail}`);
+        show(`${who(i)}<div class="spk-en">${enHtml(i)}</div><div class="spk-turn"><span class="spk-mic">🎤</span> 換你念！</div>${SPK_SR ? '<button data-s="mictry" style="border:0;border-radius:10px;font:inherit;font-size:15px;font-weight:700;padding:6px 12px;min-height:36px;background:#ffe066;color:#3b2a00;text-shadow:none">🎤 再用麥克風</button>' : '<div class="spk-st">念完按「我念過了」</div>'}<div class="spk-b"><button class="main" data-s="said">✓ 我念過了</button>${tail}`);
         return;
       }
       const btns = '<div class="spk-b">' + tail;
@@ -4379,6 +4379,7 @@
     const start = k => {
       halt(); S.on = true; localStorage.setItem(SPK_KEY, '1'); drawTg();
       S.k = Math.max(0, k || 0); S.fails = 0; S.tried = 0;
+      S.mute = 0; if (spkDeaf && !SPK_IOSDEV) spkDeaf = S.noSR = false;   // MIC1_20261227 使用者「多聽幾次句子前那個鈕 就不能正常錄音了」：自己按 ▶ 重聽，前面沒念的不算收不到聲音；已經關掉的也重新聽
       const g = S.gen;
       try { spkAC = spkAC || new (window.AudioContext || window.webkitAudioContext)(); spkAC.resume(); } catch (e) { /* */ }   // 第一次點的時候先打開聲音（之後的金錢聲才會響）
       step(g, true);
@@ -4405,6 +4406,8 @@
       stopRec(); recOff(); clearTimeout(S.autoT); S.autoMine = false; S.gen++; S.fails = 0; if (a === 'skip') S.tried = 0;   // 按了按鈕：前面排好的自動動作都取消
       try { if (S.au) S.au.pause(); } catch (er) { /* */ }
       const g = S.gen;
+      if (a === 'replay' || a === 'again') S.mute = 0;   // MIC1_20261227
+      if (a === 'mictry') { spkDeaf = S.noSR = false; S.mute = 0; return step(g, false); }
       if (a === 'replay') return step(g, true);
       if (a === 'again' || a === 'mic') return step(g, false);
       if (a === 'skip') { S.streak = 0; S.k++; if (S.k >= idx.length) return finish(g); return step(g, true); }
