@@ -2754,6 +2754,15 @@ window.Gram = (() => {
   const fill = (q, o) => (o[0] === "'" ? q.replace(' ___', o) : q.replace('___', o));
   const CJK = /[\u3400-\u9fff]/;
   const wrong1 = opts => opts.slice(1).find(o => o[0] !== "'");
+  /* JKGRAM_20261227 學習地圖的課換了新故事：例句換成那個故事的句子，題目裡的人名也換。只換畫面，不動招式編號和存檔 */
+  const CAST = { ray: { ex: {"g7a_pron":[[["I am Ray.","我是瑞。","瑞的照片・第 1 課"],["My family is nice.","我家人都很好。","瑞的照片・第 1 課"]],[["You are a nice boy.","你是個好孩子。","瑞的照片・第 1 課"],["Is your dad a farmer?","你爸是農夫嗎？","瑞的照片・第 1 課"]],[["He is a nurse.","他是護理師。","瑞的照片・第 1 課"],["His coat is warm.","他的外套很暖。"]],[["She is Max's aunt.","她是麥斯的阿姨。","瑞的照片・第 1 課"],["Her name is June.","她叫小君。","瑞的照片・第 1 課"]],[["It is an old picture.","它是一張舊照片。"],["Look at the picture. Its back is yellow.","你看那張照片，它的背面是黃色的。"]],[["We are in the same class.","我們同班。"],["The dog is in our classroom!","那隻狗跑到我們教室裡了！","瑞的照片・第 1 課"]],[["They are in my class.","他們跟我同班。"],["Their names are Ted and June.","他們的名字是泰德和小君。"]],[["June's hands are pink.","小君的手是粉紅色的。","瑞的照片・第 1 課"],["The PE teacher is June's uncle.","體育老師是小君的舅舅。"]]],"g7a_be":[[["I am sad.","我好難過。","瑞的照片・第 1 課"],["I am thirteen.","我十三歲。"]],[["You are so small.","你好矮喔。","瑞的照片・第 1 課"],["Ted and June are my friends.","泰德和小君是我的朋友。"]],[["My dad is a good man.","我爸是個好人。","瑞的照片・第 1 課"],["June is thirteen.","小君十三歲。","瑞的照片・第 1 課"]],[["He is not my pet.","牠不是我的寵物。","瑞的照片・第 1 課"],["I am not good at big words.","我不太會難的字。","瑞的照片・第 1 課"]],[["The old man isn't here.","老人不在這裡。"],["They aren't at home.","他們不在家。"]],[["I'm not a farmer.","我不是農夫。"],["I'm not cold.","我不冷。"]],[["Is your dad a farmer?","你爸是農夫嗎？","瑞的照片・第 1 課"],["Are you hungry?","你餓嗎？","瑞的照片・第 1 課"]],[["Are you Ray? Yes, I am.","你是瑞嗎？是，我是。"],["Is it warm? Yes, it is.","它很暖嗎？對，很暖。"]],[["Is your dad a farmer? No, he isn't.","你爸是農夫嗎？不，他不是。"],["Are they at home? No, they aren't.","他們在家嗎？不，不在。"]],[["Who is that old man at the door?","門口那個老人是誰？","瑞的照片・第 1 課"],["Who is he? He is Max.","他是誰？他是麥斯。","瑞的照片・第 1 課"]],[["Who are they? They are Ted and June.","他們是誰？他們是泰德和小君。"],["Who are those boys?","那些男生是誰？"]]],"g7a_adj":[[["My coat is warm.","我的外套很暖。","瑞的照片・第 1 課"],["My hands are gray.","我的手是灰色的。","瑞的照片・第 1 課"]],[["You are a nice boy.","你是個好孩子。","瑞的照片・第 1 課"],["My dad is a good man.","我爸是個好人。","瑞的照片・第 1 課"]],[["They are good friends.","他們是好朋友。"],["Look at his big hands.","你看他的大手。"]],[["The dog is so cute!","這隻狗好可愛！","瑞的照片・第 1 課"],["Her lunch box is very big.","她的便當超大一盒。","瑞的照片・第 1 課"]],[["You are cold and wet!","你又冷又濕！","瑞的照片・第 1 課"],["He is tall and handsome.","他又高又帥。"]]]}, rp: [["my brother, Wei. ___ is rich","my classmate, Wei. ___ is tall"],["brother 是男生","Max 是男生"],["parents are farmers","parents are nice"],["has a bread shop","is a cook"],["開麵包店","是廚師"],["阿凱","瑞"],["阿虎","泰德"],["娜娜","小君"],["阿偉","麥斯"]], nm: [['Kai', 'Ray'], ['Hu', 'Ted'], ['Nana', 'June'], ['Wei', 'Max']] } }, castC = {};
+  function castOf(m, c) {
+    const C = CAST[c]; if (!m || !C || !C.ex[m.id] || C.ex[m.id].length !== m.forms.length) return m;
+    if (castC[c + m.id]) return castC[c + m.id];
+    const S = s => { for (const [a, b] of C.rp) s = s.split(a).join(b); for (const [a, b] of C.nm) s = s.replace(new RegExp('\\b' + a + '(?=s?\\b)', 'g'), b); return s; };
+    const W = x => typeof x === 'string' ? S(x) : Array.isArray(x) ? x.map(W) : x;
+    return (castC[c + m.id] = { ...m, forms: m.forms.map((f, i) => ({ ...f, p: S(f.p), q: W(f.q), r: W(f.r), ex: C.ex[m.id][i] })) });
+  }
   function pools(m, f) {
     const all = [...f.q, f.r], mcs = all.filter(x => x[0] === 'mc'), fixs = all.filter(x => x[0] === 'fix'), ords = all.filter(x => x[0] === 'order');
     const mAll = m.forms.flatMap(g => [...g.q, g.r]).filter(x => x[0] === 'mc'), rightA = new Set(mAll.map(x => x[2][0].toLowerCase()));
@@ -2958,7 +2967,7 @@ window.Gram = (() => {
     const qs = buildQs(m, f, i);
     root.innerHTML = `${bar(m, i / (m.forms.length + 1), O.lmPos ? O.lmPos(m.id, i) + `（這一招的第 ${i + 1} 式）` : `第 ${i + 1} / ${m.forms.length} 式`)}
       <div class="gr-card"><div class="gr-cn">第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)} <button class="gr-say" id="grSayP" aria-label="念這一式的重點">🔊</button></div><div class="gr-cp">${f.p}</div>
-      ${f.ex.map((e, k) => `<div class="gr-ce" data-exk="${k}"><button class="gr-say" data-k="${k}" aria-label="念出來">🔊</button><div><div class="gr-cen">${kwHtml(f, e[0])}</div><div class="gr-cez">${esc(e[1])}${e[2] ? `　<span class="gr-tag gr-new">阿凱的小說・第 ${e[2]} 課</span>` : ''}</div></div></div>`).join('')}</div>
+      ${f.ex.map((e, k) => `<div class="gr-ce" data-exk="${k}"><button class="gr-say" data-k="${k}" aria-label="念出來">🔊</button><div><div class="gr-cen">${kwHtml(f, e[0])}</div><div class="gr-cez">${esc(e[1])}${e[2] ? `　<span class="gr-tag gr-new">${typeof e[2] === 'string' ? esc(e[2]) : `阿凱的小說・第 ${e[2]} 課`}</span>` : ''}</div></div></div>`).join('')}</div>
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 練習這一式（${qs.length} 題）</button>
       ${solo || queue ? '' : `<button class="btn" id="grSkip" style="width:100%;margin-top:8px">⏭ 太簡單，跳過這一式<br><span class="small muted">跳過的式不算金幣；有跳過，總複習要答對 9 成</span></button>`}`;
     root.querySelectorAll('.gr-say[data-k]').forEach(b => (b.onclick = () => say(f.ex[+b.dataset.k][0])));
@@ -3228,7 +3237,7 @@ window.Gram = (() => {
     level: lvl, render(el, opts) { O = opts; root = el; css(); partCb = null; partEnd = false; queue = null; home(); },
     open(el, opts, id) { O = opts; root = el; css(); partCb = null; partEnd = false; queue = null; const m = MOVES.find(x => x.id === id); if (m) openMove(m); else home(); }, _O: () => O,
     // 學習地圖每天幾式：照 fs 的順序練這幾式；rev＝這招最後一式在今天 → 接著總複習（結果走 O.lm），不然練完呼叫 cb
-    part(el, opts, id, fs, rev, cb) { O = opts; root = el; css(); const m = MOVES.find(x => x.id === id); queue = null; partCb = null; partEnd = false; solo = false;
+    part(el, opts, id, fs, rev, cb) { O = opts; root = el; css(); const m = castOf(MOVES.find(x => x.id === id), opts.cast); queue = null; partCb = null; partEnd = false; solo = false;
       if (!m) return cb();
       if (!fs.length) return rev ? review(m) : cb();
       partCb = rev ? null : cb; queue = fs.slice(1); form(m, fs[0]); } };   // 學習地圖：直接打開某一招

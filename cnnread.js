@@ -8726,7 +8726,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
           Gram.dayEnd(el, base, { d, l, fs: st.parts.flatMap(p => p.fs.map(i => [p.id, i])), label: '往下一站', go: () => lmGo(d, l) }); };
         let O;
         const nextPart = () => { const p = left()[0]; if (!p) return fin(); const R3 = RR(); Gram.part(el, O, p.id, p.fs.filter(i => !lmGHas(R3, p, i)), p.rev && !p.lgr, nextPart); };
-        O = { ...base,
+        O = { ...base, cast: typeof LM_JK !== 'undefined' && LM_JK[d + '|' + l] ? 'ray' : '',
           lmPos: (id, i) => { const all = st.parts.flatMap(p => p.fs.map(k => p.id + ':' + k)), n = all.indexOf(id + ':' + i); return n >= 0 ? `今天第 ${n + 1} / ${all.length} 式` : '今天的式'; },   // GQ_20261225：跟地圖上「文法 3 式」同一種算法
           lmForm: (id, i) => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.gf = R2.gf || {}; R2.gf[id + ':' + i] = Date.now(); R2.t = Date.now(); save(s2); },
           lm: (m, pass, root) => {   // 總複習結果
