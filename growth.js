@@ -696,7 +696,7 @@
       else if (r.ok) { lsSet(K, String(Date.now())); if (gv && lsGet(GK) === gv) lsSet(GK, ""); } else statFail = Date.now();
     } catch (e) { statFail = Date.now(); } finally { statBusy = false; }
   }
-  async function heroSync(opts) { try { const I = await opts.load(), R = compute(I); statsSync(opts, R); wkpSync(await heroAuto(R, opts)); } catch (e) { wkpSync(); } }
+  async function heroSync(opts) { try { const I = await opts.load(), R = compute(I); statsSync(opts, R); const up = await heroAuto(R, opts); wkpSync(up); homeRank(opts, up); } catch (e) { wkpSync(); } }
   function hero(box, R, opts, I) {
     if (!box) return;
     const c = R.cfg, est = c.hb == null ? null : startOf(c) + R.mastered + R.known;   // 英雄榜的分數：第一次測驗的起點＋背熟的字
@@ -857,11 +857,39 @@
   let lastRealm = null, rbTimer = 0, lastCard = null;
   const rbBtns = new Set();   // FIX20261222：每一顆單字量按鈕都要更新（以前只更新最後叫的那顆）
   // 首頁最上面那張大卡：還沒做過實力測驗＝測驗入口；做過以後＝我的單字量和境界（點了打開境界頁）
+  // HM2_20261227（使用者：「我的單字量多少 修練點多少 試煉點多少 試煉點排名第幾 這樣」）單字術首頁的四個數字
+  // 沒登榜的人也看得到自己排第幾：拿試煉榜的名單在這台算，不會把他的名字送上去
+  let rankAt = 0, rankR = null, rankTried = false;
+  function myRank(wk) {   // 每次畫的時候用當下的點數算，不記舊的名次
+    const r = rankR, L = (r && r.list) || [], me = r && r.me && r.me.rank;
+    if (!r) return { wk, t: rankTried ? "－" : "…" };   // －：沒網路
+    if (me) { const x = L[me - 1]; return { wk: Math.max(wk, +r.me.week || 0, x && x.nick === r.me.nick ? +x.week || 0 : 0), t: `第 ${me} 名` }; }
+    const k = L.filter((x) => +x.week > wk).length;
+    return { wk, t: !wk ? "－" : k === L.length && k >= 50 ? `${k} 名外` : `第 ${k + 1} 名` };
+  }
+  function home4(el, R) {
+    const pts = practiceOf(R), known = R.mastered + R.known, tested = R.cfg.hb != null;
+    if (!tested && !pts && !known) return false;   // 還沒有紀錄的人：照舊是「實力測驗」
+    const f = (n) => Math.floor(n).toLocaleString(), m = myRank(weekOf(R).week), box = (k, v, c) => `<span class="h4-b${c || ""}"><small>${k}</small><b>${v}</b></span>`;
+    el.dataset.hb = "1"; el.classList.add("pt-done", "h4");
+    el.innerHTML = `<span class="h4-g">${box("單字量", f(startOf(R.cfg) + known))}${box("修練點", f(pts))}${box("本週試煉點", f(m.wk))}${box("試煉榜排名 ›", m.t, " h4-r")}</span><span class="pt-retake" role="button"${tested ? ' title="重考只看程度，不會改起點和英雄榜"' : ""}>🎯 ${tested ? "重新測驗" : "實力測驗"}</span>`;
+    return true;
+  }
+  async function homeRank(opts, up) {   // up：剛送出新分數，名次要重問
+    const c = lastCard; if (!c || !c.btn.dataset.h4 || !c.btn.isConnected || !opts.hero) return;
+    if (up || !rankR || Date.now() - rankAt > 60e3) {
+      let r; try { r = await Promise.race([opts.hero({ act: "top", board: "week" }), new Promise((z) => setTimeout(() => z(null), 12000))]); } catch (e) { r = null; }
+      if (r && r.status === 200 && r.board === "week" && Array.isArray(r.list)) { rankR = r; rankAt = Date.now(); }
+    }
+    rankTried = true;
+    if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load);
+  }
   async function homeCard(el, load) {
     if (!el) return;
     css(); lastCard = { btn: el, load };
     try {
       const I = await load(), R = compute(I);
+      if (el.dataset.h4 && home4(el, R)) return;   // HM2_20261227 單字術首頁：四格數字
       if (R.cfg.hb == null) { el.dataset.hb = ""; return; }   // 維持原本的「實力測驗」
       const est = startOf(R.cfg) + R.mastered + R.known, m = realmOf(est, gateInfo(I).ok);
       const ph = m.r.L > 1 ? (m.layer === m.r.L ? "圓滿" : `${["初期", "中期", "後期"][Math.floor((m.layer - 1) * 3 / m.r.L)]}・第${CN[m.layer]}層`) : "";
