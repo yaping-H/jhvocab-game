@@ -2965,7 +2965,7 @@ window.ZHP = window.ZHP || (() => {
   .cv-ver { flex:none; font:inherit; font-size:15px; font-weight:700; padding:8px 6px; border:1px solid #cfd6e4; border-radius:10px; background:#fff; color:inherit; }
   .cv-grades { display:flex; gap:4px; flex:1; min-width:0; }
   .cv-gb { flex:1 1 0; min-width:0; font:inherit; font-size:15px; font-weight:700; padding:8px 0; border:1px solid #cfd6e4; border-radius:10px; background:#fff; color:inherit; cursor:pointer; white-space:nowrap; }
-  .cv-gb.on { background:#2f6fe4; border-color:#2f6fe4; color:#fff; }
+  .cv-gb.on { background:#dfeaff;border-color:#2f6fde;color:#1d4fb8;box-shadow:inset 0 0 0 1px #2f6fde }   /* TB2_20261227 */
   .cv-lessons { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; }
   .cv-les { display:flex; flex-direction:column; gap:6px; }
   .cv-parts { display:flex; flex-wrap:wrap; gap:6px; }
