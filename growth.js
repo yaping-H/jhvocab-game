@@ -714,10 +714,10 @@
     const esc = (t) => String(t).replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]));
     // 三個榜（2026-12-18 使用者）：天資榜（實力測驗＝原本的英雄榜）、修為榜（累積背過的新字）、試煉榜（本週新字＋排進今日任務的複習）
     // 手機一頁三格，每格前三名；點一格放大看整份
-    const BOARDS = [
-      { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的靈根", v: (x) => +x.est, sub: (x) => rootOf(x.est).n },
-      { k: "total", n: "修為榜", ic: "📜", d: "累積修練點（單字、跟讀、文法、閱讀、段考）", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
+    const BOARDS = [   // HB1_20261227 使用者：倒過來放，試煉榜最重要，放最上面
       { k: "week", n: "試煉榜", ic: "⚔️", d: "本週修練點・每週日半夜結算，之後歸零重算", v: (x) => +x.week, sub: () => "" },   // HERO_20261225：雲端的 week_new＝本週總點數，不是新字數，不顯示
+      { k: "total", n: "修為榜", ic: "📜", d: "累積修練點（單字、跟讀、文法、閱讀、段考）", v: (x) => +x.total, sub: (x) => (x.realm_est != null ? label(x.realm_est, false) : "") },
+      { k: "talent", n: "天資榜", ic: "🔮", d: "實力測驗測出的靈根", v: (x) => +x.est, sub: (x) => rootOf(x.est).n },
     ];
     const got = {};
     let first = null;
