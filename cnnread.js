@@ -7586,6 +7586,7 @@ body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:32px}body .sp-words .sp-w.sp-w.sp-
 .sp-vid .cv-play .sp-words{padding-bottom:5px}
 #cvSents .tdp-hd{padding:1px 0 4px 4px!important;gap:6px!important}#cvSents .tdp-hd>b{flex:1 1 0;min-width:120px;font-size:16px!important;line-height:1.25}
 #cvSents .tdp-hd>button{min-height:36px!important;font-size:15px!important;padding:5px 12px!important}#cvSents .tdp-hd>.tdp-pre{order:5}#cvSents .tdp-hd>.tn-lg{order:4;margin:0}
+body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd){gap:4px!important}body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>b{min-width:72px;font-size:14px!important}body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>#spSpd,body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>#spNx{padding:5px 8px!important;font-size:14px!important}/* GAP2_20261227 */
 .spk-bar .t{gap:4px}.spk-bar .bb{gap:4px}.spk-bar .t>span:first-child{font-size:16px}#spkBar .bb button{padding:3px 9px;font-size:15px;margin:0}#spkBar .bb .spd{font-size:13px;padding:3px 7px}
 }
 @media (max-width:379px){.spk-bar .t b{font-size:20px}.spk-bar .t>span:first-child{font-size:15px}#spkBar .bb button{padding:3px 6px;font-size:14px}#spkBar .bb .spd{font-size:12px;padding:3px 5px}}
@@ -7687,6 +7688,7 @@ body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:32px}body .sp-words .sp-w.sp-w.sp-
     // 標題這一行（有全螢幕按鈕）黏在最上面，影片播放、字幕捲動時也按得到（2026-12-16 使用者）
     const fit = () => { const tt = document.getElementById('cvTitle'); if (tt) document.body.style.setProperty('--spT', tt.offsetHeight + 'px'); if (tt && document.body.classList.contains('sp-wide')) document.body.style.setProperty('--spH', Math.min(innerWidth * 9 / 16 + 56, innerHeight * 0.5) + 'px'); };   // SPKLAP_20261227 進出全螢幕、改視窗大小，圖片高度跟著重算
     fit(); window.addEventListener('resize', fit);
+    try { new ResizeObserver(spTfit).observe(t); } catch (e) { /* */ }   // GAP2：標題變兩行、三行時，下面的圖片跟著往下，不被蓋住
   }
   // 字卡：點字卡跳到說這個字的地方；說到的時候亮起來（回傳每次播放時間更新要呼叫的函式）
   function spCards(sp) {
