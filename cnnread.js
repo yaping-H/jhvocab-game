@@ -6172,17 +6172,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const allM = Practice.segments(runM).map(x => x.card || x.quiz[0]);
       const need = Math.min(wasNew || (gr.b && gr.b.stage === 1) || (tb && tbSt === 1) ? 3 : 2, allM.filter(m => !/^(spell|retry|duel|snipe)/.test(m)).length);   // 課本組第 1 天（含單字庫、第一天的組）都要 3 項認字   // 錯題重作、遊戲版不算一項
       // 錯題重練（2026-12-23 使用者）：有聽寫（聽寫易／句子填空／聽寫遊戲）的組，各步驟答錯、跳過的字最後一起只用聽寫重練，每個字一次；
-      // 句子填空有填完的（填錯、看答案也算填完）不重練，填一句很久；按「下一題」跳過的要補做（2026-12-26 使用者）。其他題型錯的一律用聽寫易重練。沒有聽寫的組：每一步做完就重練那一步的錯題（在 Practice 裡）
+      // 句子填空錯的、跳過的用句子填空重練一次（最多 4 格；2026-12-27 使用者，取代 12-26 的「填完不重練」）；其他題型錯的用聽寫易重練。沒有聽寫的組：每一步做完就重練那一步的錯題（在 Practice 裡）
       const dictG = runM.some(m => /^(spell|duel)/.test(m)) && !r.p.sp;
-      const rtM = m => m === 'spell' && !runM.includes('spelleasy') ? 'spell' : 'spelleasy';   // 用聽寫易重練；只有「句子填空跳過、又沒勾聽寫易」的用句子填空補做（2026-12-26）
+      const rtM = m => m === 'spell' ? 'spell' : 'spelleasy';   // 句子填空錯的用句子填空重練，其他用聽寫易（2026-12-27）
       r.gst.dict = dictG; r.gst.rtw = new Map(dictG ? Object.entries(rtPendG(gr)) : []);   // 字 → 重練用的聽寫（離開再回來接著練）
       r.gst.rtSave = () => { rtPendGSet(gr, r.gst.rtw); rtPut(gr.ids.join(',') + '|q', r.gst.rtw.size ? [r.gst.q, r.gst.ok, r.gst.sk || 0, [...r.gst.bad]] : null); };   // |q：這組已經答的題數、答對數（2026-12-23）
       r.gst.rtAdd = (w, m) => { if (!dictG) return; const x = rtM(m); if (!r.gst.rtw.has(w) || x === 'spell') { r.gst.rtw.set(w, x); r.gst.rtSave(); } };
-      r.gst.rtFill = w => {   // 句子填空這個字填完了：之前跳過、等著補做的不用再補；別的題型也錯過的改回聽寫易（2026-12-26）
-        if (!dictG || r.gst.rtw.get(w) !== 'spell') return;
-        if (Object.entries(r.gst.badM).some(([k, v]) => k !== 'spell' && v.has(w))) r.gst.rtw.set(w, 'spelleasy'); else r.gst.rtw.delete(w);
-        r.gst.rtSave();
-      };
       const segR = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return L; };   // LP2 真的做過的
       const segL = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return [...L, ...runM.filter(m => (m === 'flash' || m === 'quick') && !L.includes(m))]; };   // LP2_20261226 閃卡跳過也算做過
       // 課本組什麼時候算讀完：第 1 天做完 need 項認字（閃卡也算），只做聽寫易不算；第 2 天起要練到拼字（2026-12-23、12-24 使用者）
@@ -6887,7 +6882,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           const a = rtPend(gr, mode); if (a) rtPendSet(gr, mode, a.filter(k => k !== x.w));
           return;
         }   // 錯題重練的題：不算題數、不給金幣（跳過再重練不會比直接答多拿）；練過了，錯題重作不再出
-        const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else { g.bad.add(x.w); (g.badM[mode] = g.badM[mode] || new Set()).add(x.w); if (g.rtAdd && mode !== 'spell') g.rtAdd(x.w, mode); } if (mode === 'spell' && g.rtFill) g.rtFill(x.w); if (g.rtw && g.rtw.size && g.rtSave) g.rtSave(); }
+        const g = r.gst; if (g) { g.q++; if (ok) g.ok++; else { g.bad.add(x.w); (g.badM[mode] = g.badM[mode] || new Set()).add(x.w); if (g.rtAdd) g.rtAdd(x.w, mode); } if (g.rtw && g.rtw.size && g.rtSave) g.rtSave(); }
         if (typeof Game !== 'undefined' && Game.streak) Game.streak(!!ok);   // 冒險版：連對 10 題掉下品靈石
         // 2026-12-19 使用者：聽寫易、句子填空一次就對 2,500；自己寫完但有錯 1,500；按「看答案」0。其他題目第一次就答對 500
         const sp = /^spell/.test(mode);

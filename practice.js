@@ -478,7 +478,7 @@
       });
     }
     if (mode === "spell") {   /* 句子填空（2026-12-23 使用者：「跟段考一樣」，取代聽寫難）：
-        例句空一個字，一個字母一格，頭尾字母先放好，中間照聽寫易的方式一格一格填；作答前不念。
+        例句空一個字，一個字母一格，頭尾字母先放好，中間最多 4 格照聽寫易的方式一格一格填（2026-12-27）；作答前不念。
         「💡 提示」：第一次出現整句中文（不算錯），再按就從下一格開始一格一格補字母；同一格錯兩次自動補那一格。
         填完顯示整句、中文、音標，念整句。沒有例句的字：看中文拼單字。 */
       const q = box.querySelector(".pr-q"), cz = clozeOf(P, w);
@@ -493,6 +493,15 @@
       const words = [];   // [[格, …], …]（一個單字一排，不會從中間斷行）
       chars.forEach((c, i) => { if (c === " ") return; if (!i || chars[i - 1] === " ") words.push([]); words[words.length - 1].push(i); });
       for (const g of words) { const L = g.filter((i) => AZ.test(chars[i])); if (L.length > 1) st[L[0]] = "given"; if (L.length > 2) st[L[L.length - 1]] = "given"; }
+      // CZ4_20261227（使用者「句子填空太痛苦了 每個字最多填四格」）：整個答案（片語也合起來算）最多留 4 格自己填，其他先放好；
+      // 多半留母音、雙字母這種容易拼錯的，每次不一定一樣
+      {
+        const lc = (i) => (chars[i] || "").toLowerCase(), F = chars.map((c, i) => i).filter((i) => AZ.test(chars[i]) && !st[i]);
+        if (F.length > 4) {
+          const sc = new Map(F.map((i) => [i, (/[aeiouy]/.test(lc(i)) ? 1.5 : 0) + (lc(i) === lc(i - 1) || lc(i) === lc(i + 1) ? 1.5 : 0) + Math.random() * 2.5]));
+          F.sort((a, b) => sc.get(b) - sc.get(a)).slice(4).forEach((i) => { st[i] = "given"; });
+        }
+      }
       const idx = chars.map((c, i) => (AZ.test(c) && !st[i] ? i : -1)).filter((i) => i >= 0);
       const seen = (i) => (!AZ.test(chars[i]) || st[i] ? esc(chars[i]) : "＿");
       // 對話（A: … B: …）：每個人說的話自己一行
@@ -711,7 +720,7 @@
       list.forEach((w, k) => {
         const ok = got[k];
         if (ok == null) { P.skipped = true; if (!asW) return; P.skipN++; P.total++; P.wrong.add(w); pend.push([mode, w]); skW.push([mode, w.w]); return; }   // 跳過沒答（2026-12-19 使用者：聽寫要每一題都答才算）
-        P.total++; if (ok) P.right++; else { P.wrong.add(w); if (mode !== "spell") pend.push([mode, w]); }   // 句子填空填完就不重練（2026-12-26 使用者）；跳過的在上一行
+        P.total++; if (ok) P.right++; else { P.wrong.add(w); pend.push([mode, w]); }
       });
     }
     if (asW && P.onStats) { try { P.onStats({ skip: P.skipN, skipW: skW }); } catch (e) { /* */ } }   // 跳過的照錯題算（結果頁、錯題）
