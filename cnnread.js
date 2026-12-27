@@ -3777,7 +3777,7 @@
         for (let i = 0; i < wt.length; i++) if (wt[i] <= t + 0.05) kk = i; else break;
         let el = null; if (t < d.sents[k >= 0 ? k : 0][2] + 0.3) for (; kk >= 0 && !el; kk--) el = sents.querySelector(`.cv-s[data-i="${k}"] .cv-k[data-k="${kk}"]`);   // WDH1_20261227 中文一個詞好幾個字：標整個詞
         if (el !== curK) { if (curK) curK.classList.remove('now'); if (el) el.classList.add('now'); curK = el; }
-        if (k === cur) { if (spPend && playing) { spPend = false; const e = sents.querySelector(`.cv-s[data-i="${k}"]`); if (e && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop') && e.getClientRects().length && !(sents.scrollHeight > sents.clientHeight + 4 && getComputedStyle(sents).overflowY !== 'visible')) spAlign(e); } continue; }   // CAR1_20261227 還沒播就先標到第一句的：一開始播就捲到看得見
+        if (k === cur) { if (spPend && playing) { spPend = false; const e = sents.querySelector(`.cv-s[data-i="${k}"]`); if (e && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop') && e.getClientRects().length) spAlign(e); } continue; }   // CAR1_20261227 還沒播就先標到第一句的：一開始播就捲到看得見
         spPend = !!(sp && document.getElementById('spW')) && !playing;
         if (!document.getElementById('cnrPop') || !capF || !capF.contains(document.getElementById('cnrPop'))) capDraw(k);   // 全螢幕的字幕跟著換（正在看字的意思時先不換）
         const els = sents.querySelectorAll('.cv-s');
@@ -3789,7 +3789,7 @@
             // 手機橫拿時字幕在右邊自己捲：捲那一欄就好；平常捲整頁
             if (sents.scrollHeight > sents.clientHeight + 4 && getComputedStyle(sents).overflowY !== 'visible') {
               const a = els[k].getBoundingClientRect(), b = sents.getBoundingClientRect();
-              sents.scrollTo({ top: sents.scrollTop + a.top - b.top - sents.clientHeight / 2 + a.height / 2, behavior: 'smooth' });
+              sents.scrollTo({ top: sents.scrollTop + a.top - b.top - Math.max(2, sents.clientHeight / 2 - a.height / 2), behavior: 'smooth' });   // 句子比那一欄還高時，從開頭看起
             } else if (sp && document.getElementById('spW')) {   // 短影片：這一句貼齊在字卡下面（上一句的中文不要露出來）
               const top = (document.body.classList.contains('sp-full') ? 0 : document.getElementById('cvTitle').offsetHeight) + document.getElementById('cvBox').offsetHeight + document.getElementById('spW').offsetHeight + (document.getElementById('spkBar') || { offsetHeight: 0 }).offsetHeight;   // 影片和字卡黏在上面時，字卡下緣的位置
               window.scrollTo({ top: window.scrollY + els[k].getBoundingClientRect().top - top - 2, behavior: 'smooth' });
@@ -7592,6 +7592,20 @@ body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:32px}body .sp-words .sp-w.sp-w.sp-
 body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd){gap:4px!important}body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>b{min-width:72px;font-size:14px!important}body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>#spSpd,body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>#spNx{padding:5px 8px!important;font-size:14px!important}/* GAP2_20261227 */
 .spk-bar .t{gap:4px}.spk-bar .bb{gap:4px}.spk-bar .t>span:first-child{font-size:16px}#spkBar .bb button{padding:3px 9px;font-size:15px;margin:0}#spkBar .bb .spd{font-size:13px;padding:3px 7px}
 }
+/* LAND1_20261227 手機橫拿：左邊圖＋進度＋單字，右邊整欄句子 */
+@media (orientation:landscape) and (max-height:520px){
+body.sp-vid .card.cv-play{height:auto;min-height:calc(100dvh - 12px);grid-template-columns:minmax(0,58%) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto auto;align-content:start}
+.sp-vid .cv-play #cvBox#cvBox{grid-column:1;grid-row:1/4;align-self:start;height:calc(100dvh - 118px);top:auto;margin:0}.sp-vid.spk-baron .cv-play #cvBox#cvBox{height:calc(100dvh - 160px)}
+.sp-vid .cv-play>#spkBar#spkBar{grid-column:1;grid-row:4;height:42px;padding-top:4px;margin:0}.sp-vid .spk-bar .t{height:30px}.sp-vid .spk-bar .t b{font-size:20px}.sp-vid #spkBar button{min-height:28px;padding:1px 10px;font-size:14px}.sp-vid .spk-bar .g{height:5px;margin-top:2px}
+.sp-vid .cv-play>#spW#spW{grid-column:1;grid-row:5;position:static;align-items:stretch;margin:0;padding:6px 2px 4px;min-width:0;scrollbar-width:none}
+#spW#spW .sp-w{padding:3px 36px 4px 10px;min-width:104px}#spW#spW .sp-w b{font-size:20px;line-height:1.2}#spW#spW .sp-w>span,#spW#spW .sp-w.hz>span{font-size:14px;line-height:1.2}#spW#spW .sp-w.hz b{font-size:24px}#spW#spW .sp-w small{font-size:14px;line-height:1.2;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#spW#spW .sp-w.on{transform:none}
+.sp-vid .cv-play>#cvSents#cvSents{grid-column:2;grid-row:3/6;height:0;min-height:100%;position:relative}
+.sp-vid .cv-play>#cvTitle#cvTitle{grid-column:2;grid-row:2;position:static;gap:6px;padding:2px 0;margin:0;justify-content:flex-end}.sp-vid:not(.sp-full) #cvTitle#cvTitle{font-size:13px;line-height:1.25}.sp-vid #cvTitle#cvTitle .sp-fsb{font-size:13px;padding:5px 9px;margin-left:0!important}.sp-vid:not(.sp-full) #cvTitle#cvTitle .sp-fsb:first-of-type{margin-left:auto!important}
+.sp-vid .cv-play>.cv-bar{gap:2px 6px;white-space:nowrap;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 54px)}.sp-vid .cv-play>.cv-bar .cv-fsz input[type=range]{width:44px;min-width:0}
+.sp-vid:not(.sp-full) .cv-play>#uiTg2{grid-column:1;grid-row:1;justify-self:start;align-self:start;margin:42px 0 0 4px;z-index:8}
+.sp-vid .cv-play>.lm-rdk{grid-column:1/3;grid-row:6}
+}
+@media (orientation:landscape) and (max-height:520px) and (max-width:719px){.sp-vid:not(.sp-full) #cvTitle#cvTitle{flex-wrap:wrap;gap:2px 6px}.sp-vid .cv-play #cvSents .cv-en{font-size:calc(17px * var(--cvs,1));line-height:1.35}.sp-vid .cv-play #cvSents .cv-zh{font-size:calc(14px * var(--cvs,1))}}
 /* CAR1_20261227 使用者「中間那排單字很怪，要輪轉」「平板怎不是跟手機一樣」：平板、電腦也是單排大張、念到就滑過去 */
 .sp-trk{display:contents}.sp-ar{display:none}
 @media (min-width:700px) and (min-height:521px){
@@ -7684,6 +7698,8 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     const pb = Math.max(0, innerHeight - top - H - (hs[hs.length - 1] || 0) - 4) + 'px'; if (se.style.paddingBottom !== pb) se.style.paddingBottom = pb;   // 最後一句也捲得到單字下面
   }
   function spAlign(el) {   // 這一句貼到單字下面
+    const se = document.getElementById('cvSents');   // 手機橫拿：句子那一欄自己捲（LAND1_20261227）
+    if (se && se.scrollHeight > se.clientHeight + 4 && getComputedStyle(se).overflowY !== 'visible') { se.scrollTo({ top: se.scrollTop + el.getBoundingClientRect().top - se.getBoundingClientRect().top - 2, behavior: 'smooth' }); return; }
     const h = x => (document.getElementById(x) || { offsetHeight: 0 }).offsetHeight;
     window.scrollTo({ top: scrollY + el.getBoundingClientRect().top - (document.body.classList.contains('sp-full') ? 0 : h('cvTitle')) - h('cvBox') - h('spW') - h('spkBar') - 2, behavior: 'smooth' });
   }
