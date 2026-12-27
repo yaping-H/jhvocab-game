@@ -1,16 +1,16 @@
 /* 📮 回報問題（2026-12-21 使用者）
-   - 右邊浮一顆「📮 回報問題」：跟寶箱一樣，長按 0.4 秒可以拖（位置記在這台），按 ✕ 今天先不顯示（明天再出現）。
+   - 每一頁內容最下面一顆「📮 意見箱・回報問題」（12-27 起不再漂浮；首頁用原本那顆小鈕）。
      點一下展開小框打字送出；自動附上代號、哪一頁、手機或電腦、時間、哪個版本。
    - 管理員：首頁（有「開始」按鈕的那一頁）最下面多一格「📮 問題回報」，直接列出回報，可標已處理、刪除。
      是不是管理員由雲端回答（名單不寫在網頁裡）。
    - 雲端：自己另開的 worker wordshu-report（不動 jhvocab-pron）。
    - 2026-12-23 管理員回覆：送回報時多帶這台的裝置碼（隨機，存在這台）；管理員在收件格回覆後，
-     同一台（或登入同一個代號）開網站時會看到 📮 上的紅點和首頁小提示，點開看回覆，可以「再回覆」或「知道了」。 */
+     同一台（或登入同一個代號）開網站時會看到 📮 上的紅點和頁面最上方的一條提示，點開看回覆，可以「再回覆」或「知道了」。 */
 (function () {
   'use strict';
   if (window.Report) return;
   const API = 'https://wordshu-report.s41335.workers.dev/report';
-  /*ui1222*/ const POS = 'jhvocab:rpPos2', HIDE = 'jhvocab:rpHide', DRAFT = 'jhvocab:rpDraft', ADM = 'jhvocab:rpAdmin';
+  /*ui1222*/ const DRAFT = 'jhvocab:rpDraft', ADM = 'jhvocab:rpAdmin';
   const DID = 'jhvocab:rpDid', INB = 'jhvocab:rpInbox', SENT = 'jhvocab:rpSent', MINE = 'jhvocab:rpMine';   // 12-23 回覆用
   const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } return null; };
   const day = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);   // 台灣日期
@@ -51,11 +51,11 @@
   }
 
   const css = document.createElement('style');
-  css.textContent = `#rpFloat { position:fixed; z-index:9050; display:flex; flex-direction:column; align-items:center; gap:2px; background:rgba(255,255,255,.94); border:2px solid #8fb3e8; border-radius:14px; padding:5px 7px 4px; box-shadow:0 4px 12px rgba(0,0,0,.12); font:700 11px/1.1 sans-serif; color:#2f5fa8; cursor:pointer; touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
-#rpFloat .rp-i { font-size:24px; line-height:1; }
-#rpFloat .rp-x { position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; background:#6b6f7a; color:#fff; font:700 11px/16px sans-serif; text-align:center; border:2px solid #fff; box-sizing:border-box; }
-#rpFloat.drag { opacity:.9; box-shadow:0 10px 24px rgba(0,0,0,.3); transform:scale(1.08); cursor:grabbing; }
-@media (max-width:700px) { #rpFloat { width:40px; height:40px; box-sizing:border-box; padding:0; justify-content:center; border-radius:50%; } #rpFloat .rp-i { font-size:21px; } #rpFloat > span:last-child { display:none; } #rpFloat .rp-x { top:-7px; right:-7px; width:18px; height:18px; font-size:9px; line-height:14px; } }
+  css.textContent = `#rpFoot { max-width:640px; margin:18px auto 0; padding:0 16px 18px; text-align:center; }
+#rpFoot[hidden] { display:none; }
+#rpFoot button { position:relative; background:none; border:1px solid #c9d6ee; border-radius:10px; padding:9px 16px; font:700 14px/1.2 sans-serif; color:#2f5fa8; cursor:pointer; }
+#rpFoot.slim { margin:0 auto; padding:0 !important; height:26px; }
+#rpFoot.slim button { border:0; padding:0 14px; height:26px; font-size:12px; }
 #rpBox { position:fixed; z-index:9600; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:12px; }
 @media (max-width:700px) { #rpBox { align-items:flex-start; padding-top:10vh; } }
 #rpBox .rp-card { background:#fff; color:#222; border-radius:16px; width:min(440px,100%); padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.3); font:16px/1.5 sans-serif; }
@@ -83,7 +83,7 @@
 #rpAdmin .rp-more { font-size:12px; color:#2f6fde; background:none; border:0; padding:0; cursor:pointer; }
 .rp-dot { position:absolute; top:-6px; left:-6px; min-width:18px; height:18px; box-sizing:border-box; padding:0 4px; border-radius:9px; background:#e74c3c; color:#fff; border:2px solid #fff; font:700 10px/14px sans-serif; text-align:center; pointer-events:none; }
 #rpHome { position:relative; }
-#rpNote { position:fixed; z-index:9040; left:0; right:0; bottom:18px; margin:0 auto; width:max-content; max-width:calc(100vw - 110px); white-space:nowrap; overflow:hidden; display:flex; align-items:center; gap:6px; background:#fff8e1; color:#7a4a00; border:2px solid #f0c36d; border-radius:999px; padding:6px 8px 6px 14px; box-shadow:0 4px 14px rgba(0,0,0,.15); font:700 14px/1.3 sans-serif; cursor:pointer; }
+#rpNote { box-sizing:border-box; max-width:640px; margin:8px auto 0; width:calc(100% - 24px); display:flex; align-items:center; justify-content:space-between; gap:6px; background:#fff8e1; color:#7a4a00; border:2px solid #f0c36d; border-radius:12px; padding:8px 8px 8px 14px; font:700 14px/1.3 sans-serif; cursor:pointer; }
 #rpNote .rp-nx { background:none; border:0; color:#a0742a; font:700 15px sans-serif; padding:2px 6px; cursor:pointer; }
 #rpBox .rp-list { max-height:min(60vh,520px); overflow:auto; margin:0 -4px; padding:0 4px; }
 #rpBox .rp-th { border:1px solid #e3e6ee; border-radius:12px; padding:10px; margin:0 0 10px; }
@@ -107,68 +107,33 @@
 #rpAdmin .rp-st.no { color:#999; } #rpAdmin .rp-st.warn { color:#c0392b; }`;
   document.head.appendChild(css);
 
-  /* ---------- 浮動按鈕 ---------- */
-  let el = null, held = false, dragging = false;
-  const clamp = (x, y) => [Math.max(4, Math.min(innerWidth - (el.offsetWidth || 50) - 4, x)), Math.max(minY(), Math.min(innerHeight - (el.offsetHeight || 50) - 4, y))];
-  // 2026-12-22 使用者的手機上蓋住「閱讀」：上面那排和分頁不給放
-  function minY() { let m = 4; document.querySelectorAll('#topbar, .cnr-tabs').forEach(o => { const r = o.getBoundingClientRect(); if (r.width && r.bottom > 0 && r.top < innerHeight / 3) m = Math.max(m, r.bottom + 10); }); return m; }
-  function place() {
-    if (!el || dragging) return;
-    const sp = LS(POS);
-    if (sp) { const [x, y] = clamp(sp.x, sp.y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; return; }
-    const prac = document.querySelector('.cnr-play, .pr, #fc') || document.fullscreenElement || document.webkitFullscreenElement, low = prac ? Math.round(innerHeight * 0.18) : 16;   // 練習中放高一點（下面是答題按鈕），其他頁放最下面
-    if (prac && innerWidth <= 700 && document.querySelector('.pr-tools')) {   // GM3_1225：手機練習時，從最下面往上找一塊沒有按鈕的地方（不蓋選項）；找不到就照舊
-      const h = el.offsetHeight || 50, x0 = innerWidth - 10 - (el.offsetWidth || 50), tl = document.querySelector('.pr-tools').getBoundingClientRect();
-      const bs = [...document.querySelectorAll('#chestFloat,.pr button,.pr input,.pr select,.pr-kbd')].map(o => o.getBoundingClientRect()).filter(o => o.width);
-      for (let y = innerHeight - 14 - h; y >= tl.top - 4 && y > 60; y -= 4) if (!bs.some(o => o.right > x0 - 4 && o.top < y + h + 2 && o.bottom > y - 10)) { el.style.left = ''; el.style.right = '10px'; el.style.bottom = ''; el.style.top = y + 'px'; return; }
-    }
-    el.style.left = ''; el.style.right = '10px'; el.style.top = ''; el.style.bottom = low + 'px';   // 右邊偏下：寶箱在上面，不重疊
-    // 2026-12-22 使用者「手機板不見了」：碰到別的浮動按鈕（寶箱、小說播放鈕、全螢幕鈕）就往上讓開
-    const h = el.offsetHeight || 50;
-    let y = innerHeight - low - h;
-    for (let i = 0; i < 6; i++) {
-      const me = { l: innerWidth - 10 - (el.offsetWidth || 50), r: innerWidth - 10, t: y, b: y + h };
-      const hit = [...document.querySelectorAll('#chestFloat, #nqPP, .novel-fs, #triFloat, #fab, .lm-foot, .pr-kbd, .pr-tools')   /* FIX1225 螢幕鍵盤、答題按鈕 */].map(o => o.getBoundingClientRect()).find(o => o.width && o.left < me.r && o.right > me.l && o.top < me.b + 6 && o.bottom > me.t - 6);
-      if (!hit) break;
-      y = hit.top - h - 10;
-    }
-    y = Math.max(60, Math.min(innerHeight - h - 4, y));
-    el.style.bottom = ''; el.style.top = y + 'px';
-  }
-  const fsHost = () => { const f = document.fullscreenElement || document.webkitFullscreenElement; return f && f.tagName !== 'VIDEO' && f.tagName !== 'IFRAME' ? f : document.body; };   // 全螢幕時只看得到全螢幕那一塊：按鈕跟著搬進去
-  function bindDrag() {
-    let t = 0, id = null, sx = 0, sy = 0, ox = 0, oy = 0;
-    el.addEventListener('pointerdown', e => { if (e.target.closest('.rp-x')) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; const r = el.getBoundingClientRect(); ox = sx - r.left; oy = sy - r.top; held = false; clearTimeout(t);
-      t = setTimeout(() => { dragging = held = true; el.classList.add('drag'); try { el.setPointerCapture(id); } catch (_) { /* */ } try { navigator.vibrate && navigator.vibrate(15); } catch (_) { /* */ } }, 400); });
-    el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (!dragging) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(t); return; }
-      e.preventDefault(); const [x, y] = clamp(e.clientX - ox, e.clientY - oy); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; });
-    const end = e => { if (e.pointerId !== id) return; clearTimeout(t); id = null; if (dragging) { dragging = false; el.classList.remove('drag'); LS(POS, { x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 }); } };
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('contextmenu', e => e.preventDefault());
-  }
-  function hiddenToday() { const h = LS(HIDE); return h && h.d === day(); }
+  /* ---------- 頁面最下方的「📮 意見箱」（RPF1_20261227 使用者：意見箱不要漂著，嵌在下方） ---------- */
+  let el = null;
+  const inPrac = () => !!(document.querySelector('.cnr-play, .pr, #fc, .sp-full, .rd-in') || document.body.matches('.sp-full, .rd-in') || document.fullscreenElement || document.webkitFullscreenElement);
+  const fsHost = () => { const f = document.fullscreenElement || document.webkitFullscreenElement; return f && f.tagName !== 'VIDEO' && f.tagName !== 'IFRAME' ? f : document.body; };   // 全螢幕時只看得到全螢幕那一塊：視窗跟著搬進去
   function mount() {
-    if (!document.body) return;
-    if (hiddenToday()) { if (el) el.style.display = 'none'; return; }
+    const app = document.getElementById('app'); if (!app) return;
     if (!el) {
-      el = document.createElement('div'); el.id = 'rpFloat'; el.title = '回報問題（長按可以移動）';
-      el.innerHTML = '<span class="rp-x" title="今天先不顯示">✕</span><span class="rp-i">📮</span><span>回報問題</span>';
-      document.body.appendChild(el); bindDrag();
-      el.onclick = e => {
-        if (held) { held = false; return; }   // 長按拖過就不算點
-        if (e.target.closest('.rp-x')) { LS(HIDE, { d: day() }); el.style.display = 'none'; tip('今天先不顯示「回報問題」，明天會再出現'); return; }
-        open();
-      };
+      el = document.createElement('div'); el.id = 'rpFoot';
+      el.innerHTML = '<button type="button">📮 意見箱・回報問題</button>';
+      el.firstChild.onclick = () => open();
     }
-    const host = fsHost(); if (el.parentNode !== host) host.appendChild(el);
-    el.style.display = '';
-    place();
+    if (app.nextElementSibling !== el) app.after(el);   // 接在內容後面（不放進 #app，換頁重畫時不會被清掉）
+    el.hidden = !!document.getElementById('rpHome');   // 首頁已經有自己的「📮 回報問題」
+    const bar = document.querySelector('.lkp-go');   // 有固定在底部的大按鈕時多留一段，才不會被蓋住
+    el.style.paddingBottom = bar ? bar.offsetHeight + 12 + 'px' : '';
+    const nf = document.getElementById('novelFrame'), w = nf && nf.closest('.novel-wrap');
+    el.classList.toggle('slim', !!(w && w.offsetParent));   // 閱讀分頁：故事框貼到螢幕底，下面只留細細一條（cnnread.js 的 fit 會讓出這個高度）
+    const fs = document.querySelector('.fk-full #fkShop');   // 靈魚池整頁都是水，沒有最下面：放在「商店」旁邊同一排
+    if (fs && !document.getElementById('rpFish')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'rpFish'; b.className = fs.className; b.style.position = 'relative'; b.textContent = '📮 意見箱'; b.onclick = () => open(); fs.after(b); }
   }
-  // 首頁一律留一個小入口（按了 ✕ 或找不到浮動按鈕時從這裡回報）
+  const slimH = () => { mount(); return el && !el.hidden && el.classList.contains('slim') ? el.offsetHeight : 0; };
+  // 首頁的入口
   function homeLink() {
     const st = document.getElementById('startBtn');
     if (!st || document.getElementById('rpHome')) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = 'rpHome'; b.textContent = '📮 回報問題';
-    b.onclick = () => { LS(HIDE, null); open(); mount(); };
+    b.onclick = () => open();
     const host = st.closest('#app, main, .screen') || st.parentElement.parentElement;
     const adm = document.getElementById('rpAdmin');
     if (adm && adm.parentNode === host) host.insertBefore(b, adm); else host.appendChild(b);
@@ -246,7 +211,7 @@
   }
   function dots() {
     const n = unread();
-    [el, document.getElementById('rpHome')].forEach(b => {
+    [el && el.firstChild, document.getElementById('rpHome'), document.getElementById('rpFish')].forEach(b => {
       if (!b) return;
       let d = b.querySelector('.rp-dot');
       if (n && !d) { d = document.createElement('span'); d.className = 'rp-dot'; b.insertBefore(d, b.firstChild); }
@@ -255,18 +220,18 @@
     });
     note(n);
   }
-  // 首頁的小提示（不擋操作）：有新回覆才出現；按 ✕ 收起，直到又有新的回覆
+  // 頁面最上方的一條提示（排在內容裡，不漂浮）：有新回覆才出現，練習中不出現；按 ✕ 收起，直到又有新的回覆
   function note(n) {
     let nt = document.getElementById('rpNote');
     const sig = inboxItems().filter(x => x.unread).map(x => x.rid + ':' + x.th.length).join(',');
     let shut = ''; try { shut = sessionStorage.getItem('jhvocab:rpNoteX') || ''; } catch (e) { /* */ }
-    const want = n && document.getElementById('startBtn') && !document.getElementById('rpBox') && shut !== sig;
+    const app = document.getElementById('app'), want = n && app && !inPrac() && !document.getElementById('rpBox') && shut !== sig;
     if (!want) { if (nt) nt.remove(); return; }
     if (!nt) {
       nt = document.createElement('div'); nt.id = 'rpNote'; nt.setAttribute('role', 'status');
-      nt.innerHTML = '<span>📮 管理員回覆了你的回報</span><button type="button" class="rp-nx" aria-label="收起">✕</button>';
+      nt.innerHTML = '<span>📮 管理員回覆了你的回報，點這裡看</span><button type="button" class="rp-nx" aria-label="收起">✕</button>';
       nt.onclick = e => { if (e.target.closest('.rp-nx')) { try { sessionStorage.setItem('jhvocab:rpNoteX', sig); } catch (_) { /* */ } nt.remove(); return; } nt.remove(); openInbox(); };
-      fsHost().appendChild(nt);
+      app.before(nt);
     }
   }
   function openInbox() {
@@ -370,10 +335,10 @@
     });
   }
 
-  function tick() { mount(); homeLink(); adminCard(); checkInbox(); dots(); }
-  window.addEventListener('resize', place);
+  function tick() { homeLink(); mount(); adminCard(); checkInbox(); dots(); }
+  document.addEventListener('click', () => setTimeout(() => { homeLink(); mount(); }, 120));   // 換頁後馬上排好，不用等下一輪
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
   setInterval(tick, 1500);
-  window.Report = { open, inbox: openInbox };
+  window.Report = { open, inbox: openInbox, slimH };
   { const o = document.createElement('script'); o.src = 'https://wordshu.pages.dev/online.js'; o.async = true; document.head.appendChild(o); }   // OL1_20261226 後台的線上人數；載不到不影響別的
 })();

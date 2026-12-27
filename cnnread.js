@@ -4472,7 +4472,7 @@
 .ps-ok{display:block;width:100%;margin-top:20px;min-height:52px;border:0;border-radius:26px;font-size:20px!important;font-weight:900!important;color:#5c2a00!important;background:linear-gradient(#ffb45c,#ff922b);box-shadow:0 4px 0 #d9731a}.ps-ok:disabled{opacity:.45}
 @media (max-width:409px){.ps-it{font-size:13.5px!important}.ps-pp button{padding:0 7px}.ps-card{padding:3px 10px}.ps-row{gap:4px}.ps-row>b{width:47px;font-size:15px}.ps-row>em{font-size:17px}.ps-cs{gap:3px}.ps-c{padding:5px 4px;font-size:13px;gap:2px}}
 @media (max-width:354px){.ps-c u{display:none}.ps-c{padding:5px 4px}}
-body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-on #chestFloat,body.ps-on #rpFloat{display:none!important}`;
+body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-on #chestFloat,body.ps-on #rpFoot{display:none!important}`;
   const psCss = () => { if (!document.getElementById('psCss')) { const st = document.createElement('style'); st.id = 'psCss'; st.textContent = PS_CSS; document.head.appendChild(st); } };
   const PS_GEAR = '<svg viewBox="0 0 32 32" aria-hidden="true">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="13" y="1.5" width="6" height="8" rx="2.4" fill="#fff" transform="rotate(${a} 16 16)"/>`).join('') + '<circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.6" fill="#ff922b"/><circle cx="14" cy="15.4" r="1" fill="#5c2e00"/><circle cx="18" cy="15.4" r="1" fill="#5c2e00"/><path d="M14.4 17.6q1.6 1.6 3.2 0" stroke="#5c2e00" fill="none" stroke-linecap="round"/></svg>';
   const psBtnHtml = low => { psCss(); return `<button class="lm-ps${low ? '' : ' up'}" id="lmPs" type="button"><i>${PS_GEAR}</i><b>練習模式</b></button>`; };
@@ -4713,13 +4713,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const clear = () => { w.classList.remove('rd-bleed'); w.style.width = w.style.marginLeft = w.style.marginBottom = f.style.height = f.style.minHeight = ''; key = ''; };
       if (w.classList.contains('novel-full')) { if (w.classList.contains('rd-bleed')) clear(); return; }
       if (!w.offsetParent) return;
-      const box = w.parentElement.getBoundingClientRect(), top = Math.round(f.getBoundingClientRect().top + scrollY), W = document.documentElement.clientWidth, H = innerHeight;
+      const box = w.parentElement.getBoundingClientRect(), top = Math.round(f.getBoundingClientRect().top + scrollY), W = document.documentElement.clientWidth, H = innerHeight - (window.Report && Report.slimH ? Report.slimH() : 0);   // RPF1_20261227 最下面留一條給意見箱
       const k = [Math.round(box.left), Math.round(box.width), top, W, H].join(); if (k === key && w.classList.contains('rd-bleed')) return;
       for (let n = w.nextElementSibling; n; n = n.nextElementSibling) if (n.offsetHeight && getComputedStyle(n).position !== 'fixed') return;   // 下面還有東西：照舊
       const cs = getComputedStyle(w.parentElement), inL = box.left + parseFloat(cs.paddingLeft || 0) + parseFloat(cs.borderLeftWidth || 0);
       w.classList.add('rd-bleed'); w.style.width = W + 'px'; w.style.marginLeft = -Math.round(inL) + 'px'; w.style.marginBottom = '0px';
       const h = Math.max(420, H - top); f.style.minHeight = '0'; f.style.height = h + 'px';
-      const over = document.documentElement.scrollHeight - Math.max(H, top + h); if (over > 0) w.style.marginBottom = -over + 'px';
+      const over = document.documentElement.scrollHeight - Math.max(innerHeight, top + h + innerHeight - H); if (over > 0) w.style.marginBottom = -over + 'px';
       key = k;
     };
     window.__rdFit = fit; setInterval(fit, 300); addEventListener('resize', fit);
