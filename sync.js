@@ -444,7 +444,7 @@
         ...((a.v.ngp || b.v.ngp) ? { ngp: (() => { const o = {}; for (const q of [b.v.ngp, a.v.ngp]) for (const [k, v] of Object.entries(q && typeof q === 'object' ? q : {})) if (Array.isArray(v) && (!o[k] || (+v[2] || 0) >= (+o[k][2] || 0))) o[k] = v; return o; })() } : {}),
         // 每天背新字：誰後改就用誰的
         ...(((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal ? { goal: ((a.v.goal_t || 0) >= (b.v.goal_t || 0) ? a.v : b.v).goal, goal_t: Math.max(a.v.goal_t || 0, b.v.goal_t || 0) } : {}),
-        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergePt(a.v.pt, b.v.pt), ...mergeYs(a.v, b.v), ...mergeExam(a.v, b.v) }, t: Math.max(a.t, b.t) };
+        ...mergeGrowth(a.v, b.v), ...mergeDecks(a.v.decks, b.v.decks), ...mergeZhm(a.v.zhm, b.v.zhm), ...mergeVadd(a.v.vadd, b.v.vadd), ...mergeSkip(a.v.skip, b.v.skip), ...mergeXw(a.v.xw, b.v.xw), ...mergeRep(a.v.rep, b.v.rep), ...mergeNovel(a.v, b.v), ...mergeLmap(a.v.lmap, b.v.lmap), ...mergePt(a.v.pt, b.v.pt), ...mergeYs(a.v, b.v), ...mergeExam(a.v, b.v) }, t: Math.max(a.t, b.t) };
       else if (k.endsWith(':kids') && !pick) {   // FORGET1227 小孩名單取聯集（以前整份用後改的，會把另一份的小孩蓋掉、密碼就找不回來了）
         const [x, y] = a.t >= b.t ? [a, b] : [b, a], l = ((x.v || {}).list || []).filter(Boolean);
         out.keys[k] = { v: { ...x.v, list: [...l, ...((y.v || {}).list || []).filter(q => q && !l.some(p => p.id === q.id))].sort((p, q) => (p.at || 0) - (q.at || 0)) }, t: Math.max(a.t, b.t) };
@@ -714,6 +714,16 @@
   }
   // 我的翻譯 {字: [中文, 改的時間]}：誰後改用誰的（和電腦版一樣）
   // 太簡單、不再複習的字：{字: [1 略過 / 0 救回, 時間]}，誰後改用誰的
+  // XW1_20261227 自選單字 {字: {k, s, t, m, x, g, l, v}}：每個字各自誰後改用誰的（拿掉也留著記錄）；哪邊背過了就是背過，不會退回去
+  function mergeXw(x, y) {
+    const out = {}, ok = e => !!e && typeof e === 'object';
+    for (const q of [x, y]) for (const [k, v] of Object.entries(ok(q) ? q : {})) {
+      if (!ok(v)) continue; const o = out[k]; if (!o) { out[k] = v; continue; }
+      if (!!+v.g !== !!+o.g) { if (+v.g) out[k] = v; continue; }
+      if ((+v.m || 0) > (+o.m || 0) || ((+v.m || 0) === (+o.m || 0) && JSON.stringify(v) > JSON.stringify(o))) out[k] = v;
+    }
+    return Object.keys(out).length ? { xw: out } : {};
+  }
   function mergeSkip(x, y) {
     const out = { ...(x || {}) };
     for (const [k, v] of Object.entries(y || {})) if (Array.isArray(v) && (!out[k] || (v[1] || 0) > (out[k][1] || 0))) out[k] = v;
