@@ -842,7 +842,7 @@
   function gwPop(e) {
     if (e && e === popEv) return true;
     if (skipPop) { skipPop = false; popEv = e; return true; }          // close() 自己按的上一頁
-    if (ovHist) { ovHist = false; popEv = e; close(true); return true; }
+    if (ovHist) { ovHist = false; popEv = e; if (window.Placement && Placement.close) Placement.close(); close(true); return true; }   // LK2_20261227 實力測驗蓋在上面：一起關
     if (e && e.state && e.state.gwov) { popEv = e; history.back(); return true; }   // 按「下一頁」回到已經關掉的這一頁：不要
     return false;
   }

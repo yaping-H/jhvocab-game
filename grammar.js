@@ -2541,7 +2541,7 @@ window.Gram = (() => {
       html += `<button class="gr-mv" data-i="${i}"><span class="gr-ic">${m.ic || ['🗣️', '📯', '💪', '⏳'][i] || '📜'}</span><span><b>${m.name}</b>${tag}<br><span class="small">${esc(m.sub)}</span></span></button>`;
     }
     const cgA = cgCur(v), cgB = cgA && (g.cgb || {})[cgKey(v, cgA)];
-    root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>
+    root.innerHTML = `<h3 class="gr-h">📜 文法・修練御字術</h3>${/^hs[jabtvw]$/.test(curLes().d || '') ? `<p class="muted small" style="margin:0">這裡還沒有你選的課本版本，先照「${VERS[v]}」的課次排。</p>` : ''}${/* LK2_20261227 */''}
       ${FUN_GAMES && cgA ? `<button class="btn big" data-cg="${cgA.join('.')}" style="width:100%;min-height:76px;border:3px solid #8a5a1f;border-radius:16px;background:#ffd45e;color:#2b2110;font-weight:800;font-size:24px;line-height:1.3;margin:6px 0">🎮 純玩遊戲<span style="display:block;font-size:16px;font-weight:600">${lesName(v, cgA)}・接住對的答案${cgB ? `・最高 ${cgB.toLocaleString()} 分` : ''}</span></button>` : ''}
       <details class="gr-yu small"><summary><b>${lvName(L)}</b>${L < 10 ? `・還差 ${nextNeed()} 招` : ''}<span class="gr-sm">說明</span></summary>每個文法點是一招。看懂招式、練到幾乎全對，就算<b>練熟</b>。練熟的招越多，<b>御字術</b>層數越高（國中 64 招到第 6 層，高中練完才走完 10 層）。練熟的招式隔幾天會提醒你複習。<br>現在：<b>${lvName(L)}</b>（已練熟 ${movesDone()} 招${L < 10 ? `，下一層需 ${LV_NEED[L]} 招，還差 ${nextNeed()} 招` : ''}）</details>
       ${(() => { const Y = YI(), t = Y && window.CnnRead && CnnRead.ysLine ? CnnRead.ysLine() : ''; return t ? `<div class="small" style="margin:4px 0;color:#1c3f8a">⏳ ${t}</div>` : ''; })()}

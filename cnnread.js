@@ -3387,6 +3387,7 @@
       if (wd && wl && localStorage.getItem('cvLk') !== key) for (const L of levels) { if ((L.deck || (L.id === 'jh' ? 'jhh' : '')) !== wd) continue; const b = (L.books || []).find(x => (x.lessons || []).some(y => y.les === wl)); if (!b) continue;
         lv = L; bk = b; localStorage.setItem('cvOwnLv', L.id); localStorage.setItem('cvOwnBk', b.id); localStorage.setItem('cvLesOpen:' + b.id, b.lessons.find(y => y.les === wl).id); localStorage.setItem('cvLk', key); break; }
     } catch (e) { /* */ }
+    const lkNo = (() => { try { const c = (load().lmap || {}).cur || {}, W = ngTop(load()), d = W ? W[0] : c.d, l = W ? lkL(W[1][0]) : c.l; return LM_DECKS[d] && !isTfn(d) && l && !levels.some(L => (L.deck || (L.id === 'jh' ? 'jhh' : '')) === d && (L.books || []).some(x => (x.lessons || []).some(y => y.les === l))) ? `<p class="muted small" style="margin:0 0 6px">${esc((DECKS()[d] || {}).name || d)} ${esc(l)}的跟讀在「地圖」裡。這裡還沒有這一課，先列出其他的影片。</p>` : ''; } catch (e) { return ''; } })();   // LK2_20261227
     // 版本選單多一個「高中小說(龍騰)」（2026-12-17 使用者）：目錄裡還沒有這類影片時，選了就說還在做
     const NOVEL = '國高中小說(依課次/版本)';
     let novel = false;
@@ -3402,7 +3403,7 @@
     const draw = () => {
       box.textContent = msg || '選一課的影片：邊看邊讀字幕，點字看意思，按「＋ 加入生字」就會排進「單字庫」。';
       if (!msg) introFold('vid', box);
-      document.getElementById('cvPick').innerHTML =
+      document.getElementById('cvPick').innerHTML = lkNo +
         (levels.length > 1 ? `<div class="cv-chips">${levels.map(l => `<button class="btn small ${l === lv ? 'primary' : ''}" data-lv="${esc(l.id)}">${esc(l.name)}</button>`).join('')}</div>` : '') +
         (() => {   // 一排：左邊版本（下拉，預設翰林），右邊年級按鈕（2026-12-16 使用者）
           const ver = b => (String(b.name).match(/對應(.+?)版/) || [])[1] || '';
@@ -4582,7 +4583,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   }
   function showExam(head) {
     exCss();
-    screen(`<div class="stack" id="cnrList">${head}<div class="exam-wrap"><iframe id="examFrame" src="${OWN ? 'exam/' : EXAM_HOST + '/exam/'}" title="段考綜合測驗" allow="autoplay"></iframe></div></div>`, { crumb: '段考' });
+    screen(`<div class="stack" id="cnrList">${head}${/^hs[jatvw]$/.test(localStorage.getItem('cnnDeck') || '') ? '<p class="muted small" style="margin:0;padding-top:14px">你選的課本版本還沒有段考題，可以先練下面其他版本的。</p>' : ''}<div class="exam-wrap"><iframe id="examFrame" src="${OWN ? 'exam/' : EXAM_HOST + '/exam/'}" title="段考綜合測驗" allow="autoplay"></iframe></div></div>`, { crumb: '段考' });
     bindHead('exam'); exNet();
   }
   /* EXAMNET */
@@ -6727,8 +6728,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       return true;
     } catch (e) { return false; }
   }
-  const pkNm = k => { const n = String((DECKS()[k] || {}).name || k); return n.replace(/^(國中|高中|高職)・?/, '').replace(/^[（(](.+)[）)]$/, '$1') || n; };
-  function pkFin(d, l) {   // d：字庫（tfn3＝托福普通版的地圖）；l：課（沒有就空的）
+  const pkNm = k => { const n = String((DECKS()[k] || {}).name || k); return n.replace(/^(國中|高中|高職)・?/, '').replace(/[（）()]/g, '') || n; };
+  let pkPop = null;   // LK2_20261227 選單的第二頁（選課、其他字庫）：手機返回鍵回第一頁
+  const pkSub = () => { if (!pkPop) history.pushState({ ...(history.state || {}), pk: 1 }, ''); pkPop = () => pkShow(); }, pkBack = () => { if (pkPop) history.back(); else pkShow(); };
+  function pkFin(d, l) { if (pkPop) { pkPop = () => pkFin2(d, l); history.back(); } else pkFin2(d, l); }   // 先把第二頁那一筆歷史退掉
+  function pkFin2(d, l) {   // d：字庫（tfn3＝托福普通版的地圖）；l：課（沒有就空的）
     const ok = pkNew(1); localStorage.setItem('cnrPk', ymd());   // 等的時候雲端存檔進來了：照他原本的
     if (d && ok) {
       localStorage.setItem(GUIDE, 'done');
@@ -6747,7 +6751,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       ${hi('你想背什麼？', '選好就出發，之後隨時能改')}
       <div class="lkp-g">${card('jh', '國中', '課本各課，七上到九下')}${card('sh', '高中', '課本各課，高一到高三')}${card('toeic', '多益', '從第 1 組開始')}${card('tf', '托福', lmTfnOn() ? '跟著故事背' : '從第 1 組開始')}${card('ielts', '雅思', '從第 1 組開始')}${card('gre', 'GRE', '從第 1 組開始')}</div>
       <button type="button" class="lkp-r" data-k="oth"><span>其他字庫</span><small>國小、會考、學測、高職 ›</small></button>
-      <button type="button" class="lkp-r" data-k="test"><span>不知道自己的程度？</span><small>3～5 分鐘測一下 ›</small></button></div>`, { crumb: '第一次使用' });
+      <button type="button" class="lkp-r" data-k="test"><span>不知道自己的程度？</span><small>${cvAcc() ? '3～5 分鐘測一下 ›' : '要先登入，3～5 分鐘 ›'}</small></button></div>`, { crumb: '第一次使用' });
     window.scrollTo(0, 0);
     document.getElementById('pkRoot').onclick = async e => {
       const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; Speech.unlock();
@@ -6761,13 +6765,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       ix ? pkFin('tfn3', ix) : pkFin('toefl');
     };
     function pkOth() {
+      pkSub();
       const I = new Map(deckInfo().map(d => [d.id, d])), tx = k => (k === 'hsv' ? '高職課本' : tuDeckNm(I.get(k)));
       screen(`<div class="lkp" id="pkRoot">${LK_BG}<div class="lkp-top"><button type="button" data-k="back">← 重選</button><span>其他字庫</span></div>${hi('選一個字庫', '之後隨時能改')}
         ${PK_OTH.filter(k => k !== 'hsw' && has(k) && I.has(k)).map(k => `<button type="button" class="lkp-r" data-k="${k}"><span>${esc(tx(k))}</span><small>${LM_DECKS[k] ? '選版本和課次 ›' : '›'}</small></button>`).join('')}</div>`, { crumb: '第一次使用' });
       window.scrollTo(0, 0);
-      document.getElementById('pkRoot').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; k === 'back' ? pkShow() : k === 'hsv' ? pkLes('vh') : pkFin(k); };
+      document.getElementById('pkRoot').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; k === 'back' ? pkBack() : k === 'hsv' ? pkLes('vh') : pkFin(k); };
     }
     function pkLes(lvl) {
+      pkSub();
       const ds = PK_LV[lvl].filter(has), S = { d: ds[0], b: '', l: '' }, bkOf = l => String(l).split(' ')[0], nmL = { jh: '國中', sh: '高中', vh: '高職' }[lvl];
       const draw = async () => {
         if (dkMiss(S.d)) { const w = document.getElementById('pkLs'), me = S.d; if (w) w.innerHTML = '<p class="lkp-sub">讀取課次…</p>'; await dkGet(me); dkUse([me]); if (!document.getElementById('pkLs') || S.d !== me) return; }
@@ -6780,11 +6786,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       };
       screen(`<div class="lkp" id="pkRoot">${LK_BG}<div class="lkp-top"><button type="button" data-k="back">← 重選</button><span>${nmL}</span></div>${hi('你學到哪一課？', '之後在地圖上面就能換')}
         <div class="lkp-card"><div class="lkp-h">課本版本</div><div class="lkp-b" id="pkV" style="margin-bottom:8px">${ds.map(k => `<button type="button" data-d="${k}">${esc(pkNm(k))}</button>`).join('')}</div>${PUBNOTE}<div id="pkLs"></div></div>
-        <div class="lkp-go"><button type="button" id="pkGo" disabled>▶ 走進地圖<small></small></button></div></div>`, { crumb: '第一次使用' });
+        <div class="lkp-go"><i class="lm-foot" style="all:unset;position:absolute;inset:0;pointer-events:none"></i><button type="button" id="pkGo" disabled>▶ 走進地圖<small></small></button></div></div>`, { crumb: '第一次使用' });
       window.scrollTo(0, 0); draw();
       document.getElementById('pkRoot').onclick = e => {
         const b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.k === 'back') return pkShow();
+        if (b.dataset.k === 'back') return pkBack();
         if (b.id === 'pkGo') { if (S.l) { Speech.unlock(); pkFin(S.d, S.l); } return; }
         if (b.dataset.d) S.d = b.dataset.d; else if (b.dataset.b) { S.b = b.dataset.b; S.l = ''; } else if (b.dataset.l) S.l = b.dataset.l; else return;
         draw();
@@ -6815,6 +6821,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (window.Arcade && Arcade.pop && Arcade.pop(e)) return;   /*arc1223*/ // 小遊戲開著：返回鍵只關掉遊戲，留在這一頁
     if (dlgPop) { const f = dlgPop; dlgPop = null; f(); return; }
     if (window.GrowthPop && window.GrowthPop(e)) return;   // 境界／學習成長那一頁開著：上一頁只關掉它
+    if (pkPop) { const f = pkPop; pkPop = null; if (document.getElementById('pkRoot') && depth === 1 && e.state && e.state.cnr === 1) { f(); return; } }   // LK2_20261227
+    if (e.state && e.state.pk) { history.back(); return; }   // 按「下一頁」回到選完的那一頁：不要
     if (!depth) return;
     const st = (e.state && e.state.cnr) || 0;
     if (st === 2) { history.back(); return; }          // 按了「下一頁」回到字卡：不要
