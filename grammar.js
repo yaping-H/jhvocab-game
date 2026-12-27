@@ -2958,7 +2958,7 @@ window.Gram = (() => {
     const qs = buildQs(m, f, i);
     root.innerHTML = `${bar(m, i / (m.forms.length + 1), O.lmPos ? O.lmPos(m.id, i) + `（這一招的第 ${i + 1} 式）` : `第 ${i + 1} / ${m.forms.length} 式`)}
       <div class="gr-card"><div class="gr-cn">第 ${i + 1} 式</div><div class="gr-ct">${esc(f.n)} <button class="gr-say" id="grSayP" aria-label="念這一式的重點">🔊</button></div><div class="gr-cp">${f.p}</div>
-      ${f.ex.map((e, k) => `<div class="gr-ce" data-exk="${k}"><button class="gr-say" data-k="${k}" aria-label="念出來">🔊</button><div><div class="gr-cen">${kwHtml(f, e[0])}</div><div class="gr-cez">${esc(e[1])}${e[2] ? `　<span class="gr-tag gr-new">小說・第 ${e[2]} 課</span>` : ''}</div></div></div>`).join('')}</div>
+      ${f.ex.map((e, k) => `<div class="gr-ce" data-exk="${k}"><button class="gr-say" data-k="${k}" aria-label="念出來">🔊</button><div><div class="gr-cen">${kwHtml(f, e[0])}</div><div class="gr-cez">${esc(e[1])}${e[2] ? `　<span class="gr-tag gr-new">阿凱的小說・第 ${e[2]} 課</span>` : ''}</div></div></div>`).join('')}</div>
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 練習這一式（${qs.length} 題）</button>
       ${solo || queue ? '' : `<button class="btn" id="grSkip" style="width:100%;margin-top:8px">⏭ 太簡單，跳過這一式<br><span class="small muted">跳過的式不算金幣；有跳過，總複習要答對 9 成</span></button>`}`;
     root.querySelectorAll('.gr-say[data-k]').forEach(b => (b.onclick = () => say(f.ex[+b.dataset.k][0])));
