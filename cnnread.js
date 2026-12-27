@@ -3622,7 +3622,7 @@
     stopRun();
     const sp = spMode && spMode.v.vid === id ? spMode : (spMode = null), OW = OWN || !!(sp && sp.lm);   // JHMAP_20261225：OW＝用自己的影片／短文（地圖的跟讀三個網站都一樣）   // 短影片試做：下面多一排這段的字卡
     if (sp && !document.getElementById('spCss')) { const st = document.createElement('style'); st.id = 'spCss'; st.textContent = SP_CSS; document.head.appendChild(st); }   // 從學習地圖直接進來也要有跟讀的版面
-    document.body.classList.toggle('sp-vid', !!sp); document.body.classList.remove('spk-baron');
+    document.body.classList.toggle('sp-vid', !!sp); document.body.classList.remove('spk-baron', 'spd-1');
     document.body.classList.toggle('sp-wide', !!(sp && sp.v.vid !== sp.v.id));   // 完整版是橫的：影片框照 16:9，下面字幕多一點空間
     if (sp && sp.v.vid !== sp.v.id) document.body.style.setProperty('--spH', Math.min(innerWidth * 9 / 16 + 56, innerHeight * 0.5) + 'px');   // 短影片：收起最上面那排，影片大一點
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
@@ -3718,12 +3718,17 @@
       document.getElementById('cvCnt').textContent = n ? `這部已加 ${n} 個生字` : '';
       if (sp && sp.lm && !sp.v.ri && sp.v.vid !== sp.v.id && !sp.v.st) { const a = [], T0 = sp.v.t0 || 0, T1 = sp.v.t1 == null ? Infinity : sp.v.t1; d.sents.forEach((x, i) => { if (+x[1] >= T0 - 0.3 && +x[1] < T1 - 0.05) a.push(i); }); const L = sp.v.les && spSegList[sp.v.les.id]; if (a.length) sp.v = { ...sp.v, ri: [a[0], a[a.length - 1]], pm: sp.v.pm || (L ? L.length : 1) }; }   /* VFS1_20261226 切段的完整影片也只列今天這段 */
       if (sp && sp.lm && sp.v.ri) lmTdpCut(sp);   // FX7_TDP1_20261226 地圖：只列今天這一段
-      if (sp) spdPlace();   // SPD2_20261227
+      if (sp) spdPlace(sp);   // SPD2_20261227
     };
     draw();
     const spHi = sp ? spCards(sp) : null;
     if (d.im) lmStImg(d, sp, me);
     spkH = spkSetup({ d, id, me, sp, box: document.getElementById('cvBox'), sents: document.getElementById('cvSents'), auto: spkAuto, segTap, segOff });
+    if (sp) sp.quiet = t0 => {   // GAP1_20261227 念單字前：影片、單句循環、麥克風都先停
+      const sg = seg; seg = null; const act = spkH && spkH.busy(); try { player.pauseVideo(); } catch (e) { /* */ }
+      if (act) return spkH.quiet(); if (spkH) spkH.quiet(); if (sg) { if (spkH && spkH.rest) spkH.rest(sg.i); return; }
+      if (!spkH || !spkH.on()) try { player.seekTo(Math.max(0, t0 - 0.3), true); } catch (e) { /* */ }
+    };
     if (sp && sp.lm) lmRdkAdd(sp, me, () => spkH);   // FX7_RDS1_20261226 只有從學習地圖進來才有
     const fsb = document.getElementById('cvFs'), capF = document.getElementById('cvCapF');
     if (fsb) fsb.onclick = () => fsToggle(document.getElementById('cvBox'));
@@ -4133,7 +4138,7 @@
       barE.classList.toggle('ok', !left);
       if (!barE.firstChild) { barE.innerHTML = '<div class="t"><span></span><span class="bb"><button type="button" data-b="skip" hidden>⏭ 跳過</button>' + (sp && sp.lm ? '<button type="button" class="rd" data-b="read">📖 閱讀</button>' : '') + '</span></div><div class="g"><i></i></div>'; barE.onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'skip') return barSkip(); halt(); lmHop(sp.lm.d, sp.lm.l, sp.v.no, 'rq'); }; }
       barE.querySelector('span').innerHTML = left ? `還剩 <b>${left}</b> 句` : '✓ 全部念完了';
-      if (!barE.querySelector('.spd')) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'spd'; sb.onclick = e => { e.stopPropagation(); spdMenu(sb); }; const bb = barE.querySelector('.bb'); if (bb) { bb.prepend(sb); spdSync(); } }   // SPDW_20261227
+      if (!barE.querySelector('.spd')) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'spd'; sb.onclick = e => { e.stopPropagation(); spdMenu(sb); }; const bb = barE.querySelector('.bb'); if (bb) { bb.prepend(sb); spdSync(); document.body.classList.add('spd-1'); spTfit(); } }   // SPDW_20261227
       barE.querySelector('[data-b="skip"]').hidden = st !== 'a';   // 換你念的時候，影片上已經有「跳過」
       barE.querySelector('i').style.width = Math.round((n - left) / n * 100) + '%';
     };
@@ -4577,6 +4582,7 @@
     drawTg();
     if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(kAt()); }, 300); else { S.k = kAt(); bar('t'); intro(); } } else if (sp && sp.lm) { S.k = kAt(); bar('t'); intro(); }   // SPK2_20261226 地圖：跟讀關著也先給兩個按鈕選   // 學習地圖：從上次念到的那一句接著
     return { hush: () => { halt(); p.hidden = true; box.classList.remove('spk-on'); }, rest: si => { S.kTap = si; halt(); if (S.on) intro(); },   // SEG1_20261227 hush＝先收起來（單句循環時麥克風關著）；rest＝停下來，跟讀開著就給「開始跟讀」從這一句接著
+      on: () => S.on, quiet: () => { try { if (S.au) S.au.pause(); } catch (e) { /* */ } if (!S.active) return; const j = S.k + (p.querySelector('.spk-pass') && S.k + 1 < idx.length ? 1 : 0); S.kTap = idx[j]; halt(); intro(); },   // GAP1_20261227 剛過的那句不用重念
       tap: si => { S.kTap = si; if (S.active) { halt(); intro(); } }, busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idx.slice(), did: d.id };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
   }
 
@@ -5014,67 +5020,38 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const inside = on => { document.body.classList.toggle('rd-in', on); key = ''; fit(); };
     addEventListener('message', e => { const f = document.getElementById('novelFrame'); if (f && e.source === f.contentWindow && e.data && e.data.type === 'wordshu-quiz-hello') { hello = true; inside(true); } });
     document.addEventListener('load', e => { if (e.target && e.target.id === 'novelFrame') { inside(hello); hello = false; } }, true); }
+  let cfTick = null;
   (function chestFloat() {
     const st = document.createElement('style');
-    st.textContent = `#chestFloat { position:fixed; z-index:50; display:flex; flex-direction:column; align-items:center; gap:2px; background:rgba(255,255,255,.92); border:2px solid #f0c14b; border-radius:14px; padding:6px 8px 5px; box-shadow:0 4px 12px rgba(0,0,0,.12); font:800 14px/1 sans-serif; color:#7a4b00; cursor:pointer; user-select:none; }
-  #chestFloat .cf-i { font-size:30px; line-height:1; }
-  #chestFloat .cf-t { font-size:11px; font-weight:700; color:#8a6d3b; }
-  #chestFloat.found { border-color:#ffb703; box-shadow:0 0 12px rgba(255,183,3,.6); }
-  @media (max-width: 700px) { #chestFloat { padding:4px 6px 3px; border-radius:12px; } #chestFloat .cf-i { font-size:22px; } #chestFloat .cf-t { display:none; } }
-  #chestFloat { touch-action:none; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
-  #chestFloat .cf-x { position:absolute; top:-9px; right:-9px; width:20px; height:20px; border-radius:50%; background:#6b6f7a; color:#fff; font:700 11px/16px sans-serif; text-align:center; border:2px solid #fff; box-sizing:border-box; }
-  #chestFloat.drag { opacity:.9; box-shadow:0 10px 24px rgba(0,0,0,.3); transform:scale(1.08); cursor:grabbing; }`;
+    st.textContent = `#chestFloat { display:inline-flex; flex:none; align-items:center; gap:3px; background:#fffaf0; border:1.5px solid #f0c14b; border-radius:999px; padding:0 8px; min-height:30px; box-sizing:border-box; font:800 13px/1 sans-serif; color:#7a4b00; white-space:nowrap; cursor:pointer; user-select:none; -webkit-user-select:none; }
+  #chestFloat .cf-i { font-size:17px; line-height:1; }
+  #chestFloat.found { border-color:#ffb703; box-shadow:0 0 8px rgba(255,183,3,.6); }
+  .cnr-steps > #chestFloat { margin-left:auto; align-self:flex-end; } .cv-bar > #chestFloat { margin-left:auto; } .rd-seg > #chestFloat { align-self:center; }
+  @media (max-width:519px) { #chestFloat { padding:0 6px; } .cv-bar > #chestFloat { margin-left:0; } }`;
     document.head.appendChild(st);
     let el = null, last = '';
-    // 2026-12-21 使用者「寶箱禮物的那個幅再右邊的紐 要能夠長按移動 或讓人打x」：長按 0.4 秒可以拖到別的地方（位置記在這台）；按 ✕ 今天先不顯示，明天或寶箱有新狀況（找到寶箱、有鑰匙）再出現
-    const CF_POS = 'jhvocab:cfPos', CF_HIDE = 'jhvocab:cfHide';
-    const cfLS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } return null; };
-    const cfDay = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);   // 台灣日期
-    const cfSig = p => `${p && p.found ? 1 : 0}|${(p && p.keys) || 0}`;
-    let cfOn = false, cfHeld = false;
-    const cfClamp = (x, y) => [Math.max(4, Math.min(innerWidth - (el.offsetWidth || 56) - 4, x)), Math.max(4, Math.min(innerHeight - (el.offsetHeight || 56) - 4, y))];
-    function cfDrag() {
-      let t = 0, id = null, sx = 0, sy = 0, ox = 0, oy = 0;
-      el.addEventListener('pointerdown', e => { if (e.target.closest('.cf-x')) return; id = e.pointerId; sx = e.clientX; sy = e.clientY; const r = el.getBoundingClientRect(); ox = sx - r.left; oy = sy - r.top; cfHeld = false; clearTimeout(t);
-        t = setTimeout(() => { cfOn = cfHeld = true; el.classList.add('drag'); try { el.setPointerCapture(id); } catch (_) { /* */ } try { navigator.vibrate && navigator.vibrate(15); } catch (_) { /* */ } }, 400); });
-      el.addEventListener('pointermove', e => { if (e.pointerId !== id) return; if (!cfOn) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) clearTimeout(t); return; }
-        e.preventDefault(); const [x, y] = cfClamp(e.clientX - ox, e.clientY - oy); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; });
-      const end = e => { if (e.pointerId !== id) return; clearTimeout(t); id = null; if (cfOn) { cfOn = false; el.classList.remove('drag'); cfLS(CF_POS, { x: parseFloat(el.style.left) || 0, y: parseFloat(el.style.top) || 0 }); } };
-      el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('contextmenu', e => e.preventDefault());
-    }
+    // GAP1_20261227 放在哪一行：跟讀＝「今天第 1 段」那一行（沒有就字幕設定那一行）、練習＝步驟那一行、閱讀＝國中短文／高中短文那一行；那一行沒出現時就不顯示
+    const vis = e => e && e.getClientRects().length ? e : null;
+    const host = () => {
+      const pl = document.querySelector('.cnr-play'); if (!pl) return vis(document.querySelector('.rd-seg'));
+      return pl.classList.contains('cv-play') ? vis(pl.querySelector('.tdp-hd')) || vis(pl.querySelector('.cv-bar')) : vis(pl.querySelector('.cnr-steps'));
+    };
     const tick = () => {
-      const nov = document.querySelector('.novel-wrap');   // 2026-12-20 使用者：讀小說時右側也要有浮起來的寶箱
-      const play = document.querySelector('.cnr-play') || (nov && nov.offsetParent ? nov : null);
-      const p = play && typeof Game !== 'undefined' && Game.chestProg ? Game.chestProg() : null;
-      if (!p) { if (el) el.style.display = 'none'; return; }
-      const hd = cfLS(CF_HIDE); if (hd && hd.d === cfDay() && hd.s === cfSig(p)) { if (el) el.style.display = 'none'; return; }
+      const h = host(), p = h && typeof Game !== 'undefined' && Game.chestProg ? Game.chestProg() : null;
+      if (!p) { if (el) el.remove(); return; }
       if (!el) {
-        el = document.createElement('div'); el.id = 'chestFloat'; document.body.appendChild(el);
-        cfDrag();
-        el.onclick = e => { if (cfHeld) { cfHeld = false; return; }   // 長按拖過就不算點
-          if (e && e.target.closest && e.target.closest('.cf-x')) { cfLS(CF_HIDE, { d: cfDay(), s: cfSig(Game.chestProg()) }); el.style.display = 'none'; toast('今天先不顯示寶箱，明天或寶箱有新進度會再出現'); return; }
-          const q = Game.chestProg(); if (!q) return; toast(q.found ? `寶箱已經是你的了！新單字每 2 組 1 片鑰匙拼圖（一天最多 5 片）、複習每 3 組 1 片，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組就會發現寶箱（單字新字、複習一組，或讀完一章小說都算 1 組）`, 3200); };
+        el = document.createElement('span'); el.id = 'chestFloat'; el.setAttribute('role', 'button');
+        el.onclick = e => { e.stopPropagation(); const q = Game.chestProg(); if (!q) return; toast(q.found ? `寶箱已經是你的了！新單字每 2 組 1 片鑰匙拼圖（一天最多 5 片）、複習每 3 組 1 片，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組就會發現寶箱（單字新字、複習一組，或讀完一章小說都算 1 組）`, 3200); };
       }
       const k = JSON.stringify(p);
       if (k !== last) {
-        last = k;
-        el.classList.toggle('found', p.found);
-        el.innerHTML = '<span class="cf-x" title="今天先不顯示">✕</span>' + (p.found ? `<span class="cf-i">🎁</span><span>🧩 ${p.kp}/${p.kpn}</span><span class="cf-t">鑰匙拼圖</span>`
-          : `<span class="cf-i">🎁</span><span>${p.n}/${p.need}</span><span class="cf-t">寶箱進度</span>`);
+        last = k; el.classList.toggle('found', p.found);
+        el.innerHTML = p.found ? `<span class="cf-i">🎁</span><span>🧩 ${p.kp}/${p.kpn}</span>` : `<span class="cf-i">🎁</span><span>${p.n}/${p.need}</span>`;
         el.title = p.found ? '找到寶箱了：鑰匙拼圖' : '再練幾組會發現寶箱';
       }
-      el.style.display = '';
-      triFloat(el);
-      if (cfOn) return;   // 正在拖
-      const sp = cfLS(CF_POS); if (sp) { const [x, y] = cfClamp(sp.x, sp.y); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = ''; el.style.bottom = ''; return; }   // 拖過：放在記住的位置
-      const r = play.getBoundingClientRect(), w = el.offsetWidth || 56;
-      if (play === nov && innerWidth <= 700 && document.querySelector('.rd-seg')) { el.style.left = '62px'; el.style.right = ''; el.style.bottom = ''; el.style.top = (innerHeight - 12 - (el.offsetHeight || 50)) + 'px'; }
-      else if (play === nov) { el.style.left = ''; el.style.right = '6px'; el.style.bottom = ''; el.style.top = Math.max(r.top + 110, Math.round(innerHeight * 0.42)) + 'px'; }   // 小說：放在右邊中間，不擋上面的朗讀列和右下角的播放鈕
-      else if (innerWidth - r.right >= w + 16) { el.style.left = (r.right + 12) + 'px'; el.style.right = ''; el.style.top = Math.max(80, Math.min(innerHeight - 140, r.top + 120)) + 'px'; el.style.bottom = ''; }
-      else { el.style.left = ''; el.style.right = '6px'; const ch = play.querySelector('.cnr-steps, .pr-head'); const cb = ch ? ch.getBoundingClientRect() : null; el.style.top = Math.max(60, (cb && cb.height > 50 ? cb.bottom - el.offsetHeight : r.top + 96)) + 'px'; el.style.bottom = '';
-        const wy = cfWord(play, w); if (wy != null) { el.style.right = ''; el.style.left = '6px'; el.style.top = wy + 'px'; } }   // 手機：放在關卡列第二行右邊的空位，不擋「1 / 9」
+      if (el.parentNode !== h) { const b = h.classList.contains('tdp-hd') && h.querySelector(':scope > #spSpd, :scope > #spNx'); if (b) h.insertBefore(el, b); else h.appendChild(el); }
     };
-    setInterval(tick, 600);
+    cfTick = tick; setInterval(tick, 600);
     // 寶箱下面：限時活動「三倍積分」的提示（2026-12-18 使用者）
     let tf = null;
     function triFloat(chest) {
@@ -7594,6 +7571,42 @@ body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:32px}body .sp-words .sp-w.sp-w.sp-
     if (spEl) { spAfter = go; history.back(); } else go();
   }
   let spLearnBusy = false;   // 「開始練習」按兩下不要開兩次
+  { const st = document.createElement('style'); st.id = 'gapCss'; st.textContent = `/* GAP1_20261227 使用者「單字下面到旁白那段很多空間可以排密一點」「點這個應該要念這個單字」 */
+.spk-baron.spd-1 #spSpd{display:none!important}.spk-baron.spd-1 #cvTitle #spSpd+#spNx,.spk-baron.spd-1 #cvTitle #spSpd+#spFs{margin-left:auto!important}
+.sp-w.saying.saying{border-color:#2f6fe4;box-shadow:0 0 0 3px rgba(47,111,228,.25)}
+@media (max-width:519px){
+.cv-play>.cv-bar{flex-wrap:nowrap;gap:10px;font-size:15px;margin:2px 0 0;min-height:32px;white-space:nowrap}.cv-play>.cv-bar .cv-lx{display:none}.cv-play>.cv-bar input[type=checkbox]{width:18px;height:18px;margin:0}
+.cv-play>.cv-bar .cv-fsz{flex:0 1 auto;min-width:0;margin-left:auto}.cv-play>.cv-bar .cv-fsz input[type=range]{flex:0 1 84px;width:84px;min-width:44px}.cv-play>.cv-bar .cv-fsr{padding:4px 8px;margin-left:2px}
+.cv-play>.cv-bar:has(#cvCnt:not(:empty)){flex-wrap:wrap}.cv-play>.cv-bar #cvCnt:empty{display:none}
+.sp-vid .cv-play .sp-words{padding-bottom:5px}
+#cvSents .tdp-hd{padding:1px 0 4px 4px!important;gap:6px!important}#cvSents .tdp-hd>b{flex:1 1 0;min-width:120px;font-size:16px!important;line-height:1.25}
+#cvSents .tdp-hd>button{min-height:36px!important;font-size:15px!important;padding:5px 12px!important}#cvSents .tdp-hd>.tdp-pre{order:5}#cvSents .tdp-hd>.tn-lg{order:4;margin:0}
+.spk-bar .t{gap:4px}.spk-bar .bb{gap:4px}.spk-bar .t>span:first-child{font-size:16px}#spkBar .bb button{padding:3px 9px;font-size:15px;margin:0}#spkBar .bb .spd{font-size:13px;padding:3px 7px}
+}
+@media (max-width:379px){.spk-bar .t b{font-size:20px}.spk-bar .t>span:first-child{font-size:15px}#spkBar .bb button{padding:3px 6px;font-size:14px}#spkBar .bb .spd{font-size:12px;padding:3px 5px}}
+`; (document.body || document.head).appendChild(st); }
+  // GAP1_20261227 點單字框：念這個字兩次、慢一點；按到別的地方、影片開始播、離開這一頁就停
+  const WSPK = 'wspPick';   // 自己選過單字速度（選 1× 也算）就照他選的；沒選過＝0.8×
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'rate') try { localStorage.setItem(WSPK, '1'); } catch (er) { /* */ } }, true);
+  const cardRate = () => { const r = wspGet(); let p = false; try { p = !!localStorage.getItem(WSPK); } catch (e) { /* */ } return r !== 1 || p ? r : 0.8; };
+  let cardOn = null;
+  function cardStop() { const q = cardOn; if (!q) return; cardOn = null; clearInterval(q.tm); q.el.classList.remove('saying'); try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } try { Speech.stop(); } catch (e) { /* */ } }
+  document.addEventListener('click', cardStop, true); document.addEventListener('keydown', cardStop, true);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) cardStop(); });
+  async function cardSay(w, el) {
+    cardStop(); try { if (curAudio) curAudio.pause(); } catch (e) { /* */ } try { Speech.stop(); } catch (e) { /* */ }
+    const q = cardOn = { el, tm: 0 }, r = cardRate(); el.classList.add('saying');
+    const t0 = Date.now(); q.tm = setInterval(() => { let st = -1; try { st = player.getPlayerState(); } catch (e) { /* */ } if (!el.isConnected || (st === 1 && Date.now() - t0 > 400)) { if (cardOn === q) cardStop(); } }, 80);
+    for (let n = 0; n < 2 && cardOn === q; n++) {
+      if (n) { await sleep(550); if (cardOn !== q) return; }
+      try {
+        const a = q.a; if (a) { await new Promise(res => { a.onended = a.onerror = a.onpause = () => res(); a.currentTime = 0; a.play().catch(() => res()); }); continue; }   // 第二次用同一個播放器：iPhone 不是按下去那一刻，新開的播放器不給播
+        const c = curRate, o = curAudio; let p; curRate = r / wspGet(); try { p = sayW(w); } finally { curRate = c; }
+        if (curAudio !== o) q.a = curAudio; await p;
+      } catch (e) { /* */ }
+    }
+    if (cardOn === q) { cardOn = null; clearInterval(q.tm); el.classList.remove('saying'); }
+  }
   // 點一段：用原本的影片頁播（下面有可以點的導讀字幕、⛶ 全螢幕），影片和字幕中間多一排這段的字卡
   let spMode = null;
   async function spPlay(id, auto, tv) {
@@ -7629,12 +7642,13 @@ body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:32px}body .sp-words .sp-w.sp-w.sp-
   const spdTxt = r => String(r) + '×';
   const WSPS = [0.6, 0.8, 1, 1.2, 1.4];   // SPDW_20261227 單字速度：和單字頁設定的「單字速度」同一個值
   const wspGet = () => { try { const r = +((Store.data.settings || {}).speed); return r >= 0.5 && r <= 2 ? r : 1; } catch (e) { return 1; } };
-  const wspSet = r => { try { Store.data.settings.speed = r; Store.save(); } catch (e) { /* */ } };
+  const wspSet = r => { try { localStorage.setItem('wspPick', '1'); Store.data.settings.speed = r; Store.save(); } catch (e) { /* */ } };
   function spdSync() { document.querySelectorAll('#spSpd, #spkBar .spd').forEach(b => { b.textContent = '速度 ' + spdTxt(spdGet()); }); }   // SPD2_20261227 手機也寫幾倍
-  function spdPlace() {   // SPD2_20261227 窄螢幕：放在句子上面那一排（和「下一段」同一排），不蓋住影片上的「第 N 句・先聽」
-    const b = document.getElementById('spSpd'), ss = document.getElementById('cvSents'); if (!b || !ss || innerWidth >= 520) return;
+  function spTfit() { const t = document.getElementById('cvTitle'); if (t) document.body.style.setProperty('--spT', t.offsetHeight + 'px'); }   // GAP1_20261227 按鈕搬走後標題變矮，下面跟著貼上去
+  function spdPlace(sp) {   // SPD2_20261227 窄螢幕：放在句子上面那一排（和「下一段」同一排），不蓋住影片上的「第 N 句・先聽」
+    const b = document.getElementById('spSpd') || (sp && sp.spdB), ss = document.getElementById('cvSents'); if (!b || !ss || innerWidth >= 520) return; if (sp) sp.spdB = b;
     let hd = ss.querySelector('.tdp-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center'; ss.prepend(hd); }
-    const nx = hd.querySelector('#spNx'); if (nx) hd.insertBefore(b, nx); else hd.appendChild(b); spdSync();
+    const nx = hd.querySelector('#spNx') || (sp && sp.nxB); if (nx && nx.parentNode !== hd) hd.appendChild(nx); if (nx) hd.insertBefore(b, nx); else hd.appendChild(b); spdSync(); spTfit(); if (cfTick) cfTick();
   }
   function spdSet(r) { try { localStorage.setItem(SPDK, String(r)); } catch (e) { /* */ } document.querySelectorAll('video[data-spd]').forEach(v => { try { if (v._spk) v._spk(); v._spr(); } catch (e) { /* */ } }); spdSync(); }
   function spdHook(v) {
@@ -7675,11 +7689,10 @@ body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:32px}body .sp-words .sp-w.sp-w.sp-
     if (!box) return null;
     box.innerHTML = ws.map((x, i) => `<button class="sp-w${/[\u3400-\u9fff]/.test(x.w.w) ? ' hz' : ''}" data-i="${i}"${eleWF(x.w) ? ' style="max-width:none"' : ''}><b>${isF(x.w.w) ? fwShow(x.w.w) : esc(x.w.w)}${eleWF(x.w) ? `<em style="font-size:14px;font-style:normal;color:#b45309">${eleWF(x.w)}</em>` : ''}</b><span>${kkH(x.w.w, x.w.kk)}</span><small>${esc(eleWF(x.w) ? '是' : x.zh || x.w.zh)}</small><i data-say="${i}">🔊</i></button>`).join('');
     const cards = [...box.querySelectorAll('.sp-w')]; box.classList.toggle('few', ws.length <= 14); box.classList.toggle('g5', ws.length <= 14 && !/^sh_(el|de|zh)short/.test(sp.v.vid));   // SPKLAP_20261227 字不多就換行全部列出來
-    box.onclick = e => {
-      const s = e.target.closest('[data-say]');
-      if (s) { e.stopPropagation(); try { player.pauseVideo(); } catch (err) { /* */ } sayW(ws[+s.dataset.say].w); return; }
-      const c = e.target.closest('[data-i]');
-      if (c) { try { player.seekTo(Math.max(0, ws[+c.dataset.i].t0 - 0.3), true); player.playVideo(); } catch (err) { /* */ } }
+    box.onclick = e => {   // GAP1_20261227 框裡任何地方都是念這個字；跟讀停在原來那一句，只看影片時位置照舊跳到說這個字的地方（不自動播）
+      const c = e.target.closest('.sp-w'); if (!c) return; const x = ws[+c.dataset.i];
+      try { sp.quiet && sp.quiet(x.t0); } catch (err) { /* */ }
+      cardSay(x.w, c);
     };
     return t => cards.forEach((c, i) => {
       const on = t >= ws[i].t0 - 0.1 && t <= ws[i].t1;
@@ -9502,7 +9515,7 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     if (innerWidth < 520 && ss) {   // CRD2_20261227 窄螢幕：不放在影片上面那排（會蓋住跟讀開關和第幾句）
       let hd = ss.querySelector('.tdp-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center'; ss.prepend(hd); }
       b.style.cssText = 'margin-left:auto;border:0;background:#2f9e44;color:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:16px;font-weight:800;white-space:nowrap;min-height:40px;cursor:pointer';
-      b.className = ''; hd.appendChild(b);
+      b.className = ''; hd.appendChild(b); sp.nxB = b;   // GAP1_20261227
     } else {
       const fs = document.getElementById('spFs'); if (fs) { t.insertBefore(b, fs); fs.style.marginLeft = '6px'; } else t.appendChild(b);
     }
