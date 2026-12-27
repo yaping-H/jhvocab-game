@@ -1534,7 +1534,7 @@
         if (!name) return;
         if (/[<>]/.test(name)) return msg('名字不能有 < >');
         // 2026-12-20 使用者：名字一樣就用舊的那個帳號（像大人「代號＋密碼一樣就登入舊帳號」），不要再多建一個
-        const old = profs().find(p => p.kid && p.pw && (!p.by || p.by === acc.id) && (p.name || '').toLowerCase() === name.slice(0, 12).toLowerCase());
+        const old = profs().find(p => p.kid && p.pw && (p.by ? p.by === acc.id : profs().every(x => x.kid || x.id === acc.id)) && (p.name || '').toLowerCase() === name.slice(0, 12).toLowerCase());
         if (old) { k = { id: old.id, pw: old.pw, name: old.name, at: Date.now() }; msg(`這台已經有小孩帳號「${old.name}」，直接用這個（進度接著）`, true); }
         else msg('建立小孩帳號中…', true);
         if (!k) k = kidList()[0];   // 問名字的時候，雲端那份可能剛好到了
@@ -1665,7 +1665,13 @@
         try { sessionStorage.setItem('jhvocab-go', '1'); } catch (e) { /* */ }
         const kid = hash === '#go-kid', mine = P.find(p => p.id === acc.id);
         if (!on()) { if (P.length && get(BYE) === null) try { sessionStorage.setItem('jhvocab-login', '1'); } catch (e) { /* */ } }   // FORGET1227 這台沒人登入：不知道那邊是誰，不能自己挑一個打開，請他登入
-        else if (mine && !!mine.kid !== kid && kept(acc.id)) { const p = kid ? myKid(P) : myAdult(P, mine); if (p) await become(p); }   // 這台不認得就維持現在的帳號
+        else if (kid && !isKid()) {   // GOKID1227 那邊是小孩、這邊是大人：換成這位大人自己的小孩（沒勾「記住我」的先問，和按「小孩」一樣）；沒有小孩就維持
+          const own = P.filter(x => x.kid && x.by === acc.id), L = kidList(), p = own.length === 1 ? own[0] : L.length === 1 ? L[0] : null;   // 分不出是哪一個小孩就維持
+          if (p && p.pw && okLeave()) { const kp = kept(acc.id) || p.keep ? 1 : 0; saveProfs(profs().filter(x => x.id !== p.id).concat({ id: p.id, pw: p.pw, name: p.name, kid: true, by: acc.id, keep: kp })); await become(p); }
+        } else if (!kid && isKid()) {   // 那邊是大人、這邊是小孩：換成自己的大人；這台沒有記住就請他登入
+          const p = myAdult(P, mine);
+          if (p) await become(p); else if ((kept(acc.id) ? confirm(`單字術現在登入的是小孩「${(mine || {}).name || acc.id}」。\n\n要改成大人登入嗎？`) : okLeave()) && await switchUser()) try { sessionStorage.setItem('jhvocab-login', '1'); } catch (e) { /* */ }
+        }
       } else if (P.length >= 2 && hash === '#who') {
         const p = await whoCard(host, P);
         if (p === 'other') await switchUser(); else await become(p);
