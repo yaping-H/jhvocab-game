@@ -10344,5 +10344,26 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     addEventListener('resize', put);
   })(); } catch (e) { /* */ }
   try { const eo = sessionStorage.getItem('eldOpen'); if (eo) { sessionStorage.removeItem('eldOpen'); if (eo === 'pk') { let m = 0; const Q = setInterval(() => { const x = document.getElementById('lmPk'); if (x) { clearInterval(Q); x.click(); } else if (++m > 150) clearInterval(Q); }, 100); } let n = 0; const T = setInterval(() => { const b = document.getElementById('startBtn'), c = document.getElementById('cnrEntry'); if (c) { clearInterval(T); c.click(); } else if (b) { clearInterval(T); b.click(); } else if (++n > 100) clearInterval(T); }, 100); } } catch (e) { /* */ }   // ELD_20261227 換德－中／德－英以後回到地圖
-  window.CnnRead = { lmCur: () => { try { return (load().lmap || {}).cur || null; } catch (e) { return null; } }, ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  // STOP1_20261227 後台「停在哪一課」：只讀存檔。每個字庫 { nm 名稱, n 共幾課, f 開始日, L: [[課名, 第幾課, 第幾天, 那天做完 1/0, 最後一站, 做到一半 1/0, 整課完成 1/0, 開始日, 最後日], …] }
+  const STP_T = [[/^(spk|rd|pr\d|gsr)/, 's'], [/^(word|stw|wx|pw|cap)/, 'w'], [/^rev/, 'v'], [/^(gram|test)/, 'g'], [/^(rq|gsq|anim)/, 'q']];
+  function lmStops() {
+    const s = load(), L = (s.lmap || {}).L || {}, all = [], out = {}, D = DECKS(), day = t => ymd(new Date(t)), num = v => (+v > 1.6e12 ? +v : 0);
+    for (const [key, R] of Object.entries(L)) {
+      const p = key.indexOf('|'), d = key.slice(0, p), l = key.slice(p + 1), S = Object.entries((R || {}).s || {}).filter(([, t]) => num(t)), at = R && R.at && R.at.k ? R.at : null;
+      if (p < 1 || !LM_DECKS[d] || !(S.length || at)) continue;   // 只打開地圖、什麼都沒做的不算
+      const pz = Object.entries(R.pz || {}).filter(([, t]) => num(t)), ts = [...S.map(x => +x[1]), ...pz.map(x => +x[1]), num(at && at.t), num(R.fin)].filter(Boolean);
+      if (!ts.length) continue;
+      const last = S.slice().sort((a, b) => b[1] - a[1])[0], half = !!at && num(at.t) >= (last ? +last[1] : 0), k = half ? at.k : last ? last[0] : at.k;
+      const dn = x => +((/^(?:spk|rd|pr|revp?|rq|gsq|gsr|gramd?|gramx|test)(\d+)$/.exec(x) || [])[1] || 0), dp = Math.max(0, ...pz.map(x => +x[0] || 0)), dd = Math.max(1, dp, ...S.map(x => dn(x[0])), at ? dn(at.k) : 0);
+      all.push({ d, l, dd, dz: dp >= dd ? 1 : 0, k: (STP_T.find(x => x[0].test(k)) || [0, ''])[1], h: half ? 1 : 0, fin: num(R.fin) ? 1 : 0, f: Math.min(...ts), t: Math.max(...ts) });
+    }
+    const f0 = {}; for (const x of all) f0[x.d] = Math.min(f0[x.d] || Infinity, x.f);
+    for (const x of all.sort((a, b) => b.t - a.t).slice(0, 100)) {   // 最近的 100 課就好（worker 一次最多收 32 KB）
+      let LL = []; try { LL = lmLesList(x.d); } catch (e) { /* */ }
+      const o = out[x.d] = out[x.d] || { nm: isTfn(x.d) ? LM_TFN[x.d].name : (D[x.d] || {}).name || x.d, n: LL.length, f: day(f0[x.d]), L: [] };
+      o.L.push([x.l, LL.indexOf(x.l) + 1, x.dd, x.dz, x.k, x.h, x.fin, day(x.f), day(x.t)]);
+    }
+    return out;
+  }
+  window.CnnRead = { lmStops, lmCur: () => { try { return (load().lmap || {}).cur || null; } catch (e) { return null; } }, ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();

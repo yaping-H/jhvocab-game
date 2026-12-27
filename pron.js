@@ -420,6 +420,34 @@
   const STATS_API = 'https://wordshu-stats.s41335.workers.dev';
   const LK0 = [['w', '📘 單字', '#36b37e'], ['s', '🎤 跟讀', '#f08c00'], ['g', '📐 文法', '#7048e8'], ['r', '📖 閱讀', '#1c7ed6'], ['e', '📝 段考', '#e64980']];   // 段考 EXPT20261226
   const TEST_IDS = /^(testcloud|qa\d{4}[a-z]?)$/i;   // 測試帳號（testcloud、我們測試用的 qa1222a…）：不算進人數
+  // STOP1_20261227（使用者「好啊」：看讀者停在哪一課）：只有人數。停下來＝3 天以上沒再念這個故事（也沒換去念別的）
+  const STP_FROM = '2026-12-28', STP_GAP = 3, STP_K = { s: '跟讀', w: '單字', v: '複習', g: '文法', q: '閱讀測驗' };
+  function admStopHtml(k) {
+    const from = k.stopFrom || STP_FROM, tw = new Date(Date.now() + 288e5).toISOString().slice(0, 10), gap = d => Math.round((new Date(tw) - new Date(d)) / 864e5);
+    const us = (k.list || []).filter(u => u.ver !== 'jhvocab' && !TEST_IDS.test(u.id || '')), has = us.filter(u => u.map), G = {};
+    has.forEach(u => {
+      const E = Object.entries(u.map).filter(([, o]) => (o.L || []).length).map(([d, o]) => ({ d, o, x: o.L.reduce((a, b) => (b[8] > a[8] ? b : a)) }));   // L 照時間排，同一天取前面（最近）那一課
+      E.forEach(({ d, o, x }) => {
+        if (o.f < from) return;
+        const g = G[d] = G[d] || { nm: o.nm || d, n: 0, on: 0, sw: 0, st: 0, fin: 0, at: {} }; g.n++; g.nm = o.nm || g.nm;
+        const end = x[6] && x[1] && x[1] === o.n;
+        if (end) g.fin++;
+        else if (gap(x[8]) < STP_GAP) g.on++;
+        else if (E.some(y => y.d !== d && y.x[8] > x[8])) g.sw++;
+        else { g.st++; const key = x[0] + '|' + (x[6] ? 'f' : x[2]), p = g.at[key] = g.at[key] || { l: x[0], i: x[1] || 999, day: x[2], fin: x[6], n: 0, w: {} }; p.n++; if (!x[6]) { const w = x[3] ? '那天做完了' : (STP_K[x[4]] || '') + (x[5] ? '做到一半' : '做完'); p.w[w] = (p.w[w] || 0) + 1; } }
+      });
+    });
+    const rows = Object.values(G).sort((a, b) => b.n - a.n).map(g => {
+      const P = Object.values(g.at), mx = Math.max(1, ...P.map(p => p.n));
+      const at = P.sort((a, b) => a.i - b.i || (a.l < b.l ? -1 : a.l > b.l ? 1 : 0) || (a.fin - b.fin) || a.day - b.day).map(p => `<div class="stp-r"><span>${esc(p.l)}・${p.fin ? '整課念完' : `第 ${p.day} 天`}</span><i style="width:${Math.max(6, p.n / mx * 90)}px"></i><b>${p.n} 人</b>${p.fin ? '' : `<small>${Object.entries(p.w).sort((a, b) => b[1] - a[1]).map(([w, n]) => `${esc(w)} ${n}`).join('、')}</small>`}</div>`).join('');
+      return `<div class="stp-d"><div><b>${esc(g.nm)}</b>　開始 <b>${g.n}</b> 人・還在念 <b>${g.on}</b>・停下來 <b>${g.st}</b>${g.sw ? `・換去念別的 ${g.sw}` : ''}${g.fin ? `・整本念完 ${g.fin}` : ''}</div>${at ? `<div class="muted small">停在哪裡：</div>${at}` : ''}</div>`;
+    }).join('');
+    const none = us.length - has.length;
+    return `<style>.stp{margin:0 0 10px;padding:8px 10px;border:1px solid #d8dee9;border-radius:10px;line-height:1.5}.stp-d{padding:8px 0;border-top:1px solid #e8ebf2}.stp-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0;font-size:14px}.stp-r i{height:10px;border-radius:5px;background:#f08c00}.stp-r small{color:#6b7385}.stp input{font:inherit;padding:2px 6px;border:1px solid #c9d3e3;border-radius:8px}</style>
+      <div class="stp"><b>📍 停在哪一課</b><div style="margin:4px 0"><label>只看這天以後才開始的人：<input type="date" data-stp value="${esc(from)}"></label></div>
+      ${rows || `<p class="muted" style="margin:4px 0">${has.length ? '這天以後還沒有人開始' : '還沒有資料，有人練習以後就會出現'}</p>`}
+      <p class="muted small" style="margin:4px 0 0">只算有登入的人，不算測試帳號。${STP_GAP} 天以上沒再念，才算停下來。一個人念兩個故事，兩邊都算。只看「地圖」裡的進度，在「閱讀」分頁自己讀的不算。${none ? `另外 ${none} 人還沒有這項資料。` : ''}</p></div>`;
+  }
   function admLearnHtml(k) {
     admCss();
     if (!document.getElementById('admLearnCss')) {
@@ -495,11 +523,13 @@
       <div style="margin-top:6px">登入過但沒有練習紀錄：<b>${zero.length}</b> 人${k.users ? `，其中 <b>${zT}</b> 人做過實力測驗` : ''}</div>
       <div class="muted small">不算測試帳號。實力測驗、遊戲、逛商店，還有 12/26 以前寫的段考卷，都不算練習。</div></div>
       ${regHtml}
+      ${admStopHtml(k)}
       <div class="al-so"><span>排序</span><button type="button" data-so="d" class="${byPts ? '' : 'on'}">最近 7 天練幾天</button><button type="button" data-so="pts" class="${byPts ? 'on' : ''}">修練點</button></div>
       <p class="muted small" style="margin:0 0 6px">綠色小格＝那天有練（最右邊是今天）。每格：修練點・練了幾天・練習時間・最後一天。<span class="al-old" style="padding:0 4px">橘色</span>＝這項超過 7 天沒做、但別的最近有在做。點一列看最近 30 天每天的點數。練習時間 12/22 才開始記。</p>
       <div class="adm-tw"><table class="adm-t al-t"><tr><th class="al-id">代號</th><th>最近<br>7 天</th><th>修練點<br>累積</th>${LK.map(([, nm]) => `<th>${nm}</th>`).join('')}</tr>${rows}</table></div>`;
   }
   function bindLearn(root, k) {
+    if (root && k) root.querySelectorAll('[data-stp]').forEach(e => (e.onchange = () => { if (!e.value) return; k.stopFrom = e.value; root.innerHTML = admLearnHtml(k); bindLearn(root, k); }));
     if (root && k) root.querySelectorAll('[data-so]').forEach(b => (b.onclick = () => { k.sort = b.dataset.so; root.innerHTML = admLearnHtml(k); bindLearn(root, k); }));
     (root || document).querySelectorAll('.al-u').forEach(tr => (tr.onclick = () => { const x = tr.parentElement.querySelector(`[data-x="${tr.dataset.i}"]`); if (x) x.hidden = !x.hidden; }));
   }
