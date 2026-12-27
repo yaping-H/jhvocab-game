@@ -589,22 +589,66 @@
     const xd = (R.xp && R.xp.day) || {}, xw = Object.keys(xd).filter((d) => d >= mon && d <= R.today).reduce((a, d) => a + (+xd[d] || 0), 0);
     const ws = w.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0) + xw;
     return { week: raw ? ws : Math.floor(ws), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
+  // AUH1_20261227 有練習就自動上榜（使用者）。代號是隨機的，跟帳號無關；取過名的人一律用他的名字
+  const AUTO_NICK = /^無名修士 [0-9A-Z]{4}$/, TEST_ID = /^(qa\d.*|(mkt)?test(cloud|cnt|er)?\d*|zz+)$/;   // 測試帳號不上榜
+  const autoNick = () => "無名修士 " + [...crypto.getRandomValues(new Uint8Array(4))].map((b) => "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[b % 31]).join("");
+  // 退出過沒有、自己取的名字：記在 wordshu-prize（照帳號，換手機、換網站都記得）。問不到回 null
+  const heroAsk = async (o) => { const a = wkpAcc(); if (!a) return null; try { const r = await wkpPost(a, o || { hero: "ask" }, 6e3); return r && r.ok && typeof r.off === "boolean" ? r : null; } catch (e) { return null; } };
+  // 這台的記號 HERO_OFF："2.時間"＝那時按了退出、還沒全部送到（下次再送）、"1"＝退出了
+  const heroPend = () => { const m = /^2\.(\d+)$/.exec(lsGet(heroK(HERO_OFF))); return m ? +m[1] : 0; };
+  async function heroSendOff(opts) {   // 兩邊都送到才算退出
+    const t = heroPend(), k = heroK(HERO_OFF), o = await heroAsk({ hero: "off", ago: Math.max(0, Date.now() - t) }); if (heroPend() !== t) return false;
+    if (o && !o.off) { lsSet(k, ""); return false; }   // 按了退出之後，又在別台上榜了：以新的為準
+    let x = null; try { x = await opts.hero({ act: "leave" }); } catch (e) {}
+    const done = !!(o && x && x.status === 200 && !x.noacc); if (done && heroPend() === t) lsSet(k, "1"); return done;
+  }
+  async function heroLeave(opts) { lsSet(heroK(HERO_NICK), ""); lsSet(heroK("realmHeroSub"), ""); lsSet(heroK(HERO_OFF), "2." + Date.now()); return heroSendOff(opts); }
+  const heroBody = (R, nick, more) => ({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, ...(R.cfg.hb != null ? { hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0 } : {}), ...more });
+  // 自己取名上榜／改名。雲端一分鐘只收一次（剛自動更新過就會撞到）→ 等一下自己再送；中途關掉，名字也已經記在 wordshu-prize，下次打開會送
+  async function heroJoin(R, opts, nick, say, alive) {
+    const a = wkpAcc();
+    if (a) { const f0 = lsGet(heroK(HERO_OFF)), r = await heroAsk({ hero: "on", nick }); if (!r || r.off) return { status: 0 }; const b = wkpAcc(); if (!b || b.id !== a.id || lsGet(heroK(HERO_OFF)) !== f0) return { status: 0 }; }   // 先記下「要上榜」，不然會被當成退出過
+    lsSet(heroK(HERO_NICK), nick); lsSet(heroK(HERO_OFF), "");
+    for (let i = 0; ; i++) {
+      const b = wkpAcc(); if (a && (!b || b.id !== a.id || !wkpSame(a))) return { status: 0 };   // 等的時候換了帳號
+      let x; try { x = await opts.hero(heroBody(R, nick)); } catch (e) { x = { status: 0 }; }
+      if (x && x.status === 400) { lsSet(heroK(HERO_NICK), ""); heroAsk({ hero: "clear", nick }); }   // 這個名字不能用：不要一直重送
+      if (!x || x.status !== 429 || i >= 7 || !alive()) return x;
+      say("剛剛才更新過，名字一分鐘內會換好…"); await new Promise((z) => setTimeout(z, 10e3)); if (!alive() || lsGet(heroK(HERO_NICK)) !== nick) return { status: 429 };
+    }
+  }
   async function heroAuto(R, opts) {
-    // 沒做過實力測驗的人：自己按過「登榜」（這台記得暱稱）就照樣自動更新修為榜、試煉榜（2026-12-18：以前只更新測過的人，數字會停在登榜那天）
-    if (!opts.hero || lsGet(heroK(HERO_OFF)) || Date.now() - heroSent < 60000) return;
-    if (!lsGet(heroK(HERO_NICK)) && opts.account && !opts.account()) return;   // 沒登入：不用問雲端
+    if (!opts.hero || Date.now() - heroSent < 60000) return;
+    const a = wkpAcc(); if (!a || (opts.account && !opts.account()) || TEST_ID.test(a.id)) return;   // 沒登入：不用問雲端
+    const sig = () => lsGet(heroK(HERO_OFF)) + "\n" + lsGet(heroK(HERO_NICK)), s0 = sig();
+    const same = () => { const b = wkpAcc(); return !!b && b.id === a.id && wkpSame(a) && sig() === s0; };   // 等的時候換了帳號、按了退出或改名：這次不送
+    if (!same()) return;
     heroSent = Date.now();
     try {
-      let nick = lsGet(heroK(HERO_NICK));
-      if (!nick) {   // 這台還沒記暱稱：先看雲端有沒有（別台取過的），沒有就用預設的
-        const t = await opts.hero({ act: "top", board: "total" });   // 修為榜：沒做過實力測驗的人也查得到
-        if (!t || t.status !== 200 || t.noacc) return;
-        if (!t.me || !t.me.nick) return;   // 還沒自己登錄過：不自動上榜
-        nick = t.me.nick;
-        lsSet(heroK(HERO_NICK), nick);
+      if (heroPend()) { await heroSendOff(opts); return; }   // 上次退出沒送到
+      const st = await heroAsk(); if (!same()) return;
+      let me = null;   // 雲端上的我：修為榜沒有再看天資榜
+      for (const q of [{ act: "top", board: "total" }, { act: "top" }]) { const t = await opts.hero(q); if (!t || t.status !== 200 || t.noacc || !same()) return; if (t.me && t.me.nick) { me = t.me; break; } }
+      if (st && st.off) { if (me) await opts.hero({ act: "leave" }); if (same()) lsSet(heroK(HERO_OFF), "1"); return; }   // 退出過：不上榜；別台的舊網頁又放上去的話拿下來
+      // 名字：自己取的（換手機也記得）→ 雲端榜上的 → 都沒有才用代號
+      let nick = (st && st.nick) || (me && me.nick);
+      if (!me) {   // 不在榜上
+        if (!st || practiceOf(R) < 1) return;   // 問不到退出過沒有、還沒練過：不上榜
+        if (!st.nick) {
+          if (lsGet(heroK(HERO_OFF))) { await heroAsk({ hero: "off", ago: 1e14 }); return; }   // 這次更新以前在這台按過退出：補記（別台剛上榜的話不會蓋掉）
+          if (lsGet(HERO_OFF)) return;   // 12-27 以前整台共用的退出記號：不知道是誰，不自動上榜
+          nick = lsGet(heroK(HERO_NICK)) || autoNick();
+        }
       }
-      await opts.hero({ act: "submit", nick, ...wkOf(R), ...(R.cfg.hb != null ? { hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0 } : {}), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
-      return true;   // WKP1：剛送出新分數
+      if (!same()) return;
+      const auto = AUTO_NICK.test(nick);
+      lsSet(heroK(HERO_NICK), auto ? "" : nick); lsSet(heroK(HERO_OFF), "");
+      const b = heroBody(R, nick, { auto: 1 }); if (auto) { delete b.hb; delete b.hb_at; b.realm_est = R.mastered + R.known; }   // 沒取名的不送實力測驗成績
+      const x = await opts.hero(b), c = wkpAcc();
+      if (!c || c.id !== a.id) return;
+      if (lsGet(heroK(HERO_OFF))) { await opts.hero({ act: "leave" }); return; }   // 送的時候剛好按了退出
+      if (x && x.status === 400 && lsGet(heroK(HERO_NICK)) === nick) { lsSet(heroK(HERO_NICK), ""); await heroAsk({ hero: "clear", nick }); }   // 名字被管理員刪掉：下次用代號
+      return !!(x && x.status === 200);   // WKP1：剛送出新分數
     } catch (e) {}
   }
   // 首頁打開時也同步一次（只更新已經登錄過的人）
@@ -707,6 +751,7 @@
     const back = () => (I ? realm(box, R, opts, I) : close());
     box.innerHTML = `<div class="rl hero">${SCENE}
       <div class="rl-top"><button class="gw-x rl-back" title="回境界">←</button><h2 class="hr-h">🏆 英雄榜</h2><button class="gw-x" title="關閉">✕</button></div>
+      <div class="hr-tip" style="max-width:480px;margin:12px auto -4px;font-size:13px;line-height:1.6;opacity:.9;text-align:center">有練習就會自動上榜，沒取名的顯示「無名修士」。<br>點自己那一列，可以改名或退出榜單。</div>
       <div class="hr-list hr-3"><div class="rl-note">讀取中…</div></div>
       <div class="hr-me"></div></div>`;
     box.querySelector(".rl-back").onclick = back;
@@ -739,12 +784,18 @@
       const subd = !rk && lsGet(heroK("realmHeroSub")) && (!r || r.status !== 200);
       if (subd) return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">已登榜</span></div><div class="hr-jt" style="font-size:12px;opacity:.75;margin-top:3px">這個榜開放後就會出現你的名次，數字會自動更新</div></div>`;
       const join = rk ? "" : `<div class="hr-join"><span>取暱稱</span><input class="hr-jn" maxlength="12" placeholder="不要用真名" value="${esc(nick0)}"><button class="rl-go hr-jb">登榜</button></div><div class="hr-jt" style="font-size:12px;opacity:.75;margin-top:3px;text-align:right">數字會自動更新，持續較勁</div><div class="hr-jm"></div>`;
+      const nk = rk ? r.me.nick : "", ed = rk ? `<div class="hr-ed" hidden><div class="hr-join"><span>暱稱</span><input class="hr-jn" maxlength="12" placeholder="不要用真名" value="${esc(AUTO_NICK.test(nk) ? "" : nk)}"><button class="rl-go hr-jb">改好了</button></div><div class="hr-jm"></div><button class="rl-mode hr-lv" style="margin-top:8px">退出榜單</button></div>` : "";
+      if (rk) return `<div class="hr-my hr-can" style="cursor:pointer"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">第 <b>${rk}</b> 名 ✏️</span></div>${ed}</div>`;
       return `<div class="hr-my"><div class="hr-my1"><span>👤 我</span><b>${(+v).toLocaleString()}</b><small>${unit}</small><span class="hr-myr">${rk ? `第 <b>${rk}</b> 名` : "還沒上榜"}</span></div>${join}</div>`;
     };
     async function fetchB(b) {
       let r; try { r = await Promise.race([opts.hero(b.k === "talent" ? { act: "top" } : { act: "top", board: b.k }), new Promise((z) => setTimeout(() => z({ status: 0 }), 12000))]); } catch (e) { r = { status: 0 }; }   // GM1225
       if (b.k !== "talent" && r && r.status === 200 && r.board !== b.k) r = { status: 404 };   // 雲端還沒改：回的是舊榜
       if (r && (r.status === 404 || r.status === 400 && r.error === "act")) r = { status: 404 };
+      if (b.k === "talent" && r && r.status === 200) {
+        const L = r.list || [], hid = (n) => L.slice(0, n).filter((x) => AUTO_NICK.test(x.nick)).length, m = r.me;
+        r = Object.assign({}, r, { list: L.filter((x) => !AUTO_NICK.test(x.nick)), me: m && !AUTO_NICK.test(m.nick) ? Object.assign({}, m, { rank: m.rank - hid(m.rank - 1) }) : null });
+      }
       got[b.k] = r; return r;
     }
     const cloudEst = () => { const r = got.talent, m = r && r.status === 200 && r.me, x = m && m.rank ? (r.list || [])[m.rank - 1] : null; return x && x.nick === m.nick && +x.est > 0 ? +x.est : null; };
@@ -765,7 +816,13 @@
         ${untested ? `<button class="rl-go hr-test">🔮 進入測靈石</button><div class="hr-tdesc">觸摸測靈石，測出你的天資</div>` : ""}</div>`;
     }
     function paint3() { list.innerHTML = BOARDS.map(cardHtml).join(""); bind3(); bindJoin(); const wp = list.querySelector(".hr-wkp"); if (wp) wkpBind(wp); }
+    const leave = async (b) => { if (!confirm("確定要退出榜單？退出後三個榜都看不到你，也不會自動再上榜。想回來，隨時可以再取名登榜。")) return; b.disabled = true; b.textContent = "退出中…"; if (!await heroLeave(opts)) { b.disabled = false; b.textContent = "還沒退出，請確認有網路再按一次"; return; } load(); };
     function bindJoin() {
+      list.querySelectorAll(".hr-can").forEach((m) => {   // 點自己那一列（榜上那列或「我」）→ 打開改名、退出
+        const open = (e) => { e.stopPropagation(); if (e.target.closest(".hr-ed")) return; const d = m.querySelector(".hr-ed"); d.hidden = !d.hidden; if (!d.hidden) d.querySelector(".hr-jn").focus(); };
+        m.onclick = open; const li = m.closest(".hr-b").querySelector("li.me"); if (li && !li.onclick) { li.style.cursor = "pointer"; li.onclick = open; }
+        m.querySelector(".hr-lv").onclick = (e) => { e.stopPropagation(); leave(e.currentTarget); };
+      });
       list.querySelectorAll(".hr-jb").forEach((bt) => {
         bt.onclick = async (e) => {
           e.stopPropagation();
@@ -773,9 +830,8 @@
           const a = first || got.total || got.week;
           if (a && a.noacc) { m.textContent = "要先建立帳號才能登榜。"; if (window.Sync && Sync.openLogin) Sync.openLogin(); else if (opts.login) opts.login(); return; }
           if (nick.length < 2) { m.textContent = "暱稱至少 2 個字。"; return; }
-          lsSet(heroK(HERO_NICK), nick); lsSet(heroK(HERO_OFF), "");
           bt.disabled = true; m.textContent = "上傳中…";
-          let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
+          const x = await heroJoin(R, opts, nick, (t) => { m.textContent = t; }, () => m.isConnected);
           bt.disabled = false;
           if (x && x.status === 200) { lsSet(heroK("realmHeroSub"), "1"); wkpSync(true); return load(); }
           m.textContent = x && x.status === 404 ? "這個榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請重新登入。"
@@ -796,16 +852,18 @@
         };
       });
     }
+    let tried = false;
     async function load() {
       paint3();
       await Promise.all(BOARDS.map((b) => fetchB(b).then(paint3)));
       first = got.talent;
+      if (!tried && got.total && got.total.status === 200 && !BOARDS.some((b) => got[b.k].me)) { tried = true; if (await heroAuto(R, opts) && box.contains(list)) { wkpSync(true); homeRank(opts, true); return load(); } }   // 還沒上榜：現在就放上去
       if (opts.heroBoard) { const el = list.querySelector(`.hr-b[data-b="${opts.heroBoard}"]`); opts = Object.assign({}, opts, { heroBoard: null }); if (el) el.click(); }   // 從上面「字」進來：直接展開修為榜（還沒開放就停在三格）
       paintMe(first && first.status === 200 ? first : null);
     }
     function paintMe(r) {
       const mine = r && r.me;
-      const nt = r && r.noacc;
+      const nt = r && r.noacc, on = BOARDS.map((b) => (got[b.k] || {}).me).find((m) => m && m.nick);   // 在任何一個榜上
       me.innerHTML = `<div class="hr-card">
         ${est == null && cloudEst() != null ? `<div>我的天資榜成績：<b>${rootOf(cloudEst()).n}</b>・${cloudEst().toLocaleString()} 字・目前第 <b>${mine.rank}</b> 名</div>
         <div class="rl-note" style="margin:4px 0 0">這是雲端記著的實力測驗成績，不用重考。</div>`
@@ -813,27 +871,26 @@
           : `<div>我的天資榜成績：<b>${rootOf(est).n}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
         <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
         ${nt ? `<div class="rl-note">要先登入才能上榜（只會顯示暱稱）。回到首頁，按「☁️ 建立帳號/登入帳號」。${/* LK4_20261227 */""}</div>` : `
-        ${mine ? `<div class="hr-open"><button class="rl-mode hr-show">改暱稱</button> <button class="rl-mode hr-leave">退出英雄榜</button></div>` : ""}
+        ${on ? `<div class="hr-open"><button class="rl-mode hr-show">改暱稱</button> <button class="rl-mode hr-leave">退出榜單</button></div>` : ""}
         <div class="hr-ask" hidden>
-          <div class="hr-form"><span class="hr-q">${mine ? "新的暱稱" : "登錄成績，請取暱稱"}</span><input class="hr-nick" maxlength="12" placeholder="2～12 字，不要用真名" value="${esc(mine ? mine.nick : nick0)}">
+          <div class="hr-form"><span class="hr-q">${on ? "新的暱稱" : "登錄成績，請取暱稱"}</span><input class="hr-nick" maxlength="12" placeholder="2～12 字，不要用真名" value="${esc(on ? (AUTO_NICK.test(on.nick) ? "" : on.nick) : nick0)}">
           <button class="rl-go hr-sub">確認</button></div></div>
-        <div class="rl-note hr-msg">${mine ? "成績不用自己按：每次打開境界頁會自動更新。" : ""}英雄榜只顯示暱稱、境界和字數，不會顯示代號或真名。</div>`}</div>`;
+        <div class="rl-note hr-msg">${on ? "成績不用自己按：每次打開境界頁會自動更新。" : ""}英雄榜只顯示暱稱、境界和字數，不會顯示代號或真名。</div>`}</div>`;
       const sh = me.querySelector(".hr-show");
       if (sh) sh.onclick = () => { me.querySelector(".hr-ask").hidden = false; me.querySelector(".hr-open").hidden = true; const n = me.querySelector(".hr-nick"); n.focus(); n.select(); };
       const sb = me.querySelector(".hr-sub");
       if (sb) sb.onclick = async () => {
         const nick = me.querySelector(".hr-nick").value.trim(), msg = me.querySelector(".hr-msg");
         if (nick.length < 2) { msg.textContent = "暱稱至少 2 個字。"; return; }
-        lsSet(heroK(HERO_NICK), nick); lsSet(heroK(HERO_OFF), "");
         sb.disabled = true; msg.textContent = "上傳中…";
-        let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
+        const x = await heroJoin(R, opts, nick, (t) => { msg.textContent = t; }, () => msg.isConnected);
         sb.disabled = false;
         if (x && x.status === 200) { wkpSync(true); return load(); }
         msg.textContent = x && x.status === 404 ? "英雄榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請回首頁重新登入。"
           : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? `資料不對：${x.error || ""}` : "上傳失敗，等一下再試。";
       };
       const lv = me.querySelector(".hr-leave");
-      if (lv) lv.onclick = async () => { if (!confirm("確定要退出英雄榜？（之後還可以再上榜）")) return; lsSet(heroK(HERO_NICK), ""); lsSet(heroK(HERO_OFF), "1"); try { await opts.hero({ act: "leave" }); } catch (e) {} load(); };
+      if (lv) lv.onclick = () => leave(lv);
     }
     load();
   }
@@ -965,7 +1022,7 @@
     return !(p.opts || []).length || !!((o.pz || []).length || o.rbd > 0 || (wkpMan() && wkpMan().awarded(p.wk)));
   };
   const wkpSame = (a) => !window.Sync || String(Sync.id || "").toLowerCase() === a.id;   // 這一頁手上的存檔是不是這個代號的
-  const wkpPost = async (a, o) => { const ab = window.AbortController ? new AbortController() : null, tm = ab && setTimeout(() => ab.abort(), 15e3);   // 網路卡住：15 秒就放棄，畫面不會關不掉
+  const wkpPost = async (a, o, ms) => { const ab = window.AbortController ? new AbortController() : null, tm = ab && setTimeout(() => ab.abort(), ms || 15e3);   // 網路卡住：15 秒就放棄，畫面不會關不掉
     try { const r = await fetch(WKP_API, { method: "POST", signal: ab ? ab.signal : undefined, headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ id: a.id, pw: a.pw }, o || {})) }); return r.ok ? await r.json() : null; } finally { clearTimeout(tm); } };
   let wkpBusy = false, wkpAt = 0, wkpList = [], wkpWho = "", wkpLater = false, wkpAgain = false;
   async function wkpSync(force) {   // 記下這週的分數，順便問有沒有還沒領的獎
