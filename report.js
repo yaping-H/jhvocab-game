@@ -33,6 +33,8 @@
   }
   // RPU1_20261227 幫手試用：練習中送的回報看不出是哪一題 → 帶上哪一組、哪一種練習、第幾題、哪個字
   function spot() {
+    const ov = document.querySelector('.gw-ov h2'); if (ov) return [ov.textContent.trim()];
+    if (document.body.classList.contains('exam-on')) { let h = ''; try { h = document.getElementById('examFrame').contentDocument.querySelector('h1, h2').textContent.trim(); } catch (e) { /* 別的網站嵌的讀不到 */ } return ['考卷', h]; }
     const vis = q => [...document.querySelectorAll(q)].find(o => o.getClientRects().length), tx = o => o ? o.textContent.replace(/[🔧✏️]/gu, '').replace(/\s+/g, ' ').trim() : '';
     const pr = vis('.pr');
     if (pr) return [tx(pr.querySelector('.pr-ttl')), tx(pr.querySelector('.pr-head > span:last-child')), tx(pr.querySelector('.pr-word'))];
@@ -65,7 +67,12 @@
 #rpFoot button { position:relative; background:none; border:1px solid #c9d6ee; border-radius:10px; padding:9px 16px; font:700 14px/1.2 sans-serif; color:#2f5fa8; cursor:pointer; }
 #rpFoot.slim { margin:0 auto; padding:0 !important; height:26px; }
 #rpFoot.slim button { border:0; padding:0 14px; height:26px; font-size:12px; }
-#rpBox { position:fixed; z-index:9600; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:12px; }
+.rp-strip { display:none; }
+.novel-full > .rp-strip { display:block; width:100%; height:26px; margin:0; padding:0; border:0; background:#eef3fb; font:700 12px/26px sans-serif; color:#2f5fa8; text-align:center; cursor:pointer; }
+.exam-wrap.novel-full:has(> .rp-strip) #examFrame, .novel-wrap.novel-full:has(> .rp-strip) #novelFrame { height:calc(100% - 26px) !important; }
+.rp-in { text-align:center; padding:6px 16px 24px; }
+.rp-in button { background:none; border:1px solid #c9d6ee; border-radius:10px; padding:9px 16px; font:700 14px/1.2 sans-serif; color:#2f5fa8; cursor:pointer; }
+#rpBox { position:fixed; z-index:2147483300; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; padding:12px; }
 @media (max-width:700px) { #rpBox { align-items:flex-start; padding-top:10vh; } }
 #rpBox .rp-card { background:#fff; color:#222; border-radius:16px; width:min(440px,100%); padding:16px; box-shadow:0 10px 30px rgba(0,0,0,.3); font:16px/1.5 sans-serif; }
 #rpBox h3 { margin:0 0 6px; font-size:18px; }
@@ -91,7 +98,7 @@
 #rpBox .rp-pt { color:#777; font-size:12px; line-height:1.4; margin:6px 0 0; }
 #rpAdmin .rp-ims { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
 #rpAdmin .rp-ims img { height:120px; max-width:160px; object-fit:cover; border:1px solid #bbb; border-radius:8px; cursor:zoom-in; }
-#rpBig { position:fixed; inset:0; z-index:9700; background:rgba(0,0,0,.85); overflow:auto; padding:12px; box-sizing:border-box; text-align:center; cursor:zoom-out; }
+#rpBig { position:fixed; inset:0; z-index:2147483301; background:rgba(0,0,0,.85); overflow:auto; padding:12px; box-sizing:border-box; text-align:center; cursor:zoom-out; }
 #rpBig img { max-width:100%; }
 #rpBox .rp-tip { color:#777; font-size:13px; margin:0 0 8px; }
 #rpHome { display:block; margin:10px auto 0; background:none; border:1px solid #c9d6ee; border-radius:10px; padding:6px 14px; font:700 14px sans-serif; color:#2f5fa8; cursor:pointer; }
@@ -137,6 +144,7 @@
   const inPrac = () => !!(document.querySelector('.cnr-play, .pr, #fc, .sp-full, .rd-in') || document.body.matches('.sp-full, .rd-in') || document.fullscreenElement || document.webkitFullscreenElement);
   const fsHost = () => { const f = document.fullscreenElement || document.webkitFullscreenElement; return f && f.tagName !== 'VIDEO' && f.tagName !== 'IFRAME' ? f : document.body; };   // 全螢幕時只看得到全螢幕那一塊：視窗跟著搬進去
   function mount() {
+    inlets();
     const app = document.getElementById('app'); if (!app) return;
     if (!el) {
       el = document.createElement('div'); el.id = 'rpFoot';
@@ -152,6 +160,24 @@
     const fs = document.querySelector('.fk-full #fkShop');   // 靈魚池整頁都是水，沒有最下面：放在「商店」旁邊同一排
     if (fs && !document.getElementById('rpFish')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'rpFish'; b.className = fs.className; b.style.position = 'relative'; b.textContent = '📮 意見箱'; b.onclick = () => open(); fs.after(b); }
   }
+  // RPB1_20261227 蓋滿畫面的地方看不到最下面那顆 → 各自放一個：考卷／全螢幕閱讀最下面一條、英雄榜和境界頁的最後面
+  function inlets() {
+    document.querySelectorAll('.exam-wrap.novel-full, .novel-wrap.novel-full').forEach(w => {
+      if (w.querySelector('.rp-strip')) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'rp-strip'; b.textContent = '📮 意見箱・回報問題'; b.onclick = () => open(); w.appendChild(b);
+    });
+    document.querySelectorAll('.gw-ov').forEach(o => {
+      if (o.querySelector('.rp-in')) return;
+      const d = document.createElement('div'); d.className = 'rp-in'; d.innerHTML = '<button type="button">📮 意見箱・回報問題</button>'; d.firstChild.onclick = () => open(); o.appendChild(d);
+    });
+  }
+  window.addEventListener('message', e => {
+    const t = e.data && e.data.type; if (t === 'wordshu-exam-view') return void setTimeout(inlets, 60);
+    if (t !== 'wordshu-report') return;
+    const f = document.getElementById('novelFrame'); if (!f || e.source !== f.contentWindow) return;   // 閱讀全螢幕裡的那顆：先離開全螢幕，不然看不到意見箱
+    const fs = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fs) { try { const q = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (q && q.catch) q.catch(() => {}); } catch (x) { /* */ } setTimeout(open, 350); } else open();
+  });
   const slimH = () => { mount(); return el && !el.hidden && el.classList.contains('slim') ? el.offsetHeight : 0; };
   // 首頁的入口
   function homeLink() {
@@ -195,24 +221,53 @@
     };
     if (v) { v.addEventListener('resize', f); v.addEventListener('scroll', f); } window.addEventListener('resize', f); f();
   }
-  let frz = 0;
+  // RPB1_20261227 程式直接播、沒放在畫面上的聲音（new Audio）也記著，才停得住
+  const loose = new Set();
+  { const P = HTMLMediaElement.prototype, play = P.play; P.play = function () { if (!this.isConnected) { if (loose.size > 30) loose.forEach(m => { if (m.paused) loose.delete(m); }); loose.add(this); } return play.apply(this, arguments); }; }
+  const tell = on => document.querySelectorAll('#novelFrame').forEach(f => { try { f.contentWindow.postMessage({ type: 'wordshu-hold', on }, '*'); } catch (e) { /* */ } });   // 閱讀的朗讀在內嵌的那一頁裡
+  let frz = 0, release = null;
   function freeze() {
+    histIn();
+    new MutationObserver((_, o) => { if (!boxNow()) { o.disconnect(); if (release) release(); } }).observe(boxNow().parentNode, { childList: true });
     if (frz) return;
     let btn = false; const med = new Set();
     const pb = () => [...document.querySelectorAll('.pr-quit, #cnrPause')].find(seen);
+    release = () => {
+      clearInterval(frz); frz = 0; release = null; histOut();
+      const b = pb(); if (btn && b && /繼續/.test(b.textContent)) b.click();
+      med.forEach(m => { if (m.paused && (m.isConnected || !btn)) { const q = m.play(); if (q && q.catch) q.catch(() => {}); } });
+      tell(false);
+    };
     const step = () => {
+      if (!boxNow()) return release && release();
       const b = pb();
-      if (boxNow()) {
-        if (b && /暫停/.test(b.textContent)) { b.click(); btn = true; }
-        document.querySelectorAll('video, audio').forEach(m => { if (!m.paused && !m.ended) { med.add(m); m.pause(); } });
-        return;
-      }
-      clearInterval(frz); frz = 0;
-      if (btn && b && /繼續/.test(b.textContent)) b.click();
-      med.forEach(m => { if (m.isConnected && m.paused) { const q = m.play(); if (q && q.catch) q.catch(() => {}); } });
+      if (b && /暫停/.test(b.textContent)) { b.click(); btn = true; }
+      [...document.querySelectorAll('video, audio'), ...loose].forEach(m => { if (!m.paused && !m.ended) { med.add(m); m.pause(); } });
+      tell(true);
     };
     frz = setInterval(step, 250); step();
   }
+  /* 手機返回鍵先關意見箱（RPB1_20261227）：打開時多放一筆歷史，按返回＝拿掉這一筆、關意見箱，後面那一頁完全不知道；
+     用按鈕關掉的話，自己把這一筆退掉。left＝退不掉、留在中間的那一筆（關掉的同時後面又換了頁），之後經過時自動跳過 */
+  let hs = 0, eat = 0, left = 0;
+  const skip = () => { eat = Date.now(); history.back(); };
+  function histIn() { if (hs) return; try { const id = Date.now(); history.pushState({ ...(history.state || {}), rpBox: id }, ''); hs = id; } catch (e) { /* */ } }
+  function histOut() { if (!hs) return; const id = hs; hs = 0; if (history.state && history.state.rpBox === id) skip(); else left = id; }
+  window.addEventListener('popstate', e => {
+    const id = e.state && e.state.rpBox;
+    if (eat && Date.now() - eat < 1500) { eat = 0; e.stopImmediatePropagation(); return; }
+    eat = 0;
+    if (hs) {
+      e.stopImmediatePropagation(); hs = 0;
+      const g = document.getElementById('rpBig'), b = boxNow();
+      if (g) g.remove(); else if (b) { const x = b.querySelector('.rp-no'); if (x) x.click(); else b.remove(); }
+      if (boxNow()) histIn();   // 剛才只關掉放大的圖，或正在送出：意見箱還開著
+      return;
+    }
+    if (!id) return;
+    if (id === left) { left = 0; setTimeout(skip, 0); return; }   // 從後面那一頁退回來：照常處理，再跳過這一筆
+    e.stopImmediatePropagation(); skip();   // 按「下一頁」回到關掉的意見箱：不要
+  }, true);
 
   function thanks(box, more) {
     const c = box.querySelector('.rp-card'); if (!c) return;

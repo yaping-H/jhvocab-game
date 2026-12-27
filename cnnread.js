@@ -2077,7 +2077,7 @@
   }
   // 蓋印的畫面還開著（QXMAP_20261225）：結算的倒數先停，收下以後自動接下去；中途按過暫停、捲動過就不自動
   let riteTill = 0;   // 馬上要出現的畫面（還沒畫出來）也算開著
-  const riteOn = () => Date.now() < riteTill || !!document.querySelector('.qx-rite');
+  const riteOn = () => Date.now() < riteTill || !!document.querySelector('.qx-rite, #rpBox');
   function riteHold(box, stopAuto) {
     let held = 0; const t0 = Date.now();
     const iv = setInterval(() => {
@@ -3220,6 +3220,7 @@
     const tick = () => {
       const el = document.getElementById('cvEndCd');
       if (!learn || me !== tok || box.hidden || !el || cd == null) return;
+      if (document.getElementById('rpBox')) { setTimeout(tick, 500); return; }   // RPB1_20261227 意見箱開著：倒數先停
       if (cd <= 0) { learn.click(); return; }
       el.textContent = `${cd} 秒後自動開始`;
       cd--; setTimeout(tick, 1000);
@@ -8091,7 +8092,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
             const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (!pass) { lmLastK = { d, l, k: st.k, t: Date.now() }; lmGo(d, l); } else nextPart(); };   // NV1_20261226 沒過：往下一站（這站不打勾）
             box.querySelector('#lmGx').onclick = go;
             { const gm = box.querySelector('#lmGm'); if (gm) gm.onclick = () => { if (busy) return; busy = true; clearTimeout(lmGT); lmOpen(d, l); }; }
-            let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (c <= 0) return go(); e2.textContent = `${c} 秒後${more ? '接著練' : '回學習地圖'}`; c--; lmGT = setTimeout(tk, 1000); };
+            let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (document.getElementById('rpBox')) { lmGT = setTimeout(tk, 500); return; } if (c <= 0) return go(); e2.textContent = `${c} 秒後${more ? '接著練' : '回學習地圖'}`; c--; lmGT = setTimeout(tk, 1000); };
             if (pass) tk();
           } };
         nextPart();
@@ -8111,7 +8112,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           let busy = false;
           const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (done) lmGo(d, l); else if (nx) { Gram.open(el, Gram._O(), nx); lmGramAuto(el); } else lmOpen(d, l); };
           box.querySelector('#lmGx').onclick = go;
-          let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (c <= 0) return go(); e2.textContent = `${c} 秒後${done ? '回學習地圖' : '接著練下一招'}`; c--; lmGT = setTimeout(tk, 1000); };
+          let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (document.getElementById('rpBox')) { lmGT = setTimeout(tk, 500); return; } if (c <= 0) return go(); e2.textContent = `${c} 秒後${done ? '回學習地圖' : '接著練下一招'}`; c--; lmGT = setTimeout(tk, 1000); };
           if (pass) tk();   // 沒過：停在這裡讓他選重考或往下
         } }, first);
       lmGramAuto(el);
