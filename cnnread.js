@@ -3670,6 +3670,7 @@ window.ZHP = window.ZHP || (() => {
     if (!document.getElementById('cvSents')) return;
     const me = ++tok;
     document.getElementById('cvTitle').textContent = sp ? `${sp.v.les.name}・第 ${sp.v.no} ${sp.v.vid !== sp.v.id && !sp.v.st ? '組' : '段'}｜${d.title}` : d.title;
+    if (sp && d.cut) { const t = document.getElementById('cvTitle'), a = document.createElement('span'), c = document.createElement('i'); a.textContent = t.textContent + ' '; c.className = 'cutT'; c.textContent = '精簡版'; a.appendChild(c); t.textContent = ''; t.appendChild(a); }   // FULL1_20261227
     if (sp) spFsBind();
     if (OW && !(sp && sp.data)) { if (d.mp4) OWNMP4[d.yt] = d.mp4; await ownLoad().catch(() => { /* */ }); }
     if (!d.les && OW) { const wk = [(ownWhere(id) || {}).deck].filter(k => k && dkMiss(k)); if (wk.length) { await Promise.all(wk.map(k => dkGet(k))); dkUse(wk); if (me !== tok) return; } }   // RSM1226
@@ -4367,7 +4368,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     const rng = sp && sp.v.vid !== sp.v.id ? [sp.v.t0 || 0, sp.v.t1 == null ? Infinity : sp.v.t1] : [-1, Infinity];
     const idx = d.sents.map((s, i) => i).filter(i => d.sents[i][1] >= rng[0] - 0.3 && d.sents[i][1] < rng[1] && spkWords(d.sents[i][3]).length);
     if (!idx.length) return null;
-    const tg = document.createElement('span'); tg.className = 'spk-tg'; tg.id = 'spkTg'; tg.innerHTML = '<button type="button" data-m="l"><i>🎧</i><b>聽讀</b></button><button type="button" data-m="s"><i>🎤</i><b>說讀</b></button>';   // LP3_20261227 兩種模式：聽讀｜說讀
+    const tg = document.createElement('span'); tg.className = 'spk-tg'; tg.id = 'spkTg'; tg.innerHTML = '<button type="button" data-m="l"><i>🎧</i><b>聽讀</b></button><button type="button" data-m="s"><i>🎤</i><b>說讀</b></button>' + (d.cut && sp && sp.lm ? '<button type="button" class="cutB" data-full="1"><b>看完整版</b></button>' : '');   // LP3_20261227 兩種模式：聽讀｜說讀
     const p = document.createElement('div'); p.className = 'spk-p'; p.id = 'spkP'; p.hidden = true;
     box.appendChild(tg); box.appendChild(p);
     const ctlV = () => { const c = p.closest('.cnr-vid') || box; return c.querySelector('video'); };   // BIG1_20261227 開場時把播放列藏起來，免得被兩顆鈕壓住
@@ -4376,7 +4377,8 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     try { new MutationObserver(() => { if (p.hidden) ctlBack(); }).observe(p, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) { /* */ }
     const S = { on: localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false, noSR: spkDeaf };
     const alive = g => me === tok && box.isConnected && (g == null || g === S.gen);
-    const drawTg = () => tg.querySelectorAll('button').forEach(b => { const on = (b.dataset.m === 's') === S.on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const toRd = () => { halt(); const on = sents.querySelector('.cv-s.on'); if (on) lmSetAt(sp.lm.d, sp.lm.l, { k: sp.lm.k, sn: +on.dataset.i }); lmHop(sp.lm.d, sp.lm.l, sp.v.no, 'rq', !!d.cut); };   // FULL1_20261227 先記住念到哪一句
+    const drawTg = () => tg.querySelectorAll('button').forEach(b => { if (b.dataset.full) { b.style.display = S.on ? 'none' : ''; return; } const on = (b.dataset.m === 's') === S.on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     const stopRec = () => { const r = S.rec; S.rec = null; if (r && SPK_IOS) spkLet(r); else if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
     const halt = () => { S.gen++; S.active = false; clearTimeout(S.autoT); stopRec(); recOff(); if (sp) sp.stopped = false; };
     const sentEl = i => sents.querySelector(`.cv-s[data-i="${i}"]`);
@@ -4405,7 +4407,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
       document.body.classList.toggle('spk-baron', S.on);
       const n = idx.length, left = st === 'e' ? 0 : Math.max(0, n - S.k - (st === 'p' ? 1 : 0));
       barE.classList.toggle('ok', !left);
-      if (!barE.firstChild) { barE.innerHTML = '<div class="t"><span></span><span class="bb"><button type="button" data-b="skip" hidden>⏭ 跳過</button>' + (sp && sp.lm ? '<button type="button" class="rd" data-b="read">📖 閱讀</button>' : '') + '</span></div><div class="g"><i></i></div>'; barE.onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'skip') return barSkip(); halt(); lmHop(sp.lm.d, sp.lm.l, sp.v.no, 'rq'); }; }
+      if (!barE.firstChild) { barE.innerHTML = '<div class="t"><span></span><span class="bb"><button type="button" data-b="skip" hidden>⏭ 跳過</button>' + (sp && sp.lm ? '<button type="button" class="rd" data-b="read">' + (d.cut ? '看完整版' : '📖 閱讀') + '</button>' : '') + '</span></div><div class="g"><i></i></div>'; barE.onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'skip') return barSkip(); toRd(); }; }
       barE.querySelector('span').innerHTML = left ? `還剩 <b>${left}</b> 句` : '✓ 全部念完了';
       if (!barE.querySelector('.spd')) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'spd'; sb.onclick = e => { e.stopPropagation(); spdMenu(sb); }; const bb = barE.querySelector('.bb'); if (bb) { bb.prepend(sb); spdSync(); document.body.classList.add('spd-1'); spTfit(); } }   // SPDW_20261227
       barE.querySelector('[data-b="skip"]').hidden = st !== 'a';   // 換你念的時候，影片上已經有「跳過」
@@ -4807,7 +4809,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
       if (a === 'redo') return redo(g);   // REC1_20261226
     };
     tg.onclick = e => {
-      e.stopPropagation(); const m = e.target.closest('[data-m]'); if (!m || (m.dataset.m === 's') === S.on) return;   // 已經是這個模式
+      e.stopPropagation(); if (e.target.closest('[data-full]')) return toRd(); const m = e.target.closest('[data-m]'); if (!m || (m.dataset.m === 's') === S.on) return;   // 已經是這個模式
       if (S.on) return toListen(S.active);   // 和「改成聽讀」同一件事
       S.on = true; localStorage.setItem(SPK_KEY, '1'); drawTg();
       try { player.pauseVideo(); } catch (err) { /* */ }
@@ -8828,6 +8830,8 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
      一課一份 anim/map/<k7a_l01>.json（放在單字術，另外兩個網站也讀這一份）：
      { t 英文題目, tz 中文題目, b 每一天從第幾段開始, s [[段, 開始秒, 結束秒, 英文]], z {段: 中文}, im [[秒, 圖]], w {字面: [單字, 中文]}, q [[第幾天, 英題, 英選項, 中題, 中選項, 答案, 英解, 中解, 原題號（-1＝新補的，不給金幣）]] } */
   const LM_HOST = OWN ? '' : 'https://wordshu.pages.dev/';
+  // FULL1_20261227 「精簡版」小標；聽讀時「看完整版」在圖片上「聽讀｜說讀」右邊（說讀時在「還剩 N 句」那一行）
+  { const st = document.createElement('style'); st.id = 'cutCss'; st.textContent = '.cutT{display:inline-block;font-style:normal;font-size:13px;font-weight:700;line-height:1.35;color:#8a5a14;background:#fff3d6;border:1px solid #f0c36d;border-radius:6px;padding:0 5px;vertical-align:1px;white-space:nowrap}.sp-full #cvTitle .cutT,body:not(.sp-full) .tdp-hd .cutT{display:none}@media(max-width:519px){.tdp-hd .cutT{font-size:11px;padding:0 2px;margin-left:-2px}.sp-full .spk-tg button.cutB{left:0;top:calc(100% + 5px);bottom:auto}.sp-vid:not(.sp-full) #cvTitle{box-shadow:56px 0 0 var(--card,#fff)}.sp-vid:not(.sp-full) .cv-play>#uiTg2{position:relative;z-index:9}}@media(max-width:519px),(orientation:landscape) and (max-height:520px){html[lang=en] body #spkBar#spkBar .bb button{font-size:13px;padding:3px 6px}html[lang=en] #cvTitle .cutT{display:none}html[lang=en] body:not(.sp-full) .tdp-hd .cutT{display:inline-block}}@media(orientation:landscape) and (max-height:520px){html[lang=en] body.sp-vid:not(.sp-full) #cvTitle#cvTitle{flex-wrap:wrap}}.spk-tg button.cutB{position:absolute;left:calc(100% + 6px);top:0;bottom:0;background:rgba(0,0,0,.66)}'; document.head.appendChild(st); }
   const lmStC = {};
   function lmStLoad(id) {
     if (!lmStC[id]) lmStC[id] = fetch(`${LM_HOST}${lmStDir(id)}/map/${id}.json`).then(r => { if (!r.ok) throw new Error('net'); return r.json(); }).then(x => fwMap(id, x)).catch(e => { delete lmStC[id]; throw e; });
@@ -8839,6 +8843,9 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     // SPKNEED_20261226 使用者 12-26「跟讀跟閱讀不是一模一樣…只有對話跟簡單敘述」：有劇本（sh）就念劇本，每一句自己就是一「段」；完整故事留給閱讀測驗
     const sh = lmStHs(S.sid) && X0.sh, X = sh ? { ...X0, s: sh.s, b: X0.b.map((x, i) => i + 1), im: sh.s.filter((s, i) => !i || s[6] !== sh.s[i - 1][6]).map(s => [s[1], s[6]]) } : X0;
     const D = X.b.length - 1, a = X.b[S.no - 1], b = X.b[S.no];
+    // FULL1_20261227 使用者「我剛看了雅思的跟讀，這是完整內容嗎，還是閱讀那裡有完整版」：這一段的劇本比原文短一成以上＝精簡版（差不多長的不標）
+    const nw = (x, p, q) => x.filter(s => s[0] >= p && s[0] < q).reduce((n, s) => n + (s[3].match(/[\u4e00-\u9fff]|[\p{Script=Latin}\d'’]+/gu) || []).length, 0);
+    const cut = !!sh && nw(X.s, a, b) < 0.9 * nw(X0.s, X0.b[S.no - 1], X0.b[S.no]);
     const byW = new Map(allP().map(w => [w.w.toLowerCase(), w])); if (/^elshort_/.test(S.sid)) for (const x of (DECKS().ele || {}).words || []) { const k = x.w.toLowerCase(); if (byW.has(k)) byW.set(k, { ...(allP().find(w => w.w === x.w) || byW.get(k)), w: x.w, zh: x.zh, kk: x.kk }); }   // 國小：字的寫法和中文照國小字庫（I 不會變小寫）
     const les = new Set(sh ? S.les.map(w => w.toLowerCase()) : S.les), words = {}, forms = {};
     const fg = fwSid(S.sid), tok = t => fg ? fwToks(t).filter(x => x[1]).map(x => x[1]) : t.toLowerCase().replace(/’/g, "'").match(/[a-z][a-z'-]*/g) || [];
@@ -8854,7 +8861,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     OWNMP4[vid] = `https://wordshu.pages.dev/${lmStDir(S.sid)}/audio/${sh ? sh.a : lmStCh(S.sid) + '.mp3'}`;
     { const z = sh ? sh.slow : X0.slow; if (z) OWNSLOW[vid] = `https://wordshu.pages.dev/${lmStDir(S.sid)}/audio/${z}`; }   // SLOW1_20261227
     if (/^(el|de|zh)short_/.test(S.sid)) { const g = (String(LM_JTH[(fg || 'ele') + '|' + l] || '').split('#')[1] || '').split(';').find(x => +x.split(':')[0] === S.no), t = g ? g.slice(g.indexOf(':') + 1).toLowerCase().split('~') : null; if (t) ws.splice(0, ws.length, ...ws.filter(x => t.includes(x.w.w.toLowerCase()))); }   // ELEQA_20261227 國小：字卡只放今天的 10 個字
-    return { ws, ...(sh ? { rg: [X.s.indexOf(mine[0]), X.s.indexOf(mine[mine.length - 1])] } : {}), d: { bar: lmBar(S.sid), ...(sh ? { old: 'st_' + S.sid } : {}), id: vid, yt: vid, title: X.tz, sents, forms, words, les: [...les], im: X.im.map(x => [x[0], `https://wordshu.pages.dev/${lmStDir(S.sid)}/img/${x[1]}`]) },
+    return { ws, ...(sh ? { rg: [X.s.indexOf(mine[0]), X.s.indexOf(mine[mine.length - 1])] } : {}), d: { bar: lmBar(S.sid), cut, ...(sh ? { old: 'st_' + S.sid } : {}), id: vid, yt: vid, title: X.tz, sents, forms, words, les: [...les], im: X.im.map(x => [x[0], `https://wordshu.pages.dev/${lmStDir(S.sid)}/img/${x[1]}`]) },
       v: { id: vid + '~' + S.no, tip: (X.pt || [])[S.no - 1], vid, no: S.no, title: X.tz, st: 1, pm: D, ri: mine.length ? [X.s.indexOf(mine[0]), X.s.indexOf(mine[mine.length - 1])] : null,   /* FX7_TDP1_20261226 */ t0: S.no > 1 && mine[0] ? Math.max(0, mine[0][1] - 0.4) : 0, t1: nx ? nx[1] - 0.3 : Infinity, les: { id: S.sid, name: l, les: l } } };
   }
   // 插圖跟著朗讀換
@@ -8913,14 +8920,15 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
 @media (min-width:900px){.rq{grid-template-columns:1.15fr 1fr;align-items:start}.rq-p{position:sticky;top:64px;max-height:calc(100vh - 90px);overflow:auto}}
 @media (max-width:480px){.rq-p,.rq-c{padding:12px 14px}.rq-p p{font-size:19px}}
 .rq-p p{font-size:23px}.rq-q{font-size:23px}.rq-o button{font-size:21px}.rq-h b{font-size:20px}@media (max-width:480px){.rq-p p{font-size:21px}.rq-q{font-size:22px}.rq-o button{font-size:20px}}   /* RQSEG_20261225 字放大 */`;
-  async function lmHop(d, l, no, to) {
+  let lmFull = false;   // FULL1_20261227 這次是按「看完整版」來的
+  async function lmHop(d, l, no, to, full) {
     const x = (await lmRoute(d, l)).find(s => to === 'rq' ? s.t === 'rq' && +s.no === +no : s.t === 'spk' && s.seg && s.seg.st && +s.seg.no === +no);
     if (!x) return toast(to === 'rq' ? '這一段沒有閱讀測驗' : '這一段沒有跟讀');
     if (to === 'rq') spFsExit();
-    lmRun(d, l, x);
+    lmFull = !!full; lmRun(d, l, x);
   }
   async function lmRqRun(d, l, st) {
-    stopRun(); const me = tok;   // 還在讀的時候就去做別的：不要蓋掉那個畫面
+    const full = lmFull; lmFull = false; stopRun(); const me = tok;   // 還在讀的時候就去做別的：不要蓋掉那個畫面
     let X; try { X = await lmStLoad(st.sid); } catch (e) { if (me !== tok) return; toast('讀不到短文，請檢查網路後再試一次'); return lmOpen(d, l); }
     if (me !== tok) return;
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
@@ -8932,7 +8940,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       const pg = N0 > 0 && L.length ? (/short_/.test(st.sid) ? 'hs/' + ({ ie: 'ie_', to: 'to_', jk: 'jk_', jn: 'jn_', lt: '', hl: 'hl_', sm: 'sm_', sy: 'sy_', dd: 'dd_', lv: 'lv_', lw: 'lw_', tf: 'tf_', el: 'el_', de: 'de_', zh: 'zh_' }[st.sid.slice(0, 2)] || '') + st.sid.replace(/^[a-z]+short_/, '') : 'anim/' + st.sid) : null;
       if (pg) {
         const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.filter(q => q[8] >= 0).map(q => q[8]).join(',')}${L.some(q => q[8] < 0) ? '&x=1' : ''}${fwSid(st.sid) === 'eld' && fwMean(fwSid(st.sid)) === 'en' ? '&mean=en' : ''}${uiEn() ? '&ui=en' : ''}`;
-        screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀測驗</b>${lmBar(st.sid) ? '<button type="button" class="lm-hop" id="lmSpk">🎤 跟讀</button>' : ''}</div><div class="novel-wrap"><iframe id="novelFrame" src="${src}" title="閱讀測驗" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
+        screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・${full ? '完整版' : '閱讀測驗'}</b>${lmBar(st.sid) ? `<button type="button" class="lm-hop" id="lmSpk">🎤 ${full ? (uiEn() ? 'Back' : '回跟讀') : '跟讀'}</button>` : ''}</div><div class="novel-wrap"><iframe id="novelFrame" src="${src}" title="閱讀測驗" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
         const bye = () => window.removeEventListener('message', onS);
         const onS = e => {
           const f = document.getElementById('novelFrame'), x = e.data || {};
@@ -9925,7 +9933,7 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     const shw = () => pre.forEach(e => { e.style.display = sp.tdpOpen ? '' : 'none'; });
     shw();
     const hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center';
-    hd.innerHTML = (/^sh_zhshort_l01/.test(sp.v.vid) ? ZHT.lg.replace('class="tn-lg"', 'class="tn-lg" style="flex:1 0 100%"') : '') + (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 ${/^sh_(el|de|zh|ie|to)short/.test(sp.v.vid) ? `第 ${N} 天，共 ${M} 天` : `今天第 ${N} 段，共 ${M} 段`}</b>` : '')
+    hd.innerHTML = (/^sh_zhshort_l01/.test(sp.v.vid) ? ZHT.lg.replace('class="tn-lg"', 'class="tn-lg" style="flex:1 0 100%"') : '') + (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 ${/^sh_(el|de|zh|ie|to)short/.test(sp.v.vid) ? `第 ${N} 天，共 ${M} 天` : `今天第 ${N} 段，共 ${M} 段`}${sp.data && sp.data.cut ? ' <i class="cutT">精簡版</i>' : ''}</b>` : '')
       + (pre.length ? `<button type="button" class="tdp-pre" style="font:inherit;font-size:16px;border:2px solid #dbe1ea;background:#fff;color:#4b5563;border-radius:12px;padding:6px 12px;min-height:40px;cursor:pointer"></button>` : '');
     const tb = hd.querySelector('.tdp-pre');
     const lab = () => { if (tb) tb.textContent = sp.tdpOpen ? `▾ 收起前面讀過的 ${pre.length} 句` : `▸ 前面讀過的 ${pre.length} 句（點開看）`; };
