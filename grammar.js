@@ -523,7 +523,7 @@ window.Gram = (() => {
         ex: [['A lot of food.', '很多食物。', 6], ['A few flies were flying around them.', '有幾隻蒼蠅在旁邊飛。', 4]],
         q: [['mc', 'Add a ___ salt.', ['little', 'few', 'many', 'lot'], '鹽不可數：a little。'], ['mc', 'A ___ flies were flying around.', ['few', 'little', 'much', 'lot'], 'flies 可數：a few。'], ['mc', 'There is a lot ___ food.', ['of', 'many', 'much', 'a'], 'a lot of。']],
         r: ['mc', 'I have a ___ friends in River City.', ['few', 'little', 'much', 'lot'], 'friends 可數：a few。'] }] },
-    { id: 'g7b_why', ic: '❓', name: '因由訣', sub: 'Why…? / because（康術另教 so）', forms: [
+    { id: 'g7b_why', ic: '❓', name: '因由訣', sub: 'Why…? / because（康練另教 so）', forms: [
       { n: '問為什麼：Why…?', p: '問原因：<b>Why</b>＋問句？ Why are you…? Why do you…?',
         ex: [['Why are you helping me?', '你為什麼幫我？', 3], ['Why can\'t you use a Way?', '你為什麼不能用法術？', 3]],
         q: [["mc","___ are you helping me?",["Why","Who","Which","What"],"問原因：Why。"], ['order', 'Why are you helping me?', 'Why＋are＋you…？'], ['mc', 'Why ___ you like pancakes?', ['do', 'does', 'are', 'is'], 'you 用 do。']],
@@ -2280,7 +2280,7 @@ window.Gram = (() => {
     { t: 'Which…? 問句', h: [7, 1, 3], k: [7, 1, 4], n: [7, 1, 4], id: 'g7b_which' },
     { t: 'How much（問價錢）、代名詞 one/ones', h: [7, 1, 3], k: [8, 1, 1], n: [8, 1, 5], id: 'g7b_cost' },
     { t: '可數／不可數名詞、How many / How much、量詞', h: [7, 1, 3], k: [7, 1, 4], n: [7, 1, 4], id: 'g7b_count' },
-    { t: 'Why…? / because（康術另教 so）', h: [7, 1, 4], k: [8, 0, 2], n: [8, 0, 2], id: 'g7b_why' },
+    { t: 'Why…? / because（康練另教 so）', h: [7, 1, 4], k: [8, 0, 2], n: [8, 0, 2], id: 'g7b_why' },
     { t: 'Whose…?、所有格代名詞 mine/yours…', h: [8, 0, 1], k: [7, 1, 3], n: [8, 1, 1], id: 'g7b_whose' },
     { t: '過去式：be 動詞、規則動詞、Did…?', h: [7, 1, 5], k: [7, 1, 5], n: [8, 0, 1], id: 'g7b_past' },
     { t: '不規則動詞過去式', h: [7, 1, 6], k: [7, 1, 6], n: [8, 0, 2], id: 'g7b_irr' },
@@ -2426,7 +2426,7 @@ window.Gram = (() => {
     { t: '複習：關係代名詞當主詞', n: [9, 1, 4], id: 'g9a_rel' },
     { t: '複習：關係代名詞當受詞', n: [9, 1, 4], id: 'g9a_relo' }
   ];
-  const VERS = { n: '南術', k: '康術', h: '翰術', l: '龍術（高中）' };
+  const VERS = { n: '南練', k: '康練', h: '翰練', l: '龍練（高中）' };
   const lesName = (v, a) => v === 'l' ? `高${'一二三'[a[0] - 10]}${'上下'[a[1]]} L${a[2]}` : `${a[0]}${'上下'[a[1]]} ${a[2] ? (v === 'h' ? 'U' : 'L') + a[2] : v === 'h' || v === 'n' ? 'Starter' : 'Get Ready'}`;
   const DAY = 864e5, today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
   const GAP = [1, 3, 7, 15, 30];   // 練熟以後隔幾天複習

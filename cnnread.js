@@ -80,8 +80,8 @@
   // 國中例句（2026-12-22 使用者「把網站做齊全」）：翰林／康軒沒有課文影片原句的字，用 AI 例句（用字不超過那一課；tools/make_jhex.py 產生）
   const JHEX_FILE = 'audio/jhex_2225719c.js';
   const BADZH = { nigger: 'n. 黑人（極度侮辱的歧視字）', negro: 'n. 黑人（過時的舊稱，會冒犯人）' };   // 歧視字的中文寫清楚（說明在下面 BADW）
-  // PUB1_20261227 使用者：分類名稱改成「翰術」這種（怕被誤以為是出版社官方）。要換名字改這張表；字庫 id、存檔不動
-  const PUBN = { '翰林': '翰術', '康軒': '康術', '南一': '南術', '龍騰': '龍術', '三民': '三術', '東大': '東術' }, pubN = s => String(s == null ? "" : s).replace(/翰林|康軒|南一|龍騰|三民|東大/g, m => PUBN[m]);
+  // PUB1_20261227 使用者：分類名稱改成「翰練」這種（怕被誤以為是出版社官方）。要換名字改這張表；字庫 id、存檔不動
+  const PUBN = { '翰林': '翰練', '康軒': '康練', '南一': '南練', '龍騰': '龍練', '三民': '三練', '東大': '東練' }, pubN = s => String(s == null ? "" : s).replace(/翰林|康軒|南一|龍騰|三民|東大/g, m => PUBN[m]);
   const PUBNOTE = '<p class="muted" style="font-size:12px;line-height:1.4;margin:0 0 6px;text-align:center">本站與各出版社無關，版本只用來對照課次</p>';
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};

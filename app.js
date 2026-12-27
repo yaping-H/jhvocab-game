@@ -1447,7 +1447,7 @@ function showStart() {
   if (window.WS_PLAY && window.RET_BACK) return RET_BACK();   // 單字術裡的遊戲頁（wordshu.pages.dev/play/）：沒有冒險版首頁，回單字術（2026-12-16 使用者）
   screen(`<button class="action pt-home" id="goTest"><h3>🎯 實力測驗</h3><p>3～5 分鐘測出你的單字量，測出你是什麼靈根，也告訴你該從哪一包開始背。</p></button>
   <button class="cnr-entry g-start-entry" id="startBtn"><span class="start-icon g-start-icon">Aa</span>
-    <span><b>國中英文單字王・冒險版</b><small>會考 2000 字・康術／翰術課本單字・請打開聲音（iPhone 靜音開關也要關掉）</small></span></button>
+    <span><b>國中英文單字王・冒險版</b><small>會考 2000 字・康練／翰練課本單字・請打開聲音（iPhone 靜音開關也要關掉）</small></span></button>
   ${window.Pron ? Pron.entryHtml() : ''}
   ${window.CnnRead ? CnnRead.entryHtml() : ''}`, { home: false });
   if (window.Pron) Pron.bindEntry();
