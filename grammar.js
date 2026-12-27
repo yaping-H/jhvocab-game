@@ -2442,7 +2442,9 @@ window.Gram = (() => {
   const due = m => m && m.ok && m.next && today() >= m.next;
   /*ui1222*/ // 2026-12-22 文法一次只看一冊（原本六冊接在一起，要捲九個畫面）；沒選過版本就跟著學習地圖／字庫現在用的課本
   const curLes = () => { try { return (window.CnnRead && CnnRead.lmCur && CnnRead.lmCur()) || {}; } catch (e) { return {}; } };
-  const verOf = g => { if (g.ver) return g.ver; const M = { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l' }; let dk = ''; try { dk = localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } return M[curLes().d] || M[dk] || (window.SITE && SITE.own ? 'h' : 'k'); };
+  const lkKey = () => { const c = curLes(); return (c.d || '') + '|' + (c.l || ''); };   // LK1_20261227 文法跟著現在這一課：自己在這裡換的版本、冊，只算到換課為止
+  let lkBk = null; const lkSee = () => { const k = lkKey(); if (lkBk !== null && lkBk !== k) for (const v of Object.keys(bkSel)) delete bkSel[v]; lkBk = k; };
+  const verOf = g => { const M = { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l' }; let pin = ''; try { pin = localStorage.getItem('grPin') || ''; } catch (e) { /* */ } if (g.ver && (pin === lkKey() || !M[curLes().d])) return g.ver; let dk = ''; try { dk = localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } return M[curLes().d] || M[dk] || (window.SITE && SITE.own ? 'h' : 'k'); };
   const bkOf = (v, m) => { const x = LIST.find(y => y.id === m.id && y[v]); return x ? x[v][0] + '|' + x[v][1] : ''; };
   const bkName = k => { const [a, b] = k.split('|').map(Number); return (a >= 10 ? '高' + '一二三'[a - 10] : '七八九'[a - 7]) + '上下'[b]; };
   const bkSel = {};
@@ -2524,7 +2526,7 @@ window.Gram = (() => {
     setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 2200);
   }
   function home() {
-    const g = st(), L = lvl(), v = verOf(g);
+    lkSee(); const g = st(), L = lvl(), v = verOf(g);
     const rows = LIST.filter(x => x[v]).sort((a, b) => a[v][0] - b[v][0] || a[v][1] - b[v][1] || a[v][2] - b[v][2] || LIST.indexOf(a) - LIST.indexOf(b));
     const bks = [...new Set(rows.map(x => x[v][0] + '|' + x[v][1]))], bk = bks.includes(bkSel[v]) ? bkSel[v] : (bkSel[v] = bkDef(v, bks, rows, g));
     const bkDue = new Set(rows.filter(x => x.id && due(g.m[x.id])).map(x => x[v][0] + '|' + x[v][1]));
@@ -2554,7 +2556,7 @@ window.Gram = (() => {
     root.querySelectorAll('[data-cg]').forEach(b => (b.onclick = () => playCatch(v, b.dataset.cg.split('.').map(Number), home)));
     root.querySelectorAll('[data-gbk]').forEach(b => (b.onclick = () => { bkSel[v] = b.dataset.gbk; home(); }));
     root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; g2.qmv = 2; O.set(g2); home(); }));
-    root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; O.set(g2); home(); }));
+    root.querySelectorAll('.gr-ver [data-v]').forEach(b => (b.onclick = () => { const g2 = st(); g2.ver = b.dataset.v; try { localStorage.setItem('grPin', lkKey()); } catch (e) { /* */ } O.set(g2); home(); }));
   }
   const FUN_GAMES = false;   // 2026-12-24 使用者「遊戲按鈕先拿掉」：純玩遊戲的入口先藏起來，要放回來改成 true（遊戲、最高分、獎勵都沒動）
   /*catch1223*/ // 接答案（2026-12-23 使用者的朋友 KATE 的點子「答案從天而降，答錯三題就結束」）：每課一局 10 題，遊戲本體在 catch.js
@@ -2717,7 +2719,7 @@ window.Gram = (() => {
     let tm = setInterval(() => { if (!n.isConnected) return clearInterval(tm); if (document.hidden || document.querySelector('.modal.show,dialog[open],.qx-rite') /* RITEHOLD_20261225 */) return; if (--k > 0) return show(); stop(); b.click(); }, 1000);
     ['pointerdown', 'wheel', 'keydown'].forEach(t => document.addEventListener(t, stop, { once: true, passive: true }));
   }
-  function openMove(m) { const g0 = st(), v0 = verOf(g0), k0 = bkOf(v0, m); if (k0) bkSel[v0] = k0; const r = g0.m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m, !r.ok); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
+  function openMove(m) { lkSee(); const g0 = st(), v0 = verOf(g0), k0 = bkOf(v0, m); if (k0) bkSel[v0] = k0; const r = g0.m[m.id] || {}; r.at > 0 ? (r.at >= m.forms.length ? review(m) : form(m, r.at)) : learn(m, !r.ok); }   // 2026-12-20 使用者：點進一招先列出所有式（大字、一式一條）
   // 2026-12-20 使用者「一個訣做完也要直接自動跳下一個訣」：照目前版本的課次順序，找下一個還沒練熟的招式
   function nextMove(m) {
     const g = st(), v = verOf(g);

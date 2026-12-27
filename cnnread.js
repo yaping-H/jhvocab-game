@@ -706,12 +706,63 @@
   const ngObj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
   const ngMark = () => { try { const m = JSON.parse(localStorage.getItem('cnrNgA') || 'null'); return m && typeof m === 'object' ? { a: m.a || '', t: ngObj(m.t) } : null; } catch (e) { return null; } };   // { a: 帳號, t: { 字庫: 這台套用到的時間 } }
   const ngList = s => Object.entries(ngObj(s.ngp)).filter(([, v]) => Array.isArray(v) && +v[2] > 0 && +v[2] < Date.now() + 864e5);
-  function ngPut(dk, l, g) {
+  function ngPut(dk, l, g, auto) {   // LK1_20261227 auto＝背著背著自己接到下一課（不是他選的）：第 4 格留著上次「選」的時間，地圖照那個時間比
     dk = dk || '';
-    const s = load(), m = ngMark() || { t: {} }, t = Math.max(Date.now(), ...ngList(s).map(([, v]) => +v[2] + 1));   // 兩台時鐘差一點：後選的一定比較新
-    s.ngp = { ...ngObj(s.ngp), [dk]: [l || '', +g || 0, t] }; save(s);
+    const s = load(), m = ngMark() || { t: {} }, t = Math.max(Date.now(), ...ngList(s).map(([, v]) => +v[2] + 1), lkC(s) + 1), o = ngTop(s), ch = auto && o && o[0] === dk ? lkT(o[1]) : 0;   // 兩台時鐘差一點：後選的一定比較新
+    s.ngp = { ...ngObj(s.ngp), [dk]: [l || '', +g || 0, t, ...(ch ? [ch] : [])] }; save(s);
     localStorage.setItem('cnrNgA', JSON.stringify({ a: ngAcc(), t: { ...m.t, [dk]: t } }));
     if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+  }
+  /* LK1_20261227 地圖、今日、單字連動（2026-12-27 使用者）
+     單字／今日選的在 s.ngp（最新那一個），地圖選的在 s.lmap.cur。cur.c＝「換到這一課」的時間（在同一課裡做站不會變；cur.t 照舊是最後動的時間）。
+     每次打開清單、畫地圖時比一次：誰後選的，另一邊就跟著換。時間照抄過去，不寫現在時間 → 兩台裝置算出來一樣，不會互相蓋來蓋去。
+     只動「現在在哪」：每一課的進度（lmap.L）、做到一半的地方、複習時鐘、獎勵都不碰。沒有地圖的字庫（多益、會考…）：地圖留在原地。 */
+  const lkL = l => String(l || '').replace(/-\d+$/, '');   // 「七上 第 1 課-4」（會考加強…）跟「七上 第 1 課」是同一課
+  const lkC = s => { const c = +(((s.lmap || {}).cur) || {}).c || 0; return c < Date.now() + 864e5 ? c : 0; };
+  const lkM2W = (d, l) => (d === 'tfn3' ? ['tfb', l.replace('章', '課')] : isTfn(d) ? null : [d, l]);   // 托福普通版的地圖 ↔ 字庫「托福・另一個林雨安」
+  const lkW2M = (dk, l) => (dk === 'tfb' ? (lmTfnOn() ? ['tfn3', lkL(l).replace('課', '章')] : null) : LM_DECKS[dk] && !isTfn(dk) ? [dk, lkL(l)] : null);
+  const ngTop = s => ngList(s).sort((x, y) => y[1][2] - x[1][2])[0], lkT = v => (+v[3] > 0 && +v[3] < +v[2] ? +v[3] : +v[2]);   // 最新的那個字庫；「選」的時間
+  function lkCur(s, d, l) {   // 地圖的「現在這一課」：換了課才算新選的；以前的存檔沒有 c，同一課裡做站也不要變出來
+    const o = s.lmap.cur || {}, n = Date.now(), same = o.d === d && o.l === l, c = same ? +o.c || 0 : Math.max(n, ...ngList(s).map(([, v]) => +v[2] + 1));
+    return { d, l, t: n, ...(c ? { c } : {}) };
+  }
+  function lkLes(s, v) {   // 這個字庫的地圖上次走到哪一課
+    const L2 = lmLesList(v), ll = localStorage.getItem('lmLastL:' + v), jl = lkL(localStorage.getItem('cnrJhLes:' + v)), lr = Object.entries((s.lmap || {}).L || {}).filter(([k]) => k.startsWith(v + '|') && L2.includes(k.slice(v.length + 1))).sort((x, y) => ((y[1] || {}).t || 0) - ((x[1] || {}).t || 0))[0];
+    return L2.includes(ll) ? ll : lr ? lr[0].slice(v.length + 1) : L2.includes(jl) ? jl : L2[0];
+  }
+  function lkSync() {   // 回傳 true＝改了單字那邊（要再 ngPull 一次）
+    try {
+      const s = load(), M0 = (s.lmap || {}).cur, M = M0 && M0.d && M0.l ? M0 : null, W = ngTop(s);
+      const mw = M && lkM2W(M.d, M.l), wm = W && lkW2M(W[0], W[1][0]), past = t => (+t > 0 && +t < Date.now() + 864e5 ? +t : 0);
+      if (!M && !W) return false;
+      const same = M && wm && M.d === wm[0] && M.l === wm[1], go = () => { save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon(); };
+      const wt = W ? lkT(W[1]) : 0, tm = M ? lkC(s) || (wm || !W ? past(M.t) : 0) : 0;   // 以前的存檔沒有 c：兩邊都有地圖才比最後動的時間；單字在背多益之類的就不要動
+      if (same) { if (!lkC(s)) { s.lmap.cur = { ...M, c: wt }; go(); } return false; }
+      if (W && wt >= tm) {   // 單字／今日後選的 → 地圖跟著
+        if (!wm || (wt === tm && +W[1][3])) return false;   // 時間一樣又是自己接下去的：地圖留在他選的那一課
+        const [d, l0] = wm, LL = lmLesList(d); if (!LL.length) return false;   // 還沒載好：下次再比
+        let l = l0; if (!LL.includes(l)) { if (l && M && M.d === d) return false; l = M && M.d === d ? M.l : lkLes(s, d); if (!l) return false; }   // 這一課地圖上沒有（例如還沒上的章）、或只換了字庫沒選課
+        s.lmap = s.lmap || {}; s.lmap.L = s.lmap.L || {};
+        try { if (M) localStorage.setItem('lmLastL:' + M.d, M.l); localStorage.setItem('lmLastL:' + d, l); } catch (e) { /* */ }
+        let c = wt; const w2 = !l0 && lkM2W(d, l);   // 單字那邊還沒有課：寫成地圖這一課，兩邊才會一樣
+        if (w2) { c = +W[1][2] + 1; s.ngp = { ...ngObj(s.ngp), [w2[0]]: [w2[1], 0, c] }; }
+        s.lmap.cur = { d, l, t: Math.max(c, M ? past(M.t) + 1 : 0), c }; go();
+        return !!w2;
+      }
+      if (!mw || (!W && !lkC(s) && localStorage.getItem('cnnDeck') != null)) return false;   // 地圖後選的 → 單字、今日跟著
+      const [dk, l] = mw, D = DECKS()[dk]; if (!D || !tm) return false;
+      if (!dkMiss(dk) && !(D.words || []).some(x => lkL(x.les) === l)) return false;
+      const o = ngObj(s.ngp)[dk], sl = Array.isArray(o) && lkL(o[0]) === l, t2 = Math.max(tm, W ? +W[1][2] + 1 : 0);
+      s.ngp = { ...ngObj(s.ngp), [dk]: [sl ? o[0] : l, sl ? +o[1] || 0 : 0, t2, ...(t2 > tm ? [tm] : [])] };
+      if (!lkC(s)) s.lmap.cur = { ...M, c: tm };
+      go(); return true;
+    } catch (e) { console.warn('lkSync', e); return false; }
+  }
+  const lkAll = () => { ngPull(); if (lkSync()) ngPull(); };
+  function lkSet(dk, l) {   // 在別的地方選了單字的課（影片看完「開始背」、篩字選卷）：同一課就留著背到哪一組
+    const g = lkL(localStorage.getItem('cnrJhLes:' + dk)) === lkL(l) ? +localStorage.getItem('cnrGrpAt:' + dk) || 0 : 0;
+    localStorage.setItem('cnrJhLes:' + dk, l); if (!g) localStorage.removeItem('cnrGrpAt:' + dk);
+    ngPut(dk, l, g);
   }
   function ngGuess(s, at) {   // 舊存檔沒有 ngp：最後一天背的字，看是哪個字庫、哪一組（這台之後自己選過就不用）
     const L = s.learn || {}, d = Object.keys(L).filter(k => (L[k] || []).length && k <= ymd()).sort().pop(), t = d ? new Date(d + 'T00:00:00').getTime() : 0; if (!(t > at)) return null;
@@ -725,13 +776,14 @@
     try {
       const s = load(), D = DECKS(), acc = ngAcc(); let m = ngMark();
       if (m && m.a && m.a !== acc) {   // 換人了：上一個人選的不要留給下一個人
-        for (const k of Object.keys(localStorage)) if (/^(cnnDeck(T|Last|LastT)?$|cnrGrpAt:|cnrJhLes:|cnrPackPick2:)/.test(k)) localStorage.removeItem(k);
+        for (const k of Object.keys(localStorage)) if (/^(cnnDeck(T|Last|LastT)?$|cnrGrpAt:|cnrJhLes:|cnrPackPick2:|lmLastL:|cvLk$|grPin$)/.test(k)) localStorage.removeItem(k);
         m = null;
       }
       m = { a: acc, t: (m || {}).t || {} };
       const all = ngList(s), ok = ([k]) => !k || (D[k] && ((D[k].words || []).length || dkMiss(k)));
       let E = all.filter(ok), guess = false;
-      if (!all.length) { const x = ngGuess(s, localStorage.getItem('cnnDeck') != null ? +localStorage.getItem('cnnDeckT') || 1 : 0); if (x) { E = [x]; guess = true; } }
+      const pk = all.length && all.every(([, v]) => +v[2] <= 2) && localStorage.getItem('cnrPk') || '', old = pk && Object.keys(s.learn || {}).some(k => k < pk && (s.learn[k] || []).length);   // LK1_20261227 只有第一次的選單選的，可是登入後看到更早以前背過的字：照以前背到的地方
+      if (!all.length || old) { const x = ngGuess(s, old ? 2 : localStorage.getItem('cnnDeck') != null ? +localStorage.getItem('cnnDeckT') || 1 : 0); if (x) { E = [x]; guess = true; } }
       E.sort((x, y) => x[1][2] - y[1][2]);
       const top = E[E.length - 1];
       for (const [k, v] of E) {
@@ -3182,7 +3234,7 @@
       // 開始背：到「單字庫」選好這一課，按「▶ 開始背單字」（從這課還沒背的組開始）
       Speech.unlock();
       localStorage.setItem('cnnDeck', w.deck);
-      localStorage.setItem('cnrJhLes:' + w.deck, w.ls.les);
+      lkSet(w.deck, w.ls.les);   // LK1_20261227
       toList('', 'new');
       for (let t = 0; t < 50; t++) {
         await sleep(100);
@@ -3330,6 +3382,11 @@
     let lv = levels.find(l => l.id === localStorage.getItem('cvOwnLv')) || levels[0];
     const books = () => lv.books.filter(b => (b.lessons || []).length);
     let bk = books().find(b => b.id === localStorage.getItem('cvOwnBk')) || books()[0];
+    try {   // LK1_20261227
+      const c = (load().lmap || {}).cur || {}, W = ngTop(load()), wd = W ? W[0] : c.d, wl = W ? lkL(W[1][0]) : c.l, key = wd + '|' + wl;
+      if (wd && wl && localStorage.getItem('cvLk') !== key) for (const L of levels) { if ((L.deck || (L.id === 'jh' ? 'jhh' : '')) !== wd) continue; const b = (L.books || []).find(x => (x.lessons || []).some(y => y.les === wl)); if (!b) continue;
+        lv = L; bk = b; localStorage.setItem('cvOwnLv', L.id); localStorage.setItem('cvOwnBk', b.id); localStorage.setItem('cvLesOpen:' + b.id, b.lessons.find(y => y.les === wl).id); localStorage.setItem('cvLk', key); break; }
+    } catch (e) { /* */ }
     // 版本選單多一個「高中小說(龍騰)」（2026-12-17 使用者）：目錄裡還沒有這類影片時，選了就說還在做
     const NOVEL = '國高中小說(依課次/版本)';
     let novel = false;
@@ -4861,7 +4918,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (OWN && /[?&]tv=1/.test(location.search) && !sessionStorage.getItem('tvRt')) { sessionStorage.setItem('tvRt', '1'); tab = 'today'; }   // 從冒險版／一般版的「今天的影片」卡片過來：先到今日任務   // 第一次來的人：先到跟讀（第一步，2026-12-21 使用者）；老用戶停在上次的分頁／今日任務
     localStorage.setItem(TABKEY, tab);
     if (dkHold(msg, tab)) return;   // RSM1226
-    if (tab === 'today' || tab === 'new') { ngPull(); if (dkHold(msg, tab)) return; }   // NGP1226 別台（冒險版…）背到哪裡：比這台新就接過來
+    lkAll(); if (dkHold(msg, tab)) return;   // LK1_20261227 每個分頁都先對一次
+      // NGP1226 別台（冒險版…）背到哪裡：比這台新就接過來
     if (tab === 'novel' && !OWN) tab = 'today';
     _dkP = tab === 'map' ? String(((load().lmap || {}).cur || {}).d || '') : '';   // FX7_DKL_20261226
     if (tab === 'vid') { css(); loadYT(); return showVids(msg, headHtml(tab)); }
@@ -5049,7 +5107,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           : `<p style="margin:0"><b>這一段和後面都篩完了 👏</b></p>`;
         const g = document.getElementById('cnrScrGo'), lgo = document.getElementById('cnrLesGo');
         if (g && lgo) (document.getElementById('cnrModeRow') || lgo).before(g);   // 「篩選要背的字」放在「▶ 開始背單字」上面（2026-12-17 使用者）
-        if (g) g.onclick = () => { localStorage.setItem('cnrJhLes:' + dk, b.les); screenDeck(dk, Infinity, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
+        if (g) g.onclick = () => { lkSet(dk, b.les); screenDeck(dk, Infinity, n => showList(n ? `加進 ${n} 個新字，可以開始背了` : '', 'new'), l); };
       };
       lsel2.addEventListener('change', paintScr);
       lsel2.addEventListener('change', () => { const b = bs[+lsel2.value]; if (b) localStorage.setItem('cnrPackPick2:' + dk, b.les); });   // 自己選的包：之後都先開這包
@@ -5217,7 +5275,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide');
     const g0 = p.groups[k];
     _dkP = dkCtx(p, g0);   // FX7_DKL_20261226
-    if (p.mode === 'all' && !p.lm && g0.b.jh && g0.ids[0]) { localStorage.setItem('cnrJhLes:' + g0.b.deck, g0.b.les); localStorage.setItem('cnrGrpAt:' + g0.b.deck, String(g0.ids[0])); ngPut(g0.b.deck, g0.b.les, g0.ids[0]); }   // NEXTGRP1226 今日任務從這組往後接
+    if (p.mode === 'all' && !p.lm && g0.b.jh && g0.ids[0]) { localStorage.setItem('cnrJhLes:' + g0.b.deck, g0.b.les); localStorage.setItem('cnrGrpAt:' + g0.b.deck, String(g0.ids[0])); ngPut(g0.b.deck, g0.b.les, g0.ids[0], 1); }   // NEXTGRP1226 今日任務從這組往後接
     stopRun();
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => allP().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
@@ -6647,9 +6705,96 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 
   /* ---------- 手機的「上一頁」：字卡 → 列表 → 首頁（不會直接離開網站） ---------- */
   let depth = 0, pending = null;   // 0＝不在 CNN，1＝列表，2＝字卡
+  // LK1_20261227 第一次按「開始」：你想背什麼？（只問一次；背過、選過、走過地圖的人都不會看到）
+  const LK_BG = `<div class="lk-bg" aria-hidden="true"><svg class="lk-hill" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 40Q25 5 55 32T100 18V100H0z" fill="#d3edbf"/><path d="M0 66Q35 40 65 62T100 52V100H0z" fill="#c0e4a8"/></svg></div>`;
+  const LK_BGCSS = `.lk-bg{position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,#bfe8fb 0,#e4f6ee 240px,#f3faef 330px,#e4f4da 100%)}.lk-hill{position:absolute;left:0;right:0;bottom:0;width:100%;height:250px}`;
+  const PK_IC = {jh:['#e3f2ff','<svg viewBox="0 0 40 40"><path d="M9 16c0-6 4-9 11-9s11 3 11 9v15a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4z" fill="#4dabf7"/><path d="M15 7V5a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v2" stroke="#2b7fc9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="13" y="21" width="14" height="9" rx="2.500" fill="#fff"/><path d="M14 14h12" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'],sh:['#e8f7e0','<svg viewBox="0 0 40 40"><path d="M20 8L2 16l18 8 18-8z" fill="#3aa65a"/><path d="M9 21v8c3 3 7 4 11 4s8-1 11-4v-8l-11 5z" fill="#6cc585"/><path d="M35 17v11" stroke="#3aa65a" stroke-width="2.500" stroke-linecap="round"/></svg>'],toeic:['#fff1dc','<svg viewBox="0 0 40 40"><rect x="4" y="13" width="32" height="21" rx="4" fill="#ffa23f"/><path d="M15 13V9a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v4" stroke="#dd7413" stroke-width="3" fill="none"/><path d="M4 22h32" stroke="#fff" stroke-width="2.500"/><rect x="17" y="19" width="6" height="6" rx="1.500" fill="#fff"/></svg>'],tf:['#f0eafe','<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#a98bf5"/><path d="M5 20h30M20 5c-10 9-10 21 0 30M20 5c10 9 10 21 0 30" stroke="#fff" stroke-width="2.200" fill="none"/></svg>'],ielts:['#ffe6ec','<svg viewBox="0 0 40 40"><path d="M5 9a4 4 0 0 1 4-4h22a4 4 0 0 1 4 4v15a4 4 0 0 1-4 4H19l-8 7v-7H9a4 4 0 0 1-4-4z" fill="#f0718f"/><path d="M12 13h16M12 20h10" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>'],gre:['#ddf5f1','<svg viewBox="0 0 40 40"><path d="M10 5h20v11a10 10 0 0 1-20 0z" fill="#2bb3a3"/><path d="M10 8H4c0 7 2 10 7 11M30 8h6c0 7-2 10-7 11" stroke="#2bb3a3" stroke-width="2.800" fill="none"/><path d="M20 26v5" stroke="#1d8b7e" stroke-width="4"/><rect x="11" y="30" width="18" height="5" rx="2" fill="#1d8b7e"/><path d="M20 9l1.800 3.700 4 .6-2.900 2.800.7 4-3.600-1.900-3.600 1.900.7-4-2.900-2.800 4-.6z" fill="#fff"/></svg>']};
+  const PK_CSS = LK_BGCSS + `.lkp{max-width:560px;margin:0 auto;padding:0 2px 110px;color:#4a3210}.lkp-top{display:flex;justify-content:space-between;align-items:center;min-height:44px}.lkp-top button{border:0;background:none;color:#1c6fc4;font:inherit;font-size:16px;font-weight:700;padding:8px 4px;min-height:44px;cursor:pointer}.lkp-top span{color:#4a3210;font-weight:600}
+.lkp-hi{display:flex;align-items:center;gap:14px;margin:4px 0 14px}.lkp-hi svg{width:84px;height:90px;flex:none}.lkp-hi div{background:#fff;border-radius:20px;padding:12px 18px;position:relative;box-shadow:0 3px 0 #0000000d}.lkp-hi div:before{content:"";position:absolute;left:-10px;top:50%;margin-top:-9px;border:9px solid transparent;border-left:0;border-right:11px solid #fff}.lkp-hi b{display:block;font-size:24px;font-weight:900;line-height:1.3}.lkp-hi small{font-size:14px;color:#6b4d2c;line-height:1.4;display:block}
+.lkp-g{display:grid;grid-template-columns:1fr 1fr;gap:12px}.lkp-c{display:block;text-align:left;border-radius:20px;background:#fff;border:2px solid #fff;box-shadow:0 4px 0 #0000000f;padding:12px;min-height:98px;font:inherit;color:inherit;cursor:pointer}.lkp-c span{display:flex;align-items:center;gap:10px;margin-bottom:7px}.lkp-c i{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:none}.lkp-c i svg{width:32px;height:32px}.lkp-c b{display:block;font-size:22px;font-weight:900;line-height:1.25}.lkp-c small{color:#6b5a45;font-size:13px;line-height:1.4;display:block}
+.lkp-r{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin-top:12px;background:#fffffff0;color:inherit;border:0;border-radius:16px;box-shadow:0 3px 0 #0000000d;padding:12px 16px;min-height:52px;font:inherit;font-size:16px;font-weight:700;text-align:left;cursor:pointer}.lkp-r small{color:#6b5a45;font-weight:400;font-size:14px}
+.lkp-card{background:#fff;border-radius:22px;padding:16px;box-shadow:0 4px 0 #0000000d}.lkp-h{font-weight:700;margin:16px 0 8px;font-size:15px}.lkp-card>.lkp-h:first-child{margin-top:0}.lkp-b{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.lkp-b.six{grid-template-columns:repeat(6,1fr)}.lkp-b button{border:2px solid #f0dfc4;background:#fffaf2;color:inherit;border-radius:14px;min-height:46px;padding:4px;font:inherit;font-size:17px;font-weight:700;cursor:pointer}.lkp-b button.on{background:#2f7fdc;border-color:#2f7fdc;color:#fff}.lkp .muted{text-align:left!important;margin:7px 0 0!important}.lkp-sub{color:#6b5a45;font-size:15px}
+.lkp-go{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(#c0e4a800,#c0e4a8 45%)}.lkp-go button{display:block;width:100%;max-width:560px;margin:0 auto;border:0;border-radius:20px;color:#fff;background:linear-gradient(180deg,#ffa94d,#f76707);box-shadow:0 5px 0 #c2410c;font:inherit;font-size:21px;font-weight:900;padding:12px 10px;min-height:64px;cursor:pointer}.lkp-go small{display:block;font-size:14px;font-weight:500}.lkp-go button:disabled{opacity:.5}`;
+  const PK_OTH = ['ele', 'cap', 'ceec', 'hsv', 'hsw', 'hsc'], PK_LV = { jh: ['jhh', 'jhk', 'jhn'], sh: ['hsg', 'hsj', 'hsa', 'hsb', 'hst'], vh: ['hsv', 'hsw'] };
+  function pkNew(late) {   // late＝已經在選了：只看有沒有進度，不管這一刻有沒有網路
+    try {
+      const mk = ngMark(), sw = mk && mk.a && mk.a !== ngAcc();   // 這台剛換人：上一個人的選擇不算
+      if (!sw && (localStorage.getItem('cnrPk') || localStorage.getItem('cnnDeck') != null || !guideStep())) return false;
+      const s = load(), any = o => !!o && (typeof o !== 'object' ? !!o : Object.values(o).some(any));   // 有任何真的內容
+      for (const k of ['learn', 'done', 'vadd', 'spk', 'spw', 'spwc', 'gram', 'exam', 'studio', 'lmap', 'ngp', 'decks', 'skip', 'novelLast', 'novelq', 'novelqp', 'nqp', 'nqs', 'pt', 'animd', 'tvd', 'goal_t', 'modes_t', 'pset_t']) if (any(s[k])) return false;
+      if (typeof Store !== 'undefined' && Store.data && any(Store.data.words)) return false;
+      if (!late && cvAcc() && (navigator.onLine === false || Object.keys(localStorage).filter(k => /^jhvocab-sync:/.test(k)).some(k => { try { return !!(JSON.parse(localStorage.getItem(k)) || {}).err; } catch (e) { return false; } }))) return false;   // 登入了但雲端這次沒讀到：不知道是不是新的，先不問
+      return true;
+    } catch (e) { return false; }
+  }
+  const pkNm = k => { const n = String((DECKS()[k] || {}).name || k); return n.replace(/^(國中|高中|高職)・?/, '').replace(/^[（(](.+)[）)]$/, '$1') || n; };
+  function pkFin(d, l) {   // d：字庫（tfn3＝托福普通版的地圖）；l：課（沒有就空的）
+    const ok = pkNew(1); localStorage.setItem('cnrPk', ymd());   // 等的時候雲端存檔進來了：照他原本的
+    if (d && ok) {
+      localStorage.setItem(GUIDE, 'done');
+      const w = lkM2W(d, l || '') || [d, l || ''], T = 2, s = lmSt();   // 時間寫成很早以前：之後登入，雲端有以前選的就用以前的
+      s.ngp = { ...ngObj(s.ngp), [w[0]]: [w[1], 0, T] }; if (l) s.lmap.cur = { d, l, t: T, c: T }; save(s);
+      localStorage.setItem('cnnDeck', w[0]); ngPull(); if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+      return showList('', l ? 'map' : 'today');
+    }
+    showList('', d ? '' : 'map');
+  }
+  function pkShow() {
+    if (!document.getElementById('pkCss')) { const st = document.createElement('style'); st.id = 'pkCss'; st.textContent = PK_CSS; document.head.appendChild(st); }
+    loadDecks();
+    const has = k => !!DECKS()[k], card = (k, t, x) => `<button type="button" class="lkp-c" data-k="${k}"><span><i style="background:${PK_IC[k][0]}">${PK_IC[k][1]}</i><b>${t}</b></span><small>${x}</small></button>`, hi = (t, x) => `<div class="lkp-hi">${LM_PIP}<div><b>${t}</b><small>${x}</small></div></div>`;
+    screen(`<div class="lkp" id="pkRoot">${LK_BG}<div class="lkp-top"><span></span><button type="button" class="lkp-skip" data-k="skip">先自己逛逛</button></div>
+      ${hi('你想背什麼？', '選好就出發，之後隨時能改')}
+      <div class="lkp-g">${card('jh', '國中', '課本各課，七上到九下')}${card('sh', '高中', '課本各課，高一到高三')}${card('toeic', '多益', '從第 1 組開始')}${card('tf', '托福', lmTfnOn() ? '跟著故事背' : '從第 1 組開始')}${card('ielts', '雅思', '從第 1 組開始')}${card('gre', 'GRE', '從第 1 組開始')}</div>
+      <button type="button" class="lkp-r" data-k="oth"><span>其他字庫</span><small>國小、會考、學測、高職 ›</small></button>
+      <button type="button" class="lkp-r" data-k="test"><span>不知道自己的程度？</span><small>3～5 分鐘測一下 ›</small></button></div>`, { crumb: '第一次使用' });
+    window.scrollTo(0, 0);
+    document.getElementById('pkRoot').onclick = async e => {
+      const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; Speech.unlock();
+      if (k === 'skip') return pkFin('');
+      if (k === 'test') return openTest();
+      if (k === 'jh' || k === 'sh') return pkLes(k);
+      if (k === 'oth') return pkOth();
+      if (/^(toeic|ielts|gre)$/.test(k)) return pkFin(k);
+      if (k !== 'tf') return;
+      let ix = null; if (lmTfnOn()) { b.disabled = true; try { await lmTfnIxLoad('tfn3'); ix = lmLesList('tfn3')[0]; } catch (er) { ix = null; } if (!b.isConnected) return; }
+      ix ? pkFin('tfn3', ix) : pkFin('toefl');
+    };
+    function pkOth() {
+      const I = new Map(deckInfo().map(d => [d.id, d])), tx = k => (k === 'hsv' ? '高職課本' : tuDeckNm(I.get(k)));
+      screen(`<div class="lkp" id="pkRoot">${LK_BG}<div class="lkp-top"><button type="button" data-k="back">← 重選</button><span>其他字庫</span></div>${hi('選一個字庫', '之後隨時能改')}
+        ${PK_OTH.filter(k => k !== 'hsw' && has(k) && I.has(k)).map(k => `<button type="button" class="lkp-r" data-k="${k}"><span>${esc(tx(k))}</span><small>${LM_DECKS[k] ? '選版本和課次 ›' : '›'}</small></button>`).join('')}</div>`, { crumb: '第一次使用' });
+      window.scrollTo(0, 0);
+      document.getElementById('pkRoot').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; k === 'back' ? pkShow() : k === 'hsv' ? pkLes('vh') : pkFin(k); };
+    }
+    function pkLes(lvl) {
+      const ds = PK_LV[lvl].filter(has), S = { d: ds[0], b: '', l: '' }, bkOf = l => String(l).split(' ')[0], nmL = { jh: '國中', sh: '高中', vh: '高職' }[lvl];
+      const draw = async () => {
+        if (dkMiss(S.d)) { const w = document.getElementById('pkLs'), me = S.d; if (w) w.innerHTML = '<p class="lkp-sub">讀取課次…</p>'; await dkGet(me); dkUse([me]); if (!document.getElementById('pkLs') || S.d !== me) return; }
+        const LL = lmLesList(S.d), bks = [...new Set(LL.map(bkOf))], box = document.getElementById('pkLs'), go = document.getElementById('pkGo'); if (!box) return;
+        if (!bks.includes(S.b)) S.b = bks[0] || ''; const L = LL.filter(l => bkOf(l) === S.b); if (!L.includes(S.l)) S.l = L[0] || '';
+        document.querySelectorAll('#pkV [data-d]').forEach(b => b.classList.toggle('on', b.dataset.d === S.d));
+        const sh = l => { const r = l.slice(S.b.length + 1), m = /^第 (\d+) 課$/.exec(r); return m ? m[1] : r.replace(/^Review /, '複習 '); }, num = L.every(l => sh(l).length < 3);
+        box.innerHTML = L.length ? `<div class="lkp-h">哪一冊</div><div class="lkp-b">${bks.map(b => `<button type="button" data-b="${esc(b)}" class="${b === S.b ? 'on' : ''}">${esc(b)}</button>`).join('')}</div><div class="lkp-h">第幾課</div><div class="lkp-b${num ? ' six' : ''}">${L.map(l => `<button type="button" data-l="${esc(l)}" aria-label="${esc(l)}" class="${l === S.l ? 'on' : ''}">${esc(sh(l))}</button>`).join('')}</div>` : '<p class="lkp-sub">讀不到課次，請檢查網路後再試一次。</p>';
+        go.disabled = !S.l; go.querySelector('small').textContent = S.l ? `${nmL}(${pkNm(S.d)}) ${S.l}` : '';
+      };
+      screen(`<div class="lkp" id="pkRoot">${LK_BG}<div class="lkp-top"><button type="button" data-k="back">← 重選</button><span>${nmL}</span></div>${hi('你學到哪一課？', '之後在地圖上面就能換')}
+        <div class="lkp-card"><div class="lkp-h">課本版本</div><div class="lkp-b" id="pkV" style="margin-bottom:8px">${ds.map(k => `<button type="button" data-d="${k}">${esc(pkNm(k))}</button>`).join('')}</div>${PUBNOTE}<div id="pkLs"></div></div>
+        <div class="lkp-go"><button type="button" id="pkGo" disabled>▶ 走進地圖<small></small></button></div></div>`, { crumb: '第一次使用' });
+      window.scrollTo(0, 0); draw();
+      document.getElementById('pkRoot').onclick = e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.k === 'back') return pkShow();
+        if (b.id === 'pkGo') { if (S.l) { Speech.unlock(); pkFin(S.d, S.l); } return; }
+        if (b.dataset.d) S.d = b.dataset.d; else if (b.dataset.b) { S.b = b.dataset.b; S.l = ''; } else if (b.dataset.l) S.l = b.dataset.l; else return;
+        draw();
+      };
+    }
+  }
   function enter(msg, tab) {
     if (OWN) ownLoad().catch(() => { /* */ });   // 先知道哪些影片有自己的檔案
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
+    if (!msg && !tab && pkNew()) { homeLabel(true); return pkShow(); }   // LK1_20261227
     showList(msg, tab || (lmActive() ? 'map' : tab)); homeLabel(true);   // RSM1226 字庫還沒好：showList 先出「載入中」   // 有走到一半的學習地圖：先到地圖
   }
   // 今日任務都完成：送 1 片鑰匙拼圖（冒險版／單字術；一天最多 1 片，4 片換 1 把開寶箱的鑰匙）（2026-12-16 使用者）
@@ -7066,13 +7211,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (!R.s[k]) R.s[k] = Date.now();
     if (R.at && R.at.k === k) delete R.at;
     if (R.atw && R.atw.k === k) delete R.atw;   // CRD1_20261226
-    R.t = Date.now(); s.lmap.cur = (lmCrOg && (lmCrOg.d !== d || lmCrOg.l !== l) ? { d: lmCrOg.d, l: lmCrOg.l, t: Date.now() } : { d, l, t: Date.now() }); save(s);   // CRD1_20261226
+    R.t = Date.now(); s.lmap.cur = (lmCrOg ? lkCur(s, lmCrOg.d, lmCrOg.l) : lkCur(s, d, l)); save(s);   // CRD1_20261226
     if (!no) lmStampMark();   // STAMP5_20261225：地圖做完任何一關就蓋今天的章（一天一個）
   }
   function lmClearAt(d, l) { const s = lmSt(), R = lmRec(s, d, l); if (R.at || R.atw) { delete R.at; delete R.atw; R.t = Date.now(); save(s); } }   // CRD1_20261226 atw 一起清
   function lmSetAt(d, l, at) {
     const s = lmSt(), R = lmRec(s, d, l);
-    R.at = { ...at, t: Date.now() }; R.t = Date.now(); s.lmap.cur = (lmCrOg && (lmCrOg.d !== d || lmCrOg.l !== l) ? { d: lmCrOg.d, l: lmCrOg.l, t: Date.now() } : { d, l, t: Date.now() }); save(s);   // CRD1_20261226
+    R.at = { ...at, t: Date.now() }; R.t = Date.now(); s.lmap.cur = (lmCrOg ? lkCur(s, lmCrOg.d, lmCrOg.l) : lkCur(s, d, l)); save(s);   // CRD1_20261226
   }
   // 課名 → 文法課次：「八上 第 5 課」→ [8, 0, 5]；七上第 1 課也包含 Starter／Get Ready（第 0 課）
   function lmGramIds(d, l) {
@@ -7130,7 +7275,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const s = lmSt(), R = lmRec(s, d, l), xa = (R.xa = R.xa || {}), G = (xa[no] = xa[no] || []);
     if (G.some(g => g.includes(lem))) { toast(`「${lem}」已經加過了`); return true; }
     let j = G.length - 1; if (j < 0 || G[j].length >= 10 || R.s[`wx${no}_${j + 1}`] || (R.at && R.at.k === `wx${no}_${j + 1}`)) { G.push([]); j = G.length - 1; }
-    G[j].push(lem); R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s);
+    G[j].push(lem); R.t = Date.now(); s.lmap.cur = lkCur(s, d, l); save(s);
     toast(`加入「${lem}」了：讀完背這一段的字，再背自選組 ${j + 1}`, 2200);
     return true;
   }
@@ -7199,7 +7344,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   }
   // ── 自己選字 ──
   const lmTfnPk = R => { const pk = (R && R.pk) || {}; return { on: pk.on ? 1 : 0, w: pk.w || [], kn: pk.kn || [], p: pk.p || 0, rp: pk.rp || 0, end: pk.end ? 1 : 0 }; };
-  function lmTfnPkSet(d, l, f) { const s = lmSt(), R = lmRec(s, d, l), pk = lmTfnPk(R); f(pk); R.pk = pk; R.t = Date.now(); s.lmap.cur = { d, l, t: Date.now() }; save(s); return pk; }
+  function lmTfnPkSet(d, l, f) { const s = lmSt(), R = lmRec(s, d, l), pk = lmTfnPk(R); f(pk); R.pk = pk; R.t = Date.now(); s.lmap.cur = lkCur(s, d, l); save(s); return pk; }
   function lmTfnPickRoute(d, l, R) {
     const pk = lmTfnPk(R), steps = []; let i = 0;
     for (; ; i++) {
@@ -7763,7 +7908,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     lmCrOg = og || null; if (!og) { lmCrCh = []; lmWq = null; lmWqO = null; lmWqA = false; }   // CRD1_20261226
     lmLastK = null;   // NV2_20261226 開了新的一站，做完會再記
     const s = lmSt(), R = lmRec(s, d, l), at = R.at && R.at.k === st.k ? R.at : R.atw && R.atw.k === st.k ? R.atw : null;   // CRD1_20261226 atw＝按「回跟讀」前背到哪裡
-    s.lmap.cur = (lmCrOg && (lmCrOg.d !== d || lmCrOg.l !== l) ? { d: lmCrOg.d, l: lmCrOg.l, t: Date.now() } : { d, l, t: Date.now() }); save(s);   // CRD1_20261226
+    s.lmap.cur = (lmCrOg ? lkCur(s, lmCrOg.d, lmCrOg.l) : lkCur(s, d, l)); save(s);   // CRD1_20261226
     try { Speech.unlock(); } catch (e) { /* */ }
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; homeLabel(true); }
     const lm = { d, l, k: st.k };
@@ -8132,7 +8277,19 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 .lm-cf{position:fixed;top:-20px;width:10px;height:14px;z-index:9001;border-radius:2px;animation:lmFall linear forwards}@keyframes lmFall{to{transform:translateY(110vh) rotate(720deg)}}
 /* 跟讀分頁每一課旁邊的按鈕 */.lm-lesb{margin-left:8px;border:2px solid #ffc078;background:#fff4e6;color:#d9480f;border-radius:999px;font:inherit;font-size:14px;font-weight:800;padding:2px 10px;cursor:pointer;vertical-align:middle}
 @media (max-width:480px){.cnr-tabs.lm6{gap:3px}.cnr-tabs.lm6 .btn{font-size:14px!important;padding-left:1px!important;padding-right:1px!important;letter-spacing:-.5px}.cnr-tabs.lm6 .btn[data-tab="today"]{flex-grow:1.55}}
-@media (max-width:360px){.cnr-tabs.lm6 .btn{font-size:12.5px!important}}`;
+@media (max-width:360px){.cnr-tabs.lm6 .btn{font-size:12.5px!important}}
+/* MAPUI1227 */
+.lm-pick{margin-bottom:8px}
+.lm-hd.lm-slim{display:block;padding:8px 12px 10px}.lm-hd.lm-slim b{display:block;font-size:18px;line-height:1.3}.lm-hd.lm-slim small{font-size:13px;margin:0;color:#7a5a36}
+.lm-hd.lm-slim .lm-days{margin:7px 0 0;justify-content:flex-start;gap:8px}.lm-hd.lm-slim .lm-days button.on{transform:none;background:#ff922b;border-color:#ff922b;color:#fff;box-shadow:0 0 0 3px #ffe0bd}.lm-hd.lm-slim .lm-days button.ok.on{background:#40c057;border-color:#40c057;box-shadow:0 0 0 3px #d3f9d8}
+.lm-n.todo .lm-c{filter:none;opacity:1}
+.lm-n .lm-s{font-size:13px;color:#3f5a3a}
+.lm-skp{border:1.5px solid #ffc078;background:#fff;box-shadow:none;font-size:13px;padding:5px 12px}
+.lm-map .lm-ps i{background:#fff;color:#f07d12;border-color:#ffd8a8;box-shadow:0 3px 0 #f1d7b0}.lm-map .lm-ps svg [fill="#fff"]{fill:#ff922b}.lm-map .lm-ps svg [fill="#ff922b"]{fill:#ffe3c2}
+.lm-bub[style*=translateX]:before{left:calc(50% - 6px);top:-6px;bottom:auto;border:6px solid transparent;border-top:0;border-bottom-color:#fff}
+.lm-foot.lm-two #lmNx.lm-again,.lm-foot.lm-two #lmNxA.lm-again{background:#fff;color:#1c6fc4;border:2px solid #b9d7f5;box-shadow:0 3px 0 #cfe0f1}
+.lm-tip{padding:0 64px;line-height:1.5}
+`;
   // 皮皮（自己的角色）：粉紅圓身體＋黃圍巾
   const LM_PIP = `<svg viewBox="0 0 58 62" width="58" height="62"><ellipse cx="29" cy="59" rx="15" ry="3" fill="#0002"/><ellipse cx="29" cy="33" rx="22" ry="23" fill="#ff9ec7" stroke="#e0679b" stroke-width="2"/>
     <ellipse cx="21" cy="29" rx="3.3" ry="4.3" fill="#2b2140"/><ellipse cx="37" cy="29" rx="3.3" ry="4.3" fill="#2b2140"/><circle cx="22" cy="27.5" r="1.2" fill="#fff"/><circle cx="38" cy="27.5" r="1.2" fill="#fff"/>
@@ -8150,7 +8307,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     lmLastK = null;   // NV2_20261226 自己回地圖：之後的「繼續」照地圖的順序
     lmWq = null; lmWqO = null;   // CRD1_20261226
     stopRun(); clearInterval(lmTimer);
-    if (d && l) { const s = lmSt(); s.lmap.cur = { d, l, t: Date.now() }; save(s); }
+    if (d && l) { const s = lmSt(); s.lmap.cur = lkCur(s, d, l); save(s); }
     lmFinP = o && o.fin ? o : null;
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
     toList('', 'map');
@@ -8179,9 +8336,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     lmCssOn();
     try { if (!dkOK('map')) await dkNeed(dkWant('map')); if (!dkOK('map')) await loadDecks(); } catch (e) { /* */ }   // RSM1226
     const root = document.getElementById('lmRoot'); if (!root) return;
+    if (lmTfnOn()) await Promise.all(Object.keys(LM_TFN).map(k => lmTfnIxLoad(k)));
+    if (!root.isConnected) return;
+    lkAll();   // LK1_20261227 托福的目錄載好了再對一次
     const cur = (lmSt().lmap.cur) || {};
     const dk0 = localStorage.getItem('cnnDeck');
-    if (lmTfnOn()) await Promise.all(Object.keys(LM_TFN).map(k => lmTfnIxLoad(k)));
     if (isTfn(cur.d) && lmTfnIx[cur.d]) await lmTfnLoad(cur.d);
     const d = LM_DECKS[cur.d] && (DECKS()[cur.d] || lmTfnC[cur.d]) ? cur.d : LM_DECKS[dk0] && !isTfn(dk0) ? dk0 : 'jhh';
     const LL = lmLesList(d);
@@ -8206,13 +8365,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const lastDay = vd === D, away = per && nx ? lmAway(R) : 0;
     const deckName = k => LM_TFN[k] ? LM_TFN[k].name : k === 'jhn' ? pubN('國中(南一)') : ((DECKS()[k] || {}).name || k).replace(/^(國中|高中)・/, '$1 ');
     const noVid = !steps.some(st => st.t === 'spk');
-    const rowH = 112, top0 = 112, xs = [26, 64, 34, 72, 40, 66, 28, 60], H = top0 + vs.length * rowH + 110;
+    const rowH = 112, top0 = 112, xs = [26, 64, 34, 72, 40, 66, 28, 60], H = top0 + vs.length * rowH + 124;
     const pts = vs.map((st, i) => [xs[i % xs.length], top0 + i * rowH]);
-    const endP = [50, top0 + vs.length * rowH + 16];
+    const endP = [50, top0 + vs.length * rowH + 36];
     const curve = P => P.map((p, i) => (i ? `C ${P[i - 1][0]} ${P[i - 1][1] + rowH / 2}, ${p[0]} ${p[1] - rowH / 2}, ${p[0]} ${p[1]}` : `M ${p[0]} ${p[1]}`)).join(' ');
     const all = [...pts, endP], dDone = dayFin(vd), doneP = ni >= 0 ? all.slice(0, ni + 1) : dDone ? all : all.slice(0, Math.max(1, dn.lastIndexOf(true) + 1));
     const DEC = ['🌳', '🌷', '🍄', '🌲', '🌼', '🍀', '🌻', '🐞', '🌳', '🦋'];
-    const decs = pts.map((p, i) => `<span class="lm-dec" style="left:calc(${p[0] < 50 ? 78 + (i % 3) * 5 : 6 + (i % 3) * 4}% - 13px);top:${p[1] - 20 + (i % 2) * 26}px">${DEC[(i + vd * 3) % DEC.length]}</span>`).join('');
+    const decs = pts.map((p, i) => i ? `<span class="lm-dec" style="left:calc(${p[0] < 50 ? 87 + (i % 3) * 3 : 7 + (i % 3) * 2}% - 13px);top:${p[1] + 16}px">${DEC[(i + vd * 3) % DEC.length]}</span>` : '').join('');
     const showPip = isToday && (ni >= 0 || dDone);
     const pipAt = ni >= 0 ? pts[ni] : endP;
     const pvP = ni > 0 ? pts[ni - 1] : null, pipX = ni < 0 ? 50 : Math.max(14, Math.min(80, pipAt[0] + 28 * (pvP ? (pvP[0] > pipAt[0] ? -1 : 1) : pipAt[0] < 50 ? 1 : -1)));   // 皮皮站在離上一站遠的那一邊
@@ -8226,9 +8385,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const spkSub = st => sk[st.k] && !dnA[steps.indexOf(st)] ? '已跳過' : st.seg && st.seg.st ? '聽短文念出來' : '看影片念出來';
     root.innerHTML = `
       <div class="lm-pick"><select id="lmD" aria-label="字庫">${Object.keys(LM_DECKS).filter(k => DECKS()[k] || lmTfnC[k] || lmTfnIx[k]).map(k => `<option value="${k}" ${k === d ? 'selected' : ''}>${esc(deckName(k))}</option>`).join('')}</select>
-        <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>${/^(jh[hkn]|hs[a-z])$/.test(d) ? PUBNOTE : ''}
+        <select id="lmL" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}</select></div>
       ${away > 3 && (() => { try { return lmRevGroups().gs.some(g => !g.done); } catch (e) { return true; } })() ? `<div class="lm-away">⏰ 這一課已經 ${away} 天沒走了，先把今日複習做完再往下 💪<button id="lmAwayGo">先複習</button></div>` : ''}
-      <div class="lm-hd"><div><b>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　${lmCx(d, l) ? (steps.some(x => x.day === vd && /^test/.test(x.k)) ? '本課測驗（段考題）' : steps.capE && vd >= steps.capE ? (d === 'hsg' ? '學測加強＋文法' : '補充字（段考考過＋會考加強）＋文法') : `一天一段，${D} 段走完這一課`) : `（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）`}` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : isTfn(d) ? '讀故事 → 單字 → 複習，一段一段走' : '跟讀 → 單字，一段一段走'}</small></div>
+      <div class="lm-hd${per && D > 1 ? ' lm-slim' : ''}"><div><b${per && D > 1 && !isTfn(d) ? ' hidden style="display:none"' : ''}>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${per && D > 1 ? `${esc(lmPN(l, vd, D))}　${lmCx(d, l) ? (steps.some(x => x.day === vd && /^test/.test(x.k)) ? '本課測驗（段考題）' : steps.capE && vd >= steps.capE ? (d === 'hsg' ? '學測加強＋文法' : '補充字（段考考過＋會考加強）＋文法') : `一天一段，${D} 段走完這一課`) : `（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）`}` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : isTfn(d) ? '讀故事 → 單字 → 複習，一段一段走' : '跟讀 → 單字，一段一段走'}</small></div>
         ${per && D > 1 ? `<div class="lm-days">${Array.from({ length: D }, (_, i) => i + 1).map(n => `<button data-day="${n}" class="${n === vd ? 'on ' : ''}${dayFin(n) ? 'ok' : n === today ? 'now' : ''}">${dayFin(n) ? '✓' : n}</button>`).join('')}</div>`
           : `<div class="lm-pc" title="${nDone} / ${vs.length}">${vs.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div>`}</div>
       <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}${(x => x + psBtnHtml(!!x))(lmStampHtml())}
@@ -8243,10 +8402,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           <span class="lm-c">${st.ic}</span><span class="lm-t">${esc(st.name)}</span>${st.opt ? `<span class="lm-s">${dn[i] ? '做完 ✓' : '選做・' + esc(st.sub || '')}</span>` : st.old ? `<span class="lm-s">${dn[i] ? '補念 ✓' : '這段已過關・可以補念'}</span>` : lmOpt(st) ? `<span class="lm-s">${dn[i] ? '念完 ✓' : spkSub(st)}</span>` : st.sub ? `<span class="lm-s">${esc(st.sub)}</span>` : rvSub(st, dn[i]) ? `<span class="lm-s">${rvSub(st, dn[i])}</span>` : ''}${st.t === 'rev' ? lmQxJue(R, st, dn[i], rvNone) : lmJue(st, dn[i])}</button>`).join('')}
         ${showPip ? `<div class="lm-pip" style="left:${ni < 0 ? pipAt[0] : pipX}%;top:${pipAt[1] - (ni < 0 ? 100 : 40)}px">${LM_PIP}</div>` : ''}
         ${showPip && bub ? `<div class="lm-bub" style="${ni < 0 ? `left:${pipAt[0] + 8}%;top:${pipAt[1] - 98}px` : `left:${pipX}%;top:${pipAt[1] + 26}px;margin-left:0;transform:translateX(-50%)`}">${bub}</div>` : ''}
-        ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipX}%;top:${pipAt[1] + 55}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
+        ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipAt[0]}%;top:${pipAt[1] + 118}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
         <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${vs.length && pts[vs.length - 1][0] > 50 ? lmIf.gift(endP[1] - 70).replace('class="lm-gift"', 'class="lm-gift lm-gl"') : lmIf.gift(endP[1] - 70)}
       </div>
-      <p class="lm-tip">${per && D > 1 ? '右上的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>${lmRvMoreHtml(R, steps)}
+      <p class="lm-tip">${per && D > 1 ? '上面的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>${/^(jh[hkn]|hs[a-z])$/.test(d) ? PUBNOTE : ''}${lmRvMoreHtml(R, steps)}
       ${rest ? `<div class="lm-foot"><div class="lm-rest">🏕 今天的份完成！明天再來<small>明天：第 ${nx.day} 天</small></div><button class="lm-more" id="lmMore">還想多走一段 ▶</button></div>`
         : fin && steps.some(x => x.t === 'anim' && !lmIsDone(R, x)) ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmAnimGo"><kbd class="lm-kbd">Enter</kbd>▶ 繼續：閱讀<small>讀短文、答題</small></button>${nxL ? `<button class="lm-go lm-again" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
         : fin ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go lm-again" id="lmGo">🔁 這一課再走一次<small>${nxL ? '從第 1 關重新走' : '從第 1 關重新走（背過的字、複習排程不會變）'}</small></button>${nxL ? `<button class="lm-go" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
@@ -8254,8 +8413,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (ni > 1) setTimeout(() => { const n = root.querySelector('.lm-n.now'); if (n && n.isConnected) window.scrollTo({ top: window.scrollY + n.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); }, 250);
     { const b = root.querySelector('#lmRvMore'); if (b) b.onclick = () => lmRvMore(d, l); }
     { const g = root.querySelector('#lmGift'); if (g) g.onclick = () => toast('🎁 完成這一段可以得到：' + lmIf.rw.join('、'), 3500); }
-    root.querySelector('#lmD').onchange = e => { const v = e.target.value, L2 = lmLesList(v), s = lmSt(), c = s.lmap.cur || {}; try { if (c.d && c.l) localStorage.setItem('lmLastL:' + c.d, c.l); } catch (er) { /* */ } const ll = localStorage.getItem('lmLastL:' + v), lr = Object.entries((s.lmap || {}).L || {}).filter(([k]) => k.startsWith(v + '|') && L2.includes(k.slice(v.length + 1))).sort((x, y) => ((y[1] || {}).t || 0) - ((x[1] || {}).t || 0))[0]; const ls = L2.includes(ll) ? ll : lr ? lr[0].slice(v.length + 1) : L2.includes(localStorage.getItem('cnrJhLes:' + v)) ? localStorage.getItem('cnrJhLes:' + v) : L2[0]; /* LMD1_20261226 回到這個版本剛才的那一課 */ s.lmap.cur = { d: v, l: ls, t: c.t || 0 }; save(s); lmVD = null; lmShow(head); };
-    root.querySelector('#lmL').onchange = e => { const s = lmSt(), c = s.lmap.cur || {}; try { localStorage.setItem('lmLastL:' + d, e.target.value); } catch (er) { /* */ } s.lmap.cur = { d, l: e.target.value, t: c.t || 0 }; /* LMD1_20261226 */ save(s); lmVD = null; lmShow(head); };
+    root.querySelector('#lmD').onchange = e => { const v = e.target.value, s = lmSt(), c = s.lmap.cur || {}; try { if (c.d && c.l) localStorage.setItem('lmLastL:' + c.d, c.l); } catch (er) { /* */ } const ls = lkLes(s, v); /* LMD1_20261226 回到這個版本剛才的那一課 */ s.lmap.cur = lkCur(s, v, ls); /* LK1_20261227 */ save(s); lmVD = null; lmShow(head); };
+    root.querySelector('#lmL').onchange = e => { const s = lmSt(); try { localStorage.setItem('lmLastL:' + d, e.target.value); } catch (er) { /* */ } s.lmap.cur = lkCur(s, d, e.target.value); /* LK1_20261227 */ save(s); lmVD = null; lmShow(head); };
     const gb = root.querySelector('#lmGo');
     if (gb) gb.onclick = () => {
       if (fin) { if (!confirm('這一課要重新走一次嗎？（背過的字、複習排程都不會變）')) return; const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.s = {}; delete R2.at; delete R2.atw; delete R2.sk; delete R2.gf; delete R2.more; R2.t = R2.r = Date.now(); save(s2); lmVD = null; return lmShow(head); }
