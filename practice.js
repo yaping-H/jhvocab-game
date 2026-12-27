@@ -319,7 +319,7 @@
       box.querySelector(".pr-q").innerHTML = mode === "listen"
         ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph">${esc(w.ph)}</div>` : ""}<div class="pr-hint">看中文、聽發音，選出正確的英文單字</div>`
         : `<div class="pr-word">${esc(dw(w))}${eleWF(w) ? `<small style="font-size:.5em;font-weight:600;color:#b45309;letter-spacing:0;white-space:nowrap">${eleWF(w)}</small>` : ''}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">${eleWF(w) ? '💡 be 會變成 am、are、is<br>' : ''}選出正確的中文意思</div>`;
-      const zb = box.querySelector(".pr-zhb"), openZh = () => { if (zb && zb.isConnected) zb.parentNode.textContent = zb.parentNode.dataset.zh; };   // ZH1_1227：按了才展開例句中文
+      const zb = box.querySelector(".pr-zhb"), openZh = () => { const pz = zb && zb.parentNode; if (!pz) return; let t = pz.querySelector(".pr-zht"); if (pz.classList.toggle("on")) { if (!t) { t = document.createElement("div"); t.className = "pr-zht"; t.textContent = pz.dataset.zh; pz.insertBefore(t, zb); } zb.textContent = "收起中文 ▴"; } else { if (t) t.remove(); zb.textContent = "看中文 ▾"; } };   // ZH1_1227 按了才展開例句中文；UI1_20261227 再按一次收起來   // ZH1_1227：按了才展開例句中文
       if (zb) zb.onclick = openZh;
       const pex = box.querySelector(".pr-ex");
       if (pex) pex.onclick = (e) => { if (e.target.closest(".cnr-pop")) return; const t = P.onWord && e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); else openZh(); };
@@ -822,6 +822,10 @@
     if (wrong.length) acts.splice(1, 0, { key: "retry", label: `再練一次錯的字（${wrong.length}）` });
     // 結算（和單字王一樣）：星等、每個字對錯；P.result 可以給整組的統計、今天的字數、金幣和天機寶鼎（冒險版）
     const ext = (P.result && P.result(P)) || {};
+    if (ext.mini) {   // SKP1_20261227 這一組前面的步驟還沒做完：不出結算和獎勵，只說還差哪一步＋接著練
+      P.box.innerHTML = `<div class="pr pr-mini"><div class="pr-big">還差一步</div><div style="font-size:18px;margin:6px 0">${esc(ext.mini.t)}</div><div class="pr-hint">${esc(ext.mini.s || "")}</div><div class="pr-actions pr-act1"><button data-k="next" class="primary">${esc(ext.mini.b)}</button><button data-k="stop">${esc(ext.mini.x || "回列表")}</button></div></div>`;
+      return new Promise((res) => { P.box.querySelectorAll(".pr-actions button").forEach((b) => (b.onclick = () => { stop(); res(b.dataset.k); })); });
+    }
     const right = ext.total != null ? ext.right : P.right, total = ext.total != null ? ext.total : P.total;
     const bad = ext.bad || new Set(wrong.map((w) => w.w));
     const stars = !total ? 0 : right === total ? 3 : right >= total * 0.7 ? 2 : 1;

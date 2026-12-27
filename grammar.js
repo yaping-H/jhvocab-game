@@ -2991,6 +2991,7 @@ window.Gram = (() => {
     };   // 2026-12-20 使用者：題型大字、整頁字放大
     const fb = (right, why, ans) => {
       root.querySelector('#grFb').innerHTML = `<div class="gr-why">${right ? '✅ 答對了！' : `❌ ${ans ? `正確是：<b>${esc(ans)}</b>` : '再看一次'}`}<br><span>${esc(why)}</span></div><button class="btn primary big" id="grNext" style="margin-top:10px;width:100%">${x.mix ? (x.mixK + 1 >= x.mixN ? '看結果' : '下一題') : x.extra ? '繼續 →' : k + 1 >= qs.length ? (review ? '看結果' : solo ? '回總覽' : fi + 1 < m.forms.length ? `下一式 →` : '進入總複習 →') : '下一題'}</button>`;
+      requestAnimationFrame(() => { const f = root.querySelector('#grFb'); if (!f || !f.isConnected) return; const R = f.getBoundingClientRect(); if (R.bottom > innerHeight - 8) f.scrollIntoView({ block: R.height > innerHeight - 70 ? 'start' : 'end', behavior: 'smooth' }); });   // UI1_20261227 答完：解釋在畫面下面就捲過去
       const nx = root.querySelector('#grNext'); const skip = !review && k === 2 && ok + (right ? 1 : 0) === 3 && qs.length > 3;   // 2026-12-20 使用者：連對 3 題（選對、選錯、是非各一）才跳過這一式剩下的題（原本前兩題對就跳）
       if (skip) nx.textContent = solo ? '連對 3 題！回總覽' : fi + 1 < m.forms.length ? '連對 3 題！下一式 →' : '連對 3 題！進入總複習 →';
       const go = () => (skip ? onEnd(2) : quiz(m, qs, k + 1, fi, onEnd, ok + (right ? 1 : 0), review));

@@ -2014,7 +2014,8 @@
 .qx-sum div{font-size:clamp(14px,3.9vw,16px);line-height:1.6}
 @keyframes qxCell{0%{opacity:0;transform:translateY(-40px) scale(2.4)}60%{opacity:1}100%{opacity:1;transform:none}}
 @keyframes qxGlow{0%{box-shadow:0 0 0 0 rgba(255,214,102,.9)}100%{box-shadow:0 0 0 14px rgba(255,214,102,0)}}
-@media (max-height:700px){.qx-stage{width:min(46vw,170px);height:min(46vw,170px)}.qx-rite.day .qx-stage{width:110px;height:110px}.qx-grid{gap:4px}.qx-title{margin-top:10px}.qx-ok{margin-top:10px}}`;
+@media (max-height:700px){.qx-stage{width:min(46vw,170px);height:min(46vw,170px)}.qx-rite.day .qx-stage{width:110px;height:110px}.qx-grid{gap:4px}.qx-title{margin-top:10px}.qx-ok{margin-top:10px}}
+.qx-rite.qx-scr{justify-content:flex-start;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}.qx-rite.qx-scr>.qx-rays,.qx-rite.qx-scr>.qx-mist,.qx-rite.qx-scr>.qx-dot{position:fixed}`;
     (document.head || document.documentElement).appendChild(st);
   }
   // 朱紅方印：「清心」兩個字（原創設計，文字用系統字型）
@@ -2053,6 +2054,20 @@
       setTimeout(() => { try { ac.close(); } catch (e) { /* */ } }, 6000);
     } catch (e) { /* 沒有聲音也沒關係 */ }
   }
+  function qxFit(d) {   // UI1_20261227 畫面太矮（筆電 1280x550）：字和圖一起縮小；還放不下就可以上下捲
+    const fit = () => {
+      if (!d.isConnected) return removeEventListener('resize', fit);
+      const ks = [...d.children].filter(e => !/^(absolute|fixed)$/.test(getComputedStyle(e).position));
+      ks.forEach(e => { e.style.zoom = ''; }); d.classList.remove('qx-scr');
+      if (!ks.length) return;
+      const cs = getComputedStyle(d), av = d.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const h = () => { const a = ks[0].getBoundingClientRect(), b = ks[ks.length - 1].getBoundingClientRect(); return b.bottom - a.top + 24; };
+      const need = h(); if (need <= av) return;
+      const z = Math.max(0.6, av / need); ks.forEach(e => { e.style.zoom = z; });
+      if (h() > av) d.classList.add('qx-scr');
+    };
+    try { fit(); } catch (e) { /* */ } setTimeout(() => { try { fit(); } catch (e) { /* */ } }, 400); addEventListener('resize', fit);
+  }
   // o = { n 第幾枚, need 下一層要幾枚, up 升到第幾層（0＝沒升層）, lvName, fx [效果], coins, note }
   const riteQ = [];
   function qxRite(o) {
@@ -2073,11 +2088,13 @@
         : o.coins ? `<div class="qx-coin" style="animation-delay:${at()}">💰 今日複習加碼 ${o.coins.toLocaleString()} 金幣</div>` : ''}
       <button class="qx-ok" type="button" style="animation-delay:${at()}">${o.ok || (o.up ? '心神清明！' : '收下清心印')}</button>
       ${o.note ? `<div class="qx-hint" style="animation-delay:${at()}">${o.note}</div>` : ''}`;
-    document.body.appendChild(d);
+    document.body.appendChild(d); qxFit(d);   // UI1_20261227 筆電矮螢幕：「收下」要看得到
     qxSound();
     setTimeout(() => { d.classList.add('shake'); if (o.stage) d.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(40); } catch (e) { /* */ } }, 1000);
     const t0 = Date.now();
-    let shut = 0; const close = () => { if (shut || Date.now() - t0 < (o.stage ? 1700 : 1200)) return; shut = 1; d.style.transition = 'opacity .35s'; d.style.opacity = '0'; setTimeout(() => { d.remove(); const q = riteQ.shift(); if (q) qxRite(q); }, 360); if (o.onClose) try { o.onClose(); } catch (e) { /* */ } };
+    const qxKey = e => { if (!d.isConnected) return removeEventListener('keydown', qxKey, true); if (!/^(Enter| |Spacebar|Escape|Esc)$/.test(e.key) && e.code !== 'Space') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); };   // UI1_20261227 Enter、空白、Esc＝收下（太早按就吃掉，不會按到底下的畫面）
+    addEventListener('keydown', qxKey, true);
+    let shut = 0; const close = () => { if (shut || Date.now() - t0 < (o.stage ? 1700 : 1200)) return; shut = 1; removeEventListener('keydown', qxKey, true); d.style.transition = 'opacity .35s'; d.style.opacity = '0'; setTimeout(() => { d.remove(); const q = riteQ.shift(); if (q) qxRite(q); }, 360); if (o.onClose) try { o.onClose(); } catch (e) { /* */ } };
     d.addEventListener('click', close);
     return d;
   }
@@ -2869,7 +2886,8 @@
   .cnr-gm { display:inline-flex; flex:0 0 auto; border:1px solid var(--line,#dde2ee); border-radius:999px; overflow:hidden; margin-right:6px; vertical-align:middle; }
   .cnr-gm button { border:0; background:var(--card,#fff); color:var(--muted,#6b7385); font:inherit; font-size:13px; padding:4px 9px; cursor:pointer; }
   .cnr-gm button.on { background:#2f6fde; color:#fff; font-weight:700; }
-  body:has(#cnrPrac .pr-tools) #toast { top:max(64px, calc(env(safe-area-inset-top) + 56px)); bottom:auto; pointer-events:none; }   /* 練習中：提示放上面、不擋按鈕（2026-12-23） */
+  body:has(#cnrPrac .pr-tools) #toast { top:max(64px, calc(env(safe-area-inset-top) + 56px)); bottom:auto; pointer-events:none; }
+  body:has(#cnrPrac .pr-tools) #toast { font-size:14px; padding:6px 14px; line-height:1.4; max-width:min(92vw, 560px); }   /* UI1_20261227 */   /* 練習中：提示放上面、不擋按鈕（2026-12-23） */
   .cnr-rbox { display:flex; justify-content:flex-end; margin:8px 0 6px; } .cnr-rbox:empty { display:none; }
   .cnr-rate.cnr-rate-fl { position:absolute; right:0; z-index:2; margin:0; }
   .cnr-rate { flex:0 0 auto; margin-left:auto; font:inherit; font-size:13px; padding:4px 2px; border:1px solid var(--line,#dde2ee); border-radius:999px; background:var(--card,#fff); color:inherit; }
@@ -2909,6 +2927,9 @@
   /* ← 回列表（左）・第幾天第幾組（中）・4 / 10（右）排在同一排 */
   .cnr-hd { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:6px; margin:0 0 6px; }
   .cnr-hd .cnr-back { margin:0; justify-self:start; white-space:nowrap; }
+  .cnr-hd .lm-bkw { display:flex; align-items:center; gap:8px; justify-self:start; min-width:0; }   /* UI1_20261227 */
+  @media (max-width:420px) { .cnr-hd .lm-bkw { gap:4px; } .cnr-hd #lmToSpk { font-size:13px; } }
+  .cnr-play.prac #cnrProg { display:none; }   /* UI1_20261227 練習題（看英選中…）下面已經寫第幾題，上面不再寫閃卡的 10 / 10 */
   .cnr-hd #cnrName { color:var(--muted,#6b7385); font-size:14px; text-align:center; white-space:nowrap; }
   .cnr-hd { grid-template-columns:auto 1fr auto; }
   .cnr-trk { display:block; padding:0 14px; min-width:60px; }
@@ -2990,7 +3011,7 @@
     .cnr-play .ex-en { font-size:22px; line-height:1.5; }
     .cnr-play .ex-zh { font-size:18px; line-height:1.5; margin-top:4px; }
   }
-  @media (orientation:landscape) and (max-height:520px) {
+  @media (orientation:landscape) and (max-height:640px) {   /* UI1_20261227 原本 520：筆電 1280x550、1366x620 也要放得下 */
     body:has(.cnr-play:not(.cv-play)) #topbar { display:none; }
     main:has(.cnr-play:not(.cv-play)) { padding:4px max(10px, env(safe-area-inset-right)) 4px max(10px, env(safe-area-inset-left)); }
     .card.cnr-play:not(.cv-play) { max-width:none; margin:0; padding:6px 14px; }
@@ -5936,7 +5957,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // rv：今天到期的複習組、而且今天還沒練完過（2026-12-21：重練、單字庫裡的舊組不算今天的組數，免得刷鑰匙拼圖）
       const rv = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1 && wcLeft(gr);
       if (spComboG !== gr.ids.join(',')) { spComboG = gr.ids.join(','); spCombo = 0; }   // 聽寫連對：每一組重新算（同一組離開再回來接著算）
-      r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, rv, spun: false };   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
+      r.gst = { did: new Set(), q: 0, ok: 0, bad: new Set(), badM: {}, coins: 0, wasNew, rv, spun: false };
+      { const K = r.gKeep; r.gKeep = null; r.skC = !!(K && K.k === gr.ids.join(',')); if (r.skC) { const o = K.g, g = r.gst; g.q = o.q || 0; g.ok = o.ok || 0; g.sk = o.sk || 0; g.coins = o.coins || 0; if (o.rq) g.rq = o.rq; o.bad.forEach(w => g.bad.add(w)); for (const [m, a] of Object.entries(o.badM || {})) g.badM[m] = new Set(a); o.did.forEach(m => g.did.add(m)); } }   // SKP1_20261227 接著練同一組：剛剛答的題數、金幣留著，最後結算一起算（不重複給）   // badM：每種題型答錯的字（錯題重作用）   // 這一組的結算（題數、答對、金幣、天機寶鼎）
       try { r.xt = !!exOpt(r, gr, wasNew, byId); } catch (e) { r.xt = false; }   // 這一組最後有段考練習：步驟列多顯示一項
       let marked = false;
       /* 什麼時候算完成（2026-12-16 使用者）：複習的組做完任意 2 項；新單字（背新單字、第一天）做完任意 3 項（閃卡也算一項）；選的項目比較少就全部做完
@@ -5993,7 +6015,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         if (pl) {   // 照表（2026-12-23）：今天表上的項目全部做完才算讀完
           if (m) segDone(gr, m);
           const L = segL(), left = M0.filter(x => !L.includes(x));
-          if (left.length) { toast(`${gName(gr)}：完成 ${M0.length - left.length} / ${M0.length} 項，還要練：${left.map(x => PL_NM[x] || x).join('、')}`, 3500); return; }
+          if (left.length) { if (!r.p.lm && sg !== segs[segs.length - 1]) toast(`${gName(gr)}：完成 ${M0.length - left.length} / ${M0.length} 項，還要練：${left.map(x => PL_NM[x] || x).join('、')}`, 3500); return; }
         } else if (tb) {   // 課本組（2026-12-23）
           if (m) segDone(gr, m);
           const L = segL();
@@ -6004,7 +6026,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           }
         } else if (need > 1 && sg && !/^spell/.test(m)) {   // 聽寫做完一項就直接算完成
           const n = Math.max(segDone(gr, m), segL().length);   // LP2_20261226 閃卡也算
-          if (n < need) { toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }
+          if (n < need) { if (!r.p.lm && sg !== segs[segs.length - 1]) toast(`${gName(gr)}：完成 ${n} / ${need} 項練習，再 ${need - n} 項就算讀完`); return; }   // UI1_20261227 地圖、最後一步不跳（會蓋住題目；練完那頁會說還差哪一步）
         }
         if (dictG && r.gst.rtw.size) { r.gst.wantMark = true; return; }   // 有聽寫的組：錯題用聽寫重練完才算讀完
         return doMark();
@@ -6054,7 +6076,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       { const a = (rtGet().g || {})[gr.ids.join(',') + '|q']; if (s0 === segs.length && Array.isArray(a)) { r.gst.q = +a[0] || 0; r.gst.ok = +a[1] || 0; r.gst.sk = +a[2] || 0; for (const w of Array.isArray(a[3]) ? a[3] : []) r.gst.bad.add(w); r.gst.rsm = 1; } else if (a) rtPut(gr.ids.join(',') + '|q', null); }   // 項目都做完了、只剩錯題重練：直接重練
       for (let si = s0; si < segs.length; si++) {
         const sg = segs[si]; let gq = gr;
-        if (pl && si > s0 && segR().includes(gmBase(sg.card || sg.quiz[0]))) continue;   // LP2：真的做過才跳（閃卡沒看過照樣出）   // 照表：接下去的項目今天做過就跳過（自己點的那一項照樣練）
+        if ((pl || (marked && r.skC)) && si > s0 && segR().includes(gmBase(sg.card || sg.quiz[0]))) continue;   // SKP1_20261227 從「還差一步」接著練、已經算背完了：後面做過的那一步不用再做一次（「再讀一次」照舊全部做）   // LP2：真的做過才跳（閃卡沒看過照樣出）   // 照表：接下去的項目今天做過就跳過（自己點的那一項照樣練）
         steps(r, segs, si); r.si = si; r.p.i0 = 0;   // 學習地圖記位置用
         if (!sg.card && !(r.resQ && r.resQ.m === gmBase(sg.quiz[0]))) posPut(gmBase(sg.quiz[0]), 0);   // RSM1226
         if (sg.card) {
@@ -6141,13 +6163,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           if (!r.gst.sum && act !== 'card') { act = await practice(r, gr, byId, [], null, true); if (!alive(r)) return; }   // 這一組的結算
         }
       }
+      if (act !== 'stop' && act !== 'redo' && act !== 'card' && !r.p.sp && r.gst.marked && !r.gst.sum) { act = await practice(r, gr, byId, [], null, true); if (!alive(r)) return; }   // SKP1_20261227 接著練完前面那一步才算背完：這時候才出這一組的結算和獎勵（只出一次）
       if (act === 'stop') { r.settle(); if (r.p.lm) lmOpen(r.p.lm.d, r.p.lm.l); else if (r.p.sp) spBackTo(); else toList('', r.p.mode === 'all' && !r.p.td ? 'new' : 'today'); return; }
       if (r.p.sp) { if (act === 'card' && !(await wait(r, 1000))) return; stopRun(); if (r.p.sp.next) spPlay(r.p.sp.next, true); else spBackTo('這一課的短片都讀完了 👏'); return; }   // 短影片試做：讀完接下一段短片
       if (act === 'redo') { r.i = 0; continue; }
       if (!r.gst.marked && !r.p.sp) {   // 還沒算讀完：接著練今天還沒做的項目（新單字、複習、地圖都一樣）（2026-12-21 使用者）
         const L1 = segL();   // LP2_20261226
         const k3 = nxSeg(L1);
-        if (k3 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 6) { toast(`這一組還要再練 ${Math.max(1, leftN(L1))} 項才算讀完，接著練`, 3000); r.seg0 = k3; r.i = 0; continue; }
+        if (k3 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 6) { if (!r.gst.mini) toast(`這一組還要再練 ${Math.max(1, leftN(L1))} 項才算讀完，接著練`, 3000); r.gKeep = { k: gr.ids.join(','), g: r.gst }; r.seg0 = k3; r.i = 0; continue; }
       }
       r.lmMore = 0;
       if (r.p.lm && !/^rev/.test(r.p.lm.k)) {   // 學習地圖：這一組做完 → 接下一步（還沒算讀完就回地圖）
@@ -6161,7 +6184,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         if (!r.gst.marked) {   // 還沒算讀完：接著練今天還沒做的項目，不退回地圖（2026-12-21 使用者「明明都答對過不去」）
           const L0 = segL();   // LP2_20261226
           const k2 = nxSeg(L0);
-          if (k2 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 6) { toast(`這一組還要再練 ${Math.max(1, leftN(L0))} 項才算讀完，接著練`, 3000); r.seg0 = k2; r.i = 0; continue; }
+          if (k2 >= 0 && (r.lmMore = (r.lmMore || 0) + 1) <= 6) { if (!r.gst.mini) toast(`這一組還要再練 ${Math.max(1, leftN(L0))} 項才算讀完，接著練`, 3000); r.gKeep = { k: gr.ids.join(','), g: r.gst }; r.seg0 = k2; r.i = 0; continue; }
         }
         r.lmMore = 0;
         const lm = r.p.lm, ok = r.gst.marked; stopRun();
@@ -6691,6 +6714,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // 結算畫面（和單字王一樣）：整組的對錯、今天的字數；冒險版加金幣和天機寶鼎（第一次讀完一組、答題數夠就送 1 次）
       result: () => {
         const g = r.gst || { q: 0, ok: 0, bad: new Set(), coins: 0 };
+        if (g.miss && !g.marked && !r.p.sp && (r.lmMore || 0) < 6) { const ms = g.miss(); if (ms.length) { g.mini = 1; return { mini: { t: `這一組還差：${ms.join('、')}`, s: '全部做完才算背完這一組，獎勵到時候一起給。', b: `接著練 ${ms[0]} ▶`, x: r.p.lm ? '回地圖' : '回列表' } }; } }   // SKP1_20261227
         const out = { right: g.ok, total: g.q + (g.sk || 0), bad: g.bad, words, skip: g.sk || 0, rq: g.rq || 0, rsm: !!g.rsm, marked: !!g.marked };   // 跳過的照答錯算
         try {
           const s = load(), t = ymd(), nNew = ((s.learn || {})[t] || []).length;
@@ -8605,7 +8629,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (e.key !== 'Enter' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const r = document.getElementById('lmRoot'); if (!r || !r.isConnected || r.offsetParent === null) return;
       const a = document.activeElement; if (a && a !== document.body && /^(INPUT|SELECT|TEXTAREA|BUTTON|A|IFRAME)$/.test(a.tagName)) return;
-      if (document.querySelector('.lm-fin, .modal, dialog[open], [role=dialog]')) return;
+      { const cg = document.querySelector('.cnr-dlg #lmCrGo'); if (cg) { e.preventDefault(); cg.click(); return; } }   // UI1_20261227「讀完了 ✓」：Enter＝按「開始背單字」那顆，視窗一起關
+      if (document.querySelector('.lm-fin, .modal, dialog[open], [role=dialog], .cnr-dlg, .qx-rite')) return;
       const b = r.querySelector('#lmAnimGo') || r.querySelector('#lmGo'); if (!b || !b.querySelector('.lm-kbd')) return;   // 再走一次沒有 Enter 標記，不會被 Enter 按到
       e.preventDefault(); b.click();
     }); }
@@ -9163,8 +9188,8 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
   async function lmToSpk(lm, r) {
     let sk = null; try { const steps = await lmRoute(lm.d, lm.l), w = steps.find(x => x.k === lm.k); if (w && w.t === 'word') sk = steps.find(x => x.t === 'spk' && (x.day || 1) === (w.day || 1)); } catch (e) { sk = null; }
     const bk = document.getElementById('cnrBack'); if (!sk || run !== r || !bk || document.getElementById('lmToSpk')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'lmToSpk'; b.className = bk.className; b.textContent = '🎤 回跟讀'; b.style.marginLeft = '8px';
-    bk.after(b);
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'lmToSpk'; b.className = bk.className; b.textContent = '🎤 回跟讀'; 
+    { const wr = document.createElement('span'); wr.className = 'lm-bkw'; bk.replaceWith(wr); wr.append(bk, b); }   // UI1_20261227 和「回列表」放同一格，不擠掉烏龜進度條
     b.onclick = () => {
       if (run !== r) return;
       try { const s = lmSt(), R = lmRec(s, lm.d, lm.l); R.atw = { k: lm.k, si: r.si || 0, i: r.i || 0, t: Date.now() }; R.t = Date.now(); save(s); } catch (e) { /* */ }
@@ -9249,5 +9274,22 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     } catch (e) { /* */ }
     return out;
   }
+  // UI1_20261227 手機（寬 700 以下）：「🔥 連對」放在烏龜進度條那一格（原本在正中間上面，會蓋住「回跟讀」）
+  try { (() => {
+    let el = null, mine = false;
+    const P = ['position', 'top', 'left', 'right', 'bottom', 'margin', 'font-size', 'padding', 'width'];
+    const put = () => {
+      if (!el || !el.isConnected) return;
+      const nm = document.querySelector('.cnr-play .cnr-hd #cnrName');
+      if (el.hidden || innerWidth > 700 || !nm || !nm.offsetParent) { if (mine) { P.forEach(p => el.style.removeProperty(p)); mine = false; } return; }
+      const R = nm.getBoundingClientRect(), S = (p, v) => el.style.setProperty(p, v, 'important'); mine = true;
+      S('position', 'absolute'); S('right', 'auto'); S('bottom', 'auto'); S('margin', '0'); S('width', 'max-content'); S('font-size', '12px'); S('padding', '2px 8px');
+      S('top', Math.round(R.top + scrollY + R.height / 2 - el.offsetHeight / 2) + 'px'); S('left', Math.round(Math.max(4, R.left + scrollX + R.width / 2 - el.offsetWidth / 2)) + 'px');
+    };
+    const mo = new MutationObserver(put);
+    const hook = () => { const e = document.getElementById('gStreak'); if (e && e !== el) { el = e; mine = false; mo.disconnect(); mo.observe(e, { attributes: true, attributeFilter: ['hidden', 'class'], childList: true }); put(); } };
+    if (document.body) { new MutationObserver(hook).observe(document.body, { childList: true }); hook(); }
+    addEventListener('resize', put);
+  })(); } catch (e) { /* */ }
   window.CnnRead = { lmCur: () => { try { return (load().lmap || {}).cur || null; } catch (e) { return null; } }, ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();
