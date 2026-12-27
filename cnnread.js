@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=1c5cecf8'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=2298330d'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -30,10 +30,10 @@
   function uiBtn() {
     const mk = id => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'ui-tg'; b.dataset.noui = '1'; b.onclick = e => { e.stopPropagation(); b.disabled = true; setTimeout(() => { b.disabled = false; }, 5000); uiSet(uiEn() ? 'zh' : 'en', document.querySelector('.cnr-tabs,.cnr-back,.cnr-play,#pkRoot,#lmRoot,.pr-word,.pr-ttl') ? '1' : ''); if (uiEn()) b.disabled = false; }; return b; };
     const put = b => { const t = uiEn() ? '中文' : 'EN', n = uiEn() ? '換成中文' : 'Switch to English'; if (b.textContent !== t) { b.textContent = t; b.title = n; b.setAttribute('aria-label', n); } };
-    const bar = document.getElementById('topbar'); if (bar) { let b = document.getElementById('uiTg'); if (!b) { b = mk('uiTg'); bar.appendChild(b); } put(b); }
+    const bar = document.getElementById('topbar'); if (bar) { let b = document.getElementById('uiTg'); if (b && b.dataset.pre) { b.remove(); b = null; } if (!b) { b = mk('uiTg'); bar.appendChild(b); } put(b); if (innerWidth <= 480 && bar.scrollWidth > bar.clientWidth + 1) bar.classList.add('ui-ov'); }
     const k = document.querySelector('.cnr-play > .cnr-back'); if (k) { let c = document.getElementById('uiTg2'); if (!c) { c = mk('uiTg2'); k.insertAdjacentElement('afterend', c); } put(c); }
   }
-  { const go = () => { const st = document.createElement('style'); st.textContent = '.ui-tg{font:inherit;font-size:13px;font-weight:800;line-height:1;color:#1d4fb8;background:#eaf1ff;border:1.5px solid #9dbcf5;border-radius:999px;min-height:32px;min-width:38px;padding:4px 8px;cursor:pointer;white-space:nowrap;flex:none}#topbar .ui-tg{position:sticky;right:0;z-index:3}#uiTg2{float:right;margin:4px 0 0 8px}body.sp-full #uiTg2{position:fixed;left:6px;top:8px;z-index:10;margin:0}html[lang=en] .ui-tg{background:#2563eb;color:#fff;border-color:#2563eb}'; document.head.appendChild(st);
+  { const go = () => { const st = document.createElement('style'); st.textContent = '.ui-tg{font:inherit;font-size:13px;font-weight:800;line-height:1;color:#1d4fb8;background:#eaf1ff;border:1.5px solid #9dbcf5;border-radius:999px;min-height:32px;min-width:38px;padding:4px 8px;cursor:pointer;white-space:nowrap;flex:none}#topbar .ui-tg{position:sticky;right:0;z-index:3}#topbar.ui-ov #homeBtn::before{content:"←"!important;padding:0 6px}#uiTg2{float:right;margin:4px 0 0 8px}body.sp-full #uiTg2{position:fixed;left:6px;top:8px;z-index:10;margin:0}html[lang=en] .ui-tg{background:#2563eb;color:#fff;border-color:#2563eb}'; document.head.appendChild(st);
       uiBtn(); const a = document.getElementById('app'); let t = 0; if (a) new MutationObserver(() => { if (!t) t = requestAnimationFrame(() => { t = 0; uiBtn(); }); }).observe(a, { childList: true, subtree: true }); };
     if (document.body && document.getElementById('topbar')) go(); else document.addEventListener('DOMContentLoaded', go); }
   if (uiEn()) uiLoad();
@@ -128,7 +128,17 @@
   const zhAdd = (t, a) => { zhT.set(t, a); for (const [w, p] of a) if (p && !zhP.has(w)) zhP.set(w, p); };
   const zhToks = t => { if (!zhT.size) for (const k in FW) if (FW[k].han) for (const x of (DECKS()[k] || {}).words || []) { zhP.set(x.c, x.kk); if (x.xt) zhAdd(x.ex, x.xt); }
     if (zhT.has(t)) return zhT.get(t); const K = [...zhP.keys()].sort((a, b) => b.length - a.length), o = []; for (let i = 0; i < t.length;) { const k = K.find(x => t.startsWith(x, i)) || t[i]; o.push([k, zhP.get(k) || '']); i += k.length; } return o; };
-  const zhHtml = (t, f) => { const o = []; for (const [w, p] of zhToks(String(t || ''))) { if (!HANR.test(w)) { const h = esc(w); if (o.length) o[o.length - 1] += h; else o.push(h); } else o.push(f(w, p ? h => `<ruby>${h}<rt>${esc(p)}</rt></ruby>` : h => h)); } return o.map(h => `<span class="zh-g">${h}</span>`).join(''); };
+/* TONE_20261227 拼音 → 每個音節依聲調上色、右上角標 1-4 */
+  window.ZHT = window.ZHT || (() => {
+  const V = 'aeiouüāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ', R = new RegExp(`(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?[${V}]+(?:ng(?![${V}])|n(?![${V}])|r(?![${V}]))?`, 'gi');
+  const T = ['āēīōūǖ', 'áéíóúǘ', 'ǎěǐǒǔǚ', 'àèìòùǜ'], e = s => s.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const tone = s => { const l = s.toLowerCase(); for (let i = 0; i < 4; i++) for (const c of T[i]) if (l.includes(c)) return i + 1; return 0; };
+  const html = p => { let o = '', k = 0; p = String(p || ''); for (const m of p.matchAll(R)) { o += e(p.slice(k, m.index)); const t = tone(m[0]); o += `<span class="tn t${t}">${m[0]}${t ? `<sup>${t}</sup>` : ''}</span>`; k = m.index + m[0].length; } return o + e(p.slice(k)); };
+  const st = document.createElement('style'); st.textContent = '.tn{font-weight:800;white-space:nowrap}.tn sup{font-size:.62em;font-weight:900;line-height:0;margin-left:.06em;vertical-align:baseline;position:relative;top:-.5em}.t1{color:#c9201a}.t2{color:#1d7a35}.t3{color:#1a5fd0}.t4{color:#8a2bab}.t0{color:#6b7280}html ruby rt{font-family:system-ui,sans-serif;font-size:.78em;font-weight:800;letter-spacing:0;padding:0 .18em;line-height:1.35}.zh-g ruby,.story ruby{margin:0 1px}.tn-lg{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:center;align-items:baseline;font-size:17px;line-height:1.5;margin:4px 0;font-family:system-ui,sans-serif}.tnp{font-size:1.5em;line-height:1.35}'; document.head.appendChild(st);
+  return { html, tone, lg: `<div class="tn-lg" data-noui>${html('mā')}${html('má')}${html('mǎ')}${html('mà')}${html('ma')}</div>` };
+})();
+  const kkH = (w, k) => HANR.test(w || '') ? `<span class="tnp">${ZHT.html(k)}</span>` : esc(kkS(w, k));
+  const zhHtml = (t, f) => { const o = []; for (const [w, p] of zhToks(String(t || ''))) { if (!HANR.test(w)) { const h = esc(w); if (o.length) o[o.length - 1] += h; else o.push(h); } else o.push(f(w, p ? h => `<ruby>${h}<rt>${ZHT.html(p)}</rt></ruby>` : h => h)); } return o.map(h => `<span class="zh-g">${h}</span>`).join(''); };
   // 跟讀：語音辨識分不出聲調，同音字都算對
   const zhHom = ['他她它牠祂塔', '隻只支枝知之汁織', '顆棵科柯', '的得地', '嗎媽馬麻嘛', '諾糯懦洛落', '那哪納', '個各', '叫較教', '是事市式室視', '一壹', '魚于餘於', '狗夠', '蛋但旦', '箱香鄉', '子字自', '名明', '有友又', '帽冒', '這浙', '貓喵', '孩還', '好號', '不布步', '看砍'];
   const zhSame = (a, b) => a === b || zhHom.some(g => g.includes(a) && g.includes(b));
@@ -136,7 +146,7 @@
   const zhV = { a: 'āáǎàa', e: 'ēéěèe', i: 'īíǐìi', o: 'ōóǒòo', u: 'ūúǔùu' }, zhM = {}; for (const v in zhV) [...zhV[v]].forEach((c, i) => { if (i < 4) zhM[c] = [v, i]; });
   const zhTones = p => { const a = [...String(p || '')], at = a.map((c, i) => (zhM[c] ? i : -1)).filter(i => i >= 0), i = at.length ? at[Math.floor(Math.random() * at.length)] : a.findIndex(c => zhV[c]); if (i < 0) return null; const [v, t] = zhM[a[i]] || [a[i], 4];
     const o = [0, 1, 2, 3].filter(k => k !== t).map(k => a.map((c, j) => (j === i ? zhV[v][k] : c)).join('')).sort(() => Math.random() - .5).slice(0, 3); return [...o, String(p)].sort(() => Math.random() - .5); };
-  { const st = document.createElement('style'); st.textContent = 'ruby{ruby-position:over}ruby rt{font-size:.5em;color:#8a6d4b;font-weight:500;letter-spacing:0}.zh-g{white-space:nowrap;display:inline-block}'; document.head.appendChild(st); }
+  { const st = document.createElement('style'); st.textContent = 'ruby{ruby-position:over}.zh-g{white-space:nowrap;display:inline-block}'; document.head.appendChild(st); }
   const fwToks = t => HANR.test(t || '') ? zhToks(String(t)).map(([w, p]) => [w, HANR.test(w) ? w : '', p]) : (String(t || '').match(/[\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+/gu) || []).map(x => [x, /\p{L}/u.test(x) ? x.toLowerCase() : '']);
   const fwWords = t => spkFg && FW[spkFg].han ? [...String(t || '').replace(/1/g, '一').replace(/2/g, '二')].filter(c => HANR.test(c)) : fwToks(t).filter(x => x[1]).map(x => x[1].replace(/ß/g, 'ss').replace(/[’']/g, ''));
   const fwEx = (t, f, tag) => {   // 例句：這個字（句子裡的寫法 f）標出來
@@ -153,7 +163,7 @@
     y.w = Object.fromEntries(Object.entries(x.w || {}).map(([a, v]) => [a, v[2] ? [v[0], v[2]] : v])); return y; };
   const fwLb = (t, k) => { const F = FW[k], en = F && fwMean(k) === 'en'; return F && F.nm && F.nm[t] ? F.nm[t] : F ? String(t).replace(/[中英]/g, c => c === '英' ? F.lang : en ? '英' : c) : t; };   // 練習名稱：看英選中 → 看德選中（德－英：看德選英）
   const fwNear = {}; for (const k in FW) fwNear[k] = FW[k].near.split(';').map(x => x.split(',').map(y => y + '\u200b'));
-  window.CNR_F = { tones: w => { const e = fwX(w); return e && FW[e.k].han ? zhTones(e.x.kk) : null; }, near: (a, b) => isF(a) && isF(b) && Object.values(fwNear).some(L => L.some(g => g.includes(a) && g.includes(b))), is: isF, ex: fwEx, lb: (t, w) => { const e = fwX(w); return e ? fwLb(t, e.k) : t; } };
+  window.CNR_F = { pin: w => (HANR.test(w || '') ? ZHT : null), tones: w => { const e = fwX(w); return e && FW[e.k].han ? zhTones(e.x.kk) : null; }, near: (a, b) => isF(a) && isF(b) && Object.values(fwNear).some(L => L.some(g => g.includes(a) && g.includes(b))), is: isF, ex: fwEx, lb: (t, w) => { const e = fwX(w); return e ? fwLb(t, e.k) : t; } };
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};
     for (const d of Object.values(D)) if (d && typeof d.name === 'string') d.name = pubN(d.name.replace(/（對應(.+?)版(.*?)）/, '($1$2)'));   // DN1_20261225 使用者：「國中(翰林)」
@@ -1024,7 +1034,7 @@
       const x = list[i];
       q('cnt').textContent = target === Infinity ? `不認得 ${unknown.length} 個・看過 ${hist.length} / ${list.length} 個` : `不認得 ${unknown.length} / ${target}・看過 ${hist.length} 個`;
       if (!x) return finish();
-      q('w').textContent = x.w; q('kk').textContent = (x.kk ? kkS(x.w, x.kk) : '') + (x.les ? `　${lesTx(x.les)}` : ''); q('zh').textContent = '';
+      q('w').textContent = x.w; q('kk').textContent = (x.kk ? kkS(x.w, x.kk) : '') + (x.les ? `　${lesTx(x.les)}` : ''); if (HANR.test(x.w)) q('kk').innerHTML = kkH(x.w, x.kk) + (x.les ? '\u3000' + esc(lesTx(x.les)) : ''); q('zh').textContent = '';
       w.querySelector('[data-a="back"]').disabled = !hist.length;
       sayX(x);
     };
@@ -4606,7 +4616,7 @@
     try { if (player && player.seekTo) player.seekTo(s[1], true); } catch (e) { /* */ }   // TAP1_20261227 位置跳到這一句（不念整句）；按播放就從這一句開始
     const el = document.createElement('div');
     el.id = 'cnrPop'; el.className = 'cnr-pop cv-pop'; el._anchor = anchor;
-    el.innerHTML = `<b>${isF(l) ? fwShow(w.w) : esc(l)}</b> <span class="muted">${w.kk ? esc(kkS(w.w || l, w.kk)) : ''}</span>
+    el.innerHTML = `<b>${isF(l) ? fwShow(w.w) : esc(l)}</b> <span class="muted">${w.kk ? kkH(w.w || l, w.kk) : ''}</span>
       ${g ? `<div class="cv-gl">這句裡：<b>${esc(g[0])}</b> ${esc(g[1])}</div>` : ''}
       <div data-noui>${esc(w.zh || '')}${w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : ''}</div>
       <div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>
@@ -5520,7 +5530,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const render = () => {
       document.getElementById('cnrPk').innerHTML = ws.map(w => `<button class="pick ${off.has(w.id) ? 'known' : ''}" data-id="${w.id}">
         <span class="pk-mark">${off.has(w.id) ? '✕' : ''}</span>
-        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${esc(kkS(w.w, w.kk))}</span>` : ''}<br><span class="muted" data-noui>${esc(String(w.zh || '').split('\n')[0])}</span></span></button>`).join('');
+        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${kkH(w.w, w.kk)}</span>` : ''}<br><span class="muted" data-noui>${esc(String(w.zh || '').split('\n')[0])}</span></span></button>`).join('');
       const left = ws.length - off.size;
       document.getElementById('cnrPkGo').textContent = left ? `開始背這 ${left} 個字 →` : '全部劃掉，回列表';
       document.getElementById('cnrPkInfo').textContent = off.size ? `劃掉 ${off.size} 個太簡單的字` : '';
@@ -5654,7 +5664,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const box = document.createElement('div');
       box.id = 'cnrFixBox'; box.className = 'cnr-dlg';
       box.innerHTML = `<div class="cnr-fix">
-        <div class="cnr-fix-t">「${esc(w.w)}」 <span class="muted">${w.kk ? esc(kkS(w.w, w.kk)) : ''}</span></div>
+        <div class="cnr-fix-t">「${esc(w.w)}」 <span class="muted">${w.kk ? kkH(w.w, w.kk) : ''}</span></div>
         <div class="cnr-fix-r"><button class="btn" data-p="sys">▶ 系統的聲音</button><button class="btn" data-p="tts">▶ 手機語音</button></div>
         <p class="muted small">哪裡不對？回報之後，電腦版打開這個字的 🔧 會自動檢查音標（對發音字典）和聲音（AI 聽聲音打分數），改好之後手機版跟著更新。</p>
         <div class="cnr-fix-r"><button class="btn" data-r="kk">音標不對</button><button class="btn" data-r="say">聲音不對</button></div>
@@ -5713,7 +5723,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
     document.getElementById('cnrWord').innerHTML = (isF(w.w) ? fwShow(w.w) : chHtml(capW(w) || w.w)) + (eleWF(w) ? `<small style="font-size:.5em;font-weight:600;color:#b45309;letter-spacing:0;white-space:nowrap">${eleWF(w)}</small>` : '');   // c：專有名詞的大小寫（Paris），只顯示用   // 音節兩色；每個字母一格（拼字時亮黃跳動，和冒險版單字王一樣）
     r.cur = w;
-    document.getElementById('cnrKk').innerHTML = (w.kk ? esc(kkS(w.w, w.kk)) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';
+    document.getElementById('cnrKk').innerHTML = (w.kk ? kkH(w.w, w.kk) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>' + (HANR.test(w.w) ? ZHT.lg : '');
     document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>' +
       (badW(w) ? `<div class="cnr-badw" style="margin:8px auto 0;max-width:34em;padding:8px 12px;border-radius:10px;background:#fff1f0;border:2px solid #e03131;color:#c92a2a;font-size:15px;font-weight:700;line-height:1.5;text-align:left">${esc(BADW[w.w.toLowerCase()])}</div>` : '');
     document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
@@ -5932,8 +5942,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     el.id = 'cnrPop'; el.className = 'cnr-pop';
     const surf = anchor.textContent;
     el.innerHTML = w
-      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? esc(kkS(w.w || l, w.kk)) : ''}</span><div>${zhPos(w)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" disabled>✓ 已在生字裡</button><button class="btn" data-a="x">關閉</button></div>`
-      : info ? `<b>${esc(info.lem)}</b> <span class="muted">${info.kk ? esc(kkS(info.lem, info.kk)) : ''}</span><div>${esc(info.zh)}</div>
+      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? kkH(w.w || l, w.kk) : ''}</span><div>${zhPos(w)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button><button class="btn" disabled>✓ 已在生字裡</button><button class="btn" data-a="x">關閉</button></div>`
+      : info ? `<b>${esc(info.lem)}</b> <span class="muted">${info.kk ? kkH(info.lem, info.kk) : ''}</span><div>${esc(info.zh)}</div>
           ${!mine && !info.id ? '<div class="muted small">常用的簡單字，不用加</div>' : ''}
           <div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>${mine ? '<button class="btn" disabled>✓ 已在生字裡</button>' : info.id ? '<button class="btn primary" data-a="add">＋ 加入生字</button>' : ''}<button class="btn" data-a="x">關閉</button></div>`
       : `<b>${esc(lemma)}</b><div class="muted small">${mine ? '已在你的生字庫（這個字沒有放上網站）' : '查不到這個字'}</div><div class="cnr-pop-b"><button class="btn" data-a="x">關閉</button></div>`;
@@ -7307,6 +7317,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 .sp-w{position:relative;flex:0 0 auto;min-width:118px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:#fff;border:2px solid #dfe4ee;border-radius:12px;padding:8px 30px 8px 10px;font:inherit;text-align:left;cursor:pointer;transition:.15s}
 .sp-w b{font-size:18px}.sp-w span{color:#5a6478;font-size:13px}.sp-w small{color:#333;font-size:13px;max-width:150px}
 .sp-w i{position:absolute;right:6px;top:6px;font-style:normal}
+/* CARD_20261227 單字卡放大（使用者「單字框裡的字好小」）：字最大、音標第二、意思第三 */
+body .sp-words .sp-w.sp-w.sp-w b{font-size:26px;line-height:1.2}body .sp-words .sp-w.sp-w.sp-w span{font-size:18px;line-height:1.3}body .sp-words .sp-w.sp-w.sp-w small{font-size:17px;line-height:1.25;max-width:210px}
+body .sp-words .sp-w.sp-w.sp-w b span,body .sp-words .sp-w.sp-w.sp-w.hz b span{font-size:inherit;color:inherit;font-weight:inherit;line-height:inherit}body .sp-words .sp-w.sp-w.sp-w span.t0{color:#6b7280}body .sp-words .sp-w.sp-w.sp-w span.t1{color:#c9201a}body .sp-words .sp-w.sp-w.sp-w span.t2{color:#1d7a35}body .sp-words .sp-w.sp-w.sp-w span.t3{color:#1a5fd0}body .sp-words .sp-w.sp-w.sp-w span.t4{color:#8a2bab}body .sp-words .sp-w.sp-w.sp-w sup{line-height:0}body.sp-full .cv-play .spk-tg{left:44px}@media(min-width:900px){body.sp-full .cv-play .spk-tg{left:8px}}
+body .sp-words .sp-w.sp-w.sp-w{padding:7px 42px 8px 12px}body .sp-words .sp-w.sp-w.sp-w i{font-size:22px;right:6px;top:5px;padding:4px}
+body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:32px}body .sp-words .sp-w.sp-w.sp-w.hz span{font-size:21px;font-weight:700}
+@media(min-width:900px){body .sp-words .sp-w.sp-w.sp-w b{font-size:23px}body .sp-words .sp-w.sp-w.sp-w span{font-size:16px}body .sp-words .sp-w.sp-w.sp-w small{font-size:16px}body .sp-words .sp-w.sp-w.sp-w{padding:4px 34px 4px 10px}body .sp-words .sp-w.sp-w.sp-w i{font-size:18px;padding:2px;right:4px}body .sp-words:not(.g5) .sp-w.sp-w.sp-w i{top:50%}body .sp-words .sp-w.sp-w.sp-w b,body .sp-words .sp-w.sp-w.sp-w span,body .sp-words .sp-w.sp-w.sp-w small{align-self:center}body .sp-words.g5 .sp-w.sp-w.sp-w :not(i){align-self:flex-start}body.sp-vid.sp-wide .sp-words.g5 .sp-w.sp-w b{font-size:18px;letter-spacing:-.01em}body.sp-vid.sp-wide .sp-words.g5 .sp-w.sp-w.sp-w{padding:3px 22px 4px 8px}body.sp-vid.sp-wide .sp-words.g5 .sp-w.sp-w.sp-w i{font-size:15px;right:1px;top:1px}body.sp-vid.sp-wide .sp-words.g5 .sp-w.sp-w.sp-w span,body.sp-vid.sp-wide .sp-words.g5 .sp-w.sp-w.sp-w small{font-size:15px}body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:28px}body .sp-words .sp-w.sp-w.sp-w.hz span{font-size:19px}}
 .sp-w.on{border-color:#ffb300;background:#fff6d6;transform:scale(1.06);box-shadow:0 0 0 3px rgba(255,179,0,.25)}
 .sp-vid #topbar{display:none}
 .sp-vid #cvTitle{display:flex;align-items:center;gap:8px}#spSpd{background:#fff;color:#1d2433;border:2px solid #c9cfdb;box-shadow:none;padding:7px 12px}#cvTitle #spSpd~#spNx,#cvTitle #spSpd~#spFs{margin-left:6px!important}.tdp-hd #spSpd{font-size:16px;padding:7px 12px;min-height:40px;border-radius:999px}.sp-spdm{position:fixed;z-index:2147483000;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;min-width:150px}.sp-spdm .sp-spdh{font-size:13px;color:#6b7385;padding:4px 10px 6px}.sp-spdm .sp-spdr{display:flex;flex-wrap:wrap;gap:4px;max-width:270px;padding:0 4px 6px}.sp-spdm .sp-spdr button{padding:7px 9px;font-size:15px;border:1px solid #dde2ee;text-align:center;min-width:48px}#spkBar .spd{border:1px solid #c9cfdb;background:#fff;color:#1d2433;border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;margin-right:6px}.sp-spdm button{border:0;background:none;text-align:left;font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;cursor:pointer;color:#1d2433}.sp-spdm button.on{background:#e7f0ff;font-weight:800;color:#1c5fd6}.sp-spdm button:hover{background:#f1f3f8}.sp-fsb{margin-left:auto;flex:none;border:0;background:#2f6fe4;color:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(47,111,228,.35)}
@@ -7586,7 +7602,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   function spCards(sp) {
     const box = document.getElementById('spW'), ws = sp.ws;
     if (!box) return null;
-    box.innerHTML = ws.map((x, i) => `<button class="sp-w" data-i="${i}"${eleWF(x.w) ? ' style="max-width:none"' : ''}><b>${isF(x.w.w) ? fwShow(x.w.w) : esc(x.w.w)}${eleWF(x.w) ? `<em style="font-size:14px;font-style:normal;color:#b45309">${eleWF(x.w)}</em>` : ''}</b><span>${esc(kkS(x.w.w, x.w.kk))}</span><small>${esc(eleWF(x.w) ? '是' : x.zh || x.w.zh)}</small><i data-say="${i}">🔊</i></button>`).join('');
+    box.innerHTML = ws.map((x, i) => `<button class="sp-w${/[\u3400-\u9fff]/.test(x.w.w) ? ' hz' : ''}" data-i="${i}"${eleWF(x.w) ? ' style="max-width:none"' : ''}><b>${isF(x.w.w) ? fwShow(x.w.w) : esc(x.w.w)}${eleWF(x.w) ? `<em style="font-size:14px;font-style:normal;color:#b45309">${eleWF(x.w)}</em>` : ''}</b><span>${kkH(x.w.w, x.w.kk)}</span><small>${esc(eleWF(x.w) ? '是' : x.zh || x.w.zh)}</small><i data-say="${i}">🔊</i></button>`).join('');
     const cards = [...box.querySelectorAll('.sp-w')]; box.classList.toggle('few', ws.length <= 14); box.classList.toggle('g5', ws.length <= 14 && !/^sh_(el|de|zh)short/.test(sp.v.vid));   // SPKLAP_20261227 字不多就換行全部列出來
     box.onclick = e => {
       const s = e.target.closest('[data-say]');
@@ -9291,7 +9307,7 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     const shw = () => pre.forEach(e => { e.style.display = sp.tdpOpen ? '' : 'none'; });
     shw();
     const hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center';
-    hd.innerHTML = (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 ${/^sh_(el|de|zh)short/.test(sp.v.vid) ? `第 ${N} 天，共 ${M} 天` : `今天第 ${N} 段，共 ${M} 段`}</b>` : '')
+    hd.innerHTML = (/^sh_zhshort/.test(sp.v.vid) ? ZHT.lg.replace('class="tn-lg"', 'class="tn-lg" style="flex:1 0 100%"') : '') + (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 ${/^sh_(el|de|zh)short/.test(sp.v.vid) ? `第 ${N} 天，共 ${M} 天` : `今天第 ${N} 段，共 ${M} 段`}</b>` : '')
       + (pre.length ? `<button type="button" class="tdp-pre" style="font:inherit;font-size:16px;border:2px solid #dbe1ea;background:#fff;color:#4b5563;border-radius:12px;padding:6px 12px;min-height:40px;cursor:pointer"></button>` : '');
     const tb = hd.querySelector('.tdp-pre');
     const lab = () => { if (tb) tb.textContent = sp.tdpOpen ? `▾ 收起前面讀過的 ${pre.length} 句` : `▸ 前面讀過的 ${pre.length} 句（點開看）`; };

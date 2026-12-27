@@ -197,6 +197,7 @@
   const POS_AB = { 名詞: "n.", 動詞: "v.", 形容詞: "adj.", 副詞: "adv.", 介系詞: "prep.", 介詞: "prep.", 代名詞: "pron.", 連接詞: "conj.", 助動詞: "aux.", 限定詞: "det.", 感嘆詞: "int.", 片語: "phr." };
   const posOf = (w) => { if (zhHasPos(w)) return ""; const p = w.pos || (w.src && w.src.pos) || ""; return POS_AB[p] || p; };
   const eleWF = ((w) => (w && w.w === 'be' && localStorage.getItem('cnnDeck') === 'ele' ? '（am / are / is）' : ''));   // ELEBE_20261227 國小：be 在句子裡會變樣子
+  const phH = (w) => { const z = window.CNR_F && CNR_F.pin && w.ph ? CNR_F.pin(w.w) : null; return z ? `<span class="tnp">${z.html(w.ph)}</span>` : esc(w.ph || ""); };   // TONE_20261227
   const lb = (t, w) => (window.CNR_F && w ? CNR_F.lb(t, w.w || w) : t);
   const shw = (w) => w.sh || esc(dw(w)), isF = (w) => !!(window.CNR_F && CNR_F.is(w)), LTR = (c, w) => (isF(w.w) ? /[a-zäöüß]/i : /[a-z]/i).test(c);   // ELD_20261227 sh：外語名詞連冠詞（der Hund）
   const dw = (w) => w.c || w.w;   // 顯示用：October、Monday 這種字第一個字母大寫
@@ -319,8 +320,8 @@
     if (mode === "listen" || mode === "zh") {
       const { list, right } = options(P, w, mode);
       box.querySelector(".pr-q").innerHTML = mode === "listen"
-        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph">${esc(w.ph)}</div>` : ""}<div class="pr-hint">${lb("看中文、聽發音，選出正確的英文單字", w)}</div>`
-        : `<div class="pr-word">${shw(w)}${eleWF(w) ? `<small style="font-size:.5em;font-weight:600;color:#b45309;letter-spacing:0;white-space:nowrap">${eleWF(w)}</small>` : ''}</div><div class="pr-ph">${esc(w.ph || "")}</div>${exHtml(P, w)}<div class="pr-hint">${eleWF(w) ? '💡 be 會變成 am、are、is<br>' : ''}${lb("選出正確的中文意思", w)}</div>`;
+        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph">${phH(w)}</div>` : ""}<div class="pr-hint">${lb("看中文、聽發音，選出正確的英文單字", w)}</div>`
+        : `<div class="pr-word">${shw(w)}${eleWF(w) ? `<small style="font-size:.5em;font-weight:600;color:#b45309;letter-spacing:0;white-space:nowrap">${eleWF(w)}</small>` : ''}</div><div class="pr-ph">${phH(w)}</div>${exHtml(P, w)}<div class="pr-hint">${eleWF(w) ? '💡 be 會變成 am、are、is<br>' : ''}${lb("選出正確的中文意思", w)}</div>`;
       const zb = box.querySelector(".pr-zhb"), openZh = () => { const pz = zb && zb.parentNode; if (!pz) return; let t = pz.querySelector(".pr-zht"); if (pz.classList.toggle("on")) { if (!t) { t = document.createElement("div"); t.className = "pr-zht"; t.textContent = pz.dataset.zh; pz.insertBefore(t, zb); } zb.textContent = "收起中文 ▴"; } else { if (t) t.remove(); zb.textContent = "看中文 ▾"; } };   // ZH1_1227 按了才展開例句中文；UI1_20261227 再按一次收起來   // ZH1_1227：按了才展開例句中文
       if (zb) zb.onclick = openZh;
       const pex = box.querySelector(".pr-ex");
@@ -338,7 +339,7 @@
             P.locked = true; b.classList.add("good");
             // 答對：下面一行「單字 [音標] 詞性 中文」＋第一次就對的叮一聲（和單字王一樣，2026-12-14 使用者）
             const rv = document.createElement("div"); rv.className = "pr-rv";
-            rv.innerHTML = `<b>${shw(w)}</b>${w.ph ? `<span class="pr-rv-ph">${esc(w.ph)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
+            rv.innerHTML = `<b>${shw(w)}</b>${w.ph ? `<span class="pr-rv-ph">${phH(w)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
             opts.after(rv);
             hit(P, !miss);
             if (mode === "zh") { await sleep(900); res(!miss); return; }   // 看英選中：選對就不再念，看一下那一行就下一題
@@ -351,14 +352,15 @@
         };
       });
     }
-    const tn = mode === "vowel" && window.CNR_F && CNR_F.tones ? CNR_F.tones(w.w) : null;
+    const tn = mode === "vowel" && window.CNR_F && CNR_F.tones ? CNR_F.tones(w.w) : null, tnK = (v) => { let i = 0; while (i < tn[0].length && tn.every((x) => x[i] === tn[0][i])) i++; return ZHT.tone(v[i]) || 5; };
+    if (tn) tn.sort((a, b) => tnK(a) - tnK(b));
     if (tn) {   // ELZ_20261227 中文沒有母音填空：聽發音，選出對的聲調
       const q = box.querySelector(".pr-q"), right = tn.find((x) => x === (w.src || {}).kk) || w.ph;
-      q.innerHTML = `<div class="pr-word">${esc(dw(w))}</div><div class="pr-zh">${esc(w.zh)}</div><div class="pr-hint">聽發音，選出對的聲調</div><div class="pr-opts">${tn.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("")}</div>`;
+      q.innerHTML = `<div class="pr-word">${esc(dw(w))}</div><div class="pr-zh">${esc(w.zh)}</div><div class="pr-hint">聽發音，選出對的聲調</div><div class="pr-opts">${tn.map((v, i) => `<button data-v="${esc(v)}" data-t="${tnK(v)}"><span class="tnp">${ZHT.html(v)}</span></button>`).join("")}</div>`;
       const opts = q.querySelector(".pr-opts"); say3();
       return new Promise((res) => {
         let miss = false;
-        P.onKey = (k) => { const b = opts.children[+k - 1]; if (b) b.click(); };
+        P.onKey = (k) => { const b = [...opts.children].find((x) => x.dataset.t === String(k)); if (b) b.click(); };
         const done = async (b) => { P.locked = true; b.classList.add("good"); hit(P, !miss); await say(); await sleep(400); res(!miss); };
         opts.onclick = (e) => { const b = e.target.closest("button"); if (!b || P.locked) return; if (b.dataset.v === right) return done(b); miss = true; missed(P); b.classList.add("bad"); };
         P.hint = () => { if (P.locked) return; miss = true; missed(P); const x = [...opts.children].filter((b) => b.dataset.v !== right && !b.disabled); if (x.length > 1) { const b = x[Math.floor(Math.random() * x.length)]; b.disabled = true; b.style.opacity = .35; } };
@@ -370,7 +372,7 @@
       const chars = [...dw(w)], blanks = spread(chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0));
       const q = box.querySelector(".pr-q");
       q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : c === " " ? `<span class="pr-sp"></span>` : esc(c))).join("")}</div>
-        <div class="pr-ph">${esc(w.ph || "")}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="pr-letters"></div>
+        <div class="pr-ph">${phH(w)}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="pr-letters"></div>
         <div class="pr-hint">${mode === "vowel" ? "依序填入母音（可以直接按鍵盤 A E I O U）" : "依序填入子音（可以直接按鍵盤字母）"}</div>`;
       const letters = q.querySelector(".pr-letters");
       let pos = 0, miss = false;
@@ -538,7 +540,7 @@
           hint.className = "pr-rv";
           // 字典寫的樣子 → 句子裡的樣子（pray → prays）；Tuesday 這種字庫寫成小寫的，照句子的大寫
           const p0 = cz ? parts[0][0] : 0, mid = cz && p0 > 0 && !/[.?!:“"]\s*$/.test(en.slice(0, p0)), head = mid && ans.toLowerCase() === w.w ? ans : w.w;
-          hint.innerHTML = `<b>${esc(head)}${infl ? ` → ${esc(mid ? ans : ans.toLowerCase())}` : ""}</b>${w.ph ? `<span class="pr-rv-ph">${esc(w.ph)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
+          hint.innerHTML = `<b>${esc(head)}${infl ? ` → ${esc(mid ? ans : ans.toLowerCase())}` : ""}</b>${w.ph ? `<span class="pr-rv-ph">${phH(w)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
           hit(P, !miss);
           const t0 = Date.now();
           await sleep(250);   // 先讓「叮」響完
