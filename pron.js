@@ -419,6 +419,7 @@
   // 📈 大家的學習統計（PTS2_20261222，2026-12-22 使用者「看得出每個人是不是文法做第一天就沒繼續」）：wordshu-stats worker
   const STATS_API = 'https://wordshu-stats.s41335.workers.dev';
   const LK0 = [['w', '📘 單字', '#36b37e'], ['s', '🎤 跟讀', '#f08c00'], ['g', '📐 文法', '#7048e8'], ['r', '📖 閱讀', '#1c7ed6'], ['e', '📝 段考', '#e64980']];   // 段考 EXPT20261226
+  const TEST_IDS = /^(testcloud|qa\d{4}[a-z]?)$/i;   // 測試帳號（testcloud、我們測試用的 qa1222a…）：不算進人數
   function admLearnHtml(k) {
     admCss();
     if (!document.getElementById('admLearnCss')) {
@@ -427,10 +428,17 @@
         .al-old{background:#fff1e0!important}.al-old small{color:#b35c00!important}.al-tag{display:inline-block;font-size:11px;border-radius:6px;padding:0 5px;background:#eef2ff;color:#3446a8;margin-left:4px}
         .al-x td{background:#fafbff}.al-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.al-bars h5{margin:0 0 4px;font-size:13px}
         .al-ch{display:flex;align-items:flex-end;gap:1px;height:48px;border-bottom:1px solid #d8dee9}.al-ch i{flex:1;min-width:2px;border-radius:2px 2px 0 0}
-        @media (max-width:600px){.al-x .al-bars{position:sticky;left:8px;width:calc(100vw - 84px);grid-template-columns:1fr}}`;
+        .al-sum{margin:0 0 6px;padding:8px 10px;border-radius:10px;background:#f3f5fb;line-height:1.5}.al-sum b{font-size:20px}.al-so{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px;font-size:14px}.al-so button{font:inherit;padding:4px 10px;border:1px solid #c9d3e3;border-radius:8px;background:#fff;color:#334;cursor:pointer}.al-so button.on{background:#2f6fde;border-color:#2f6fde;color:#fff;font-weight:700}
+        .al-t .al-id{position:sticky;left:0;z-index:1;background:#fff;white-space:normal;overflow-wrap:anywhere;min-width:96px;max-width:150px}.al-t th.al-id{z-index:3;background:#f3f5fb}.al-7{display:flex;gap:2px;margin-top:4px}.al-7 i{width:7px;height:7px;border-radius:2px;background:#dfe3ec}.al-7 i.y{background:#36b37e}
+        @media (max-width:600px){.al-t .al-id{max-width:112px}.al-x .al-bars{position:sticky;left:8px;width:calc(100vw - 84px);grid-template-columns:1fr}}`;
       document.head.appendChild(st);
     }
-    const L = (k.list || []).filter(u => u.ver !== 'jhvocab').sort((a, b) => (b.t || 0) - (a.t || 0));
+    // LS1_20261227（使用者「我介意的是多少人有持續用」）：最近 7 天（台灣時間，含今天）練了幾天；有點數或練滿 1 分鐘就算那天有練
+    const w7 = [6, 5, 4, 3, 2, 1, 0].map(i => new Date(Date.now() + 288e5 - i * 864e5).toISOString().slice(0, 10));
+    const did = (u, d) => { const v = (u.days || {})[d] || [], n = i => +v[i] || 0; return n(0) + n(1) + n(2) + n(3) + n(8) > 0 || n(4) + n(5) + n(6) + n(7) + n(9) >= 60; };
+    const n7 = u => w7.filter(d => did(u, d)).length, isTest = u => TEST_IDS.test(u.id || '');
+    const byPts = k.sort === 'pts';
+    const L = (k.list || []).filter(u => u.ver !== 'jhvocab').sort((a, b) => (byPts ? 0 : n7(b) - n7(a)) || (b.pts || 0) - (a.pts || 0) || (b.t || 0) - (a.t || 0));
     if (!L.length) return '<p class="muted" style="margin:0">還沒有人送統計上來（登入的人打開網站，每小時送一次）</p>';
     const LK = L.some(u => { const e = (u.tot || {}).e || {}; return e.p > 0 || e.t > 0; }) ? LK0 : LK0.slice(0, 4);   // 統計那邊還沒有段考的資料就先不列這一欄
     const ago = (d, t) => { if (!d) return 999; return Math.round((new Date(t + 'T12:00:00') - new Date(d + 'T12:00:00')) / 864e5); };
@@ -444,22 +452,49 @@
         const o = T[c] || {};
         if (!(o.p > 0) && !(o.t > 0)) return '<td class="muted">—</td>';
         const old = o.last && ago(o.last, today) > 7 && ago(lastAny, today) <= 7;   // 這項很久沒做了，別的最近有在做
-        return `<td class="${old ? 'al-old' : ''}"><b>${f1(o.p)}</b> 點<small>${o.days || 0} 天・${hmS(o.t)}${o.days === 1 && ago(o.last, today) >= 2 ? '<span class="al-tag">只做 1 天</span>' : ''}</small><small>最後 ${md(o.last)}${old ? '（' + ago(o.last, today) + ' 天沒做）' : ''}</small></td>`;
+        return `<td class="${old ? 'al-old' : ''}"><b>${f1(o.p)}</b> 點<small>${o.days || 0} 天・${hmS(o.t)}</small><small>最後 ${md(o.last)}${old ? '（' + ago(o.last, today) + ' 天沒做）' : ''}</small></td>`;
       };
-      const warn = LK.filter(([c]) => { const o = T[c] || {}; return o.p > 0 && o.last && ago(o.last, today) > 7 && ago(lastAny, today) <= 7; }).map(([c, nm]) => `${nm.split(' ')[1]} ${ago(T[c].last, today)} 天沒做`).concat(LK.filter(([c]) => { const o = T[c] || {}; return o.days === 1 && o.last && ago(o.last, today) >= 2; }).map(([c, nm]) => `${nm.split(' ')[1]}只做 1 天`));   // 手機上表格要往右滑，先在代號下面寫出來
+      const warn = LK.filter(([c]) => { const o = T[c] || {}; return o.p > 0 && o.last && ago(o.last, today) > 7 && ago(lastAny, today) <= 7; }).map(([c, nm]) => `${nm.split(' ')[1]} ${ago(T[c].last, today)} 天沒做`);   // 手機上表格要往右滑，先在代號下面寫出來
       const D = u.days || {}, dl = []; for (let i = 29; i >= 0; i--) { const t = new Date((today || '2026-01-01') + 'T12:00:00'); t.setDate(t.getDate() - i); dl.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`); }
       const bars = LK.map(([c, nm, col], i) => {
         const v = dl.map(d => +(D[d] || [])[i < 4 ? i : 8] || 0), tv = dl.map(d => +(D[d] || [])[i < 4 ? 4 + i : 9] || 0), mx = Math.max(1, ...v);
         return `<div><h5 style="color:${col}">${nm}　<small class="muted">30 天：${v.filter(x => x > 0).length} 天有點數・${hmS(tv.reduce((a, b) => a + b, 0))}</small></h5><div class="al-ch">${v.map((x, j) => `<i title="${dl[j]}：${f1(x)} 點、${hmS(tv[j])}" style="height:${x ? Math.max(4, x / mx * 100) : 0}%;background:${col}"></i>`).join('')}</div>
           <div class="muted small" style="display:flex;justify-content:space-between"><span>${md(dl[0])}</span><span>${md(dl[29])}</span></div></div>`;
       }).join('');
-      return `<tr class="al-u" data-i="${ui}"><td><b>${esc(u.id)}</b><small>送出 ${admTime(u.t)}</small>${warn.length ? `<small style="color:#b35c00;font-weight:600">⚠ ${warn.join('、')}</small>` : ''}</td><td><b>${f1(u.pts)}</b><small>本週 ${f1(u.week)}</small></td>${LK.map(([c]) => cell(c)).join('')}</tr>
-        <tr class="al-x" data-x="${ui}" hidden><td colspan="${LK.length + 2}"><div class="al-bars">${bars}</div></td></tr>`;
+      return `<tr class="al-u" data-i="${ui}"><td class="al-id"><b>${esc(u.id)}</b>${isTest(u) ? '<small>（測試帳號）</small>' : ''}<small>送出 ${admTime(u.t)}</small>${warn.length ? `<small style="color:#b35c00;font-weight:600">⚠ ${warn.join('、')}</small>` : ''}</td><td><b>${n7(u)}</b> 天<div class="al-7">${w7.map(d => `<i class="${did(u, d) ? 'y' : ''}" title="${md(d)}"></i>`).join('')}</div></td><td><b>${f1(u.pts)}</b><small>本週 ${f1(u.week)}</small></td>${LK.map(([c]) => cell(c)).join('')}</tr>
+        <tr class="al-x" data-x="${ui}" hidden><td colspan="${LK.length + 3}"><div class="al-bars">${bars}</div></td></tr>`;
     }).join('');
-    return `<p class="muted small" style="margin:0 0 6px">${L.length} 人。每格：修練點・練了幾天・練習時間・最後一天。<span class="al-old" style="padding:0 4px">橘色</span>＝這項超過 7 天沒做、但別的最近有在做。點一列看最近 30 天每天的點數。練習時間 12/22 才開始記。</p>
-      <div class="adm-tw"><table class="adm-t al-t"><tr><th>代號</th><th>修練點<br>累積</th>${LK.map(([, nm]) => `<th>${nm}</th>`).join('')}</tr>${rows}</table></div>`;
+    // LS2_20261227（使用者「大部分人都來2天而以」）：總共練過幾天＋註冊滿 3 天的還有多少人在練
+    const real = L.filter(u => !isTest(u));
+    const nAll = u => Math.max(Object.keys(u.days || {}).filter(d => did(u, d)).length, ...LK0.map(([c]) => +((u.tot || {})[c] || {}).days || 0));   // 每天的紀錄只留 60 天，跟各項自己記的天數比，取多的
+    const cA = real.map(nAll), cnt = f => cA.filter(f).length;
+    // 照註冊日分組（使用者「我是說新住測集中兩天前」）：每個註冊日幾人註冊、之後幾人又回來練、最近 2 天幾人有練
+    const twD = t => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10), key = x => String(x.id || '').toLowerCase();
+    const reg = k.users && k.users.filter(x => !TEST_IDS.test(x.id || '') && x.created && !isNaN(+new Date(x.created)));
+    let regHtml = '<p class="muted small" style="margin:0 0 8px">讀不到註冊日期，按最下面的「重新整理」再試。</p>';
+    if (reg) {
+      const S = new Map(real.map(u => [key(u), u])), G = {}, cut = twD(Date.now() - 13 * 864e5);   // 最近 14 天一天一列，更早的合成一列
+      reg.forEach(x => {
+        const d0 = twD(x.created), g = G[d0 < cut ? '0' : d0] = G[d0 < cut ? '0' : d0] || { n: 0, back: 0, now: 0 }, u = S.get(key(x)); g.n++;
+        if (!u) return;
+        if (Object.keys(u.days || {}).some(d => d > d0 && did(u, d)) || LK0.some(([c]) => ((u.tot || {})[c] || {}).last > d0)) g.back++;
+        if (did(u, w7[5]) || did(u, w7[6])) g.now++;
+      });
+      const ids = new Set(reg.map(key)), noStat = reg.filter(x => !S.has(key(x))).length, noReg = real.filter(u => !ids.has(key(u))).length;
+      const wk = d => ['今天', '昨天', '前天'][Math.round((new Date(w7[6]) - new Date(d)) / 864e5)];
+      regHtml = `<div class="adm-tw" style="margin:0 0 8px"><table class="adm-t al-reg"><tr><th>註冊日</th><th>註冊</th><th>之後又<br>回來練</th><th>最近 2 天<br>有練</th></tr>
+        ${Object.keys(G).sort().reverse().map(d => `<tr><td>${d === '0' ? '更早' : md(d) + (wk(d) ? `（${wk(d)}）` : '')}</td><td><b>${G[d].n}</b> 人</td><td>${d === w7[6] ? '—' : `<b>${G[d].back}</b> 人`}</td><td><b>${G[d].now}</b> 人</td></tr>`).join('')}</table></div>
+        <p class="muted small" style="margin:0 0 8px">不算測試帳號。${noStat ? `有 ${noStat} 人註冊了但沒有學習統計，當作沒練。` : ''}${noReg ? `有 ${noReg} 人有統計但找不到註冊日，沒列進這張表。` : ''}</p>`;
+    }
+    return `<div class="al-sum">總共練過幾天：<br>1 天 <b>${cnt(n => n === 1)}</b> 人・2 天 <b>${cnt(n => n === 2)}</b> 人・3～6 天 <b>${cnt(n => n >= 3 && n <= 6)}</b> 人・7 天以上 <b>${cnt(n => n >= 7)}</b> 人
+      <div class="muted small">不算測試帳號${cnt(n => !n) ? `・另外 ${cnt(n => !n)} 人登入過但還沒練` : ''}</div></div>
+      ${regHtml}
+      <div class="al-so"><span>排序</span><button type="button" data-so="d" class="${byPts ? '' : 'on'}">最近 7 天練幾天</button><button type="button" data-so="pts" class="${byPts ? 'on' : ''}">修練點</button></div>
+      <p class="muted small" style="margin:0 0 6px">綠色小格＝那天有練（最右邊是今天）。每格：修練點・練了幾天・練習時間・最後一天。<span class="al-old" style="padding:0 4px">橘色</span>＝這項超過 7 天沒做、但別的最近有在做。點一列看最近 30 天每天的點數。練習時間 12/22 才開始記。</p>
+      <div class="adm-tw"><table class="adm-t al-t"><tr><th class="al-id">代號</th><th>最近<br>7 天</th><th>修練點<br>累積</th>${LK.map(([, nm]) => `<th>${nm}</th>`).join('')}</tr>${rows}</table></div>`;
   }
-  function bindLearn(root) {
+  function bindLearn(root, k) {
+    if (root && k) root.querySelectorAll('[data-so]').forEach(b => (b.onclick = () => { k.sort = b.dataset.so; root.innerHTML = admLearnHtml(k); bindLearn(root, k); }));
     (root || document).querySelectorAll('.al-u').forEach(tr => (tr.onclick = () => { const x = tr.parentElement.querySelector(`[data-x="${tr.dataset.i}"]`); if (x) x.hidden = !x.hidden; }));
   }
   function showAdmin(j) {
@@ -505,6 +540,7 @@
     onlineNow();
     const olT = setInterval(() => { if (!olBox || !document.body.contains(olBox)) return clearInterval(olT); if (document.visibilityState === 'visible') onlineNow(); }, 60000);
     const fail = (id, e) => put(id, `<span style="color:#e03131">${esc(e.message || e)}</span>`);
+    let regUsers = null;
     const maxOf = a => a.reduce((m, v) => Math.max(m, v || 0), 0);
     (async () => {
       try {
@@ -521,7 +557,7 @@
           <p class="muted small adm-lg" style="margin:0"><i style="background:#4c6ef5"></i>當天有用的人<i style="background:#82c91e"></i>其中有存進度的人・${esc(a.since || '')} 才開始記錄，之前沒有資料</p>`);
       } catch (e) { fail('admAct', e); }
       try {
-        const u = await admGet('/admin/users');
+        const u = await admGet('/admin/users'); regUsers = u.list || null;   // LS2：學習統計要用註冊日期
         const sv = x => Object.values(x.saves || {});
         const who = x => x.is_kid ? `<span class="adm-tag">小孩</span> ${esc(x.kid_name || '')}（家長 ${esc(x.parent || '')}）` : (x.kids || []).length ? `家長（${x.kids.length} 個小孩）` : '';
         put('admUsers', `<p class="muted small" style="margin:0 0 6px">共 ${u.total} 人，新註冊的在上面。最後上線＝最後一次連雲端同步的時間（12/15 起才記），沒有就用最後存檔時間。背過字數、學習天數取一般版和冒險版裡比較多的。</p>
@@ -533,7 +569,8 @@
         const r = await fetch(STATS_API + '/admin/stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: sa.id, pw: sa.pw }) });
         const k = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(r.status === 403 ? '只有管理員看得到' : '讀不到統計（' + (k.error || r.status) + '）');
-        put('admLearn', admLearnHtml(k)); bindLearn(document.getElementById('admLearn'));
+        k.users = regUsers;
+        put('admLearn', admLearnHtml(k)); bindLearn(document.getElementById('admLearn'), k);
       } catch (e) { fail('admLearn', e); }
       const hero = async () => {
         try {
