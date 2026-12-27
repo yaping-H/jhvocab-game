@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l); return { a: me, l: r.l }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=6e412f11'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=c51e3e7c'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   if (uiEn()) uiLoad();
   let _ownYt = null;
   const ownYt = () => _ownYt || (_ownYt = new Set((window.CNN && window.CNN.ownyt) || []));
@@ -2627,6 +2627,15 @@
   /* ---------- 自己的影片檔（單字術：放在 R2 的 mp4，沒有 YouTube 廣告和推薦影片） ---------- */
   // 用 YouTube 編號查：這部有沒有自己的檔案（catalog 裡的 mp4）；播不出來的記起來，改回 YouTube
   const OWNMP4 = {}, mp4Bad = new Set();
+  /* WDH1_20261227 使用者「撥放時 念的文也該highlight對照的念到哪個字」：wt/<朗讀檔名>.json＝{ 句子開始秒: [每個字離句首幾個 1/100 秒], slow: {…} }，字＝照空白切，中文一個字一格。沒有這個檔＝照舊只標句子 */
+  const HAN1 = /[\u4e00-\u9fff]/;
+  const wtLoad = d => {
+    const u = OWNMP4[d.yt] || '', m = /^(.*)\/audio\/([^/?]+)\.mp3$/.exec(u); if (!m || d.wtOn || (d.sents || []).some(s => (s[6] || []).length)) return; d.wtOn = 1;
+    fetch(`${m[1]}/wt/${m[2]}.json`).then(r => (r.ok ? r.json() : null)).then(x => {
+      if (!x) return; const get = (o, s) => { const a = o && o[String(s[1])], n = HAN1.test(s[3]) ? [...s[3]].filter(c => HAN1.test(c)).length : s[3].trim().split(/\s+/).length; return a && a.length === n ? a.map(c => s[1] + c / 100) : []; };
+      d.sents.forEach(s => { s[6] = get(x, s); }); if (x.slow) d.wz = d.sents.map(s => { const a = get(x.slow, s); return a.length ? a : null; });
+    }).catch(() => { d.wtOn = 0; });
+  };
   const mp4Of = id => (!mp4Bad.has(id) && OWNMP4[id]) || '';   // JHMAP_20261225：OWNMP4 只有自己的檔案，三個網站都能用
   // RG1_20261226 單字術自己網站上的檔案不支援分段下載：先整個抓下來（同一個檔只抓一次）
   const mp4NoRng = u => /^https:\/\/wordshu\.pages\.dev\//.test(u) || (!!u && !/^(https?:|blob:|data:)/.test(u));
@@ -3665,9 +3674,10 @@
       const l = lemOf(t), w = dict[l], lw = lesW.has(l) || lesW.has(t.toLowerCase());
       return w ? `<span class="cv-w ${have.has(l) ? 'mine' : w.r > 4000 ? 'hard' : ''}${lw ? ' les' : ''}" data-l="${esc(l)}">${esc(t)}</span>` : lw ? `<b class="cv-lesw">${esc(t)}</b>` : esc(t);
     }).join('');
+    wtLoad(d);   // WDH1_20261227 課文每個字的秒數
     // 照空白切成一段一段（和電腦版逐字時間對應），播到哪段就 highlight
     let k = 0;
-    const fwS = fwSid(d.id), fwSent = s => FW[fwS].han ? zhHtml(s[3], (w, r) => { const l = forms[w] || w, x = dict[l]; return x ? `<span class="cv-w${lesW.has(l) ? ' les' : ''}${have.has(x.w) ? ' mine' : ''}" data-l="${esc(l)}">${r(esc(w))}</span>` : r(esc(w)); }) : fwToks(s[3]).map(([w, p]) => { const ph = p && (s[8] || []).find(x => x[0].toLowerCase().split(' ').includes(p)), l = ph ? ph[1].toLowerCase() : forms[p] || p, x = p && dict[l]; return x ? `<span class="cv-w${lesW.has(l) ? ' les' : ''}${have.has(x.w) ? ' mine' : ''}" data-l="${esc(l)}">${esc(w)}</span>` : esc(w); }).join('');   // ELD_20261227 句子裡變化過的字先查這一句的對照 s[8]，再查 forms
+    const fwS = fwSid(d.id), fwSent = s => FW[fwS].han ? zhHtml(s[3], (n => (w, r) => { const q = n; n += [...w].filter(c => HAN1.test(c)).length; return `<span class="cv-k" data-k="${q}">${zhW(w, r)}</span>`; })(0)) : fwSp(s, fwToks(s[3])), zhW = (w, r) => { const l = forms[w] || w, x = dict[l]; return x ? `<span class="cv-w${lesW.has(l) ? ' les' : ''}${have.has(x.w) ? ' mine' : ''}" data-l="${esc(l)}">${r(esc(w))}</span>` : r(esc(w)); }, fwSp = (s, T) => { let u = ''; return T.map(x => { const h = fwOne(s, x); u += x[0]; return x[1] ? `<span class="cv-k" data-k="${u.trim().split(/\s+/).length - 1}">${h}</span>` : h; }).join(''); }, fwOne = (s, [w, p]) => { const ph = p && (s[8] || []).find(x => x[0].toLowerCase().split(' ').includes(p)), l = ph ? ph[1].toLowerCase() : forms[p] || p, x = p && dict[l]; return x ? `<span class="cv-w${lesW.has(l) ? ' les' : ''}${have.has(x.w) ? ' mine' : ''}" data-l="${esc(l)}">${esc(w)}</span>` : esc(w); };   // ELD_20261227 句子裡變化過的字先查這一句的對照 s[8]，再查 forms
     const phOf = s => { const o = {}, t = s[3].split(/\s+/).map(x => x.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '')); for (const [f, w] of s[8] || []) { const q = f.toLowerCase().split(' '); for (let a = 0; a + q.length <= t.length; a++) if (q.every((x, j) => x === t[a + j])) { q.forEach((x, j) => { o[a + j] = w.toLowerCase(); }); break; } } return o; };
     const sentHtml = s => { if (fwS) return fwSent(s); const ph = phOf(s); return s[3].split(/(\s+)/).map((c, n) => ph[n / 2] && dict[ph[n / 2]] ? `<span class="cv-k" data-k="${k++}"><span class="cv-w les${have.has(ph[n / 2]) ? ' mine' : ''}" data-l="${esc(ph[n / 2])}">${esc(c)}</span></span>` : (!c || /^\s+$/.test(c)) ? esc(c) : `<span class="cv-k" data-k="${k++}">${wordHtml(c)}</span>`).join(''); };
     const draw = () => {
@@ -3726,10 +3736,10 @@
         if (seg) k = seg.i;
         segPaint(k, playing);   // SEG1_20261227
         // 逐字：這一句裡念到哪一段
-        const wt = k >= 0 ? d.sents[k][6] || [] : [];
+        const wt = k >= 0 ? (d.wz && d.wz[k] && spdGet() < 1 && OWNSLOW[d.yt] && !slowBad.has(d.yt) ? d.wz[k] : d.sents[k][6] || []) : [];   // WDH1_20261227 慢速是另外錄的，秒數也另外算
         let kk = -1;
         for (let i = 0; i < wt.length; i++) if (wt[i] <= t + 0.05) kk = i; else break;
-        const el = kk >= 0 && t < d.sents[k][2] + 0.3 ? sents.querySelector(`.cv-s[data-i="${k}"] .cv-k[data-k="${kk}"]`) : null;
+        let el = null; if (t < d.sents[k >= 0 ? k : 0][2] + 0.3) for (; kk >= 0 && !el; kk--) el = sents.querySelector(`.cv-s[data-i="${k}"] .cv-k[data-k="${kk}"]`);   // WDH1_20261227 中文一個詞好幾個字：標整個詞
         if (el !== curK) { if (curK) curK.classList.remove('now'); if (el) el.classList.add('now'); curK = el; }
         if (k === cur) continue;
         if (!document.getElementById('cnrPop') || !capF || !capF.contains(document.getElementById('cnrPop'))) capDraw(k);   // 全螢幕的字幕跟著換（正在看字的意思時先不換）
