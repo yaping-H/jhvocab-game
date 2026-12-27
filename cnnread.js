@@ -9074,9 +9074,31 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     if (to === 'rq') spFsExit();
     lmFull = !!full; lmRun(d, l, x);
   }
+  /* NXT1_20261227 閱讀站做完：不自動跳走，主按鈕＝往下一站，下面小的＝上一段／繼續讀下一段。
+     先讀後面的只幫那一站打勾，按「往下一站」一律回到原本那一站後面接著走，不會多要一組生字 */
+  let lmRqNx = null;   // 從這兩顆鈕打開的：原本那一站 { d, l, k }
+  async function lmRqNb(d, l, k, dir) {
+    const rq = a => a.filter(x => x.t === 'rq' || x.t === 'anim'), A = rq(await lmRoute(d, l)), i = A.findIndex(x => x.k === k); if (i < 0) return null;
+    if (A[i + dir]) return { d, l, st: A[i + dir] };
+    const LL = lmLesList(d); let j = LL.indexOf(l); if (j < 0) return null;
+    for (let n = 0; n < 6 && LL[j += dir]; n++) { const B = rq(await lmRoute(d, LL[j])); if (B.length) return { d, l: LL[j], st: B[dir > 0 ? 0 : B.length - 1] }; }
+    return null;
+  }
+  async function lmRqEnd(d, l, st, O, sub) {
+    const me = tok, nb = x => lmRqNb(d, l, st.k, x).catch(() => null), [p, n] = await Promise.all([nb(-1), nb(1)]); if (me !== tok) return;
+    screen(`<div class="stack" id="cnrList"><div class="row"><button class="cnr-back" id="lmBk">← 學習地圖</button></div><div class="rq-c" style="background:#fff;border:2px solid #f1e3c6;border-radius:18px;padding:18px;max-width:520px;width:100%;box-sizing:border-box;margin:0 auto;text-align:center"><div style="font-size:46px;line-height:1.2">👏</div><div style="font-size:23px;font-weight:700;margin:4px 0">閱讀測驗完成</div><div style="font-size:18px;line-height:1.5">${sub}</div>`
+      + `<button class="btn primary big" type="button" id="rqGo" style="width:100%;margin-top:14px;font-size:20px;min-height:54px">往下一站 ▶</button>`
+      + (p || n ? `<div style="display:flex;gap:8px;margin-top:10px">${p ? '<button class="btn" type="button" id="rqPv" style="flex:0 1 auto;font-size:16px;white-space:nowrap;padding:10px 12px">◀ 上一段</button>' : ''}${n ? '<button class="btn" type="button" id="rqNt" style="flex:1;font-size:18px;white-space:nowrap;min-height:48px;padding:10px 8px;border:2px solid #2f6fde;background:#fff;color:#1d4fb8">繼續讀下一段 ▶</button>' : ''}</div>` : '') + '</div></div>', { crumb: '學習地圖' });
+    window.scrollTo(0, 0);
+    const go = x => { lmRqNx = O; lmRun(x.d, x.l, x.st, { d: O.d, l: O.l }); }, on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+    on('lmBk', () => { lmCrOg = null; lmOpen(O.d, O.l); });
+    on('rqGo', () => { lmCrOg = null; lmLastK = { ...O, t: Date.now() }; lmGo(O.d, O.l); });
+    on('rqPv', () => go(p)); on('rqNt', () => go(n));
+  }
   async function lmRqRun(d, l, st) {
+    const O = lmRqNx || { d, l, k: st.k }, re = !!lmRqNx && lmIsDone(lmRec(lmSt(), d, l), st); lmRqNx = null;
     const full = lmFull; lmFull = false; stopRun(); const me = tok;   // 還在讀的時候就去做別的：不要蓋掉那個畫面
-    let X; try { X = await lmStLoad(st.sid); } catch (e) { if (me !== tok) return; toast('讀不到短文，請檢查網路後再試一次'); return lmOpen(d, l); }
+    let X; try { X = await lmStLoad(st.sid); } catch (e) { if (me !== tok) return; toast('讀不到短文，請檢查網路後再試一次'); lmCrOg = null; return lmOpen(O.d, O.l); }
     if (me !== tok) return;
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     if (!document.getElementById('rqCss')) { const c = document.createElement('style'); c.id = 'rqCss'; c.textContent = RQ_CSS + '.lm-hop { border:2px solid #2f6fe4; color:#1c4fb8; background:#fff; border-radius:999px; font:inherit; font-size:16px; font-weight:800; padding:3px 12px; min-height:40px; white-space:nowrap; cursor:pointer; }'; document.head.appendChild(c); }
@@ -9086,7 +9108,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     { // RQSEG_20261225 使用者：閱讀測驗用原本的短文頁（大字、字級、朗讀、點字…），只顯示這一段和這一段的題目
       const pg = N0 > 0 && L.length ? (/short_/.test(st.sid) ? 'hs/' + ({ ie: 'ie_', to: 'to_', jk: 'jk_', jn: 'jn_', lt: '', hl: 'hl_', sm: 'sm_', sy: 'sy_', dd: 'dd_', lv: 'lv_', lw: 'lw_', tf: 'tf_', el: 'el_', de: 'de_', zh: 'zh_' }[st.sid.slice(0, 2)] || '') + st.sid.replace(/^[a-z]+short_/, '') : 'anim/' + st.sid) : null;
       if (pg) {
-        const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.filter(q => q[8] >= 0).map(q => q[8]).join(',')}${L.some(q => q[8] < 0) ? '&x=1' : ''}${fwSid(st.sid) === 'eld' && fwMean(fwSid(st.sid)) === 'en' ? '&mean=en' : ''}${uiEn() ? '&ui=en' : ''}`;
+        const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.filter(q => q[8] >= 0).map(q => q[8]).join(',')}${L.some(q => q[8] < 0) ? '&x=1' : ''}${fwSid(st.sid) === 'eld' && fwMean(fwSid(st.sid)) === 'en' ? '&mean=en' : ''}${uiEn() ? '&ui=en' : ''}${re ? '&re=1' : ''}`;
         screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・${full ? '完整版' : '閱讀測驗'}</b>${lmBar(st.sid) ? `<button type="button" class="lm-hop" id="lmSpk">🎤 ${full ? (uiEn() ? 'Back' : '回跟讀') : '跟讀'}</button>` : ''}</div><div class="novel-wrap"><iframe id="novelFrame" src="${src}" title="閱讀測驗" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
         const bye = () => window.removeEventListener('message', onS);
         const onS = e => {
@@ -9095,11 +9117,11 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
           if (e.source === f.contentWindow && x.type === 'wordshu-novel-has-quiz' && x.chapter === ch && L.some(q => q[8] < 0)) { try { f.contentWindow.postMessage({ type: 'wordshu-seg-extra', chapter: ch, qs: L.filter(q => q[8] < 0).map(q => ({ q: q[3], o: q[4], a: q[5], why: q[7], qe: q[1], oe: q[2], whye: q[6] })) }, new URL(f.src, location.href).origin); } catch (er) { /* */ } }   // RQSEG2_20261225
           if (e.source !== f.contentWindow || x.type !== 'wordshu-novel-quiz-seg' || x.chapter !== ch || +x.seg !== +st.no) return;
           { const b = document.getElementById('lmSpk'); if (b) b.hidden = true; }
-          bye(); setTimeout(() => { const kp = lmRqDone(ch, N0); lmMark(d, l, st.k); toast(`📗 閱讀測驗完成 👏${kp ? '，還有 1 片鑰匙拼圖' : ''}`, 2500); setTimeout(() => lmGo(d, l), 1500); }, 600);   // 等每題的金幣、進度先記好
+          bye(); setTimeout(() => { const kp = lmRqDone(ch, N0); lmMark(d, l, st.k); if (document.getElementById('novelFrame') === f) lmRqEnd(d, l, st, O, kp ? '🧩 得到 1 片鑰匙拼圖' : re ? '這一段以前做過了，獎勵不會重複給' : '獎勵已經加到你的帳上'); }, 600);   // 等每題的金幣、進度先記好
         };
         if (window.__lmRqS) window.removeEventListener('message', window.__lmRqS);
         window.__lmRqS = onS; window.addEventListener('message', onS);
-        document.getElementById('lmBk').onclick = () => { bye(); lmOpen(d, l); };
+        document.getElementById('lmBk').onclick = () => { bye(); lmCrOg = null; lmOpen(O.d, O.l); };
         { const b = document.getElementById('lmSpk'); if (b) b.onclick = () => { bye(); lmHop(d, l, st.no, 'spk'); }; }
         return;
       }
@@ -9109,7 +9131,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       ${whole && a > X.b[0] ? `<details style="margin:0 0 12px"><summary style="font-size:17px;font-weight:700;color:#a0611c;cursor:pointer;min-height:36px">前面念過的部分</summary>${[...new Set(X.s.map(s => s[0]))].filter(p => p < a).map(p => `<p>${esc(en(p))}<small>${esc(X.z[p] || '')}</small></p>`).join('')}</details>` : ''}
       ${pa.map(p => `<p>${esc(en(p))}<small>${esc(X.z[p] || '')}</small></p>`).join('')}</div><div class="rq-c" id="rqC"></div></div></div>`, { crumb: '學習地圖' });
     const root = document.getElementById('rqRoot'), C = document.getElementById('rqC');
-    document.getElementById('lmBk').onclick = () => lmOpen(d, l);
+    document.getElementById('lmBk').onclick = () => { lmCrOg = null; lmOpen(O.d, O.l); };
     document.getElementById('rqZh').onclick = e => { const on = root.classList.toggle('zh'); e.currentTarget.setAttribute('aria-pressed', on); };
     let right = 0, coins = 0;
     const ask = i => {
@@ -9117,8 +9139,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       const q = L[i];
       if (!q) {
         const kp = lmRqDone(ch, N0); lmMark(d, l, st.k);
-        C.innerHTML = `<div style="text-align:center"><div style="font-size:46px;line-height:1.2">👏</div><div class="rq-q" style="margin-bottom:4px">閱讀測驗完成</div><div style="font-size:19px">答對 ${right}／${L.length} 題${coins ? `，得到 ${coins.toLocaleString()} 金幣` : ''}${kp ? '，還有 1 片鑰匙拼圖' : ''}</div><button class="btn primary big" type="button">繼續 ▶</button></div>`;
-        let went = 0; const go = () => { if (went || !C.isConnected) return; went = 1; lmGo(d, l); }; C.querySelector('button').onclick = go; C.querySelector('button').focus({ preventScroll: true }); setTimeout(go, 3500); return;
+        return lmRqEnd(d, l, st, O, `答對 ${right}／${L.length} 題${coins ? `，得到 ${coins.toLocaleString()} 金幣` : ''}${kp ? '，還有 1 片鑰匙拼圖' : ''}`);
       }
       C.innerHTML = `<div class="rq-n">第 ${i + 1}／${L.length} 題</div><div class="rq-q">${esc(q[1])}</div><div class="rq-o">${q[2].map((o, k) => `<button type="button" data-o="${k}"><b>${'ABCD'[k]}</b><span>${esc(o)}</span></button>`).join('')}</div><div id="rqW"></div>`;
       C.querySelector('.rq-o').onclick = e => {
@@ -9259,15 +9280,16 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       { const sw = document.querySelector('#cnrList .gs-sw'); if (sw) sw.onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-gm]'); if (!b || b.dataset.gm === lmGsMode()) return; lmGsSet(b.dataset.gm); bye(); setTimeout(() => lmRun(d, l, st), 0); }; }
       document.getElementById('lmBk').onclick = () => { bye(); lmOpen(d, l); };
     } else if (st.t === 'anim') {
+      const O = lmRqNx || { d, l, k: st.k }; lmRqNx = null;   // NXT1
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
       screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${/^ltshort_/.test(st.aid) ? 'hs/' + st.aid.replace(/^ltshort_/, '') : 'anim/' + st.aid.replace(/^anim_/, '')}" title="短文" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
-      document.getElementById('lmBk').onclick = () => { window.removeEventListener('message', onDone); lmOpen(d, l); };
+      document.getElementById('lmBk').onclick = () => { window.removeEventListener('message', onDone); lmCrOg = null; lmOpen(O.d, O.l); };
       const onDone = e => {
         const x = e.data || {}; if (x.type !== 'wordshu-novel-quiz-done' || x.chapter !== st.aid) return;
         setTimeout(() => {   // 原本的程式先記 animd，再看有沒有過 7 成
           if (!(load().animd || {})[st.aid]) return;
           window.removeEventListener('message', onDone); lmMark(d, l, st.k);
-          toast('📗 閱讀完成 👏 回地圖開寶箱', 2500); setTimeout(() => lmGo(d, l), 2500);
+          const fr = document.getElementById('novelFrame'); if (fr && e.source === fr.contentWindow) lmRqEnd(d, l, st, O, '獎勵已經加到你的帳上');
         }, 600);
       };
       window.addEventListener('message', onDone);
