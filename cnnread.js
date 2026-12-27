@@ -1813,7 +1813,11 @@
       gh = { [[...Object.keys(learned), ...days].sort()[0] || t]: goalNow };
       s.ghist = gh; save(s);
     }
-    return { today: t, learned, fl, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
+    let dup = 0;   // HM3_20261227 重複的字數：同一個字（不分大小寫）在幾個字庫都背過；外語字另外算，認不出來的編號不當重複
+    { const W = new Map(allP().map(w => [w.id, w.w])), seen = new Set();
+      for (const [, d] of deckList()) for (const x of d.words || []) if (!W.has(x.id)) W.set(x.id, x.w);   // 別的字庫裡同一個字的另一個編號
+      for (const id of Object.values(batches).flat()) { if (!id) continue; const w = W.get(id), k = !w ? '#' + id : fwId(id) ? '~' + w : w.trim().toLowerCase(); if (seen.has(k)) dup++; else seen.add(k); } }
+    return { today: t, learned, fl, dup, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
              known: Object.entries(s.decks || {}).reduce((a, [k, v]) => a + (FW[k] ? 0 : Object.keys(v.known || {}).length), 0),
              xp: (() => { try { return ptInfo(s); } catch (e) { return null; } })(), hist: s.ghis || {}, cfg: Object.assign({ base: defBase(), add: 5000 }, s.gcfg || {}), group: SIZE,
              // 修為境界的門檻：托福、雅思字庫背過（加進來背）或篩成認得的字數

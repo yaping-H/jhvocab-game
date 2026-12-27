@@ -80,7 +80,7 @@
     const owe = Math.max(0, t.due - t.r);      // 今天還沒做的複習
     const last14 = rows.slice(-14);
     const pace = last14.reduce((a, r) => a + r.n, 0) / Math.max(1, last14.length);
-    return { today, rows, freeze, mastered, owe, pace, waiting: I.waiting || 0, fn: Object.values(fl).reduce((a, n) => a + n, 0), totalNew: cn, totalTarget: ct,
+    return { today, rows, freeze, mastered, owe, pace, waiting: I.waiting || 0, fn: Object.values(fl).reduce((a, n) => a + n, 0), totalNew: cn, uniq: Math.max(0, cn - (+I.dup || 0)), totalTarget: ct,   // uniq：同一個字在幾個字庫都背過只算一次（HM3_20261227）
              totalRev: rows.reduce((a, r) => a + r.r, 0), known: I.known || 0, xp: I.xp || null, cfg: { base: 0, add: 5000, ...(I.cfg || {}) } };
   }
 
@@ -869,10 +869,10 @@
   }
   function home4(el, R) {
     const pts = practiceOf(R), known = R.mastered + R.known, tested = R.cfg.hb != null;
-    if (!tested && !pts && !known) return false;   // 還沒有紀錄的人：照舊是「實力測驗」
+    if (!tested && !pts && !known && !R.uniq) return false;   // 還沒有紀錄的人：照舊是「實力測驗」
     const f = (n) => Math.floor(n).toLocaleString(), m = myRank(weekOf(R).week), box = (k, v, c) => `<span class="h4-b${c || ""}"><small>${k}</small><b>${v}</b></span>`;
     el.dataset.hb = "1"; el.classList.add("pt-done", "h4");
-    el.innerHTML = `<span class="h4-g">${box("單字量", f(startOf(R.cfg) + known))}${box("修練點", f(pts))}${box("本週試煉點", f(m.wk))}${box("試煉榜排名 ›", m.t, " h4-r")}</span><span class="pt-retake" role="button"${tested ? ' title="重考只看程度，不會改起點和英雄榜"' : ""}>🎯 ${tested ? "重新測驗" : "實力測驗"}</span>`;
+    el.innerHTML = `<span class="h4-g">${box("單字量", f(R.uniq))}${box("修練點", f(pts))}${box("本週試煉點", f(m.wk))}${box("試煉榜排名 ›", m.t, " h4-r")}</span><span class="pt-retake" role="button"${tested ? ' title="重考只看程度，不會改起點和英雄榜"' : ""}>🎯 ${tested ? "重新測驗" : "實力測驗"}</span>`;
     return true;
   }
   async function homeRank(opts, up) {   // up：剛送出新分數，名次要重問
