@@ -3681,45 +3681,55 @@ window.ZHP = window.ZHP || (() => {
       return new Set(dk ? (dk.words || []).filter(x => x.les === wh.ls.les).map(x => String(x.w).toLowerCase()) : []);
     })();
     let spkH = null;   // 🎤 口說跟讀（spkSetup）：跟讀中影片播完不要跳片尾，念完才跳
-    /* SEG1_20261227 使用者「撥放停不下來 按那句也要能有那單句循環的辦法」：seg＝現在只念這一句 { i, loop, held }；held＝念完停住了 */
-    let seg = null;
+    /* SEG1_20261227 使用者「撥放停不下來」；LP3_20261227「案循環那顆才是這句循環念三次吧」：seg＝這一句正在重複念 { i, n }，念 3 次就停 */
+    let seg = null; const LPN = 3;
     const segOff = () => { seg = null; };
-    const segRun = async (i, loop) => {
-      const s = d.sents[i], nx = d.sents[i + 1], end = Math.min(s[2] + 0.2, nx ? Math.max(nx[1] - 0.1, s[2] - 0.05) : Infinity), q = seg = { i, loop, held: 0 };
+    const segRun = async i => {
+      const s = d.sents[i], nx = d.sents[i + 1], end = Math.min(s[2] + 0.2, nx ? Math.max(nx[1] - 0.1, s[2] - 0.05) : Infinity), q = seg = { i, n: 1 };
       await Promise.race([playerReady, sleep(6000)]);
       const go = () => { try { player.seekTo(s[1], true); player.playVideo(); } catch (e) { /* */ } };
-      if (seg !== q) return; go();
-      let into = false, lt = -1, ln = performance.now(), out = 0;
+      if (seg !== q || me !== tok) return; go();
+      let into = false, lt = -1, ln = performance.now(), out = 0, pz = 0;
       while (seg === q && me === tok && document.getElementById('cvSents')) {
         await sleep(40); if (seg !== q) return;
         let t = -1, st = -1; try { t = player.getCurrentTime(); st = player.getPlayerState(); } catch (e) { /* */ }
         const now = performance.now(), far = into && lt >= 0 && t - lt > 1.5 + 2.2 * (now - ln) / 1000; ln = now;
+        if (into && st === 2 && t < end - 0.03) { if (!pz) pz = now; if (now - pz > 400) { segStop(true); return; } continue; } pz = 0;   // 用影片自己的暫停鈕停的：也算停
         if (t < s[1] - 0.6 || far || (!into && t >= end && st !== 0)) { lt = far ? lt : -1; if (!out) out = now; if (now - out > (far ? 0 : 2500)) { if (seg === q) seg = null; return; } continue; }   // 自己拉到別的地方（換速度時會短暫歸零，等一下）
         out = 0; lt = t; if (t < end - 0.03 && st !== 0) { into = true; continue; }
-        if (loop) { into = false; lt = -1; go(); continue; }
-        try { player.pauseVideo(); } catch (e) { /* */ }
-        q.held = now; return;
+        if (q.n < LPN) { q.n++; into = false; lt = -1; go(); continue; }
+        try { player.pauseVideo(); player.seekTo(s[1], true); } catch (e) { /* */ }
+        await sleep(300); if (seg === q) segStop(true); return;   // 等位置真的回到句首再放手，免得被當成整段念完
       }
     };
-    const segTap = (i, loop) => {   // 按 ▶ 或 🔁；正在念的那一句再按一次＝停
-      const on = loop ? seg && seg.loop && seg.i === i : !!document.querySelector(`#cvSents .cv-play-btn.pz[data-p="${i}"]`);
-      if (on) { const lp = seg && seg.loop; seg = null; try { player.pauseVideo(); if (lp) player.seekTo(d.sents[i][1], true); } catch (e) { /* */ } if (spkH && spkH.rest) spkH.rest(i); return; }
-      if (loop) { if (spkH && spkH.hush) spkH.hush(); segRun(i, true); return; }
-      const ix = spkH && spkH.idx ? spkH.idx() : [];
-      if (i === (sp && ix.length ? ix[ix.length - 1] : d.sents.length - 1)) { seg = null; Promise.race([playerReady, sleep(6000)]).then(() => { try { player.seekTo(d.sents[i][1], true); player.playVideo(); } catch (e) { /* */ } }); return; }   // 最後一句：念完照常結束
-      segRun(i, false);
+    const segStop = stay => {   // 停住，留在這一句；跟讀開著就給「開始跟讀」從這一句接著
+      const q = seg; if (!q) return; seg = null; try { player.pauseVideo(); if (!stay) player.seekTo(d.sents[q.i][1], true); } catch (e) { /* */ } if (spkH && spkH.rest) spkH.rest(q.i);
+    };
+    const lpAway = e => {   // 重複念的時候按別的地方：馬上停
+      if (me !== tok || !document.getElementById('cvSents')) return document.removeEventListener('click', lpAway, true);
+      const a = e.target; if (!seg || !a.closest) return;
+      if (a.closest(`[data-lp="${seg.i}"], .sp-w`) || a.tagName === 'VIDEO') return;   // 同一顆 🔁、單字框、影片本身：各自會停
+      segStop();
+    };
+    document.addEventListener('click', lpAway, true);
+    const segTap = (i, loop) => {   // ▶＝從這一句一路念下去；🔁＝這一句念 3 次；正在念的那一句再按一次＝停
+      if (loop) { if (seg && seg.i === i) return segStop(); if (spkH && spkH.hush) spkH.hush(); segRun(i); return; }
+      if (document.querySelector(`#cvSents .cv-play-btn.pz[data-p="${i}"]`)) { seg = null; try { player.pauseVideo(); } catch (e) { /* */ } if (spkH && spkH.rest) spkH.rest(i); return; }
+      seg = null; if (spkH && spkH.hush) spkH.hush();
+      if (sp) { sp.stopped = false; sp.jp = true; }   // jp：等真的播回這一段裡面才算結尾
+      Promise.race([playerReady, sleep(6000)]).then(() => { if (me !== tok) return; try { player.seekTo(d.sents[i][1], true); player.playVideo(); } catch (e) { /* */ } });
     };
     const segPaint = (k, playing) => {   // 正在念的那句 ▶ 變 ⏸，循環的那句 🔁 亮起來
       const ss = document.getElementById('cvSents'); if (!ss) return;
       const a = ss.querySelector('.cv-play-btn.pz'), b = playing && k >= 0 ? ss.querySelector(`.cv-play-btn[data-p="${k}"]`) : null;
       if (a !== b) { if (a) { a.classList.remove('pz'); a.textContent = '▶'; } if (b) { b.classList.add('pz'); b.textContent = '⏸'; } }
-      const x = ss.querySelector('.cv-lp.on'), y = seg && seg.loop ? ss.querySelector(`.cv-lp[data-lp="${seg.i}"]`) : null;
+      const x = ss.querySelector('.cv-lp.on'), y = seg ? ss.querySelector(`.cv-lp[data-lp="${seg.i}"]`) : null, tx = seg ? `第 ${seg.n} 次，共 ${LPN} 次。再按一次 🔁 就停` : '';
       if (x !== y) {
         if (x) { x.classList.remove('on'); const w = x.closest('.cv-s'); w.classList.remove('lpon'); const n = w.querySelector('.cv-lpt'); if (n) n.remove(); }
-        if (y) { y.classList.add('on'); const w = y.closest('.cv-s'); w.classList.add('lpon'); const z = w.querySelector('.cv-zh'); if (z) z.insertAdjacentHTML('afterend', '<b class="cv-lpt">循環中，再按一次 🔁 就停</b>'); }
-      }
+        if (y) { y.classList.add('on'); const w = y.closest('.cv-s'); w.classList.add('lpon'); const z = w.querySelector('.cv-zh'); if (z) z.insertAdjacentHTML('afterend', `<b class="cv-lpt" data-n="${seg.n}">${tx}</b>`); }
+      } else if (y) { const n = y.closest('.cv-s').querySelector('.cv-lpt'); if (n && +n.dataset.n !== seg.n) { n.dataset.n = seg.n; n.textContent = tx; } }
     };
-    const spkAuto = !!(sp && sp.tv) || (!!(sp && sp.auto) && localStorage.getItem(SPK_KEY) !== '0');   // 今天的影片：一定用跟讀
+    const spkAuto = !!(sp && (sp.tv || sp.auto)) && localStorage.getItem(SPK_KEY) !== '0';   // LP3_20261227 選過聽讀就一直是聽讀，不自動打開跟讀
     if (sp && sp.k0 != null && d.sents[sp.k0] && !spkAuto) sp.rt = d.sents[sp.k0][1];   // 學習地圖：接著上次那一句（跟讀關著時從那一句播）
     makePlayer(document.getElementById('cnrVid'), d.yt, OW ? () => { if (seg || (spkH && spkH.busy())) return; ownEnd(id, me); } : undefined);
     if (sp && (sp.auto || sp.v.t0 > 0 || sp.rt)) {   // 完整版分段：從這一組開始的地方播；練完上一組：自動播
@@ -3744,7 +3754,7 @@ window.ZHP = window.ZHP || (() => {
     const draw = () => {
       have = mine();
       document.getElementById('cvSents').innerHTML = d.sents.map((s, i) => `<div class="cv-s" data-i="${i}">
-        <span class="cv-pb"><button class="cv-play-btn" data-p="${i}" title="只念這一句，再按一次就停">▶</button><button type="button" class="cv-lp" data-lp="${i}" title="單句循環" aria-label="單句循環">🔁</button></span>
+        <span class="cv-pb"><button class="cv-play-btn" data-p="${i}" title="從這句開始往下念，再按一次就停">▶</button><button type="button" class="cv-lp" data-lp="${i}" title="這句念 3 次" aria-label="這句念 3 次">🔁</button></span>
         <div>${s[7] ? `<span class="cv-who">${esc(s[7])}</span>` : ''}<div class="cv-en">${(k = 0, sentHtml(s))}</div><div class="cv-zh">${esc(s[4])}</div></div></div>`).join('');
       const n = Object.values(load().vadd || {}).filter(v => v.lid === d.id).length;
       document.getElementById('cvCnt').textContent = n ? `這部已加 ${n} 個生字` : '';
@@ -3798,7 +3808,6 @@ window.ZHP = window.ZHP || (() => {
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
         if (spkH && spkH.busy() && spkH.cur() != null) k = spkH.cur();   // 跟讀中：停在正在念的這一句，念完才換下一句
-        if (seg && seg.held && playing && performance.now() - seg.held > 500) seg = null;   // 念完一句停住後，自己按影片的播放＝往下念
         if (seg) k = seg.i;
         segPaint(k, playing);   // SEG1_20261227
         // 逐字：這一句裡念到哪一段
@@ -3840,8 +3849,8 @@ window.ZHP = window.ZHP || (() => {
   const SPK_COIN = VER === 'jhvocab-game';   // 冒險版、單字術有金幣；一般版沒有（2026-12-20 使用者）
   const SPK_FIRST = 1000, SPK_AGAIN = 200;
   const SPK_CSS = `
-  .spk-tg { position:absolute; left:8px; top:8px; z-index:7; border:0; border-radius:999px; background:rgba(0,0,0,.6); color:#fff; font:inherit; font-size:15px; font-weight:700; padding:6px 12px; cursor:pointer; }
-  .spk-tg.on { background:#e8590c; }
+  .spk-tg { position:absolute; left:8px; top:8px; z-index:7; display:inline-flex; padding:3px; border-radius:999px; background:rgba(0,0,0,.66); font-size:15px; }
+  .spk-tg button { display:inline-flex; align-items:center; gap:4px; border:0; border-radius:999px; background:none; color:#fff; font:inherit; font-weight:700; line-height:1.3; padding:4px 10px; cursor:pointer; white-space:nowrap; } .spk-tg button i { font-style:normal; } .spk-tg button.on { background:#e8590c; } .spk-tg button.on[data-m="l"] { background:#2f6fe4; }
   .cnr-vid > div.spk-p { position:absolute; inset:auto 0 0 0; width:auto; height:auto; z-index:5; background:rgba(10,14,28,.88); color:#fff; padding:8px 12px 10px; max-height:80%; overflow-y:auto; text-align:center; box-sizing:border-box; }
   .cnr-vid > div.spk-p[hidden] { display:none !important; }
   .cnr-vid > div.spk-p.mini { inset:8px auto auto 8px; border-radius:999px; padding:0 10px; height:32px; line-height:32px; font-size:13px; font-weight:700; background:rgba(0,0,0,.6); white-space:nowrap; overflow:hidden; pointer-events:none; } @media (max-width:480px) { .cnr-vid > div.spk-p.mini { font-size:12px; padding:0 7px; } }
@@ -3874,7 +3883,7 @@ window.ZHP = window.ZHP || (() => {
   .spk-x2 { display:inline-block; margin-left:6px; color:#fff3bf; font-size:.9em; animation:spkPop .6s .25s cubic-bezier(.2,1.6,.4,1) both; }
   @media (max-width:480px) { .spk-combo { font-size:28px; } }
   .cv-s.spk-done .cv-play-btn { background:#d3f9d8; border-color:#69db7c; color:#2b8a3e; }
-  @media (max-width:480px) { .spk-en { font-size:23px; } .spk-turn { font-size:21px; padding:5px 16px; } .spk-heard { font-size:23px; } .cnr-vid > div.spk-p:not(.mini) { padding:40px 8px 8px; } .spk-b button { font-size:15px; padding:8px 11px; } .spk-b button.main { font-size:16px; padding:9px 16px; } .spk-tg { font-size:13px; padding:5px 10px; } }
+  @media (max-width:480px) { .spk-en { font-size:23px; } .spk-turn { font-size:21px; padding:5px 16px; } .spk-heard { font-size:23px; } .cnr-vid > div.spk-p:not(.mini) { padding:40px 8px 8px; } .spk-b button { font-size:15px; padding:8px 11px; } .spk-b button.main { font-size:16px; padding:9px 16px; } .spk-tg { font-size:13px; padding:2px; } .spk-tg button { padding:4px 8px; } .sp-full .spk-tg button i { display:none; } .sp-full #cvBox .spk-p .spk-who { left:10px; top:42px; } }
   .cv-vid:fullscreen .spk-en { font-size:40px; } .cv-vid:fullscreen .spk-heard { font-size:40px; }
   .cv-vid.spk-on .cv-cap { display:none !important; }
   /* SPKNEED_20261226 高中短文跟讀的進度條（黏在影片下面、字卡上面） */
@@ -3895,7 +3904,7 @@ window.ZHP = window.ZHP || (() => {
   .spk-bar .bb { display:flex; gap:6px; } .spk-bar button[hidden] { display:none; } .spk-bar button.rd { border-color:#2f6fe4; color:#1c4fb8; }
   .spk-bar .g { height:12px; border-radius:99px; background:#e9ecef; overflow:hidden; margin-top:4px; } .spk-bar .g i { display:block; height:100%; width:0; border-radius:99px; background:#ff922b; transition:width .4s; } .spk-bar.ok .g i { background:#40c057; }
   .spk-who { display:inline-block; font-size:18px; font-weight:800; color:#ffd8a8; margin:0 0 2px; } .cv-who { display:inline-block; font-size:14px; font-weight:800; color:#c2410c; background:#fff4e6; border-radius:8px; padding:1px 8px; margin:0 0 2px; }
-  @media (max-width:480px), (max-height:480px) { .spk-who { position:absolute; left:112px; top:10px; font-size:15px; margin:0; } .spk-baron .spk-turn { font-size:18px; padding:4px 14px; margin:2px 0 4px; } .spk-baron .spk-en { margin:0 0 2px; } .spk-baron .cnr-vid > div.spk-p:not(.mini) { padding-top:46px; } .spk-baron .spk-b { gap:6px; } .spk-baron .spk-b button { padding:6px 10px; font-size:15px; min-height:36px; } } @media (max-height:480px) { .spk-baron .cnr-vid > div.spk-p:not(.mini) { padding-top:36px; } .spk-baron .spk-en { font-size:20px; } }
+  @media (max-width:480px), (max-height:480px) { .spk-who { position:absolute; left:var(--tgR,150px); top:10px; font-size:15px; margin:0; } .spk-baron .spk-turn { font-size:18px; padding:4px 14px; margin:2px 0 4px; } .spk-baron .spk-en { margin:0 0 2px; } .spk-baron .cnr-vid > div.spk-p:not(.mini) { padding-top:46px; } .spk-baron .spk-b { gap:6px; } .spk-baron .spk-b button { padding:6px 10px; font-size:15px; min-height:36px; } } @media (max-height:480px) { .spk-baron .cnr-vid > div.spk-p:not(.mini) { padding-top:36px; } .spk-baron .spk-en { font-size:20px; } }
   @media (orientation:landscape) and (max-height:520px) { .spk-baron .spk-bar { grid-column:1; position:static; } }
   /* SPKLAP_20261227 筆電、桌機的跟讀：圖片照高度縮、字卡換行不捲、按鈕收進圖片框 */
   @media (min-width:700px) and (min-height:521px) {
@@ -3914,7 +3923,7 @@ window.ZHP = window.ZHP || (() => {
     .sp-vid.sp-wide .cnr-vid > div.spk-p:not(.mini) { flex-flow:row wrap; align-content:safe center; justify-content:center; align-items:center; gap:4px 10px; padding:46px 14px 6px; }
     .sp-vid.sp-wide .cnr-vid > div.spk-p:not(.mini) > * { flex:0 0 100%; margin-top:0 !important; margin-bottom:0 !important; box-sizing:border-box; }
     .sp-vid.sp-wide .cnr-vid > div.spk-p:not(.mini) > .spk-turn, .sp-vid.sp-wide .cnr-vid > div.spk-p:not(.mini) > .spk-b, .sp-vid.sp-wide .cnr-vid > div.spk-p:not(.mini) > .spk-auto { flex:0 1 auto; }
-    .sp-vid.sp-wide .spk-p .spk-who { position:absolute; left:130px; top:12px; width:auto; font-size:17px; }
+    .sp-vid.sp-wide .spk-p .spk-who { position:absolute; left:var(--tgR,190px); top:12px; width:auto; font-size:17px; }
     .sp-vid.sp-wide .spk-p .spk-en { font-size:26px; line-height:1.25; } .sp-vid.sp-wide .spk-p .spk-turn { font-size:20px; padding:3px 18px; } .sp-vid.sp-wide .spk-p .spk-st { font-size:16px; }
     .sp-vid.sp-wide .spk-p .spk-heard { font-size:19px; line-height:1.3; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } .sp-vid.sp-wide .spk-p .spk-heard:empty { display:none; }
     .sp-vid.sp-wide .spk-p .spk-b button { font-size:15px; padding:6px 13px; min-height:36px; } .sp-vid.sp-wide .spk-p .spk-auto { font-size:15px; padding:3px 10px; gap:8px; } .sp-vid.sp-wide .spk-p .spk-auto input { width:26px; height:26px; }
@@ -4134,21 +4143,22 @@ window.ZHP = window.ZHP || (() => {
     const rng = sp && sp.v.vid !== sp.v.id ? [sp.v.t0 || 0, sp.v.t1 == null ? Infinity : sp.v.t1] : [-1, Infinity];
     const idx = d.sents.map((s, i) => i).filter(i => d.sents[i][1] >= rng[0] - 0.3 && d.sents[i][1] < rng[1] && spkWords(d.sents[i][3]).length);
     if (!idx.length) return null;
-    const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'spk-tg'; tg.id = 'spkTg';
+    const tg = document.createElement('span'); tg.className = 'spk-tg'; tg.id = 'spkTg'; tg.innerHTML = '<button type="button" data-m="l"><i>🎧</i><b>聽讀</b></button><button type="button" data-m="s"><i>🎤</i><b>說讀</b></button>';   // LP3_20261227 兩種模式：聽讀｜說讀
     const p = document.createElement('div'); p.className = 'spk-p'; p.id = 'spkP'; p.hidden = true;
     box.appendChild(tg); box.appendChild(p);
     const ctlV = () => { const c = p.closest('.cnr-vid') || box; return c.querySelector('video'); };   // BIG1_20261227 開場時把播放列藏起來，免得被兩顆鈕壓住
     const ctlBack = () => { const v = ctlV(); if (v && v.dataset.ctlh) { delete v.dataset.ctlh; v.controls = true; } };
     const ctlHide = () => { const v = ctlV(); if (v && v.controls) { v.dataset.ctlh = '1'; v.controls = false; } };
     try { new MutationObserver(() => { if (p.hidden) ctlBack(); }).observe(p, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) { /* */ }
-    const S = { on: !!(sp && sp.tv) || localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false, noSR: spkDeaf };
+    const S = { on: localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false, noSR: spkDeaf };
     const alive = g => me === tok && box.isConnected && (g == null || g === S.gen);
-    const drawTg = () => { tg.textContent = S.on ? '🎤 跟讀：開' : '🎤 跟讀：關'; tg.classList.toggle('on', S.on); };
+    const drawTg = () => tg.querySelectorAll('button').forEach(b => { const on = (b.dataset.m === 's') === S.on; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     const stopRec = () => { const r = S.rec; S.rec = null; if (r && SPK_IOS) spkLet(r); else if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
     const halt = () => { S.gen++; S.active = false; clearTimeout(S.autoT); stopRec(); recOff(); if (sp) sp.stopped = false; };
     const sentEl = i => sents.querySelector(`.cv-s[data-i="${i}"]`);
-    const show = (html, mini) => { ctlBack(); p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html;
-      p.style.left = p.style.top = ''; if (mini) { const b = document.getElementById('spkTg'); if (b && b.offsetWidth) { p.style.left = b.offsetLeft + b.offsetWidth + 6 + 'px'; p.style.top = b.offsetTop + (b.offsetHeight - 32) / 2 + 'px'; } } };   // MAPFIX_20261224
+    const show = (html, mini) => { mini ? ctlBack() : ctlHide();   // LP3_20261227 換你念的時候，影片自己的播放列先收起來，不和按鈕疊在一起
+      p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html;
+      box.style.setProperty('--tgR', tg.offsetLeft + tg.offsetWidth + 8 + 'px'); p.style.left = p.style.top = ''; if (mini) { const b = document.getElementById('spkTg'); if (b && b.offsetWidth) { p.style.left = b.offsetLeft + b.offsetWidth + 6 + 'px'; p.style.top = b.offsetTop + (b.offsetHeight - 32) / 2 + 'px'; if (innerWidth <= 480 && document.body.classList.contains('sp-full')) { p.style.left = '10px'; p.style.top = b.offsetTop + b.offsetHeight + 6 + 'px'; } } } };   // MAPFIX_20261224
     const enHtml = (i, hit) => {
       if (spkFg && FW[spkFg].han) { let q = 0; return zhHtml(d.sents[i][3], (w, r) => r([...w].map(c => (hit ? `<span class="${hit[q++] ? 'ok' : 'no'}">${esc(c)}</span>` : esc(c))).join(''))); }
       if (!hit) return esc(d.sents[i][3]);
@@ -4184,9 +4194,9 @@ window.ZHP = window.ZHP || (() => {
     const kAt = () => sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0;   // 上次念到的那一句
     const who = i => d.sents[i][7] ? `<div class="spk-who">${esc(d.sents[i][7])}</div>` : '';
     const intro = () => (hgSettle(), show(/^sh_(el|de|zh)short/.test(id) ? `<div class="spk-st" style="font-size:22px"><b>🎤 聽一句，念一句</b></div>
-      <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只聽不說</button></div>${autoBox()}`   /* ELESIM_20261227 國小：說明只留一句 */
-      : `<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：念完 1 支影片算 1、只看影片或純聽讀 1 篇算 0.5，滿 ${HG_PER} 得 1 份` : ''}</div>
-      <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">${tdpAud(d) ? '純聽讀' : '只看影片'}</button></div>${autoBox()}`), ctlHide());
+      <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始說讀</button><button data-s="watch">🎧 改成聽讀</button></div>${autoBox()}`   /* ELESIM_20261227 國小：說明只留一句 */
+      : `<div class="spk-st"><b>🎤 說讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：念完 1 支影片算 1、只看影片或純聽讀 1 篇算 0.5，滿 ${HG_PER} 得 1 份` : ''}</div>
+      <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始說讀</button><button data-s="watch">🎧 改成聽讀</button></div>${autoBox()}`), ctlHide());
     // 播一句：從這句開頭播到結尾（多留 0.2 秒，不超過下一句），停住
     async function playSeg(g) {
       if (!player) await Promise.race([playerReady, sleep(8000)]);
@@ -4317,7 +4327,7 @@ window.ZHP = window.ZHP || (() => {
     const gone = setInterval(() => { if (!box.isConnected || me !== tok) { clearInterval(gone); recOff(); if (S.mine) { URL.revokeObjectURL(S.mine); S.mine = null; } stopRec(); } }, 1500);
     async function listen(g) {
       const i = idx[S.k], tw = spkWords(d.sents[i][3]);
-      const tail = '<button data-s="replay">🔁 再聽一次</button><button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>';
+      const tail = '<button data-s="replay">🔁 再聽一次</button><button data-s="skip">⏭ 跳過</button><button data-s="stop">🎧 改成聽讀</button></div>';
       if (!SPK_SR || S.noSR) {
         show(`${who(i)}<div class="spk-en">${enHtml(i)}</div><div class="spk-turn"><span class="spk-mic">🎤</span> 換你念！</div>${SPK_SR ? '<button data-s="mictry" style="border:0;border-radius:10px;font:inherit;font-size:15px;font-weight:700;padding:6px 12px;min-height:36px;background:#ffe066;color:#3b2a00;text-shadow:none">🎤 再用麥克風</button>' : '<div class="spk-st">念完按「我念過了」</div>'}<div class="spk-b"><button class="main" data-s="said">✓ 我念過了</button>${tail}`);
         return;
@@ -4435,7 +4445,7 @@ window.ZHP = window.ZHP || (() => {
       const auto = heard || S.fails < 2;   // 兩次都沒聽到聲音：停下來等他，不要一直重播
       const msg = heard ? '👍 很接近了！再聽一次，跟著念' : auto ? '還沒聽到你的聲音，靠近麥克風再試一次' : '麥克風好像沒聽到聲音。念完可以按「我念過了」';
       show(`<div class="spk-en">${enHtml(i, shown)}</div><div class="spk-st">${msg}</div>${heard ? `<div class="spk-heard">電腦聽到：<b>${esc(heard)}</b></div>` : ''}
-        <div class="spk-b">${auto ? '' : '<button class="main" data-s="said">✓ 我念過了</button><button data-s="replay">🔁 再聽再念</button><button data-s="again">🎤 直接再念</button>'}${mineBtn()}<button data-s="skip">⏭ 跳過</button><button data-s="stop">⏹ 結束跟讀</button></div>${autoBox()}`);
+        <div class="spk-b">${auto ? '' : '<button class="main" data-s="said">✓ 我念過了</button><button data-s="replay">🔁 再聽再念</button><button data-s="again">🎤 直接再念</button>'}${mineBtn()}<button data-s="skip">⏭ 跳過</button><button data-s="stop">🎧 改成聽讀</button></div>${autoBox()}`);
       clearTimeout(S.autoT);
       if (auto) afterResult(g, heard ? 2200 : 1200, 600, () => step(g, true));
     }
@@ -4529,6 +4539,14 @@ window.ZHP = window.ZHP || (() => {
       try { spkAC = spkAC || new (window.AudioContext || window.webkitAudioContext)(); spkAC.resume(); } catch (e) { /* */ }   // 第一次點的時候先打開聲音（之後的金錢聲才會響）
       step(g, true);
     };
+    // LP3_20261227 切成聽讀：麥克風關掉、左上角變「關」、記住這個選擇；go＝從現在這一句接著播
+    const toListen = go => {
+      const act = S.active, j = S.k + (p.querySelector('.spk-pass') && S.k + 1 < idx.length ? 1 : 0), si = S.kTap != null ? S.kTap : act ? idx[j] : null; S.kTap = null;   // 剛過的那句不用再聽
+      try { if (S.au) S.au.pause(); } catch (e) { /* */ }
+      halt(); S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); bar('t'); p.hidden = true; box.classList.remove('spk-on');
+      if (!go) return;
+      try { if (si != null && d.sents[si]) { if (sp) sp.jp = true; player.seekTo(d.sents[si][1], true); } player.playVideo(); } catch (e) { /* */ }
+    };
     p.onclick = e => {
       const cb = SPK_IOST && e.target.closest('[data-cue]');
       if (cb) { spkCueK = cb.dataset.cue; try { localStorage.setItem('spkIosCue', spkCueK); } catch (er) { /* */ } spkIosN.ok = spkIosN.no = 0; stopRec(); clearTimeout(S.autoT); S.gen++; S.fails = 0; spkDeaf = S.noSR = false; S.mute = 0; return step(S.gen, false); }   // 換一種提示音：計數歸零，同一句再念
@@ -4538,7 +4556,8 @@ window.ZHP = window.ZHP || (() => {
       if (a === 'restart') return start(0);
       if (a === 'tvback') { halt(); spMode = null; return toList('', 'today'); }
       if (a === 'tvlearn') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.tv = false; sp.stopped = true; spEnd(sp, me); } return; }
-      if (a === 'watch' || a === 'stop') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (a === 'watch') { S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); bar('t'); try { player.playVideo(); } catch (er) { /* */ } if (SPK_COIN) toast(tdpAud(d) ? '🎧 純聽讀：聽過的句子都有修練點，整篇故事聽完還有金幣' : '▶ 只看影片：整支看完也有金幣和修練點', 2200); /* FX7_TDP1_20261226 */ } return; }   // SPW1_20261225
+      if (a === 'watch') { toListen(true); if (SPK_COIN) toast(tdpAud(d) ? '🎧 聽讀：聽過的句子都有修練點，整篇故事聽完還有金幣' : '🎧 聽讀：整支看完也有金幣和修練點', 2200); return; }   // SPW1_20261225
+      if (a === 'stop') { toListen(true); toast('🎧 已經改成聽讀。想念出來，按影片左上角的「🎤 說讀」', 2600); return; }
       if (a === 'redoend') { S.redoEnd = true; return; }   // REC1_20261226
       if (a === 'mine') {   // 聽自己剛剛念的：先不要自動往下（下一句／再聽再念按鈕留著）
         clearTimeout(S.autoT); S.autoMine = false;
@@ -4561,8 +4580,8 @@ window.ZHP = window.ZHP || (() => {
       if (a === 'redo') return redo(g);   // REC1_20261226
     };
     tg.onclick = e => {
-      e.stopPropagation();
-      if (S.on) { halt(); S.on = false; localStorage.setItem(SPK_KEY, '0'); drawTg(); bar('t'); p.hidden = true; box.classList.remove('spk-on'); return; }
+      e.stopPropagation(); const m = e.target.closest('[data-m]'); if (!m || (m.dataset.m === 's') === S.on) return;   // 已經是這個模式
+      if (S.on) return toListen(S.active);   // 和「改成聽讀」同一件事
       S.on = true; localStorage.setItem(SPK_KEY, '1'); drawTg();
       try { player.pauseVideo(); } catch (err) { /* */ }
       // 從現在播到的那一句開始
@@ -4613,7 +4632,7 @@ window.ZHP = window.ZHP || (() => {
       } catch (e) { /* */ }
     };
     drawTg();
-    if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(kAt()); }, 300); else { S.k = kAt(); bar('t'); intro(); } } else if (sp && sp.lm) { S.k = kAt(); bar('t'); intro(); }   // SPK2_20261226 地圖：跟讀關著也先給兩個按鈕選   // 學習地圖：從上次念到的那一句接著
+    if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(kAt()); }, 300); else { S.k = kAt(); bar('t'); intro(); } } else if (sp && sp.lm) { S.k = kAt(); bar('t'); }   // LP3_20261227 選過聽讀：換段、換課、重新整理都直接是聽讀，不再問   // 學習地圖：從上次念到的那一句接著
     return { hush: () => { halt(); p.hidden = true; box.classList.remove('spk-on'); }, rest: si => { S.kTap = si; halt(); if (S.on) intro(); },   // SEG1_20261227 hush＝先收起來（單句循環時麥克風關著）；rest＝停下來，跟讀開著就給「開始跟讀」從這一句接著
       on: () => S.on, quiet: () => { try { if (S.au) S.au.pause(); } catch (e) { /* */ } if (!S.active) return; const j = S.k + (p.querySelector('.spk-pass') && S.k + 1 < idx.length ? 1 : 0); S.kTap = idx[j]; halt(); intro(); },   // GAP1_20261227 剛過的那句不用重念
       tap: si => { S.kTap = si; if (S.active) { halt(); intro(); } }, busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idx.slice(), did: d.id };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
