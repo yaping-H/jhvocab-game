@@ -21,6 +21,7 @@
 
   function compute(I) {
     const today = I.today || ymd(Date.now());
+    const fl = I.fl || {};   // ELD_20261227 每天背的字裡有幾個是外語：修練點照算，精熟、境界、天資榜不算
     const learned = I.learned || {}, done = I.done || {}, hist = I.hist || {}, G = I.group || 10;
     const days = [...new Set([...(I.days || []), ...Object.keys(learned), today])].sort();
     const gh = I.goal_hist || {}, ghKeys = Object.keys(gh).sort();
@@ -73,13 +74,13 @@
     days.forEach((b, i) => {
       const gap = kToday - (i + 1);
       if (!size(b)) return;
-      if (gap > 14 || (gap === 14 && Object.keys(done).some((k) => k.startsWith(`${today}|${b}|`)))) mastered += size(b);
+      if (gap > 14 || (gap === 14 && Object.keys(done).some((k) => k.startsWith(`${today}|${b}|`)))) mastered += Math.max(0, size(b) - (fl[b] || 0));
     });
     const t = rows[rows.length - 1] || { r: 0, due: 0 };
     const owe = Math.max(0, t.due - t.r);      // 今天還沒做的複習
     const last14 = rows.slice(-14);
     const pace = last14.reduce((a, r) => a + r.n, 0) / Math.max(1, last14.length);
-    return { today, rows, freeze, mastered, owe, pace, waiting: I.waiting || 0, totalNew: cn, totalTarget: ct,
+    return { today, rows, freeze, mastered, owe, pace, waiting: I.waiting || 0, fn: Object.values(fl).reduce((a, n) => a + n, 0), totalNew: cn, totalTarget: ct,
              totalRev: rows.reduce((a, r) => a + r.r, 0), known: I.known || 0, xp: I.xp || null, cfg: { base: 0, add: 5000, ...(I.cfg || {}) } };
   }
 
@@ -520,7 +521,7 @@
         <div class="rl-say">${m.r.say}</div>
         <div class="rl-cnt"><small>我的單字量</small><b>${est.toLocaleString()}</b><small>字</small></div>
         <div class="rl-sum">${c.hb != null ? "第一次測驗" : "原本"} ${startOf(c).toLocaleString()}　＋　背熟 ${R.mastered.toLocaleString()}　＋　篩字認得 ${R.known.toLocaleString()}</div>
-        ${R.totalNew > R.mastered ? `<div class="rl-sum2">正在背的還有 ${(R.totalNew - R.mastered).toLocaleString()} 字，讀完 5 輪就會加進來</div>` : ""}
+        ${R.totalNew - R.fn > R.mastered ? `<div class="rl-sum2">正在背的還有 ${(R.totalNew - R.fn - R.mastered).toLocaleString()} 字，讀完 5 輪就會加進來</div>` : ""}
         <div class="rl-num">${m.need && !m.capped ? `再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
       <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
       <div class="rl-foot">${opts.hero ? `<div><button class="rl-go rl-hb">🏆 英雄榜</button></div>` : ""}
@@ -1152,10 +1153,10 @@
     if (rate == null) { btn.classList.remove("gw-pr"); btn.innerHTML = ICON + '<span class="gw-bd-l">學習成長</span>'; return; }
     let p = Math.max(0, Math.min(100, Math.round(rate * 100)));
     try {   // ELESIM_20261227 國小：地圖今天走的那一天還有站沒做完，就不寫 100%（四站各 25%）
-      if (localStorage.getItem('cnnDeck') === 'ele') {
+      if (/^el[a-z]$/.test(localStorage.getItem('cnnDeck') || '')) {
         const M = (JSON.parse(localStorage.getItem((((document.querySelector('script[data-ver]') || {}).dataset || {}).ver || 'jhvocab-game') + ':cnnread') || '{}') || {}).lmap || {}, s = ((M.L || {})[`${(M.cur || {}).d}|${(M.cur || {}).l}`] || {}).s || {}, D0 = new Date().toDateString();
         const n = Math.max(0, ...Object.keys(s).filter(k => /^(spk|stw|rev|rq)\d$/.test(k) && new Date(+s[k]).toDateString() === D0).map(k => +k.slice(-1)));
-        if (n && (M.cur || {}).d === 'ele') p = Math.min(p, 25 * ['spk', 'stw', 'rev', 'rq'].filter(k => s[k + n] || (k === 'spk' && s['rq' + n])).length);
+        if (n && /^el[a-z]$/.test((M.cur || {}).d || '')) p = Math.min(p, 25 * ['spk', 'stw', 'rev', 'rq'].filter(k => s[k + n] || (k === 'spk' && s['rq' + n])).length);
       }
     } catch (e) { /* */ }
     btn.classList.add(p < 100 && rate >= 1 ? "mid" : rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
