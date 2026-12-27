@@ -3684,6 +3684,14 @@
   .cv-vid:fullscreen .spk-en { font-size:40px; } .cv-vid:fullscreen .spk-heard { font-size:40px; }
   .cv-vid.spk-on .cv-cap { display:none !important; }
   /* SPKNEED_20261226 高中短文跟讀的進度條（黏在影片下面、字卡上面） */
+  /* ELPIC_20261227 國小：換你念的時候圖要看得到。黑底拿掉，字和按鈕集中在下面 */
+  #cvBox.st-el .st-im { object-position:50% 0; }
+  #cvBox.st-el > div.spk-p:not(.mini) { background:linear-gradient(rgba(10,14,28,0) 0, rgba(10,14,28,0) 42%, rgba(10,14,28,.86) 72%); display:flex; flex-flow:row wrap; align-content:flex-end; justify-content:center; align-items:center; gap:3px 8px; padding:40px 6px 6px; }
+  #cvBox.st-el > div.spk-p:not(.mini) > * { flex:0 0 auto; margin:0 !important; max-width:100%; text-shadow:0 1px 3px #000, 0 0 6px #000; }
+  #cvBox.st-el .spk-p:not(.mini) > .spk-en, #cvBox.st-el .spk-p:not(.mini) > .spk-b, #cvBox.st-el .spk-p:not(.mini) > .spk-heard, #cvBox.st-el .spk-p:not(.mini) > .spk-combo { flex:0 0 100%; box-sizing:border-box; }
+  #cvBox.st-el .spk-p .spk-b button { text-shadow:none; }
+  @media (min-width:700px) { #cvBox.st-el .spk-p:not(.mini) > .spk-b { flex:0 0 auto; } #cvBox.st-el .spk-p:not(.mini) > .spk-en, #cvBox.st-el .spk-p:not(.mini) > .spk-heard, #cvBox.st-el .spk-p:not(.mini) > .spk-combo { order:-1; } }   /* 筆電：按鈕排成一列 */
+  @media (max-width:480px) { #cvBox.st-el .spk-p .spk-en { font-size:22px; } #cvBox.st-el .spk-p .spk-turn { font-size:16px; padding:2px 12px; } #cvBox.st-el .spk-p .spk-st { font-size:14px; } #cvBox.st-el .spk-p .spk-b { gap:4px; flex-wrap:nowrap; } #cvBox.st-el .spk-p .spk-b button { font-size:13px; padding:4px 7px; min-height:38px; white-space:nowrap; } }
   .spk-bar { display:none; }
   .spk-baron .spk-bar { display:block; position:sticky; top:var(--spH); z-index:6; height:64px; box-sizing:border-box; margin:0 -4px; padding:8px 6px 0; background:var(--card,#fff); }
   .spk-baron:not(.sp-full) .spk-bar { top:calc(var(--spH) + var(--spT,0px)); }
@@ -7991,16 +7999,17 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   // 插圖跟著朗讀換
   function lmStImg(d, sp, me) {
     const box = document.getElementById('cvBox'); if (!box || !d.im || !d.im.length) return;
-    const im = document.createElement('img'); im.className = 'st-im'; im.alt = '';
+    const im = document.createElement('img'); im.className = 'st-im'; im.alt = ''; box.classList.toggle('st-el', /^sh_elshort/.test(d.id));
     im.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:calc(100% - 46px);object-fit:contain;background:#000;z-index:1;pointer-events:none';
     box.insertBefore(im, box.children[1] || null);
+    const pre = {}, ld = k => { const u = d.im[k] && d.im[k][1]; if (!u) return Promise.resolve(); return pre[u] || (pre[u] = new Promise(r => { const q = new Image(); pre['$' + u] = q; q.onload = () => (q.decode ? q.decode().then(r, r) : r()); q.onerror = () => { delete pre[u]; r(); }; q.src = u; })); };   // ELPIC_20261227 圖先載好才換，後面兩張先載
     let n = -1; const up = () => {
       if (me !== tok || !im.isConnected) return clearInterval(T);
       let t = sp.v.t0 || 0; try { if (player && player.getCurrentTime) t = Math.max(t, player.getCurrentTime() || 0); } catch (e) { /* */ }
-      let k = 0; d.im.forEach((x, i) => { if (x[0] <= t + 0.05) k = i; });
-      if (k !== n) { n = k; im.src = d.im[k][1]; }
+      let k = 0; d.im.forEach((x, i) => { if (x[0] <= t + 0.15) k = i; });
+      if (k !== n) { n = k; ld(k).then(() => { if (n === k && im.isConnected) im.src = d.im[k][1]; ld(k + 1); ld(k + 2); }); }
     };
-    const T = setInterval(up, 300); up();
+    const T = setInterval(up, 120); up();
   }
   // 閱讀測驗的答案、金幣：和「閱讀」分頁那一頁同一份（novelqp、novelq、animd），同一題兩邊只給一次
   function lmRqAns(ch, q, ok) {
