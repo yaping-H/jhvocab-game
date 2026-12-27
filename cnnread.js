@@ -1578,6 +1578,10 @@ window.ZHP = window.ZHP || (() => {
     el.innerHTML = `<div class="gr-card" style="text-align:center"><div style="font-size:40px">${wr.length ? '📘' : '🎉'}</div><div style="font-size:22px;font-weight:900;margin:4px 0">答對 ${ok} / ${n} 題</div><p class="muted small" style="margin:0">${wr.length ? '答錯的式明天會再考一次；點開看法卡' : '全部答對！這幾式下次會隔久一點再考'}</p></div>`
       + wr.map(x => `<details class="gr-peek"><summary>❌ ${esc(x.m.name)}・${esc(x.f.n)}</summary><div class="gr-ct">${esc(x.f.n)}</div><div class="gr-cp">${x.f.p}</div></details>`).join('')
       + `<button class="btn primary big" id="gqBack" style="width:100%;margin-top:12px">回今日任務</button>`;
+    { const b = el.querySelector('#gqBack'); nxsFind().then(o => {   // NXS1_20261227 文法考完也接下一站
+      if (!o || !b.isConnected) return; const nb = document.createElement('button'); nb.className = 'btn primary big'; nb.id = 'gqNext'; nb.style.cssText = 'width:100%;margin-top:12px'; nb.innerHTML = nxsHtml(o); b.before(nb); b.classList.remove('primary');
+      nb.onclick = async () => { nb.disabled = true; try { Speech.unlock(); } catch (e) { /* */ } if (depth === 2) await styPop(back); else back(); const n = lmBackN; while (riteOn()) await sleep(400); if (n === lmBackN) o.go(); };
+    }).catch(() => { /* */ }); }
     window.scrollTo(0, 0);
     el.querySelector('#gqBack').onclick = back;
     el.querySelectorAll('.gr-peek').forEach(d => (d.ontoggle = () => { if (!d.open) try { Speech.stop(); } catch (e) { /* */ } }));
@@ -1692,7 +1696,7 @@ window.ZHP = window.ZHP || (() => {
     let gv = []; try { gv = gvFor(p); } catch (e) { /* */ }
     const gM = gv.length, gD = gv.filter(g => g.done).length, gOK = ((!!window.Gram && wcDecks) || gvNone) && gD >= gM;   // 文法還沒載入、也還不知道要不要：先當沒完成（載好會重畫）
     // 新字：今天真的背到每日目標才算（2026-12-22 實測：清單裡沒排新字時不能直接算完成）；字庫全部背完、沒有新字可加也算
-    const newOK = !p.groups.some(g => (g.b.fresh || g.b.stage === 1) && !g.done) && (p.studio || p.doneNew >= p.goal || (!p.nFreshAll && !deckInfo().some(d => d.left > 0 || dkMiss(d.id))));
+    const newOK = !p.groups.some(g => (g.b.fresh || g.b.stage === 1) && !g.done) && (p.studio || p.doneNew >= p.goal || nxsFull(p) || (!p.nFreshAll && !deckInfo().some(d => d.left > 0 || dkMiss(d.id))));
     const C = p.cap || { n: 0, cap: Infinity };
     const s0 = load(), t0 = ymd(), gq0 = (s0.gqd || {})[t0];
     const didAny = Object.entries(s0.done || {}).some(([k, v]) => k.startsWith(t0 + '|') && rvOk(v)) || (Array.isArray(gq0) && gq0[0] === 'd');   // 今天真的做完過一組單字（新字或複習）或文法總測驗（跳過不算）
@@ -1717,19 +1721,13 @@ window.ZHP = window.ZHP || (() => {
   }
   function rvMoreBtn(p) {
     const q = todayState(p);
-    return q.rvM && q.rvOK && q.defer ? `<button class="btn cnr-more1" id="cnrMore1">＋ 再多複習一組<small>提前做排到之後的（還有 ${q.defer} 組）</small></button>` : '';
+    return q.rvM && q.rvOK && q.defer ? `<button class="btn cnr-more1" id="cnrMore1">繼續背剩下的 ${q.defer} 組<small>不背也沒關係，會留到明天</small></button>` : '';
   }
   function rvCapBind() {
     const cs = document.getElementById('cnrRvCap');
     if (cs) cs.onchange = () => { const s = load(); s.rvcap = +cs.value; s.rvcap_t = Date.now(); save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon(); showList('', 'today'); };
     const mb = document.getElementById('cnrMore1');
-    if (mb) mb.onclick = () => {
-      const s = load(), t = ymd(), m = Array.isArray(s.rvmore) && s.rvmore[0] === t ? +s.rvmore[1] || 0 : 0;
-      s.rvmore = [t, m + 1]; save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon();
-      const p2 = plan(), k = p2.groups.findIndex(g => g.rv && !g.done);
-      if (k < 0) return showList('', 'today');
-      Speech.unlock(); play(p2, k);
-    };
+    if (mb) mb.onclick = () => { Speech.unlock(); if (!nxsMore()) showList('', 'today'); };   // NXS1_20261227
   }
   // 今日學習卡（tm）：膠囊放在「🎯 每天」旁邊、提醒放下面、複習格寫「今天 5 組・另外 9 組排到之後」、再多複習一組放大按鈕下面
   function rvCapTop(p, card, gr) {
@@ -1742,6 +1740,7 @@ window.ZHP = window.ZHP || (() => {
         else if (!q.gvOK && gvNow[0] && !gvNow[0].done) { fin.textContent = '✓ 單字做完了，還有 📘 文法總測驗'; fin.onclick = () => { Speech.unlock(); gvPlay(gvNow[0]); }; }
         else { fin.disabled = true; fin.textContent = '✓ 單字做完了'; }   // 文法還在載入／載入失敗：先不寫完成
       }
+      if (fin) nxsFind().then(o => { if (!o || !fin.isConnected) return; fin.disabled = false; fin.innerHTML = nxsHtml(o); fin.onclick = () => { Speech.unlock(); fin.disabled = true; o.go(); }; }).catch(() => { /* */ });   // NXS1_20261227
     } catch (e) { /* */ }
     const cl = card.querySelector('.cnr-rvcap'); if (cl && gr) gr.appendChild(cl);
     const w = document.getElementById('cnrCapW'); if (w && gr) gr.after(w);
@@ -6459,17 +6458,18 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         if (!dkFit()) { await loadDecks(); if (!alive(r)) return; }
         r.p = plan();
         const k = r.p.groups.findIndex(g => !g.done);
-        if (k < 0) { toList(doneMsg(), 'today'); return; }
+        if (k < 0) { nxsEnd(r); return; }
         if (r.p.groups[k].b.fresh || r.p.groups[k].b.stage === 1) { play(r.p, k); return; }
         r.k = k; r.i = 0; r.auto = 2; continue;
       }
       if (r.p.td) {   // NEXTGRP1226 今天的新字還不夠：接下一組；夠了就接還沒做的複習
         if (!dkFit()) { await loadDecks(); if (!alive(r)) return; }
-        const p2 = plan(); if (p2.doneNew < p2.goal && r.k + 1 < r.p.groups.length) { play(r.p, r.k + 1); return; }
-        const k = p2.groups.findIndex(g => !g.done); if (k < 0) { toList(doneMsg(), 'today'); return; }
+        const p2 = plan(); if (p2.doneNew < p2.goal && !nxsFull(p2) && r.k + 1 < r.p.groups.length) { play(r.p, r.k + 1); return; }
+        const k = p2.groups.findIndex(g => !g.done); if (k < 0) { nxsEnd(r); return; }
         play(p2, k); return;
       }
       if (r.p.mode === 'all') {   // 背新單字：照順序接下一組
+        if (r.nxs) { nxsEnd(r); return; }   // NXS1_20261227
         if (r.k + 1 >= r.p.groups.length) { toList('最後一組讀完了 👏', 'new'); return; }
         r.k++; r.i = 0; r.auto = 2; continue;
       }
@@ -6478,10 +6478,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       let nx = -1;
       for (let d = 1; d <= n; d++) { if (r.p.lm && r.k + d >= n) break; const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }   // 地圖：照順序做一輪，不繞回去
       // 今天的都讀過了（重新複習）：照順序接下一組
-      if (nx < 0 && r.again && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
+      if (nx < 0 && r.again && !r.nxs && !r.nxm && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
       if (nx < 0 && r.p.lm && r.p.groups.some(g => !g.done)) { const lm = r.p.lm, k = r.p.groups.filter(g => !g.done).length; stopRun(); toast(`還有 ${k} 組還沒算讀完，回地圖再按一次就從那組接著練`, 3500); lmOpen(lm.d, lm.l); return; }
+      if (nx < 0 && r.p.lm && (r.nxm || (r.p.lm.k === 'revx' && !r.nxs)) && lmRvLeft()) { const lm = r.p.lm; if (lm.k !== 'revx') lmMark(lm.d, lm.l, lm.k); qxCheck(true); stopRun(); lmRvMore(lm.d, lm.l); return; }   // NXS1_20261227 剩下的一組接一組
       if (nx < 0 && r.p.lm) { const lm = r.p.lm; let m = '今天的複習都做完了 👏'; try { if (plan().groups.every(g => g.done)) m = doneMsg(); } catch (e) { /* */ } toast(m, 4500); lmMark(lm.d, lm.l, lm.k); stopRun(); lmGo(lm.d, lm.l); return; }   // 學習地圖：複習都做完 → 下一步
-      if (nx < 0) { toList(doneMsg(), 'today'); return; }
+      if (nx < 0) { nxsEnd(r); return; }
       r.k = nx; r.i = 0; r.auto = 2;
     }
   }
@@ -7013,10 +7014,22 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         // 今日任務（2026-12-21 使用者「我用今日任務練 練完沒有等兩秒就進去下一組」）：以前有天機寶鼎可以拉就停在結算，現在照樣倒數 3 秒自動下一組
         // （寶鼎次數是存著的，下一組的結算、商店都還能拉）。今天都做完了就停在結算；有小怪、聽寫遊戲、狙擊手照舊停住。
         // 倒數時按「⏸ 暫停」、捲動畫面、按任何按鈕都會停；Enter＝馬上繼續下一組
+        if (r.p.mode === 'all' && !r.p.lm && !r.p.td && !r.p.sp) {   // NXS1_20261227 單字分頁：今天的新字背夠了，主按鈕「往下一站」，多背一組另外一顆
+          r.nxs = r.nxm = 0; const b8 = out.bind; let en = false; try { const q8 = plan(); en = !!r.gst.marked && deckSel() !== 'sup' && nxsFull(q8); } catch (e) { /* */ }
+          if (en) out.bind = (box, stopAuto) => { if (b8) b8(box, stopAuto); nxsBind(r, box, stopAuto, 2); }; if (en) out.noAuto = true;
+        }
         if (r.p.mode !== 'all' || r.p.lm || r.p.td) {   // MAPFIX_20261224：地圖也一樣，停 3 秒看成績，再自動往下一站
-          let more = true; if (!r.p.lm) try { const q2 = plan(); more = q2.groups.some(x => !x.done) || !!(r.p.td && q2.doneNew < q2.goal && r.k + 1 < r.p.groups.length); } catch (e) { /* */ }
+          let more = true; if (!r.p.lm) try { const q2 = plan(); more = q2.groups.some(x => !x.done) || !!(r.p.td && q2.doneNew < q2.goal && !nxsFull(q2) && r.k + 1 < r.p.groups.length); } catch (e) { /* */ }
           const game = (out.html || '').includes('id="btGo"') || curModes().some(m => m === 'snipe' || m === 'duel');
+          if (!r.p.lm && !more && r.p.xm && nxsLeft()) more = true;   // NXS1_20261227 他選了「繼續背剩下的」：自動接下一組
           out.noAuto = !more || game;
+          r.nxs = r.nxm = 0;
+          if (r.p.lm && /^rev/.test(r.p.lm.k) && r.gst.marked && r.p.groups.every(g => g.done)) { const b7 = out.bind; out.bind = (box, stopAuto) => { if (b7) b7(box, stopAuto); nxsBindMap(r, box, stopAuto); }; }   // NXS1_20261227 地圖的今日複習
+          if (!r.p.lm && !r.p.sp && r.gst.marked) {   // NXS1_20261227
+            const b9 = out.bind, last = !more, xm = more && r.p.xm;
+            if (last) out.bind = (box, stopAuto) => { if (b9) b9(box, stopAuto); nxsBind(r, box, stopAuto); };
+            else if (xm) out.bind = (box, stopAuto) => { if (b9) b9(box, stopAuto); if (!plan().groups.some(g => !g.done)) nxsBind(r, box, stopAuto, 1); };
+          }
         }
         {
           if (!out.noAuto) {
@@ -7261,6 +7274,149 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     showList(msg, tab || (lmActive() ? 'map' : tab)); homeLabel(true);   // RSM1226 字庫還沒好：showList 先出「載入中」   // 有走到一半的學習地圖：先到地圖
   }
   // 今日任務都完成：送 1 片鑰匙拼圖（冒險版／單字術；一天最多 1 片，4 片換 1 把開寶箱的鑰匙）（2026-12-16 使用者）
+  /* ── NXS1_20261227 今天設定的複習練完 → 接到今天的下一站（使用者 12-27「休息應該是 "先這樣，往下站"」）──
+     nxsFind()：現在該去哪一站（只算，不改存檔）。順序：今天清單上還沒做的組 → 文法總測驗 → 地圖這一課今天的下一站（跟讀、單字、文法、閱讀）→ 閱讀分頁（單字術，一天帶一次）→ 補充新字；都沒有＝null，今天全部完成。
+     沒有地圖的字庫（多益、雅思…）先補新字再到閱讀。排到之後的複習不算，留著明天做。 */
+  const NXS_RD = 'cnrNxsRd';
+  async function nxsMap() {
+    let s = load(); const c = (s.lmap || {}).cur; if (!c || !c.d || !c.l || !LM_DECKS[c.d]) return null;
+    if (isTfn(c.d)) { await lmTfnIxLoad(c.d); if (!lmTfnIx[c.d]) return null; }
+    const { d, l } = c, steps = await lmRoute(d, l); nxsTick(d, l, steps); const R = lmRec(lmSt(), d, l);
+    if (!lmLesList(d).includes(l)) return null;
+    if (!R.fin && (lmFinAll(R, steps) || lmNewPart(R, steps))) return { t: 'map', ic: '🗺', nm: '完成這一段', go: () => lmGo(d, l) };   // 最後一站在別的分頁做完：先去領這一段的獎勵
+    if (lmFinAll(R, steps)) { const a = steps.find(x => x.t === 'anim' && !lmIsDone(R, x)); return a ? { t: 'map', ic: a.ic, nm: a.name, go: () => lmRun(d, l, a) } : null; }   // 整課走完、短文還沒讀
+    const pk = RR => { const q = nxsTd(RR, steps, null, d, l); if (q) return q.nx || null; return lmNext(RR, steps); };
+    const nx = pk(R); if (!nx) return null;
+    const day = nx.day || 1, rv = steps.find(x => x.t === 'rev' && (x.day || 1) === day && !lmIsDone(R, x));
+    if (!rv) return { t: 'map', ic: nx.ic, nm: nx.name, go: () => lmRun(d, l, nx) };
+    // 地圖的「今日複習」：今天的複習已經練完，當它做完了再找；從那一站往下走，lmRun 會自己打勾
+    const to = pk({ ...R, s: { ...R.s, [rv.k]: Date.now() } });
+    if (to && (to.day || 1) === day && steps.indexOf(to) < steps.indexOf(rv)) return { t: 'map', ic: to.ic, nm: to.name, go: () => lmRun(d, l, to) };
+    return to && (to.day || 1) === day ? { t: 'map', ic: to.ic, nm: to.name, go: () => lmRun(d, l, rv) } : { t: 'map', ic: '🗺', nm: '完成這一段', go: () => lmRun(d, l, rv) };
+  }
+  async function nxsFind(o) {   // o.noNew：剛走完地圖一段，不要再叫他補新字
+    if (!gvNone && !(window.Gram && wcDecks)) try {   // 文法還沒載好：等一下，不要漏掉文法總測驗（最多等 6 秒）
+      await Promise.race([sleep(6000), (async () => { await loadDecks(); const s = load(), ws = new Map(allP().map(w => [w.id, w])); if (gvDecks(Object.values(s.studio ? studioBatches(s).out : s.learn || {}).flat(), ws).length) await lmGramLoad(); })()]);
+    } catch (e) { /* 載不到：照樣往下找 */ }
+    // 複習做到今天設定的組數就夠了：多挑一組、做一半沒做完的，不擋路
+    const p = plan(), q = todayState(p), s0 = load(), mo = Array.isArray(s0.rvmore) && s0.rvmore[0] === ymd() ? +s0.rvmore[1] || 0 : 0;
+    const enough = mo > 0 && p.groups.filter(g => g.rv && g.done).length >= (p.cap || {}).cap - mo, ud = g => !g.done && !(g.rv && enough), k = p.groups.findIndex(ud);
+    if (k >= 0) { const n = p.groups.filter(ud).length; return { t: 'grp', ic: '📖', nm: `${p.groups.filter(ud).every(g => g.rv) ? '今日複習' : '今日的單字'}（還有 ${n} 組）`, go: () => { try { Speech.unlock(); } catch (e) { /* */ } play(p, k); } }; }
+    const g = gvFor(p)[0]; if (g && !g.done) return { t: 'gv', ic: '📘', nm: '文法總測驗', go: () => gvPlay(g) };
+    const plain = lkPlain(load(), 1) || !((load().lmap || {}).cur || {}).d, nw = !q.newOK && !nxsFull(p) && !(o && o.noNew) ? { t: 'new', ic: '🌱', nm: `補充新字（差 ${Math.max(0, p.goal - p.doneNew)} 個）`, go: () => { showList('', 'today'); tuClick(); } } : null;
+    if (plain && nw) return nw;
+    if (!plain) try { const m = await nxsMap(); if (m) return m; } catch (e) { /* 讀不到路線：往下找 */ }
+    const d = ((load().lmap || {}).cur || {}).d || '';
+    if (OWN && localStorage.getItem(NXS_RD) !== ymd() && (plain || !isEl(d) || zhOn())) return { t: 'read', ic: '📖', nm: '閱讀', go: () => { try { localStorage.setItem(NXS_RD, ymd()); } catch (e) { /* */ } showList('', 'novel'); } };
+    return nw;
+  }
+  const nxsHtml = o => `<span>先這樣，往下一站 ▶</span><small style="display:block;font-size:14px;font-weight:600;opacity:.92"><span>${esc(o.ic || '')}</span> <span>${esc(o.nm)}</span></small>`;
+  // 多做一組排到之後的（今天上限 +1）；做完自動再接一組，直到剩下的都做完或他選「往下一站」。沒有了回傳 false
+  const nxsLeft = () => { try { return ((plan().cap || {}).n) || 0; } catch (e) { return 0; } };
+  function nxsMore() {
+    qxCheck();   // 清心印先照今天設定的組數蓋（馬上按也不會漏），再開多的那一組
+    let p = plan(), k = p.groups.findIndex(g => g.rv && !g.done);
+    if (k < 0 && (p.cap || {}).n) {
+      const s = load(), t = ymd(), m = Array.isArray(s.rvmore) && s.rvmore[0] === t ? +s.rvmore[1] || 0 : 0;
+      s.rvmore = [t, m + 1]; save(s); if (window.Sync && Sync.pushSoon) Sync.pushSoon();
+      p = plan(); k = p.groups.findIndex(g => g.rv && !g.done);
+    }
+    if (k < 0) return false;
+    p.xm = 1; play(p, k); return true;
+  }
+  // 今天的組練完了（結算頁按了哪一顆：r.nxs＝往下一站、r.nxm＝繼續背剩下的）
+  async function nxsEnd(r) {
+    if ((r.nxm || (r.p.xm && !r.nxs)) && nxsMore()) return;
+    const m = plan().groups.every(g => g.done) ? doneMsg() : '', go = !!r.nxs;   // 單字分頁走過來、複習還沒做：不要說都做完了
+    if (go && depth === 2) await styPop(() => toList(m, 'today')); else toList(m, 'today');
+    if (!go) return;
+    const n = lmBackN, at = document.getElementById('cnrList'), ok = () => n === lmBackN && at && at.isConnected;
+    try { const o = await nxsFind(); while (ok() && riteOn()) await sleep(400); if (o && ok()) { if (m) toast(m, 3500); o.go(); } } catch (e) { /* 留在今日 */ }
+  }
+  // 結算頁：今天這幾組練完了，主按鈕寫下一站；還有排到之後的，多一顆「繼續背剩下的」。extra：1＝主按鈕照舊接下一組、往下一站另外一顆；2＝單字分頁背夠了，主按鈕往下一站、多背一組另外一顆
+  function nxsBind(r, box, stopAuto, extra) {
+    const nb = box.querySelector('.pr-actions button.primary'); if (!nb) return;
+    const add = (id, html, f) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.innerHTML = html; b.onclick = () => { stopAuto(); f(); nb.click(); }; nb.after(b); return b; };
+    if (extra === 1) { const b = add('nxsGo', '先這樣，往下一站 ▶', () => { r.nxs = 1; }); nxsFind().then(o => { if (!b.isConnected) return; if (o) b.innerHTML = nxsHtml(o); else b.remove(); }).catch(() => { /* */ }); return; }
+    if (extra === 2) { if (r.k + 1 < r.p.groups.length) add('nxsMore', '想多背一組 ▶', () => { r.nxs = 0; }); r.nxs = 1; nb.textContent = nb.dataset.label = '先這樣，往下一站 ▶'; }   // 單字分頁：今天的新字背夠了，多背是自己選的
+    else {
+    const n = nxsLeft(); r.nxs = 1; nb.textContent = nb.dataset.label = '先這樣，往下一站 ▶';
+    if (n) add('nxsMore', `繼續背剩下的 ${n} 組`, () => { r.nxs = 0; r.nxm = 1; });
+    }
+    nxsFind().then(o => { if (!nb.isConnected) return; if (o) nb.innerHTML = nxsHtml(o); else nb.textContent = nb.dataset.label = '今天都完成了 🎉 ▶'; }).catch(() => { /* */ });
+  }
+  // 地圖的今日複習：這一輪的組都練完了。主按鈕寫下一關（照舊 3 秒自動往下）；還有剩的組，多一顆「繼續背剩下的」。做多的那幾組（revx）反過來：自動接下一組，多一顆「往下一站」
+  function nxsBindMap(r, box, stopAuto) {
+    const nb = box.querySelector('.pr-actions button.primary'), lm = r.p.lm, n = lmRvLeft(); if (!nb) return;
+    const add = (id, tx, f) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = tx; b.onclick = () => { stopAuto(); f(); nb.click(); }; nb.after(b); };
+    if (lm.k === 'revx' && n) { add('nxsGo', '先這樣，往下一站 ▶', () => { r.nxs = 1; }); return; }
+    if (n) add('nxsMore', `繼續背剩下的 ${n} 組`, () => { r.nxm = 1; });
+    (async () => {
+      const steps = await lmRoute(lm.d, lm.l), R = lmRec(lmSt(), lm.d, lm.l);
+      const t = lmNxLab(lm.d, lm.l, steps, { ...R, s: { ...R.s, [lm.k]: Date.now() } }, { d: lm.d, l: lm.l, k: lm.k }, 0);
+      if (t && nb.isConnected) { const c = /（\d+ 秒後自動開始）$/.exec(nb.textContent); nb.dataset.label = t; nb.textContent = t + (c ? c[0] : ''); }
+    })().catch(() => { /* */ });
+  }
+
+  /* ── 今天的新字背夠了，地圖就不再要新字（使用者 12-27 21:28「我不是設定一天10字一組嗎」）；先讀了明天的導讀，只是明天的跟讀不用再念，今天的單字、測驗、結算照今天（21:29）──
+     nxsEnough＝今天背了 dn 個新字，夠了沒：到目標，或差不到半組（背了 9 個字不會再要 10 個）。只算，不改存檔。 */
+  const nxsEnough = (goal, dn) => dn > 0 && goal - dn < SIZE / 2;
+  const nxsNew = g => ((g || {}).newIds || []).length;
+  function nxsFull(p) { try { p = p || plan(); return nxsEnough(p.goal, p.doneNew); } catch (e) { return false; } }
+  // 他自己選了「多走一段／多背一組」：記住是哪一天的站、那時候今天背了幾個字（背完一組，字數變了就又算夠）。只放這台裝置，隔天失效
+  const NXS_OK = 'cnrNxsOk', nxsKey = (d, l, dy) => `${d}|${l}|${dy}`;
+  const nxsOkGet = () => { try { const x = JSON.parse(localStorage.getItem(NXS_OK) || 'null'); return x && x.t === ymd() ? x : null; } catch (e) { return null; } };
+  const nxsOkSet = (d, l, dy) => { try { localStorage.setItem(NXS_OK, JSON.stringify({ t: ymd(), k: nxsKey(d, l, dy), n: plan().doneNew })); } catch (e) { /* */ } };
+  // 新字背夠了以後，這一課今天還有哪一站：null＝還沒背夠（照舊）；{nx}＝今天還有這一站；{dlg}＝只剩這一站沒過（文法）；{end}＝今天的份完成（dn＝那一段今天整段走完、下一段是明天的；w＝留著的單字站）
+  function nxsTd(R, steps, lk, d, l) {
+    if (typeof lmTfnPure === 'function' && lmTfnPure(d)) return null;
+    const q = steps.filter(x => !lmOpt(x)), n0 = lmNext(R, q); if (!n0) return null;
+    const p = plan(), dy = n0.day || 1, ok0 = nxsOkGet(), ok = !!ok0 && ok0.k === nxsKey(d, l, dy);
+    const w = q.find(x => x.t === 'word' && (x.day || 1) === dy && nxsNew(x.gr) && !lmIsDone(R, x)) || null, t = ymd();   // 裡面有沒背過的字才算新字組
+    const dn = lmRe(R) ? 0 : q.filter(x => x.t === 'word' && R.s[x.k] && ymd(new Date(+R.s[x.k])) === t).reduce((a, x) => a + x.gr.ids.length, 0);   // 這一課今天背完的幾組（裡面有幾個早就背過的，也算有背）
+    const LL = lmLesList(d), pl = LL[LL.indexOf(l) - 1], pR = dy > 1 ? 0 : pl && ((load().lmap || {}).L || {})[lmKey(d, pl)], ts = dy > 1 ? (R.pz || {})[dy - 1] : (pR || {}).fin;
+    const mine = q.some(x => x.t === 'word' && (x.day || 1) === dy && R.s[x.k] && ymd(new Date(+R.s[x.k])) === t), shut = !!ts && ymd(new Date(+ts)) === t && !mine;   // 前一段今天才走完、這一段的字今天還沒碰：這一段是明天的
+    const eff = p.doneNew && Math.max(p.doneNew, dn);
+    if (!eff || !(w && !shut && (mine || eff < p.goal) ? eff + nxsNew(w.gr) > p.goal + SIZE / 2 : nxsEnough(p.goal, eff))) return null;   // 今天這一段還有小組（課本 7＋6、8＋7 個字）：超過目標不到半組就一起背完，不拆成兩天；在別的地方背到目標了就不再要
+    const isW = x => x.t === 'word' && !!nxsNew(x.gr) && !(ok && p.doneNew === ok0.n);
+    if (!ok && shut) return { end: 1, dn: 1, dy, w };
+    const same = x => (x.day || 1) === dy && !isW(x), i = lk && lk.d === d && lk.l === l ? steps.findIndex(x => x.k === lk.k && (x.day || 1) === dy) : -1;
+    const af = lmNext(R, steps.slice(i + 1).filter(same)); if (af) return { nx: af, dy };
+    const bf = i > 0 && steps.slice(0, i).filter(same).find(x => !lmOpt(x) && !lmIsDone(R, x)); if (bf) return { dlg: bf, dy };
+    if (i >= 0 && !isW(steps[i]) && !lmOpt(steps[i]) && !lmIsDone(R, steps[i])) return { dlg: steps[i], dy };
+    return { end: 1, dy, w };
+  }
+  // 在「單字」「今日」背掉的那一組，地圖上也打勾（今天背的、整組都背過了才打；只打勾，不另外給獎品）
+  function nxsTick(d, l, steps) {
+    try {
+      const s = lmSt(), R = lmRec(s, d, l), td = new Set((s.learn || {})[ymd()] || []); if (!td.size || lmRe(R) || R.fin) return;
+      const ks = steps.filter(x => x.t === 'word' && !x.old && !lmIsDone(R, x) && x.gr && x.gr.ids.length && !(x.gr.newIds || []).length && x.gr.ids.some(id => td.has(id)));
+      if (!ks.length) return;
+      for (const x of ks) { R.s[x.k] = Date.now(); if (R.at && R.at.k === x.k) delete R.at; if (R.atw && R.atw.k === x.k) delete R.atw; }
+      save(s);
+    } catch (e) { /* */ }
+  }
+  const nxsWant = q => (q.w ? `想多背一組：${q.w.name}` : '想多走一段');
+  function nxsGoMore(d, l, q) { nxsOkSet(d, l, q.dy); lmVD = null; if (!q.dn && q.w) return lmRun(d, l, q.w); lmLastK = null; lmGo(d, l); }
+  // 今天的份完成：回地圖，蓋一張小卡。主按鈕＝今天別的站（閱讀…）或收下；想多背是自己選
+  async function nxsDay(d, l, q) {
+    if (depth === 2) await styPop(() => lmOpen(d, l)); else lmOpen(d, l);
+    const n = lmBackN, t0 = tok;
+    let o = null; try { o = await nxsFind({ noNew: 1 }); } catch (e) { /* */ }
+    if (n !== lmBackN || tok !== t0 || document.querySelector('.cnr-dlg, .lm-fin')) return;
+    const w = document.createElement('div'); w.className = 'cnr-dlg'; w.id = 'nxsDay';
+    w.innerHTML = `<div class="cnr-dbox" style="max-width:420px;text-align:center"><div style="font-size:46px;line-height:1.1">🎉</div><div class="cnr-dt">這一課今天的份完成</div>`
+      + `<p style="margin:8px 0 14px;font-size:17px">今天的新字背夠了。${q.w ? '<br><span>下一組明天再背就好。</span>' : ''}</p>`
+      + `<button type="button" class="btn primary big" id="nxsDGo" style="width:100%">${o ? nxsHtml(o) : '太好了！'}</button>`
+      + `<button type="button" class="btn" id="nxsDMore" style="width:100%;margin:10px 0 18px">${esc(nxsWant(q))} ▶</button></div>`;
+    document.body.appendChild(w);
+    let pushed = false;   // 手機返回鍵只關這張（同 lmDayLeft）
+    const tm = setTimeout(() => { if (!w.isConnected) return; history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); pushed = true; dlgPop = () => w.remove(); }, 600);
+    const close = then => { clearTimeout(tm); w.remove(); if (pushed) { pushed = false; dlgPop = then || (() => {}); history.back(); } else if (then) then(); };
+    w.querySelector('#nxsDGo').onclick = () => close(o ? () => o.go() : null);
+    w.querySelector('#nxsDMore').onclick = () => close(() => nxsGoMore(d, l, q));
+    w.onclick = e => { if (e.target === w) close(); };
+  }
   function doneMsg() {
     let m = '今日任務都完成了 🎉'; try { const q = todayState(); if (!q.allOK) m = q.newOK ? '單字都做完了 👍 還有 📘 文法總測驗' : `今天的組都做完了 👍 新字還差 ${Math.max(0, (q.goal || 0) - (q.doneNew || 0))} 個`; } catch (e) { /* */ }   // 2026-12-22：沒全部完成不寫「今日任務都完成了」（獎勵規則不變）
     // 2026-12-19 使用者：今日任務至少做 2 組（新學＋複習）才給鑰匙拼圖
@@ -8343,11 +8499,13 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       <div class="lm-chl"><div class="lm-pipc">${LM_PIP}<span>你可以的！</span></div>
         <button class="lm-go lm-chal" id="lmNextP">⚔ 挑戰 ${esc(lmPN(l, n + 1, D))}<small>${nx.w ? `${nx.w} 個字` : ''}${nx.f ? `${nx.w ? '・' : ''}${nx.f} 式文法` : ''}・約 ${nx.min} 分鐘</small></button></div>
       ${gm && !(lmRec(lmSt(), d, l).cb || {})[n + 1] ? `<p class="lm-cbn">⚡ 今天接著完成，再送 <b>💰 ${lmCbAmt(n + 1).toLocaleString()}</b></p>` : ''}
-      <button class="lm-rest2" id="lmRestP">今天先休息</button></div>`;
+      <button class="lm-rest2" id="lmRestP">今天先到這裡</button></div>`;
     document.body.appendChild(f);
     try { spkCoinSnd(true); } catch (e) { /* */ }
-    f.querySelector('#lmNextP').onclick = () => { f.remove(); lmGo(d, l); };
+    f.querySelector('#lmNextP').onclick = () => { f.remove(); nxsOkSet(d, l, n + 1); lmGo(d, l); };   // NXS1_20261227 他選了挑戰：下一段的單字照走
     f.querySelector('#lmRestP').onclick = () => f.remove();
+    { const b = f.querySelector('#lmRestP'), full = !!nxsTd(lmRec(lmSt(), d, l), steps, null, d, l); if (full) { b.className = 'lm-go'; b.style.marginBottom = '12px'; f.querySelector('.lm-chl').before(b); f.querySelector('#lmNextP').classList.add('lm-again'); }   // 今天的新字背夠了：主按鈕是收工／往下一站，挑戰下一段是自己選
+      nxsFind({ noNew: 1 }).then(o => { if (!o || o.t === 'map' || !f.isConnected) return; if (!full) b.className = 'lm-more'; b.innerHTML = nxsHtml(o); b.onclick = () => { f.remove(); o.go(); }; }).catch(() => { /* */ }); }   // NXS1_20261227
     const sb = f.querySelector('#lmSpin');
     if (sb) sb.onclick = () => {
       const again = () => lmPartPop(d, l, n, steps, { ...o, bonus: 0, spun: 1 });
@@ -8368,7 +8526,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
   function lmRvMoreHtml(R, steps) {
     const t = ymd(), ok = steps.some(x => x.t === 'rev' && R.s[x.k] && ymd(new Date(R.s[x.k])) === t);
     const n = ok ? lmRvLeft() : 0;
-    return n ? `<button class="lm-rvmore" id="lmRvMore">＋ 再多複習一組<small>（還有 ${n} 組）</small></button>` : '';
+    return n ? `<button class="lm-rvmore" id="lmRvMore">繼續背剩下的 ${n} 組</button>` : '';
   }
   function lmRvMore(d, l) {
     let { p, gs } = lmRevGroups(), left = gs.filter(g => !g.done);
@@ -8705,7 +8863,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
             const ss = await lmRoute(d, l), i = ss.findIndex(y => y.k === st.k), w = i < 0 ? null : ss.slice(i + 1).find(y => y.t === 'word' && (y.day || 1) === (ss[i].day || 1));
             if (n0 !== lmBackN) return;
             clearInterval(lmTimer);
-            if (w) lmRun(d, l, w); else lmGo(d, l);
+            if (w && !nxsTd(lmRec(lmSt(), d, l), ss, null, d, l)) lmRun(d, l, w); else lmGo(d, l);
           };
           go();
         }
@@ -8803,6 +8961,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     if (!nx) return '完成這一課 🎉 ▶';
     if (lmNewPart(R, steps)) return '這一段完成 🎉 ▶';
     let to = nx;
+    const tq = nxsTd(R, steps, lk, d, l); if (tq) { if (tq.end) return '今天的份完成 🎉 ▶'; if (tq.dlg) return '看今天的進度 ▶'; to = tq.nx; } else   // NXS1_20261227
     { const pk = lmPick(R, steps, lk, d, l); if (pk) { if (pk.map) return '回地圖 ▶'; if (pk.dlg) return '看今天的進度 ▶'; to = pk.nx; } }   // NV2_20261226
     if (lmOpt(to)) return '回地圖 ▶';
     if (to.t === 'rev' && dp < 4 && lmRvNone()) return lmNxLab(d, l, steps, { ...R, s: { ...R.s, [to.k]: Date.now() } }, { d, l, k: to.k }, dp + 1);
@@ -8818,10 +8977,13 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       if (riteOn()) { const n = lmBackN; return void setTimeout(() => lmGo(d, l, n), 400); }
     }
     const steps = await lmRoute(d, l), s = lmSt(), R = lmRec(s, d, l);
+    nxsTick(d, l, steps); Object.assign(R, lmRec(lmSt(), d, l));   // NXS1_20261227
     if (lmFinAll(R, steps)) return lmFinish(d, l, steps);
     let nx = lmNext(R, steps);
     if (!nx) return lmFinish(d, l, steps);
     { const pn = lmNewPart(R, steps); if (pn) return lmPartDone(d, l, pn, steps); }   // CRD1：恭喜畫面在單字組之前
+    { const q = nxsTd(R, steps, lmLastK, d, l);   // NXS1_20261227 今天的新字背夠了：只走今天其他的站，沒有了就收尾
+      if (q) { lmWq = null; lmWqO = null; lmWqA = false; lmLastK = null; if (q.end) return nxsDay(d, l, q); if (q.dlg) return lmDayLeft(d, l, steps, q.dy, q.dlg); return lmOpt(q.nx) ? lmOpen(d, l) : lmRun(d, l, q.nx); } }
     if (lmWq && lmWqA && !(lmWq && lmWqA && lmLastK && lmWq.some(q => q.d === lmLastK.d && q.l === lmLastK.l && q.st.k === lmLastK.k))) { lmWq = null; lmWqO = null; lmWqA = false; }   // 中間做了別的站：不再接著問
     if (lmWq) {   // CRD1_20261226 續讀那幾篇的單字：第一組直接開；之後每背完一組問「再背下一組／往下走」
       const left = lmWq.filter(q => !lmIsDone(lmRec(lmSt(), q.d, q.l), q.st));
@@ -8839,6 +9001,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
   function lmPick(R, steps, lk, d, l) {
     const i = lk && lk.d === d && lk.l === l ? steps.findIndex(x => x.k === lk.k) : -1;
     if (i < 0) return null;
+    if (steps[i].t === 'spk' && steps.some(x => (x.day || 1) < (steps[i].day || 1) && !lmOpt(x) && !lmIsDone(R, x))) return null;   // NXS1_20261227 先讀了後面那天的導讀：回到今天的站，不跳到那一天
     const dy = steps[i].day || 1, same = x => (x.day || 1) === dy, req = x => !lmOpt(x) && !lmIsDone(R, x);
     const af = lmNext(R, steps.slice(i + 1).filter(same)); if (af) return { nx: af };
     const bf = steps.slice(0, i).filter(same).find(req); if (bf) return { dlg: 1, dy, nx: bf };
@@ -9043,10 +9206,11 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     try { steps = await lmRoute(d, l); } catch (e) { root.innerHTML = '<p class="muted center" style="margin-top:30px">讀不到這一課，等一下再試。</p>'; return; }
     if (!root.isConnected) return;
     lmFixWord(d, l, steps);   // 2026-12-23 補打勾（見 lmFixWord）
+    nxsTick(d, l, steps);   // NXS1_20261227
     const R = lmRec(lmSt(), d, l), per = lmPer(), sk = R.sk || {};
-    const dnA = steps.map(st => lmIsDone(R, st)), fin = lmFinAll(R, steps), nx = fin ? null : lmNext(R, steps);
-    const rest = false, D = Math.max(1, ...steps.map(x => x.day || 1));
-    const today = fin || !nx ? D : rest ? nx.day - 1 : nx.day;
+    const dnA = steps.map(st => lmIsDone(R, st)), fin = lmFinAll(R, steps), nx0 = fin ? null : lmNext(R, steps), tq = nx0 && !lmNewPart(R, steps) ? nxsTd(R, steps, null, d, l) : null, nx = tq && tq.nx || (tq && steps.find(x => (x.day || 1) === tq.dy && !lmIsDone(R, x))) || nx0;   // NXS1_20261227 今天的新字背夠了：只指今天其他的站
+    const rest = !!(tq && tq.end), D = Math.max(1, ...steps.map(x => x.day || 1));
+    const today = fin || !nx ? D : rest ? (tq.dn ? Math.max(1, tq.dy - 1) : tq.dy) : nx.day;
     if (lmVD && (lmVD.k !== lmKey(d, l) || lmVD.n > D)) lmVD = null;
     const vd = per && D > 1 ? (lmVD ? lmVD.n : today) : 1, isToday = vd === today;
     // 2026-12-21 使用者：地圖上只畫這一天的幾站（看起來短），上面一排「第 N 天」可以切換看別天
@@ -9099,7 +9263,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
         <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${vs.length && pts[vs.length - 1][0] > 50 ? lmIf.gift(endP[1] - 70).replace('class="lm-gift"', 'class="lm-gift lm-gl"') : lmIf.gift(endP[1] - 70)}
       </div>
       <p class="lm-tip">${per && D > 1 ? '上面的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>${/^(jh[hkn]|hs[a-z])$/.test(d) ? PUBNOTE : ''}${lmRvMoreHtml(R, steps)}
-      ${rest ? `<div class="lm-foot"><div class="lm-rest">🏕 今天的份完成！明天再來<small>明天：第 ${nx.day} 天</small></div><button class="lm-more" id="lmMore">還想多走一段 ▶</button></div>`
+      ${rest ? `<div class="lm-foot"><div class="lm-rest">🏕 這一課今天的份完成！</div><button class="lm-go" id="lmNxs" style="margin-top:8px" hidden></button><div style="display:flex;gap:8px;align-items:stretch;margin-top:8px"><button class="lm-more" id="lmMore" style="flex:1;margin:0">${esc(nxsWant(tq))} ▶</button>${nxL ? `<button class="lm-go lm-again" id="lmNx" style="flex:0 0 27%;font-size:clamp(13px,3.7vw,16px);padding-left:2px;padding-right:2px;margin:0;background:#fff;color:#1c6fc4;border:2px solid #b9d7f5;box-shadow:none" title="${esc(nxL)}">跳下一課 ▶</button>` : ''}</div></div>`
         : fin && steps.some(x => x.t === 'anim' && !lmIsDone(R, x)) ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmAnimGo"><kbd class="lm-kbd">Enter</kbd>▶ 繼續：閱讀<small>讀短文、答題</small></button>${nxL ? `<button class="lm-go lm-again" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
         : fin ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go lm-again" id="lmGo">🔁 這一課再走一次<small>${nxL ? '從第 1 關重新走' : lmEleW(d)[0] ? `${esc(lmEleW(d)[0])}還在做，做好會出現在這裡` : '從第 1 關重新走（背過的字、複習排程不會變）'}</small></button>${nxL ? `<button class="lm-go" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
         : `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmGo"><kbd class="lm-kbd">Enter</kbd>▶ ${Object.keys(R.s || {}).length || R.at || Object.keys(R.sk || {}).length ? '繼續' : '開始'}：${esc(nx.name)}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub && !lmOpt(nx) ? `<small>${esc(nx.sub)}</small>` : ''}</button>${nxL ? `<button class="lm-go lm-again" id="${nx.t === 'anim' ? 'lmNxA' : 'lmNx'}" style="flex:0 0 27%;font-size:clamp(13px,3.7vw,16px);padding-left:2px;padding-right:2px" title="${esc(nxL)}">跳下一課 ▶</button>` : ''}</div>`}`;
@@ -9131,7 +9295,8 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     { const ab = root.querySelector('#lmAnimGo'); if (ab) ab.onclick = () => { const st = steps.find(x => x.t === 'anim'); if (st) lmRun(d, l, st); }; }
     { const sb = root.querySelector('#lmSkip'); if (sb) sb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.sk = R2.sk || {}; R2.sk[nx.k] = Date.now(); R2.t = Date.now(); save(s2); lmGo(d, l); }; }
     root.querySelectorAll('[data-day]').forEach(b => { b.onclick = () => { const n = +b.dataset.day; lmVD = n === today ? null : { k: lmKey(d, l), n }; lmShow(head); }; });
-    { const mb = root.querySelector('#lmMore'); if (mb) mb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.more = ymd(); R2.t = Date.now(); save(s2); lmVD = null; lmGo(d, l); }; }
+    { const mb = root.querySelector('#lmMore'); if (mb) mb.onclick = () => nxsGoMore(d, l, tq); }
+    if (rest) nxsFind({ noNew: 1 }).then(o => { const b = root.querySelector('#lmNxs'); if (!o || o.t === 'map' || !b || !b.isConnected) return; b.innerHTML = nxsHtml(o); b.hidden = false; b.onclick = () => o.go(); }).catch(() => { /* */ });   // NXS1_20261227
     { const nb = root.querySelector('#lmNoMapGo'); if (nb) nb.onclick = () => { const t = document.querySelector('.cnr-tabs [data-tab="today"]'); if (t) t.click(); }; }
     { const ab = root.querySelector('#lmAwayGo'); if (ab) ab.onclick = () => { const rv = steps.find(x => x.t === 'rev' && x.day === nx.day && !lmIsDone(R, x)) || steps.find(x => x.t === 'rev' && !lmIsDone(R, x)); lmRun(d, l, rv || nx); }; }
     if (steps.some(x => x.t === 'rev' && R.s[x.k] && ymd(new Date(R.s[x.k])) === ymd())) setTimeout(() => { if (root.isConnected) qxCheck(true); }, 700);   // 今天的複習站已經過了、印還沒拿到：補給
@@ -9728,7 +9893,7 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
       const R = lmRec(lmSt(), e.d, e.l), dy = sp.day || 1;
       steps.filter(x => x.t === 'word' && (x.day || 1) === dy && !lmIsDone(R, x)).forEach(x => { if (!out.some(y => y.d === e.d && y.l === e.l && y.st.k === x.k)) out.push({ d: e.d, l: e.l, st: x }); });
     }
-    return out;
+    { const p = plan(), o2 = []; let dn = p.doneNew; for (const x of out) { if (nxsEnough(p.goal, dn)) break; o2.push(x); dn += nxsNew(x.st.gr); } return o2; }   // NXS1_20261227 多讀的只算明天的跟讀，不多要單字
   }
   // 讀完這一篇、要去背單字：續讀過好幾篇 → 排好那幾篇的單字組一組一組背；只有一篇 → 照舊
   async function lmCrWords(O, cur, lk) {
@@ -9736,7 +9901,8 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     const list = [...lmCrCh, cur]; lmCrCh = [];
     let q = []; try { q = await lmCrWq(list); } catch (e) { q = []; }
     if (q.length > 1 || (q.length === 1 && (q[0].d !== O.d || q[0].l !== O.l))) { lmWq = q; lmWqO = O; lmWqA = false; if (q.length > 1) toast(`📖 讀了 ${list.length} 篇，接著背這 ${q.length} 組單字`, 2600); lmLastK = null; return lmGo(q[0].d, q[0].l); }
-    lmLastK = lk === undefined ? lmLastK : lk; return lmGo(O.d, O.l);
+    lmLastK = lk === undefined ? lmLastK : lk; if (list.length > 1) { const f = list[0]; lmLastK = f.d === O.d && f.l === O.l ? { ...f, t: Date.now() } : null; }   // NXS1_20261227 從今天那一篇往下走，不是從最後讀的那一篇
+    return lmGo(O.d, O.l);
   }
   function lmVidEnd(sp, me) {
     const box = document.getElementById('cvEnd'); if (!box) return;
