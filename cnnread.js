@@ -2608,28 +2608,39 @@
   const mp4NoRng = u => /^https:\/\/wordshu\.pages\.dev\//.test(u) || (!!u && !/^(https?:|blob:|data:)/.test(u));
   const mp4BlobC = {};
   const mp4Blob = u => mp4BlobC[u] || (mp4BlobC[u] = fetch(u).then(r => { if (!r.ok) throw new Error('net'); return r.blob(); }).then(b => URL.createObjectURL(b)).catch(e => { delete mp4BlobC[u]; throw e; }));
+  /* SLOW1_20261227 放慢時改播另外錄的慢速檔（使用者 12-27「語言用慢速quality很差 有噪音背景」）：OWNSLOW[編號]＝慢速檔，長度是正常檔的 2 倍。
+     K＝現在這個檔是幾倍長（1 或 2）；對外的秒數一律是正常檔的秒數。慢速檔壞了就改回正常檔。 */
+  const OWNSLOW = {}, slowBad = new Set();
   function mp4Make(el, ytId, onEnd, onFail) {
     const v = document.createElement('video');
     let bl = null;   // RG1_20261226 還在抓檔：{ u, seek, play }
+    let K = 1, hold = null, last = null;   // SLOW1_20261227 hold＝檔案抓好、還沒載好：先回報要去的位置；last＝最後一次抓的
+    const kOf = id => (OWNSLOW[id] && !slowBad.has(id) && spdGet() < 1 ? 2 : 1);
+    const uOf = id => { K = kOf(id); v.dataset.k = K; return K === 2 ? OWNSLOW[id] : mp4Of(id); };
+    const swap = (t, p) => { setSrc(uOf(cur)); if (bl) { bl.seek = t; bl.play = p; bl.sw = 1; if (p) ldShow(); } };
+    v.addEventListener('error', e => { if (K !== 2) return; e.stopImmediatePropagation(); const w = bl || hold, t = w && w.seek != null ? w.seek : v.currentTime / K, p = w ? !!w.play : !v.paused; slowBad.add(cur); swap(t, p); v._spr(); });
+    v._spk = () => { if (kOf(cur) !== K) { const w = bl || hold; swap(!w && peek >= 0 && Math.abs(v.currentTime - peek) < 0.1 ? 0 : A.getCurrentTime(), w ? w.play : !v.paused && !v.ended); peek = -1; } };
+    v.addEventListener('play', () => { if (bl && bl.sw) { bl.play = true; v.pause(); ldShow(); } });   // 換檔中按了影片自己的 ▶：抓好再播
     const setSrc = u => {
+      hold = last = null;
       if (!mp4NoRng(u)) { bl = null; v.src = u; return; }
-      const q = bl = { u, seek: null, play: false };
+      const q = bl = last = { u, seek: null, play: false };
       if (v.getAttribute('src')) { try { v.pause(); } catch (e) { /* */ } }
-      const fin = x => { if (bl !== q) return; bl = null; v.addEventListener('loadedmetadata', () => { if (q.seek != null) { try { v.currentTime = q.seek; } catch (e) { /* */ } } if (q.play) { const r = v.play(); if (r && r.catch) r.catch(() => ldHide()); } }, { once: true }); v.src = x; v.load(); };
+      const fin = x => { if (bl !== q) return; bl = null; if (q.sw || K === 2) hold = q; v.addEventListener('loadedmetadata', () => { if (last !== q) return; if (hold === q) { hold = null; if (q.seek != null) peek = -1; } if (q.seek != null) { try { v.currentTime = q.seek * K; } catch (e) { /* */ } } if (q.play) { const r = v.play(); if (r && r.catch) r.catch(() => ldHide()); } }, { once: true }); v.src = x; v.load(); };
       mp4Blob(u).then(fin, () => fin(u));   // 抓不到就照舊直接播
     };
-    v.id = el.id; setSrc(mp4Of(ytId));
+    let cur = ytId; v.id = el.id; setSrc(uOf(ytId));
     v.controls = true; v.playsInline = true; v.preload = 'metadata';
     v.setAttribute('playsinline', ''); v.setAttribute('controlslist', 'nodownload' + (FS_OK ? ' nofullscreen' : ''));   // ⋮ 裡有播放速度（最多 2 倍）（2026-12-16 使用者）；能用自己的全螢幕（有字幕）就不用影片自己的
     v.style.cssText = 'width:100%;height:100%;background:#000;display:block;object-fit:contain';
     spdHook(v);   // SPD1_20261227 照記住的速度播；用影片 ⋮ 改的速度也記住
     el.replaceWith(v);
-    let end = null, cur = ytId, started = false;
+    let end = null, started = false;
     // 還沒播放時 0:00 是空白的開頭：先跳到 1.5 秒當封面，按播放再回到 0:00（2026-12-18 使用者）
     let peek = -1;
     v.addEventListener('loadedmetadata', () => { if (v.paused && v.currentTime === 0 && !started) { peek = Math.min(1.5, (v.duration || 4) / 4); v.currentTime = peek; } });
     v.addEventListener('play', () => { if (peek >= 0 && Math.abs(v.currentTime - peek) < 0.1) v.currentTime = 0; peek = -1; });
-    v.addEventListener('timeupdate', () => { if (end != null && v.currentTime >= end - 0.05) { end = null; v.pause(); } });
+    v.addEventListener('timeupdate', () => { if (end != null && !hold && !(bl && bl.sw) && v.currentTime / K >= end - 0.05) { end = null; v.pause(); } });
     v.addEventListener('playing', () => { started = true; ldHide(); });
     // LDN1_20261226 還沒開始播（慢網路在抓檔）：0.5 秒後顯示「載入中…」，開始播／暫停／出錯就收掉
     let ldT = 0, ldE = null;
@@ -2641,20 +2652,21 @@
     // 影片還沒載好又換了字：只有最後一次算（以前會跳回前一個字的那一段）
     let ld = 0;
     const at = (id, s0, play) => {
-      const k = ++ld, go = () => { if (k !== ld) return; peek = -1; try { v.currentTime = s0; } catch (e) { /* */ } if (play) A.playVideo(); };
-      if (id !== cur) { cur = id; v.addEventListener('loadedmetadata', go, { once: true }); const u = mp4Of(id); setSrc(u); if (!bl) v.load(); }
+      const k = ++ld, go = () => { if (k !== ld) return; peek = -1; try { v.currentTime = s0 * K; } catch (e) { /* */ } if (play) A.playVideo(); };
+      if (id === cur && (bl || hold) && (K === 2 || (bl || hold).sw)) { const w = bl || hold; w.seek = s0; w.play = play; if (play) ldShow(); return; }
+      if (id !== cur) { cur = id; v.addEventListener('loadedmetadata', go, { once: true }); const u = uOf(id); setSrc(u); v._spr(); if (OWNSLOW[id] && bl) { v.removeEventListener('loadedmetadata', go); bl.seek = s0; bl.play = play; bl.sw = 1; if (play) ldShow(); return; } if (!bl) v.load(); }
       else if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
     };
     const A = {
       iframe: v,
-      getCurrentTime: () => (bl && bl.seek != null ? bl.seek : v.currentTime),
-      getPlayerState: () => (bl ? (bl.play ? 3 : 2) : v.ended ? 0 : v.paused ? 2 : 1),
-      seekTo: x => { if (bl) { bl.seek = +x || 0; return; } try { v.currentTime = +x || 0; } catch (e) { /* */ } },
-      playVideo: () => { ldShow(); if (bl) { bl.play = true; if (!v.getAttribute('src')) { try { v.load(); } catch (e) { /* */ } } return; }   /* RG1b_20261226 iPhone 解鎖 */ const q = v.play(); if (q && q.catch) q.catch(() => ldHide()); },
-      pauseVideo: () => { ldHide(); if (bl) bl.play = false; v.pause(); },
+      getCurrentTime: () => (bl && bl.seek != null ? bl.seek : hold && hold.seek != null ? hold.seek : v.currentTime / K),
+      getPlayerState: () => (bl || hold ? ((bl || hold).play ? 3 : 2) : v.ended ? 0 : v.paused ? 2 : 1),
+      seekTo: x => { if (bl || hold) { (bl || hold).seek = +x || 0; return; } try { v.currentTime = (+x || 0) * K; } catch (e) { /* */ } },
+      playVideo: () => { ldShow(); if (hold) hold.play = true; if (bl) { bl.play = true; if (!v.getAttribute('src')) { try { v.load(); } catch (e) { /* */ } } return; }   /* RG1b_20261226 iPhone 解鎖 */ const q = v.play(); if (q && q.catch) q.catch(() => ldHide()); },
+      pauseVideo: () => { ldHide(); if (bl) bl.play = false; if (hold) hold.play = false; v.pause(); },
       loadVideoById: o => { const s0 = +o.startSeconds || 0; end = o.endSeconds != null ? +o.endSeconds : null; at(o.videoId, s0, true); },
       cue: (id, s0) => { end = null; v.pause(); at(id, +s0 || 0, false); },   // B1_20261225：停在這個字的那一段，先不播
-      destroy: () => { ldHide(); bl = null; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* */ } },
+      destroy: () => { ldHide(); bl = hold = null; v._spk = null; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* */ } },
     };
     return Promise.resolve(A);
   }
@@ -7427,11 +7439,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     let hd = ss.querySelector('.tdp-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center'; ss.prepend(hd); }
     const nx = hd.querySelector('#spNx'); if (nx) hd.insertBefore(b, nx); else hd.appendChild(b); spdSync();
   }
-  function spdSet(r) { try { localStorage.setItem(SPDK, String(r)); } catch (e) { /* */ } document.querySelectorAll('video[data-spd]').forEach(v => { try { v.defaultPlaybackRate = r; v.playbackRate = r; } catch (e) { /* */ } }); spdSync(); }
+  function spdSet(r) { try { localStorage.setItem(SPDK, String(r)); } catch (e) { /* */ } document.querySelectorAll('video[data-spd]').forEach(v => { try { if (v._spk) v._spk(); v._spr(); } catch (e) { /* */ } }); spdSync(); }
   function spdHook(v) {
-    v.dataset.spd = '1'; const put = () => { const r = spdGet(); try { if (v.defaultPlaybackRate !== r) v.defaultPlaybackRate = r; if (v.playbackRate !== r) v.playbackRate = r; } catch (e) { /* */ } };
+    v.dataset.spd = '1'; const k = () => +v.dataset.k || 1, put = v._spr = () => { const r = spdGet() * k(); try { if (v.defaultPlaybackRate !== r) v.defaultPlaybackRate = r; if (v.playbackRate !== r) v.playbackRate = r; } catch (e) { /* */ } };
     put(); v.addEventListener('loadedmetadata', put); v.addEventListener('play', put);
-    v.addEventListener('ratechange', () => { const r = v.playbackRate; if (r >= 0.5 && r <= 2 && r !== spdGet() && v.readyState > 0) spdSet(r); });   // 影片自己的 ⋮ 播放速度
+    v.addEventListener('ratechange', () => { const r = v.playbackRate / k(); if (k() === 2 && r < 0.5) { spdSet(0.5); return; } if (r >= 0.5 && r <= 2 && r !== spdGet() && v.readyState > 0) spdSet(r); });   // 影片自己的 ⋮ 播放速度
   }
   function spdMenu(b) {
     const old = document.getElementById('spSpdM'); if (old) { old.remove(); return; }
@@ -8103,6 +8115,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     for (const s of mine) { const low = ' ' + tok(s[3]).join(' ') + ' ', fs = tok(s[3]).map(t => forms[t] || t);
       for (const w of les) if (!got.has(w) && byW.has(w) && (sh && (s[7] || []).some(x => x[1].toLowerCase() === w) || fs.includes(w) || low.includes(' ' + tok(w).join(' ') + ' '))) { got.add(w); ws.push({ w: byW.get(w), zh: '', t0: s[1], t1: s[2] }); } }
     OWNMP4[vid] = `https://wordshu.pages.dev/${lmStDir(S.sid)}/audio/${sh ? sh.a : lmStCh(S.sid) + '.mp3'}`;
+    { const z = sh ? sh.slow : X0.slow; if (z) OWNSLOW[vid] = `https://wordshu.pages.dev/${lmStDir(S.sid)}/audio/${z}`; }   // SLOW1_20261227
     if (/^(el|de)short_/.test(S.sid)) { const g = (String(LM_JTH[(fg || 'ele') + '|' + l] || '').split('#')[1] || '').split(';').find(x => +x.split(':')[0] === S.no), t = g ? g.slice(g.indexOf(':') + 1).toLowerCase().split('~') : null; if (t) ws.splice(0, ws.length, ...ws.filter(x => t.includes(x.w.w.toLowerCase()))); }   // ELEQA_20261227 國小：字卡只放今天的 10 個字
     return { ws, ...(sh ? { rg: [X.s.indexOf(mine[0]), X.s.indexOf(mine[mine.length - 1])] } : {}), d: { bar: lmBar(S.sid), ...(sh ? { old: 'st_' + S.sid } : {}), id: vid, yt: vid, title: X.tz, sents, forms, words, les: [...les], im: X.im.map(x => [x[0], `https://wordshu.pages.dev/${lmStDir(S.sid)}/img/${x[1]}`]) },
       v: { id: vid + '~' + S.no, tip: (X.pt || [])[S.no - 1], vid, no: S.no, title: X.tz, st: 1, pm: D, ri: mine.length ? [X.s.indexOf(mine[0]), X.s.indexOf(mine[mine.length - 1])] : null,   /* FX7_TDP1_20261226 */ t0: S.no > 1 && mine[0] ? Math.max(0, mine[0][1] - 0.4) : 0, t1: nx ? nx[1] - 0.3 : Infinity, les: { id: S.sid, name: l, les: l } } };
