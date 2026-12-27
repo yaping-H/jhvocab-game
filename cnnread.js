@@ -3026,7 +3026,7 @@
     .cnr-play .ex { margin-top:4px; padding:4px 10px; }
     .cnr-play .ex-en { font-size:17px; line-height:1.35; }
     .cnr-play .ex-zh { font-size:13px; }
-    .cnr-play:not(.cv-play) .cnr-vid { width:min(100%, max(200px, calc((100dvh - 210px) * 16 / 9))); margin:4px auto 0; }
+    .cnr-play:not(.cv-play) .cnr-vid { width:min(100%, max(200px, calc((100dvh - var(--cnr-used, 280px)) * 16 / 9))); margin:4px auto 0; }   /* UI2_20261227 照上下其他東西實際的高度縮影片，按鈕留在畫面裡 */
     .cnr-play .cnr-hint:empty { min-height:0; margin:0; }
     .cnr-play .cnr-ctl { position:static; margin:4px 0 0; padding:0; border-top:0; flex-wrap:nowrap; }
     .cnr-play .cnr-ctl .btn { flex:0 1 auto; padding:6px 14px; font-size:14px; }
@@ -5915,7 +5915,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const PH = matchMedia('(orientation:portrait) and (max-width:600px)').matches;   // 手機直拿：步驟寫完整（放不下換行）
     const many = segs.length > 4 && !PH;
     curRate = segs[si] ? rateOf(segs[si]) : 1;
-    el.innerHTML = `${r.gmAble ? `<span class="cnr-gm" title="${esc(gmTip())}"><button data-gm="n" class="${r.gmNow ? '' : 'on'}">一般</button><button data-gm="g" class="${r.gmNow ? 'on' : ''}">🎮遊戲</button></span>` : ''}<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i < si ? 'done' : i === si ? 'on' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}${r.xt ? `<button class="cnr-st" data-xt="1" title="前面都練完就會開始">${N[segs.length] || segs.length + 1}${many ? '段考' : '段考練習'}</button>` : ''}</span>
+    const DL = r.segLf ? r.segLf() : null, stDone = i => (DL ? DL.includes((r.segBase || (m => m))(segs[i].card || segs[i].quiz[0])) : i < si);   // STP1_20261227
+    el.innerHTML = `${r.gmAble ? `<span class="cnr-gm" title="${esc(gmTip())}"><button data-gm="n" class="${r.gmNow ? '' : 'on'}">一般</button><button data-gm="g" class="${r.gmNow ? 'on' : ''}">🎮遊戲</button></span>` : ''}<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i === si ? 'on' : stDone(i) ? 'done' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}${r.xt ? `<button class="cnr-st" data-xt="1" title="前面都練完就會開始">${N[segs.length] || segs.length + 1}${many ? '段考' : '段考練習'}</button>` : ''}</span>
       <select class="cnr-rate" title="念的速度（這一步和後面的步驟）">${RATES.map(([v, t]) => `<option value="${v}" ${v === curRate ? 'selected' : ''}>🔊${t}</option>`).join('')}</select>`;
     const rs = el.querySelector('.cnr-rate');
     // 手機直拿的閃卡：語音速度放在例句格子外面的右上方（2026-12-15 使用者）；測驗題照舊放在步驟那一排
@@ -6048,6 +6049,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       for (const m of runM) if (GM_MAP[m] && !runM.includes(GM_MAP[m])) gmCan.set(GM_MAP[m], m);
       if (gmOk) for (const [gm, m] of gmCan) if (gmOn(m) && !gmLost(gr, m) && (dictG || !rtPend(gr, m))) gmSub.set(gm, m);
       const gmBase = m => gmSub.get(m) || m;
+      r.segLf = () => { try { return segL(); } catch (e) { return null; } }; r.segBase = gmBase;   // STP1_20261227 步驟格照真的做過的打勾
       r.gmAble = !r.p.sp && !!window.DUEL_ON && gmCan.size > 0; r.gmNow = gmSub.size > 0;   // 這一組有可以換成遊戲的項目才顯示「一般｜遊戲」
       const segs = Practice.segments(runM.map(m => (gmSub.has(GM_MAP[m]) ? GM_MAP[m] : m)));
       r.gst.miss = () => { try { const L = segL(), k = nxSeg(L), o = []; segs.forEach((sg, i) => { const m = gmBase(sg.card || sg.quiz[0]); if (!L.includes(m) && (pl ? M0.includes(m) : i === k)) o.push('①②③④⑤⑥⑦⑧'.charAt(i) + (PL_NM[m] || m)); }); return o; } catch (e) { return []; } };   // LP1_20261226 還沒做完的步驟（結果頁寫出來）

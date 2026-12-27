@@ -3012,7 +3012,7 @@ window.Gram = (() => {
       if (right && !skd) try { if (typeof Game !== 'undefined' && Game.earn) run.coins += Game.earn('gram:' + x[0] + ':' + x[1], x.rv || (!review && (st().fd || {})[m.id + ':' + fi]) ? 200 : 800) || 0; } catch (e) { /* */ }   // 答對：金幣 +800（同一題每天算一次）
       // 2026-12-20 使用者「滾動要快一點，不要等按」：念完就自動往下（答對馬上走；答錯多停 2 秒讓他看）
       clearTimeout(autoT);
-      if (!x.ex) Promise.race([lastSay, new Promise(r => setTimeout(r, right ? 2500 : 4000))]).then(() => { if (nx.isConnected) goFree(nx, right ? 250 : 1000); });   // FX7_PSE_20261226   // 2026-12-22：答錯少等一點
+      { const t0 = Date.now(); if (!x.ex) Promise.race([lastSay, new Promise(r => setTimeout(r, right ? 2500 : 4000))]).then(() => { if (nx.isConnected) goFree(nx, right ? 250 : Math.max(1000, 4000 - (Date.now() - t0))); }); }   // UI2_20261227 答錯：沒有語音的裝置也至少停 4 秒看解釋   // FX7_PSE_20261226   // 2026-12-22：答錯少等一點
     };
     if (x[0] === 'mc') {
       const [, q, opts, why] = x, sh = shuf(opts);
