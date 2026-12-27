@@ -563,6 +563,7 @@ function pickBar(m) {
     <span class="pb-go">${what} ›</span></button>`;
 }
 function showHome() {
+  if (window.WS_PLAY && window.RET_BACK) return RET_BACK();   // SPB1_20261227 單字術的遊戲頁沒有舊的單字首頁：回單字術
   const m0 = mode();
   // 字數統計：CNN 分頁只算 CNN 的字，其他分頁不算 CNN 的字
   const inScope = id => scopeOf(+id) === modeScope(m0);
@@ -1389,7 +1390,7 @@ function finishSession() {
     <p class="muted small">今天已新學 ${day.learn} 字、複習 ${day.review} 字。${day.learn + day.review >= 40 ? '今天份量很夠了，休息一下吧！' : ''}</p>
   </div>`, { crumb: '完成' });
   $('#nHome').onclick = () => { session = null; showHome(); };
-  Game.bindResult(() => { session = null; showHome(); });
+  Game.bindResult(Object.assign(() => { session = null; showHome(); }, { old: 1 }));   // SPB1_20261227 舊單字練習的結算
   if ($('#nFix')) $('#nFix').onclick = () => startFixup(session);
   if ($('#nReview')) $('#nReview').onclick = startReview;
   if ($('#nLearn')) $('#nLearn').onclick = () => startLearn(ng);
@@ -1432,7 +1433,7 @@ function finishFixup() {
   $('#nHome').onclick = () => { session = null; showHome(); };
   if ($('#nLearn')) $('#nLearn').onclick = () => startLearn(ng);
   if ($('#nReview')) $('#nReview').onclick = startReview;
-  Game.bindResult(() => { session = null; showHome(); });
+  Game.bindResult(Object.assign(() => { session = null; showHome(); }, { old: 1 }));   // SPB1_20261227 舊單字練習的結算
 }
 
 /* ---------------- 啟動 ---------------- */
@@ -1471,7 +1472,7 @@ async function boot() {
   const ret = new URLSearchParams(location.search).get('ret') || (window.WS_PLAY ? WS_PLAY.home + '#cnr' : '');
   const okRet = /^(https:\/\/wordshu\.pages\.dev\/|http:\/\/127\.0\.0\.1:\d+\/)/.test(ret);
   // 回單字術：能「上一頁」就用上一頁，瀏覽器會把單字術原本的畫面（練到哪裡）直接還原（2026-12-15 使用者）
-  const goBack = okRet ? () => { if (history.length > 1 && document.referrer && document.referrer.startsWith(new URL(ret).origin) && !document.referrer.includes('/bossdemo/')) history.back();   /* 2026-12-22 實測：從魔王頁回來的不能 history.back（會回到魔王頁） */ else location.href = ret; } : () => showStart();
+  const goBack = okRet ? () => { if (history.length > 1 && document.referrer && document.referrer.startsWith(new URL(ret).origin) && !document.referrer.includes('/bossdemo/')) { try { sessionStorage.setItem('cnrBack', String(Date.now())); } catch (e) { /* */ } history.back(); }   /* 2026-12-22 實測：從魔王頁回來的不能 history.back（會回到魔王頁） */ else location.href = ret; } : () => showStart();
   if (okRet) {
     window.RET_LABEL = '← 回單字術'; window.RET_BACK = goBack;
     // 上方的返回鈕也回單字術（從單字術來的，就回單字術）

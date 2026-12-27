@@ -841,6 +841,9 @@ const Game = (() => {
   }
   function showSpin(back, sup, inShop) {
     sup = !!sup && G.sspins > 0 || (!G.spins && G.sspins > 0);
+    // SPB1_20261227 抽完回原本那一頁；只有從舊單字首頁／那邊的結算（冒險版）進來的，才接「背下一組單字」
+    const old = !inShop && !window.WS_PLAY && !!back && (back.old || (typeof showHome === 'function' && back === showHome));
+    const endTxt = back && back.lm ? '📍 回學習地圖' : old ? NEXT_TXT : window.RET_LABEL && back === window.RET_BACK ? window.RET_LABEL : '← 返回';
     const left = () => (sup ? G.sspins : G.spins) || 0;
     const all = [...gearPool(), ...Tank.prizePool(), ...(sup ? ODDS.s : ODDS.n).map(([, k]) => special(k))];
     screen(`<div class="stack g-page g-slot-page ${sup ? 'sup' : ''}">
@@ -850,10 +853,10 @@ const Game = (() => {
       ${G.spins > 0 && G.sspins > 0 ? `<div class="g-switch"><button class="${sup ? '' : 'on'}" id="gSlN">🎰 天機寶鼎 ×${G.spins}</button><button class="${sup ? 'on' : ''}" id="gSlS">🌟 特級 ×${G.sspins}</button></div>` : ''}
       <div class="g-slotm"><div class="g-reel" id="gR0"></div><div class="g-reel" id="gR1"></div><div class="g-reel" id="gR2"></div></div>
       <div id="gSlRes" class="g-slot-res"></div>
-      <div class="row" style="justify-content:center"><button class="btn g-spinbtn ${sup ? 'sup' : ''} big" id="gSlGo">${left() > 0 ? '🎰 拉下去！' : back && back.lm ? '📍 回學習地圖' : NEXT_TXT}</button></div>
+      <div class="row" style="justify-content:center"><button class="btn g-spinbtn ${sup ? 'sup' : ''} big" id="gSlGo">${left() > 0 ? '🎰 拉下去！' : endTxt}</button></div>
       ${sup ? '' : `<div class="g-slpay" id="gSlPay"></div>`}
       ${oddsHtml(sup)}
-      <div class="row"><button class="btn ghost" id="gBack">${inShop ? '← 返回' : back && back.lm ? '← 回學習地圖' : '← 回單字首頁'}</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+      <div class="row"><button class="btn ghost" id="gBack">${back && back.lm ? '← 回學習地圖' : old ? '← 回單字首頁' : '← 返回'}</button>${dupCount() ? `<button class="btn gbtn" id="gSlDup" style="margin-left:auto">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
     </div>`, { crumb: sup ? '特級天機寶鼎' : '天機寶鼎' });
     { const ov = document.getElementById('gOddsOv'), show = v => { if (ov) ov.hidden = !v; };
       const b = document.getElementById('gOddsBtn'); if (b) b.onclick = () => show(true);
@@ -862,15 +865,14 @@ const Game = (() => {
     const reels = [0, 1, 2].map(i => document.getElementById('gR' + i));
     const rnd = () => all[Math.floor(Math.random() * all.length)];
     reels.forEach(r => (r.innerHTML = rnd().pic(56)));
-    const goHome = () => (back && back.lm ? back() : typeof showHome === 'function' ? showHome() : back());
-    document.getElementById('gBack').onclick = () => { if (!spinning) (inShop ? back() : goHome()); };
+    document.getElementById('gBack').onclick = () => { if (!spinning) back(); };
     if (inShop) bindShopSwitch(back);
     const n = document.getElementById('gSlN'), ss = document.getElementById('gSlS'), dp = document.getElementById('gSlDup');
     if (n) n.onclick = () => { if (!spinning) showSpin(back, false, inShop); };
     if (ss) ss.onclick = () => { if (!spinning) showSpin(back, true, inShop); };
     if (dp) dp.onclick = () => { if (!spinning) showDup(() => showSpin(back, sup, inShop)); };
-    // 次數用完：按鈕變成「背下一組單字」
-    const goNext = () => { if (back && back.lm) return back(); const g = typeof nextGroup === 'function' ? nextGroup() : null; if (g !== null && g !== undefined && typeof startLearn === 'function') startLearn(g); else goHome(); };
+    // 次數用完：按鈕變成回原本那一頁（或「背下一組單字」）
+    const goNext = () => { const g = old && typeof nextGroup === 'function' ? nextGroup() : null; if (g !== null && g !== undefined && typeof startLearn === 'function') startLearn(g); else back(); };
     const go = document.getElementById('gSlGo');
     const payBox = document.getElementById('gSlPay');
     const paint = () => {   // 沒有送的次數時：可以用活動券或 3 顆下品靈石拉
@@ -917,7 +919,7 @@ const Game = (() => {
         winSound(); hud();
         spinning = false;
         go.disabled = false;
-        go.textContent = left() > 0 ? '🎰 再拉一次！' : (sup ? G.spins : G.sspins) > 0 ? (sup ? '🎰 去拉一般天機寶鼎' : '🌟 去拉特級天機寶鼎') : back && back.lm ? '📍 回學習地圖' : NEXT_TXT;
+        go.textContent = left() > 0 ? '🎰 再拉一次！' : (sup ? G.spins : G.sspins) > 0 ? (sup ? '🎰 去拉一般天機寶鼎' : '🌟 去拉特級天機寶鼎') : endTxt;
         paint();
       }
     }
