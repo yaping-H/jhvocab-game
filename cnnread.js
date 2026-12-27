@@ -4191,6 +4191,10 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
 .pc-n{font-size:14px;color:#6b7385;margin:0}
 .pc-r #spW#spW#spW{position:static;flex:none;margin:0;padding:0;background:none;min-width:0}
 @media (max-height:800px){.pc-now{flex:1 0 auto;min-height:0}#pcR #spkP#spkP:not(.mini){min-height:86px;box-sizing:border-box;align-content:center}.pc-now .cv-en.cv-en{font-size:calc(27px*var(--cvs,1))}.pc-now .cv-zh.cv-zh{font-size:calc(19px*var(--cvs,1))}.pc-c{padding:7px 12px}.pc-r{gap:6px}.pc2>#cvBox#cvBox#cvBox{height:min(calc((100vw - 38px)*.28125 + 46px),45dvh)}.pc-w canvas{height:26px}.pc-rec{gap:5px}#pcR #spkP#spkP{padding:7px 10px;gap:5px 8px}}
+/* PC2_20261227 矮螢幕：還沒錄音時先收起原音波形，排密一點 */
+@media (max-height:800px){#pcRec:has(>#spkP:not([hidden]):not(.mini)):has(>#pcWm[hidden])>#pcWo{display:none}}
+@media (max-height:720px){.pc-r{gap:4px}.pc-c{padding:4px 12px}.pc-t{margin-top:4px}.pc-r button.pb{min-height:34px;padding-top:4px;padding-bottom:4px}.pc-h button.pb,.pc-t button.pb{min-height:30px;padding-top:2px;padding-bottom:2px}.pc-now .cv-s.cv-s{padding:3px 0 0}#pcR #spW#spW#spW .sp-trk{padding:3px 6px}#pcR #spW#spW#spW .sp-trk .sp-w{padding-top:3px;padding-bottom:4px}
+#pcR #spkP#spkP{padding:5px 10px;gap:4px 8px}#pcR #spkP .spk-st{font-size:15px;line-height:1.4}#pcR #spkP#spkP .spk-b.spk-b button{min-height:36px;padding-top:4px;padding-bottom:4px}#pcR #spkP#spkP:not(.mini){min-height:0}#pcR #spkBar .g{margin-top:3px}#pcR #spkBar button{min-height:28px;padding:0 12px}}
 @media (max-width:1250px){.pc-r button.pb{padding:6px 9px;font-size:15px}.pc-r button.pb.pr{min-width:104px}.pc-hx{display:none}}
 `;
   function pcSetup(o) {   // o：{ d, sp, me, card, html(i), H()＝spkH, seg()＝正在重複念的句子, go(i)＝從這句播, tap(i, loop) }
