@@ -960,7 +960,7 @@
       ['換別的帳號', async b => { await wait(b); goOther(); }]]);
   }
   const BYE = 'jhvocab-sync:bye';   // 剛被自動登出：下次打開說一聲（不記是誰）
-  const byeText = (nm, kid) => `${nm ? `<b>${esc(nm)}</b> 剛剛在別台裝置使用` : '你的帳號剛剛在別台裝置使用'}，所以這台自動登出了。<br>${kid ? '要在這台用，請大人登入後，再從「切換帳號」換成小孩。' : '這台沒有留下代號和密碼，要用的話請再登入一次。'}`;
+  const byeText = (nm, kid) => `${nm ? `<b>${esc(nm)}</b> 剛剛在別台裝置使用` : '你的帳號剛剛在別台裝置使用'}，所以這台自動登出了。<br>${kid ? '要在這台用，請用代號和密碼登入；不知道密碼的話，到單字術用當初建立它的帳號登入，再按「切換帳號」就能換過來。' : '這台沒有留下代號和密碼，要用的話請再登入一次。'}`;
   // 按了「登入」或「先不登入」之後
   function bye(login) {
     try { ls.removeItem(BYE); } catch (e) { /* */ }
@@ -1116,7 +1116,7 @@
 .sy-sw-b{display:flex;gap:6px}.sy-sw-b .btn{flex:1;font-size:16px;padding:9px 4px;white-space:nowrap;min-width:0}.sy-sw-b #swTog{flex:1.4}.sy-sw-b #swOut{flex:.7;font-size:14px;color:#8a909c;background:transparent;border:1px solid #d5dae3;box-shadow:none;font-weight:500}
 .sy-mask{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;overflow:auto;padding:12px}
 .sy-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;padding:8px 12px;border-radius:12px;background:#eef3fb;border:1.5px solid #c9d3e3;font-size:15px;color:#334}.sy-bar>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sy-bar .btn{flex:none;padding:5px 12px;font-size:14px}
-.sy-card .sy-row .btn{white-space:nowrap}.sy-wl{display:flex;flex-direction:column;gap:8px;margin:14px 0}.sy-wl .sy-wr{display:flex;gap:6px}.sy-wl .sy-wr .btn{flex:1;text-align:left}.sy-wl .sy-wr .sy-fg{flex:none;font-size:13px;color:#8a909c;background:transparent;border:1px solid #d5dae3;box-shadow:none}`;
+.sy-card .sy-row .btn{white-space:nowrap}.sy-wl{display:flex;flex-direction:column;gap:8px;margin:14px 0}.sy-wl .sy-wr{display:flex;gap:6px}.sy-wl .sy-wr .btn{flex:1;text-align:left}.sy-card .sy-wl .sy-wr .btn.big{min-width:0;white-space:normal;overflow-wrap:anywhere}.sy-wl .sy-w2{flex-wrap:wrap;justify-content:flex-end}.sy-card .sy-wl .sy-w2 .btn.big{flex:1 0 100%}.sy-wl .sy-wr .sy-fg{flex:none;font-size:13px;color:#8a909c;background:transparent;border:1px solid #d5dae3;box-shadow:none}`;
   const css2 = `.sy-kp{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:17px;font-weight:600;text-align:left}.sy-kp input{width:22px;height:22px;flex:none;margin:0}.sy-bar.sy-two{flex-wrap:wrap}.sy-bar.sy-two>.sy-bb{display:flex;gap:6px;margin-left:auto}.sy-bar .btn.sy-out{color:#5b6475;background:transparent;border:1px solid #c3cad8;box-shadow:none;font-weight:500}.sy-toast{position:fixed;left:12px;right:12px;bottom:24px;z-index:99998;margin:0 auto;max-width:420px;padding:12px 16px;border-radius:12px;background:#22304a;color:#fff;font-size:16px;line-height:1.5;text-align:center}`;
   const style = document.createElement('style'); style.textContent = css + css2; document.head.appendChild(style);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1139,7 +1139,7 @@
         <button class="btn primary big" id="syGo">${(window.SITE && window.SITE.loginLabel) || '開始同步'}</button>
         ${canSkip ? `<button class="btn" id="sySkip">${skipText || '略過，訪客登入'}</button>` : ''}
       </div>
-      ${known1.length ? `<p class="muted" style="margin:18px 0 0">這台記住的帳號（點一下就登入）：</p><div class="sy-wl" style="margin-top:8px">${known1.map((p, i) => `<div class="sy-wr"><button class="btn big" data-kn="${i}">${esc(whoName(p))}${p.kid && p.by ? `（${esc(p.by)} 的小孩）` : ''}</button><button class="btn sy-fg" data-kf="${i}" title="這台不再記得這個帳號（雲端的紀錄不會刪）">忘記</button></div>`).join('')}</div>` : ''}
+      ${known1.length ? `<p class="muted" style="margin:18px 0 0">這台記住的帳號（點一下就登入）：</p><div class="sy-wl" style="margin-top:8px">${known1.map((p, i) => `<div class="sy-wr"><button class="btn big" data-kn="${i}">${esc(whoName(p))}</button><button class="btn sy-fg" data-kf="${i}" title="這台不再記得這個帳號（雲端的紀錄不會刪）">忘記</button></div>`).join('')}</div>` : ''}
     </div>`;
     const $ = s => host.querySelector(s);
     const msg = (t, ok) => { $('#syMsg').textContent = t; $('#syMsg').className = 'sy-msg' + (ok ? ' ok' : ''); };
@@ -1148,7 +1148,7 @@
     host.querySelectorAll('[data-kn]').forEach(b => { b.onclick = () => submit(known1[+b.dataset.kn].id, known1[+b.dataset.kn].pw, true); });
     host.querySelectorAll('[data-kf]').forEach(b => { b.onclick = () => {
       const p = known1[+b.dataset.kf];
-      if (!confirm(p.kid ? `這台不再記得「${p.name || '小孩'}」嗎？（雲端的紀錄不會刪；小孩沒有密碼，要大人登入後再從「切換帳號」換過去）` : '這台不再記得這個帳號嗎？（雲端的紀錄不會刪，之後用代號密碼登入就回來）')) return;
+      if (!confirm(forgetText(p))) return;
       drop(p.id); b.parentNode.remove();
     }; });
     $('#syGo').onclick = () => submit($('#syId').value.trim().toLowerCase(), $('#syPw').value);
@@ -1309,9 +1309,9 @@
       const m = document.createElement('div'); m.className = 'sy-mask'; m.id = 'syAsk'; m.style.zIndex = 99997;
       m.innerHTML = `<div class="card sy-card center"><h2>${other ? '先登出' : '要登出'}「${esc(whoName(P))}」${other ? '，再換別人登入' : '嗎？'}</h2>
         <p>會先把進度存上雲端，再把這台的紀錄、代號和密碼都清掉。</p>
-        <p><b>${P.kid ? '小孩沒有密碼，下次要請大人登入，再從「切換帳號」換過來。' : '下次要自己輸入代號和密碼。'}</b></p>
+        <p><b>下次要自己輸入代號和密碼。${P.kid ? '這個帳號的密碼是網站自動產生的，請先看一下、抄下來。' : ''}</b></p>
         <div class="sy-row"><button class="btn primary big" id="syYes">登出</button><button class="btn big" id="syNo">取消</button></div>
-        ${P.kid ? '' : '<p style="margin:14px 0 0"><button class="btn small" id="sySee">忘了密碼？先看一下</button></p>'}</div>`;
+        <p style="margin:14px 0 0"><button class="btn small" id="sySee">${P.kid ? '看代號和密碼' : '忘了密碼？先看一下'}</button></p></div>`;
       document.body.appendChild(m);
       const q = s => m.querySelector(s), end = v => { m.remove(); res(v); };
       q('#syYes').onclick = () => end(true); q('#syNo').onclick = () => end(false); m.onclick = e => { if (e.target === m) end(false); };
@@ -1383,15 +1383,13 @@
     if (id0) forget(id0, to, gone);
   }
 
-  /* ---------- 家長帳號底下的小孩 ---------- */
+  /* ---------- 以前家長帳號底下的小孩（NOKID1227：不再新建；舊的照用，當成一般帳號） ---------- */
   // 小孩＝一個完整的代號（自己的進度、金幣、靈魚池、英雄榜），密碼由網站隨機產生，存在家長的雲端存檔（<ver>:kids），小孩不用記。
   // 這台記得的人（PROF，不上傳）：家長按「切換成小孩」才會記；記了兩個人以上，每次打開先問「誰要學？」
   const KIDS = VER + ':kids', PROF = 'jhvocab-profiles', BAK = 'jhvocab-kids-bak', WHO = 'jhvocab-who';
-  const MAX_KIDS = 1;   // 一個家長最多幾個小孩（以後要開放改這裡）
   const profs = () => parse(get(PROF)) || [];
   const saveProfs = a => put(PROF, JSON.stringify(a));
   const isKid = () => on() && profs().some(p => p.kid && p.id === acc.id);
-  const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
   /* FORGET1227 這台記得誰 */
   const OWN = 'jhvocab-own';   // '1'：上次有勾「這台是我自己的」，下次登入先幫他勾好
   const kept = id => profs().some(p => p.id === id && p.keep);
@@ -1411,6 +1409,7 @@
     if (p) { p.keep = 1; p.pw = acc.pw; } else a.push({ id, pw: acc.pw, name: id, keep: 1 });
     a.forEach(x => { if (x.kid && x.by === id) x.keep = 1; }); saveProfs(a);
   }
+  const forgetText = p => (p.kid ? `這台不再記得「${p.name || p.id}」嗎？\n\n${p.own ? `它還是會列在「${acc.id}」的「切換帳號」裡。` : '它的密碼是網站自動產生的。不知道密碼的話請先按取消，換成它以後按「登出」，就能看到密碼。'}（雲端的紀錄不會刪）` : '這台不再記得這個帳號嗎？（雲端的紀錄不會刪，之後用代號密碼登入就回來）');
   // 離開一個帳號：名單只留下勾過的人和接著要用的人；登出（gone）的那個一定拿掉
   function forget(id, to, gone) {
     const was = kept(id); setList(profs().filter(p => p.id === to || (p.keep && !(gone && p.id === id))));
@@ -1428,7 +1427,7 @@
     } catch (e) { /* */ }
   }
   // 換人前：沒勾「記住我」的，先說一聲
-  const okLeave = () => kept(acc.id) || confirm(isKid() ? '這台沒有勾「記住我」，換過去以後，要大人登入才能再換回這個小孩。\n\n要換嗎？' : `這台沒有勾「記住我」，換過去以後，「${acc.id}」的代號和密碼不會留在這台，下次要自己輸入。\n\n要換嗎？`);
+  const okLeave = () => kept(acc.id) || confirm(`這台沒有勾「記住我」，換過去以後，「${isKid() ? (profs().find(p => p.id === acc.id) || {}).name || acc.id : acc.id}」的代號和密碼不會留在這台，下次要自己輸入。${isKid() ? '\n它的密碼是網站自動產生的，不知道的話請先取消，按「登出」看一下、抄下來。' : ''}\n\n要換嗎？`);
   // 以前登入過就自動記住的舊名單：問一次這台是不是自己的
   async function oldList(host) {
     const a = profs(), U = a.filter(p => p.keep === undefined); if (!U.length) return;
@@ -1441,7 +1440,7 @@
           <div class="sy-row" style="flex-direction:column"><button class="btn primary big" id="oyY">是我自己（家裡）的，繼續記住</button><button class="btn big" id="oyN">不是，把${on() ? '其他' : ''}帳號清掉</button></div>
           <p class="muted small">清掉以後要用代號和密碼才能再登入。雲端的進度都不會刪。</p></div>`;
         host.querySelector('#oyY').onclick = () => res(true);
-        host.querySelector('#oyN').onclick = () => { if (confirm('清掉以後，這些帳號要輸入代號和密碼才能再登入。\n忘了密碼的話，請先不要清。\n\n確定清掉嗎？')) res(false); };
+        host.querySelector('#oyN').onclick = () => { if (confirm('清掉以後，這些帳號要輸入代號和密碼才能再登入。\n忘了密碼的話，請先不要清。' + (a.some(p => p.kid && !me(p)) ? `\n\n「${a.filter(p => p.kid && !me(p)).map(nameOf).join('、')}」的密碼是網站自動產生的，清掉可能就進不去了。` : '') + '\n\n確定清掉嗎？')) res(false); };
       });
       host.innerHTML = '';
       own1(yes); if (!yes) return setList(a.filter(p => me(p) && p.kid).map(p => ({ ...p, keep: 1 })));
@@ -1459,37 +1458,21 @@
     if (fix) { L.sort((p, q) => (p.at || 0) - (q.at || 0)); put(KIDS, JSON.stringify({ list: L })); }
     return L;
   }
-  function saveKids(L) {
-    put(KIDS, JSON.stringify({ list: L }));
-    const bak = parse(get(BAK)) || {}; bak[acc.id] = L; put(BAK, JSON.stringify(bak));
-  }
   function whoCard(host, list) {   // 「誰要學？」；回傳選到的人，或 'other'（其他人登入）
     return new Promise(res => {
       host.innerHTML = `<div class="card sy-card center">
         <h2>誰要學？</h2>
         <div class="sy-row" style="flex-direction:column">
-          ${list.map((p, i) => `<button class="btn big${p.id === acc.id ? ' primary' : ''}" data-i="${i}">${p.kid ? '🧒' : '🧑'} ${esc(p.name || p.id)}</button>`).join('')}
+          ${list.map((p, i) => `<button class="btn big${p.id === acc.id ? ' primary' : ''}" data-i="${i}">🧑 ${esc(p.name || p.id)}</button>`).join('')}
         </div>
         <p style="margin-top:14px"><button class="btn small" id="syOther">其他人登入</button></p></div>`;
       host.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => res(list[+b.dataset.i]); });
       host.querySelector('#syOther').onclick = () => res('other');
     });
   }
-  function noKidCard(host) {
-    return new Promise(res => {
-      host.innerHTML = `<div class="card sy-card">
-        <h2>🧒 國高中生登入</h2>
-        <p>這台還沒設定小孩。</p>
-        <p class="muted">請家長先用自己的代號登入，在首頁的「👨‍👩‍👧 我的小孩」新增小孩，再按「在這台切換成小孩」。之後小孩按「國高中生登入」就會直接進來。</p>
-        <div class="sy-row"><button class="btn primary big" id="syOk">知道了</button></div></div>`;
-      host.querySelector('#syOk').onclick = () => res();
-    });
-  }
-  // 首頁最下面：帳號切換「🧑 大人｜🧒 小孩」（冒險版、單字術；取代原本的「我的小孩」那一欄，2026-12-14 使用者要的）
-  // 大人登入時按「小孩」：還沒有小孩就這時建（只問名字，密碼網站自己產生），然後這台切換成小孩
-  // 小孩登入時按「大人」：這台記得大人就直接切回去；不記得（小孩專用的裝置）就出現登入畫面，輸入大人自己的代號密碼
-  let kidBusy = false;
+  // 首頁最下面：現在是誰、切換帳號、登出
   async function mountKids(el) {
+    { const a = document.getElementById('cnrSchool'); if (a && on()) a.href = a.href.split('#')[0] + '#go-u' + UID(); }   // NOKID1227 到單字術：說明是哪個帳號（只帶算出來的號碼）
     if (!el || VER !== 'jhvocab-game') { if (el) el.innerHTML = ''; return; }
     if (!on()) {   // 訪客：給一顆登入鈕，不然按過「略過，訪客登入」就回不去了
       el.innerHTML = window.SITE && SITE.own
@@ -1500,63 +1483,16 @@
     }
     // 2026-12-20 使用者：一行就好，左邊是誰、右邊「切換帳號」；大人／小孩／登出都在切換畫面裡
     const me = profs().find(x => x.id === acc.id) || { id: acc.id };
-    const kid = isKid();
     el.innerHTML = window.SITE && SITE.own   // 單字術：一行（左邊是誰、右邊切換帳號）；冒險版：按鈕照舊，是誰顯示在首頁最上面那一條（whoBar）
       ? `<div class="sy-sw">
       <div class="sy-bar sy-two"><span>👤 現在登入：<b>${esc(whoName(me))}</b></span><div class="sy-bb"><button class="btn primary" id="swTog" type="button">🔄 切換帳號</button><button class="btn sy-out" id="swOut" type="button">登出</button></div></div>
       <div class="sy-msg" id="kdMsg"></div></div>`
       : `<div class="sy-sw">
-      <div class="sy-sw-b"><button class="btn big" id="swTog">🔄 切換帳號</button><button class="btn big ${kid ? '' : 'primary'}" id="swAdult">🧑 大人</button><button class="btn big ${kid ? 'primary' : ''}" id="swKid">🧒 小孩</button><button class="btn big" id="swOut">登出</button></div>
+      <div class="sy-sw-b"><button class="btn big" id="swTog">🔄 切換帳號</button><button class="btn big" id="swOut">登出</button></div>
       <div class="sy-msg" id="kdMsg"></div></div>`;
     const $ = s => el.querySelector(s);
-    const msg = (t, ok) => { $('#kdMsg').textContent = t; $('#kdMsg').className = 'sy-msg' + (ok ? ' ok' : ''); };
-    const go = h => { try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ } location.hash = h; location.reload(); };
-    $('#swTog').onclick = () => whoSheet(kid ? null : toKid);   // 列出這台登入過的所有帳號（兩個大人也分得出來）
+    $('#swTog').onclick = () => whoSheet();   // 列出這台記得的帳號
     if ($('#swOut')) $('#swOut').onclick = () => logout();
-    if ($('#swAdult')) $('#swAdult').onclick = () => { if (!kid) return msg('現在就是大人的帳號', true); if (okLeave()) go('adult'); };
-    if ($('#swKid')) $('#swKid').onclick = () => { if (kid) return msg('現在就是小孩的帳號', true); toKid(); };
-    const toKid = async () => { if (kidBusy) return; kidBusy = true; try { await toKid1(); } finally { kidBusy = false; } };   // FORGET1227
-    const toKid1 = async () => {
-      if (!kidList().length && !cloud) {   // FORGET1227 雲端還沒讀到：不能當成「沒有小孩」就建一個新的
-        msg('讀取中…', true);
-        for (let n = 0; n < 3 && !cloud; n++) {
-          for (let i = 0; busy && i < 300; i++) await new Promise(r => setTimeout(r, 100));   // 這一下自己觸發的上傳先跑完
-          if (cloud || frozen || kickedOn) break;
-          const p = await pull(8000); if (p && !cloud && !busy) { cloud = p.C; meta.cloudT = p.t; saveMeta(); schedule(); }
-        }
-        if (frozen || kickedOn) return;
-        if (!cloud) return msg('連不上雲端，請稍後再試');
-        msg('');
-      }
-      let L = kidList(), k = L[0];
-      if (!k) {
-        const name = (prompt('幫小孩取個名字或暱稱（小孩不用記密碼）：') || '').trim();
-        if (!name) return;
-        if (/[<>]/.test(name)) return msg('名字不能有 < >');
-        // 2026-12-20 使用者：名字一樣就用舊的那個帳號（像大人「代號＋密碼一樣就登入舊帳號」），不要再多建一個
-        const old = profs().find(p => p.kid && p.pw && (p.by ? p.by === acc.id : profs().every(x => x.kid || x.id === acc.id)) && (p.name || '').toLowerCase() === name.slice(0, 12).toLowerCase());
-        if (old) { k = { id: old.id, pw: old.pw, name: old.name, at: Date.now() }; msg(`這台已經有小孩帳號「${old.name}」，直接用這個（進度接著）`, true); }
-        else msg('建立小孩帳號中…', true);
-        if (!k) k = kidList()[0];   // 問名字的時候，雲端那份可能剛好到了
-        for (let t = 0; t < 3 && !k; t++) {
-          const x = { id: 'k' + rnd(9), pw: rnd(16), name: name.slice(0, 12), at: Date.now() };
-          const r = await call({ act: 'login', id: x.id, pw: x.pw, create: true }, 12000);
-          if (r.status === 200) k = x;
-          else if (r.status !== 401) break;   // 401：代號剛好有人用了 → 換一個再試
-        }
-        if (!k) return msg('連不上雲端，請稍後再試');
-        saveKids(kidList().filter(x => x.id !== k.id).concat(k));
-        await push(false);
-      }
-      if (!okLeave()) return;
-      const kp = kept(acc.id) ? 1 : 0;   // FORGET1227 大人有勾「記住我」，兩個人都記住；沒勾就只有現在用的小孩
-      const a = profs().filter(p => p.id !== acc.id && p.id !== k.id);
-      if (kp) a.unshift({ id: acc.id, pw: acc.pw, name: '大人（' + acc.id + '）', keep: 1 });
-      a.push({ id: k.id, pw: k.pw, name: k.name, kid: true, by: acc.id, keep: kp });
-      saveProfs(a);
-      try { sessionStorage.setItem('jhvocab-kid', k.id); } catch (e) { /* */ }
-      go('kid');
-    };
   }
 
   /* ---------- 上方列：現在是誰的帳號＋換人（2026-12-20 使用者：同一台有兩個大人帳號，分不出現在用哪個） ---------- */
@@ -1566,7 +1502,9 @@
     const a = profs(), p = a.find(x => x.id === acc.id);
     if (p && p.pw !== acc.pw) { p.pw = acc.pw; saveProfs(a); }
   }
-  const whoName = p => (p.kid ? '🧒 ' + (p.name || '小孩') : '🧑 ' + p.id);
+  // NOKID1227 以前的小孩帳號照舊顯示名字；和別的帳號同名就加上代號
+  const nameOf = p => (p.kid && p.name) || p.id;
+  const whoName = p => { const n = nameOf(p).toLowerCase(); return '🧑 ' + nameOf(p) + (nameOf(p) !== p.id && (n === String(p.by || '').toLowerCase() || profs().some(q => q.id !== p.id && nameOf(q).toLowerCase() === n)) ? `（代號 ${p.id}）` : ''); };
   // 首頁（三個版本的開始畫面都有 #goTest）最上面放一條「👤 現在登入：… 🔄 換人」；畫面重畫時自動補回去
   function whoBar() {
     const app = document.getElementById('app'), t = app && app.querySelector('#goTest');
@@ -1586,27 +1524,20 @@
     new MutationObserver(whoBar).observe(app, { childList: true, subtree: true });
     whoBar();
   }
-  function whoSheet(toKid) {
+  function whoSheet() {
     const mask = document.createElement('div'); mask.className = 'sy-mask';
-    // 2026-12-20 使用者：清單裡三個同名 jason（大人 jason、yaping 的小孩 jason、jason 自己建的小孩 jason）分不出來
-    // → 大人登入時把自己的小孩記上「誰的小孩」；同名的再加註（大人）／（誰的小孩）／第幾個
+    // 2026-12-20 使用者：清單裡三個同名 jason 分不出來 → 同名的加上代號
     if (on() && !isKid()) { const ids = kidList().map(k => k.id), a = profs(); let ch = false; a.forEach(p => { if (p.kid && ids.includes(p.id) && p.by !== acc.id) { p.by = acc.id; ch = true; } }); if (ch) saveProfs(a); }
     const P = profs(), cur = P.find(x => x.id === acc.id);
     const others = P.filter(p => p.id !== acc.id);
-    const nm = p => (p.kid ? p.name || '小孩' : p.id), dupN = {};
-    P.forEach(p => { const k = nm(p).toLowerCase(); dupN[k] = (dupN[k] || 0) + 1; });
-    const label = p => {
-      if (dupN[nm(p).toLowerCase()] < 2) return whoName(p);
-      if (!p.kid) return whoName(p) + '（大人）';
-      if (p.by) return whoName(p) + `（${p.by} 的小孩）`;
-      const same = P.filter(q => q.kid && !q.by && nm(q).toLowerCase() === nm(p).toLowerCase());
-      return whoName(p) + (same.length > 1 ? `（小孩 ${same.indexOf(p) + 1}）` : '（小孩）');
-    };
+    // NOKID1227 以前在這個帳號底下建的（這台還沒列出來的也算）：一樣點一下就換，也可以看代號密碼
+    const made = on() && !isKid() ? kidList().filter(k => k && k.id && k.pw) : [];
+    for (const k of made) if (k.id !== acc.id && !others.some(p => p.id === k.id)) others.push({ id: k.id, pw: k.pw, name: k.name, kid: true, by: acc.id, extra: 1, own: 1 }); else others.filter(p => p.id === k.id).forEach(p => { p.kid = true; p.own = 1; p.by = acc.id; p.name = k.name; p.pw = p.pw || k.pw; });
+    const label = p => whoName(p);
     mask.innerHTML = `<div class="card sy-card">
       <h2>👤 現在是：${on() ? esc(cur ? label(cur) : whoName({ id: acc.id })) : '訪客'}</h2>
       ${others.length ? '<p class="muted">點一下就換（不用再打密碼）：</p>' : '<p class="muted">這台沒有記住別的帳號。</p>'}
-      <div class="sy-wl">${others.map(p => `<div class="sy-wr"><button class="btn big" data-as="${esc(p.id)}">${esc(label(p))}</button><button class="btn sy-fg" data-fg="${esc(p.id)}" title="這台不再記得這個帳號（雲端的紀錄不會刪）">忘記</button></div>`).join('')}</div>
-      ${toKid && !others.some(p => p.kid && (!p.by || p.by === acc.id)) ? `<div class="sy-wl"><button class="btn big" id="wKid">${kidList().length ? '🧒 換成小孩的帳號' : '＋ 新增小孩帳號'}</button></div>` : ''}
+      <div class="sy-wl">${others.map(p => `<div class="sy-wr${p.own ? " sy-w2" : ""}"><button class="btn big" data-as="${esc(p.id)}">${esc(label(p))}</button>${p.own ? `<button class="btn sy-fg" data-pw="${esc(p.id)}">看密碼</button>` : ''}${p.extra ? '' : `<button class="btn sy-fg" data-fg="${esc(p.id)}" title="這台不再記得這個帳號（雲端的紀錄不會刪）">忘記</button>`}</div>`).join('')}</div>
       ${on() ? `<div style="margin:0 0 14px">${keepBox('wKeep', kept(acc.id))}</div>` : ''}
       <div class="sy-row" style="flex-wrap:wrap"><button class="btn primary" id="wOther">＋ 別人登入</button>${on() ? '<button class="btn" id="wOut">登出</button>' : ''}<button class="btn" id="wClose">關閉</button></div></div>`;
     document.body.appendChild(mask);
@@ -1614,8 +1545,9 @@
     mask.onclick = e => { if (e.target === mask) close(); };
     mask.querySelector('#wClose').onclick = close;
     const reload = h => { if (h) location.hash = h; location.reload(); };
-    mask.querySelectorAll('[data-as]').forEach(x => { x.onclick = () => { if (on() && !okLeave()) return; try { sessionStorage.setItem('jhvocab-as', x.dataset.as); sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ } x.textContent = '切換中…'; reload(); }; });
-    mask.querySelectorAll('[data-fg]').forEach(x => { x.onclick = () => { if (!confirm('這台不再記得這個帳號嗎？（雲端的紀錄不會刪，之後用代號密碼登入就回來）')) return; drop(x.dataset.fg); close(); whoSheet(toKid); }; });
+    mask.querySelectorAll('[data-as]').forEach(x => { x.onclick = () => { if (on() && !okLeave()) return; const ex = others.find(p => p.id === x.dataset.as && p.extra); if (ex) saveProfs(profs().concat({ id: ex.id, pw: ex.pw, name: ex.name, kid: true, by: acc.id, keep: kept(acc.id) ? 1 : 0 })); try { sessionStorage.setItem('jhvocab-as', x.dataset.as); sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ } x.textContent = '切換中…'; reload(); }; });
+    mask.querySelectorAll('[data-fg]').forEach(x => { x.onclick = () => { if (!confirm(forgetText(others.find(p => p.id === x.dataset.fg) || {}))) return; drop(x.dataset.fg); close(); whoSheet(); }; });
+    mask.querySelectorAll('[data-pw]').forEach(x => { x.onclick = () => { const p = others.find(q => q.id === x.dataset.pw), b = document.createElement('div'); b.className = 'sy-pw'; b.style.cssText = 'font-size:17px;line-height:1.7;word-break:break-all;padding:2px 4px 8px'; b.textContent = `代號：${p.id}　密碼：${p.pw}　（抄下來，之後在別台就用這組登入）`; x.closest('.sy-wr').after(b); x.remove(); }; });
     if (mask.querySelector('#wKeep')) mask.querySelector('#wKeep').onchange = e => setKeep(acc.id, e.target.checked);
     mask.querySelector('#wOther').onclick = () => {
       if (!on()) { close(); return openLogin(); }
@@ -1623,8 +1555,7 @@
       try { sessionStorage.setItem('jhvocab-login', '1'); } catch (e) { /* */ }
       reload('switch');   // 先存好、清掉這台現在的帳號，再出現登入畫面（不會把兩個人的紀錄混在一起）
     };
-    const wk = mask.querySelector('#wKid');
-    if (wk) wk.onclick = () => { close(); toKid(); };
+    if (on() && !cloud) { const t = setInterval(() => { if (!mask.isConnected) return clearInterval(t); if (!cloud) return; clearInterval(t); if (!mask.querySelector('.sy-pw') && kidList().some(k => k && k.pw && k.id !== acc.id && !others.some(p => p.id === k.id))) { close(); whoSheet(); } }, 700); }
     const out = mask.querySelector('#wOut');
     if (out) out.onclick = () => { close(); logout(); };
   }
@@ -1638,8 +1569,6 @@
     const become = async p => { if (p.id === acc.id && on()) return; if (await switchUser(p.id)) { acc = { id: p.id, pw: p.pw, at: Date.now() }; saveAcc(); back = unstash(); fresh = true; } };
     try {
       if (hash === '#switch' || hash === '#kid' || hash === '#who' || hash === '#adult' || /^#go-/.test(hash)) history.replaceState(null, '', location.pathname + location.search);
-      const myKid = P => { const L = kidList().map(k => k.id); return P.find(p => p.kid && (p.by === acc.id || (!p.by && L.includes(p.id)))); };   // 現在這位大人的小孩
-      const myAdult = (P, me) => { const A = P.filter(p => !p.kid), by = (me || {}).by; return by ? A.find(p => p.id === by) : A.length === 1 ? A[0] : null; };   // 現在這個小孩的大人；分不出來就請他登入
       await oldList(host);
       // 更新前就停在舊的「已經登出」（那時還沒說會清密碼）：照舊的畫面再給一次，不直接清
       { const o = parse(get(OUT)); if (on() && o && o.id === acc.id && !stays() && (o.f || acc.at)) { host.innerHTML = '<p class="muted center" style="margin-top:40px">正在登出…</p>'; await flush(); autoOut(); } }   // FORGET1227 上次被自動登出，還沒清完就關掉了
@@ -1652,25 +1581,14 @@
         const u = on() ? UID() : ''; let said = null; try { said = sessionStorage.getItem(SAID); sessionStorage.removeItem(SAID); } catch (e) { /* */ }
         if (await switchUser('', !!said) && said && u) outToast(lefts(u).length);
       }
-      else if (hash === '#adult') {   // 首頁「🧑 大人」：切回這台記得的大人；不記得就重新登入
-        const a = on() ? myAdult(P, P.find(p => p.id === acc.id)) : null;   // 自己的大人，不是這台第一個大人
-        if (a) await become(a); else await switchUser();
-      }
-      else if (hash === '#kid') {
-        let w = ''; try { w = sessionStorage.getItem('jhvocab-kid') || ''; sessionStorage.removeItem('jhvocab-kid'); } catch (e) { /* */ }
-        const k = w ? P.find(p => p.kid && p.id === w) : on() ? myKid(P) : null;   // 找不到就說，不拿別人的來用
-        if (k) { try { sessionStorage.setItem('jhvocab-go', '1'); } catch (e) { /* */ } }   // 「國高中生登入」：進來後直接打開看影片學單字，不用再按「開始」
-        if (k) await become(k); else await noKidCard(host);
-      } else if (hash === '#go-kid' || hash === '#go-adult') {   // 冒險版按「看影片學單字」過來：用和那邊一樣的人（大人／小孩），直接進練習頁，不再經過入口頁（2026-12-16 使用者）
+      else if (/^#go-/.test(hash)) {   // 從遊戲那邊按「看影片學單字」過來：直接進練習頁；這邊的帳號要和那邊一樣（NOKID1227，#go-u＋代號算出來的號碼，不帶代號密碼）
         try { sessionStorage.setItem('jhvocab-go', '1'); } catch (e) { /* */ }
-        const kid = hash === '#go-kid', mine = P.find(p => p.id === acc.id);
-        if (!on()) { if (P.length && get(BYE) === null) try { sessionStorage.setItem('jhvocab-login', '1'); } catch (e) { /* */ } }   // FORGET1227 這台沒人登入：不知道那邊是誰，不能自己挑一個打開，請他登入
-        else if (kid && !isKid()) {   // GOKID1227 那邊是小孩、這邊是大人：換成這位大人自己的小孩（沒勾「記住我」的先問，和按「小孩」一樣）；沒有小孩就維持
-          const own = P.filter(x => x.kid && x.by === acc.id), L = kidList(), p = own.length === 1 ? own[0] : L.length === 1 ? L[0] : null;   // 分不出是哪一個小孩就維持
-          if (p && p.pw && okLeave()) { const kp = kept(acc.id) || p.keep ? 1 : 0; saveProfs(profs().filter(x => x.id !== p.id).concat({ id: p.id, pw: p.pw, name: p.name, kid: true, by: acc.id, keep: kp })); await become(p); }
-        } else if (!kid && isKid()) {   // 那邊是大人、這邊是小孩：換成自己的大人；這台沒有記住就請他登入
-          const p = myAdult(P, mine);
-          if (p) await become(p); else if ((kept(acc.id) ? confirm(`單字術現在登入的是小孩「${(mine || {}).name || acc.id}」。\n\n要改成大人登入嗎？`) : okLeave()) && await switchUser()) try { sessionStorage.setItem('jhvocab-login', '1'); } catch (e) { /* */ }
+        const u = (hash.match(/^#go-u(.+)$/) || [])[1], ask = () => { try { sessionStorage.setItem('jhvocab-login', '1'); } catch (e) { /* */ } };
+        if (!(u && on() && UID() === u)) {
+          const k = u && on() && (P.find(x => x.pw && UID(x.id) === u) || kidList().find(x => x && x.pw && UID(x.id) === u));
+          if (k) { if (okLeave()) { if (!P.some(x => x.id === k.id)) saveProfs(profs().concat({ id: k.id, pw: k.pw, name: k.name, kid: true, by: acc.id, keep: kept(acc.id) ? 1 : 0 })); await become(k); } }
+          else if (!on()) { if ((P.length || u) && get(BYE) === null) ask(); }   // 這台沒人登入：請他登入（不自己登入：訪客的紀錄要先問他留哪一份）
+          else if (u && confirm(`剛才那邊用的帳號，和這裡登入的「${nameOf(P.find(x => x.id === acc.id) || acc)}」不一樣。\n\n要換帳號登入嗎？（按取消就繼續用這個）`) && okLeave() && await switchUser()) ask();
         }
       } else if (P.length >= 2 && hash === '#who') {
         const p = await whoCard(host, P);
