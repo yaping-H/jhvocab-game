@@ -67,6 +67,15 @@
     if (!out.length || !save(s)) return [];
     pay(out.filter(x => x.dup)); return out;
   }
+  // WKP1_20261227 試煉榜的獎（使用者「也能給殘頁? 書殼?」「最多給一頁」）：draw()＝抽中殘頁時要給什麼：還沒有秘笈＝'book' 書殼，有了＝隨機一頁還沒有的（不挑正在拼的那一頁），集滿了＝''；
+  // award(週, 頁或 'book')＝放進存檔。'msg:w週'＝那週給了什麼，同一週只給一次；給什麼由雲端記住，兩台一起領也一樣
+  const draw = () => { if (full()) return ''; settle(); if (!has()) return 'book'; const s = load(), pc = piece(stamps()), busy = pc && !pc.done ? pc.of : '', L = PARTS.filter(p => !s['msp:' + p] && p !== busy); return L.length ? pick(L) : ''; };
+  const awarded = wk => !!load()['msg:w' + wk];
+  function award(wk, x) {
+    const s = load(); let dup = 0; if (s['msg:w' + wk]) return true; if (x !== 'book' && !PARTS.includes(x)) return false;
+    if (x === 'book') s['msg:book'] = 1; else if (!s['msp:' + x]) s['msp:' + x] = Date.now(); else dup = 1;
+    s['msg:w' + wk] = x; return save(s) && awarded(wk) && (dup ? 'dup' : true);
+  }
   const info = () => { settle(); const o = owned(), s = load(), n = stamps(), pc = piece(n); return { has: has(), n: o.length, all: PARTS.length, done: o.length === PARTS.length, fresh: full() ? 0 : o.filter(p => !s['mss:' + p]).length, left: Math.max(0, FIRST + EVERY - n), k: pc && !pc.done ? pc.k : 0, of: pc && !pc.done ? pc.of : '', next: EVERY - (pc && !pc.done ? pc.k : 0) }; };
 
 const I='fill="none" stroke="#1b1d20" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"',B='#1d3f63',R='#c22a20',P='#f4f5f1';
@@ -282,5 +291,5 @@ ${A.map(sec).join('')}${wrapLock(WHERE, 'where-it-works', '每門功夫用在哪
     document.body.appendChild(d);
     d.onclick = e => { if (e.target.closest('[data-o]')) { d.remove(); onOpen(nw.part); } else if (e.target.closest('[data-x]')) d.remove(); };
   }
-  window.Manual = { pageName: p => (NAME[p] ? `秘笈殘頁${label(p)}` : ''), ready, has, full, info, piece, puzzle, spot, boss, settle, open, close, drop, parts: PARTS };
+  window.Manual = { pageName: p => (NAME[p] ? `秘笈殘頁${label(p)}` : ''), ready, has, full, info, piece, puzzle, spot, boss, draw, award, awarded, settle, open, close, drop, parts: PARTS };
 })();

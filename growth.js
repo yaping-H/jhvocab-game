@@ -918,16 +918,26 @@
       try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); alert("已經複製好了，可以貼給朋友！（也可以直接截圖這個畫面）"); } } catch (e) { /* */ }
     };
   }
-  // ---------- WKP1_20261227 試煉榜每週發獎（使用者選「前三名+有練的人都有」）----------
+  // ---------- WKP2_20261227 試煉榜每週發獎（使用者：前三名靈石＋抽一樣珍稀的，只有第 1 名可能抽到秘笈殘頁；其他上榜的人 1,000 金幣）----------
   // 分數和名次由我們自己的 worker（wordshu-prize）向雲端查，這裡只負責問和領。
-  // 金幣寫進 coinx 帳本 d.wkp[週]：同一週寫幾次、幾台都領，合併後只有一份，不會重複加（sync.js mergeCoinx 取大的）
-  const WKP_API = "https://wordshu-prize.s41335.workers.dev/prize", WKP_ON = SEEN === "jhvocab-game";   // 一般版沒有金幣：只送分數，獎到單字術領
+  // 金幣寫進 coinx 帳本 d.wkp[週]；靈石、裝備、紅豆丹碎片寫進 s['wkp'+週]（像一台自己的裝置：ls、pz、rbd），game.js credit() 照原本的方法發。
+  // 用「週」當名字：同一週寫幾次、幾台都領，合併後只有一份（sync.js mergeCoinx 取大的）。抽中什麼由雲端抽一次並記住，重開、換手機都不會重抽
+  const WKP_API = "https://wordshu-prize.s41335.workers.dev/prize", WKP_ON = SEEN === "jhvocab-game";   // 一般版沒有金幣、道具：只送分數，獎到單字術領
   const wkpAcc = () => { try { const a = JSON.parse(localStorage.getItem("jhvocab-sync") || "null"); return a && a.id && a.pw ? { id: String(a.id).toLowerCase(), pw: a.pw } : null; } catch (e) { return null; } };
   const wkpBook = () => { try { return JSON.parse(localStorage.getItem("jhvocab-game:coinx") || "null") || {}; } catch (e) { return null; } };
-  const wkpGot = (wk) => { const x = wkpBook(); return +((x && x.d && x.d.wkp) || {})[wk] || 0; };
-  const wkpLeft = (p) => Math.max(0, +p.coins - wkpGot(p.wk));   // 還差多少（名次事後更正變多，只補差的）
+  const wkpKeys = (p, i) => { const o = (p.opts || [])[i]; return (o && o.keys) || []; };
+  const wkpS = (wk) => { const x = wkpBook(); return ((x && x.s) || {})["wkp" + wk] || {}; };
+  const wkpPage = (p, i) => /^page:/.test(wkpKeys(p, i)[0] || "");   // 這一樣是秘笈殘頁
+  const wkpMan = () => { const M = window.Manual; return M && M.award ? M : null; };
+  const wkpDone = (p) => {   // 這一週的獎是不是都在存檔裡了
+    const x = wkpBook(); if (!x) return true;   // 存檔讀不懂：不動它
+    if (+p.coins > (+((x.d || {}).wkp || {})[p.wk] || 0)) return false;
+    const o = wkpS(p.wk); if (+p.ls > (+o.ls || 0)) return false;
+    return !(p.opts || []).length || !!((o.pz || []).length || o.rbd > 0 || (wkpMan() && wkpMan().awarded(p.wk)));
+  };
   const wkpSame = (a) => !window.Sync || String(Sync.id || "").toLowerCase() === a.id;   // 這一頁手上的存檔是不是這個代號的
-  const wkpPost = async (a, o) => { const r = await fetch(WKP_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ id: a.id, pw: a.pw }, o || {})) }); return r.ok ? r.json() : null; };
+  const wkpPost = async (a, o) => { const ab = window.AbortController ? new AbortController() : null, tm = ab && setTimeout(() => ab.abort(), 15e3);   // 網路卡住：15 秒就放棄，畫面不會關不掉
+    try { const r = await fetch(WKP_API, { method: "POST", signal: ab ? ab.signal : undefined, headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ id: a.id, pw: a.pw }, o || {})) }); return r.ok ? await r.json() : null; } finally { clearTimeout(tm); } };
   let wkpBusy = false, wkpAt = 0, wkpList = [], wkpWho = "", wkpLater = false, wkpAgain = false;
   async function wkpSync(force) {   // 記下這週的分數，順便問有沒有還沒領的獎
     const a = wkpAcc(); if (!a || !wkpSame(a)) return;
@@ -937,57 +947,135 @@
     try {
       const r = await wkpPost(a), b = wkpAcc();
       if (!r || !r.ok || !b || b.id !== a.id || !wkpSame(a) || !WKP_ON) return;   // 等的時候換了帳號：不算
-      const list = (r.prizes || []).filter((p) => p && /^\d{4}-W\d\d$/.test(p.wk) && +p.coins > 0);
-      const had = list.filter((p) => !wkpLeft(p)).map((p) => p.wk).filter((w) => !lsGet("wkpgot:" + a.id + ":" + w));
+      const list = (r.prizes || []).filter((p) => p && /^\d{4}-W\d\d$/.test(p.wk) && (+p.coins > 0 || +p.ls > 0));
+      const had = list.filter((p) => wkpBook() && wkpDone(p)).map((p) => p.wk).filter((w) => !lsGet("wkpgot:" + a.id + ":" + w));
       if (had.length) wkpPost(a, { got: had }).then((x) => { if (x && x.ok) had.forEach((w) => lsSet("wkpgot:" + a.id + ":" + w, "1")); }).catch(() => {});   // 金幣已經在存檔裡：跟雲端說一聲（只做紀錄）
-      wkpWho = a.id; wkpList = list.filter((p) => wkpLeft(p) > 0);
+      wkpWho = a.id; wkpList = list.filter((p) => !wkpDone(p));
       wkpShow();
     } catch (e) { /* 沒網路：下次打開再問 */ } finally { wkpBusy = false; if (wkpAgain) { wkpAgain = false; wkpSync(true); } }
   }
-  const wkpMine = () => { const a = wkpAcc(); return WKP_ON && a && a.id === wkpWho && wkpSame(a) ? wkpList.filter((p) => wkpLeft(p) > 0) : []; };
-  function wkpTake() {   // 領獎：回領到多少
-    const L = wkpMine(); let n = 0;
-    if (!L.length) return 0;
-    const x = wkpBook(); if (!x) return 0;
-    x.d = x.d || {}; const m = (x.d.wkp = x.d.wkp || {});
-    for (const p of L) { n += wkpLeft(p); m[p.wk] = +p.coins; }
-    try { localStorage.setItem("jhvocab-game:coinx", JSON.stringify(x)); } catch (e) { return 0; }   // 手機空間滿了：下次再領
-    if (L.some((p) => wkpLeft(p) > 0)) return 0;   // 沒寫進去（換了帳號、別的裝置登入）：不說領到，下次再領
-    wkpList = [];
-    try {   // 遊戲頁的金幣在自己的存檔：照 game.js credit() 的算法把差的加進來（單字術的 💰 會自己加總）
-      const g = typeof Game !== "undefined" && Game._gift;
-      if (g && g.G) { const G = g.G(); let t = 0; for (const o of Object.values(x.d)) for (const v of Object.values(o || {})) t += +v || 0; const add = t - (G.ext || 0); if (add > 0) { G.ext = t; G.coins += add; G.earned += add; g.save(true); } if (g.hud) g.hud(true); }
-      else if (window.Game && Game.hud) Game.hud(true);
-    } catch (e) { /* 重新打開時 credit() 會補 */ }
-    if (window.Sync && Sync.pushSoon) Sync.pushSoon(); else if (window.Sync && Sync.push) Sync.push(false);
-    return n;
+  const wkpMine = () => { const a = wkpAcc(); return WKP_ON && a && a.id === wkpWho && wkpSame(a) ? wkpList.filter((p) => !wkpDone(p) && !(p.pick != null && wkpPage(p, p.pick) && !wkpMan())) : []; };
+  // 已經有的裝備（這個帳號的存檔，加上抽到了、遊戲還沒收進去的）：不會再抽到（使用者「拿到之後往下去換」）
+  const wkpHave = (p) => {
+    let r = {}; try { r = (JSON.parse(localStorage.getItem("jhvocab-game:rpg") || "null") || {}); } catch (e) { /* */ } r = r.v && r.v.owned ? r.v : r;
+    const own = new Set(r.owned || []); for (const [d, o] of Object.entries((wkpBook() || {}).s || {})) for (const k of ((o || {}).pz || []).slice((r.pzx || {})[d] || 0)) if (/^gear:/.test(k)) own.add(k.slice(5));
+    return (p.opts || []).map((o) => o.keys[0]).filter((k) => /^gear:/.test(k) && own.has(k.slice(5))).map((k) => k.slice(5));
+  };
+  // 每一樣實際的機率（和 worker 的 odds 同一套，要改兩邊一起改）
+  function wkpOdds(opts, skip) {
+    const out = o => skip.has(o.keys[0]) || (o.g === 2 && skip.has('page')), W = [0, 0, 0], L = [0, 0, 0];
+    opts.forEach(o => { W[o.g] += +o.w || 0; if (!out(o)) L[o.g] += +o.w || 0; });
+    if (!L[2] && W[2]) { W[0] += W[2] / 2; W[1] += W[2] / 2; }
+    if (!L[0]) W[1] += W[0];
+    return opts.map(o => (out(o) || !L[o.g] ? 0 : (+o.w || 0) / L[o.g] * W[o.g]));
   }
-  const wkpText = (L) => L.map((p) => `${p.rank ? `${["🥇", "🥈", "🥉"][p.rank - 1]} 第 ${p.rank} 名` : "⚔️ 有上榜"}：<b>${wkpLeft(p).toLocaleString()}</b> 金幣`).join("<br>");
+  // 領一週的獎（前三名先抽）。回：1 領到、0 沒領到（之後可以再領，抽中的不會變）
+  async function wkpTake(p) {
+    const a = wkpAcc(); if (!a || a.id !== wkpWho || !wkpSame(a)) return 0;
+    if ((p.opts || []).length) {   // 先讓雲端抽好、記住，再寫進存檔
+      if (p.pick == null) {
+        const M = wkpMan(); let r = null; try { r = await wkpPost(a, { draw: { wk: p.wk, x: M ? M.draw() : "", have: wkpHave(p) } }); } catch (e) {}
+        if (!r || !r.ok || r.pick == null) return 0; p.pick = +r.pick; p.x = r.x || "";
+      }
+      const b = wkpAcc(); if (!b || b.id !== a.id || !wkpSame(a)) return 0;   // 等的時候換了帳號
+    }
+    const x = wkpBook(); if (!x) return 0;
+    if (wkpDone(p)) return 1;   // 別的分頁剛領了
+    const gk = wkpKeys(p, p.pick)[0] || ""; p.dup = /^gear:/.test(gk) && wkpHave(p).includes(gk.slice(5)) ? "你已經有一件了，這件放在「📦 重複的獎品」" : "";   // 抽好了還沒領，中間自己買了同一件
+    if (+p.coins > 0) { x.d = x.d || {}; const m = (x.d.wkp = x.d.wkp || {}); m[p.wk] = Math.max(+m[p.wk] || 0, +p.coins); }
+    if (+p.ls > 0 || (p.opts || []).length) {
+      x.d = x.d || {}; x.s = x.s || {}; const o = (x.s["wkp" + p.wk] = x.s["wkp" + p.wk] || {});
+      if (+p.ls > (+o.ls || 0)) o.ls = +p.ls;
+      if (!(o.pz || []).length && !o.rbd && !wkpPage(p, p.pick)) for (const k of wkpKeys(p, p.pick)) { if (/^rbd:\d+$/.test(k)) o.rbd = +k.slice(4); else (o.pz = o.pz || []).push(k); }
+    }
+    try { localStorage.setItem("jhvocab-game:coinx", JSON.stringify(x)); } catch (e) { return 0; }   // 手機空間滿了：下次再領
+    if (wkpPage(p, p.pick)) { const M = wkpMan(), w = M && wkpSame(a) ? M.award(p.wk, p.x) : 0; if (!w) return 0;
+      if (w === "dup") {   // 抽好了還沒領，中間從別的地方拿到同一頁：換 1,000 金幣（和重複的殘頁一樣）
+        const y = wkpBook(); if (y) { y.d = y.d || {}; const m = (y.d.wkp = y.d.wkp || {}); m[p.wk] = Math.max(+m[p.wk] || 0, 1000); try { localStorage.setItem("jhvocab-game:coinx", JSON.stringify(y)); p.dup = "這一頁你已經有了，換成 1,000 金幣"; } catch (e) { /* */ } }
+      } }   // 秘笈：頁存在看單字的存檔
+    if (!wkpDone(p)) return 0;   // 沒寫進去（換了帳號、別的裝置登入）：不說領到
+    try { if (typeof Game !== "undefined") { if (Game.credit) Game.credit(); const h = Game.hud || (Game._gift && Game._gift.hud); if (h) h(true); } } catch (e) { /* 重新打開時 credit() 會補 */ }
+    if (window.Sync && Sync.push) Sync.push(false);
+    return 1;
+  }
+  const wkpLs = (n) => [[100, "上品"], [10, "中品"], [1, "下品"]].map(([v, t]) => { const c = Math.floor(n / v); n -= c * v; return c ? `${c} 顆${t}靈石` : ""; }).filter(Boolean).join("＋");
+  const wkpRank = (p) => p.rank ? `${["🥇", "🥈", "🥉"][p.rank - 1]} 第 ${p.rank} 名` : "⚔️ 參加獎";
+  const wkpWhat = (p) => [+p.ls > 0 ? `💎 ${wkpLs(+p.ls)}` : "", +p.coins > 0 ? `💰 ${(+p.coins).toLocaleString()} 金幣` : ""].filter(Boolean).join("＋");
+  const wkpWk = (wk) => { const m = /^(\d+)-W(\d+)$/.exec(wk), j4 = new Date(Date.UTC(+m[1], 0, 4)), t = +j4 + ((+m[2] - 1) * 7 - (j4.getUTCDay() + 6) % 7) * 864e5, f = (v) => { const d = new Date(v); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; }; return `${f(t)}～${f(t + 6 * 864e5)}`; };
   function wkpShow() {   // 首頁跳出來；正在練習、開著別的頁面就不打擾（英雄榜裡也能領）
-    const L = wkpMine();
     const at = document.querySelector(".hr-b[data-b=week] .hr-wkp"); if (at) { at.innerHTML = wkpCard(); wkpBind(at); }
-    if (!L.length || wkpLater || document.hidden || document.getElementById("rlUp") || document.querySelector("#fc, .cnr-play, .pr, #plQ, .rl-ov, .gw-ov, .novel-full, #syCover, .sp-wrap")) return;
+    if (!wkpMine().length || wkpLater || document.hidden || document.getElementById("rlUp") || document.querySelector("#fc, .cnr-play, .pr, #plQ, .rl-ov, .gw-ov, .novel-full, #syCover, .sp-wrap")) return;
     const hb = document.getElementById("homeBtn"); if (hb && !hb.hidden) return;
     if ((window.Practice && Practice.active) || document.querySelector(".cnr-dlg, .chest-dlg, #duelOv, #cxSpin, .lm-fin, .lk-bg, .sy-mask")) return;
-    css();
-    const el = document.createElement("div"); el.id = "rlUp"; el.className = "rl-up big"; el.style.setProperty("--c", "#f5cf4a");
-    el.innerHTML = `<div class="rl-up-card"><div class="rl-up-aura"><span>🎁</span></div><h2>試煉榜上週的獎</h2><p style="font-size:18px;line-height:1.7">${wkpText(L)}</p>
-      <div class="rl-up-btns"><button class="btn" data-k="no">等一下</button><button class="btn primary" data-k="ok">領獎</button></div></div>`;
+    wkpOpen();
+  }
+  // 開寶鼎（使用者 14:06「照你的寶鼎」）：顏色照特級天機寶鼎（紫、金）。獎由雲端在點下去的時候決定，點哪一個都一樣，所以不顯示另外兩個裡面有什麼
+  const WKP_DING = `<svg viewBox="0 0 100 112" aria-hidden="true"><defs><linearGradient id="wkpG" x1="0" x2="1"><stop offset="0" stop-color="#3b0764"/><stop offset=".45" stop-color="#8b46f0"/><stop offset="1" stop-color="#3b0764"/></linearGradient></defs>
+    <path d="M27 86 L22 108 H32 L38 88Z M73 86 L78 108 H68 L62 88Z M45 90 L46 109 H54 L55 90Z" fill="#c98a12" stroke="#5c3a00" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M14 45 V29 H25 V45 M86 45 V29 H75 V45" fill="none" stroke="#5c3a00" stroke-width="9"/><path d="M14 45 V29 H25 V45 M86 45 V29 H75 V45" fill="none" stroke="#ffd43b" stroke-width="5"/>
+    <path d="M13 50 H87 C89 78 74 93 50 93 C26 93 11 78 13 50Z" fill="url(#wkpG)" stroke="#2a0548" stroke-width="2.5"/>
+    <path d="M14 62 C30 68 70 68 86 62" fill="none" stroke="#ffd43b" stroke-width="3"/><circle cx="50" cy="77" r="8" fill="#ffd43b" stroke="#8a5a00" stroke-width="2"/><path d="M50 72 L55 77 L50 82 L45 77Z" fill="#7c3aed"/>
+    <rect x="8" y="43" width="84" height="9" rx="4.5" fill="#ffd43b" stroke="#8a5a00" stroke-width="2"/>
+    <g class="wkp-lid"><path d="M18 43 C20 26 34 20 50 20 C66 20 80 26 82 43Z" fill="url(#wkpG)" stroke="#2a0548" stroke-width="2.5"/><path d="M22 36 C36 31 64 31 78 36" fill="none" stroke="#ffd43b" stroke-width="2.5"/><circle cx="50" cy="15" r="6.5" fill="#ffd43b" stroke="#8a5a00" stroke-width="2"/></g></svg>`;
+  function wkpCss() {
+    if (document.getElementById("wkpCss")) return; const st = document.createElement("style"); st.id = "wkpCss";
+    st.textContent = `.wkp-ds { display:flex; justify-content:center; gap:6px; margin:26px 0 8px; }
+    .wkp-d { position:relative; flex:1; min-width:0; max-width:104px; padding:0; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:opacity .35s, transform .35s; animation:wkpUp 2.2s ease-in-out infinite; }
+    .wkp-d:nth-child(2) { animation-delay:.35s; } .wkp-d:nth-child(3) { animation-delay:.7s; }
+    .wkp-d svg { position:relative; display:block; width:100%; overflow:visible; filter:drop-shadow(0 0 9px rgba(255,212,59,.85)); }
+    .wkp-d .wkp-lid { transform-box:fill-box; transform-origin:100% 100%; transition:transform .35s ease-out; }
+    .wkp-ds.go .wkp-d { animation:none; cursor:default; } .wkp-ds.go .wkp-d:not(.on) { opacity:.22; transform:scale(.86); }
+    .wkp-ds.go .wkp-d.on { animation:wkpShake .16s linear infinite; }
+    .wkp-ds.open .wkp-d.on { animation:none; transform:scale(1.12); } .wkp-ds.open .wkp-d.on .wkp-lid { transform:translate(10px,-16px) rotate(38deg); }
+    .wkp-ds.open .wkp-d.on::before { content:""; position:absolute; left:50%; top:-34%; width:150%; height:120%; transform:translateX(-50%); background:radial-gradient(circle, rgba(255,240,170,.95), rgba(255,212,59,.35) 45%, transparent 70%); }
+    .wkp-d .wkp-it { position:absolute; z-index:2; left:50%; top:4%; font-size:44px; line-height:1; color:#000; transform:translate(-50%,-50%); animation:wkpPop .5s ease-out; }
+    @keyframes wkpUp { 50% { transform:translateY(-5px); } } @keyframes wkpShake { 0% { transform:rotate(-3deg); } 50% { transform:rotate(3deg); } 100% { transform:rotate(-3deg); } }
+    @keyframes wkpPop { from { top:45%; transform:translate(-50%,-50%) scale(.2); } }`;
+    document.head.appendChild(st);
+  }
+  function wkpOpen() {   // 一次領一週，領完有下一週再接著
+    const p = wkpMine()[0], old = document.getElementById("rlUp"); if (old) old.remove();
+    if (!p) return;
+    css(); wkpCss();
+    const el = document.createElement("div"); el.id = "rlUp"; el.className = "rl-up big"; el.style.setProperty("--c", "#f5cf4a"); el.style.zIndex = 9600;   // 蓋在英雄榜上面
+    const M = wkpMan(), nx = M ? M.draw() : "", name = (o, i) => !wkpPage(p, i) ? o.n : (p.pick != null ? p.x : nx) === "book" ? "武功秘笈的書殼" : p.pick != null && p.x && M && M.pageName ? M.pageName(p.x) || o.n : o.n;
+    // 這次抽得到的（已經有的裝備、秘笈集滿的殘頁不算）
+    const O = p.opts || [], od = wkpOdds(O, new Set([...wkpHave(p).map((k) => "gear:" + k), ...(nx ? [] : ["page"])])), shown = O.map((o, i) => i).filter((i) => od[i] > 0);
+    // 只寫裡面有什麼，不寫機率，也不說「完全隨機」（使用者 14:05：感覺是隨機給，但事實上有設計）
+    const names = (g) => shown.filter((i) => O[i].g === g).map((i) => O[i].n.replace(/^星耀/, "").replace(/ ?[×\d].*$/, "").replace(/^狂力丹$/, "狂力丹＋疾風丹"));
+    const kinds = [["🛡️", "星耀裝備"], ["💊", "丹藥"], ["📖", nx === "book" ? "秘笈書殼" : "秘笈殘頁"]].map((k, g) => [...k, g < 2 ? names(g).join("、") : "", g]).filter((k) => shown.some((i) => O[i].g === k[3]));
+    const draw = O.length > 0 && p.pick == null;
+    el.innerHTML = `<div class="rl-up-card" style="max-height:94vh;overflow-y:auto;box-sizing:border-box">${draw ? "" : '<div class="rl-up-aura"><span>🎁</span></div>'}<h2>試煉榜 ${wkpRank(p)}</h2><div style="font-size:13px;opacity:.8">${wkpWk(p.wk)}</div>
+      <p class="wkp-t" style="font-size:18px;line-height:1.7"><b>${wkpWhat(p)}</b></p>
+      ${draw ? `<div class="wkp-o"><p class="wkp-q" style="font-size:16px"><b>再送你一份珍稀獎品，選一個寶鼎打開</b></p><div class="wkp-ds">${[1, 2, 3].map((n) => `<button class="wkp-d" data-k="ok" aria-label="打開第 ${n} 個寶鼎">${WKP_DING}</button>`).join("")}</div>
+        <div class="wkp-k" style="text-align:left;font-size:13px;line-height:1.6;background:rgba(255,255,255,.08);border-radius:12px;padding:6px 10px"><b>可能開出</b>${kinds.map(([ic, n, d]) => `<div>${ic} <b>${n}</b>${d ? `：${d}` : ""}</div>`).join("")}</div></div>`
+        : O.length ? `<div class="wkp-o"><p style="font-size:15px">你開到的是：</p><p style="font-size:18px"><b>${O[p.pick].ic} ${name(O[p.pick], +p.pick)}</b></p></div>` : ""}
+      <div class="rl-up-btns"><button class="btn" data-k="no">等一下</button>${draw ? "" : '<button class="btn primary" data-k="ok">領獎</button>'}</div></div>`;
     document.body.appendChild(el);
+    const oks = [...el.querySelectorAll('[data-k="ok"]')], wait = (ms) => new Promise((z) => setTimeout(z, ms));
     el.querySelector('[data-k="no"]').onclick = () => { wkpLater = true; el.remove(); };
-    el.querySelector('[data-k="ok"]').onclick = () => {
-      const had = !wkpMine().length, n = wkpTake(); if (n) bell(true);
-      el.querySelector("h2").textContent = n ? "領到了！" : had ? "已經領過了" : "還沒領到";
-      el.querySelector("p").innerHTML = n ? `＋<b>${n.toLocaleString()}</b> 金幣` : had ? "這份獎已經領過了。" : "請重新打開 App 再領一次。";
-      const b = el.querySelector(".rl-up-btns"); b.innerHTML = '<button class="btn primary">繼續</button>'; b.firstElementChild.onclick = () => el.remove();
-    };
+    oks.forEach((ok) => (ok.onclick = async () => {
+      oks.forEach((x) => (x.disabled = true)); el.querySelector(".rl-up-btns").innerHTML = "";
+      const ds = el.querySelector(".wkp-ds"), t0 = Date.now(); if (ds) { ds.classList.add("go"); ok.classList.add("on"); el.querySelector(".wkp-q").innerHTML = "<b>寶鼎打開中…</b>"; }
+      const n = await wkpTake(p);
+      if (ds && n) {   // 至少搖 1.2 秒 → 蓋子打開、獎品跳出來
+        await wait(Math.max(0, 1200 - (Date.now() - t0))); ds.classList.add("open"); const it = document.createElement("span"); it.className = "wkp-it"; it.textContent = O[p.pick].ic; ok.appendChild(it); await wait(1300);
+      }
+      if (n) bell(true);
+      const got = O[p.pick];
+      el.querySelector("h2").textContent = n ? "領到了！" : "還沒領到";
+      el.querySelector(".wkp-t").innerHTML = n ? `<b>${wkpWhat(p)}</b>${got ? `<br><b style="font-size:20px"><span style="display:block;font-size:52px;line-height:1.3">${got.ic}</span>${name(got, +p.pick)}</b>${got.d ? `<br><small>${got.d}</small>` : ""}${p.dup ? `<br><small>${p.dup}</small>` : ""}` : ""}` : "獎還留著。請確認有網路，再打開 App 領一次。";
+      const w = el.querySelector(".wkp-o"); if (w) w.remove();
+      const b = el.querySelector(".rl-up-btns"); b.innerHTML = '<button class="btn primary" data-k="end">繼續</button>';
+      b.firstElementChild.onclick = () => { el.remove(); const at = document.querySelector(".hr-b[data-b=week] .hr-wkp"); if (at) { at.innerHTML = wkpCard(); wkpBind(at); } if (n && wkpMine().length) wkpOpen(); };
+    }));
   }
   function wkpCard() {
-    const L = wkpMine(), s = "font-size:13px;line-height:1.6;padding:2px 4px 6px;opacity:.95";
-    return `<div style="${s}">🎁 每週獎：🥇 30 萬　🥈 20 萬　🥉 10 萬金幣，其他有上榜的人各 1 萬。<br>週一 00:10 後打開${WKP_ON ? "就能領" : "「單字術」領（用同一個代號登入）"}</div>`
-      + (L.length ? `<div class="hr-wkg" style="display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 4px 8px"><span style="font-size:14px;line-height:1.6">${wkpText(L)}</span><button class="rl-go hr-wkb">領獎</button></div>` : "");
+    const L = wkpMine();
+    return `<div style="font-size:13px;line-height:1.7;padding:2px 4px 6px;opacity:.95">🎁 每週獎：<br>🥇 3 顆中品靈石　🥈 2 顆　🥉 1 顆<br>前三名還可以開一個寶鼎，得到一份珍稀獎品（星耀裝備、少見丹藥，第 1 名還有機會開到秘笈殘頁）<br>其他有上榜的人：1,000 金幣參加獎<br>${Date.now() < Date.UTC(2027, 0, 3, 16) ? "第一次發獎是 1/4（週一）" : "每週一"} 00:10 後打開${WKP_ON ? "就能領" : "「單字術」領（用同一個代號登入）"}</div>`
+      + (L.length ? `<div style="display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 4px 8px"><span style="font-size:14px;line-height:1.6"><b>${wkpRank(L[0])}</b>：有獎可以領</span><button class="rl-go hr-wkb">領獎</button></div>` : "");
   }
-  function wkpBind(el) { const b = el.querySelector(".hr-wkb"); if (b) b.onclick = (e) => { e.stopPropagation(); const n = wkpTake(); if (n) bell(true); const g = el.querySelector(".hr-wkg"); if (g) g.innerHTML = n ? `<b>領到了！＋${n.toLocaleString()} 金幣</b>` : "還沒領到，請重新打開 App 再領一次。"; }; }
+  function wkpBind(el) { const b = el.querySelector(".hr-wkb"); if (b) b.onclick = (e) => { e.stopPropagation(); wkpOpen(); }; }
   // 比上次看到的境界高 → 恭喜；第一次（這台沒有紀錄）只記下來，不恭喜
   function checkUp(m) {
     if (plain()) return;
