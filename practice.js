@@ -136,6 +136,7 @@
   .pr-in.good { border-color:#2fa86a; background:#eefaf3; } .pr-in.bad { border-color:#e06c75; background:#fff1f1; }
   .pr-tools { display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-top:10px; }
   .pr-tools button:disabled { opacity:.35; cursor:default; }
+  @media (hover:hover) and (pointer:fine) { .pr-hnt[data-k]::after { content:attr(data-k); margin-left:6px; padding:1px 5px; font-size:12px; border:1px solid var(--line,#dde2ee); border-radius:5px; color:var(--muted,#6b7385); vertical-align:1px; } }   /* SPC1_20261227 電腦才標「空白鍵」 */
   .pr-tools button, .pr-actions button { font:inherit; padding:8px 14px; border-radius:10px; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
   .pr-actions { display:flex; flex-direction:column; gap:8px; max-width:420px; margin:14px auto 0; }
   .pr-actions button.primary { background:var(--brand,#2f6fde); color:#fff; border-color:transparent; font-weight:600; padding:12px 14px; }
@@ -649,7 +650,7 @@
       // B1_20261225：自動換題後 0.8 秒內按到的「下一題」「看答案」是想按上一題的，不算（Gemini 試玩：第 1 題直接跳到第 3 題）
       const early = () => Date.now() - (P.autoAt || 0) < 800;
       const sk = P.box.querySelector(".pr-skip"); if (sk) sk.onclick = () => { if (!early() && P.skip) P.skip(); };
-      const hn = P.box.querySelector(".pr-hnt"); if (hn) hn.onclick = () => P.hint && P.hint();
+      const hn = P.box.querySelector(".pr-hnt"); if (hn) { hn.onclick = () => P.hint && P.hint(); hn.dataset.k = window.UIEN ? "Space" : "空白鍵"; }
       if (tag) P.box.querySelector(".pr-head").insertAdjacentHTML("afterend", `<div class="pr-hint" style="text-align:center;color:#b45309;margin:4px 0">錯題重練要作答才會過，${sk ? "不會的按「看答案」，照著填一次就過（算錯、沒有金幣）" : "選錯會標出來，選到對的才過（算錯、沒有金幣）"}</div>`);   // 2026-12-23：錯題重練拿掉「下一題」，改說明怎麼過
       // 暫停／繼續：停在這一題、先不念；按「繼續」再念一次（2026-12-14 使用者：原本的「先停在這裡」會直接離開）
       P.paused = false;
@@ -897,6 +898,29 @@
     return false;
   }
   document.addEventListener("keydown", (e) => { key(e); });
+  // SPC1_20261227 使用者「填空的時候 空白鍵可以是提示嗎」：作答中按空白鍵＝按「💡 提示／暗示」那顆（規則完全一樣）；按住不放只算一次，頁面不跟著捲
+  let spHeld = false;
+  const isSp = (e) => e.key === " " || e.key === "Spacebar";
+  const covered = () => {   // 上面蓋著整頁的視窗：不算在作答
+    for (let x = document.elementFromPoint(innerWidth / 2, innerHeight / 2); x && x !== document.body && x !== document.documentElement; x = x.parentElement) {
+      if (getComputedStyle(x).position !== "fixed" || x.contains(cur.box)) continue;
+      const r = x.getBoundingClientRect(); if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.85) return true;
+    }
+    return false;
+  };
+  document.addEventListener("keydown", (e) => {
+    if (!isSp(e) || e.defaultPrevented) return;
+    if (e.repeat) { if (spHeld) e.preventDefault(); return; }
+    spHeld = false;
+    const P = cur, t = e.target;
+    if (!P || !P.box || !P.onKey || !P.hint || P.paused || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;   // 意見箱等輸入框：照常打空白
+    if (t && t.matches && t.matches("button:focus-visible, a:focus-visible, [role=button]:focus-visible")) return;   // 用 Tab 選到別的按鈕：照原本的
+    const b = P.box.querySelector(".pr-hnt"); if (!b || b.disabled || !b.getClientRects().length || covered()) return;
+    if (P.locked) { if (!t || t === document.body) { e.preventDefault(); spHeld = true; } return; }   // 剛答完、還在念：不提示，只擋住捲頁
+    e.preventDefault(); spHeld = true; b.click();
+  });
+  document.addEventListener("keyup", (e) => { if (isSp(e) && spHeld) { spHeld = false; e.preventDefault(); } });   // 剛點過的按鈕不要又被空白鍵按一次
   // 打字時還在中文輸入法：提醒先切換成英文（和單字王一樣）
   document.addEventListener("keydown", (e) => {
     if (!cur || !cur.box || !(e.isComposing || e.key === "Process")) return;
