@@ -1150,8 +1150,15 @@
     btn.classList.add("gw-bd");
     btn.classList.remove("ok", "mid", "low");
     if (rate == null) { btn.classList.remove("gw-pr"); btn.innerHTML = ICON + '<span class="gw-bd-l">學習成長</span>'; return; }
-    const p = Math.max(0, Math.min(100, Math.round(rate * 100)));
-    btn.classList.add(rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
+    let p = Math.max(0, Math.min(100, Math.round(rate * 100)));
+    try {   // ELESIM_20261227 國小：地圖今天走的那一天還有站沒做完，就不寫 100%（四站各 25%）
+      if (localStorage.getItem('cnnDeck') === 'ele') {
+        const M = (JSON.parse(localStorage.getItem((((document.querySelector('script[data-ver]') || {}).dataset || {}).ver || 'jhvocab-game') + ':cnnread') || '{}') || {}).lmap || {}, s = ((M.L || {})[`${(M.cur || {}).d}|${(M.cur || {}).l}`] || {}).s || {}, D0 = new Date().toDateString();
+        const n = Math.max(0, ...Object.keys(s).filter(k => /^(spk|stw|rev|rq)\d$/.test(k) && new Date(+s[k]).toDateString() === D0).map(k => +k.slice(-1)));
+        if (n && (M.cur || {}).d === 'ele') p = Math.min(p, 25 * ['spk', 'stw', 'rev', 'rq'].filter(k => s[k + n] || (k === 'spk' && s['rq' + n])).length);
+      }
+    } catch (e) { /* */ }
+    btn.classList.add(p < 100 && rate >= 1 ? "mid" : rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
     btn.classList.add("gw-pr"); btn.style.setProperty("--p", p);
     btn.innerHTML = `<span class="gw-bd-g">${ICON}</span><span class="gw-bd-l">今天</span><span>${p}%</span>`;   // 小統計圖：看得出這裡點開是學習成長（2026-12-17 使用者：不要字，太占空間）
     btn.title = `學習成長：今天執行率 ${p}%（點開看每天新學、複習和累積單字量）`;
