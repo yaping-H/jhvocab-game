@@ -11,6 +11,7 @@
   if (window.Report) return;
   const API = 'https://wordshu-report.s41335.workers.dev/report';
   /*ui1222*/ const DRAFT = 'jhvocab:rpDraft', ADM = 'jhvocab:rpAdmin';
+  const FUD = 'jhvocab:rpFuDraft';
   const DID = 'jhvocab:rpDid', INB = 'jhvocab:rpInbox', SENT = 'jhvocab:rpSent', MINE = 'jhvocab:rpMine';   // 12-23 回覆用
   const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* */ } return null; };
   const day = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);   // 台灣日期
@@ -30,10 +31,18 @@
     const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '・主畫面App' : '';
     return `${kind}・${br}${app}・${innerWidth}×${innerHeight}`;
   }
+  // RPU1_20261227 幫手試用：練習中送的回報看不出是哪一題 → 帶上哪一組、哪一種練習、第幾題、哪個字
+  function spot() {
+    const vis = q => [...document.querySelectorAll(q)].find(o => o.getClientRects().length), tx = o => o ? o.textContent.replace(/[🔧✏️]/gu, '').replace(/\s+/g, ' ').trim() : '';
+    const pr = vis('.pr');
+    if (pr) return [tx(pr.querySelector('.pr-ttl')), tx(pr.querySelector('.pr-head > span:last-child')), tx(pr.querySelector('.pr-word'))];
+    if (vis('.cnr-play #cnrWord')) { const n = document.getElementById('cnrName'), g = /現在：([^）]+)/.exec(n && n.title || ''); return [g ? g[1] : '', tx(vis('.cnr-st.on')), tx(document.getElementById('cnrProg')), tx(document.getElementById('cnrWord'))]; }
+    const gr = vis('.gr-bar'); return gr ? [tx(gr.nextElementSibling)] : [];
+  }
   function page() {
     const tab = document.querySelector('.cnr-tabs [data-tab].primary');
     const home = !!document.getElementById('startBtn'), h = home ? null : document.querySelector('#app h2, main h2');
-    const bits = [home ? '首頁' : '', tab && tab.textContent.trim(), h && h.textContent.trim()].filter(Boolean).map(s => s.slice(0, 40));
+    const bits = [home ? '首頁' : '', tab && tab.textContent.trim(), h && h.textContent.trim(), ...spot()].filter(Boolean).map(s => s.slice(0, 40));
     return (bits.length ? bits.join('／') + '｜' : '') + location.pathname + location.hash;
   }
   // 這台的裝置碼：第一次隨機產生 128 位元，之後沿用（只用來收管理員回覆）
@@ -68,6 +77,12 @@
 #rpBox button:disabled { opacity:.5; }
 #rpBox .rp-msg { margin-top:8px; font-size:14px; min-height:1em; }
 #rpBox .rp-msg.err { color:#c0392b; } #rpBox .rp-msg.ok { color:#1e8449; font-weight:700; }
+#rpBox .rp-card { max-height:100%; overflow-y:auto; box-sizing:border-box; }
+#rpBox .rp-card > .rp-row:last-child { position:sticky; bottom:-16px; background:#fff; margin:6px -16px -16px; padding:8px 16px 14px; }
+#rpBox.tight { align-items:flex-start; padding-top:10px; padding-bottom:10px; }
+#rpBox.tight .rp-card > textarea { min-height:84px; }
+#rpBox .rp-ok1 { text-align:center; padding:10px 0 4px; }
+#rpBox .rp-ok1 b { display:block; font-size:22px; color:#1e8449; margin-bottom:6px; }
 #rpBox .rp-tip { color:#777; font-size:13px; margin:0 0 8px; }
 #rpHome { display:block; margin:10px auto 0; background:none; border:1px solid #c9d6ee; border-radius:10px; padding:6px 14px; font:700 14px sans-serif; color:#2f5fa8; cursor:pointer; }
 #rpAdmin { margin:14px auto; max-width:640px; text-align:left; }
@@ -155,9 +170,21 @@
     const b = boxNow(), t = e.target, own = t && t.closest && t.closest('#rpBox, #rpAdmin textarea');
     if (!b && !own) return;
     e.stopImmediatePropagation();
+    if (b && k === 'keydown' && e.key === 'Escape' && !e.isComposing && e.keyCode !== 229) {   // Esc：先關放大的圖，再關意見箱（打到一半的字會留著）
+      const g = document.getElementById('rpBig'), x = b.querySelector('.rp-no'); if (g) g.remove(); else if (x) x.click(); return;
+    }
     if (!own && k === 'keydown' && !e.ctrlKey && !e.metaKey && !e.altKey) refocus(b);
   }, true));
   document.addEventListener('focusin', e => { const b = boxNow(); if (b && e.target.closest && !e.target.closest('#rpBox, #rpBig')) refocus(b); }, true);
+  // 手機鍵盤跳出來時，視窗縮在看得到的範圍裡（送出鍵才不會被蓋住）
+  function fitBox(b) {
+    const v = window.visualViewport;
+    const f = () => {
+      if (!b.isConnected) { if (v) { v.removeEventListener('resize', f); v.removeEventListener('scroll', f); } window.removeEventListener('resize', f); return; }
+      const h = v ? v.height : innerHeight; b.style.bottom = 'auto'; b.style.top = (v ? v.offsetTop : 0) + 'px'; b.style.height = h + 'px'; b.style.boxSizing = 'border-box'; b.classList.toggle('tight', h < 640);
+    };
+    if (v) { v.addEventListener('resize', f); v.addEventListener('scroll', f); } window.addEventListener('resize', f); f();
+  }
   let frz = 0;
   function freeze() {
     if (frz) return;
@@ -177,21 +204,28 @@
     frz = setInterval(step, 250); step();
   }
 
+  function thanks(box, more) {
+    const c = box.querySelector('.rp-card'); if (!c) return;
+    c.innerHTML = `<div class="rp-ok1"><b>✅ 已收到，謝謝！</b>${more ? `<p class="rp-tip" style="color:#c0392b">${esc(more)}</p>` : ''}<p class="rp-tip">管理員回覆時，頁面最上面會出現提示。</p></div><div class="rp-row" style="justify-content:center"><button type="button" class="rp-no rp-go">關閉</button></div>`;
+    const x = c.querySelector('.rp-no'); x.onclick = () => box.remove(); x.focus();
+    setTimeout(() => box.remove(), more ? 8000 : 4000);
+  }
+
   /* ---------- 展開打字 ---------- */
   function open(write) {
     if (document.getElementById('rpBox')) return;
     if (!write && unread()) return openInbox();   // 有新回覆：先看回覆
-    const a = acct(), ni = inboxItems().length;
+    const a = acct(), ni = inboxItems().length, pg = page(), at = pg.split('｜').slice(0, -1).join('｜');   // 打開那一刻在哪一題
     const box = document.createElement('div'); box.id = 'rpBox';
     box.innerHTML = `<div class="rp-card" role="dialog" aria-label="回報問題">
       <h3>📮 回報問題</h3>
       ${ni ? `<button type="button" class="rp-inb">📬 看管理員的回覆（${ni}）</button>` : ''}
-      <p class="rp-tip">哪裡怪怪的、哪個字不對、哪個按鈕按不了，都可以寫。會一起送出：${a ? '你的代號' : '（訪客）'}、現在這一頁、${esc(dev().split('・').slice(0, 2).join('・'))}。</p>
+      <p class="rp-tip">哪裡怪怪的、哪個字不對、哪個按鈕按不了，都可以寫。會一起送出：${a ? '你的代號' : '（訪客）'}、現在這一頁${at ? '（' + esc(at) + '）' : ''}、${esc(dev().split('・').slice(0, 2).join('・'))}。</p>
       <textarea maxlength="1000" placeholder="例如：今日任務第 3 組，按「下一題」沒反應"></textarea>
       <div class="rp-msg"></div>
       <div class="rp-row"><span class="rp-n">0 / 1000</span><button type="button" class="rp-no">取消</button><button type="button" class="rp-go">送出</button></div>
     </div>`;
-    fsHost().appendChild(box); freeze();
+    fsHost().appendChild(box); fitBox(box); freeze();
     const ta = box.querySelector('textarea'), n = box.querySelector('.rp-n'), msg = box.querySelector('.rp-msg'), go = box.querySelector('.rp-go');
     ta.value = LS(DRAFT) || '';
     const cnt = () => { n.textContent = ta.value.length + ' / 1000'; };
@@ -207,12 +241,11 @@
       go.disabled = true; go.textContent = '送出中…'; msg.className = 'rp-msg'; msg.textContent = '';
       const ac = acct();
       try {
-        const r = await call({ act: 'send', text, did: did(), pw: ac ? ac.pw : undefined, meta: { id: ac ? ac.id : '', site: site(), page: page(), dev: dev(), ua: navigator.userAgent } });
+        const r = await call({ act: 'send', text, did: did(), pw: ac ? ac.pw : undefined, meta: { id: ac ? ac.id : '', site: site(), page: pg, dev: dev(), ua: navigator.userAgent } });
         if (!r.ok) throw new Error(r.status === 429 ? 'limit' : 'fail');
         LS(SENT, 1); if (r.j.rid) LS(MINE, [r.j.rid].concat(LS(MINE) || []).slice(0, 50));   // 記住這台送過哪幾則（收回覆用）
         LS(DRAFT, null); ta.value = '';
-        msg.className = 'rp-msg ok'; msg.textContent = '已收到，謝謝！';
-        setTimeout(close, 1400);
+        thanks(box, '');
       } catch (e) {
         msg.className = 'rp-msg err'; msg.textContent = e.message === 'limit' ? '今天送太多次了，明天再試' : '送出失敗，請稍後再試';
         go.disabled = false; go.textContent = '送出';
@@ -270,7 +303,7 @@
     const old = document.getElementById('rpBox'); if (old) old.remove();
     const nn = document.getElementById('rpNote'); if (nn) nn.remove();
     const box = document.createElement('div'); box.id = 'rpBox';
-    fsHost().appendChild(box); freeze();
+    fsHost().appendChild(box); fitBox(box); freeze();
     const close = () => { box.remove(); dots(); };
     box.addEventListener('click', e => { if (e.target === box) close(); });
     const draw = () => {
@@ -291,6 +324,9 @@
       box.querySelector('.rp-write').onclick = () => { box.remove(); open(true); };
       box.querySelectorAll('.rp-th').forEach(th => {
         const rid = th.dataset.rid, msg = th.querySelector('.rp-msg'), fu = th.querySelector('.rp-fu'), ta = fu.querySelector('textarea'), again = th.querySelector('.rp-again'), ok = th.querySelector('.rp-ok');
+        ta.value = (LS(FUD) || {})[rid] || '';   // 追問打到一半關掉：草稿留著
+        const keep = v => { const d = LS(FUD) || {}; if (v) d[rid] = v; else delete d[rid]; LS(FUD, Object.keys(d).length ? d : null); };
+        ta.oninput = () => keep(ta.value);
         const bad = t => { msg.className = 'rp-msg err'; msg.textContent = t; };
         if (ok) ok.onclick = async () => {
           ok.disabled = true;
@@ -306,7 +342,7 @@
           again.disabled = true; again.textContent = '送出中…';
           const r = await call({ act: 'followup', rid, text, ...who() }).catch(() => null);
           if (!r || !r.ok) { again.disabled = false; again.textContent = '送出'; return bad(r && r.j.error === 'too many' ? '這則已經聊很多了，請寫新的回報' : r && r.status === 429 ? '今天送太多次了，明天再試' : '送出失敗，請稍後再試'); }
-          await checkInbox(true); draw();
+          keep(''); await checkInbox(true); draw();
           const m2 = box.querySelector(`.rp-th[data-rid="${CSS.escape(rid)}"] .rp-msg`); if (m2) { m2.className = 'rp-msg ok'; m2.textContent = '已送出，管理員會看到'; }
         };
       });
