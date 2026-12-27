@@ -93,7 +93,7 @@
   const fwId = id => Object.keys(FW).find(k => id > FW[k].id[0] && id < FW[k].id[1]) || '', fwSid = s => Object.keys(FW).find(k => String(s || '').includes(FW[k].sid)) || '';
   const fwX = w => { if (isF(w)) for (const k in FW) { const e = deckWordIn(k, w); if (e) return { k, ...e }; } return null; };
   const fwShow = w => { const e = fwX(w), x = e && e.x; return !x ? esc(w) : `<span class="fw"${x.g ? ` style="color:${FW[e.k].col[x.g]}"` : ''}>${esc(x.s || x.c || x.w)}</span>`; };   // 名詞連冠詞：der 藍、die 紅、das 綠
-  const fwSay = w => { const e = fwX(w); if (e && e.au) playMp3(e.au); };
+  const fwSay = w => { const e = fwX(w); if (e && e.au) return playMp3(e.au, 1); };
   const fwMean = k => { try { return localStorage.getItem(k + 'Mean') === 'en' ? 'en' : 'zh'; } catch (e) { return 'zh'; } };
   const fwToks = t => (String(t || '').match(/[\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+/gu) || []).map(x => [x, /\p{L}/u.test(x) ? x.toLowerCase() : '']);
   const fwWords = t => fwToks(t).filter(x => x[1]).map(x => x[1].replace(/ß/g, 'ss').replace(/[’']/g, ''));
@@ -718,11 +718,11 @@
     localStorage.setItem(RK, JSON.stringify(m));
     curRate = v;
   }
-  function playMp3(url) {
+  function playMp3(url, wd) {   // wd：這是單字的錄音，乘上「單字速度」（SPDW_20261227）
     return new Promise(res => {
       try { if (curAudio) curAudio.pause(); } catch (e) { /* */ }
       const a = curAudio = new Audio(url);
-      a.preservesPitch = true; a.playbackRate = curRate;
+      a.preservesPitch = true; a.playbackRate = Math.max(0.5, Math.min(2, curRate * (wd ? (() => { try { return wspGet(); } catch (e) { return 1; } })() : 1)));
       a.onended = () => res(true); a.onerror = () => res(true); a.onpause = () => res(true);
       a.play().catch(() => res(true));
     });
@@ -966,7 +966,7 @@
   function screenDeck(did, target, onDone, pre, pack) {
     const d = deckInfo().find(x => x.id === did);
     const list = pre || (d ? fillFrom(did, d.leftW, pack).slice(0, target * 5) : []);
-    const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(/^https?:/.test(x.a || '') ? x.a : d.audio + (x.a || x.w + '.mp3'));   // 國中：單字王的錄音
+    const sayX = x => x.j ? (Speech.stop(), Speech.word({ id: x.j, w: x.w })) : playMp3(/^https?:/.test(x.a || '') ? x.a : d.audio + (x.a || x.w + '.mp3'), 1);   // 國中：單字王的錄音
     if (!list.length) { toast(pre ? '這一段都篩完了' : '這個字庫都篩完了'); return; }
     const unknown = [], known = [], hist = [];
     let i = 0, closed = false;
@@ -3605,7 +3605,7 @@
     if (sp && sp.lm) lmRdkAdd(sp, me, () => spkH);   // FX7_RDS1_20261226 只有從學習地圖進來才有
     const fsb = document.getElementById('cvFs'), capF = document.getElementById('cvCapF');
     if (fsb) fsb.onclick = () => fsToggle(document.getElementById('cvBox'));
-    if (capF) capF.onclick = e => { const w = e.target.closest('.cv-w'); if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, () => { draw(); capDraw(cur); }); };
+    if (capF) capF.onclick = e => { const w = e.target.closest('.cv-w'); if (w) try { if (spkH && spkH.tap) spkH.tap(+w.closest('.cv-s').dataset.i); } catch (e2) { /* */ } if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, () => { draw(); capDraw(cur); }); };
     const capDraw = i => { if (!capF) return; const s = d.sents[i]; k = 0; capF.innerHTML = s ? `<div class="cv-s" data-i="${i}"><div><div class="cv-en">${sentHtml(s)}</div><div class="cv-zh">${esc(s[4])}</div></div></div>` : ''; };
     // 字幕大小拉桿（每台裝置記住；「還原」回到預設）
     const fsz = document.getElementById('cvFsz'), FSK = 'cnnSubSize';
@@ -3625,7 +3625,7 @@
         return;
       }
       const w = e.target.closest('.cv-w');
-      if (w) vidPop(d, +w.closest('.cv-s').dataset.i, w, draw);
+      if (w) { try { if (spkH && spkH.tap) spkH.tap(+w.closest('.cv-s').dataset.i); } catch (e) { /* */ } vidPop(d, +w.closest('.cv-s').dataset.i, w, draw); }   // TAP1_20261227 跟讀中點字：先停下來，念的字不會被錄進去
     };
     // 播到哪一句就標起來
     let cur = -1, curK = null, spLT = -1, spLN = 0, spLP = false;   // SPK2_20261226 上一次的時間：跳過去的不算播完
@@ -3705,6 +3705,8 @@
   .spk-b { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
   .spk-b button { border:0; border-radius:12px; font:inherit; font-size:16px; font-weight:700; padding:9px 14px; cursor:pointer; background:#fff; color:#1d2433; }
   .spk-b button.main { background:#2f6fe4; color:#fff; font-size:18px; padding:10px 22px; }
+  #cvBox .spk-p .spk-b.spk-bi.spk-bi button, .spk-p .spk-b.spk-bi.spk-bi button { font-size:18px; padding:11px 20px; min-height:48px; white-space:nowrap; } #cvBox .spk-p .spk-b.spk-bi.spk-bi button.main, .spk-p .spk-b.spk-bi.spk-bi button.main { font-size:20px; padding:11px 24px; }   /* BIG1_20261227 */
+  @media (max-width:480px), (max-height:480px) { #cvBox .spk-p .spk-b.spk-bi.spk-bi, .spk-p .spk-b.spk-bi.spk-bi { gap:8px; flex-wrap:nowrap; } #cvBox .spk-p .spk-b.spk-bi.spk-bi button, .spk-p .spk-b.spk-bi.spk-bi button { font-size:16px; padding:9px 14px; min-height:46px; } #cvBox .spk-p .spk-b.spk-bi.spk-bi button.main, .spk-p .spk-b.spk-bi.spk-bi button.main { font-size:17px; padding:9px 16px; } }
   .spk-mic { display:inline-block; animation:spkPulse 1s ease-in-out infinite; }
   @keyframes spkPulse { 50% { transform:scale(1.35); } }
   .spk-pass { color:#8ce99a; font-weight:800; font-size:19px; }
@@ -3976,13 +3978,17 @@
     const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'spk-tg'; tg.id = 'spkTg';
     const p = document.createElement('div'); p.className = 'spk-p'; p.id = 'spkP'; p.hidden = true;
     box.appendChild(tg); box.appendChild(p);
+    const ctlV = () => { const c = p.closest('.cnr-vid') || box; return c.querySelector('video'); };   // BIG1_20261227 開場時把播放列藏起來，免得被兩顆鈕壓住
+    const ctlBack = () => { const v = ctlV(); if (v && v.dataset.ctlh) { delete v.dataset.ctlh; v.controls = true; } };
+    const ctlHide = () => { const v = ctlV(); if (v && v.controls) { v.dataset.ctlh = '1'; v.controls = false; } };
+    try { new MutationObserver(() => { if (p.hidden) ctlBack(); }).observe(p, { attributes: true, attributeFilter: ['hidden'] }); } catch (e) { /* */ }
     const S = { on: !!(sp && sp.tv) || localStorage.getItem(SPK_KEY) !== '0', active: false, k: 0, fails: 0, rec: null, gen: 0, passed: 0, coins: 0, silent: 0, mine: null, recUsed: false, noSR: spkDeaf };
     const alive = g => me === tok && box.isConnected && (g == null || g === S.gen);
     const drawTg = () => { tg.textContent = S.on ? '🎤 跟讀：開' : '🎤 跟讀：關'; tg.classList.toggle('on', S.on); };
     const stopRec = () => { const r = S.rec; S.rec = null; if (r && SPK_IOS) spkLet(r); else if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* */ } } };
     const halt = () => { S.gen++; S.active = false; clearTimeout(S.autoT); stopRec(); recOff(); if (sp) sp.stopped = false; };
     const sentEl = i => sents.querySelector(`.cv-s[data-i="${i}"]`);
-    const show = (html, mini) => { p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html;
+    const show = (html, mini) => { ctlBack(); p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html;
       p.style.left = p.style.top = ''; if (mini) { const b = document.getElementById('spkTg'); if (b && b.offsetWidth) { p.style.left = b.offsetLeft + b.offsetWidth + 6 + 'px'; p.style.top = b.offsetTop + (b.offsetHeight - 32) / 2 + 'px'; } } };   // MAPFIX_20261224
     const enHtml = (i, hit) => {
       if (!hit) return esc(d.sents[i][3]);
@@ -4005,6 +4011,7 @@
       barE.classList.toggle('ok', !left);
       if (!barE.firstChild) { barE.innerHTML = '<div class="t"><span></span><span class="bb"><button type="button" data-b="skip" hidden>⏭ 跳過</button>' + (sp && sp.lm ? '<button type="button" class="rd" data-b="read">📖 閱讀</button>' : '') + '</span></div><div class="g"><i></i></div>'; barE.onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'skip') return barSkip(); halt(); lmHop(sp.lm.d, sp.lm.l, sp.v.no, 'rq'); }; }
       barE.querySelector('span').innerHTML = left ? `還剩 <b>${left}</b> 句` : '✓ 全部念完了';
+      if (!barE.querySelector('.spd')) { const sb = document.createElement('button'); sb.type = 'button'; sb.className = 'spd'; sb.onclick = e => { e.stopPropagation(); spdMenu(sb); }; const bb = barE.querySelector('.bb'); if (bb) { bb.prepend(sb); spdSync(); } }   // SPDW_20261227
       barE.querySelector('[data-b="skip"]').hidden = st !== 'a';   // 換你念的時候，影片上已經有「跳過」
       barE.querySelector('i').style.width = Math.round((n - left) / n * 100) + '%';
     };
@@ -4017,9 +4024,9 @@
     const kAt = () => sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0;   // 上次念到的那一句
     const who = i => d.sents[i][7] ? `<div class="spk-who">${esc(d.sents[i][7])}</div>` : '';
     const intro = () => (hgSettle(), show(/^sh_(el|de)short/.test(id) ? `<div class="spk-st" style="font-size:22px"><b>🎤 聽一句，念一句</b></div>
-      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只聽</button></div>${autoBox()}`   /* ELESIM_20261227 國小：說明只留一句 */
+      <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">只聽不說</button></div>${autoBox()}`   /* ELESIM_20261227 國小：說明只留一句 */
       : `<div class="spk-st"><b>🎤 口說跟讀</b>：每句播完換你念，念對了自動下一句${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：念完 1 支影片算 1、只看影片或純聽讀 1 篇算 0.5，滿 ${HG_PER} 得 1 份` : ''}</div>
-      <div class="spk-b"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">${tdpAud(d) ? '純聽讀' : '只看影片'}</button></div>${autoBox()}`));
+      <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始跟讀</button><button data-s="watch">${tdpAud(d) ? '純聽讀' : '只看影片'}</button></div>${autoBox()}`), ctlHide());
     // 播一句：從這句開頭播到結尾（多留 0.2 秒，不超過下一句），停住
     async function playSeg(g) {
       if (!player) await Promise.race([playerReady, sleep(8000)]);
@@ -4365,7 +4372,7 @@
       if (cb) { spkCueK = cb.dataset.cue; try { localStorage.setItem('spkIosCue', spkCueK); } catch (er) { /* */ } spkIosN.ok = spkIosN.no = 0; stopRec(); clearTimeout(S.autoT); S.gen++; S.fails = 0; spkDeaf = S.noSR = false; S.mute = 0; return step(S.gen, false); }   // 換一種提示音：計數歸零，同一句再念
       const b = e.target.closest('[data-s]'); if (!b) return;
       const a = b.dataset.s, i = idx[S.k];
-      if (a === 'go') return start(kAt());   // 學習地圖：從上次念到的那一句接著
+      if (a === 'go') { const kt = S.kTap == null ? -1 : idx.indexOf(S.kTap); S.kTap = null; return start(kt >= 0 ? kt : kAt()); }   // TAP1_20261227 點過字：從那一句開始   // 學習地圖：從上次念到的那一句接著
       if (a === 'restart') return start(0);
       if (a === 'tvback') { halt(); spMode = null; return toList('', 'today'); }
       if (a === 'tvlearn') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.tv = false; sp.stopped = true; spEnd(sp, me); } return; }
@@ -4442,10 +4449,29 @@
     };
     drawTg();
     if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(kAt()); }, 300); else { S.k = kAt(); bar('t'); intro(); } } else if (sp && sp.lm) { S.k = kAt(); bar('t'); intro(); }   // SPK2_20261226 地圖：跟讀關著也先給兩個按鈕選   // 學習地圖：從上次念到的那一句接著
-    return { busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idx.slice(), did: d.id };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
+    return { tap: si => { S.kTap = si; if (S.active) { halt(); intro(); } }, busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idx.slice(), did: d.id };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
   }
 
   // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
+  // TAP1_20261227 點字念的聲音：字庫有錄音用錄音，沒有才用裝置語音；went、boxes 這種念畫面上那個字；lang 不是英文（例如 de-DE）就用那個語言的語音
+  async function tapSay(surf, l, lang, fw) {
+    try { Speech.stop(); } catch (e) { /* */ }
+    if (isF(l)) { try { await fwSay(fw && fw.w); } catch (e) { /* */ } return true; }   // 德文等：播字庫自己的錄音（ELD1）
+    const sp = wspGet(), sf = String(surf || '').trim().replace(/^[^\p{L}]+|[^\p{L}'’]+$/gu, ''), lg = String(lang || 'en');
+    const tts = t => {
+      if (/^en/i.test(lg) || !window.speechSynthesis) return Speech.say(t, 0.85 * sp);
+      return new Promise(res => { try { const u = new SpeechSynthesisUtterance(t); u.lang = lg; const v = speechSynthesis.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith(lg.slice(0, 2).toLowerCase())); if (v) u.voice = v; u.rate = 0.85 * sp; u.onend = u.onerror = () => res(true); speechSynthesis.speak(u); setTimeout(() => res(true), 2500 + t.length * 250); } catch (e) { res(true); } });
+    };
+    try {
+      if (!/^en/i.test(lg)) return await tts(sf || l);
+      if (sf && sf.toLowerCase() !== String(l || '').toLowerCase()) return await tts(sf);   // 詞形變化：念畫面上的字
+      let w = null; try { w = deckWord(String(l || '').toLowerCase()) || deckWord(l); } catch (e) { w = null; }
+      if (w && w.j) return await Speech.word({ id: w.j, w: w.w }, 1);
+      if (w && w.au && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) return await playMp3(w.au, 1);
+      if (w && w.id && !w.tts) return await Speech.word(w, 1);
+      return await tts(sf || l);
+    } catch (e) { return false; }
+  }
   function vidPop(d, si, anchor, redraw) {
     const old = document.getElementById('cnrPop');
     if (old) {
@@ -4459,6 +4485,7 @@
     const g = (s[5] || []).find(x => { const t = x[0].toLowerCase(); return t === l || t === surf.toLowerCase() || t.split(' ').includes(surf.toLowerCase()); });
     const inMine = isF(l) || allW().some(x => x.w === l) || ((window.CNN && window.CNN.known) || []).includes(l);
     try { if (player && player.pauseVideo) player.pauseVideo(); } catch (e) { /* */ }
+    try { if (player && player.seekTo) player.seekTo(s[1], true); } catch (e) { /* */ }   // TAP1_20261227 位置跳到這一句（不念整句）；按播放就從這一句開始
     const el = document.createElement('div');
     el.id = 'cnrPop'; el.className = 'cnr-pop cv-pop'; el._anchor = anchor;
     el.innerHTML = `<b>${isF(l) ? fwShow(w.w) : esc(l)}</b> <span class="muted">${w.kk ? esc(kkS(w.w || l, w.kk)) : ''}</span>
@@ -4468,10 +4495,10 @@
       ${inMine ? '<button class="btn" disabled>✓ 已在生字裡</button>' : w.id ? '<button class="btn primary" data-a="add">＋ 加入生字</button>' : ''}
       <button class="btn" data-a="x">關閉</button></div>`;
     anchor.closest('.cv-s').appendChild(el);
-    try { Speech.stop(); isF(l) ? fwSay(w.w) : Speech.say(l, 0.85); } catch (e) { /* */ }   // 點字：先念一次
+    tapSay(surf, l, d.lang, w);   // TAP1_20261227 點字：只念這個字
     el.onclick = e => {
       const a = e.target.closest('button'); if (!a) return;
-      if (a.dataset.a === 'say') { Speech.stop(); isF(l) ? fwSay(w.w) : Speech.say(l, 0.85); }
+      if (a.dataset.a === 'say') tapSay(surf, l, d.lang, w);
       if (a.dataset.a === 'x') el.remove();
       if (a.dataset.a === 'add') {
         const st = load();
@@ -5843,7 +5870,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   // 念單字：AI 預錄音檔；練習室把這個字設成「電腦語音」的就用系統語音
   function sayW(w) {
     if (w.j) return Speech.word({ id: w.j, w: w.w }, curRate);   // 國中的字：單字王原本的錄音
-    if (w.au && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) return playMp3(w.au);   // 字庫的字：字庫附的發音
+    if (w.au && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) return playMp3(w.au, 1);   // 字庫的字：字庫附的發音
     if (w.tts && window.speechSynthesis) return Speech.say(w.w, 0.85 * ((S() || {}).speed || 1) * curRate);
     return Speech.word(w, curRate);
   }
@@ -7156,7 +7183,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 .sp-w i{position:absolute;right:6px;top:6px;font-style:normal}
 .sp-w.on{border-color:#ffb300;background:#fff6d6;transform:scale(1.06);box-shadow:0 0 0 3px rgba(255,179,0,.25)}
 .sp-vid #topbar{display:none}
-.sp-vid #cvTitle{display:flex;align-items:center;gap:8px}#spSpd{background:#fff;color:#1d2433;border:2px solid #c9cfdb;box-shadow:none;padding:7px 12px}#cvTitle #spSpd~#spNx,#cvTitle #spSpd~#spFs{margin-left:6px!important}.tdp-hd #spSpd{font-size:16px;padding:7px 12px;min-height:40px;border-radius:999px}.sp-spdm{position:fixed;z-index:2147483000;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;min-width:150px}.sp-spdm .sp-spdh{font-size:13px;color:#6b7385;padding:4px 10px 6px}.sp-spdm button{border:0;background:none;text-align:left;font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;cursor:pointer;color:#1d2433}.sp-spdm button.on{background:#e7f0ff;font-weight:800;color:#1c5fd6}.sp-spdm button:hover{background:#f1f3f8}.sp-fsb{margin-left:auto;flex:none;border:0;background:#2f6fe4;color:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(47,111,228,.35)}
+.sp-vid #cvTitle{display:flex;align-items:center;gap:8px}#spSpd{background:#fff;color:#1d2433;border:2px solid #c9cfdb;box-shadow:none;padding:7px 12px}#cvTitle #spSpd~#spNx,#cvTitle #spSpd~#spFs{margin-left:6px!important}.tdp-hd #spSpd{font-size:16px;padding:7px 12px;min-height:40px;border-radius:999px}.sp-spdm{position:fixed;z-index:2147483000;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;min-width:150px}.sp-spdm .sp-spdh{font-size:13px;color:#6b7385;padding:4px 10px 6px}.sp-spdm .sp-spdr{display:flex;flex-wrap:wrap;gap:4px;max-width:270px;padding:0 4px 6px}.sp-spdm .sp-spdr button{padding:7px 9px;font-size:15px;border:1px solid #dde2ee;text-align:center;min-width:48px}#spkBar .spd{border:1px solid #c9cfdb;background:#fff;color:#1d2433;border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;margin-right:6px}.sp-spdm button{border:0;background:none;text-align:left;font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;cursor:pointer;color:#1d2433}.sp-spdm button.on{background:#e7f0ff;font-weight:800;color:#1c5fd6}.sp-spdm button:hover{background:#f1f3f8}.sp-fsb{margin-left:auto;flex:none;border:0;background:#2f6fe4;color:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(47,111,228,.35)}
 .sp-full .cv-play > .cnr-back{display:none}.sp-full #cvTitle{position:fixed;right:6px;top:6px;z-index:9;margin:0}.sp-full #cvTitle{font-size:0}.sp-full .sp-fsb{font-size:16px;padding:9px 16px;background:rgba(0,0,0,.72);color:#fff;border:2px solid rgba(255,255,255,.85)}
 .sp-full .cv-play{padding-top:0;margin-top:0}.sp-full .cv-fs,.sp-full .cv-play > .cv-bar{display:none!important}
 .sp-vid.sp-full .cv-play #cvBox{height:62vh;border-radius:0}.sp-vid.sp-full .cv-play .sp-words{top:62vh}
@@ -7387,7 +7414,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   const SPDK = 'spRate', SPDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   const spdGet = () => { const r = +localStorage.getItem(SPDK); return r >= 0.5 && r <= 2 ? r : 1; };
   const spdTxt = r => String(r) + '×';
-  function spdSync() { const b = document.getElementById('spSpd'); if (b) b.textContent = '速度 ' + spdTxt(spdGet()); }   // SPD2_20261227 手機也寫幾倍
+  const WSPS = [0.6, 0.8, 1, 1.2, 1.4];   // SPDW_20261227 單字速度：和單字頁設定的「單字速度」同一個值
+  const wspGet = () => { try { const r = +((Store.data.settings || {}).speed); return r >= 0.5 && r <= 2 ? r : 1; } catch (e) { return 1; } };
+  const wspSet = r => { try { Store.data.settings.speed = r; Store.save(); } catch (e) { /* */ } };
+  function spdSync() { document.querySelectorAll('#spSpd, #spkBar .spd').forEach(b => { b.textContent = '速度 ' + spdTxt(spdGet()); }); }   // SPD2_20261227 手機也寫幾倍
   function spdPlace() {   // SPD2_20261227 窄螢幕：放在句子上面那一排（和「下一段」同一排），不蓋住影片上的「第 N 句・先聽」
     const b = document.getElementById('spSpd'), ss = document.getElementById('cvSents'); if (!b || !ss || innerWidth >= 520) return;
     let hd = ss.querySelector('.tdp-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center'; ss.prepend(hd); }
@@ -7402,10 +7432,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   function spdMenu(b) {
     const old = document.getElementById('spSpdM'); if (old) { old.remove(); return; }
     const m = document.createElement('div'); m.id = 'spSpdM'; m.className = 'sp-spdm'; const cur = spdGet();
-    m.innerHTML = '<div class="sp-spdh">跟讀影片的速度</div>' + SPDS.map(r => `<button type="button" data-r="${r}" class="${r === cur ? 'on' : ''}">${r === cur ? '✓ ' : ''}${spdTxt(r)}${r === 1 ? '（正常）' : ''}</button>`).join('');
+    const cw = wspGet();   // SPDW_20261227
+    m.innerHTML = '<div class="sp-spdh">🎬 句子（影片、跟讀）</div><div class="sp-spdr">' + SPDS.map(r => `<button type="button" data-r="${r}" class="${r === cur ? 'on' : ''}">${spdTxt(r)}</button>`).join('') + '</div>'
+      + '<div class="sp-spdh">🔤 單字（點字念的、閃卡）</div><div class="sp-spdr">' + WSPS.map(r => `<button type="button" data-w="${r}" class="${Math.abs(r - cw) < 0.01 ? 'on' : ''}">${spdTxt(r)}</button>`).join('') + '</div>';
     document.body.appendChild(m);
-    const R = b.getBoundingClientRect(); m.style.top = Math.round(R.bottom + 6) + 'px'; m.style.left = Math.round(Math.max(6, Math.min(innerWidth - m.offsetWidth - 6, R.right - m.offsetWidth))) + 'px';
-    m.onclick = e => { const x = e.target.closest('button[data-r]'); if (!x) return; spdSet(+x.dataset.r); m.remove(); toast('跟讀速度：' + spdTxt(+x.dataset.r) + '（之後每一段都用這個速度）', 2200); };
+    const R = b.getBoundingClientRect(); m.style.top = Math.round(R.bottom + 6 + m.offsetHeight > innerHeight - 4 ? Math.max(4, R.top - 6 - m.offsetHeight) : R.bottom + 6) + 'px'; m.style.left = Math.round(Math.max(6, Math.min(innerWidth - m.offsetWidth - 6, R.right - m.offsetWidth))) + 'px';
+    m.onclick = e => { const y = e.target.closest('button[data-w]'); if (y) { wspSet(+y.dataset.w); m.remove(); toast('單字速度：' + spdTxt(+y.dataset.w) + '（點字念的、閃卡都用這個）', 2200); return; } const x = e.target.closest('button[data-r]'); if (!x) return; spdSet(+x.dataset.r); m.remove(); toast('句子速度：' + spdTxt(+x.dataset.r) + '（之後每一段都用這個速度）', 2200); };
     setTimeout(() => { const off = e => { if (!m.isConnected) return removeEventListener('pointerdown', off, true); if (!m.contains(e.target) && e.target !== b) { m.remove(); removeEventListener('pointerdown', off, true); } }; addEventListener('pointerdown', off, true); }, 0);
   }
   if (!window.spdRz) { window.spdRz = 1; addEventListener('resize', spdSync); }
