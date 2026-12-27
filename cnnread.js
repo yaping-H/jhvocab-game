@@ -7282,8 +7282,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const s = load(), c = (s.lmap || {}).cur || {}, LL = lmLesList(d), w = d === 'tfn3' ? 'tfb' : d; if (c.d === d && LL.includes(c.l)) return c.l;
     const v = ngObj(s.ngp)[w], m = lkW2M(w, Array.isArray(v) ? v[0] : localStorage.getItem('cnrJhLes:' + w) || ''); return m && LL.includes(m[1]) ? m[1] : lkLes(s, d);
   }
-  async function styGo(k) {   // 到這個故事的地圖；走過的人接著現在那一課。回傳 false＝讀不到
-    const o = STY.find(x => x.k === k); if (!o) return false;
+  async function styGo(k, live) {   // 到這個故事的地圖；走過的人接著現在那一課。回傳 false＝讀不到。live＝畫面還在嗎（STY2_20261227 載入中按了 ✕ 就不去了）
+    const o = STY.find(x => x.k === k), off = () => !!live && !live(); if (!o) return false; if (off()) return true;
     if (STY_PL) {
       if (window.Sync && Sync.push) try { await Promise.race([Sync.push(false), new Promise(r => setTimeout(r, 4000))]); } catch (e) { /* */ }
       location.href = '../?story=' + k; return true;
@@ -7297,6 +7297,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const d = styDeck(o);
     if (isTfn(d)) { if (!lmTfnIx[d]) delete lmTfnIx[d]; if (!(await lmTfnIxLoad(d))) return false; if (d === 'tfn3') await styDk('tfb'); }
     else await styDk(d);
+    if (off()) return true;
     const l = styLes(d); if (!l) return false;
     if (window.Placement && Placement.close) Placement.close();
     if (window.Growth && Growth.close) { if (history.state && history.state.gwov) await styPop(() => Growth.close()); else Growth.close(); }
@@ -7314,8 +7315,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (m) try { const u = new URL(location.href); u.searchParams.delete('story'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); sessionStorage.setItem('styGo', m[1]); } catch (e) { /* */ }
     window.StoryPick.boot = () => {
       let k = m && m[1]; try { k = sessionStorage.getItem('styGo') || k; } catch (e) { /* */ }
-      if (!k || w0) return; m = null; try { sessionStorage.removeItem('styGo'); } catch (e) { /* */ }
-      styGo(k).catch(() => false).then(ok => { if (!ok && STY.some(x => x.k === k)) alert('故事打不開，請檢查網路後，從「換課本」再選一次。'); });
+      if (!k) return;
+      const run = () => { m = null; try { sessionStorage.removeItem('styGo'); } catch (e) { /* */ }
+        const go = () => styGo(k).catch(() => false).then(ok => { if (!ok && STY.some(x => x.k === k) && confirm('故事打不開，請檢查網路。\n\n要再試一次嗎？')) go(); }); go(); };
+      if (!w0) return run();
+      // STY2_20261227 登入畫面按了取消：用訪客直接開故事，不要留到之後重新整理才突然跳進去
+      const sk = e => { if (!e.target.closest || !e.target.closest('#sySkip')) return; document.removeEventListener('click', sk, true); setTimeout(run, 0); }; document.addEventListener('click', sk, true);
     }; }
   // 首頁的「實力測驗」：打開修為境界，直接開始測驗
   function openTest() { if (window.Growth) Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, test: true }); }

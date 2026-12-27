@@ -535,7 +535,7 @@
     box.querySelector(".rl-test").onclick = () => test(R, opts, G);
     const hb = box.querySelector(".rl-hb"); if (hb) hb.onclick = () => hero(box, R, opts, I);
     heroAuto(R, opts).then(wkpSync);
-    const sy = box.querySelector(".rl-story"); if (sy) sy.onclick = async () => { const t = sy.textContent; sy.disabled = true; sy.textContent = "準備中…"; let ok = false; try { ok = await StoryPick.go(sy.dataset.s); } catch (e) { /* */ } if (!ok) { sy.disabled = false; sy.textContent = t; alert("故事打不開，請檢查網路後再按一次。"); } };
+    const sy = box.querySelector(".rl-story"); if (sy) sy.onclick = async () => { const t = sy.textContent; sy.disabled = true; sy.textContent = "準備中…"; let ok = false; try { ok = await StoryPick.go(sy.dataset.s, () => sy.isConnected); } catch (e) { /* */ } if (!ok) { sy.disabled = false; sy.textContent = t; alert("故事打不開，請檢查網路後再按一次。"); } };
     box.querySelector(".rl-go:not(.rl-test):not(.rl-hb):not(.rl-story)").onclick = () => {
       render(box, R, opts);
       const t = box.querySelector(".gw-top h2");

@@ -184,7 +184,7 @@
         all.forEach((x) => (x.disabled = true));
         msg.textContent = "準備中…";
         let ok = false, step = "存";
-        try { if (opts.onKeep) { await opts.onKeep(est); opts.onKeep = opts.onSave = null; } step = "去"; ok = await StoryPick.go(b.dataset.s); } catch (e) { /* */ }
+        try { if (opts.onKeep) { await opts.onKeep(est); opts.onKeep = opts.onSave = null; } step = "去"; ok = await StoryPick.go(b.dataset.s, () => b.isConnected); } catch (e) { /* */ }
         if (ok) return;
         sb.forEach((x) => (x.disabled = false));
         if (sv) { if (opts.onKeep) sv.disabled = false; else sv.textContent = "已經存好 ✓"; }
