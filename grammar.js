@@ -2975,7 +2975,7 @@ window.Gram = (() => {
     clearTimeout(autoT);
     if (k0) return root.querySelector('#grGo').click();
     // 2026-12-20 使用者「不要等按」：字卡念完就自動開始練習（按 🔊 重聽不會自動跳）
-    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; cardAuto(go, () => sayCard(f), done => (done ? 1500 : 6000)); }, 400);   // FX7_PSE_20261226
+    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; let sd = 0; cardAuto(go, async () => { const a = Date.now(); const x = await sayCard(f); sd = Date.now() - a; return x; }, done => (sd < 1500 ? 4000 : done ? 1500 : 6000)); /* GRW1_20261227 沒有語音（一下就念完）：至少停 4 秒 */ }, 400);   // FX7_PSE_20261226
   }
   // 一串題目：一題一題做，做完呼叫 onEnd(答對數)
   function quiz(m, qs, k, fi, onEnd, ok = 0, review) {
@@ -3094,7 +3094,7 @@ window.Gram = (() => {
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 再答 ${extra.length} 題</button>`;
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ } quiz(m, extra, 0, i, cont, 0, false); };   // 按了就停止念
     window.scrollTo(0, 0); clearTimeout(autoT);
-    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const S = SP(); cardAuto(go, () => sayCard(f, 'k'), () => (S ? 900 : 4000)); }, 300);   // FX7_PSE_20261226
+    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const S = SP(); let sd = 0; cardAuto(go, async () => { const a = Date.now(); const x = await sayCard(f, 'k'); sd = Date.now() - a; return x; }, () => (S && sd >= 1500 ? 900 : 4000)); /* GRW1_20261227 */ }, 300);   // FX7_PSE_20261226
   }
   // 總複習：每一式留下來的那一題（沒練過），打亂；答對 8 成算練熟
   /* FX7_GRT_20261226 總複習沒過再考（使用者 12-26）：今天這次總複習已經答對的式算數，重考只考還沒答對的式；累計答對到門檻就過關（獎勵照舊，只給一次）。
@@ -3197,7 +3197,7 @@ window.Gram = (() => {
       <button class="btn primary big" id="grGo" style="width:100%">✍️ 答 ${qs.length} 題</button>`;
     root.querySelector('#grGo').onclick = () => { clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ } quiz(m, qs, 0, fi, ok => cb({ id, fi, ok, n: qs.length }), 0, false); };
     window.scrollTo(0, 0); clearTimeout(autoT);
-    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const S = SP(); cardAuto(go, () => sayCard(f, 'p'), () => (S ? 900 : 6000)); }, 300);   // FX7_PSE_20261226
+    setTimeout(async () => { const go = root.querySelector('#grGo'); if (!go) return; const S = SP(); let sd = 0; cardAuto(go, async () => { const a = Date.now(); const x = await sayCard(f, 'p'); sd = Date.now() - a; return x; }, () => (S && sd >= 1500 ? 900 : 6000)); /* GRW1_20261227 */ }, 300);   // FX7_PSE_20261226
   }
   function rvFinish(partial) { const r = rvState; if (!r) return; rvState = null; clearTimeout(autoT); try { SP() && SP().stop(); } catch (e) { /* */ }
     const res = { ok: r.items.reduce((a, b) => a + b.ok, 0), n: r.items.reduce((a, b) => a + b.n, 0), items: r.items }; if (partial) res.partial = true; try { r.done && r.done(res); } catch (e) { console.error(e); } }

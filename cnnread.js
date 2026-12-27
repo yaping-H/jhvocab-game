@@ -3564,6 +3564,7 @@
       document.getElementById('cvCnt').textContent = n ? `這部已加 ${n} 個生字` : '';
       if (sp && sp.lm && !sp.v.ri && sp.v.vid !== sp.v.id && !sp.v.st) { const a = [], T0 = sp.v.t0 || 0, T1 = sp.v.t1 == null ? Infinity : sp.v.t1; d.sents.forEach((x, i) => { if (+x[1] >= T0 - 0.3 && +x[1] < T1 - 0.05) a.push(i); }); const L = sp.v.les && spSegList[sp.v.les.id]; if (a.length) sp.v = { ...sp.v, ri: [a[0], a[a.length - 1]], pm: sp.v.pm || (L ? L.length : 1) }; }   /* VFS1_20261226 切段的完整影片也只列今天這段 */
       if (sp && sp.lm && sp.v.ri) lmTdpCut(sp);   // FX7_TDP1_20261226 地圖：只列今天這一段
+      if (sp) spdPlace();   // SPD2_20261227
     };
     draw();
     const spHi = sp ? spCards(sp) : null;
@@ -7109,7 +7110,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 .sp-w i{position:absolute;right:6px;top:6px;font-style:normal}
 .sp-w.on{border-color:#ffb300;background:#fff6d6;transform:scale(1.06);box-shadow:0 0 0 3px rgba(255,179,0,.25)}
 .sp-vid #topbar{display:none}
-.sp-vid #cvTitle{display:flex;align-items:center;gap:8px}#spSpd{background:#fff;color:#1d2433;border:2px solid #c9cfdb;box-shadow:none;padding:7px 12px}#spSpd~#spNx,#spSpd~#spFs{margin-left:6px!important}.sp-spdm{position:fixed;z-index:2147483000;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;min-width:150px}.sp-spdm .sp-spdh{font-size:13px;color:#6b7385;padding:4px 10px 6px}.sp-spdm button{border:0;background:none;text-align:left;font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;cursor:pointer;color:#1d2433}.sp-spdm button.on{background:#e7f0ff;font-weight:800;color:#1c5fd6}.sp-spdm button:hover{background:#f1f3f8}.sp-fsb{margin-left:auto;flex:none;border:0;background:#2f6fe4;color:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(47,111,228,.35)}
+.sp-vid #cvTitle{display:flex;align-items:center;gap:8px}#spSpd{background:#fff;color:#1d2433;border:2px solid #c9cfdb;box-shadow:none;padding:7px 12px}#cvTitle #spSpd~#spNx,#cvTitle #spSpd~#spFs{margin-left:6px!important}.tdp-hd #spSpd{font-size:16px;padding:7px 12px;min-height:40px;border-radius:999px}.sp-spdm{position:fixed;z-index:2147483000;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;min-width:150px}.sp-spdm .sp-spdh{font-size:13px;color:#6b7385;padding:4px 10px 6px}.sp-spdm button{border:0;background:none;text-align:left;font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;cursor:pointer;color:#1d2433}.sp-spdm button.on{background:#e7f0ff;font-weight:800;color:#1c5fd6}.sp-spdm button:hover{background:#f1f3f8}.sp-fsb{margin-left:auto;flex:none;border:0;background:#2f6fe4;color:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(47,111,228,.35)}
 .sp-full .cv-play > .cnr-back{display:none}.sp-full #cvTitle{position:fixed;right:6px;top:6px;z-index:9;margin:0}.sp-full #cvTitle{font-size:0}.sp-full .sp-fsb{font-size:16px;padding:9px 16px;background:rgba(0,0,0,.72);color:#fff;border:2px solid rgba(255,255,255,.85)}
 .sp-full .cv-play{padding-top:0;margin-top:0}.sp-full .cv-fs,.sp-full .cv-play > .cv-bar{display:none!important}
 .sp-vid.sp-full .cv-play #cvBox{height:62vh;border-radius:0}.sp-vid.sp-full .cv-play .sp-words{top:62vh}
@@ -7340,7 +7341,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   const SPDK = 'spRate', SPDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   const spdGet = () => { const r = +localStorage.getItem(SPDK); return r >= 0.5 && r <= 2 ? r : 1; };
   const spdTxt = r => String(r) + '×';
-  function spdSync() { const b = document.getElementById('spSpd'); if (b) b.textContent = innerWidth < 520 ? '速度' : '速度 ' + spdTxt(spdGet()); }
+  function spdSync() { const b = document.getElementById('spSpd'); if (b) b.textContent = '速度 ' + spdTxt(spdGet()); }   // SPD2_20261227 手機也寫幾倍
+  function spdPlace() {   // SPD2_20261227 窄螢幕：放在句子上面那一排（和「下一段」同一排），不蓋住影片上的「第 N 句・先聽」
+    const b = document.getElementById('spSpd'), ss = document.getElementById('cvSents'); if (!b || !ss || innerWidth >= 520) return;
+    let hd = ss.querySelector('.tdp-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center'; ss.prepend(hd); }
+    const nx = hd.querySelector('#spNx'); if (nx) hd.insertBefore(b, nx); else hd.appendChild(b); spdSync();
+  }
   function spdSet(r) { try { localStorage.setItem(SPDK, String(r)); } catch (e) { /* */ } document.querySelectorAll('video[data-spd]').forEach(v => { try { v.defaultPlaybackRate = r; v.playbackRate = r; } catch (e) { /* */ } }); spdSync(); }
   function spdHook(v) {
     v.dataset.spd = '1'; const put = () => { const r = spdGet(); try { if (v.defaultPlaybackRate !== r) v.defaultPlaybackRate = r; if (v.playbackRate !== r) v.playbackRate = r; } catch (e) { /* */ } };
