@@ -351,6 +351,20 @@
         };
       });
     }
+    const tn = mode === "vowel" && window.CNR_F && CNR_F.tones ? CNR_F.tones(w.w) : null;
+    if (tn) {   // ELZ_20261227 中文沒有母音填空：聽發音，選出對的聲調
+      const q = box.querySelector(".pr-q"), right = tn.find((x) => x === (w.src || {}).kk) || w.ph;
+      q.innerHTML = `<div class="pr-word">${esc(dw(w))}</div><div class="pr-zh">${esc(w.zh)}</div><div class="pr-hint">聽發音，選出對的聲調</div><div class="pr-opts">${tn.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${esc(v)}</button>`).join("")}</div>`;
+      const opts = q.querySelector(".pr-opts"); say3();
+      return new Promise((res) => {
+        let miss = false;
+        P.onKey = (k) => { const b = opts.children[+k - 1]; if (b) b.click(); };
+        const done = async (b) => { P.locked = true; b.classList.add("good"); hit(P, !miss); await say(); await sleep(400); res(!miss); };
+        opts.onclick = (e) => { const b = e.target.closest("button"); if (!b || P.locked) return; if (b.dataset.v === right) return done(b); miss = true; missed(P); b.classList.add("bad"); };
+        P.hint = () => { if (P.locked) return; miss = true; missed(P); const x = [...opts.children].filter((b) => b.dataset.v !== right && !b.disabled); if (x.length > 1) { const b = x[Math.floor(Math.random() * x.length)]; b.disabled = true; b.style.opacity = .35; } };
+        P.skip = () => { if (P.locked || P.qSkip) return; miss = true; missed(P); P.qSkip = true; const b = [...opts.children].find((x) => x.dataset.v === right); if (b) b.style.outline = "3px dashed #f08c00"; skipTold(q.querySelector(".pr-hint")); };
+      });
+    }
     if (mode === "vowel" || mode === "cons") {
       const set = mode === "vowel" ? VOW : CONS;
       const chars = [...dw(w)], blanks = spread(chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0));
@@ -674,7 +688,7 @@
     const P = cur = { ...opts, closed: false, wrong: new Set(), right: 0, total: 0, finished: !!opts.finished, skipN: 0, inRetry: false };
     P.box = opts.host;
     const modes = (opts.modes || []).filter((m) => MODES[m] && m !== "flash" && m !== "quick" && m !== "retry" && m !== "duel" && m !== "snipe");   // 錯題重作由呼叫的一方拆成答錯的題型   // 閃卡、快速閃卡在字卡上做
-    const usable = (m, w) => (m === "vowel" ? [...w.w].some((c) => VOW.includes(c.toLowerCase()))
+    const usable = (m, w) => (m === "vowel" && window.CNR_F && CNR_F.tones && CNR_F.tones(w.w) ? true : m === "vowel" ? [...w.w].some((c) => VOW.includes(c.toLowerCase()))
       : m === "cons" ? [...w.w].some((c) => CONS.includes(c.toLowerCase())) : m === "spell" && P.noCloze ? !P.noCloze(w) : true);
     /* 錯題重練（2026-12-23 使用者「直接錯題重練好了」「每個字只重練一次」）：
        autoRetry：按「下一題 ▶」跳過的題當成答錯；一輪做完，答錯和跳過的字自動接著重練一次（不能關）；
