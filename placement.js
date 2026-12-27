@@ -101,8 +101,8 @@
       <div class="pt-sm">${first ? "選了故事，這次的成績就會存成你的起點。" : ""}</div></div>`;
   }
 
-  let ov = null;
-  function close() { if (ov) { ov.remove(); ov = null; } }
+  let ov = null, ask = null;   // ask：第一次的成績還沒存就要關掉（✕、手機返回鍵、Esc）→ 先問
+  function close() { const f = ask; ask = null; if (ov && f) f(); if (ov) { ov.remove(); ov = null; } }
   function open(opts) {
     opts = opts || {};
     css(); close();
@@ -158,6 +158,7 @@
 
     function result(qs) {
       const { est, ps } = estimate(B, qs);
+      ask = () => { if (opts.onKeep && confirm("這次的成績還沒存。要存成你的單字量嗎？\n按「取消」就不存。")) opts.onKeep(est).catch(() => alert("成績存不進去，請再測一次。")); };
       const G = window.Growth;
       const m = G && G.realmOf ? G.realmOf(est, !!opts.gateOk) : null;
       const plain = (() => { try { return localStorage.getItem("realmMode") === "lv"; } catch (e) { return false; } })();
@@ -176,7 +177,10 @@
           : `<div class="pt-tip">起點已經用第一次測驗定好了，這次只是看看現在的程度，不會改你的境界和英雄榜。</div>`}</div>`;
       bindX();
       box.querySelector(".pt-again:not(.pt-hero)").onclick = () => run(makeQs(B), 0);
-      const hb = box.querySelector(".pt-hero"); if (hb) hb.onclick = () => opts.onHero();
+      const hb = box.querySelector(".pt-hero"); if (hb) hb.onclick = async () => {   // 去英雄榜：第一次的成績先存好
+        if (opts.onKeep) { hb.disabled = true; try { await opts.onKeep(est); opts.onKeep = opts.onSave = null; } catch (e) { hb.disabled = false; hb.textContent = "存不進去，再按一次"; return; } }
+        opts.onHero();
+      };
       const sv = box.querySelector(".pt-save");
       const sb = [...box.querySelectorAll(".pt-st [data-s]")];
       sb.forEach((b) => (b.onclick = async () => {
@@ -192,8 +196,14 @@
       }));
       if (sv) sv.onclick = async () => {
         sv.disabled = true; sv.textContent = "存檔中…";
-        try { await opts.onSave(est); close(); } catch (e) { sv.disabled = false; sv.textContent = "存不進去，再按一次"; }
+        const k = opts.onKeep; opts.onKeep = null; try { await opts.onSave(est); close(); } catch (e) { opts.onKeep = k; sv.disabled = false; sv.textContent = "存不進去，再按一次"; }
       };
+      // NKB1_20261227 取暱稱上榜：框由 growth.js 畫，這裡只給它要用的東西
+      if (opts.onResult) {
+        const res = box.querySelector(".pt-res"), nt = document.createElement("div"); nt.className = "pt-tip pt-hn"; nt.hidden = true; const at = box.querySelector(".pt-st") || box.querySelector(".pt-bands"); at.before(nt);
+        opts.onResult(est, { box, alive: () => res.isConnected, note: (t) => { nt.textContent = t; nt.hidden = !t; },
+          saved: () => { opts.onKeep = opts.onSave = null; if (sv) { sv.disabled = true; sv.textContent = "已經存好 ✓"; } const m = box.querySelector(".pt-sm"); if (m) m.textContent = ""; } });
+      }
     }
   }
   window.Placement = { open, close, estimate };
