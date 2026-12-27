@@ -13,10 +13,29 @@
   /* UIEN_20261227 介面語言（中文｜English）：只換顯示的字。記在這台，跟著帳號走（只存帳號的雜湊）：登出、換人就回到中文；
      訪客選的，第一次登入時跟過去。和學哪一種語言、進度都無關 */
   const uiMe = () => { let a = ''; try { a = (JSON.parse(localStorage.getItem('jhvocab-sync') || 'null') || {}).id || ''; } catch (e) { /* */ } let h = 5381; for (const c of String(a)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return a ? h.toString(36) : ''; };
-  const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l); return { a: me, l: r.l }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
-  function uiPut(l) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l })); } catch (e) { /* */ } }
+  const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
+  function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=c51e3e7c'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=1c5cecf8'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
+     m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
+  async function uiSet(l, open) {
+    if ((l === 'en') === uiEn()) return; uiPut(l, 1);
+    if (l === 'en') { uiLoad(); return uiBtn(); }
+    if (open) try { sessionStorage.setItem('eldOpen', open); } catch (e) { /* */ }
+    if (window.Sync && Sync.push) try { await Promise.race([Sync.push(false), new Promise(r => setTimeout(r, 4000))]); } catch (e) { /* */ }
+    location.reload();
+  }
+  const uiAuto = () => { const r = uiRec(); return !!r && r.l === 'en' && !r.m; };
+  function uiBtn() {
+    const mk = id => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'ui-tg'; b.dataset.noui = '1'; b.onclick = e => { e.stopPropagation(); b.disabled = true; setTimeout(() => { b.disabled = false; }, 5000); uiSet(uiEn() ? 'zh' : 'en', document.querySelector('.cnr-tabs,.cnr-back,.cnr-play,#pkRoot,#lmRoot,.pr-word,.pr-ttl') ? '1' : ''); if (uiEn()) b.disabled = false; }; return b; };
+    const put = b => { const t = uiEn() ? '中文' : 'EN', n = uiEn() ? '換成中文' : 'Switch to English'; if (b.textContent !== t) { b.textContent = t; b.title = n; b.setAttribute('aria-label', n); } };
+    const bar = document.getElementById('topbar'); if (bar) { let b = document.getElementById('uiTg'); if (!b) { b = mk('uiTg'); bar.appendChild(b); } put(b); }
+    const k = document.querySelector('.cnr-play > .cnr-back'); if (k) { let c = document.getElementById('uiTg2'); if (!c) { c = mk('uiTg2'); k.insertAdjacentElement('afterend', c); } put(c); }
+  }
+  { const go = () => { const st = document.createElement('style'); st.textContent = '.ui-tg{font:inherit;font-size:13px;font-weight:800;line-height:1;color:#1d4fb8;background:#eaf1ff;border:1.5px solid #9dbcf5;border-radius:999px;min-height:32px;min-width:38px;padding:4px 8px;cursor:pointer;white-space:nowrap;flex:none}#topbar .ui-tg{position:sticky;right:0;z-index:3}#uiTg2{float:right;margin:4px 0 0 8px}body.sp-full #uiTg2{position:fixed;left:6px;top:8px;z-index:10;margin:0}html[lang=en] .ui-tg{background:#2563eb;color:#fff;border-color:#2563eb}'; document.head.appendChild(st);
+      uiBtn(); const a = document.getElementById('app'); let t = 0; if (a) new MutationObserver(() => { if (!t) t = requestAnimationFrame(() => { t = 0; uiBtn(); }); }).observe(a, { childList: true, subtree: true }); };
+    if (document.body && document.getElementById('topbar')) go(); else document.addEventListener('DOMContentLoaded', go); }
   if (uiEn()) uiLoad();
   let _ownYt = null;
   const ownYt = () => _ownYt || (_ownYt = new Set((window.CNN && window.CNN.ownyt) || []));
@@ -5170,6 +5189,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     [go, scr].forEach(b => b && !b.dataset.gd && (b.dataset.gd = 1, b.addEventListener('click', () => localStorage.setItem(GUIDE, 'done'))));
   }
   function showList(msg, tab) {
+    if (uiAuto() && deckSel() !== 'elz') { try { localStorage.removeItem('uiLang'); sessionStorage.setItem('eldOpen', '1'); } catch (e) { /* */ } if (window.UIEN) { (async () => { if (window.Sync && Sync.push) try { await Promise.race([Sync.push(false), new Promise(r => setTimeout(r, 4000))]); } catch (e) { /* */ } location.reload(); })(); } }   // UISW_20261227 自動換的英文：改學別的就回中文
     document.body.classList.remove('sp-vid', 'sp-full', 'sp-wide', 'exam-on'); spFsExit();
     if (spMode && spMode.lm) spMode = null;   // 學習地圖的跟讀那一步結束了：之後從清單開影片是一般模式
     loadJclip();
@@ -7102,11 +7122,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; Speech.unlock();
       if (k === 'back') return pkBack();
       if (/^ui:/.test(k)) {   // UIEN_20261227 換成英文當場換；換回中文要重新整理
-        const l = k.slice(3); if ((l === 'en') === uiEn()) return; uiPut(l);
-        if (l === 'en') { document.querySelectorAll('.ui-sw button').forEach(x => { const on = x.dataset.k === 'ui:en'; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); return uiLoad(); }
+        const l = k.slice(3); if ((l === 'en') === uiEn()) return; uiPut(l, 1);
+        if (l === 'en') { document.querySelectorAll('.ui-sw button').forEach(x => { const on = x.dataset.k === 'ui:en'; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); uiBtn(); return uiLoad(); }
         try { sessionStorage.setItem('eldOpen', C ? 'pk' : '1'); if (C) localStorage.setItem(TABKEY, 'map'); } catch (er) { /* */ } if (window.Sync && Sync.push) try { await Sync.push(false); } catch (er) { /* */ } return location.reload();
       }
-      if (k === 'elz' && !uiRec()) { uiPut('en'); uiLoad(); }   // 沒選過介面語言的人選 Chinese：畫面換成英文，上面可以換回來
+      if (k === 'elz' && !uiRec()) { uiPut('en'); uiLoad(); uiBtn(); }   // 沒選過介面語言的人選 Chinese：畫面換成英文，上面可以換回來
       if (/^mean:/.test(k)) { if ((k === 'mean:en') === (fwMean('eld') === 'en')) return; try { if (k === 'mean:en') localStorage.setItem('eldMean', 'en'); else localStorage.removeItem('eldMean'); localStorage.setItem(TABKEY, 'map'); sessionStorage.setItem('eldOpen', '1'); } catch (er) { /* */ } if (window.Sync && Sync.push) try { await Sync.push(false); } catch (er) { /* */ } return location.reload(); }   // 字義整批換，重新整理最乾淨；重開後回到地圖
       if (C && isEl(k) && k !== 'ele') { b.disabled = true; try { if (dkMiss(k)) { await dkGet(k); dkUse([k]); } } catch (er) { /* */ } if (!b.isConnected) return; b.disabled = false; const L = lmLesList(k); if (!L.length) { delete dkQ[k]; return toast('讀不到課次，請檢查網路後再試一次'); } return L.length > 1 ? pkLes(k) : pkGo2(C, k, L[0]); }
       if (C && /^(ele|jh|sh|vh|tf)$/.test(k)) {   // LK5_20261227
