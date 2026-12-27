@@ -2587,6 +2587,7 @@
     v.controls = true; v.playsInline = true; v.preload = 'metadata';
     v.setAttribute('playsinline', ''); v.setAttribute('controlslist', 'nodownload' + (FS_OK ? ' nofullscreen' : ''));   // ⋮ 裡有播放速度（最多 2 倍）（2026-12-16 使用者）；能用自己的全螢幕（有字幕）就不用影片自己的
     v.style.cssText = 'width:100%;height:100%;background:#000;display:block;object-fit:contain';
+    spdHook(v);   // SPD1_20261227 照記住的速度播；用影片 ⋮ 改的速度也記住
     el.replaceWith(v);
     let end = null, cur = ytId, started = false;
     // 還沒播放時 0:00 是空白的開頭：先跳到 1.5 秒當封面，按播放再回到 0:00（2026-12-18 使用者）
@@ -7108,7 +7109,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 .sp-w i{position:absolute;right:6px;top:6px;font-style:normal}
 .sp-w.on{border-color:#ffb300;background:#fff6d6;transform:scale(1.06);box-shadow:0 0 0 3px rgba(255,179,0,.25)}
 .sp-vid #topbar{display:none}
-.sp-vid #cvTitle{display:flex;align-items:center;gap:8px}.sp-fsb{margin-left:auto;flex:none;border:0;background:#2f6fe4;color:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(47,111,228,.35)}
+.sp-vid #cvTitle{display:flex;align-items:center;gap:8px}#spSpd{background:#fff;color:#1d2433;border:2px solid #c9cfdb;box-shadow:none;padding:7px 12px}#spSpd~#spNx,#spSpd~#spFs{margin-left:6px!important}.sp-spdm{position:fixed;z-index:2147483000;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.25);padding:6px;display:flex;flex-direction:column;min-width:150px}.sp-spdm .sp-spdh{font-size:13px;color:#6b7385;padding:4px 10px 6px}.sp-spdm button{border:0;background:none;text-align:left;font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;cursor:pointer;color:#1d2433}.sp-spdm button.on{background:#e7f0ff;font-weight:800;color:#1c5fd6}.sp-spdm button:hover{background:#f1f3f8}.sp-fsb{margin-left:auto;flex:none;border:0;background:#2f6fe4;color:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(47,111,228,.35)}
 .sp-full .cv-play > .cnr-back{display:none}.sp-full #cvTitle{position:fixed;right:6px;top:6px;z-index:9;margin:0}.sp-full #cvTitle{font-size:0}.sp-full .sp-fsb{font-size:16px;padding:9px 16px;background:rgba(0,0,0,.72);color:#fff;border:2px solid rgba(255,255,255,.85)}
 .sp-full .cv-play{padding-top:0;margin-top:0}.sp-full .cv-fs,.sp-full .cv-play > .cv-bar{display:none!important}
 .sp-vid.sp-full .cv-play #cvBox{height:62vh;border-radius:0}.sp-vid.sp-full .cv-play .sp-words{top:62vh}
@@ -7335,8 +7336,30 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (on && gesture) spFsReq();
     if (!on) spFsExit();
   }
+  // SPD1_20261227 跟讀影片的速度（存在這台，每一段、每一課都一樣，直到自己改）
+  const SPDK = 'spRate', SPDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  const spdGet = () => { const r = +localStorage.getItem(SPDK); return r >= 0.5 && r <= 2 ? r : 1; };
+  const spdTxt = r => String(r) + '×';
+  function spdSync() { const b = document.getElementById('spSpd'); if (b) b.textContent = innerWidth < 520 ? '速度' : '速度 ' + spdTxt(spdGet()); }
+  function spdSet(r) { try { localStorage.setItem(SPDK, String(r)); } catch (e) { /* */ } document.querySelectorAll('video[data-spd]').forEach(v => { try { v.defaultPlaybackRate = r; v.playbackRate = r; } catch (e) { /* */ } }); spdSync(); }
+  function spdHook(v) {
+    v.dataset.spd = '1'; const put = () => { const r = spdGet(); try { if (v.defaultPlaybackRate !== r) v.defaultPlaybackRate = r; if (v.playbackRate !== r) v.playbackRate = r; } catch (e) { /* */ } };
+    put(); v.addEventListener('loadedmetadata', put); v.addEventListener('play', put);
+    v.addEventListener('ratechange', () => { const r = v.playbackRate; if (r >= 0.5 && r <= 2 && r !== spdGet() && v.readyState > 0) spdSet(r); });   // 影片自己的 ⋮ 播放速度
+  }
+  function spdMenu(b) {
+    const old = document.getElementById('spSpdM'); if (old) { old.remove(); return; }
+    const m = document.createElement('div'); m.id = 'spSpdM'; m.className = 'sp-spdm'; const cur = spdGet();
+    m.innerHTML = '<div class="sp-spdh">跟讀影片的速度</div>' + SPDS.map(r => `<button type="button" data-r="${r}" class="${r === cur ? 'on' : ''}">${r === cur ? '✓ ' : ''}${spdTxt(r)}${r === 1 ? '（正常）' : ''}</button>`).join('');
+    document.body.appendChild(m);
+    const R = b.getBoundingClientRect(); m.style.top = Math.round(R.bottom + 6) + 'px'; m.style.left = Math.round(Math.max(6, Math.min(innerWidth - m.offsetWidth - 6, R.right - m.offsetWidth))) + 'px';
+    m.onclick = e => { const x = e.target.closest('button[data-r]'); if (!x) return; spdSet(+x.dataset.r); m.remove(); toast('跟讀速度：' + spdTxt(+x.dataset.r) + '（之後每一段都用這個速度）', 2200); };
+    setTimeout(() => { const off = e => { if (!m.isConnected) return removeEventListener('pointerdown', off, true); if (!m.contains(e.target) && e.target !== b) { m.remove(); removeEventListener('pointerdown', off, true); } }; addEventListener('pointerdown', off, true); }, 0);
+  }
+  if (!window.spdRz) { window.spdRz = 1; addEventListener('resize', spdSync); }
   function spFsBind() {
     const t = document.getElementById('cvTitle'); if (!t) return;
+    if (!document.getElementById('spSpd')) { t.insertAdjacentHTML('beforeend', '<button class="sp-fsb sp-spd" id="spSpd" type="button" title="跟讀影片的速度"></button>'); spdSync(); document.getElementById('spSpd').onclick = e => { e.stopPropagation(); spdMenu(e.currentTarget); }; }   // SPD1_20261227
     t.insertAdjacentHTML('beforeend', '<button class="sp-fsb" id="spFs" type="button">⛶ 全螢幕</button>');
     document.getElementById('spFs').onclick = () => { const on = !document.body.classList.contains('sp-full'); localStorage.setItem(SPFK, on ? '1' : '0'); spFsSet(on, true);
       const al = () => {   // 換了版面：正在講的那一句重新貼齊字卡下面
