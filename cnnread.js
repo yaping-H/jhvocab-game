@@ -3272,7 +3272,7 @@
   // 影片看完：蓋在影片上三個大按鈕（開始背這課單字／下一課／再看一次），不自動跳走（2026-12-14 使用者要的）
   function ownEnd(id, me) {
     if (me !== tok) return;
-    if (spMode && spMode.v.vid === id) return spEnd(spMode, me);
+    if (spMode && spMode.v.vid === id) { if (!document.querySelector('.spk-on')) spMode.spkFin = 0; return spEnd(spMode, me); }   // RPL1_20261227
     const box = document.getElementById('cvEnd'), w = ownWhere(id);
     if (!box || !w) return;
     const n = w.ls.n ? `・${w.ls.n} 個單字` : '';
@@ -3644,7 +3644,7 @@
         if (spHi) spHi(t);
         if (spkH && spkH.tick) spkH.tick(t, playing);   // SPW1_20261225
         if (sp && sp.lm) { const now = performance.now(); if (t < sp.v.t1) sp.jp = false; else if (spLT >= 0 && t - spLT > 1.5 + (spLP ? 2 * (now - spLN) / 1000 : 0)) sp.jp = true; spLN = now; spLP = playing; } spLT = t;   // SPK2_20261226 跳到今天這段後面：不算播完（回到今天這段再播完才算）
-        if (sp && !sp.stopped && t >= sp.v.t1 && !sp.jp) { sp.stopped = true; try { player.pauseVideo(); } catch (e) { /* */ } spEnd(sp, me); }   // 完整版：念完這一組的字就停，去練習
+        if (sp && !sp.stopped && t >= sp.v.t1 && !sp.jp) { sp.stopped = true; sp.spkFin = 0; try { player.pauseVideo(); } catch (e) { /* */ } spEnd(sp, me); }   // 完整版：念完這一組的字就停，去練習
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
         if (spkH && spkH.busy() && spkH.cur() != null) k = spkH.cur();   // 跟讀中：停在正在念的這一句，念完才換下一句
@@ -4354,7 +4354,7 @@
       show(`<div class="spk-pass">👏 全部念完了！念對 ${S.passed} 句${S.coins ? `，得到 ${S.coins.toLocaleString()} 金幣` : ''}</div>
         <div class="spk-b"><button class="main" data-s="restart">🔁 從頭再念一次</button></div>`);
       // 單字術：接原本的片尾（開始練習這段單字／下一段…，3 秒自動開始）
-      if (OWN || (sp && sp.lm)) setTimeout(() => { if (!alive(g)) return; p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.stopped = true; spEnd(sp, me); } else ownEnd(id, me); }, 1800);
+      if (OWN || (sp && sp.lm)) setTimeout(() => { if (!alive(g)) return; p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.stopped = true; sp.spkFin = 1; spEnd(sp, me); } else ownEnd(id, me); }, 1800);   // RPL1_20261227 spkFin：跟讀念完的
     }
     // 一句：先播，播完聽他念（replay＝重播；false＝直接念）
     async function step(g, replay) {
@@ -7480,7 +7480,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   }
   // 影片看完：和原本短片一樣蓋在影片上（開始練習這段單字／下一段／再看一次），3 秒沒選就自動開始
   function spEnd(sp, me) {
-    if (sp.lm && sp.v.tip && !sp.tipOk && me === tok) return eleTipStop(sp, me);   // ELEQA_20261227 國小：念完先看今天的句型，按一下才蓋章
+    if (sp.lm && !sp.tipOk && me === tok) return eleTipStop(sp, me);   // RPL1_20261227 所有版本：念完（聽完）先停在這個視窗，可以重聽   // ELEQA_20261227 國小：念完先看今天的句型，按一下才蓋章
     if (sp.lm) return lmVidEnd(sp, me);   // 學習地圖的跟讀那一步
     if (me !== tok) return;
     { const fs = document.fullscreenElement || document.webkitFullscreenElement; if (fs) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (err) { /* */ } }
@@ -9206,10 +9206,19 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
   function eleTipStop(sp, me) {
     if (document.getElementById('eleTipD')) return;
     spFsExit(); const w = document.createElement('div'); w.className = 'cnr-dlg'; w.id = 'eleTipD';
-    w.innerHTML = `<div class="cnr-dbox" style="max-width:460px"><div class="cnr-dt" style="margin-bottom:12px">👏 全部念完了！</div>${eleTipH(sp.v.tip)}<button type="button" class="btn primary big" style="width:100%">看懂了，蓋章 ▶</button></div>`;
+    const tp = sp.v.tip, spk = !!sp.spkFin && !!document.getElementById('spkP');   // RPL1_20261227 剛才是跟讀（finish 記 spkFin）還是只聽
+    w.innerHTML = `<div class="cnr-dbox" style="max-width:460px;padding-bottom:16px !important"><div class="cnr-dt" style="margin-bottom:12px">👏 ${spk ? '全部念完了！' : '全部聽完了！'}</div>${tp ? eleTipH(tp) : '<p class="muted" style="margin:0 0 14px;font-size:16px">想再聽幾次就按「重聽」，聽夠了再蓋章。</p>'}`
+      + `<div style="display:flex;gap:10px;position:sticky;bottom:0;background:var(--card,#fff);padding-top:6px"><button type="button" class="btn big" data-rp="1" style="flex:0 0 auto;font-size:18px;white-space:nowrap">🔁 重聽</button><button type="button" class="btn primary big" data-ok="1" style="flex:1;font-size:18px;white-space:nowrap">${tp ? '看懂了，蓋章 ▶' : '蓋章，往下走 ▶'}</button></div></div>`;
     document.body.appendChild(w);
     const T = setInterval(() => { if (me !== tok || spMode !== sp) { clearInterval(T); w.remove(); } }, 300);
-    w.querySelector('button').onclick = () => { clearInterval(T); w.remove(); if (me !== tok || spMode !== sp) return; sp.tipOk = 1; spEnd(sp, me); };
+    w.querySelector('[data-ok]').onclick = () => { clearInterval(T); w.remove(); if (me !== tok || spMode !== sp) return; sp.tipOk = 1; spEnd(sp, me); };
+    w.querySelector('[data-rp]').onclick = () => {   // RPL1_20261227 重聽：從今天這段第一句重來；念完會再回到這個視窗（不重複給點，已完成的不會變沒完成）
+      clearInterval(T); w.remove(); if (me !== tok || spMode !== sp) return;
+      const P = document.getElementById('spkP');
+      if (spk && P) { const b = document.createElement('button'); b.type = 'button'; b.dataset.s = 'restart'; b.hidden = true; P.appendChild(b); b.click(); b.remove(); return; }
+      sp.stopped = false; sp.jp = true;   // jp：等真的播回這段裡面（t < t1）才重新算結尾
+      try { player.seekTo(sp.v.t0 || 0, true); player.playVideo(); } catch (e) { /* */ }
+    };
   }
   function lmRdkAdd(sp, me, H) {
     lmCrTop(sp, me, H);   // CRD1_20261226 右上角「下一段 ▶」
