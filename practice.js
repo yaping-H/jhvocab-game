@@ -356,12 +356,12 @@
     if (tn) tn.sort((a, b) => tnK(a) - tnK(b));
     if (tn) {   // ELZ_20261227 中文沒有母音填空：聽發音，選出對的聲調
       const q = box.querySelector(".pr-q"), right = tn.find((x) => x === (w.src || {}).kk) || w.ph;
-      q.innerHTML = `<div class="pr-word">${esc(dw(w))}</div><div class="pr-zh">${esc(w.zh)}</div><div class="pr-hint">聽發音，選出對的聲調</div><div class="pr-opts">${tn.map((v, i) => `<button data-v="${esc(v)}" data-t="${tnK(v)}"><span class="tnp">${ZHT.html(v)}</span></button>`).join("")}</div>`;
+      q.innerHTML = `<div class="pr-word pr-tnq">${esc(dw(w))}</div><div class="pr-zh">${esc(/\u2063/.test(w.zh) ? String(w.zh).split('\n')[0].replace(/\s*\([^()]*\u2063[^()]*\)/g, '').replace(/\u2063/g, '') : w.zh)}</div><div class="pr-hint">聽發音，選出對的聲調</div><div class="pr-opts">${tn.map((v, i) => `<button data-v="${esc(v)}" data-t="${tnK(v)}"><span class="tnp">${ZHT.html(v)}</span></button>`).join("")}</div>`;
       const opts = q.querySelector(".pr-opts"); say3();
       return new Promise((res) => {
         let miss = false;
         P.onKey = (k) => { const b = [...opts.children].find((x) => x.dataset.t === String(k)); if (b) b.click(); };
-        const done = async (b) => { P.locked = true; b.classList.add("good"); hit(P, !miss); await say(); await sleep(400); res(!miss); };
+        const done = async (b) => { P.locked = true; b.classList.add("good"); hit(P, !miss); { const r = CNR_F.r && CNR_F.r(w.w), e = q.querySelector(".pr-word"); if (r && e) e.innerHTML = r; } /* PIN_20261227 答對了才出現拼音 */ await say(); await sleep(400); res(!miss); };
         opts.onclick = (e) => { const b = e.target.closest("button"); if (!b || P.locked) return; if (b.dataset.v === right) return done(b); miss = true; missed(P); b.classList.add("bad"); };
         P.hint = () => { if (P.locked) return; miss = true; missed(P); const x = [...opts.children].filter((b) => b.dataset.v !== right && !b.disabled); if (x.length > 1) { const b = x[Math.floor(Math.random() * x.length)]; b.disabled = true; b.style.opacity = .35; } };
         P.skip = () => { if (P.locked || P.qSkip) return; miss = true; missed(P); P.qSkip = true; const b = [...opts.children].find((x) => x.dataset.v === right); if (b) b.style.outline = "3px dashed #f08c00"; skipTold(q.querySelector(".pr-hint")); };
