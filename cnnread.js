@@ -3750,7 +3750,7 @@
       if (w) { try { if (spkH && spkH.tap) spkH.tap(+w.closest('.cv-s').dataset.i); } catch (e) { /* */ } vidPop(d, +w.closest('.cv-s').dataset.i, w, draw); }   // TAP1_20261227 跟讀中點字：先停下來，念的字不會被錄進去
     };
     // 播到哪一句就標起來
-    let cur = -1, curK = null, spLT = -1, spLN = 0, spLP = false;   // SPK2_20261226 上一次的時間：跳過去的不算播完
+    let spPend = false, cur = -1, curK = null, spLT = -1, spLN = 0, spLP = false;   // SPK2_20261226 上一次的時間：跳過去的不算播完
     (async () => {
       while (me === tok && document.getElementById('cvSents')) {
         await sleep(120);
@@ -3775,7 +3775,8 @@
         for (let i = 0; i < wt.length; i++) if (wt[i] <= t + 0.05) kk = i; else break;
         let el = null; if (t < d.sents[k >= 0 ? k : 0][2] + 0.3) for (; kk >= 0 && !el; kk--) el = sents.querySelector(`.cv-s[data-i="${k}"] .cv-k[data-k="${kk}"]`);   // WDH1_20261227 中文一個詞好幾個字：標整個詞
         if (el !== curK) { if (curK) curK.classList.remove('now'); if (el) el.classList.add('now'); curK = el; }
-        if (k === cur) continue;
+        if (k === cur) { if (spPend && playing) { spPend = false; const e = sents.querySelector(`.cv-s[data-i="${k}"]`); if (e && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop') && e.getClientRects().length && !(sents.scrollHeight > sents.clientHeight + 4 && getComputedStyle(sents).overflowY !== 'visible')) spAlign(e); } continue; }   // CAR1_20261227 還沒播就先標到第一句的：一開始播就捲到看得見
+        spPend = !!(sp && document.getElementById('spW')) && !playing;
         if (!document.getElementById('cnrPop') || !capF || !capF.contains(document.getElementById('cnrPop'))) capDraw(k);   // 全螢幕的字幕跟著換（正在看字的意思時先不換）
         const els = sents.querySelectorAll('.cv-s');
         if (cur >= 0 && els[cur]) els[cur].classList.remove('on');
@@ -7589,6 +7590,23 @@ body .sp-words .sp-w.sp-w.sp-w.hz b{font-size:32px}body .sp-words .sp-w.sp-w.sp-
 body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd){gap:4px!important}body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>b{min-width:72px;font-size:14px!important}body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>#spSpd,body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd)>#spNx{padding:5px 8px!important;font-size:14px!important}/* GAP2_20261227 */
 .spk-bar .t{gap:4px}.spk-bar .bb{gap:4px}.spk-bar .t>span:first-child{font-size:16px}#spkBar .bb button{padding:3px 9px;font-size:15px;margin:0}#spkBar .bb .spd{font-size:13px;padding:3px 7px}
 }
+/* CAR1_20261227 使用者「中間那排單字很怪，要輪轉」「平板怎不是跟手機一樣」：平板、電腦也是單排大張、念到就滑過去 */
+.sp-trk{display:contents}.sp-ar{display:none}
+@media (min-width:700px) and (min-height:521px){
+.cv-play #spW#spW{display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;overflow:visible;padding:6px 0}
+body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v.sp-vid:not(.sp-wide) .cv-play #spW#spW{top:var(--spV)}body.sp-v.sp-vid:not(.sp-wide):not(.sp-full) .cv-play #spW#spW{top:calc(var(--spV) + var(--spT,0px))}
+#spW .sp-trk{position:relative;flex:1 1 0;min-width:0;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:5px 6px}#spW .sp-trk::-webkit-scrollbar{display:none}
+#spW .sp-trk::before,#spW .sp-trk::after{content:'';margin:auto}
+#spW#spW .sp-trk .sp-w{flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:1px;min-width:150px;max-width:300px;padding:7px 42px 8px 12px;white-space:normal;text-align:left}
+#spW#spW .sp-trk .sp-w.on{transform:none}
+#spW#spW .sp-trk .sp-w b{font-size:26px;line-height:1.2}#spW#spW .sp-trk .sp-w.hz b{font-size:32px}#spW#spW .sp-trk .sp-w>span{font-size:18px}#spW#spW .sp-trk .sp-w.hz>span{font-size:21px}
+#spW#spW .sp-trk .sp-w>:not(i){align-self:flex-start}
+#spW#spW .sp-trk .sp-w small{font-size:17px;line-height:1.25;max-width:240px;overflow:visible;white-space:normal}
+#spW#spW .sp-trk .sp-w i{font-size:22px;top:5px;right:6px;transform:none}
+}
+@media (min-width:700px) and (min-height:521px) and (hover:hover) and (pointer:fine){
+#spW .sp-ar{flex:0 0 40px;display:flex;align-items:center;justify-content:center;border:2px solid #dfe4ee;border-radius:12px;background:#fff;color:#2f6fe4;font-size:20px;cursor:pointer;margin:5px 0;padding:0}#spW .sp-ar:hover{background:#eef4ff}#spW .sp-ar:disabled{opacity:.3;cursor:default}#spW .sp-ar[hidden]{display:none}
+}
 @media (max-width:379px){.spk-bar .t b{font-size:20px}.spk-bar .t>span:first-child{font-size:15px}#spkBar .bb button{padding:3px 6px;font-size:14px}#spkBar .bb .spd{font-size:12px;padding:3px 5px}}
 `; (document.body || document.head).appendChild(st); }
   // GAP1_20261227 點單字框：念這個字兩次、慢一點；按到別的地方、影片開始播、離開這一頁就停
@@ -7650,6 +7668,23 @@ body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd){gap:4px!important}body:not(.s
   const wspGet = () => { try { const r = +((Store.data.settings || {}).speed); return r >= 0.5 && r <= 2 ? r : 1; } catch (e) { return 1; } };
   const wspSet = r => { try { localStorage.setItem('wspPick', '1'); Store.data.settings.speed = r; Store.save(); } catch (e) { /* */ } };
   function spdSync() { document.querySelectorAll('#spSpd, #spkBar .spd').forEach(b => { b.textContent = '速度 ' + spdTxt(spdGet()); }); }   // SPD2_20261227 手機也寫幾倍
+  function spHfit() {   // CAR1_20261227 平板、電腦：圖＋單排單字＋正在念的整句（英文、中文）同時看得到，高度不夠先縮圖
+    const B = document.body, $ = x => document.getElementById(x), bx = $('cvBox'), w = $('spW'), se = $('cvSents'), wd = B.classList.contains('sp-wide');
+    const cap = wd ? Math.min(innerWidth * 9 / 16 + 56, innerHeight * 0.5) : innerHeight * (B.classList.contains('sp-full') ? 0.62 : 0.52);   // 不是 16:9 的短片（wd＝false）高度另外記在 --spV
+    if (!bx || !w || !se || !matchMedia('(min-width:700px) and (min-height:521px)').matches) { B.classList.remove('sp-v'); if (wd) B.style.setProperty('--spH', cap + 'px'); if (se) se.style.paddingBottom = ''; return; }
+    const S = [...se.querySelectorAll('.cv-s')].filter(e => e.getClientRects().length), hs = S.map(e => e.offsetHeight), mx = Math.max(100, ...hs);
+    const top = (B.classList.contains('sp-full') ? 0 : $('cvTitle').offsetHeight) + ($('spkBar') || { offsetHeight: 0 }).offsetHeight + w.offsetHeight;
+    const ab = innerHeight - top - mx - 12;   // 捲到這一句貼著單字時，圖最多能多高
+    const y0 = S[0] ? S[0].getBoundingClientRect().top + scrollY - bx.offsetHeight : 0;   // 還沒捲的時候，第一句前面除了圖以外的高度
+    const H = Math.round(Math.max(170, Math.min(cap, ab, Math.max(Math.min(260, ab), innerHeight - y0 - (hs[0] || 0) - 8))));
+    if (!wd) { B.classList.add('sp-v'); B.style.setProperty('--spV', H + 'px'); }
+    else if (B.style.getPropertyValue('--spH') !== H + 'px' || B.style.getPropertyPriority('--spH') !== 'important') B.style.setProperty('--spH', H + 'px', 'important');
+    const pb = Math.max(0, innerHeight - top - H - (hs[hs.length - 1] || 0) - 4) + 'px'; if (se.style.paddingBottom !== pb) se.style.paddingBottom = pb;   // 最後一句也捲得到單字下面
+  }
+  function spAlign(el) {   // 這一句貼到單字下面
+    const h = x => (document.getElementById(x) || { offsetHeight: 0 }).offsetHeight;
+    window.scrollTo({ top: scrollY + el.getBoundingClientRect().top - (document.body.classList.contains('sp-full') ? 0 : h('cvTitle')) - h('cvBox') - h('spW') - h('spkBar') - 2, behavior: 'smooth' });
+  }
   function spTfit() { const t = document.getElementById('cvTitle'); if (t) document.body.style.setProperty('--spT', t.offsetHeight + 'px'); }   // GAP1_20261227 按鈕搬走後標題變矮，下面跟著貼上去
   function spdPlace(sp) {   // SPD2_20261227 窄螢幕：放在句子上面那一排（和「下一段」同一排），不蓋住影片上的「第 N 句・先聽」
     const b = document.getElementById('spSpd') || (sp && sp.spdB), ss = document.getElementById('cvSents'); if (!b || !ss || innerWidth >= 520) return; if (sp) sp.spdB = b;
@@ -7686,26 +7721,32 @@ body:not(.spk-baron) #cvSents .tdp-hd:has(>#spSpd){gap:4px!important}body:not(.s
       [120, 500, 1000].forEach(ms => setTimeout(al, ms)); };
     spFsSet(localStorage.getItem(SPFK) !== '0', false);
     // 標題這一行（有全螢幕按鈕）黏在最上面，影片播放、字幕捲動時也按得到（2026-12-16 使用者）
-    const fit = () => { const tt = document.getElementById('cvTitle'); if (tt) document.body.style.setProperty('--spT', tt.offsetHeight + 'px'); if (tt && document.body.classList.contains('sp-wide')) document.body.style.setProperty('--spH', Math.min(innerWidth * 9 / 16 + 56, innerHeight * 0.5) + 'px'); };   // SPKLAP_20261227 進出全螢幕、改視窗大小，圖片高度跟著重算
+    const fit = () => { const tt = document.getElementById('cvTitle'); if (tt) document.body.style.setProperty('--spT', tt.offsetHeight + 'px'); spHfit(); };   // SPKLAP_20261227 進出全螢幕、改視窗大小，圖片高度跟著重算
     fit(); window.addEventListener('resize', fit);
-    try { new ResizeObserver(spTfit).observe(t); } catch (e) { /* */ }   // GAP2：標題變兩行、三行時，下面的圖片跟著往下，不被蓋住
+    try { new ResizeObserver(spTfit).observe(t); const ro = new ResizeObserver(spHfit); ['cvTitle', 'spW', 'spkBar', 'cvSents'].forEach(x => { const e = document.getElementById(x); if (e) ro.observe(e); }); [300, 1200].forEach(ms => setTimeout(spHfit, ms)); setTimeout(() => { const e = [...document.querySelectorAll('#cvSents .cv-s')].find(x => x.getClientRects().length); if (t.isConnected && e && document.getElementById('spW') && innerWidth >= 700 && innerHeight >= 521 && scrollY < 10 && e.getBoundingClientRect().bottom > innerHeight) spAlign(e); }, 1300); } catch (e) { /* */ }   // GAP2：標題變兩行、三行時，下面的圖片跟著往下，不被蓋住
   }
   // 字卡：點字卡跳到說這個字的地方；說到的時候亮起來（回傳每次播放時間更新要呼叫的函式）
   function spCards(sp) {
     const box = document.getElementById('spW'), ws = sp.ws;
     if (!box) return null;
-    box.innerHTML = ws.map((x, i) => `<button class="sp-w${/[\u3400-\u9fff]/.test(x.w.w) ? ' hz' : ''}" data-i="${i}"${eleWF(x.w) ? ' style="max-width:none"' : ''}><b>${isF(x.w.w) ? fwShow(x.w.w) : esc(x.w.w)}${eleWF(x.w) ? `<em style="font-size:14px;font-style:normal;color:#b45309">${eleWF(x.w)}</em>` : ''}</b><span>${kkH(x.w.w, x.w.kk)}</span><small>${esc(eleWF(x.w) ? '是' : x.zh || x.w.zh)}</small><i data-say="${i}">🔊</i></button>`).join('');
-    const cards = [...box.querySelectorAll('.sp-w')]; box.classList.toggle('few', ws.length <= 14); box.classList.toggle('g5', ws.length <= 14 && !/^sh_(el|de|zh)short/.test(sp.v.vid));   // SPKLAP_20261227 字不多就換行全部列出來
+    const ar = (n, h) => `<button class="sp-ar" data-ar="${n}" aria-label="${n < 0 ? '往前看' : '往後看'}" hidden>${h}</button>`;   // CAR1_20261227
+    box.innerHTML = ar(-1, '◀') + '<div class="sp-trk">' + ws.map((x, i) => `<button class="sp-w${/[\u3400-\u9fff]/.test(x.w.w) ? ' hz' : ''}" data-i="${i}"${eleWF(x.w) ? ' style="max-width:none"' : ''}><b>${isF(x.w.w) ? fwShow(x.w.w) : esc(x.w.w)}${eleWF(x.w) ? `<em style="font-size:14px;font-style:normal;color:#b45309">${eleWF(x.w)}</em>` : ''}</b><span>${kkH(x.w.w, x.w.kk)}</span><small>${esc(eleWF(x.w) ? '是' : x.zh || x.w.zh)}</small><i data-say="${i}">🔊</i></button>`).join('') + '</div>' + ar(1, '▶');
+    const cards = [...box.querySelectorAll('.sp-w')];
+    const trk = box.querySelector('.sp-trk'), ars = [...box.querySelectorAll('.sp-ar')], sc = () => getComputedStyle(trk).display === 'contents' ? box : trk;   // 手機：整個框在滑；平板、電腦：中間那一段在滑
+    const arUp = () => { const max = trk.scrollWidth - trk.clientWidth; ars.forEach(a => { a.disabled = +a.dataset.ar < 0 ? trk.scrollLeft < 2 : trk.scrollLeft > max - 2; }); };
+    const arFit = () => { ars.forEach(a => { a.hidden = true; }); const need = trk.scrollWidth > trk.clientWidth + 2; ars.forEach(a => { a.hidden = !need; }); arUp(); };
+    trk.addEventListener('scroll', arUp, { passive: true }); arFit(); try { new ResizeObserver(arFit).observe(box); } catch (e) { /* */ }
     box.onclick = e => {   // GAP1_20261227 框裡任何地方都是念這個字；跟讀停在原來那一句，只看影片時位置照舊跳到說這個字的地方（不自動播）
+      const a = e.target.closest('.sp-ar'); if (a) { trk.scrollBy({ left: +a.dataset.ar * trk.clientWidth * 0.7, behavior: 'smooth' }); return; }
       const c = e.target.closest('.sp-w'); if (!c) return; const x = ws[+c.dataset.i];
       try { sp.quiet && sp.quiet(x.t0); } catch (err) { /* */ }
       cardSay(x.w, c);
     };
-    return t => cards.forEach((c, i) => {
+    return t => { if (sc() === trk && !ws.some(x => t >= x.t0 - 0.1 && t <= x.t1)) return; cards.forEach((c, i) => {   // 平板、電腦：念完到下一個字之前，黃框留在剛念的那張
       const on = t >= ws[i].t0 - 0.1 && t <= ws[i].t1;
-      if (on && !c.classList.contains('on')) box.scrollTo({ left: c.offsetLeft - box.clientWidth / 2 + c.offsetWidth / 2, behavior: 'smooth' });
+      if (on && !c.classList.contains('on')) { const b = sc(); b.scrollTo({ left: c.offsetLeft - b.clientWidth / 2 + c.offsetWidth / 2, behavior: 'smooth' }); }
       c.classList.toggle('on', on);
-    });
+    }); };
   }
   // 影片看完：和原本短片一樣蓋在影片上（開始練習這段單字／下一段／再看一次），3 秒沒選就自動開始
   function spEnd(sp, me) {
