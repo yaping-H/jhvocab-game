@@ -686,6 +686,7 @@
       const tot = {};
       for (const [k] of PTK) { const o = A[k]; tot[k] = { p: r1(o.p), t: Math.round(o.t), days: o.days, first: o.first, last: o.last }; }
       Object.assign(tot.w, { n: R.totalNew || 0, rv: R.totalRev || 0 }); tot.s.n = +(x.spkN != null ? x.spkN : x.spk) || 0;   /* SPW1_20261225 */ Object.assign(tot.g, { n: +(x.gfN != null ? x.gfN : x.gf) || 0, mv: +x.mv || 0, rv: +x.gr || 0 }); tot.r.n = +x.nqN || 0; tot.e.n = +x.exN || 0;
+      if (!(practiceOf(R) > 0) && !Object.keys(days).length && !Object.values(tot).some((o) => o.p > 0 || o.t > 0)) return;   // LS3_20261227 還沒練過：先不送，不然會佔掉接下來一小時
       const r = await fetch(STAT_API, { method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true,
         body: JSON.stringify({ id: String(a.id).toLowerCase(), pw: a.pw, ver: SEEN, site: location.hostname, today: R.today, pts: practiceOf(R), week: weekOf(R).week || 0, tot, days }) });   // pw：worker 拿去跟帳號系統確認是本人（不存），別人不能假冒
       let sv = 1; try { sv = (await r.clone().json()).saved; } catch (e) {}

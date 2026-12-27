@@ -466,28 +466,34 @@
     }).join('');
     // LS2_20261227（使用者「大部分人都來2天而以」）：總共練過幾天＋註冊滿 3 天的還有多少人在練
     const real = L.filter(u => !isTest(u));
-    const nAll = u => Math.max(Object.keys(u.days || {}).filter(d => did(u, d)).length, ...LK0.map(([c]) => +((u.tot || {})[c] || {}).days || 0));   // 每天的紀錄只留 60 天，跟各項自己記的天數比，取多的
-    const cA = real.map(nAll), cnt = f => cA.filter(f).length;
+    // LS3_20261227 統計以前會漏（一小時才送一次），所以也看雲端存檔的學習天數，取多的
+    const key = x => String(x.id || '').toLowerCase(), SV = new Map((k.users || []).map(x => [key(x), Object.values(x.saves || {}).reduce((m, v) => ({ d: Math.max(m.d, +v.days || 0), w: Math.max(m.w, +v.words || 0) }), { d: 0, w: 0 })]));
+    const svD = x => { const v = SV.get(key(x)); return v ? Math.max(v.d, v.w > 0 ? 1 : 0) : 0; };
+    const nAll = u => Math.max(svD(u), +u.pts > 0 ? 1 : 0, Object.keys(u.days || {}).filter(d => did(u, d)).length, ...LK0.map(([c]) => +((u.tot || {})[c] || {}).days || 0));   // 每天的紀錄只留 60 天，跟各項自己記的天數比，取多的
+    const inReal = new Set(real.map(key)), all = real.concat((k.users || []).filter(x => !TEST_IDS.test(x.id || '') && !inReal.has(key(x))).map(x => ({ id: x.id })));   // 註冊了但沒送過統計的也算進來
+    const estOf = new Map((k.users || []).map(x => [key(x), x.est != null])), zero = all.filter(u => !nAll(u)), zT = zero.filter(u => estOf.get(key(u))).length;
+    const cA = all.map(nAll), cnt = f => cA.filter(f).length;
     // 照註冊日分組（使用者「我是說新住測集中兩天前」）：每個註冊日幾人註冊、之後幾人又回來練、最近 2 天幾人有練
-    const twD = t => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10), key = x => String(x.id || '').toLowerCase();
+    const twD = t => new Date(+new Date(t) + 288e5).toISOString().slice(0, 10);
     const reg = k.users && k.users.filter(x => !TEST_IDS.test(x.id || '') && x.created && !isNaN(+new Date(x.created)));
     let regHtml = '<p class="muted small" style="margin:0 0 8px">讀不到註冊日期，按最下面的「重新整理」再試。</p>';
     if (reg) {
       const S = new Map(real.map(u => [key(u), u])), G = {}, cut = twD(Date.now() - 13 * 864e5);   // 最近 14 天一天一列，更早的合成一列
       reg.forEach(x => {
-        const d0 = twD(x.created), g = G[d0 < cut ? '0' : d0] = G[d0 < cut ? '0' : d0] || { n: 0, back: 0, now: 0 }, u = S.get(key(x)); g.n++;
-        if (!u) return;
-        if (Object.keys(u.days || {}).some(d => d > d0 && did(u, d)) || LK0.some(([c]) => ((u.tot || {})[c] || {}).last > d0)) g.back++;
-        if (did(u, w7[5]) || did(u, w7[6])) g.now++;
+        const d0 = twD(x.created), g = G[d0 < cut ? '0' : d0] = G[d0 < cut ? '0' : d0] || { n: 0, back: 0, now: 0 }, u = S.get(key(x)) || {}; g.n++;
+        if (svD(x) >= 2 || Object.keys(u.days || {}).some(d => d > d0 && did(u, d)) || LK0.some(([c]) => ((u.tot || {})[c] || {}).last > d0)) g.back++;
+        const on = x.last_sync || x.last_save; if ((on && twD(on) >= w7[5]) || did(u, w7[5]) || did(u, w7[6])) g.now++;
       });
       const ids = new Set(reg.map(key)), noStat = reg.filter(x => !S.has(key(x))).length, noReg = real.filter(u => !ids.has(key(u))).length;
       const wk = d => ['今天', '昨天', '前天'][Math.round((new Date(w7[6]) - new Date(d)) / 864e5)];
-      regHtml = `<div class="adm-tw" style="margin:0 0 8px"><table class="adm-t al-reg"><tr><th>註冊日</th><th>註冊</th><th>之後又<br>回來練</th><th>最近 2 天<br>有練</th></tr>
+      regHtml = `<div class="adm-tw" style="margin:0 0 8px"><table class="adm-t al-reg"><tr><th>註冊日</th><th>註冊</th><th>之後又<br>回來練</th><th>最近 2 天<br>有上線</th></tr>
         ${Object.keys(G).sort().reverse().map(d => `<tr><td>${d === '0' ? '更早' : md(d) + (wk(d) ? `（${wk(d)}）` : '')}</td><td><b>${G[d].n}</b> 人</td><td>${d === w7[6] ? '—' : `<b>${G[d].back}</b> 人`}</td><td><b>${G[d].now}</b> 人</td></tr>`).join('')}</table></div>
-        <p class="muted small" style="margin:0 0 8px">不算測試帳號。${noStat ? `有 ${noStat} 人註冊了但沒有學習統計，當作沒練。` : ''}${noReg ? `有 ${noReg} 人有統計但找不到註冊日，沒列進這張表。` : ''}</p>`;
+        <p class="muted small" style="margin:0 0 8px">不算測試帳號。${noStat ? `有 ${noStat} 人沒送過學習統計，只看得到存檔裡的學習天數。` : ''}${noReg ? `有 ${noReg} 人有統計但找不到註冊日，沒列進這張表。` : ''}</p>`;
     }
     return `<div class="al-sum">總共練過幾天：<br>1 天 <b>${cnt(n => n === 1)}</b> 人・2 天 <b>${cnt(n => n === 2)}</b> 人・3～6 天 <b>${cnt(n => n >= 3 && n <= 6)}</b> 人・7 天以上 <b>${cnt(n => n >= 7)}</b> 人
-      <div class="muted small">不算測試帳號${cnt(n => !n) ? `・另外 ${cnt(n => !n)} 人登入過但還沒練` : ''}</div></div>
+      <div style="margin-top:6px">練過的 ${cnt(n => n >= 1)} 人裡，練過 2 天以上的 <b>${cnt(n => n >= 2)}</b> 人（<b>${Math.round(cnt(n => n >= 2) / Math.max(1, cnt(n => n >= 1)) * 100)}%</b>）</div>
+      <div style="margin-top:6px">登入過但沒有練習紀錄：<b>${zero.length}</b> 人${k.users ? `，其中 <b>${zT}</b> 人做過實力測驗` : ''}</div>
+      <div class="muted small">不算測試帳號。實力測驗、遊戲、逛商店，還有 12/26 以前寫的段考卷，都不算練習。</div></div>
       ${regHtml}
       <div class="al-so"><span>排序</span><button type="button" data-so="d" class="${byPts ? '' : 'on'}">最近 7 天練幾天</button><button type="button" data-so="pts" class="${byPts ? 'on' : ''}">修練點</button></div>
       <p class="muted small" style="margin:0 0 6px">綠色小格＝那天有練（最右邊是今天）。每格：修練點・練了幾天・練習時間・最後一天。<span class="al-old" style="padding:0 4px">橘色</span>＝這項超過 7 天沒做、但別的最近有在做。點一列看最近 30 天每天的點數。練習時間 12/22 才開始記。</p>

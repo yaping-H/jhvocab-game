@@ -1753,6 +1753,7 @@
   }
   function ptFlush() {
     const a = PTT.acc, ks = Object.keys(a).filter(k => a[k] > 0), d = PTT.d || ymd(); PTT.acc = {}; PTT.at = Date.now(); PTT.d = '';
+    if (ks.length) { try { if (window.Growth && Growth.statsGram) Growth.statsGram(); } catch (e) { /* */ } }   // LS3_20261227 有練習時間：記「還沒送」，離開時就送（最快 5 分鐘一次）
     if (ks.length) { try { const st = load(), p = st.pt = st.pt || {}, dv = p[PTDEV] = p[PTDEV] || {}, o = dv[d] = dv[d] || {}; for (const k of ks) o[k] = (+o[k] || 0) + a[k]; save(st); } catch (e) { /* */ } }
     try { if (window.Growth && Growth.statsSync) Growth.statsSync({ load: () => growthData(true) }); } catch (e) { /* */ }   // 每小時最多送一次（growth.js 自己擋）
   }
