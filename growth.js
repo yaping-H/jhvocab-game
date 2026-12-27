@@ -533,7 +533,7 @@
     box.querySelector(".rl-mode").onclick = () => { try { localStorage.setItem("realmMode", P ? "" : "lv"); } catch (e) {} realm(box, R, opts, I); };
     box.querySelector(".rl-test").onclick = () => test(R, opts, G);
     const hb = box.querySelector(".rl-hb"); if (hb) hb.onclick = () => hero(box, R, opts, I);
-    heroAuto(R, opts);
+    heroAuto(R, opts).then(wkpSync);
     box.querySelector(".rl-go:not(.rl-test):not(.rl-hb)").onclick = () => {
       render(box, R, opts);
       const t = box.querySelector(".gw-top h2");
@@ -603,6 +603,7 @@
         lsSet(heroK(HERO_NICK), nick);
       }
       await opts.hero({ act: "submit", nick, ...wkOf(R), ...(R.cfg.hb != null ? { hb: +R.cfg.hb, hb_at: +R.cfg.hb_at || 0 } : {}), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(R.cfg) + R.mastered + R.known, auto: 1 });
+      return true;   // WKP1：剛送出新分數
     } catch (e) {}
   }
   // 首頁打開時也同步一次（只更新已經登錄過的人）
@@ -694,7 +695,7 @@
       else if (r.ok) { lsSet(K, String(Date.now())); if (gv && lsGet(GK) === gv) lsSet(GK, ""); } else statFail = Date.now();
     } catch (e) { statFail = Date.now(); } finally { statBusy = false; }
   }
-  async function heroSync(opts) { try { const I = await opts.load(), R = compute(I); statsSync(opts, R); await heroAuto(R, opts); } catch (e) {} }
+  async function heroSync(opts) { try { const I = await opts.load(), R = compute(I); statsSync(opts, R); wkpSync(await heroAuto(R, opts)); } catch (e) { wkpSync(); } }
   function hero(box, R, opts, I) {
     if (!box) return;
     const c = R.cfg, est = c.hb == null ? null : startOf(c) + R.mastered + R.known;   // 英雄榜的分數：第一次測驗的起點＋背熟的字
@@ -759,10 +760,10 @@
       const meLine = myBar(b, r);
       const last = b.k === "week" && r && r.last && r.last.length ? `<div class="hr-last">上週：${r.last.map((x, k) => `${["🥇", "🥈", "🥉"][k]} ${esc(x.nick)}`).join("　")}</div>` : "";
       return `<div class="hr-b" data-b="${b.k}"><div class="hr-bh"><b>${b.ic} ${b.n}</b><small>${b.d}</small><span class="hr-more">${r && r.status === 200 && (r.list || []).length > 3 ? "看全部 ›" : ""}</span></div>
-        ${last}${body}${meLine}
+        ${b.k === "week" ? `<div class="hr-wkp">${wkpCard()}</div>` : ""}${last}${body}${meLine}
         ${untested ? `<button class="rl-go hr-test">🔮 進入測靈石</button><div class="hr-tdesc">觸摸測靈石，測出你的天資</div>` : ""}</div>`;
     }
-    function paint3() { list.innerHTML = BOARDS.map(cardHtml).join(""); bind3(); bindJoin(); }
+    function paint3() { list.innerHTML = BOARDS.map(cardHtml).join(""); bind3(); bindJoin(); const wp = list.querySelector(".hr-wkp"); if (wp) wkpBind(wp); }
     function bindJoin() {
       list.querySelectorAll(".hr-jb").forEach((bt) => {
         bt.onclick = async (e) => {
@@ -775,7 +776,7 @@
           bt.disabled = true; m.textContent = "上傳中…";
           let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e2) { x = { status: 0 }; }
           bt.disabled = false;
-          if (x && x.status === 200) { lsSet(heroK("realmHeroSub"), "1"); return load(); }
+          if (x && x.status === 200) { lsSet(heroK("realmHeroSub"), "1"); wkpSync(true); return load(); }
           m.textContent = x && x.status === 404 ? "這個榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請重新登入。"
             : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? (c.hb == null ? "雲端還沒開放沒測過的人登榜，等修為榜開放後再按一次。" : `資料不對：${x.error || ""}`) : "上傳失敗，等一下再試。";
         };
@@ -826,7 +827,7 @@
         sb.disabled = true; msg.textContent = "上傳中…";
         let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
         sb.disabled = false;
-        if (x && x.status === 200) return load();
+        if (x && x.status === 200) { wkpSync(true); return load(); }
         msg.textContent = x && x.status === 404 ? "英雄榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請到「☁ 同步」重新登入。"
           : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? `資料不對：${x.error || ""}` : "上傳失敗，等一下再試。";
       };
@@ -917,6 +918,76 @@
       try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); alert("已經複製好了，可以貼給朋友！（也可以直接截圖這個畫面）"); } } catch (e) { /* */ }
     };
   }
+  // ---------- WKP1_20261227 試煉榜每週發獎（使用者選「前三名+有練的人都有」）----------
+  // 分數和名次由我們自己的 worker（wordshu-prize）向雲端查，這裡只負責問和領。
+  // 金幣寫進 coinx 帳本 d.wkp[週]：同一週寫幾次、幾台都領，合併後只有一份，不會重複加（sync.js mergeCoinx 取大的）
+  const WKP_API = "https://wordshu-prize.s41335.workers.dev/prize", WKP_ON = SEEN === "jhvocab-game";   // 一般版沒有金幣：只送分數，獎到單字術領
+  const wkpAcc = () => { try { const a = JSON.parse(localStorage.getItem("jhvocab-sync") || "null"); return a && a.id && a.pw ? { id: String(a.id).toLowerCase(), pw: a.pw } : null; } catch (e) { return null; } };
+  const wkpBook = () => { try { return JSON.parse(localStorage.getItem("jhvocab-game:coinx") || "null") || {}; } catch (e) { return null; } };
+  const wkpGot = (wk) => { const x = wkpBook(); return +((x && x.d && x.d.wkp) || {})[wk] || 0; };
+  const wkpLeft = (p) => Math.max(0, +p.coins - wkpGot(p.wk));   // 還差多少（名次事後更正變多，只補差的）
+  const wkpSame = (a) => !window.Sync || String(Sync.id || "").toLowerCase() === a.id;   // 這一頁手上的存檔是不是這個代號的
+  const wkpPost = async (a, o) => { const r = await fetch(WKP_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ id: a.id, pw: a.pw }, o || {})) }); return r.ok ? r.json() : null; };
+  let wkpBusy = false, wkpAt = 0, wkpList = [], wkpWho = "", wkpLater = false, wkpAgain = false;
+  async function wkpSync(force) {   // 記下這週的分數，順便問有沒有還沒領的獎
+    const a = wkpAcc(); if (!a || !wkpSame(a)) return;
+    if (wkpBusy) { if (force) wkpAgain = true; return; }
+    if (!force && Date.now() - wkpAt < 60e3) { wkpShow(); return; }
+    wkpBusy = true; wkpAt = Date.now();
+    try {
+      const r = await wkpPost(a), b = wkpAcc();
+      if (!r || !r.ok || !b || b.id !== a.id || !wkpSame(a) || !WKP_ON) return;   // 等的時候換了帳號：不算
+      const list = (r.prizes || []).filter((p) => p && /^\d{4}-W\d\d$/.test(p.wk) && +p.coins > 0);
+      const had = list.filter((p) => !wkpLeft(p)).map((p) => p.wk).filter((w) => !lsGet("wkpgot:" + a.id + ":" + w));
+      if (had.length) wkpPost(a, { got: had }).then((x) => { if (x && x.ok) had.forEach((w) => lsSet("wkpgot:" + a.id + ":" + w, "1")); }).catch(() => {});   // 金幣已經在存檔裡：跟雲端說一聲（只做紀錄）
+      wkpWho = a.id; wkpList = list.filter((p) => wkpLeft(p) > 0);
+      wkpShow();
+    } catch (e) { /* 沒網路：下次打開再問 */ } finally { wkpBusy = false; if (wkpAgain) { wkpAgain = false; wkpSync(true); } }
+  }
+  const wkpMine = () => { const a = wkpAcc(); return WKP_ON && a && a.id === wkpWho && wkpSame(a) ? wkpList.filter((p) => wkpLeft(p) > 0) : []; };
+  function wkpTake() {   // 領獎：回領到多少
+    const L = wkpMine(); let n = 0;
+    if (!L.length) return 0;
+    const x = wkpBook(); if (!x) return 0;
+    x.d = x.d || {}; const m = (x.d.wkp = x.d.wkp || {});
+    for (const p of L) { n += wkpLeft(p); m[p.wk] = +p.coins; }
+    try { localStorage.setItem("jhvocab-game:coinx", JSON.stringify(x)); } catch (e) { return 0; }   // 手機空間滿了：下次再領
+    if (L.some((p) => wkpLeft(p) > 0)) return 0;   // 沒寫進去（換了帳號、別的裝置登入）：不說領到，下次再領
+    wkpList = [];
+    try {   // 遊戲頁的金幣在自己的存檔：照 game.js credit() 的算法把差的加進來（單字術的 💰 會自己加總）
+      const g = typeof Game !== "undefined" && Game._gift;
+      if (g && g.G) { const G = g.G(); let t = 0; for (const o of Object.values(x.d)) for (const v of Object.values(o || {})) t += +v || 0; const add = t - (G.ext || 0); if (add > 0) { G.ext = t; G.coins += add; G.earned += add; g.save(true); } if (g.hud) g.hud(true); }
+      else if (window.Game && Game.hud) Game.hud(true);
+    } catch (e) { /* 重新打開時 credit() 會補 */ }
+    if (window.Sync && Sync.pushSoon) Sync.pushSoon(); else if (window.Sync && Sync.push) Sync.push(false);
+    return n;
+  }
+  const wkpText = (L) => L.map((p) => `${p.rank ? `${["🥇", "🥈", "🥉"][p.rank - 1]} 第 ${p.rank} 名` : "⚔️ 有上榜"}：<b>${wkpLeft(p).toLocaleString()}</b> 金幣`).join("<br>");
+  function wkpShow() {   // 首頁跳出來；正在練習、開著別的頁面就不打擾（英雄榜裡也能領）
+    const L = wkpMine();
+    const at = document.querySelector(".hr-b[data-b=week] .hr-wkp"); if (at) { at.innerHTML = wkpCard(); wkpBind(at); }
+    if (!L.length || wkpLater || document.hidden || document.getElementById("rlUp") || document.querySelector("#fc, .cnr-play, .pr, #plQ, .rl-ov, .gw-ov, .novel-full, #syCover, .sp-wrap")) return;
+    const hb = document.getElementById("homeBtn"); if (hb && !hb.hidden) return;
+    if ((window.Practice && Practice.active) || document.querySelector(".cnr-dlg, .chest-dlg, #duelOv, #cxSpin, .lm-fin, .lk-bg, .sy-mask")) return;
+    css();
+    const el = document.createElement("div"); el.id = "rlUp"; el.className = "rl-up big"; el.style.setProperty("--c", "#f5cf4a");
+    el.innerHTML = `<div class="rl-up-card"><div class="rl-up-aura"><span>🎁</span></div><h2>試煉榜上週的獎</h2><p style="font-size:18px;line-height:1.7">${wkpText(L)}</p>
+      <div class="rl-up-btns"><button class="btn" data-k="no">等一下</button><button class="btn primary" data-k="ok">領獎</button></div></div>`;
+    document.body.appendChild(el);
+    el.querySelector('[data-k="no"]').onclick = () => { wkpLater = true; el.remove(); };
+    el.querySelector('[data-k="ok"]').onclick = () => {
+      const had = !wkpMine().length, n = wkpTake(); if (n) bell(true);
+      el.querySelector("h2").textContent = n ? "領到了！" : had ? "已經領過了" : "還沒領到";
+      el.querySelector("p").innerHTML = n ? `＋<b>${n.toLocaleString()}</b> 金幣` : had ? "這份獎已經領過了。" : "請重新打開 App 再領一次。";
+      const b = el.querySelector(".rl-up-btns"); b.innerHTML = '<button class="btn primary">繼續</button>'; b.firstElementChild.onclick = () => el.remove();
+    };
+  }
+  function wkpCard() {
+    const L = wkpMine(), s = "font-size:13px;line-height:1.6;padding:2px 4px 6px;opacity:.95";
+    return `<div style="${s}">🎁 每週獎：🥇 30 萬　🥈 20 萬　🥉 10 萬金幣，其他有上榜的人各 1 萬。<br>週一 00:10 後打開${WKP_ON ? "就能領" : "「單字術」領（用同一個代號登入）"}</div>`
+      + (L.length ? `<div class="hr-wkg" style="display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 4px 8px"><span style="font-size:14px;line-height:1.6">${wkpText(L)}</span><button class="rl-go hr-wkb">領獎</button></div>` : "");
+  }
+  function wkpBind(el) { const b = el.querySelector(".hr-wkb"); if (b) b.onclick = (e) => { e.stopPropagation(); const n = wkpTake(); if (n) bell(true); const g = el.querySelector(".hr-wkg"); if (g) g.innerHTML = n ? `<b>領到了！＋${n.toLocaleString()} 金幣</b>` : "還沒領到，請重新打開 App 再領一次。"; }; }
   // 比上次看到的境界高 → 恭喜；第一次（這台沒有紀錄）只記下來，不恭喜
   function checkUp(m) {
     if (plain()) return;
