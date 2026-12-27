@@ -524,7 +524,7 @@
         ${R.totalNew - R.fn > R.mastered ? `<div class="rl-sum2">正在背的還有 ${(R.totalNew - R.fn - R.mastered).toLocaleString()} 字，讀完 5 輪就會加進來</div>` : ""}
         <div class="rl-num">${m.need && !m.capped ? `再 <b>${m.need.toLocaleString()}</b> 字到下一層` : ""}</div>${capNote}</div>
       <div class="rl-lad"><div class="rl-st rl-hide"><span class="rl-nm">${P ? "Lv.99" : "仙界"}</span><span class="rl-bar"></span><span class="rl-rg">？？？</span></div>${lad}</div>
-      <div class="rl-foot">${opts.hero ? `<div><button class="rl-go rl-hb">🏆 英雄榜</button></div>` : ""}
+      <div class="rl-foot">${(() => { const L = c.hb != null && window.StoryPick ? StoryPick.list(est) : null; return L ? `<div style="margin-bottom:10px"><button class="rl-go rl-story" data-s="${L.main.k}" style="white-space:normal">📖 適合你的故事：《${L.main.t}》 ▶</button></div>` : ""; })()}${opts.hero ? `<div><button class="rl-go rl-hb">🏆 英雄榜</button></div>` : ""}
         <div style="margin-top:10px"><button class="rl-go rl-test">${c.hb != null ? "🎯 重新測驗" : "🎯 實力測驗（3～5 分鐘估出單字量）"}</button></div>
         <div style="margin-top:10px"><button class="rl-go">📊 學習成長（每天新學、複習、執行率）</button></div>
         <div><button class="rl-mode">${P ? "換成修仙模式（境界名稱）" : "換成一般模式（Lv.1–99）"}</button></div>
@@ -535,7 +535,8 @@
     box.querySelector(".rl-test").onclick = () => test(R, opts, G);
     const hb = box.querySelector(".rl-hb"); if (hb) hb.onclick = () => hero(box, R, opts, I);
     heroAuto(R, opts).then(wkpSync);
-    box.querySelector(".rl-go:not(.rl-test):not(.rl-hb)").onclick = () => {
+    const sy = box.querySelector(".rl-story"); if (sy) sy.onclick = async () => { const t = sy.textContent; sy.disabled = true; sy.textContent = "準備中…"; let ok = false; try { ok = await StoryPick.go(sy.dataset.s); } catch (e) { /* */ } if (!ok) { sy.disabled = false; sy.textContent = t; alert("故事打不開，請檢查網路後再按一次。"); } };
+    box.querySelector(".rl-go:not(.rl-test):not(.rl-hb):not(.rl-story)").onclick = () => {
       render(box, R, opts);
       const t = box.querySelector(".gw-top h2");
       if (t) { const b = document.createElement("button"); b.className = "gw-x rl-back"; b.textContent = "← 境界"; b.onclick = () => realm(box, R, opts, I); t.before(b); }
@@ -548,7 +549,8 @@
     // 一定要先用自己的代號登入：第一次的成績記在代號上
     let noAcc = false;
     if (opts.account) { try { noAcc = !(await opts.account()); } catch (e) { noAcc = true; } }
-    Placement.open({ gateOk: G && G.ok, first: R.cfg.hb == null, noAcc, login: () => { close(); if (opts.login) opts.login(); }, onSave: opts.saveCfg && R.cfg.hb == null ? async (est) => {
+    // STY1_20261227 存檔的內容不變，只是拆出來：選推薦的故事也會先存第一次的成績，但不跳到英雄榜
+    const first = !!opts.saveCfg && R.cfg.hb == null, keep = async (est) => {
       const base = Math.max(0, est - R.mastered - R.known);
       // 英雄榜只採計第一次的測驗：第一次存的起點（hb）永遠不改，之後靠系統裡背熟的字往上加
       const hbAt = Date.now();
@@ -557,7 +559,11 @@
       // 雲端也記下這個代號第一次的起點（只記第一次；不會上榜，要自己按「上榜」才會出現在英雄榜）
       if (R.cfg.hb == null && opts.hero) Promise.resolve(opts.hero({ act: "start", hb: base, hb_at: hbAt, mastered: R.mastered, known: R.known }))
 .catch(() => {});
-      open(Object.assign({}, opts, { test: false, heroNow: R.cfg.hb == null && !!opts.hero }));   // 第一次測完：直接到英雄榜「登錄成績，請取暱稱」
+      if (R.cfg.hb == null) Object.assign(R.cfg, { base, hb: base, hb_at: hbAt });   // 這一頁也記得已經測過，不會存第二次
+    };
+    Placement.open({ gateOk: G && G.ok, first: R.cfg.hb == null, noAcc, login: () => { close(); if (opts.login) opts.login(); }, onKeep: first ? keep : null, onSave: first ? async (est) => {
+      await keep(est);
+      open(Object.assign({}, opts, { test: false, heroNow: !!opts.hero }));   // 第一次測完：直接到英雄榜「登錄成績，請取暱稱」
     } : null, onHero: opts.hero ? () => { Placement.close(); hero(box0(), R, opts, null); } : null });
   }
   const box0 = () => ov && ov.firstElementChild;

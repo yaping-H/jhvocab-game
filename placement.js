@@ -43,6 +43,19 @@
   .pt-o { font-size:20px; min-height:72px; padding:18px 14px; }
   .pt-dk { margin-top:26px; padding:12px 34px; font-size:17px; }
   @media (max-width:600px) { .pt-opts { grid-template-columns:1fr; gap:14px; } .pt-o { min-height:64px; font-size:20px; } .pt-w { margin:30px 0 26px; } }
+  /* STY1_20261227 適合你的故事 */
+  .pt-st { text-align:left; margin:18px 0 6px; }
+  .pt-st h3 { margin:0 0 8px; font-size:18px; text-align:center; }
+  .pt-sc { background:#fff8ea; color:#3a2a12; border-radius:18px; padding:14px 16px; box-shadow:0 4px 0 rgba(0,0,0,.18); }
+  .pt-sc small { display:inline-block; background:#ffe1ad; border-radius:99px; padding:2px 10px; font-size:13px; font-weight:700; }
+  .pt-sc b { display:block; font-size:22px; line-height:1.35; margin:6px 0 2px; }
+  .pt-sc p { margin:0 0 12px; font-size:16px; line-height:1.6; }
+  .pt-st .pt-sg { display:block; width:100%; border:0; border-radius:14px; min-height:52px; padding:10px; font:inherit; font-size:19px; font-weight:800; color:#fff; background:linear-gradient(180deg,#f0801f,#c94a06); cursor:pointer; }
+  .pt-s2 { display:flex; gap:10px; margin-top:10px; }
+  .pt-s2 button { flex:1; min-width:0; text-align:left; border:1px solid rgba(255,255,255,.4); background:rgba(255,255,255,.12); color:#fff; border-radius:14px; padding:9px 12px; font:inherit; font-size:16px; font-weight:700; line-height:1.4; cursor:pointer; }
+  .pt-s2 small { display:block; font-weight:400; font-size:13px; opacity:.85; }
+  .pt-st button:disabled { opacity:.55; cursor:default; }
+  .pt-sm { min-height:1.4em; font-size:14px; line-height:1.5; text-align:center; margin-top:8px; opacity:.9; }
   @media (max-width:420px) { .pt-w { font-size:40px; } }`;
   function css() { if (!document.getElementById("ptCss")) { const s = document.createElement("style"); s.id = "ptCss"; s.textContent = CSS; document.head.appendChild(s); } }
   const pick = (a, n) => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b.slice(0, n); };
@@ -70,11 +83,22 @@
     return { est: Math.round(est / 50) * 50, ps };
   }
   function recommend(est) {
+    if (est < 800) return "先背<b>國小</b>的字，一天 10 個，再接<b>國中課本</b>。";
     if (est < 1200) return "先把<b>國中課本</b>（康練／翰練）和<b>會考 2000 字</b>背熟，打好根基。";
     if (est < 2500) return "國中的字大致都會了。把<b>會考 2000 字</b>補齊，接著開始<b>高中 7000 字</b>。";
     if (est < 7000) return "從<b>高中 7000 字</b>（高中・翰練）開始背，配合<b>看影片學單字</b>的新聞影片。";
     if (est < 11600) return "高中的字已經夠了，下一步是<b>托福、雅思字庫</b>，全部收服才能突破到化神。";
     return "托福雅思程度的字大多都會了。把托福、雅思字庫篩完（會的按「認得」），之後挑戰 GRE。";
+  }
+
+  // STY1_20261227 推薦故事：清單和「帶他去」都在 cnnread.js 的 StoryPick（電腦版沒有就不顯示）
+  function storyHtml(est, first) {
+    const L = window.StoryPick ? StoryPick.list(est) : null; if (!L) return "";
+    const m = L.main;
+    return `<div class="pt-st"><h3>📖 從這個故事開始最適合你</h3>
+      <div class="pt-sc"><small>${esc(m.lv)}</small><b>《${esc(m.t)}》</b><p>${esc(m.x)}</p><button class="pt-sg" data-s="${m.k}">${m.out ? "▶ 到單字術看這個故事" : "▶ 從這個故事開始"}</button></div>
+      ${L.more.length ? `<div class="pt-s2">${L.more.map((o) => `<button data-s="${o.k}"><small>${o.easy ? "想輕鬆一點" : "想挑戰一下"}・${esc(o.lv)}</small>《${esc(o.t)}》</button>`).join("")}</div>` : ""}
+      <div class="pt-sm">${first ? "選了故事，這次的成績就會存成你的起點。" : ""}</div></div>`;
   }
 
   let ov = null;
@@ -143,9 +167,10 @@
         <div class="k">估計單字量</div><div class="v">${est.toLocaleString()} <small style="font-size:20px">字</small></div>
         ${G && G.rootOf ? (() => { const rt = G.rootOf(est); return `<div class="pt-rl" style="--c:${rt.c}">測靈石顯示：你是 ${rt.n}</div><div class="say">${rt.say}</div>`; })()
           : m ? `<div class="pt-rl" style="--c:${m.r.c}">你目前是 ${plain && G.lvOf ? `Lv.${G.lvOf(est)}` : `${m.r.n} ${ph}`}</div><div class="say">${m.r.say}</div>` : ""}
+        ${storyHtml(est, !!opts.onSave)}
         <div class="pt-bands" title="每個頻率帶答對的比例（越亮越會）">${B.map((b, k) => `<span style="--p:${ps[k].toFixed(2)}">${b.hi >= 1000 ? Math.round(b.hi / 1000) + "k" : b.hi}</span>`).join("")}</div>
         <div class="pt-tip">答對 ${right} / ${qs.length} 題・上面每一格是一個頻率帶（1k＝最常用的 1000 字），越亮表示那一帶越熟</div>
-        <div class="pt-rec">📚 建議：${recommend(est)}</div>
+        <div class="pt-rec">📚 字庫建議：${recommend(est)}</div>
         <div class="pt-row">${opts.onSave ? `<button class="pt-save">用這個當我的單字量</button>` : ""}<button class="pt-again">再測一次</button>${opts.onHero ? `<button class="pt-again pt-hero">🏆 英雄榜</button>` : ""}</div>
         ${opts.onSave ? `<div class="pt-tip">這是你的<b>第一次</b>實力測驗：按了以後，修為境界和英雄榜都從這個字數開始算，之後只靠自己一個一個字背熟往上爬（重考不會再改）。電腦版和手機版會同步。</div>`
           : `<div class="pt-tip">起點已經用第一次測驗定好了，這次只是看看現在的程度，不會改你的境界和英雄榜。</div>`}</div>`;
@@ -153,6 +178,18 @@
       box.querySelector(".pt-again:not(.pt-hero)").onclick = () => run(makeQs(B), 0);
       const hb = box.querySelector(".pt-hero"); if (hb) hb.onclick = () => opts.onHero();
       const sv = box.querySelector(".pt-save");
+      const sb = [...box.querySelectorAll(".pt-st [data-s]")];
+      sb.forEach((b) => (b.onclick = async () => {
+        const msg = box.querySelector(".pt-sm"), all = [...sb, ...(sv ? [sv] : [])];
+        all.forEach((x) => (x.disabled = true));
+        msg.textContent = "準備中…";
+        let ok = false, step = "存";
+        try { if (opts.onKeep) { await opts.onKeep(est); opts.onKeep = opts.onSave = null; } step = "去"; ok = await StoryPick.go(b.dataset.s); } catch (e) { /* */ }
+        if (ok) return;
+        sb.forEach((x) => (x.disabled = false));
+        if (sv) { if (opts.onKeep) sv.disabled = false; else sv.textContent = "已經存好 ✓"; }
+        msg.textContent = step === "存" ? "存不進去，請檢查網路後再按一次。" : "故事打不開，請檢查網路後再按一次。";
+      }));
       if (sv) sv.onclick = async () => {
         sv.disabled = true; sv.textContent = "存檔中…";
         try { await opts.onSave(est); close(); } catch (e) { sv.disabled = false; sv.textContent = "存不進去，再按一次"; }

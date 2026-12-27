@@ -7269,6 +7269,77 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const b = document.getElementById('syOn'); d.remove();
     if (b) b.click(); else alert('已經登入了，請重新整理再試一次。');
   }
+  /* STY1_20261227 實力測驗後推薦適合的故事（使用者：「單字測驗出來可以介紹不同故事開始」「分不同捲可以讓不同程度的人進去」）
+     lo＝單字量到多少以上推薦這一本（跟測驗同一把尺）；d＝地圖的字庫，第一個是預設，有在用別的版本就用他的。
+     own＝故事只放在單字術，別的站按了就到單字術。
+     之後加雅思每卷的故事：照程度插一行就好，例如 { k: 'ielts1', lo: 5500, lv: '雅思 卷 1', t: '…', x: '…', d: ['地圖的字庫'] }；上線了才加 */
+  const STY = [
+    { k: 'ele', lo: 0, lv: '國小', t: '會說話的蛋', x: '一顆蛋開口說話了，還把一個男孩當成媽媽！', d: ['ele'] },
+    { k: 'jh', lo: 800, lv: '國中', t: '皮皮和新同學阿墨', x: '皮皮、叮叮和愛臉紅的阿墨，一課一件校園趣事。', d: ['jhh', 'jhk', 'jhn'] },
+    { k: 'sh', lo: 2500, lv: '高中', t: '阿凱在青石堂', x: '開學第一天，阿凱一站上台，腦袋一片空白，全場都笑了。', d: ['hsg', 'hsj', 'hsa', 'hsb', 'hst', 'hsv', 'hsw'] },
+    { k: 'tfn3', lo: 7000, lv: '托福普通版', t: '另一個林雨安', x: '法術學院寄來全額獎學金，可是信寄錯人了。她決定去，只去一天。', d: ['tfn3'], own: 1 },
+    { k: 'tfn', lo: 11000, lv: '托福進階 1', t: '最後一個字', x: '整座城的人都忘了「解渴」這個字，只有當鋪的夜班店員還記得。', d: ['tfn'], own: 1 },
+    { k: 'tfn2', lo: 14000, lv: '托福進階 2', t: '我還沒寫的自白書', x: '死刑犯的最後一餐，是一條三吋長的魚，牠正瞪著她。', d: ['tfn2'], own: 1 },
+  ];
+  const STY_PL = !OWN && /\/play\//.test(location.pathname);   // 單字術的角色頁：故事一律回單字術首頁那邊開
+  const styHas = o => (o.own && !OWN) || o.d.some(k => isTfn(k) || (LM_DECKS[k] && (DECKS()[k] || dkJs()[k])));
+  function styList(est) {
+    try {
+      const L = STY.filter(styHas), f = (o, easy) => ({ k: o.k, lv: o.lv, t: o.t, x: o.x, easy, out: !!(o.own && !OWN && !STY_PL) }); let i = -1; L.forEach((o, n) => { if (est >= o.lo) i = n; });
+      return i < 0 ? null : { main: f(L[i]), more: [L[i - 1] && f(L[i - 1], 1), L[i + 1] && f(L[i + 1], 0)].filter(Boolean) };
+    } catch (e) { return null; }
+  }
+  const styPop = f => new Promise(r => { let n = 0; const go = () => { if (n++) return; window.removeEventListener('popstate', go); setTimeout(r, 0); }; window.addEventListener('popstate', go); setTimeout(go, 1500); f(); });   // 等「上一頁」真的退完
+  async function styDk(x) {   // 載一個字庫；上次載失敗的重試
+    const no = () => !!dkJs()[x] && !(window.CNN_DECKS || {})[x]; if (!no() && !dkMiss(x)) return;
+    if (no() && wcDecks) delete dkQ[x];
+    await dkGet(x); if (no()) { delete dkQ[x]; return; } dkUse([x]); dkReset();
+  }
+  function styDeck(o) {   // 有好幾個版本的：最近用的那一版；都沒用過就第一個
+    const s = load(), N = ngObj(s.ngp), c = (s.lmap || {}).cur || {}, D = o.d.filter(k => isTfn(k) || (LM_DECKS[k] && (DECKS()[k] || dkJs()[k])));
+    const at = k => Math.max(Array.isArray(N[k]) ? +N[k][2] || 0 : 0, c.d === k ? +c.t || 0 : 0, ...Object.entries((s.lmap || {}).L || {}).filter(([q]) => q.startsWith(k + '|')).map(([, r]) => +(r || {}).t || 0), localStorage.getItem('cnrJhLes:' + k) || localStorage.getItem('lmLastL:' + k) ? 1 : 0);
+    return D.reduce((a, k) => (at(k) > at(a) ? k : a), D[0]);
+  }
+  function styLes(d) {   // 走到哪一課：地圖現在這一課 → 單字那邊背到的課 → 地圖上次那一課 → 第一課
+    lkAll();
+    const s = load(), c = (s.lmap || {}).cur || {}, LL = lmLesList(d), w = d === 'tfn3' ? 'tfb' : d; if (c.d === d && LL.includes(c.l)) return c.l;
+    const v = ngObj(s.ngp)[w], m = lkW2M(w, Array.isArray(v) ? v[0] : localStorage.getItem('cnrJhLes:' + w) || ''); return m && LL.includes(m[1]) ? m[1] : lkLes(s, d);
+  }
+  async function styGo(k) {   // 到這個故事的地圖；走過的人接著現在那一課。回傳 false＝讀不到
+    const o = STY.find(x => x.k === k); if (!o) return false;
+    if (STY_PL) {
+      if (window.Sync && Sync.push) try { await Promise.race([Sync.push(false), new Promise(r => setTimeout(r, 4000))]); } catch (e) { /* */ }
+      location.href = '../?story=' + k; return true;
+    }
+    if (o.own && !OWN) {   // 到單字術：走 sync.js 原本「按連結過去」那一套（先存雲端、說明是哪個帳號、同一台）
+      const a = document.createElement('a'); a.id = 'cnrSchool'; a.href = SCHOOL_URL; a.style.display = 'none'; document.body.prepend(a);
+      try { if (window.Sync && Sync.mountKids) await Sync.mountKids(null); } catch (e) { /* */ }
+      const u = new URL(a.href); u.searchParams.set('story', k); a.href = u.href; a.click(); a.remove(); return true;
+    }
+    loadDecks();
+    const d = styDeck(o);
+    if (isTfn(d)) { if (!lmTfnIx[d]) delete lmTfnIx[d]; if (!(await lmTfnIxLoad(d))) return false; if (d === 'tfn3') await styDk('tfb'); }
+    else await styDk(d);
+    const l = styLes(d); if (!l) return false;
+    if (window.Placement && Placement.close) Placement.close();
+    if (window.Growth && Growth.close) { if (history.state && history.state.gwov) await styPop(() => Growth.close()); else Growth.close(); }
+    if (depth === 2) await styPop(() => history.back());
+    if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }
+    if (OWN) ownLoad().catch(() => { /* */ });
+    if (pkNew(1)) localStorage.setItem(GUIDE, 'done');
+    localStorage.setItem('cnrPk', ymd()); homeLabel(true);
+    pkGo2({ from: 'map' }, d, l);
+    return true;
+  }
+  window.StoryPick = { list: styList, go: styGo };
+  // 從別的站按故事過來（?story=…）：app.js 的開始畫面好了才叫 boot()。要先登入的，等登入完（網頁會重新整理）再去
+  { let m = OWN && /[?&]story=([a-z0-9]+)/.exec(location.search); const wait = () => { try { return !cvAcc() && !!sessionStorage.getItem('jhvocab-login'); } catch (e) { return false; } }, w0 = wait();
+    if (m) try { const u = new URL(location.href); u.searchParams.delete('story'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); sessionStorage.setItem('styGo', m[1]); } catch (e) { /* */ }
+    window.StoryPick.boot = () => {
+      let k = m && m[1]; try { k = sessionStorage.getItem('styGo') || k; } catch (e) { /* */ }
+      if (!k || w0) return; m = null; try { sessionStorage.removeItem('styGo'); } catch (e) { /* */ }
+      styGo(k).catch(() => false).then(ok => { if (!ok && STY.some(x => x.k === k)) alert('故事打不開，請檢查網路後，從「換課本」再選一次。'); });
+    }; }
   // 首頁的「實力測驗」：打開修為境界，直接開始測驗
   function openTest() { if (window.Growth) Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, test: true }); }
   // 頁面最上方的學習成長按鈕（和看影片學單字右上角的同一個）
