@@ -5700,7 +5700,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     document.getElementById('cnrProg').textContent = `${r.i + 1} / ${gr.ids.length}`;
     document.getElementById('cnrWord').innerHTML = (isF(w.w) ? fwShow(w.w) : chHtml(capW(w) || w.w)) + (eleWF(w) ? `<small style="font-size:.5em;font-weight:600;color:#b45309;letter-spacing:0;white-space:nowrap">${eleWF(w)}</small>` : '');   // c：專有名詞的大小寫（Paris），只顯示用   // 音節兩色；每個字母一格（拼字時亮黃跳動，和冒險版單字王一樣）
     r.cur = w;
-    document.getElementById('cnrKk').innerHTML = (w.kk ? kkH(w.w, w.kk) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>' + (HANR.test(w.w) ? ZHT.lg : '');
+    document.getElementById('cnrKk').innerHTML = (w.kk ? kkH(w.w, w.kk) : '') + ' <button class="cnr-zhed" id="cnrFix" title="發音不對：聽聽看、回報給電腦版檢查">🔧</button>';   // TONELG_20261227
     document.getElementById('cnrZh').innerHTML = zhPos(w) + ' <button class="cnr-zhed" id="cnrZhEd" title="改這個字的中文（電腦版也會跟著改）">✏️</button>' +
       (badW(w) ? `<div class="cnr-badw" style="margin:8px auto 0;max-width:34em;padding:8px 12px;border-radius:10px;background:#fff1f0;border:2px solid #e03131;color:#c92a2a;font-size:15px;font-weight:700;line-height:1.5;text-align:left">${esc(BADW[w.w.toLowerCase()])}</div>` : '');
     document.getElementById('cnrEx').innerHTML = w.ex ? `<div class="ex"><div class="ex-en">${exWords(w)}</div>${w.exzh ? `<div class="ex-zh">${esc(w.exzh)}</div>` : ''}</div>` : '';
@@ -9398,7 +9398,7 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     const shw = () => pre.forEach(e => { e.style.display = sp.tdpOpen ? '' : 'none'; });
     shw();
     const hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center';
-    hd.innerHTML = (/^sh_zhshort/.test(sp.v.vid) ? ZHT.lg.replace('class="tn-lg"', 'class="tn-lg" style="flex:1 0 100%"') : '') + (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 ${/^sh_(el|de|zh)short/.test(sp.v.vid) ? `第 ${N} 天，共 ${M} 天` : `今天第 ${N} 段，共 ${M} 段`}</b>` : '')
+    hd.innerHTML = (/^sh_zhshort_l01/.test(sp.v.vid) ? ZHT.lg.replace('class="tn-lg"', 'class="tn-lg" style="flex:1 0 100%"') : '') + (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 ${/^sh_(el|de|zh)short/.test(sp.v.vid) ? `第 ${N} 天，共 ${M} 天` : `今天第 ${N} 段，共 ${M} 段`}</b>` : '')
       + (pre.length ? `<button type="button" class="tdp-pre" style="font:inherit;font-size:16px;border:2px solid #dbe1ea;background:#fff;color:#4b5563;border-radius:12px;padding:6px 12px;min-height:40px;cursor:pointer"></button>` : '');
     const tb = hd.querySelector('.tdp-pre');
     const lab = () => { if (tb) tb.textContent = sp.tdpOpen ? `▾ 收起前面讀過的 ${pre.length} 句` : `▸ 前面讀過的 ${pre.length} 句（點開看）`; };
