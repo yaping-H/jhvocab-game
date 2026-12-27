@@ -3803,7 +3803,8 @@
     for (const lv of cat.levels || []) for (const bk of lv.books || []) for (const ls of bk.lessons || []) if (spSegs(ls).length) L.push({ ls, deck: lv.deck || (lv.id === 'jh' ? 'jhh' : '') });
     if (!L.length) return null;
     const segOf = id => { for (const x of L) { const v = spSegs(x.ls).find(v => v.id === id); if (v) return { x, v, no: spSegs(x.ls).indexOf(v) + 1 }; } return null; };
-    if (st.tv && st.tv.d === D) { const r = segOf(st.tv.id); if (r) return r; }
+    const cu = (st.lmap || {}).cur || {}, W = ngTop(st), cd = W ? W[0] : cu.d || '', cl = W ? lkL(W[1][0]) : cu.l || '', ck = cd + '|' + cl;   // LK4_20261227 現在這一課
+    if (st.tv && st.tv.d === D && (st.tv.k == null || st.tv.k === ck || st.tvd === D)) { const r = segOf(st.tv.id); if (r) return r; }
     if (!wcDecks) await loadDecks();   // RSM1226 選今天的影片要比對全部課本字庫
     const byId = new Map(allP().map(w => [w.id, w])), rv = p.groups.filter(g => !(g.b.fresh || g.b.stage === 1)), src = rv.length ? rv : p.groups, want = new Set();
     for (const g of src) for (const id of g.ids) { const w = byId.get(id); if (w) want.add(String(w.w).toLowerCase()); }
@@ -3814,8 +3815,8 @@
       const n = (dk.words || []).filter(w => w.les === x.ls.les && want.has(String(w.w).toLowerCase())).length;
       if (n > bs) { bs = n; best = x; }
     }
-    const x = best || L.find(open) || L[0], v = open(x) || spSegs(x.ls)[0];
-    { const s2 = load(); s2.tv = { d: D, id: v.id }; save(s2); }   // PTS2：等網路的時候別的地方可能存過，重讀再寫
+    const me = L.find(x => x.deck === cd && x.ls.les === cl), x = best || me || L.find(open) || L[0], v = open(x) || spSegs(x.ls)[0];
+    { const s2 = load(); s2.tv = best ? { d: D, id: v.id } : { d: D, id: v.id, k: ck }; save(s2); }   // PTS2：等網路的時候別的地方可能存過，重讀再寫
     return { x, v, no: spSegs(x.ls).indexOf(v) + 1 };
   }
   async function tvCard(p) {
@@ -3828,7 +3829,7 @@
     }
     let r = null; try { r = await tvPick(p); } catch (e) { /* */ }
     if (!r || !el.isConnected) return;
-    el.innerHTML = `<button class="cnr-tv${done ? ' done' : ''}" id="cnrTvGo"><b>🎬 今天的影片跟讀${done ? ' ✓' : ''}</b><small>${esc(r.x.ls.name)}｜${esc(r.x.ls.title)}・第 ${r.no} 段・約 1–2 分鐘・${done ? '今天完成了，可以再念' : '念完算 1 組（加分）'}</small></button>`;
+    el.innerHTML = `<button class="cnr-tv${done ? ' done' : ''}" id="cnrTvGo"><b>🎬 今天的影片跟讀${done ? ' ✓' : ''}</b><small>${esc(((DECKS()[r.x.deck] || {}).name || '') + ' ' + (r.x.ls.les || r.x.ls.name))}｜${esc(r.x.ls.title)}・第 ${r.no} 段・約 1–2 分鐘・${done ? '今天完成了，可以再念' : '念完算 1 組（加分）'}</small></button>`;
     if (!done && /[?&]tv=1/.test(location.search) && !sessionStorage.getItem('tvHi')) { sessionStorage.setItem('tvHi', '1'); el.firstChild.classList.add('hi'); el.scrollIntoView({ block: 'center' }); }
     const go = el.querySelector('#cnrTvGo'); if (go) go.onclick = () => { Speech.unlock(); spFsReq(); spPlay(r.v.id, false, true); };
   }
@@ -6786,7 +6787,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         const LL = lmLesList(S.d), bks = [...new Set(LL.map(bkOf))], box = document.getElementById('pkLs'), go = document.getElementById('pkGo'); if (!box) return;
         if (!bks.includes(S.b)) S.b = bks[0] || ''; const L = LL.filter(l => bkOf(l) === S.b); if (!L.includes(S.l)) S.l = L[0] || '';
         document.querySelectorAll('#pkV [data-d]').forEach(b => b.classList.toggle('on', b.dataset.d === S.d));
-        const sh = l => { const r = l.slice(S.b.length + 1), m = /^第 (\d+) 課$/.exec(r); return m ? m[1] : r.replace(/^Review /, '複習 '); }, num = L.every(l => sh(l).length < 3);
+        const sh = l => { const r = l.slice(S.b.length + 1), m = /^第 (\d+) 課$/.exec(r); return m ? m[1] : r; }, num = L.every(l => sh(l).length < 3);
         box.innerHTML = L.length ? `<div class="lkp-h">哪一冊</div><div class="lkp-b">${bks.map(b => `<button type="button" data-b="${esc(b)}" class="${b === S.b ? 'on' : ''}">${esc(b)}</button>`).join('')}</div><div class="lkp-h">第幾課</div><div class="lkp-b${num ? ' six' : ''}">${L.map(l => `<button type="button" data-l="${esc(l)}" aria-label="${esc(l)}" class="${l === S.l ? 'on' : ''}">${esc(sh(l))}</button>`).join('')}</div>` : '<p class="lkp-sub">讀不到課次，請檢查網路後再試一次。</p>';
         go.disabled = !S.l; go.querySelector('small').textContent = S.l ? `${nmL}(${pkNm(S.d)}) ${S.l}` : '';
       };
@@ -6803,6 +6804,12 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       };
     }
   }
+  /* LK4_20261227 */ (() => {
+    const old = () => { const h = history.state; return !!(h && typeof h === 'object' && (h.cnr || h.pk || h.gwov || h.sp || h.tuDlg)); }; let n = 0;
+    if (!old()) return;
+    const step = () => { if (depth || n++ > 12 || !old()) return window.removeEventListener('popstate', step); history.back(); };
+    window.addEventListener('popstate', step); setTimeout(() => window.removeEventListener('popstate', step), 3000); step();
+  })();
   function enter(msg, tab) {
     if (OWN) ownLoad().catch(() => { /* */ });   // 先知道哪些影片有自己的檔案
     if (depth === 0) { history.pushState({ cnr: 1 }, ''); depth = 1; }

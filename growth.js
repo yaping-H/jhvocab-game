@@ -811,7 +811,7 @@
           : est == null ? `<div>還沒做過實力測驗，天資榜上不去，但修為榜和試煉榜一樣可以上。</div>`
           : `<div>我的天資榜成績：<b>${rootOf(est).n}</b>・${est.toLocaleString()} 字${mine ? `・目前第 <b>${mine.rank}</b> 名` : ""}</div>
         <div class="rl-note" style="margin:4px 0 0">＝第一次實力測驗的起點（${new Date(+c.hb_at || 0).toLocaleDateString()}）＋之後在系統裡背熟、認得的字。重考只是看看程度，不會改起點，也不會改英雄榜。</div>`}
-        ${nt ? `<div class="rl-note">要先在「☁ 同步」設定代號，才能上榜（只會顯示暱稱）。</div>` : `
+        ${nt ? `<div class="rl-note">要先登入才能上榜（只會顯示暱稱）。回到首頁，按「☁️ 建立帳號/登入帳號」。${/* LK4_20261227 */""}</div>` : `
         ${mine ? `<div class="hr-open"><button class="rl-mode hr-show">改暱稱</button> <button class="rl-mode hr-leave">退出英雄榜</button></div>` : ""}
         <div class="hr-ask" hidden>
           <div class="hr-form"><span class="hr-q">${mine ? "新的暱稱" : "登錄成績，請取暱稱"}</span><input class="hr-nick" maxlength="12" placeholder="2～12 字，不要用真名" value="${esc(mine ? mine.nick : nick0)}">
@@ -828,7 +828,7 @@
         let x; try { x = await opts.hero(Object.assign({ act: "submit", nick, ...wkOf(R), mastered: R.mastered, known: R.known, total: practiceOf(R), words: R.totalNew, practice: practiceOf(R), ...weekOf(R), realm_est: startOf(c) + R.mastered + R.known }, c.hb != null ? { hb: +c.hb, hb_at: +c.hb_at || 0 } : {})); } catch (e) { x = { status: 0 }; }
         sb.disabled = false;
         if (x && x.status === 200) { wkpSync(true); return load(); }
-        msg.textContent = x && x.status === 404 ? "英雄榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請到「☁ 同步」重新登入。"
+        msg.textContent = x && x.status === 404 ? "英雄榜還沒開放，開放後再按一次。" : x && x.status === 401 ? "代號或密碼不對，請回首頁重新登入。"
           : x && x.status === 429 ? "太頻繁了，等一下再試。" : x && x.status === 400 ? `資料不對：${x.error || ""}` : "上傳失敗，等一下再試。";
       };
       const lv = me.querySelector(".hr-leave");
