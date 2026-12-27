@@ -858,7 +858,7 @@
   // keys while practising (A E I O U / letters / 1–4); returns true when it used the key
   function key(e) {
     if (!cur || !cur.onKey) return false;
-    if (e.target && e.target.tagName === "INPUT") return false;
+    if (e.target && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable)) return false;   // RPK1_20261227 在意見箱等多行框打字時，不要當成答題
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     if (/^[a-z1-4]$/i.test(e.key)) { cur.onKey(e.key, e); e.preventDefault(); return true; }
     return false;
@@ -867,6 +867,7 @@
   // 打字時還在中文輸入法：提醒先切換成英文（和單字王一樣）
   document.addEventListener("keydown", (e) => {
     if (!cur || !cur.box || !(e.isComposing || e.key === "Process")) return;
+    if (e.target && e.target.closest && !cur.box.contains(e.target) && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     const h = cur.box.querySelector(".pr-q .pr-hint"); if (h) h.innerHTML = `<span class="pr-ime">請先切換成英文輸入（按 Shift 或 Ctrl+空白鍵）</span>`;
   }, true);
 

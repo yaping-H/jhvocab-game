@@ -145,6 +145,38 @@
     document.body.appendChild(d); setTimeout(() => d.remove(), 2600);
   }
 
+  /* ---------- 意見箱開著時（RPK1_20261227 使用者：練習中打開意見箱不能打字） ----------
+     鍵盤只給意見箱：練習、遊戲的快捷鍵（1–4、a–z、空白、Enter、方向鍵）都收不到；焦點被搶走就拿回來。
+     後面的練習先停住（按它自己的「暫停」、影片聲音也停），關掉後再繼續。 */
+  const boxNow = () => document.getElementById('rpBox');
+  const seen = o => !!(o && o.getClientRects().length);
+  function refocus(b) { const t = [...b.querySelectorAll('textarea')].find(seen) || b.querySelector('button'); if (t) t.focus(); }
+  ['keydown', 'keypress', 'keyup'].forEach(k => window.addEventListener(k, e => {
+    const b = boxNow(), t = e.target, own = t && t.closest && t.closest('#rpBox, #rpAdmin textarea');
+    if (!b && !own) return;
+    e.stopImmediatePropagation();
+    if (!own && k === 'keydown' && !e.ctrlKey && !e.metaKey && !e.altKey) refocus(b);
+  }, true));
+  document.addEventListener('focusin', e => { const b = boxNow(); if (b && e.target.closest && !e.target.closest('#rpBox, #rpBig')) refocus(b); }, true);
+  let frz = 0;
+  function freeze() {
+    if (frz) return;
+    let btn = false; const med = new Set();
+    const pb = () => [...document.querySelectorAll('.pr-quit, #cnrPause')].find(seen);
+    const step = () => {
+      const b = pb();
+      if (boxNow()) {
+        if (b && /暫停/.test(b.textContent)) { b.click(); btn = true; }
+        document.querySelectorAll('video, audio').forEach(m => { if (!m.paused && !m.ended) { med.add(m); m.pause(); } });
+        return;
+      }
+      clearInterval(frz); frz = 0;
+      if (btn && b && /繼續/.test(b.textContent)) b.click();
+      med.forEach(m => { if (m.isConnected && m.paused) { const q = m.play(); if (q && q.catch) q.catch(() => {}); } });
+    };
+    frz = setInterval(step, 250); step();
+  }
+
   /* ---------- 展開打字 ---------- */
   function open(write) {
     if (document.getElementById('rpBox')) return;
@@ -159,7 +191,7 @@
       <div class="rp-msg"></div>
       <div class="rp-row"><span class="rp-n">0 / 1000</span><button type="button" class="rp-no">取消</button><button type="button" class="rp-go">送出</button></div>
     </div>`;
-    fsHost().appendChild(box);
+    fsHost().appendChild(box); freeze();
     const ta = box.querySelector('textarea'), n = box.querySelector('.rp-n'), msg = box.querySelector('.rp-msg'), go = box.querySelector('.rp-go');
     ta.value = LS(DRAFT) || '';
     const cnt = () => { n.textContent = ta.value.length + ' / 1000'; };
@@ -238,7 +270,7 @@
     const old = document.getElementById('rpBox'); if (old) old.remove();
     const nn = document.getElementById('rpNote'); if (nn) nn.remove();
     const box = document.createElement('div'); box.id = 'rpBox';
-    fsHost().appendChild(box);
+    fsHost().appendChild(box); freeze();
     const close = () => { box.remove(); dots(); };
     box.addEventListener('click', e => { if (e.target === box) close(); });
     const draw = () => {
