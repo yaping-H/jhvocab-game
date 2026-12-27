@@ -3679,10 +3679,11 @@ window.ZHP = window.ZHP || (() => {
       const wh = OW && ownWhere(id), dk = wh && wh.deck && DECKS()[wh.deck];
       return new Set(dk ? (dk.words || []).filter(x => x.les === wh.ls.les).map(x => String(x.w).toLowerCase()) : []);
     })();
+    let pc = null;   // PC1_20261227 電腦兩欄
     let spkH = null;   // 🎤 口說跟讀（spkSetup）：跟讀中影片播完不要跳片尾，念完才跳
     /* SEG1_20261227 使用者「撥放停不下來」；LP3_20261227「案循環那顆才是這句循環念三次吧」：seg＝這一句正在重複念 { i, n }，念 3 次就停 */
     let seg = null; const LPN = 3;
-    const segOff = () => { seg = null; };
+    const segOff = () => { seg = null; if (pc) pc.stop(); };
     const segRun = async i => {
       const s = d.sents[i], nx = d.sents[i + 1], end = Math.min(s[2] + 0.2, nx ? Math.max(nx[1] - 0.1, s[2] - 0.05) : Infinity), q = seg = { i, n: 1 };
       await Promise.race([playerReady, sleep(6000)]);
@@ -3711,7 +3712,7 @@ window.ZHP = window.ZHP || (() => {
       segStop();
     };
     document.addEventListener('click', lpAway, true);
-    const segTap = (i, loop) => {   // ▶＝從這一句一路念下去；🔁＝這一句念 3 次；正在念的那一句再按一次＝停
+    const segTap = (i, loop) => { if (pc) pc.stop();   // ▶＝從這一句一路念下去；🔁＝這一句念 3 次；正在念的那一句再按一次＝停
       if (loop) { if (seg && seg.i === i) return segStop(); if (spkH && spkH.hush) spkH.hush(); segRun(i); return; }
       if (document.querySelector(`#cvSents .cv-play-btn.pz[data-p="${i}"]`)) { seg = null; try { player.pauseVideo(); } catch (e) { /* */ } if (spkH && spkH.rest) spkH.rest(i); return; }
       seg = null; if (spkH && spkH.hush) spkH.hush();
@@ -3760,16 +3761,21 @@ window.ZHP = window.ZHP || (() => {
       if (sp && sp.lm && !sp.v.ri && sp.v.vid !== sp.v.id && !sp.v.st) { const a = [], T0 = sp.v.t0 || 0, T1 = sp.v.t1 == null ? Infinity : sp.v.t1; d.sents.forEach((x, i) => { if (+x[1] >= T0 - 0.3 && +x[1] < T1 - 0.05) a.push(i); }); const L = sp.v.les && spSegList[sp.v.les.id]; if (a.length) sp.v = { ...sp.v, ri: [a[0], a[a.length - 1]], pm: sp.v.pm || (L ? L.length : 1) }; }   /* VFS1_20261226 切段的完整影片也只列今天這段 */
       if (sp && sp.lm && sp.v.ri) lmTdpCut(sp);   // FX7_TDP1_20261226 地圖：只列今天這一段
       if (sp) spdPlace(sp);   // SPD2_20261227
+      if (pc) pc.redraw();
     };
     draw();
     const spHi = sp ? spCards(sp) : null;
     if (d.im) lmStImg(d, sp, me);
-    spkH = spkSetup({ d, id, me, sp, box: document.getElementById('cvBox'), sents: document.getElementById('cvSents'), auto: spkAuto, segTap, segOff });
+    spkH = spkSetup({ d, id, me, sp, box: document.getElementById('cvBox'), sents: document.getElementById('cvSents'), auto: spkAuto, segTap, segOff, pc: () => pc });
+    const segGo = i => { seg = null; if (spkH && spkH.hush) spkH.hush(); if (sp) { sp.stopped = false; sp.jp = true; } Promise.race([playerReady, sleep(6000)]).then(() => { if (me !== tok) return; try { player.seekTo(d.sents[i][1], true); player.playVideo(); } catch (e) { /* */ } }); };
+    pc = pcSetup({ d, sp, me, card: document.getElementById('cvSents').closest('.cv-play'), html: i => (k = 0, sentHtml(d.sents[i])), H: () => spkH, seg: () => (seg ? seg.i : null), go: segGo, tap: segTap,
+      word: (i, w, re) => { try { if (spkH && spkH.tap) spkH.tap(i); } catch (e) { /* */ } vidPop(d, i, w, () => { draw(); re(); }); } });   // PC1_20261227
     if (sp) sp.quiet = t0 => {   // GAP1_20261227 念單字前：影片、單句循環、麥克風都先停
       const sg = seg; seg = null; const act = spkH && spkH.busy(); try { player.pauseVideo(); } catch (e) { /* */ }
       if (act) return spkH.quiet(); if (spkH) spkH.quiet(); if (sg) { if (spkH && spkH.rest) spkH.rest(sg.i); return; }
       if (!spkH || !spkH.on()) try { player.seekTo(Math.max(0, t0 - 0.3), true); } catch (e) { /* */ }
     };
+    if (pc) pc.lay();
     if (sp && sp.lm) lmRdkAdd(sp, me, () => spkH);   // FX7_RDS1_20261226 只有從學習地圖進來才有
     const fsb = document.getElementById('cvFs'), capF = document.getElementById('cvCapF');
     if (fsb) fsb.onclick = () => fsToggle(document.getElementById('cvBox'));
@@ -3777,7 +3783,7 @@ window.ZHP = window.ZHP || (() => {
     const capDraw = i => { if (!capF) return; const s = d.sents[i]; k = 0; capF.innerHTML = s ? `<div class="cv-s" data-i="${i}"><div><div class="cv-en">${sentHtml(s)}</div><div class="cv-zh">${esc(s[4])}</div></div></div>` : ''; };
     // 字幕大小拉桿（每台裝置記住；「還原」回到預設）
     const fsz = document.getElementById('cvFsz'), FSK = 'cnnSubSize';
-    const fset = v => { v = Math.min(1.8, Math.max(0.7, +v || 1)); fsz.value = v; document.getElementById('cvSents').style.setProperty('--cvs', v); try { v === 1 ? localStorage.removeItem(FSK) : localStorage.setItem(FSK, v); } catch (e) { /* */ } };
+    const fset = v => { v = Math.min(1.8, Math.max(0.7, +v || 1)); fsz.value = v; document.getElementById('cvSents').style.setProperty('--cvs', v); document.getElementById('cvSents').closest('.cv-play').style.setProperty('--cvs', v); try { v === 1 ? localStorage.removeItem(FSK) : localStorage.setItem(FSK, v); } catch (e) { /* */ } };
     fset(localStorage.getItem(FSK) || 1);
     fsz.oninput = () => fset(fsz.value);
     document.getElementById('cvFszR').onclick = e => { e.preventDefault(); fset(1); };
@@ -3813,6 +3819,7 @@ window.ZHP = window.ZHP || (() => {
         const wt = k >= 0 ? (d.wz && d.wz[k] && spdGet() < 1 && OWNSLOW[d.yt] && !slowBad.has(d.yt) ? d.wz[k] : d.sents[k][6] || []) : [];   // WDH1_20261227 慢速是另外錄的，秒數也另外算
         let kk = -1;
         for (let i = 0; i < wt.length; i++) if (wt[i] <= t + 0.05) kk = i; else break;
+        if (pc && k >= 0) { pc.cur(k); pc.word(t < d.sents[k][2] + 0.3 ? kk : -1); }   // PC1_20261227
         let el = null; if (t < d.sents[k >= 0 ? k : 0][2] + 0.3) for (; kk >= 0 && !el; kk--) el = sents.querySelector(`.cv-s[data-i="${k}"] .cv-k[data-k="${kk}"]`);   // WDH1_20261227 中文一個詞好幾個字：標整個詞
         if (el !== curK) { if (curK) curK.classList.remove('now'); if (el) el.classList.add('now'); curK = el; }
         if (k === cur) { if (spPend && playing) { spPend = false; const e = sents.querySelector(`.cv-s[data-i="${k}"]`); if (e && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop') && e.getClientRects().length) spAlign(e); } continue; }   // CAR1_20261227 還沒播就先標到第一句的：一開始播就捲到看得見
@@ -3825,7 +3832,8 @@ window.ZHP = window.ZHP || (() => {
           els[k].classList.add('on');
           if (playing && document.getElementById('cvFollow').checked && !document.getElementById('cnrPop') && els[k].getClientRects().length) {   // FX7_TDP1_20261226 藏起來的句子不捲
             // 手機橫拿時字幕在右邊自己捲：捲那一欄就好；平常捲整頁
-            if (sents.scrollHeight > sents.clientHeight + 4 && getComputedStyle(sents).overflowY !== 'visible') {
+            if (pc && pc.on()) { const L = pc.scr(), a = els[k].getBoundingClientRect(), b = L.getBoundingClientRect(); L.scrollTo({ top: L.scrollTop + a.top - b.top - Math.max(2, L.clientHeight / 3 - a.height / 2), behavior: 'smooth' }); }
+            else if (sents.scrollHeight > sents.clientHeight + 4 && getComputedStyle(sents).overflowY !== 'visible') {
               const a = els[k].getBoundingClientRect(), b = sents.getBoundingClientRect();
               sents.scrollTo({ top: sents.scrollTop + a.top - b.top - Math.max(2, sents.clientHeight / 2 - a.height / 2), behavior: 'smooth' });   // 句子比那一欄還高時，從開頭看起
             } else if (sp && document.getElementById('spW')) {   // 短影片：這一句貼齊在字卡下面（上一句的中文不要露出來）
@@ -4134,6 +4142,223 @@ window.ZHP = window.ZHP || (() => {
     (document.fullscreenElement || document.body).appendChild(w);
     try { spkCoinSnd(true); } catch (e) { /* */ }
   }
+  /* ---------- PC1_20261227 電腦版的跟讀頁（使用者「單字術很擠 功能也不多」）----------
+     寬 1000 以上、高 521 以上：左邊圖＋整段句子（自己捲），右邊這一句放大、播放、錄音比較、單字框，一個畫面看完。
+     手機、直放平板不進來，畫面和以前一樣。錄音只留在這一頁的記憶體，不上傳、不存；離開就清掉。
+     收藏、待複習、練習次數記在這台的 localStorage（pcMk，照代號分開）；格式和之後要放進存檔的一樣 */
+  const PC_MQ = '(min-width:1000px) and (min-height:521px)', PC_REC = 5;
+  const PC_CSS = `
+main:has(>.cv-play.pc2){max-width:none!important;padding:6px 12px!important}
+.card.cv-play.cv-play.pc2{max-width:none;height:calc(100dvh - 12px);margin:0;padding:8px 12px 10px;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);gap:6px 14px;align-content:stretch}
+body:not(.sp-vid) .card.cv-play.cv-play.pc2{height:calc(100dvh - 72px)}
+.pc2>#cnrBack#cnrBack{display:block!important;grid-column:1/3;grid-row:1;justify-self:start;align-self:center;margin:0;z-index:2}
+.pc2>#uiTg2#uiTg2#uiTg2{position:static;float:none;grid-column:1/3;grid-row:1;justify-self:start;align-self:center;margin:0 0 0 128px;z-index:2}
+.pc2>#cvTitle#cvTitle#cvTitle{position:static;grid-column:1/3;grid-row:1;display:flex;align-items:center;gap:8px;margin:0 0 0 190px;padding:0;z-index:1;min-height:42px;font-size:18px;background:none}
+.pc2 #cvTitle#cvTitle .sp-fsb{font-size:15px;padding:7px 14px;box-shadow:none}.pc2 #cvTitle#cvTitle #spSpd#spSpd{display:none!important}.pc2 #cvTitle#cvTitle #spSpd+*{margin-left:auto!important}
+.pc2>#cvBox#cvBox#cvBox{position:relative;top:auto;grid-column:1;grid-row:2;margin:0;aspect-ratio:auto;height:min(calc((100vw - 38px)*.28125 + 46px),50dvh);border-radius:14px}
+.pc2>#cvBox video:not([controls])~.st-im{height:100%!important}
+body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
+.pc2>.cv-bar.cv-bar.cv-bar{display:flex!important;grid-column:1;grid-row:3;margin:0;gap:6px 14px;font-size:15px;min-height:34px;flex-wrap:wrap}.pc2>.cv-bar input[type=checkbox]{width:17px;height:17px;margin:0}
+.pc2>.cv-bar .cv-lx{display:none}.pc2>.cv-bar .cv-fsz{font-size:14px;white-space:nowrap}.pc2>.cv-bar select{font:inherit;font-size:15px;padding:4px 8px;border:1px solid #cfd6e4;border-radius:9px;background:#fff;color:inherit}
+.pc-l{grid-column:1;grid-row:4;min-height:0;overflow-y:auto;overscroll-behavior:contain;position:relative;border:1px solid #e3e7f0;border-radius:14px;padding:4px 6px}
+.pc-l #cvSents#cvSents{padding-bottom:0!important}.pc-l .cv-s{padding:6px}
+.pc-l .cv-pb{flex-direction:row;gap:4px}.pc-l .cv-pb button{width:32px;height:32px}
+.pc-l .cv-s.pc-hide{display:none}.pc-l .lm-rdk{padding:14px 12px 18px!important}
+.pc-mk{display:inline-block;margin-left:8px;font-size:14px;color:#6b7385;vertical-align:1px}.pc-mk b{color:#2b8a3e}.pc-mk i{font-style:normal;color:#e08900}
+.pc-r{grid-column:2;grid-row:2/5;min-height:0;min-width:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+.pc-c{flex:none;border:1px solid #e3e7f0;border-radius:14px;background:var(--card,#fff);padding:9px 14px;box-sizing:border-box}
+.pc-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.pc-sp{margin-left:auto}
+.pc-r button.pb{font:inherit;font-size:16px;font-weight:600;border:1px solid #cfd6e4;background:#fff;color:#1d2433;border-radius:10px;padding:6px 12px;min-height:38px;cursor:pointer;white-space:nowrap}.pc-r button.pb:hover{background:#f1f5ff}
+.pc-r button.pb:disabled{opacity:.45;cursor:default;background:#fff}.pc-r button.pb.pr{background:#2f6fe4;border-color:#2f6fe4;color:#fff;min-width:128px}.pc-r button.pb.on{background:#fff3bf;border-color:#f08c00;color:#7a4300}
+.pc-r button:focus-visible{outline:3px solid #ffb020;outline-offset:1px}
+.pc-h{font-size:15px;color:#5a6478}.pc-h label{display:inline-flex;align-items:center;gap:5px;color:#1d2433;cursor:pointer}.pc-h input{width:17px;height:17px;margin:0}.pc-h button.pb{font-size:15px;padding:3px 10px;min-height:32px}
+.pc-now{flex:0 0 auto;min-height:236px;display:flex;flex-direction:column}.pc-now .cv-s.cv-s{display:block;padding:8px 0 2px;margin:auto 0;background:none;box-shadow:none}.pc-now .cv-en.cv-en{font-size:calc(32px*var(--cvs,1));line-height:1.4;font-weight:600}.pc-now .cv-zh.cv-zh{font-size:calc(21px*var(--cvs,1));margin-top:4px;color:#4b5563}
+.pc-now .cv-who{font-size:15px}.pc-now.noen .cv-en,.pc2.noen .pc-l .cv-en{visibility:hidden}.pc-now.nozh .cv-zh{display:none}
+.pc-now .cv-k.ok{color:#2b8a3e}.pc-now .cv-k.no{color:#c2410c}
+.pc-t{display:flex;align-items:center;gap:10px;font-size:14px;color:#5a6478;margin-top:7px;font-variant-numeric:tabular-nums}.pc-t button.pb{font-size:15px;min-height:32px;padding:3px 10px}.pc-t input{flex:1;min-width:0;margin:0;accent-color:#2f6fe4;height:18px}
+.pc-rec{display:flex;flex-direction:column;gap:7px}.pc-rec>b.h{font-size:15px;color:#5a6478;font-weight:600}
+#pcR #spkBar#spkBar#spkBar{position:static;height:auto;margin:0;padding:0;background:none}#pcR #spkBar .t{height:auto;font-size:17px}#pcR #spkBar .t b{font-size:22px}#pcR #spkBar .g{height:7px;margin-top:5px}#pcR #spkBar button{min-height:32px;padding:2px 12px;font-size:15px}#pcR #spkBar .spd{display:none}
+#pcR #spkP#spkP{text-align:center;color:#1d2433;background:#f4f7ff;border-radius:12px;padding:10px 12px;display:flex;flex-flow:row wrap;align-items:center;justify-content:center;gap:7px 10px}#pcR #spkP#spkP[hidden]{display:none}
+#pcR #spkP>*{margin:0!important;flex:0 1 auto}#pcR #spkP>.spk-heard,#pcR #spkP>.spk-st,#pcR #spkP>.spk-combo,#pcR #spkP>.spk-pass{flex:0 0 100%}#pcR #spkP>.spk-heard:empty,#pcR #spkP>.spk-who,#pcR #spkP>.spk-en{display:none}
+#pcR #spkP#spkP.mini{font-size:16px;font-weight:700;color:#1c4fb8;padding:8px 12px}
+#pcR #spkP .spk-heard#spkHeard,#pcR #spkP .spk-heard{font-size:19px;line-height:1.35;color:#5a6478}#pcR #spkP .spk-heard b{color:#1d2433}#pcR #spkP .spk-st{font-size:16px;line-height:1.5}#pcR #spkP .spk-pass{color:#2b8a3e;font-size:19px}
+#pcR #spkP .spk-turn{font-size:20px;padding:5px 20px}#pcR #spkP .spk-combo{font-size:30px;color:#e67700;text-shadow:none;animation:none}#pcR #spkP .spk-x2{color:#e67700}
+#pcR #spkP#spkP .spk-b.spk-b button{font-size:16px;padding:6px 13px;min-height:40px;border:1px solid #cfd6e4}#pcR #spkP#spkP .spk-b.spk-b button.main{border-color:#2f6fe4;padding:6px 20px}#pcR #spkP#spkP .spk-b.spk-b button.mine{box-shadow:none;border-color:#f0c000}
+#pcR #spkP .spk-auto{font-size:15px;font-weight:600;color:#1d2433;background:none;padding:2px 4px;gap:7px}#pcR #spkP .spk-auto input{width:22px;height:22px;border:2px solid #8a94a6;background:#fff;border-radius:6px}#pcR #spkP .spk-auto input:checked::after{font-size:16px}
+.pc-rb{flex:1 1 150px;color:#c92a2a!important;border-color:#ffa8a8!important;font-weight:700!important}.pc-rb.rec{background:#e03131!important;color:#fff!important;border-color:#e03131!important}
+.pc-w{display:flex;align-items:center;gap:8px;font-size:14px;color:#5a6478}.pc-w>span{flex:0 0 74px}.pc-w canvas{flex:1;min-width:0;width:0;height:34px;border-radius:8px;background:#f6f8fc}.pc-w select{font:inherit;font-size:14px;border:1px solid #cfd6e4;border-radius:8px;padding:2px 4px;background:#fff;color:inherit}.pc-w button.pb{min-height:30px;padding:2px 9px;font-size:14px}.pc-w[hidden]{display:none}
+.pc-n{font-size:14px;color:#6b7385;margin:0}
+.pc-r #spW#spW#spW{position:static;flex:none;margin:0;padding:0;background:none;min-width:0}
+@media (max-height:800px){.pc-now{flex:1 0 auto;min-height:0}#pcR #spkP#spkP:not(.mini){min-height:86px;box-sizing:border-box;align-content:center}.pc-now .cv-en.cv-en{font-size:calc(27px*var(--cvs,1))}.pc-now .cv-zh.cv-zh{font-size:calc(19px*var(--cvs,1))}.pc-c{padding:7px 12px}.pc-r{gap:6px}.pc2>#cvBox#cvBox#cvBox{height:min(calc((100vw - 38px)*.28125 + 46px),45dvh)}.pc-w canvas{height:26px}.pc-rec{gap:5px}#pcR #spkP#spkP{padding:7px 10px;gap:5px 8px}}
+@media (max-width:1250px){.pc-r button.pb{padding:6px 9px;font-size:15px}.pc-r button.pb.pr{min-width:104px}.pc-hx{display:none}}
+`;
+  function pcSetup(o) {   // o：{ d, sp, me, card, html(i), H()＝spkH, seg()＝正在重複念的句子, go(i)＝從這句播, tap(i, loop) }
+    const { d, sp, me, card } = o, $ = x => document.getElementById(x), mq = matchMedia(PC_MQ), sents = $('cvSents'), box = $('cvBox'), bar = card.querySelector('.cv-bar');
+    if (!d || !(d.sents || []).length) return null;
+    if (!$('pcCss')) { const st = document.createElement('style'); st.id = 'pcCss'; st.textContent = PC_CSS; (document.body || document.head).appendChild(st); }
+    const L = document.createElement('div'), R = document.createElement('div'); L.className = 'pc-l'; L.id = 'pcL'; R.className = 'pc-r'; R.id = 'pcR';
+    const canRec = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    const fs0 = fwSid(d.id), LN = [fs0 === 'elz' ? '中文' : fs0 === 'eld' ? '德文' : '英文', fs0 && fwMean(fs0) === 'en' ? '英文' : '中文'];
+    R.innerHTML = `<div class="pc-c pc-now" id="pcNow"><div class="pc-row pc-h"><label><input type="checkbox" id="pcEn" checked> ${LN[0]}</label><label><input type="checkbox" id="pcZh" checked> ${LN[1]}</label><button type="button" class="pb" data-c="fs-" title="字小一點">A−</button><button type="button" class="pb" data-c="fs+" title="字大一點">A+</button><span id="pcPos"></span><button type="button" class="pb pc-sp" data-c="star">☆ 收藏</button><button type="button" class="pb" data-c="rev">⟳ 待複習</button></div><div class="cv-s" id="pcS"></div></div>
+      <div class="pc-c"><div class="pc-row"><button type="button" class="pb" data-c="prev" title="上一句（鍵盤 ←）">⏮ 上一句</button><button type="button" class="pb pr" data-c="play" title="播放或暫停（空白鍵）">▶ 播放</button><button type="button" class="pb" data-c="next" title="下一句（鍵盤 →）">下一句 ⏭</button><button type="button" class="pb" data-c="again" title="這一句從頭再播一次">↺ 重播</button><button type="button" class="pb" data-c="loop" data-lp="0" title="這句念 3 次">🔁 念 3 次</button></div>
+        <div class="pc-t"><span id="pcT0">0.0</span><input type="range" id="pcRg" min="0" max="1" step="0.01" value="0" aria-label="這一句的進度"><span id="pcT1"></span><button type="button" class="pb pc-spd" data-c="spd">速度 1×</button><button type="button" class="pb" data-c="cont" title="關掉的話，念完一句就停"></button></div></div>
+      <div class="pc-c pc-rec" id="pcRec"><div class="pc-row" id="pcRow"${canRec ? '' : ' hidden style="display:none"'}><button type="button" class="pb pc-rb" data-c="rec" title="錄自己念的這一句（鍵盤 R）">● 錄音</button><button type="button" class="pb" data-c="mine" disabled>▶ 我的錄音</button><button type="button" class="pb" data-c="cmp" title="先播原音，再播我的錄音" disabled>⇄ 比較</button><span class="pc-n" id="pcCnt"></span></div>
+        <div class="pc-w" id="pcWo" hidden><span>原音</span><canvas></canvas></div><div class="pc-w" id="pcWm" hidden><span>我的錄音</span><canvas></canvas><select id="pcTk" aria-label="選哪一次錄音"></select><button type="button" class="pb" data-c="del" title="刪掉這次錄音" aria-label="刪掉這次錄音">🗑</button></div></div>`;
+    const ctl = {}; R.querySelectorAll('[data-c]').forEach(b => { ctl[b.dataset.c] = b; });
+    const flt = document.createElement('select'); flt.id = 'pcFl'; flt.setAttribute('aria-label', '只看哪些句子'); flt.innerHTML = '<option value="">全部句子</option><option value="new">還沒念過</option><option value="r">待複習</option><option value="s">收藏</option>';
+    let on = false, cur = -1, playing = false, t = -1, hit = null, held = false, cp = -1, lt = -1, wasP = false, pt = false, solo = 0, rec = null, gen = 0;
+    const alive = () => me === tok && card.isConnected, H = () => o.H(), busy = () => { const h = H(); return !!(h && h.busy()); };
+    // 這一次的範圍：地圖切段＝今天這一段（前面讀過的打開來也算），短片分組＝這一組
+    const span = () => { const r = sp && sp.v.ri; if (r) return [sp.tdpOpen ? 0 : r[0], r[1]]; const x = H() && H().idx(); return x && x.length ? [x[0], x[x.length - 1]] : [0, d.sents.length - 1]; };
+    const now = () => { const [a, b] = span(); return Math.min(b, Math.max(a, cur < 0 ? a : cur)); };
+    /* 標記 pcMk = { 代號: { 影片: { 第幾句: [收藏, 待複習, 練幾次, 改的時間] } } }；只有收藏、待複習會動到時間 */
+    const mkId = d.old || d.id, mkWho = () => { try { return String((window.Sync && Sync.id) || ''); } catch (e) { return ''; } }, mkRaw = () => { try { return JSON.parse(localStorage.getItem('pcMk')) || {}; } catch (e) { return {}; } };
+    const mkAll = () => (mkRaw()[mkWho()] || {})[mkId] || {}, mkOf = v => (Array.isArray(v) ? { s: v[0], r: v[1], n: +v[2] || 0, t: +v[3] || 0 } : { s: 0, r: 0, n: 0, t: 0 }), mk = i => mkOf(mkAll()[i]);
+    const mkSet = (i, f, tag) => { const A = mkRaw(), w = A[mkWho()] = A[mkWho()] || {}, m = w[mkId] = w[mkId] || {}, x = mkOf(m[i]); f(x); m[i] = [x.s ? 1 : 0, x.r ? 1 : 0, x.n, tag ? Date.now() : x.t]; try { localStorage.setItem('pcMk', JSON.stringify(A)); } catch (e) { /* */ } if (on) { deco(); head(); } };
+    const read = () => { try { const s = load(); return new Set([...((s.spk || {})[d.id] || []), ...(d.old ? (s.spk || {})[d.old] || [] : [])]); } catch (e) { return new Set(); } };
+    const fits = (i, S, M) => { const m = mkOf((M || mkAll())[i]), v = flt.value; return !v || (v === 'new' ? !S.has(i) : v === 'r' ? !!m.r : !!m.s); };
+    function deco() {   // 清單上的小記號、只看哪些句子
+      const S = read(), M = mkAll();
+      sents.querySelectorAll('.cv-s[data-i]').forEach(e => {
+        const i = +e.dataset.i, m = mkOf(M[i]), h = on ? (S.has(i) ? '<b>✓</b> ' : '') + (m.s ? '<i>★</i> ' : '') + (m.r ? '⟳ ' : '') + (m.n ? `練 ${m.n} 次` : '') : '';
+        let q = e.querySelector('.pc-mk'); if (h && !q) { q = document.createElement('span'); q.className = 'pc-mk'; const w = e.querySelector('.cv-who'); if (w) w.after(q); else e.querySelector('.cv-en').before(q); }
+        if (q) { if (h) { if (q.innerHTML !== h) q.innerHTML = h; } else q.remove(); }
+        e.classList.toggle('pc-hide', on && !fits(i, S, M));
+      });
+    }
+    function head() {
+      const i = now(), s = d.sents[i], [a, b] = span(), m = mk(i);
+      $('pcPos').textContent = `第 ${i - a + 1}／${b - a + 1} 句・${(s[2] - s[1]).toFixed(1)} 秒`;
+      ctl.star.textContent = m.s ? '★ 已收藏' : '☆ 收藏'; ctl.star.classList.toggle('on', !!m.s); ctl.star.setAttribute('aria-pressed', !!m.s);
+      ctl.rev.classList.toggle('on', !!m.r); ctl.rev.setAttribute('aria-pressed', !!m.r);
+      $('pcCnt').textContent = m.n ? `這句練了 ${m.n} 次` : '';
+      ctl.prev.disabled = step(-1) < 0; ctl.next.disabled = step(1) < 0;
+    }
+    const step = x => { const S = flt.value ? read() : null, M = S && mkAll(), [a, b] = span(); for (let i = now() + x; i >= a && i <= b; i += x) if (!S || fits(i, S, M)) return i; return -1; };
+    let kEl = null;
+    function draw() {   // 右邊放大的這一句（字一樣可以點）
+      const i = now(), s = d.sents[i], S = $('pcS'); if (!S) return;
+      S.dataset.i = i; S.innerHTML = `${s[7] ? `<span class="cv-who">${esc(s[7])}</span>` : ''}<div class="cv-en">${o.html(i)}</div><div class="cv-zh">${esc(s[4])}</div>`; kEl = null;
+      ctl.loop.dataset.lp = i; const r = $('pcRg'); r.min = s[1]; r.max = s[2]; $('pcT1').textContent = (s[2] - s[1]).toFixed(1) + ' 秒';
+      paint(); head(); takes(); wave();
+    }
+    function paint() {   // 說讀：念到的字變綠
+      if (!hit || hit.i !== now()) return; const ks = [...$('pcS').querySelectorAll('.cv-k')];
+      ks.forEach((e, j) => { const a = +e.dataset.k, b = hit.han ? (ks[j + 1] ? +ks[j + 1].dataset.k : hit.a.length) : a + 1, x = hit.a.slice(a, b); e.classList.toggle('ok', x.length > 0 && x.every(v => v === true)); e.classList.toggle('no', !hit.live && x.some(v => v === false)); });
+    }
+    /* 播放 */
+    const pl = f => { try { return f(player); } catch (e) { /* */ } };
+    const cont = () => localStorage.getItem('pcCont') !== '0', contUp = () => { ctl.cont.textContent = cont() ? '⏩ 連續播放：開' : '⏩ 連續播放：關'; ctl.cont.setAttribute('aria-pressed', cont()); }; contUp();
+    const quiet = () => { gen++; solo = 0; if (rec) recStop(true); try { if (au) au.pause(); } catch (e) { /* */ } };
+    const go = i => { quiet(); held = false; cp = i; lt = -1; hit = null; if (i !== cur) { cur = i; draw(); } else $('pcS').querySelectorAll('.ok,.no').forEach(e => e.classList.remove('ok', 'no')); const h = H(); if (h && h.on() && h.go(i)) return; o.go(i); };
+    const endOf = i => { const s = d.sents[i], nx = d.sents[i + 1]; return Math.min(s[2] + 0.15, nx ? Math.max(nx[1] - 0.05, s[2] - 0.05) : Infinity); };
+    function play() {
+      const i = now(), h = H(), [a, b] = span(); if (rec) { recStop(); return; }
+      if (playing) { quiet(); if (h && h.on()) o.tap(i, false); else pl(p => p.pauseVideo()); return; }
+      if (h && h.on()) return go(i);
+      if (held) { const n = step(1); return go(n < 0 ? i : n); }
+      if (t >= d.sents[b][2] - 0.05) return go(a); if (t < d.sents[a][1] - 0.3 || cur < 0) return go(i);
+      quiet(); if (sp) { sp.stopped = false; sp.jp = false; } pl(p => p.playVideo());
+    }
+    const tm = setInterval(() => {   // 快一點看一次：進度、念完一句就停
+      if (!alive()) { clearInterval(tm); bye(); return; } if (!on) return;
+      let x = -1, p = false; pl(q => { x = q.getCurrentTime(); p = q.getPlayerState() === 1; }); if (x < 0) return;
+      if (p && (cp < 0 || !wasP || lt < 0 || Math.abs(x - lt) > 1)) { cp = -1; d.sents.forEach((s, i) => { if (s[1] <= x + 0.12) cp = i; }); held = false; } wasP = p; lt = x; t = x; playing = p;
+      const i = now(), s = d.sents[i], r = $('pcRg'); if (r && document.activeElement !== r || p) { const v = Math.min(s[2], Math.max(s[1], x)); r.value = v; $('pcT0').textContent = (v - s[1]).toFixed(1); }
+      if (pt !== p) { pt = p; ctl.play.textContent = p ? '⏸ 暫停' : '▶ 播放'; }
+      const sg = o.seg() === i; ctl.loop.classList.toggle('on', sg);
+      const act = busy(); if (ctl.rec.disabled !== act) { ctl.rec.disabled = act; ctl.rec.title = act ? '說讀進行中，會自動聽你念' : '錄自己念的這一句（鍵盤 R）'; }
+      if (p && o.seg() == null && !act && cp >= 0) { const [, b] = span();
+        if ((solo || (!cont() && cp < b)) && x >= endOf(cp) - 0.03) { pl(q => { q.pauseVideo(); q.seekTo(Math.max(d.sents[cp][1], endOf(cp) - 0.12), true); }); playing = wasP = false; held = !solo; if (solo) { const f = solo; solo = 0; f(); } } }
+      if (p || au) prog(x);
+    }, 50);
+    /* 錄音、比較：只在這一頁的記憶體 */
+    const T = new Map(), pick = new Map(); let au = null, OR = null;
+    const mine = () => { const a = T.get(now()) || []; return a[pick.has(now()) ? pick.get(now()) : a.length - 1]; };
+    const pks = async (ab, a, b) => {   // 解成 8 kHz 單聲道，取每 10 毫秒的大小
+      const C = window.OfflineAudioContext || window.webkitOfflineAudioContext, c = new C(1, 1, 8000), B = await c.decodeAudioData(ab), x = B.getChannelData(0), n = Math.floor(x.length / 80), P = new Float32Array(n);
+      for (let i = 0; i < n; i++) { let m = 0; for (let j = i * 80; j < i * 80 + 80; j++) { const v = Math.abs(x[j]); if (v > m) m = v; } P[i] = m; } return { p: P, dur: B.duration };
+    };
+    let orT = 0; const orLoad = big => {   // 原音的波形：只抓一次；影片檔比較大，第一次錄音才抓
+      const u = d.mp4 || mp4Of(d.yt); if (OR || orT || !u || (!big && !/\.mp3(\?|$)/.test(u))) return; orT = 1;
+      fetch(u).then(r => { if (!r.ok || +(r.headers.get('content-length') || 0) > 4e7) throw 0; return r.arrayBuffer(); }).then(pks).then(x => { OR = x; if (alive() && on) wave(); }).catch(() => { /* 讀不到就不畫 */ });
+    };
+    const cv = (id, P, dur, max, col, pos) => {
+      const c = $(id).querySelector('canvas'), w = c.clientWidth, h = c.clientHeight, k = Math.min(2, devicePixelRatio || 1); if (!w) return; if (c.width !== Math.round(w * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+      const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); if (!P.length) return; let top = 0.02; for (const v of P) if (v > top) top = v;
+      const W = w * dur / max, N = Math.max(1, Math.floor(W / 4)); for (let i = 0; i < N; i++) { let m = 0; for (let j = Math.floor(i * P.length / N); j < Math.max(Math.floor(i * P.length / N) + 1, (i + 1) * P.length / N); j++) if (P[j] > m) m = P[j]; const q = Math.max(1.5, m / top * (h - 6)); g.fillStyle = pos != null && i / N <= pos ? col[1] : col[0]; g.fillRect(i * 4 + 1, (h - q) / 2, 2.6, q); }
+    };
+    function wave(pO, pM) {
+      if (!on) return; const s = d.sents[now()], m = mine(), a = OR && OR.p.slice(Math.floor(s[1] * 100), Math.ceil(s[2] * 100)), dur = s[2] - s[1], max = Math.max(dur, m && m.w ? m.w.dur : 0);
+      $('pcWo').hidden = !a; $('pcWm').hidden = !m; if (a) cv('pcWo', a, dur, max, ['#8fb2f5', '#1c4fb8'], pO); if (m && m.w) cv('pcWm', m.w.p, m.w.dur, max, ['#ffb37a', '#d9480f'], pM);
+    }
+    const prog = x => { const s = d.sents[now()], m = mine(), pa = au && !au.paused; if (OR || pa) wave(playing ? (x - s[1]) / (s[2] - s[1]) : null, pa && m && m.w ? au.currentTime / m.w.dur : null); if (au && au.paused) au = null; };
+    function takes() {
+      const i = now(), a = T.get(i) || [], m = mine(), S = $('pcTk'), x = m ? a.indexOf(m) : -1;
+      S.innerHTML = a.map((q, n) => `<option value="${n}"${n === x ? ' selected' : ''}>第 ${q.no} 次・${q.w ? q.w.dur.toFixed(1) + ' 秒' : ''}</option>`).join(''); ctl.mine.disabled = ctl.cmp.disabled = !m;
+    }
+    async function add(i, blob) {   // 收一次錄音（自己按的、或說讀時錄下來的）
+      const a = T.get(i) || [], q = { u: URL.createObjectURL(blob), no: (a.length ? a[a.length - 1].no : 0) + 1, w: null }; try { q.w = await pks(await blob.arrayBuffer()); } catch (e) { /* 不能畫就只播 */ }
+      if (!alive()) return URL.revokeObjectURL(q.u); a.push(q); while (a.length > PC_REC) URL.revokeObjectURL(a.shift().u); T.set(i, a); pick.delete(i); orLoad(true); if (on && i === now()) { takes(); wave(); }
+    }
+    const recUi = () => { ctl.rec.classList.toggle('rec', !!rec); ctl.rec.textContent = rec ? `■ 念完了，停止　${((Date.now() - rec.t0) / 1000).toFixed(0)} 秒` : '● 錄音'; };
+    function recStop(drop) { const r = rec; if (!r) return; rec = null; r.drop = !!drop; clearInterval(r.tm); clearTimeout(r.mx); try { if (r.mr.state !== 'inactive') r.mr.stop(); } catch (e) { /* */ } r.st.getTracks().forEach(x => x.stop()); recUi(); }
+    async function recGo() {
+      if (rec) return recStop(); if (busy()) return; const i = now(), s = d.sents[i], h = H(); if (o.seg() != null) o.tap(o.seg(), true); quiet(); pl(p => p.pauseVideo()); if (h) h.quiet(); const g = gen;
+      let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { toast(e.name === 'NotAllowedError' ? '要允許用麥克風才能錄音' : '麥克風現在打不開，等一下再試'); return; }
+      if (g !== gen || !alive() || !on || rec || busy()) return st.getTracks().forEach(x => x.stop());
+      try {
+        const mr = new MediaRecorder(st), ch = [], r = rec = { mr, st, t0: Date.now() }; mr.ondataavailable = e => { if (e.data && e.data.size) ch.push(e.data); };
+        mr.onstop = () => { if (r.drop || !ch.length || !alive()) return; mkSet(i, x => { x.n = (x.n || 0) + 1; }); add(i, new Blob(ch, { type: mr.mimeType || 'audio/webm' })); };
+        mr.start(); r.tm = setInterval(recUi, 250); r.mx = setTimeout(() => recStop(), Math.min(60000, Math.max(12000, (s[2] - s[1]) * 4000 + 5000))); recUi();
+      } catch (e) { rec = null; st.getTracks().forEach(x => x.stop()); toast('這台現在不能錄音'); }
+    }
+    const playMine = () => { const m = mine(); if (!m) return; pl(p => p.pauseVideo()); au = new Audio(m.u); au.play().catch(() => { /* */ }); };
+    const stopAll = () => { const h = H(); if (o.seg() != null) o.tap(o.seg(), true); quiet(); if (h) h.quiet(); };
+    const act = {
+      prev: () => { const i = step(-1); if (i >= 0) go(i); }, next: () => { const i = step(1); if (i >= 0) go(i); }, again: () => go(now()), play, loop: () => { quiet(); held = false; o.tap(now(), true); }, spd: () => spdMenu(ctl.spd),
+      cont: () => { try { localStorage.setItem('pcCont', cont() ? '0' : '1'); } catch (e) { /* */ } contUp(); held = false; lt = -1; toast(cont() ? '念完一句，接著念下一句' : '念完一句就停，按「下一句」再往下', 1800); },
+      star: () => { const i = now(); mkSet(i, x => { x.s = x.s ? 0 : 1; }, 1); }, rev: () => { const i = now(); mkSet(i, x => { x.r = x.r ? 0 : 1; }, 1); },
+      'fs-': () => fs(-0.1), 'fs+': () => fs(0.1), rec: recGo, mine: () => { stopAll(); playMine(); },
+      cmp: () => { stopAll(); const i = now(), g = gen; solo = () => { if (g === gen) setTimeout(() => { if (g === gen && alive() && now() === i) playMine(); }, 250); }; held = false; cp = i; lt = -1; o.go(i); },
+      del: () => { const i = now(), a = T.get(i) || [], m = mine(); if (!m) return; quiet(); URL.revokeObjectURL(m.u); a.splice(a.indexOf(m), 1); pick.delete(i); takes(); wave(); },
+    };
+    const fs = x => { const r = $('cvFsz'); r.value = Math.round((+r.value + x) * 20) / 20; r.oninput(); };
+    R.addEventListener('click', e => {
+      const b = e.target.closest('[data-c]'); if (b) { if (!b.disabled) act[b.dataset.c](); return; }
+      const w = e.target.closest('#pcS .cv-w'); if (w) o.word(now(), w, draw);
+    });
+    $x('pcRg').oninput = e => { if (busy()) return; const v = +e.target.value; quiet(); held = false; lt = -1; pl(p => p.seekTo(v, true)); $('pcT0').textContent = (v - d.sents[now()][1]).toFixed(1); };
+    $x('pcRg').onchange = e => e.target.blur();
+    $x('pcEn').onchange = e => { $('pcNow').classList.toggle('noen', !e.target.checked); card.classList.toggle('noen', !e.target.checked); };
+    $x('pcZh').onchange = e => $('pcNow').classList.toggle('nozh', !e.target.checked);
+    $x('pcTk').onchange = e => { pick.set(now(), +e.target.value); wave(); };
+    flt.onchange = () => { deco(); head(); if (flt.value && ![...sents.querySelectorAll('.cv-s[data-i]')].some(x => x.getClientRects().length)) toast('這一段還沒有這種句子', 1800); };
+    function $x(id) { return R.querySelector('#' + id); }
+    const key = e => {   // 鍵盤：空白鍵播放、← → 上下句、R 錄音、L 念 3 次
+      if (!alive()) return document.removeEventListener('keydown', key, true); if (!on || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const a = e.target; if (a.matches && (a.matches('input:not([type=checkbox]),textarea,select,[contenteditable]') || (a.matches('button,a,summary') && a.matches(':focus-visible') && /^( |Enter)$/.test(e.key)))) return;
+      if (document.querySelector('.cnr-dlg,.spk-hg,#spSpdM,#cnrPop,#cvEnd:not([hidden])') || document.fullscreenElement === box) return;
+      const c = { ' ': 'play', ArrowLeft: 'prev', ArrowRight: 'next', r: 'rec', R: 'rec', l: 'loop', L: 'loop' }[e.key]; if (!c || (c === 'rec' && !canRec)) return; e.preventDefault(); e.stopPropagation(); if (!e.repeat && !ctl[c].disabled) act[c]();
+    };
+    document.addEventListener('keydown', key, true);
+    // 影片那一格自己全螢幕：說讀的按鈕要回到影片上
+    const pPut = () => { const p = $('spkP'); if (!p) return; const f = (document.fullscreenElement || document.webkitFullscreenElement) === box; if (!on || f) { if (p.parentNode !== box) box.appendChild(p); } else if (p.parentNode !== $x('pcRec')) $x('pcRow').before(p); };
+    const fsc = () => { if (!alive()) return document.removeEventListener('fullscreenchange', fsc); pPut(); }; document.addEventListener('fullscreenchange', fsc);
+    const lay = () => {
+      if (!alive()) return mq.removeEventListener('change', lay); const w = mq.matches; if (w === on) return; on = w; card.classList.toggle('pc2', w); document.body.classList.toggle('pc-on', w);
+      const spb = $('spkBar'), sw = $('spW'), rk = card.querySelector('.lm-rdk');
+      if (w) { bar.after(L, R); L.append(sents); if (rk) L.append(rk); if (spb) $x('pcRec').prepend(spb); if (sw) R.firstElementChild.after(sw); bar.prepend(flt); }
+      else { quiet(); if (sw) box.after(sw); if (spb) box.after(spb); bar.after(sents); if (rk) sents.after(rk); flt.value = ''; flt.remove(); L.remove(); R.remove(); card.classList.remove('noen'); }
+      pPut(); deco(); if (w) { card.classList.toggle('noen', !$x('pcEn').checked); spdSync(); draw(); setTimeout(() => orLoad(), 1200); } try { spHfit(); } catch (e) { /* */ }
+    };
+    mq.addEventListener('change', lay); let rz = 0; const rsz = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (alive() && on) wave(); }); }; addEventListener('resize', rsz);
+    const bye = () => { quiet(); for (const a of T.values()) a.forEach(q => URL.revokeObjectURL(q.u)); T.clear(); OR = null; removeEventListener('resize', rsz); if (!document.querySelector('.cv-play.pc2')) document.body.classList.remove('pc-on'); };
+    return { lay, deco, on: () => on, scr: () => (on ? L : sents), stop: () => { quiet(); held = false; lt = -1; }, redraw: () => { if (on) { deco(); draw(); } },
+      cur: i => { if (i === cur) return; if (i >= 0 && held && i !== cur) held = false; cur = i; if (on) { hit = null; if (rec) recStop(); draw(); } },
+      word: q => { const S = $('pcS'); if (!on || !S) return; let e = null; if (cur >= 0) for (; q >= 0 && !e; q--) e = S.querySelector(`.cv-k[data-k="${q}"]`); if (e !== kEl) { if (kEl) kEl.classList.remove('now'); if (e) e.classList.add('now'); kEl = e; } },
+      hit: (i, a, han, live) => { hit = { i, a, han, live }; if (on) { if (i !== cur) { cur = i; draw(); } else paint(); } }, passed: i => { mkSet(i, x => { x.n = (x.n || 0) + 1; }); }, take: (i, b) => { if (on) add(i, b); } };
+  }
   function spkSetup(o) {
     const { d, id, me, sp, box, sents, auto } = o; spkFg = d ? fwSid(d.id) : '';
     if (!box || !d || !(d.sents || []).length) return null;
@@ -4158,7 +4383,9 @@ window.ZHP = window.ZHP || (() => {
     const show = (html, mini) => { mini ? ctlBack() : ctlHide();   // LP3_20261227 換你念的時候，影片自己的播放列先收起來，不和按鈕疊在一起
       p.hidden = false; p.classList.toggle('mini', !!mini); box.classList.toggle('spk-on', !mini); p.innerHTML = html;
       box.style.setProperty('--tgR', tg.offsetLeft + tg.offsetWidth + 8 + 'px'); p.style.left = p.style.top = ''; if (mini) { const b = document.getElementById('spkTg'); if (b && b.offsetWidth) { p.style.left = b.offsetLeft + b.offsetWidth + 6 + 'px'; p.style.top = b.offsetTop + (b.offsetHeight - 32) / 2 + 'px'; if (innerWidth <= 480 && document.body.classList.contains('sp-full')) { p.style.left = '10px'; p.style.top = b.offsetTop + b.offsetHeight + 6 + 'px'; } } } };   // MAPFIX_20261224
+    const pcH = (i, hit, live) => { const q = o.pc && o.pc(); if (!q) return; const han = !!(spkFg && FW[spkFg].han); let n = 0; q.hit(i, !hit ? [] : han ? hit : d.sents[i][3].split(/\s+/).filter(Boolean).map(c => { const m = spkWords(c).length; if (!m) return null; const r = hit.slice(n, n + m).every(Boolean); n += m; return r; }), han, live); };   // PC1_20261227
     const enHtml = (i, hit) => {
+      pcH(i, hit, !!S.live);
       if (spkFg && FW[spkFg].han) { let q = 0; return zhHtml(d.sents[i][3], (w, r) => r([...w].map(c => (hit ? `<span class="${hit[q++] ? 'ok' : 'no'}">${esc(c)}</span>` : esc(c))).join(''))); }
       if (!hit) return esc(d.sents[i][3]);
       // 把原句的字和比對結果對起來：照順序，每個原句字展開後對到的字都有說到才算綠
@@ -4250,7 +4477,7 @@ window.ZHP = window.ZHP || (() => {
     async function recStop() {
       const mr = S.mr; S.mr = null;
       if (!mr) return;
-      try { if (mr.state !== 'inactive') mr.stop(); const b = await Promise.race([mr._done, sleep(1500).then(() => null)]); if (b) { if (S.mine) URL.revokeObjectURL(S.mine); S.mine = URL.createObjectURL(b); } } catch (e) { /* */ }
+      try { if (mr.state !== 'inactive') mr.stop(); const b = await Promise.race([mr._done, sleep(1500).then(() => null)]); if (b) { if (S.mine) URL.revokeObjectURL(S.mine); S.mine = URL.createObjectURL(b); const q = o.pc && o.pc(); if (q) q.take(idx[S.k], b); } } catch (e) { /* */ }
     }
     const recOff = () => { try { if (S.mr && S.mr.state !== 'inactive') S.mr.stop(); } catch (e) { /* */ } S.mr = null; if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; } };
     const mineBtn = () => S.mine ? '<button class="mine" data-s="mine">🎧 聽我剛剛念的</button>' : '';
@@ -4383,7 +4610,7 @@ window.ZHP = window.ZHP || (() => {
           if (cur) gotAny = true;
           heard = [...parts, cur].filter(Boolean).join(' ');
           const h = document.getElementById('spkHeard'); if (h) h.textContent = '你說：' + heard;
-          const en = document.getElementById('spkEn'); if (en) en.innerHTML = enHtml(i, hit.map((x, k) => x || (opt[k] && !!heard)));   // 一邊念，原句念到的字一邊變綠
+          const en = document.getElementById('spkEn'); S.live = true; if (en) en.innerHTML = enHtml(i, hit.map((x, k) => x || (opt[k] && !!heard))); S.live = false;   // 一邊念，原句念到的字一邊變綠
           if (!heard) return;
           clearTimeout(S.passT);
           // 已經算對也等他念完（12-21 使用者：念得慢會被截掉）：全部字都對等 0.8 秒，否則安靜 2.5 秒才收，錄音再多留 0.7 秒
@@ -4467,6 +4694,7 @@ window.ZHP = window.ZHP || (() => {
       if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) || rdkHas(st, d.id, i) ? 0.5 : 1);   /* FX7_TDP1_20261226 */ if (((st.spw || {})[d.id] || []).length) wDone(); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（修練點）
       if (got || !manual || combo) spkCoinSnd(combo);
       const el = sentEl(i); if (el) el.classList.add('spk-done');
+      { const q = o.pc && o.pc(); if (q) q.passed(i); }   // PC1_20261227
       bar('p');
       S.silent = 0;
       show(`<div class="spk-en">${enHtml(i, hit)}</div>${combo ? `<div class="spk-combo">Perfect!${got ? ' <span class="spk-x2">💰💰x2</span>' : ''}</div>` : ''}<div class="spk-pass">${soft ? '💪 念得很認真！我們往下一句' : manual ? '✓ 好！' : '✓ 說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine || redoCan() ? `<div class="spk-b">${S.mine ? mineBtn() : redoBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
@@ -4634,7 +4862,7 @@ window.ZHP = window.ZHP || (() => {
     if (S.on) { if (auto) setTimeout(() => { if (alive() && !S.active) start(kAt()); }, 300); else { S.k = kAt(); bar('t'); intro(); } } else if (sp && sp.lm) { S.k = kAt(); bar('t'); }   // LP3_20261227 選過聽讀：換段、換課、重新整理都直接是聽讀，不再問   // 學習地圖：從上次念到的那一句接著
     return { hush: () => { halt(); p.hidden = true; box.classList.remove('spk-on'); }, rest: si => { S.kTap = si; halt(); if (S.on) intro(); },   // SEG1_20261227 hush＝先收起來（單句循環時麥克風關著）；rest＝停下來，跟讀開著就給「開始跟讀」從這一句接著
       on: () => S.on, quiet: () => { try { if (S.au) S.au.pause(); } catch (e) { /* */ } if (!S.active) return; const j = S.k + (p.querySelector('.spk-pass') && S.k + 1 < idx.length ? 1 : 0); S.kTap = idx[j]; halt(); intro(); },   // GAP1_20261227 剛過的那句不用重念
-      tap: si => { S.kTap = si; if (S.active) { halt(); intro(); } }, busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idx.slice(), did: d.id };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
+      tap: si => { S.kTap = si; if (S.active) { halt(); intro(); } }, busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idx.slice(), did: d.id, go: si => { const j = idx.indexOf(si); if (j < 0) return false; start(j); return true; } };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
   }
 
   // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
@@ -7912,10 +8140,11 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
   const WSPS = [0.6, 0.8, 1, 1.2, 1.4];   // SPDW_20261227 單字速度：和單字頁設定的「單字速度」同一個值
   const wspGet = () => { try { const r = +((Store.data.settings || {}).speed); return r >= 0.5 && r <= 2 ? r : 1; } catch (e) { return 1; } };
   const wspSet = r => { try { localStorage.setItem('wspPick', '1'); Store.data.settings.speed = r; Store.save(); } catch (e) { /* */ } };
-  function spdSync() { document.querySelectorAll('#spSpd, #spkBar .spd').forEach(b => { b.textContent = '速度 ' + spdTxt(spdGet()); }); }   // SPD2_20261227 手機也寫幾倍
+  function spdSync() { document.querySelectorAll('#spSpd, #spkBar .spd, .pc-spd').forEach(b => { b.textContent = '速度 ' + spdTxt(spdGet()); }); }   // SPD2_20261227 手機也寫幾倍
   function spHfit() {   // CAR1_20261227 平板、電腦：圖＋單排單字＋正在念的整句（英文、中文）同時看得到，高度不夠先縮圖
     const B = document.body, $ = x => document.getElementById(x), bx = $('cvBox'), w = $('spW'), se = $('cvSents'), wd = B.classList.contains('sp-wide');
     const cap = wd ? Math.min(innerWidth * 9 / 16 + 56, innerHeight * 0.5) : innerHeight * (B.classList.contains('sp-full') ? 0.62 : 0.52);   // 不是 16:9 的短片（wd＝false）高度另外記在 --spV
+    if (B.classList.contains('pc-on') && document.querySelector('.cv-play.pc2')) { B.classList.remove('sp-v'); if (se) se.style.paddingBottom = ''; return; }   // PC1_20261227 兩欄：高度由版面決定
     if (!bx || !w || !se || !matchMedia('(min-width:700px) and (min-height:521px)').matches) { B.classList.remove('sp-v'); if (wd) B.style.setProperty('--spH', cap + 'px'); if (se) se.style.paddingBottom = ''; return; }
     const S = [...se.querySelectorAll('.cv-s')].filter(e => e.getClientRects().length), hs = S.map(e => e.offsetHeight), mx = Math.max(100, ...hs);
     const top = (B.classList.contains('sp-full') ? 0 : $('cvTitle').offsetHeight) + ($('spkBar') || { offsetHeight: 0 }).offsetHeight + w.offsetHeight;
@@ -7927,6 +8156,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     const pb = Math.max(0, innerHeight - top - H - (hs[hs.length - 1] || 0) - 4) + 'px'; if (se.style.paddingBottom !== pb) se.style.paddingBottom = pb;   // 最後一句也捲得到單字下面
   }
   function spAlign(el) {   // 這一句貼到單字下面
+    { const L = document.getElementById('pcL'); if (L && L.contains(el)) { L.scrollTo({ top: L.scrollTop + el.getBoundingClientRect().top - L.getBoundingClientRect().top - 2, behavior: 'smooth' }); return; } }   // PC1_20261227
     const se = document.getElementById('cvSents');   // 手機橫拿：句子那一欄自己捲（LAND1_20261227）
     if (se && se.scrollHeight > se.clientHeight + 4 && getComputedStyle(se).overflowY !== 'visible') { se.scrollTo({ top: se.scrollTop + el.getBoundingClientRect().top - se.getBoundingClientRect().top - 2, behavior: 'smooth' }); return; }
     const h = x => (document.getElementById(x) || { offsetHeight: 0 }).offsetHeight;
@@ -7963,7 +8193,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     document.getElementById('spFs').onclick = () => { const on = !document.body.classList.contains('sp-full'); localStorage.setItem(SPFK, on ? '1' : '0'); spFsSet(on, true);
       const al = () => {   // 換了版面：正在講的那一句重新貼齊字卡下面
         const el = document.querySelector('.cv-s.on'), w = document.getElementById('spW'), bx = document.getElementById('cvBox'), tt = document.getElementById('cvTitle');
-        if (el && w && bx) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - ((on ? 0 : tt.offsetHeight) + bx.offsetHeight + w.offsetHeight + (document.getElementById('spkBar') || { offsetHeight: 0 }).offsetHeight) - 2, behavior: 'instant' });
+        if (el && w && bx && !document.getElementById('pcL')) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - ((on ? 0 : tt.offsetHeight) + bx.offsetHeight + w.offsetHeight + (document.getElementById('spkBar') || { offsetHeight: 0 }).offsetHeight) - 2, behavior: 'instant' });
       };
       [120, 500, 1000].forEach(ms => setTimeout(al, ms)); };
     spFsSet(localStorage.getItem(SPFK) !== '0', false);
