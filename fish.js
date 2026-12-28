@@ -572,7 +572,9 @@ const Tank = (() => {
         // 前面有裝飾擋住：往上繞過去，或乾脆掉頭
         const ob = obs.length && blocked(o, o.x + Math.sign(mx) * 24, o.y + Math.sign(my) * 10);
         if (ob) {
-          if (blocked(o, o.x, o.y)) { o.py -= 0.6; my = Math.min(my, 0); } // 卡在裡面：慢慢浮出來
+          // FISHSPREAD20261228 被裝飾擋住時，在裝飾下半邊而且下面有空位就往下讓，不然往上（以前一律往上，魚會越來越多擠在上半部）
+          const dn = o.y + o.bt + o.bh / 2 > (ob.t + ob.b) / 2 && ob.b - o.bt + 6 < H() - o.fh - 46 ? 1 : -1;
+          if (blocked(o, o.x, o.y)) { o.py += 0.6 * dn; my = dn > 0 ? Math.max(my, 0) : Math.min(my, 0); } // 卡在裡面：慢慢讓出來
           else if (!o.cd) {
             o.cd = 50;
             const over = ob.t - o.bt - o.bh * 0.9 - 6, under = ob.b - o.bt + 6;   // 下面有空位就從比較近的那邊繞，不會每次都往上擠
@@ -580,7 +582,7 @@ const Tank = (() => {
             if ((down || over > topY) && Math.random() < 0.6) { o.ty = down ? under : over; o.tx = Math.max(10, Math.min(W() - o.fw - 10, mx > 0 ? ob.r + 10 : ob.l - o.fw - 10)); }
             else { o.tx = Math.max(10, Math.min(W() - o.fw - 10, o.x - Math.sign(mx || 1) * (120 + Math.random() * 160))); o.ty = Math.max(topY, Math.min(o.ty, over > topY ? over : o.y)); }
             mx = 0; my = 0;
-          } else { mx *= 0.3; my = Math.min(my, 0) - 0.4; }
+          } else { mx *= 0.3; my = dn > 0 ? Math.max(my, 0) + 0.4 : Math.min(my, 0) - 0.4; }
         }
         o.x += mx + o.px; o.y += my + o.py; o.px *= 0.9; o.py *= 0.9;
         o.x = Math.max(4, Math.min(W() - o.fw - 4, o.x)); o.y = Math.max(topY - 4, Math.min(H() - o.fh - 24, o.y));
