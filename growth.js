@@ -823,7 +823,7 @@
       else if (r.ok) { lsSet(K, String(Date.now())); if (gv && lsGet(GK) === gv) lsSet(GK, ""); } else statFail = Date.now();
     } catch (e) { statFail = Date.now(); } finally { statBusy = false; }
   }
-  async function heroSync(opts) { try { const I = await opts.load(), R = compute(I); statsSync(opts, R); const asked = await heroOnce(R, opts).catch(() => false), up = asked ? false : await heroAuto(R, opts); wkpSync(up); homeRank(opts, up); } catch (e) { wkpSync(); } }
+  async function heroSync(opts) { wkpHero = opts.hero || null; try { const I = await opts.load(), R = compute(I); statsSync(opts, R); const asked = await heroOnce(R, opts).catch(() => false), up = asked ? false : await heroAuto(R, opts); wkpSync(up); homeRank(opts, up); } catch (e) { wkpSync(); } }
   function hero(box, R, opts, I) {
     if (!box) return;
     const c = R.cfg, est = c.hb == null ? null : startOf(c) + R.mastered + R.known;   // 英雄榜的分數：第一次測驗的起點＋背熟的字
@@ -1206,6 +1206,16 @@
     @keyframes wkpPop { from { top:45%; transform:translate(-50%,-50%) scale(.2); } }`;
     document.head.appendChild(st);
   }
+  // 那一週的前三名：雲端只留上週的，週數對得上才顯示
+  let wkpHero = null;
+  const wkpMon = (wk) => { const m = /^(\d+)-W(\d+)$/.exec(wk || ""); if (!m) return 0; const j4 = new Date(Date.UTC(+m[1], 0, 4)); return +j4 + ((+m[2] - 1) * 7 - (j4.getUTCDay() + 6) % 7) * 864e5; };
+  async function wkpTop3(p, el) {
+    try {
+      const r = wkpHero && await wkpHero({ act: "top", board: "week" }), L = (r && r.status === 200 && r.last) || [], at = el.querySelector(".wkp-3");
+      if (!at || !L.length || wkpMon(r.wk) - wkpMon(p.wk) !== 7 * 864e5) return;
+      at.innerHTML = "<b>這一週的前三名</b>" + L.slice(0, 3).map((x, k) => `<div>${["🥇", "🥈", "🥉"][k]} ${esc(String(x.nick))}　${(+x.week || 0).toLocaleString()} 點</div>`).join(""); at.hidden = false;
+    } catch (e) { /* 沒網路：不顯示 */ }
+  }
   function wkpOpen() {   // 一次領一週，領完有下一週再接著
     const p = wkpMine()[0], old = document.getElementById("rlUp"); if (old) old.remove();
     if (!p) return;
@@ -1218,17 +1228,18 @@
     const names = (g) => shown.filter((i) => O[i].g === g).map((i) => O[i].n.replace(/^星耀/, "").replace(/ ?[×\d].*$/, "").replace(/^狂力丹$/, "狂力丹＋疾風丹"));
     const kinds = [["🛡️", "星耀裝備"], ["💊", "丹藥"], ["📖", nx === "book" ? "秘笈書殼" : "秘笈殘頁"]].map((k, g) => [...k, g < 2 ? names(g).join("、") : "", g]).filter((k) => shown.some((i) => O[i].g === k[3]));
     const draw = O.length > 0 && p.pick == null;
-    el.innerHTML = `<div class="rl-up-card" style="max-height:94vh;overflow-y:auto;box-sizing:border-box">${draw ? "" : '<div class="rl-up-aura"><span>🎁</span></div>'}<h2>試煉榜 ${wkpRank(p)}</h2><div style="font-size:13px;opacity:.8">${wkpWk(p.wk)}</div>
+    el.innerHTML = `<div class="rl-up-card" style="max-height:94vh;overflow-y:auto;box-sizing:border-box">${draw ? "" : '<div class="rl-up-aura"><span>🎁</span></div>'}<h2>🔔 噹噹！恭喜</h2><div style="font-size:20px;font-weight:700">試煉榜 ${wkpRank(p)}</div><div style="font-size:13px;opacity:.8">${wkpWk(p.wk)}</div>
+      <div class="wkp-3" hidden style="font-size:14px;line-height:1.7;margin:8px 0 0;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.08)"></div>
       <p class="wkp-t" style="font-size:18px;line-height:1.7"><b>${wkpWhat(p)}</b></p>
       ${draw ? `<div class="wkp-o"><p class="wkp-q" style="font-size:16px"><b>再送你一份珍稀獎品，選一個寶鼎打開</b></p><div class="wkp-ds">${[1, 2, 3].map((n) => `<button class="wkp-d" data-k="ok" aria-label="打開第 ${n} 個寶鼎">${WKP_DING}</button>`).join("")}</div>
         <div class="wkp-k" style="text-align:left;font-size:13px;line-height:1.6;background:rgba(255,255,255,.08);border-radius:12px;padding:6px 10px"><b>可能開出</b>${kinds.map(([ic, n, d]) => `<div>${ic} <b>${n}</b>${d ? `：${d}` : ""}</div>`).join("")}</div></div>`
         : O.length ? `<div class="wkp-o"><p style="font-size:15px">你開到的是：</p><p style="font-size:18px"><b>${O[p.pick].ic} ${name(O[p.pick], +p.pick)}</b></p></div>` : ""}
       <div class="rl-up-btns"><button class="btn" data-k="no">等一下</button>${draw ? "" : '<button class="btn primary" data-k="ok">領獎</button>'}</div></div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el); bell(); wkpTop3(p, el);   // DDN1_20261228 噹噹（還沒點過畫面的話瀏覽器不給出聲）
     const oks = [...el.querySelectorAll('[data-k="ok"]')], wait = (ms) => new Promise((z) => setTimeout(z, ms));
     el.querySelector('[data-k="no"]').onclick = () => { wkpLater = true; el.remove(); };
     oks.forEach((ok) => (ok.onclick = async () => {
-      oks.forEach((x) => (x.disabled = true)); el.querySelector(".rl-up-btns").innerHTML = "";
+      bell(); oks.forEach((x) => (x.disabled = true)); el.querySelector(".rl-up-btns").innerHTML = "";
       const ds = el.querySelector(".wkp-ds"), t0 = Date.now(); if (ds) { ds.classList.add("go"); ok.classList.add("on"); el.querySelector(".wkp-q").innerHTML = "<b>寶鼎打開中…</b>"; }
       const n = await wkpTake(p);
       if (ds && n) {   // 至少搖 1.2 秒 → 蓋子打開、獎品跳出來
