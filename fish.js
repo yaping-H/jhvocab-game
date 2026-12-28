@@ -32,7 +32,7 @@ const Tank = (() => {
   // 成長：0 小小魚 → 1 小魚 → 2 中魚 → 3 大魚；有 3 天餵過（中魚→大魚要 9 天，2026-12-22 起）、而且中間沒讓牠餓到躺平，就長大一級；餓到躺平就重新算（不會變小）
   const STAGES = ['小小魚', '小魚', '中魚', '大魚'];
   const SCALE = [0.5, 0.65, 0.82, 1];
-  const FISH_K = 0.9;   // 2026-12-20 使用者「魚太大隻」→ 全部縮成 90%（「太小也不可愛」）
+  const FISH_K = 0.81;   // 2026-12-20 使用者「魚太大隻」→ 全部縮成 90%（「太小也不可愛」）；2026-12-28「還是太擠了 魚再小10%？」→ 再乘 0.9
   // 2026-12-22 使用者「成魚也不能那麼快」「中魚可以維持3天」：小小魚→小魚、小魚→中魚 各 3 天；中魚→大魚（成魚）9 天
   const GROW_D = [3, 3, 9], growDays = g => GROW_D[g] || 9;
   // 進化：長成大魚後，再餵飽 30 天、90 天各變身一次（第二次要契機）
@@ -514,10 +514,16 @@ const Tank = (() => {
     const hit = (a, r) => a.l < r.r && a.r > r.l && a.t < r.b && a.b > r.t;
     const blocked = (o, x, y) => { const a = box(o, x, y); return obs.find(r => hit(a, r)); };
     const pick = o => {
-      for (let k = 0; k < 6; k++) {
-        o.tx = 10 + Math.random() * Math.max(1, W() - o.fw - 20); o.ty = topY + Math.random() * Math.max(1, H() - o.fh - 46 - topY);
-        if (!blocked(o, o.tx, o.ty)) return;
+      // FISHSPREAD20261228 挑 8 個沒被裝飾擋住的地方，去離別的魚（現在的位置和要去的地方）最遠的那個，整缸散開
+      let best = -1, bx = o.x, by = o.y;
+      for (let k = 0; k < 8; k++) {
+        const x = 10 + Math.random() * Math.max(1, W() - o.fw - 20), y = topY + Math.random() * Math.max(1, H() - o.fh - 46 - topY);
+        if (blocked(o, x, y)) continue;
+        let near = 9;
+        for (const z of tank._fish || []) if (z !== o) near = Math.min(near, Math.hypot((z.x - x) / o.fw, (z.y - y) / o.fh), Math.hypot((z.tx - x) / o.fw, (z.ty - y) / o.fh));
+        if (near > best) { best = near; bx = x; by = y; }
       }
+      o.tx = bx; o.ty = by;
     };
     tank._fish = st;
     const tick = now => {
@@ -528,6 +534,14 @@ const Tank = (() => {
         const a = st[i]; if (!hp(a.f)) continue;
         for (let j = i + 1; j < st.length; j++) {
           const c = st[j]; if (!hp(c.f)) continue;
+          // 連名字、血條一起算有重疊：輕輕往重疊比較少的方向讓開，字才不會疊在一起（餵食、衝刺時不管）
+          if (!(a.eat > 0 || c.eat > 0 || a.boost > 0 || c.boost > 0)) {
+            const gx = Math.min(a.x + a.fw, c.x + c.fw) - Math.max(a.x, c.x), gy = Math.min(a.y + a.fh, c.y + c.fh) - Math.max(a.y, c.y);
+            if (gx > 0 && gy > 0) {
+              if (gx < gy) { const s = a.x + a.fw / 2 < c.x + c.fw / 2 ? 0.09 : -0.09; a.px -= s; c.px += s; }
+              else { const s = a.y + a.fh / 2 < c.y + c.fh / 2 ? 0.09 : -0.09; a.py -= s; c.py += s; }
+            }
+          }
           const ax = a.x + a.fw / 2, ay = a.y + a.bt + a.bh / 2, cx = c.x + c.fw / 2, cy = c.y + c.bt + c.bh / 2;
           const rx = (a.fw + c.fw) * 0.36, ry = (a.bh + c.bh) * 0.3;
           const ex = (cx - ax) / rx, ey = (cy - ay) / ry, dn = Math.hypot(ex, ey);
@@ -561,8 +575,9 @@ const Tank = (() => {
           if (blocked(o, o.x, o.y)) { o.py -= 0.6; my = Math.min(my, 0); } // 卡在裡面：慢慢浮出來
           else if (!o.cd) {
             o.cd = 50;
-            const over = ob.t - o.bt - o.bh * 0.9 - 6;
-            if (over > topY && Math.random() < 0.6) { o.ty = over; o.tx = Math.max(10, Math.min(W() - o.fw - 10, mx > 0 ? ob.r + 10 : ob.l - o.fw - 10)); }
+            const over = ob.t - o.bt - o.bh * 0.9 - 6, under = ob.b - o.bt + 6;   // 下面有空位就從比較近的那邊繞，不會每次都往上擠
+            const down = under < H() - o.fh - 46 && (over <= topY || under - o.y < o.y - over);
+            if ((down || over > topY) && Math.random() < 0.6) { o.ty = down ? under : over; o.tx = Math.max(10, Math.min(W() - o.fw - 10, mx > 0 ? ob.r + 10 : ob.l - o.fw - 10)); }
             else { o.tx = Math.max(10, Math.min(W() - o.fw - 10, o.x - Math.sign(mx || 1) * (120 + Math.random() * 160))); o.ty = Math.max(topY, Math.min(o.ty, over > topY ? over : o.y)); }
             mx = 0; my = 0;
           } else { mx *= 0.3; my = Math.min(my, 0) - 0.4; }
