@@ -5473,17 +5473,20 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     hg(); setInterval(hg, 60000);
     document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.tank-hud'); if (!t) return; try { if (t.classList.contains('evt')) { localStorage.setItem('jhvocab-game:evtseen', 'fish1'); t.classList.remove('evt'); } if (t.classList.contains('hung')) { localStorage.setItem('jhvocab:hgseen', day()); hg(); } } catch (er) { /* */ } }, true); }
   // GM5_1225：閱讀區不要像塞在小框裡 → 寬度用滿視窗、高度貼到底（外面不再捲動）；打開故事時先收起「國中短文／高中短文…」那排，按「← 目錄」就回來
-  { const st = document.createElement('style'); st.textContent = `.novel-wrap.rd-bleed{max-width:none!important}body.rd-in .novel-wrap.rd-bleed{margin-top:12px}.novel-wrap.rd-bleed #novelFrame{border-radius:0;min-height:0}body.rd-in .rd-seg{display:none!important}`; document.head.appendChild(st);
+  { const st = document.createElement('style'); st.textContent = `.novel-wrap.rd-bleed{max-width:none!important}body.rd-in .novel-wrap.rd-bleed{margin-top:12px}.novel-wrap.rd-bleed #novelFrame{border-radius:0;min-height:0}body.rd-in .rd-seg{display:none!important}html.rd-fix{overflow:hidden!important}html.rd-scr{overflow-x:hidden!important;overflow-y:scroll!important}`; document.head.appendChild(st);
     let key = '', hello = false;
+    const bar = m => { const c = document.documentElement.classList; c.toggle('rd-fix', m === 1); c.toggle('rd-scr', m === 2); };   // SHK1_20261228 捲軸不要一出一消（會跟下面的寬度互相觸發，畫面一直晃）：放得下＝沒有捲軸，放不下＝一直有
     const fit = () => {
       const f = document.getElementById('novelFrame'), w = f && f.closest('.novel-wrap');
-      if (!w) { key = ''; document.body.classList.remove('rd-in'); return; }
-      const clear = () => { w.classList.remove('rd-bleed'); w.style.width = w.style.marginLeft = w.style.marginBottom = f.style.height = f.style.minHeight = ''; key = ''; };
+      if (!w) { key = ''; bar(0); document.body.classList.remove('rd-in'); return; }
+      const clear = () => { bar(0); w.classList.remove('rd-bleed'); w.style.width = w.style.marginLeft = w.style.marginBottom = f.style.height = f.style.minHeight = ''; key = ''; };
       if (w.classList.contains('novel-full')) { if (w.classList.contains('rd-bleed')) clear(); return; }
-      if (!w.offsetParent) return;
+      if (!w.offsetParent) return bar(0);
+      const ft = f.getBoundingClientRect().top + scrollY, HH = innerHeight - (window.Report && Report.slimH ? Report.slimH() : 0);
+      for (let n = w.nextElementSibling; n; n = n.nextElementSibling) if (n.offsetHeight && getComputedStyle(n).position !== 'fixed') return bar(0);   // 下面還有東西：照舊
+      bar(HH - ft >= 420 ? 1 : 2);
       const box = w.parentElement.getBoundingClientRect(), top = Math.round(f.getBoundingClientRect().top + scrollY), W = document.documentElement.clientWidth, H = innerHeight - (window.Report && Report.slimH ? Report.slimH() : 0);   // RPF1_20261227 最下面留一條給意見箱
       const k = [Math.round(box.left), Math.round(box.width), top, W, H].join(); if (k === key && w.classList.contains('rd-bleed')) return;
-      for (let n = w.nextElementSibling; n; n = n.nextElementSibling) if (n.offsetHeight && getComputedStyle(n).position !== 'fixed') return;   // 下面還有東西：照舊
       const cs = getComputedStyle(w.parentElement), inL = box.left + parseFloat(cs.paddingLeft || 0) + parseFloat(cs.borderLeftWidth || 0);
       w.classList.add('rd-bleed'); w.style.width = W + 'px'; w.style.marginLeft = -Math.round(inL) + 'px'; w.style.marginBottom = '0px';
       const h = Math.max(420, H - top); f.style.minHeight = '0'; f.style.height = h + 'px';
