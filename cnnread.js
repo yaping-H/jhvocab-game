@@ -6258,6 +6258,23 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   /* 高中小說(龍騰)（2026-12-17）：小說網站 wordshu-novel 嵌在「影片學習」裡，用 postMessage 通知
      - wordshu-add-word {word, zh, source}：加進生字（跟影片選字加的字一樣，排進新單字）；已經有的不重複加
      - wordshu-novel-complete {chapter, via}：讀完一章送金幣，每章只送一次；真的聽完 5,000，按「我讀完了」2,500 */
+  /* NVFS1_20261229 使用者「換到下一章維持全螢幕」：閱讀框裡按全螢幕 → 由這裡把整個框開成全螢幕，裡面換章就不會離開；Esc 離開時通知裡面 */
+  {
+    const fr = () => document.getElementById('novelFrame'), el = () => document.fullscreenElement || document.webkitFullscreenElement;
+    const has = f => { const x = el(); return !!(x && f && (x === f || x.contains(f))); };
+    const say = (f, o) => { try { f.contentWindow.postMessage(Object.assign({ type: 'wordshu-novel-fs-st' }, o), '*'); } catch (e) { /* */ } };
+    window.addEventListener('message', e => {
+      const d = e.data || {}, f = fr(); if (d.type !== 'wordshu-novel-fs' || !f || e.source !== f.contentWindow) return;
+      if (d.act === 'on') {
+        if (has(f)) return say(f, { on: true });
+        const q = f.requestFullscreen || f.webkitRequestFullscreen; if (!q || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return say(f, { no: 1 });
+        try { const p = q.call(f); if (p && p.then) p.then(() => say(f, { on: true }), () => say(f, { no: 1 })); } catch (x) { say(f, { no: 1 }); }
+      } else if (d.act === 'off') { if (el() === f) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (x) { /* */ } }
+      else if (d.act === 'ask') say(f, { on: has(f) });
+    });
+    const ch = () => { const f = fr(); if (f) say(f, { on: has(f) }); };
+    document.addEventListener('fullscreenchange', ch); document.addEventListener('webkitfullscreenchange', ch);
+  }
   const NOVEL_URL = 'https://wordshu-novel.pages.dev';
   // 閱讀活動（2026-12-19 使用者「高倍積分活動 限時一周，每課答題完有高級拉霸」）：只有單字術（小說分頁）。
   //   活動期間：閱讀測驗答對 ×3（3,000 → 9,000）
