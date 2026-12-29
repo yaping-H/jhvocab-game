@@ -6268,6 +6268,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       if (d.act === 'on') {
         if (has(f)) return say(f, { on: true });
         const q = f.requestFullscreen || f.webkitRequestFullscreen; if (!q || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return say(f, { no: 1 });
+        say(f, { got: 1 });   // NVFS2_20261229
         try { const p = q.call(f); if (p && p.then) p.then(() => say(f, { on: true }), () => say(f, { no: 1 })); } catch (x) { say(f, { no: 1 }); }
       } else if (d.act === 'off') { if (el() === f) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (x) { /* */ } }
       else if (d.act === 'ask') say(f, { on: has(f) });
