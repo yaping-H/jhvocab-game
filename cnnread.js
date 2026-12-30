@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=9597e91d'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=end1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -1735,7 +1735,7 @@ window.ZHP = window.ZHP || (() => {
       + wr.map(x => `<details class="gr-peek"><summary>❌ ${esc(x.m.name)}・${esc(x.f.n)}</summary><div class="gr-ct">${esc(x.f.n)}</div><div class="gr-cp">${x.f.p}</div></details>`).join('')
       + `<button class="btn primary big" id="gqBack" style="width:100%;margin-top:12px">回今日任務</button>`;
     { const b = el.querySelector('#gqBack'); nxsFind().then(o => {   // NXS1_20261227 文法考完也接下一站
-      if (!o || !b.isConnected) return; const nb = document.createElement('button'); nb.className = 'btn primary big'; nb.id = 'gqNext'; nb.style.cssText = 'width:100%;margin-top:12px'; nb.innerHTML = nxsHtml(o); b.before(nb); b.classList.remove('primary');
+      if (!o || !b.isConnected) return; const nb = document.createElement('button'); nb.className = 'btn primary big dx-go'; nb.id = 'gqNext'; nb.style.cssText = 'margin-top:12px'; nb.innerHTML = nxsHtml(o); b.before(nb); b.className = 'btn dx-s'; b.style.cssText = ''; { const rw = document.createElement('div'); rw.className = 'dx-row'; b.replaceWith(rw); rw.appendChild(b); }
       nb.onclick = async () => { nb.disabled = true; try { Speech.unlock(); } catch (e) { /* */ } if (depth === 2) await styPop(back); else back(); const n = lmBackN; while (riteOn()) await sleep(400); if (n === lmBackN) o.go(); };
     }).catch(() => { /* */ }); }
     window.scrollTo(0, 0);
@@ -4835,7 +4835,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
       S.fails++; S.streak = 0;   // 連擊重新算
       if (heard) S.tried = (S.tried || 0) + 1;
       // 念了兩次、都有聽到聲音 → 鼓勵一句就往下，算念過（2026-12-24：不要讓學生一直重來）
-      if (heard && S.tried >= 2) return pass(g, i, shown, heard, false, true);
+      if (heard) return pass(g, i, shown, heard, false, true);   // END1_20261230 使用者「即使沒對，只要一句評完分就往下一句去」
       // 一直收不到聲音（App 內建的瀏覽器；iOS 27 第一次聽完之後會變聾，WebKit bug 321436）：後面都改成「我念過了」，不要卡住
       S.mute = heard ? 0 : (S.mute || 0) + 1;
       if (heard) S.ever = true;
@@ -4848,12 +4848,18 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
       if (auto) afterResult(g, heard ? 2200 : 1200, 600, () => step(g, true));
     }
     function pass(g, i, hit, heard, manual, soft) {   // soft＝念了兩次沒全聽懂，鼓勵後往下（連擊不加）
-      S.fails = 0; S.tried = 0; S.passed++;
+      S.fails = 0; S.tried = 0; if (soft) S.soft = (S.soft || 0) + 1; else S.passed++;
       // 連擊（2026-12-21 使用者）：每連續念對 3 句 → 「Perfect 連擊！」＋大金幣聲，那一句金幣 ×2；念錯或跳過就重算
       if (!soft) S.streak = (S.streak || 0) + 1;
       const combo = !soft && S.streak % 3 === 0;   // 2026-12-21 使用者：改成每 3 句
       let got = 0;
-      if (SPK_COIN && typeof Game !== 'undefined' && Game.earn) {
+      if (soft) {   // END1_20261230 沒念對：算聽過、念過（0.5 修練點，同聽讀），不給念對的金幣；之後念對再補
+        try {
+          const st = load(), sk = (st.spk || {})[d.id] || []; st.spw = st.spw || {}; const w = st.spw[d.id] = Array.isArray(st.spw[d.id]) ? st.spw[d.id] : [];
+          if (!w.includes(i)) { w.push(i); save(st); if (!sk.includes(i) && !rdkHas(st, d.id, i)) ptAdd('s', 0.5); }
+          wDone();
+        } catch (e) { /* */ }
+      } else if (SPK_COIN && typeof Game !== 'undefined' && Game.earn) {
         try {
           const st = load(); st.spk = st.spk || {};
           const a = st.spk[d.id] = st.spk[d.id] || [];
@@ -4863,14 +4869,14 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
           S.coins += got;
         } catch (e) { /* */ }
       }
-      if (!(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) || rdkHas(st, d.id, i) ? 0.5 : 1);   /* FX7_TDP1_20261226 */ if (((st.spw || {})[d.id] || []).length) wDone(); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（修練點）
-      if (got || !manual || combo) spkCoinSnd(combo);
-      const el = sentEl(i); if (el) el.classList.add('spk-done');
+      if (!soft && !(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) { try { const st = load(); st.spk = st.spk || {}; const a = st.spk[d.id] = st.spk[d.id] || []; if (!a.includes(i)) { a.push(i); save(st); ptAdd('s', ((st.spw || {})[d.id] || []).includes(i) || rdkHas(st, d.id, i) ? 0.5 : 1);   /* FX7_TDP1_20261226 */ if (((st.spw || {})[d.id] || []).length) wDone(); } } catch (e) { /* */ } }   // 一般版沒有金幣，也記念過的句子（修練點）
+      if (!soft && (got || !manual || combo)) spkCoinSnd(combo);
+      const el = sentEl(i); if (el && !soft) el.classList.add('spk-done');
       { const q = o.pc && o.pc(); if (q) q.passed(i); }   // PC1_20261227
       bar('p');
       S.silent = 0;
-      show(`<div class="spk-en">${enHtml(i, hit)}</div>${combo ? `<div class="spk-combo">Perfect!${got ? ' <span class="spk-x2">💰💰x2</span>' : ''}</div>` : ''}<div class="spk-pass">${soft ? '💪 念得很認真！我們往下一句' : manual ? '✓ 好！' : '✓ 說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine || redoCan() ? `<div class="spk-b">${S.mine ? mineBtn() : redoBtn()}<button data-s="next">下一句 ▶</button></div>${autoBox()}` : ''}`);
-      afterResult(g, S.mine || redoCan() ? 2600 : soft ? 1800 : got ? 1300 : 900, 500, () => next(g));   // 有錄音沒勾自動回放：多停一下，讓他可以按「聽我剛剛念的」
+      show(`<div class="spk-en">${enHtml(i, hit)}</div>${combo ? `<div class="spk-combo">Perfect!${got ? ' <span class="spk-x2">💰💰x2</span>' : ''}</div>` : ''}<div class="spk-pass">${soft ? '💪 念得很認真！我們往下一句' : manual ? '✓ 好！' : '✓ 說對了！'}${got ? `　+${got.toLocaleString()} 金幣` : ''}</div>${heard ? `<div class="spk-heard">你說：<b>${esc(heard)}</b></div>` : ''}${S.mine || redoCan() || soft ? `<div class="spk-b">${S.mine ? mineBtn() : redoCan() ? redoBtn() : ''}${soft ? '<button data-s="again">🎤 再念一次</button>' : ''}<button data-s="next">下一句 ▶</button></div>${S.mine || redoCan() ? autoBox() : ''}` : ''}`);
+      afterResult(g, S.mine || redoCan() ? 2600 : soft ? 2000 : got ? 1300 : 900, 500, () => next(g));   // 有錄音沒勾自動回放：多停一下，讓他可以按「聽我剛剛念的」
     }
     function next(g) {
       S.k++;
@@ -4905,12 +4911,12 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
         let tvMsg = '';
         try {
           const st = load(), a = (st.spk || {})[d.id] || [];
-          if (st.tvd !== ymd() && S.passed >= Math.ceil(idx.length * 0.8) && idx.every(j => a.includes(j))) {
+          if (st.tvd !== ymd() && S.passed + (S.soft || 0) >= Math.ceil(idx.length * 0.8) && idx.every(j => a.includes(j) || ((st.spw || {})[d.id] || []).includes(j))) {
             st.tvd = ymd(); save(st);
             const r = typeof Game !== 'undefined' && Game.groupDone ? Game.groupDone(0, true, false) || {} : {};
             tvMsg = `🎬 今天的影片完成！算 1 組${r.kp ? `・得到 ${r.kp} 片鑰匙拼圖` : ''}${r.sup ? '・特級天機寶鼎 +1' : ''}${r.t2 ? '・特級活動券 +1' : ''}`;
           } else if (st.tvd === ymd()) tvMsg = '🎬 今天的影片已經完成了';
-          else tvMsg = '還有沒念對的句子，全部念對才算完成今天的影片';
+          else tvMsg = '還有沒念到的句子，全部念過才算完成今天的影片';
         } catch (e) { /* */ }
         show(`<div class="spk-pass">👏 全部念完了！念對 ${S.passed} 句${S.coins ? `，得到 ${S.coins.toLocaleString()} 金幣` : ''}</div>${tvMsg ? `<div class="spk-st">${esc(tvMsg)}</div>` : ''}
           <div class="spk-b"><button class="main" data-s="tvback">✓ 回今日任務</button><button data-s="tvlearn">📖 練這段單字</button><button data-s="restart">🔁 再念一次</button></div>`);
@@ -6301,8 +6307,10 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       xwTap(info && !xwFindX(q) ? info.lem : q, fk, info && info.id ? { id: info.id, t: q, kk: info.kk, zh: d.zh || info.zh, pos: '', ex: '', exzh: '', form: q } : null)
         .then(st => { if (st) say(st); else toast(`「${q}」不在單字術的字庫裡，先存在小說的生字本`); });
     } else if ((d.type === 'wordshu-word-q' || d.type === 'wordshu-del-word') && d.word) { xwAsk(e, d);
+    } else if (d.type === 'wordshu-go-map') {   // END1_20261230 閱讀分頁讀完：回到地圖
+      const f0 = document.getElementById('novelFrame'); if (f0 && e.source === f0.contentWindow) { const x = document.fullscreenElement || document.webkitFullscreenElement; if (x) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (er) { /* */ } showList('', 'map'); }
     } else if (d.type === 'wordshu-quiz-hello') {   // 小說閱讀測驗（2026-12-19 使用者；測試中，只給測試帳號）
-      const src = e.source;
+      const src = e.source, f1 = document.getElementById('novelFrame'); if (f1 && src === f1.contentWindow && !document.getElementById('lmBk')) try { src.postMessage({ type: 'wordshu-map-ok' }, e.origin); } catch (er) { /* */ }
       // 2026-12-20 使用者「同一題答三次、一直叫我回去讀第二章」：把存檔裡這章的測驗進度一起傳回去（跟著帳號同步）
       let prog = null;
       try {
@@ -7682,10 +7690,16 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   /* ── NXS1_20261227 今天設定的複習練完 → 接到今天的下一站（使用者 12-27「休息應該是 "先這樣，往下站"」）──
      nxsFind()：現在該去哪一站（只算，不改存檔）。順序：今天清單上還沒做的組 → 文法總測驗 → 地圖這一課今天的下一站（跟讀、單字、文法、閱讀）→ 閱讀分頁（單字術，一天帶一次）→ 補充新字；都沒有＝null，今天全部完成。
      沒有地圖的字庫（多益、雅思…）先補新字再到閱讀。排到之後的複習不算，留著明天做。 */
+  /* END1_20261230 使用者「最怕覺得沒完沒了」：今天的做完＝大顆藍色「今日任務完成，回到地圖」；還有站＝大顆藍色寫下一站；其他路的按鈕一律不到一半大 */
+  { const st = document.createElement('style'); st.id = 'dxCss'; st.textContent = `.btn.dx-go,#lmDlGo,#lmCrGo,#lmWqGo,.lm-go.dx-go,.lm-foot .lm-go.dx-go,.pr-actions.pr-act1 button.primary{display:block;width:100%;box-sizing:border-box;background:#2f6fde!important;color:#fff!important;border:0!important;border-radius:16px;font-size:21px!important;font-weight:900;line-height:1.3;min-height:62px;padding:12px 10px!important;box-shadow:0 5px 0 #1d4fb8!important;white-space:normal;animation:none}
+.dx-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:16px 0 0}
+.btn.dx-s,.lm-go.dx-s,.lm-more.dx-s,.lm-foot .lm-go.dx-s,.pr-actions.pr-act1 button:not(.primary){flex:0 1 auto!important;display:inline-block;width:auto!important;min-width:0;max-width:100%;margin:0!important;align-self:center;background:#fff!important;color:#4b5563!important;border:1px solid #c3cde0!important;border-radius:999px;box-shadow:none!important;font-size:14px!important;font-weight:600;line-height:1.3;min-height:32px;padding:5px 13px!important;white-space:normal;animation:none}
+.btn.dx-s small,.lm-go.dx-s small{display:inline;font-size:12px!important;font-weight:400;margin:0 0 0 4px}.dx-s[hidden],.dx-go[hidden]{display:none!important}`; document.head.appendChild(st); }
+  const DXFIN = '今日任務完成，回到地圖 ▶';
   const NXS_RD = 'cnrNxsRd';
   async function nxsMap() {
     let s = load(); const c = (s.lmap || {}).cur; if (!c || !c.d || !c.l || !LM_DECKS[c.d]) return null;
-    if (isTfn(c.d)) { await lmTfnIxLoad(c.d); if (!lmTfnIx[c.d]) return null; }
+    if (isTfn(c.d)) { await lmTfnIxLoad(c.d); if (!lmTfnIx[c.d]) throw new Error('ix'); }
     const { d, l } = c, steps = await lmRoute(d, l); nxsTick(d, l, steps); const R = lmRec(lmSt(), d, l);
     if (!lmLesList(d).includes(l)) return null;
     if (!R.fin && (lmFinAll(R, steps) || lmNewPart(R, steps))) return { t: 'map', ic: '🗺', nm: '完成這一段', go: () => lmGo(d, l) };   // 最後一站在別的分頁做完：先去領這一段的獎勵
@@ -7710,12 +7724,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const g = gvFor(p)[0]; if (g && !g.done) return { t: 'gv', ic: '📘', nm: '文法總測驗', go: () => gvPlay(g) };
     const plain = lkPlain(load(), 1) || !((load().lmap || {}).cur || {}).d, nw = !q.newOK && !nxsFull(p) && !(o && o.noNew) ? { t: 'new', ic: '🌱', nm: `補充新字（差 ${Math.max(0, p.goal - p.doneNew)} 個）`, go: () => { showList('', 'today'); tuClick(); } } : null;
     if (plain && nw) return nw;
-    if (!plain) try { const m = await nxsMap(); if (m) return m; } catch (e) { /* 讀不到路線：往下找 */ }
+    let er = 0; try { const s1 = load(), w1 = new Map(allP().map(w => [w.id, w])); if (!gvNone && !window.Gram && gvDecks(Object.values(s1.studio ? studioBatches(s1).out : s1.learn || {}).flat(), w1).length) er = 1; } catch (e) { er = 1; }   // 文法載不到：不寫「今日任務完成」
+    if (!plain) try { const m = await nxsMap(); if (m) return m; } catch (e) { er = 1; /* 讀不到路線：往下找 */ }
     const d = ((load().lmap || {}).cur || {}).d || '';
-    if (OWN && localStorage.getItem(NXS_RD) !== ymd() && (plain || !isEl(d) || zhOn())) return { t: 'read', ic: '📖', nm: '閱讀', go: () => { try { localStorage.setItem(NXS_RD, ymd()); } catch (e) { /* */ } showList('', 'novel'); } };
-    return nw;
+    let rd = null; if (OWN && localStorage.getItem(NXS_RD) !== ymd() && (plain || !isEl(d) || zhOn())) rd = { t: 'read', ic: '📖', nm: '閱讀', go: () => { try { localStorage.setItem(NXS_RD, ymd()); } catch (e) { /* */ } showList('', 'novel'); } };
+    if (!plain) return nw || { t: 'fin', er, ex: rd, go: () => showList('', 'map') };   // END1_20261230 今天的終點
+    return rd || nw;
   }
-  const nxsHtml = o => `<span>先這樣，往下一站 ▶</span><small style="display:block;font-size:14px;font-weight:600;opacity:.92"><span>${esc(o.ic || '')}</span> <span>${esc(o.nm)}</span></small>`;
+  const nxsHtml = o => o.t === 'fin' ? (o.er ? '回到地圖 ▶' : DXFIN) : `<span>先這樣，往下一站 ▶</span><small style="display:block;font-size:14px;font-weight:600;opacity:.92"><span>${esc(o.ic || '')}</span> <span>${esc(o.nm)}</span></small>`;
   // 多做一組排到之後的（今天上限 +1）；做完自動再接一組，直到剩下的都做完或他選「往下一站」。沒有了回傳 false
   const nxsLeft = () => { try { return ((plan().cap || {}).n) || 0; } catch (e) { return 0; } };
   function nxsMore() {
@@ -7812,13 +7828,14 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const w = document.createElement('div'); w.className = 'cnr-dlg'; w.id = 'nxsDay';
     w.innerHTML = `<div class="cnr-dbox" style="max-width:420px;text-align:center"><div style="font-size:46px;line-height:1.1">🎉</div><div class="cnr-dt">這一課今天的份完成</div>`
       + `<p style="margin:8px 0 14px;font-size:17px">今天的新字背夠了。${q.w ? '<br><span>下一組明天再背就好。</span>' : ''}</p>`
-      + `<button type="button" class="btn primary big" id="nxsDGo" style="width:100%">${o ? nxsHtml(o) : '太好了！'}</button>`
-      + `<button type="button" class="btn" id="nxsDMore" style="width:100%;margin:10px 0 18px">${esc(nxsWant(q))} ▶</button></div>`;
+      + `<button type="button" class="btn primary big dx-go" id="nxsDGo">${o ? nxsHtml(o) : '回到地圖 ▶'}</button>`
+      + `<div class="dx-row" style="margin-bottom:16px">${o && o.t !== 'fin' ? '<button type="button" class="btn dx-s" id="nxsDMap">回到地圖</button>' : ''}${o && o.ex ? '<button type="button" class="btn dx-s" id="nxsDRd">📖 閱讀</button>' : ''}<button type="button" class="btn dx-s" id="nxsDMore">${esc(nxsWant(q))}</button></div></div>`;
     document.body.appendChild(w);
     let pushed = false;   // 手機返回鍵只關這張（同 lmDayLeft）
     const tm = setTimeout(() => { if (!w.isConnected) return; history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); pushed = true; dlgPop = () => w.remove(); }, 600);
     const close = then => { clearTimeout(tm); w.remove(); if (pushed) { pushed = false; dlgPop = then || (() => {}); history.back(); } else if (then) then(); };
-    w.querySelector('#nxsDGo').onclick = () => close(o ? () => o.go() : null);
+    w.querySelector('#nxsDGo').onclick = () => close(o && o.t !== 'fin' ? () => o.go() : null);   // 已經在地圖上了
+    { const a = w.querySelector('#nxsDMap'), b = w.querySelector('#nxsDRd'); if (a) a.onclick = () => close(); if (b) b.onclick = () => close(() => o.ex.go()); }
     w.querySelector('#nxsDMore').onclick = () => close(() => nxsGoMore(d, l, q));
     w.onclick = e => { if (e.target === w) close(); };
   }
@@ -8896,17 +8913,22 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       <div class="lm-cells">${Array.from({ length: D }, (_, i) => `<i class="${i < n ? 'on' : i === n ? 'nx' : ''}">${i < n ? '✓' : i + 1}</i>`).join('')}<span>${lmChest(false).replace('width="64" height="54"', 'width="40" height="34"')}</span></div>
       <p class="lm-left">${left > 1 ? `再 <b>${left}</b> 段就開寶箱！` : '下一段念完就開寶箱！'}</p>
       ${o.bonus ? `<div class="lm-cb">⚡ 連續挑戰成功！<b>💰 +${o.bonus.toLocaleString()}</b></div>` : ''}
-      ${o.spin && !o.spun ? `<button class="lm-more lm-spinb" id="lmSpin">🎰 拉 1 次特級天機寶鼎</button>` : ''}
-      <div class="lm-chl"><div class="lm-pipc">${LM_PIP}<span>你可以的！</span></div>
-        <button class="lm-go lm-chal" id="lmNextP">⚔ 挑戰 ${esc(lmPN(l, n + 1, D))}<small>${nx.w ? `${nx.w} 個字` : ''}${nx.f ? `${nx.w ? '・' : ''}${nx.f} 式文法` : ''}・約 ${nx.min} 分鐘</small></button></div>
+      ${o.spin && !o.spun ? `<button class="lm-more lm-spinb" id="lmSpin" style="font-size:14px;padding:5px 13px">🎰 拉 1 次特級天機寶鼎</button>` : ''}
+      <button class="lm-go dx-go" id="lmPM"></button><div class="dx-row"><button class="btn dx-s" id="lmNextP">⚔ 挑戰${esc(lmPN(l, n + 1, D))}</button><button class="btn dx-s" id="lmRestP">今天先到這裡，回地圖</button><button class="btn dx-s" id="lmPRd" hidden>📖 閱讀</button></div>
       ${gm && !(lmRec(lmSt(), d, l).cb || {})[n + 1] ? `<p class="lm-cbn">⚡ 今天接著完成，再送 <b>💰 ${lmCbAmt(n + 1).toLocaleString()}</b></p>` : ''}
-      <button class="lm-rest2" id="lmRestP">今天先到這裡</button></div>`;
+      </div>`;
     document.body.appendChild(f);
     try { spkCoinSnd(true); } catch (e) { /* */ }
     f.querySelector('#lmNextP').onclick = () => { f.remove(); nxsOkSet(d, l, n + 1); lmGo(d, l); };   // NXS1_20261227 他選了挑戰：下一段的單字照走
     f.querySelector('#lmRestP').onclick = () => f.remove();
-    { const b = f.querySelector('#lmRestP'), full = !!nxsTd(lmRec(lmSt(), d, l), steps, null, d, l); if (full) { b.className = 'lm-go'; b.style.marginBottom = '12px'; f.querySelector('.lm-chl').before(b); f.querySelector('#lmNextP').classList.add('lm-again'); }   // 今天的新字背夠了：主按鈕是收工／往下一站，挑戰下一段是自己選
-      nxsFind({ noNew: 1 }).then(o => { if (!o || o.t === 'map' || !f.isConnected) return; if (!full) b.className = 'lm-more'; b.innerHTML = nxsHtml(o); b.onclick = () => { f.remove(); o.go(); }; }).catch(() => { /* */ }); }   // NXS1_20261227
+    // END1_20261230 大顆藍色只有一顆：今天的做完＝回到地圖；別的站還沒做＝那一站；今天的新字還沒背到目標＝下一段。挑戰、閱讀都縮小
+    { const m = f.querySelector('#lmPM'), np = f.querySelector('#lmNextP'), rp = f.querySelector('#lmRestP');
+      let more = false; try { more = !(isTfn(d) && lmTfnPure(d)) && !nxsTd(lmRec(lmSt(), d, l), steps, null, d, l) && !nxsFull() && steps.some(x => (x.day || 1) === n && x.t === 'word' && x.gr && x.gr.ids.length); } catch (e) { /* */ }
+      const end = tx => { m.textContent = tx; m.onclick = () => f.remove(); rp.hidden = true; np.hidden = false; };
+      if (more) { m.innerHTML = `往下一站 ▶<small>${esc(lmPN(l, n + 1, D))}${nx.w ? `・${nx.w} 個字` : ''}・約 ${nx.min} 分鐘</small>`; m.onclick = () => np.click(); np.hidden = true; } else end('回到地圖 ▶');
+      nxsFind({ noNew: 1 }).then(o => { if (!o || !f.isConnected) return;
+        if (o.t === 'fin' || o.t === 'map') { if (!more) end(o.t === 'map' || o.er ? '回到地圖 ▶' : DXFIN); if (o.ex && !more) { const r = f.querySelector('#lmPRd'); r.hidden = false; r.onclick = () => { f.remove(); o.ex.go(); }; } return; }
+        m.innerHTML = nxsHtml(o); m.onclick = () => { f.remove(); o.go(); }; np.hidden = rp.hidden = false; }).catch(() => { /* */ }); }
     const sb = f.querySelector('#lmSpin');
     if (sb) sb.onclick = () => {
       const again = () => lmPartPop(d, l, n, steps, { ...o, bonus: 0, spun: 1 });
@@ -9107,13 +9129,18 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
   }
   async function lmRqEnd(d, l, st, O, sub) {
     const me = tok, nb = x => lmRqNb(d, l, st.k, x).catch(() => null), [p, n] = await Promise.all([nb(-1), nb(1)]); if (me !== tok) return;
+    // END1_20261230 今天沒有別的站了 → 主按鈕直接回地圖；還有 → 寫下一站是哪一站
+    try { localStorage.setItem(NXS_RD, ymd()); } catch (e) { /* */ }   // 今天讀過了：終點畫面不再多一顆「閱讀」
+    let lab = '', fin = false, to = null; try { const ss = await lmRoute(O.d, O.l); lab = lmNxLab(O.d, O.l, ss, lmRec(lmSt(), O.d, O.l), { ...O }, 0); if (/^今天的份完成/.test(lab)) { const o = await nxsFind({ noNew: 1 }); fin = !!o && o.t === 'fin' && !o.er; if (!fin) { to = o && o.t !== 'fin' && o.t !== 'map' ? o : null; lab = to ? `${o.ic || ''} ${o.nm}` : '回地圖'; } } } catch (e) { lab = ''; } if (me !== tok) return;
+    lab = lab.replace(/^下一關：/, '').replace(/ ?▶$/, '');
     screen(`<div class="stack" id="cnrList"><div class="row"><button class="cnr-back" id="lmBk">← 學習地圖</button></div><div class="rq-c" style="background:#fff;border:2px solid #f1e3c6;border-radius:18px;padding:18px;max-width:520px;width:100%;box-sizing:border-box;margin:0 auto;text-align:center"><div style="font-size:46px;line-height:1.2">👏</div><div style="font-size:23px;font-weight:700;margin:4px 0">閱讀測驗完成</div><div style="font-size:18px;line-height:1.5">${sub}</div>`
-      + `<button class="btn primary big" type="button" id="rqGo" style="width:100%;margin-top:14px;font-size:20px;min-height:54px">往下一站 ▶</button>`
-      + (p || n ? `<div style="display:flex;gap:8px;margin-top:10px">${p ? '<button class="btn" type="button" id="rqPv" style="flex:0 1 auto;font-size:16px;white-space:nowrap;padding:10px 12px">◀ 上一段</button>' : ''}${n ? '<button class="btn" type="button" id="rqNt" style="flex:1;font-size:18px;white-space:nowrap;min-height:48px;padding:10px 8px;border:2px solid #2f6fde;background:#fff;color:#1d4fb8">繼續讀下一段 ▶</button>' : ''}</div>` : '') + '</div></div>', { crumb: '學習地圖' });
+      + `<button class="btn primary big dx-go" type="button" id="rqGo" style="margin-top:14px">${fin ? DXFIN : /^(這一段完成|完成這一課|回地圖|看今天的進度)/.test(lab) ? esc(lab) + ' ▶' : '往下一站 ▶' + (lab ? `<small style="display:block;font-size:15px;font-weight:600">${esc(lab)}</small>` : '')}</button>`
+      + `<div class="dx-row">${fin || lab === '回地圖' ? '' : '<button class="btn dx-s" type="button" id="rqMap">📍 回到地圖</button>'}${p ? '<button class="btn dx-s" type="button" id="rqPv">◀ 上一段</button>' : ''}${n ? '<button class="btn dx-s" type="button" id="rqNt">繼續讀下一段</button>' : ''}</div></div></div>`, { crumb: '學習地圖' });
     window.scrollTo(0, 0);
     const go = x => { lmRqNx = O; lmRun(x.d, x.l, x.st, { d: O.d, l: O.l }); }, on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
     on('lmBk', () => { lmCrOg = null; lmOpen(O.d, O.l); });
-    on('rqGo', () => { lmCrOg = null; lmLastK = { ...O, t: Date.now() }; lmGo(O.d, O.l); });
+    on('rqMap', () => { lmCrOg = null; lmOpen(O.d, O.l); });
+    on('rqGo', () => { lmCrOg = null; if (fin || (lab === '回地圖' && !to)) return lmOpen(O.d, O.l); if (to) return void styPop(() => lmOpen(O.d, O.l)).then(() => to.go()); lmLastK = { ...O, t: Date.now() }; lmGo(O.d, O.l); });
     on('rqPv', () => go(p)); on('rqNt', () => go(n));
   }
   async function lmRqRun(d, l, st) {
@@ -9131,11 +9158,12 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       if (pg) {
         const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.filter(q => q[8] >= 0).map(q => q[8]).join(',')}${L.some(q => q[8] < 0) ? '&x=1' : ''}${fwSid(st.sid) === 'eld' && fwMean(fwSid(st.sid)) === 'en' ? '&mean=en' : ''}${uiEn() ? '&ui=en' : ''}${re ? '&re=1' : ''}`;
         screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・${full ? '完整版' : '閱讀測驗'}</b>${lmBar(st.sid) ? `<button type="button" class="lm-hop" id="lmSpk">🎤 ${full ? (uiEn() ? 'Back' : '回跟讀') : '跟讀'}</button>` : ''}</div><div class="novel-wrap"><iframe id="novelFrame" src="${src}" title="閱讀測驗" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
-        const bye = () => window.removeEventListener('message', onS);
+        const bye = () => window.removeEventListener('message', onS); let bk = 0;
         const onS = e => {
           const f = document.getElementById('novelFrame'), x = e.data || {};
           if (!f) return bye();
           if (e.source === f.contentWindow && x.type === 'wordshu-novel-has-quiz' && x.chapter === ch && L.some(q => q[8] < 0)) { try { f.contentWindow.postMessage({ type: 'wordshu-seg-extra', chapter: ch, qs: L.filter(q => q[8] < 0).map(q => ({ q: q[3], o: q[4], a: q[5], why: q[7], qe: q[1], oe: q[2], whye: q[6] })) }, new URL(f.src, location.href).origin); } catch (er) { /* */ } }   // RQSEG2_20261225
+          if (e.source === f.contentWindow && x.type === 'wordshu-quiz-hello' && x.chapter && x.chapter !== ch && bk++ < 5) { f.src = src; return; }   // END1_20261230
           if (e.source !== f.contentWindow || x.type !== 'wordshu-novel-quiz-seg' || x.chapter !== ch || +x.seg !== +st.no) return;
           { const b = document.getElementById('lmSpk'); if (b) b.hidden = true; }
           bye(); setTimeout(() => { const kp = lmRqDone(ch, N0); lmMark(d, l, st.k); if (document.getElementById('novelFrame') === f) lmRqEnd(d, l, st, O, kp ? '🧩 得到 1 片鑰匙拼圖' : re ? '這一段以前做過了，獎勵不會重複給' : '獎勵已經加到你的帳上'); }, 600);   // 等每題的金幣、進度先記好
@@ -9303,7 +9331,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     } else if (st.t === 'anim') {
       const O = lmRqNx || { d, l, k: st.k }; lmRqNx = null;   // NXT1
       if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
-      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${/^ltshort_/.test(st.aid) ? 'hs/' + st.aid.replace(/^ltshort_/, '') : 'anim/' + st.aid.replace(/^anim_/, '')}" title="短文" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
+      screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・閱讀</b></div><div class="novel-wrap"><iframe id="novelFrame" src="${/^ltshort_/.test(st.aid) ? 'hs/' + st.aid.replace(/^ltshort_/, '') : 'anim/' + st.aid.replace(/^anim_/, '')}?map=1" title="短文" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
       document.getElementById('lmBk').onclick = () => { window.removeEventListener('message', onDone); lmCrOg = null; lmOpen(O.d, O.l); };
       const onDone = e => {
         const x = e.data || {}; if (x.type !== 'wordshu-novel-quiz-done' || x.chapter !== st.aid) return;
@@ -9342,13 +9370,13 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
           lm: (m, pass, root) => {   // 總複習結果
             const more = pass && left().length;
             const box = document.createElement('div'); box.className = 'lm-gnext';
-            box.innerHTML = `<button class="btn primary big" id="lmGx" style="width:100%">${!pass ? '⏩ 先往下一站（文法這站之後再考）' : more ? '▶ 接著練今天的下一式' : '📍 回學習地圖，接下一步 ▶'}</button>${!pass ? '<button class="btn" id="lmGm" style="width:100%;margin-top:8px">📍 回學習地圖</button>' : ''}<p class="muted small center" id="lmGcd" style="margin:4px 0 0"></p>`;   // NV1_20261226
+            box.innerHTML = `<button class="btn primary big dx-go" id="lmGx">${!pass ? '⏩ 先往下一站（文法這站之後再考）' : more ? '▶ 接著練今天的下一式' : '往下一站 ▶'}</button>${!pass ? '<div class="dx-row"><button class="btn dx-s" id="lmGm">📍 回到地圖</button></div>' : ''}<p class="muted small center" id="lmGcd" style="margin:4px 0 0"></p>`;   // NV1_20261226
             root.appendChild(box);
             let busy = false;
             const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (!pass) { lmLastK = { d, l, k: st.k, t: Date.now() }; lmGo(d, l); } else nextPart(); };   // NV1_20261226 沒過：往下一站（這站不打勾）
             box.querySelector('#lmGx').onclick = go;
             { const gm = box.querySelector('#lmGm'); if (gm) gm.onclick = () => { if (busy) return; busy = true; clearTimeout(lmGT); lmOpen(d, l); }; }
-            let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (document.getElementById('rpBox')) { lmGT = setTimeout(tk, 500); return; } if (c <= 0) return go(); e2.textContent = `${c} 秒後${more ? '接著練' : '回學習地圖'}`; c--; lmGT = setTimeout(tk, 1000); };
+            let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (document.getElementById('rpBox')) { lmGT = setTimeout(tk, 500); return; } if (c <= 0) return go(); e2.textContent = `${c} 秒後${more ? '接著練' : '往下一站'}`; c--; lmGT = setTimeout(tk, 1000); };
             if (pass) tk();
           } };
         nextPart();
@@ -9363,12 +9391,12 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
           const done = !nx && lmGramDone(ids);
           if (done) lmMark(d, l, st.k);
           const box = document.createElement('div'); box.className = 'lm-gnext';
-          box.innerHTML = `<button class="btn primary big" id="lmGx" style="width:100%">${done ? '📍 回學習地圖，接下一步 ▶' : nx ? '▶ 這課的下一招' : '📍 先回學習地圖（這招練熟才算過關）'}</button><p class="muted small center" id="lmGcd" style="margin:4px 0 0"></p>`;
+          box.innerHTML = `<button class="btn primary big dx-go" id="lmGx">${done ? '往下一站 ▶' : nx ? '▶ 這課的下一招' : '📍 先回學習地圖（這招練熟才算過關）'}</button><p class="muted small center" id="lmGcd" style="margin:4px 0 0"></p>`;
           root.appendChild(box);
           let busy = false;
           const go = () => { if (busy) return; busy = true; clearTimeout(lmGT); if (done) lmGo(d, l); else if (nx) { Gram.open(el, Gram._O(), nx); lmGramAuto(el); } else lmOpen(d, l); };
           box.querySelector('#lmGx').onclick = go;
-          let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (document.getElementById('rpBox')) { lmGT = setTimeout(tk, 500); return; } if (c <= 0) return go(); e2.textContent = `${c} 秒後${done ? '回學習地圖' : '接著練下一招'}`; c--; lmGT = setTimeout(tk, 1000); };
+          let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (document.getElementById('rpBox')) { lmGT = setTimeout(tk, 500); return; } if (c <= 0) return go(); e2.textContent = `${c} 秒後${done ? '往下一站' : '接著練下一招'}`; c--; lmGT = setTimeout(tk, 1000); };
           if (pass) tk();   // 沒過：停在這裡讓他選重考或往下
         } }, first);
       lmGramAuto(el);
@@ -9446,8 +9474,8 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     w.innerHTML = `<div class="cnr-dbox" style="max-width:420px"><div class="cnr-dt">今天的進度</div>`
       + `<div style="display:grid;gap:6px;margin:10px 0 14px;font-size:18px">${day.map(x => `<div style="display:flex;gap:8px;align-items:center"><b style="width:26px;text-align:center;color:${lmIsDone(R, x) ? '#2f9e44' : '#adb5bd'}">${lmIsDone(R, x) ? '✓' : '○'}</b><span>${esc(x.name || '')}</span></div>`).join('')}</div>`
       + `<p style="margin:0 0 12px;font-size:17px">還有 <b>${day.filter(x => !lmIsDone(R, x)).length}</b> 站沒做完。</p>`
-      + `<button type="button" class="btn primary big" id="lmDlGo" style="width:100%">▶ 去做：${esc(nx.name || '')}</button>`
-      + `<button type="button" class="btn" id="lmDlMap" style="width:100%;margin-top:8px">先回地圖</button></div>`;
+      + `<button type="button" class="btn primary big" id="lmDlGo">▶ 去做：${esc(nx.name || '')}</button>`
+      + `<div class="dx-row"><button type="button" class="btn dx-s" id="lmDlMap">先回地圖</button></div></div>`;
     document.body.appendChild(w);
     let pushed = false;   // NV2：手機返回鍵只關這個視窗（同補新字視窗的做法）；lmOpen 可能正在退上一頁，等它弄完再加一筆
     const tm = setTimeout(() => { if (!w.isConnected) return; history.pushState({ ...(history.state || {}), tuDlg: 1 }, ''); pushed = true; dlgPop = () => w.remove(); }, 600);
@@ -9572,7 +9600,9 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
 .lm-bub[style*=translateX]:before{left:calc(50% - 6px);top:-6px;bottom:auto;border:6px solid transparent;border-top:0;border-bottom-color:#fff}
 .lm-foot.lm-two #lmNx.lm-again,.lm-foot.lm-two #lmNxA.lm-again{background:#fff;color:#1c6fc4;border:2px solid #b9d7f5;box-shadow:0 3px 0 #cfe0f1}
 .lm-tip{padding:0 64px;line-height:1.5}
-`;
+.lm-foot.lm-two{align-items:center}.lm-foot.lm-two .lm-go.dx-go{flex:1 1 auto!important;width:auto}
+.lm-foot.lm-two .lm-go.dx-s{flex:0 0 auto!important;font-size:13px!important;padding:5px 9px!important}
+.lm-foot.lm-two:not(:has(.dx-go)){justify-content:center}`;
   // 皮皮（自己的角色）：粉紅圓身體＋黃圍巾
   const LM_PIP = `<svg viewBox="0 0 58 62" width="58" height="62"><ellipse cx="29" cy="59" rx="15" ry="3" fill="#0002"/><ellipse cx="29" cy="33" rx="22" ry="23" fill="#ff9ec7" stroke="#e0679b" stroke-width="2"/>
     <ellipse cx="21" cy="29" rx="3.3" ry="4.3" fill="#2b2140"/><ellipse cx="37" cy="29" rx="3.3" ry="4.3" fill="#2b2140"/><circle cx="22" cy="27.5" r="1.2" fill="#fff"/><circle cx="38" cy="27.5" r="1.2" fill="#fff"/>
@@ -9692,10 +9722,10 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
         <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${vs.length && pts[vs.length - 1][0] > 50 ? lmIf.gift(endP[1] - 70).replace('class="lm-gift"', 'class="lm-gift lm-gl"') : lmIf.gift(endP[1] - 70)}
       </div>
       <p class="lm-tip">${per && D > 1 ? '上面的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾</p>${/^(jh[hkn]|hs[a-z])$/.test(d) ? PUBNOTE : ''}${lmRvMoreHtml(R, steps)}
-      ${rest ? `<div class="lm-foot"><div class="lm-rest">🏕 這一課今天的份完成！</div><button class="lm-go" id="lmNxs" style="margin-top:8px" hidden></button><div style="display:flex;gap:8px;align-items:stretch;margin-top:8px"><button class="lm-more" id="lmMore" style="flex:1;margin:0">${esc(nxsWant(tq))} ▶</button>${nxL ? `<button class="lm-go lm-again" id="lmNx" style="flex:0 0 27%;font-size:clamp(13px,3.7vw,16px);padding-left:2px;padding-right:2px;margin:0;background:#fff;color:#1c6fc4;border:2px solid #b9d7f5;box-shadow:none" title="${esc(nxL)}">跳下一課 ▶</button>` : ''}</div></div>`
-        : fin && steps.some(x => x.t === 'anim' && !lmIsDone(R, x)) ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmAnimGo"><kbd class="lm-kbd">Enter</kbd>▶ 繼續：閱讀<small>讀短文、答題</small></button>${nxL ? `<button class="lm-go lm-again" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
-        : fin ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go lm-again" id="lmGo">🔁 這一課再走一次<small>${nxL ? '從第 1 關重新走' : lmEleW(d)[0] ? `${esc(lmEleW(d)[0])}還在做，做好會出現在這裡` : '從第 1 關重新走（背過的字、複習排程不會變）'}</small></button>${nxL ? `<button class="lm-go" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
-        : `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go" id="lmGo"><kbd class="lm-kbd">Enter</kbd>▶ ${Object.keys(R.s || {}).length || R.at || Object.keys(R.sk || {}).length ? '繼續' : '開始'}：${esc(nx.name)}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub && !lmOpt(nx) ? `<small>${esc(nx.sub)}</small>` : ''}</button>${nxL ? `<button class="lm-go lm-again" id="${nx.t === 'anim' ? 'lmNxA' : 'lmNx'}" style="flex:0 0 27%;font-size:clamp(13px,3.7vw,16px);padding-left:2px;padding-right:2px" title="${esc(nxL)}">跳下一課 ▶</button>` : ''}</div>`}`;
+      ${rest ? `<div class="lm-foot"><div class="lm-rest" id="lmRestT">🏕 這一課今天的份完成！</div><button class="lm-go dx-go" id="lmNxs" style="margin-top:8px" hidden></button><div class="dx-row" style="margin-top:10px"><button class="btn dx-s" id="lmFRd" hidden>📖 閱讀</button><button class="lm-more dx-s" id="lmMore">${esc(nxsWant(tq))}</button>${nxL ? `<button class="lm-go dx-s" id="lmNx" title="${esc(nxL)}">跳下一課</button>` : ''}</div></div>`
+        : fin && steps.some(x => x.t === 'anim' && !lmIsDone(R, x)) ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go dx-go" id="lmAnimGo"><kbd class="lm-kbd">Enter</kbd>▶ 繼續：閱讀<small>讀短文、答題</small></button>${nxL ? `<button class="lm-go dx-s" id="lmNx" title="${esc(nxL)}">跳下一課</button>` : ''}</div>`
+        : fin ? `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go dx-s" id="lmGo">🔁 再走一次<small>${nxL ? '從第 1 關重新走' : lmEleW(d)[0] ? `${esc(lmEleW(d)[0])}還在做，做好會出現在這裡` : '從第 1 關重新走（背過的字、複習排程不會變）'}</small></button>${nxL ? `<button class="lm-go ${nxsFull() ? 'dx-s' : 'dx-go'}" id="lmNx">下一課 ▶<small>${esc(nxL)}</small></button>` : ''}</div>`
+        : `<div class="lm-foot${nxL ? ' lm-two' : ''}"><button class="lm-go dx-go" id="lmGo"><kbd class="lm-kbd">Enter</kbd>▶ ${Object.keys(R.s || {}).length || R.at || Object.keys(R.sk || {}).length ? '繼續' : '開始'}：${esc(nx.name)}${lmAtText(nx, R.at) ? `<small>${esc(lmAtText(nx, R.at))}</small>` : nx.sub && !lmOpt(nx) ? `<small>${esc(nx.sub)}</small>` : ''}</button>${nxL ? `<button class="lm-go dx-s" id="${nx.t === 'anim' ? 'lmNxA' : 'lmNx'}" title="${esc(nxL)}">跳下一課</button>` : ''}</div>`}`;
     if (ni > 1) setTimeout(() => { const n = root.querySelector('.lm-n.now'); if (n && n.isConnected) window.scrollTo({ top: window.scrollY + n.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); }, 250);
     { const b = root.querySelector('#lmRvMore'); if (b) b.onclick = () => lmRvMore(d, l); }
     { const g = root.querySelector('#lmGift'); if (g) g.onclick = () => toast('🎁 完成這一段可以得到：' + lmIf.rw.join('、'), 3500); }
@@ -9725,7 +9755,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     { const sb = root.querySelector('#lmSkip'); if (sb) sb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.sk = R2.sk || {}; R2.sk[nx.k] = Date.now(); R2.t = Date.now(); save(s2); lmGo(d, l); }; }
     root.querySelectorAll('[data-day]').forEach(b => { b.onclick = () => { const n = +b.dataset.day; lmVD = n === today ? null : { k: lmKey(d, l), n }; lmShow(head); }; });
     { const mb = root.querySelector('#lmMore'); if (mb) mb.onclick = () => nxsGoMore(d, l, tq); }
-    if (rest) nxsFind({ noNew: 1 }).then(o => { const b = root.querySelector('#lmNxs'); if (!o || o.t === 'map' || !b || !b.isConnected) return; b.innerHTML = nxsHtml(o); b.hidden = false; b.onclick = () => o.go(); }).catch(() => { /* */ });   // NXS1_20261227
+    if (rest) nxsFind({ noNew: 1 }).then(o => { const b = root.querySelector('#lmNxs'); if (!o || o.t === 'map' || !b || !b.isConnected) return; if (o.t === 'fin') { if (!o.er) root.querySelector('#lmRestT').textContent = '🎉 今日任務完成！明天再來'; const r = root.querySelector('#lmFRd'); if (o.ex && r) { r.hidden = false; r.onclick = () => o.ex.go(); } return; } b.innerHTML = nxsHtml(o); b.hidden = false; b.onclick = () => o.go(); }).catch(() => { /* */ });   // NXS1_20261227
     { const nb = root.querySelector('#lmNoMapGo'); if (nb) nb.onclick = () => { const t = document.querySelector('.cnr-tabs [data-tab="today"]'); if (t) t.click(); }; }
     { const ab = root.querySelector('#lmAwayGo'); if (ab) ab.onclick = () => { const rv = steps.find(x => x.t === 'rev' && x.day === nx.day && !lmIsDone(R, x)) || steps.find(x => x.t === 'rev' && !lmIsDone(R, x)); lmRun(d, l, rv || nx); }; }
     if (steps.some(x => x.t === 'rev' && R.s[x.k] && ymd(new Date(R.s[x.k])) === ymd())) setTimeout(() => { if (root.isConnected) qxCheck(true); }, 700);   // 今天的複習站已經過了、印還沒拿到：補給
@@ -9743,7 +9773,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       <div id="lmGot">${got.length ? '<p class="lm-fin-q">找到寶箱了！</p>' : ''}</div>
       ${o.bonus ? `<div class="lm-cb">⚡ 連續挑戰成功！<b>💰 +${o.bonus.toLocaleString()}</b></div>` : ''}
       ${o.spin ? `<div class="lm-sup">🌟 另外送你 1 次<b>特級天機寶鼎</b></div><button class="lm-go" id="lmSpin" style="font-size:19px;margin-bottom:10px;background:linear-gradient(180deg,#b197fc,#7048e8);box-shadow:0 6px 0 #5f3dc4">🎰 現在去拉！</button>` : ''}
-      <div id="lmPlay"></div><button class="lm-go" id="lmFinOk" style="font-size:19px" ${got.length ? 'hidden' : ''}>太好了！</button></div>`;
+      <div id="lmPlay"></div><button class="lm-go dx-go" id="lmFinOk" ${got.length ? 'hidden' : ''}>回到地圖 ▶</button></div>`;
     document.body.appendChild(f);
     lmSpinBtn(f, o.d, l);
     const lmPlayGo = () => { try { const el = f.querySelector('#lmPlay'); if (el && !el.dataset.on && window.LessonPlay && LessonPlay.mount) { el.dataset.on = 1; LessonPlay.mount(el, { deck: o.d, les: l, words: o.words || [] }); } } catch (e) { /* */ } };
@@ -9758,6 +9788,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       for (let i = 0; i < 40; i++) { const cf = document.createElement('i'); cf.className = 'lm-cf'; cf.style.cssText = `left:${Math.random() * 100}vw;background:${C[i % 5]};animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * 0.6}s`; f.appendChild(cf); }
       setTimeout(() => { const b = f.querySelector('#lmFinOk'); if (b) b.hidden = false; lmPlayGo(); }, 600 + got.length * 350);
     }, 1300);
+    if (!lmAfterFin) nxsFind({ noNew: 1 }).then(o => { const b = f.querySelector('#lmFinOk'); if (!o || o.t === 'map' || o.er || !b || !f.isConnected || lmAfterFin) return; if (o.t === 'fin') { if (nxsFull()) b.textContent = DXFIN; return; } b.innerHTML = nxsHtml(o); b.onclick = () => { f.remove(); o.go(); }; }).catch(() => { /* */ });   // END1_20261230 還有複習、文法沒做就寫那一站
     f.querySelector('#lmFinOk').onclick = () => { f.remove(); if (lmAfterFin) { const x = lmAfterFin; lmAfterFin = null; lmVD = null; lmOpen(x.d, x.l); } };
   }
   // 影片看完（學習地圖的跟讀那一步）：這一步算完成，蓋在影片上「下一步」，3 秒沒選就自動接下一步
@@ -10164,7 +10195,7 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     spFsExit(); const w = document.createElement('div'); w.className = 'cnr-dlg'; w.id = 'eleTipD';
     const tp = sp.v.tip, spk = !!sp.spkFin && !!document.getElementById('spkP');   // RPL1_20261227 剛才是跟讀（finish 記 spkFin）還是只聽
     w.innerHTML = `<div class="cnr-dbox" style="max-width:460px;padding-bottom:16px !important"><div class="cnr-dt" style="margin-bottom:12px">👏 ${spk ? '全部念完了！' : '全部聽完了！'}</div>${tp ? eleTipH(tp) : '<p class="muted" style="margin:0 0 14px;font-size:16px">想再聽幾次就按「重聽」，聽夠了再蓋章。</p>'}`
-      + `<div style="display:flex;gap:10px;position:sticky;bottom:0;background:var(--card,#fff);padding-top:6px"><button type="button" class="btn big" data-rp="1" style="flex:0 0 auto;font-size:18px;white-space:nowrap">🔁 重聽</button><button type="button" class="btn primary big" data-ok="1" style="flex:1;font-size:18px;white-space:nowrap">${tp ? '看懂了，蓋章 ▶' : '蓋章，往下走 ▶'}</button></div></div>`;
+      + `<div style="display:flex;gap:10px;align-items:center;position:sticky;bottom:0;background:var(--card,#fff);padding:6px 0"><button type="button" class="btn dx-s" data-rp="1">🔁 重聽</button><button type="button" class="btn primary big" data-ok="1" style="flex:1;font-size:18px;white-space:nowrap">${tp ? '看懂了，蓋章 ▶' : '蓋章，往下走 ▶'}</button></div></div>`;
     document.body.appendChild(w);
     const T = setInterval(() => { if (me !== tok || spMode !== sp) { clearInterval(T); w.remove(); } }, 300);
     w.querySelector('[data-ok]').onclick = () => { clearInterval(T); w.remove(); if (me !== tok || spMode !== sp) return; sp.tipOk = 1; spEnd(sp, me); };
@@ -10216,9 +10247,9 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     const sub = nr.l !== l ? `${nr.l}・第 1 段` : `${nr.st.name || '下一段'}${nr.st.day ? `（第 ${nr.st.day} 天的）` : ''}`;
     const w = document.createElement('div'); w.className = 'cnr-dlg';
     w.innerHTML = `<div class="cnr-dbox" style="max-width:420px"><div class="cnr-dt">讀完了 ✓</div>`
-      + `<button type="button" class="btn primary big" id="lmCrGo" style="width:100%;margin:12px 0 10px">${esc(lab)}</button>`
-      + `<button type="button" class="btn big" id="lmCrNx" style="width:100%;margin:0 0 10px;line-height:1.3">📖 續讀下一篇<br><small style="font-size:15px;font-weight:400">${esc(sub)}</small></button>`
-      + `<button type="button" class="btn" id="lmCrMap" style="width:100%">📍 回地圖</button>`
+      + `<button type="button" class="btn primary big" id="lmCrGo" style="margin:12px 0 0">${esc(lab)}</button>`
+      + `<div class="dx-row"><button type="button" class="btn dx-s" id="lmCrNx">📖 續讀下一篇<small>${esc(sub)}</small></button>`
+      + `<button type="button" class="btn dx-s" id="lmCrMap">📍 回到地圖</button></div>`
       + `<p class="muted small" style="margin:10px 0 0">先讀的那篇會記成讀完；單字、複習${isEl(O.d) || isSt(O.d) ? '' : '、文法'}還是要回來做。</p></div>`;
     document.body.appendChild(w);
     let pushed = false;
@@ -10300,9 +10331,9 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     lmOpen(d, l);
     const w = document.createElement('div'); w.className = 'cnr-dlg';
     w.innerHTML = `<div class="cnr-dbox" style="max-width:420px"><div class="cnr-dt">這一組背完了 ✓</div>`
-      + `<button type="button" class="btn primary big" id="lmWqGo" style="width:100%;margin:12px 0 10px;line-height:1.3">📖 再背下一組<br><small style="font-size:15px;font-weight:400"></small></button>`
-      + `<button type="button" class="btn big" id="lmWqNo" style="width:100%;margin:0 0 10px">${esc(lab)}</button>`
-      + `<button type="button" class="btn" id="lmWqMap" style="width:100%">📍 回地圖</button>`
+      + `<button type="button" class="btn primary big" id="lmWqGo" style="margin:12px 0 0">📖 再背下一組<br><small style="font-size:15px;font-weight:400"></small></button>`
+      + `<div class="dx-row"><button type="button" class="btn dx-s" id="lmWqNo">${esc(lab)}</button>`
+      + `<button type="button" class="btn dx-s" id="lmWqMap">📍 回到地圖</button></div>`
       + `<p class="muted small" style="margin:10px 0 0">今天沒背完的組不會漏掉，下次打開地圖就從那一組開始。</p></div>`;
     w.querySelector('#lmWqGo small').textContent = `${q.st.name}${q.l !== l ? `（${q.l}）` : ''}・還有 ${left.length} 組`;
     document.body.appendChild(w);
