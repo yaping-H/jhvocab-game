@@ -3371,13 +3371,17 @@ window.ZHP = window.ZHP || (() => {
 
   let run = null;   // 正在播的那一組 { tok, ... }
   // 鍵盤（和電腦版一樣）：← 上一個、→ 下一個、空白鍵 暫停／繼續；在打字或做題目時不管（2026-12-14 使用者）
+  // KEY1_20261230 使用者「字卡的上一個下一個也希望能用鍵盤的箭頭去控制」：選過速度、點過影片、開著小字典時，← → 也要能換字
+  addEventListener('blur', () => setTimeout(() => { const a = document.activeElement; if (run && a && a.tagName === 'IFRAME' && a.closest('#cnrVidBox') && !document.fullscreenElement && !document.webkitFullscreenElement) { a.blur(); window.focus(); } }, 300));   // 點了影片：鍵盤還給字卡
   document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' && !e.ctrlKey && !e.metaKey && !e.altKey) { const b = document.querySelector('.cnr-scr [data-a="back"]'); if (b) { e.preventDefault(); if (!b.disabled) b.click(); return; } }   // 篩新字：←＝上一個
     if (!run || e.ctrlKey || e.metaKey || e.altKey || !document.getElementById('cnrPrev')) return;
     if (window.Practice && Practice.active) return;
-    const t = e.target; if (t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable)) return;
-    if (document.querySelector('.cnr-pop, .cnr-modal')) return;
-    const id = { ArrowLeft: 'cnrPrev', ArrowRight: 'cnrNext', ' ': 'cnrPause' }[e.key];
+    const id = { ArrowLeft: 'cnrPrev', ArrowRight: 'cnrNext', ' ': 'cnrPause' }[e.key], ar = id && e.key !== ' ';
     if (!id) return;
+    const t = e.target; if (t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable) && !(ar && t.matches('.cnr-rate'))) return;
+    if (document.querySelector('.cnr-dlg, .cnr-modal')) return;
+    const pop = document.querySelector('.cnr-pop'); if (pop) { if (!ar) return; pop.remove(); }
     e.preventDefault(); document.getElementById(id).click();
   });
   let tok = 0;
@@ -6111,9 +6115,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       <div class="cnr-hint" id="cnrHint"></div>
       <div id="cnrPrac"></div>
       <div class="cnr-ctl">
-        <button class="btn" id="cnrPrev">◀ 上一個</button>
+        <button class="btn" id="cnrPrev" title="←">◀ 上一個</button>
         <button class="btn" id="cnrPause">❚❚ 暫停</button>
-        <button class="btn" id="cnrNext">下一個 ▶</button>
+        <button class="btn" id="cnrNext" title="→">下一個 ▶</button>
         <button class="btn ghost" id="cnrStop">🔁 重播</button>
       </div>
     </div>`, { crumb: '看影片學單字' });
