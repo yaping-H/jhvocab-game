@@ -3238,6 +3238,10 @@ window.ZHP = window.ZHP || (() => {
   .cnr-tt { position:absolute; top:50%; transform:translate(-50%,-62%) scaleX(-1); font-size:20px; line-height:1; transition:left .4s; }
   .cnr-hr { justify-self:end; display:flex; align-items:center; gap:6px; white-space:nowrap; }
   .cnr-hd .cnr-nxg { margin:0; }
+  .cnr-hd #cnrGno { font-size:13px; font-weight:700; white-space:nowrap; padding:1px 8px; border-radius:99px; background:#e6eefc; color:#2f5fb3; }
+  .cnr-hd #cnrGno.rv { background:#d8f3e3; color:#18794e; } .cnr-hd #cnrGno:empty { display:none; }
+  @media (max-width:420px) { .cnr-hd #cnrGno { padding:1px 6px; } .cnr-hd .cnr-hr { gap:4px; } .cnr-hd .cnr-trk { min-width:44px; padding:0 9px; } }
+  @media (max-width:345px) { .cnr-hd #cnrGno { font-size:11px; padding:1px 4px; } .cnr-hd .cnr-trk { min-width:24px; padding:0 4px; } .cnr-hd .cnr-hr { gap:2px; } .cnr-hd, .cnr-hd .lm-bkw { gap:3px; } .cnr-hd .cnr-back, .cnr-hd #lmToSpk, .cnr-hd #cnrProg { font-size:12px; } }
   .cnr-hd #cnrProg { color:var(--muted,#6b7385); font-size:14px; justify-self:end; white-space:nowrap; }
   .cnr-top { display:flex; justify-content:space-between; color:var(--muted,#6b7385); font-size:14px; margin-bottom:6px; }
   .cnr-word { font-size:44px; font-weight:700; text-align:center; letter-spacing:.5px; }
@@ -6102,7 +6106,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     if (depth === 1) { history.pushState({ cnr: 2 }, ''); depth = 2; }
     const firstYt = (p.groups[k].ids.map(id => allP().find(w => w.id === id)).find(w => w && w.yt) || {}).yt;
     screen(`<div class="card cnr-play">
-      <div class="cnr-hd"><button class="cnr-back" id="cnrBack">← 回列表</button><span id="cnrName" class="cnr-trk"></span><span class="cnr-hr"><button class="cnr-back cnr-nxg" id="cnrNextG" style="display:none">下一組 ▶</button><span id="cnrProg"></span></span></div>
+      <div class="cnr-hd"><button class="cnr-back" id="cnrBack">← 回列表</button><span id="cnrName" class="cnr-trk"></span><span class="cnr-hr"><button class="cnr-back cnr-nxg" id="cnrNextG" style="display:none">下一組 ▶</button><span id="cnrGno"></span><span id="cnrProg"></span></span></div>
       <div class="cnr-steps" id="cnrSteps"></div>
       <div class="cnr-word" id="cnrWord"></div>
       <div class="cnr-kk" id="cnrKk"></div>
@@ -6625,7 +6629,33 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
 
   // 關卡列：◀ 上一組 ①閃卡 ②看英選中 … 下一組 ▶
   // 今天的進度：小烏龜在一條線上往前爬（爬過的綠色、還沒爬的空心灰線），用今天的組數算
+  /* GNO1_20261230 使用者「複習1/4組」：現在是今天的第幾組／共幾組。
+     複習：今天做完的複習組＋1／今天的複習組數（地圖的「今日複習」最多 3 組，就寫那個數）。
+     新字：今天背完的新字組＋1／「每天新字」是幾組（多背了就跟著加）。背完的組數沒有存檔欄位：這台記在 cnrGno（只留當天），別台背的照字數估。
+     今天不用背也不用複習的舊組：只寫第幾組。回傳 [種類, 第幾, 共幾] */
+  function gnoOf(p, gr) {
+    const q = plan(), t = ymd(), one = new Set(gr.ids), hit = g => g.ids.some(id => one.has(id));
+    const L = new Set((load().learn || {})[t] || []), nw = gr.newIds && gr.newIds.length ? !gr.newIds.every(id => L.has(id)) : false;
+    if (!nw && !gr.ids.every(id => L.has(id))) {
+      const rv = q.groups.filter(g => g.rv), me = gr.rv || rv.some(hit) ? rv.findIndex(hit) : -1; if (me < 0) return null;
+      const dn = rv.filter(g => g.done).length, all = p.lm && p.lm.k !== 'revx' && dn < LM_RV_MAX ? Math.min(LM_RV_MAX, rv.length) : rv.length;
+      return rv[me].done ? ['rv', me + 1, rv.length] : ['rv', dn + 1, Math.max(dn + 1, all)];
+    }
+    let o = {}; try { o = JSON.parse(localStorage.getItem('cnrGno')) || {}; } catch (e) { /* */ }
+    if (o.d !== t) o = { d: t, m: {} };
+    const fin = Object.entries(o.m).filter(([id]) => L.has(+id)).map(x => x[1]), all = Math.ceil(q.goal / SIZE);
+    const dn = q.doneNew ? Math.max(1, Math.floor(q.doneNew / 12), ...fin) : 0, k0 = gr.newIds && gr.newIds[0] || gr.ids[0];
+    if (!nw) { const n = gr.ids.map(id => o.m[id]).find(Boolean) || Math.min(dn, (gr.b.stage === 1 ? gr.g : 0) + 1); return ['nw', n, Math.max(n, all)]; }
+    const n = dn + 1; o.m[k0] = n; try { localStorage.setItem('cnrGno', JSON.stringify(o)); } catch (e) { /* */ }
+    return ['nw', n, Math.max(n, all)];
+  }
+  function gnoPut(r) {
+    const el = document.getElementById('cnrGno'), gr = r.p.groups[r.k]; if (!el || !gr) return;
+    if (r.gno === undefined || r.gnoK !== gr) { r.gnoK = gr; try { r.gno = gnoOf(r.p, gr); } catch (e) { r.gno = null; } }   // 開始這一組時算一次，做完那一刻不會跳號
+    const g = r.gno; el.className = g ? g[0] : ''; el.textContent = g ? `${g[0] === 'rv' ? '複習' : '新字'}${g[1]}/${g[2]}組` : gr.b.spName ? '' : `第 ${gNo(gr)} 組`; el.title = gName(gr);
+  }
   function trk(r) {
+    gnoPut(r);
     const el = document.getElementById('cnrName'); if (!el) return;
     const gs = r.p.groups.filter(g => !g.b.all).length ? r.p.groups.filter(g => !g.b.all) : r.p.groups;
     const gr = r.p.groups[r.k], n = gs.length || 1, dn = gs.filter(g => g.done).length;
@@ -7412,7 +7442,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const res = await Practice.run({
       resume: rq0, onPos: onFinish && !xo.retryOnly && modes.length === 1 && r.pos ? q => r.pos(xo.as || modes[0], 0, q) : null,
       exHide: pw => rvG || old.has((pw.src || {}).id),
-      host, title: ttl || gName(gr), modes, words, summary: last,
+      host, title: ttl || (gr.rv ? (gr.b.late ? '待補・' : '') + STAGE_NAME[gr.b.stage] : gName(gr)), modes, words, summary: last,
       // 錯題重練（2026-12-23 使用者）：算一項的練習，跳過＝答錯、做完一輪自動重練錯題（每個字一次，不能關）；有聽寫的組錯題留到最後用聽寫重練
       autoRetry: xo.autoRetry != null ? xo.autoRetry : !!onFinish && !xo.dict, skipAsWrong: !!onFinish && !!xo.dict, retryOnly: !!xo.retryOnly,
       onPend: xo.onPend || (ws => { if (onFinish && !xo.dict) rtPendSet(gr, modes[0], ws); }),
