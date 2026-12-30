@@ -10,7 +10,7 @@
    words / pool: [{ w, zh, ph }]; speak(word) → Promise; actions: [{ key, label, primary, auto }]. */
 (function () {
   const MODES = {
-    flash: "閃卡", quick: "快速閃卡", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成",   // PILL1225 中翻英遊戲換成丹爐； 單字狙擊手（2026-12-19 使用者，Willy 原創）
+    flash: "閃卡", quick: "快速閃卡", pick: "看中文選單字", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成",   // PILL1225 中翻英遊戲換成丹爐； 單字狙擊手（2026-12-19 使用者，Willy 原創）
       // 聽寫遊戲：打字對戰遊戲，用這一組的字（2026-12-18 使用者）   // 錯題重作：這一組前面答錯的字，用答錯的那種題目再做一次（2026-12-18 使用者加回，放最後）
   };
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
@@ -312,6 +312,7 @@
     return null;
   }
   async function ask(P, mode, w) {
+    if (mode === "pick") mode = "listen";   // PICK1_20261230 看中選英：和中翻英（一般）同一種題目，記錄分開
     const box = P.box;
     P.locked = false;
     const say = () => P.speak(w);
@@ -637,7 +638,7 @@
       if (P.stopClip) P.stopClip();
       P.box.innerHTML = `<div class="pr nh"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")}${tag ? " · " + esc(tag) : ""} · ${lb(MODES[mode], list[k])}</span>
         <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
-        <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say" ${mode === "spell" ? "hidden" : ""}>🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案</button>`}<button class="pr-quit">❚❚ 暫停</button>${tag ? "" : `<button class="pr-next">下一題 ▶</button>`}</div></div>`;
+        <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say" ${mode === "spell" ? "hidden" : ""}>🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "pick" || mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案</button>`}<button class="pr-quit">❚❚ 暫停</button>${tag ? "" : `<button class="pr-next">下一題 ▶</button>`}</div></div>`;
       { const pe = P.box.firstElementChild, mv = (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) { pe.classList.remove("nh"); pe.removeEventListener("pointermove", mv); } }; pe.addEventListener("pointermove", mv); }
       // 再聽一次：單字連念三次（中間停一下）；換題、暫停或再按一次就停掉前一輪（2026-12-19 使用者：閃卡以外每一步都念三次）
       P.box.querySelector(".pr-say").onclick = (e) => {
@@ -751,7 +752,7 @@
   /* 練習模式：一排字塊。點一下變藍（要練），再點一下取消；按住拖曳換順序（手機要長按）。
      照字塊的順序做藍色的。開始練習後可以收成一行（modesFold）。
      modesUI(host, list, onChange)：list＝藍色的（照順序）；onChange(新的 list) */
-  const SHORT = { flash: "閃卡", quick: "快閃卡", listen: "中翻英（一般）", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成" };
+  const SHORT = { flash: "閃卡", quick: "快閃卡", pick: "看中選英", listen: "中翻英（一般）", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成" };
   const ORDER = Object.keys(MODES).filter((m) => m !== "retry");   // 2026-12-23 可選：錯題重練自動做，練習模式不再有「錯題重作」
   const isCard = (m) => m === "flash" || m === "quick";
   function modesUI(host, list, onChange, sumHost) {
