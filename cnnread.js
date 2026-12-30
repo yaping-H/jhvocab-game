@@ -5517,16 +5517,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   function bindHead() {
     tmHead();   // 分頁徽章、閱讀繼續鈕的外觀（tm 區塊）
     document.querySelectorAll('.cnr-tabs [data-tab]').forEach(b => (b.onclick = () => showList('', b.dataset.tab)));
-    // 右上角：我的單字量（上面那條已經有「今天 NN%」，這裡不再重複；2026-12-14 使用者要的）
-    let rb = document.getElementById('hdRealm');
-    if (!rb) {   // 我的單字量：放在最上面那條（金幣旁邊）
-      const after = document.getElementById('hdTank') || document.getElementById('coinHud') || document.getElementById('title');
-      if (after) { rb = document.createElement('button'); rb.id = 'hdRealm'; rb.className = 'growth-btn'; rb.title = '我的單字量（點開看境界、實力測驗、英雄榜）'; rb.setAttribute('aria-label', '我的單字量'); after.after(rb); }
-    }
-    if (rb) rb.hidden = false;
+    // ONE1_20261230 使用者：「字」和「今天 NN%」合成一顆（#hdGrowth：中間字數、外圈今天進度），點進去左右兩個分頁
+    const rb = document.getElementById('hdGrowth');
     if (rb && window.Growth && Growth.realmBadge) {
-      rb.onclick = () => Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, heroNow: true });   // 點「字」到三個榜的總覽（2026-12-18 使用者：不要直接進修為榜）
-      Growth.realmBadge(rb, () => growthData(true));
+      gwTick();
+      Growth.realmBadge(document.createElement('button'), () => growthData(true));   // 境界、修練點照樣在背景算（升級恭喜、我的角色要用）
       heroHint(rb);
     }
   }
@@ -5538,8 +5533,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   const cfWord = (play, w) => { if (innerWidth > 700) return null; const o = play.querySelector('.pr-word, .pr-blanks'); if (!o || !o.offsetParent) return null; const g = document.createRange(); g.selectNodeContents(o); const r = g.getBoundingClientRect(); return r.width && r.left > w + 16 && r.top > 60 ? r.top - 4 : null; };
   // GM5_1225（使用者 12-25 選「改成小紅點」）：魚缸、商店、英雄榜不再跳文字泡泡，有新消息時按鈕右上角亮一個紅點，點過就消失（魚餓了：點過今天就不再亮）
   { const st = document.createElement('style'); st.textContent = `#evtTip,#shopTip,#heroTip{display:none!important}
-  #coinHud.shopnew,#hdRealm.heronew,.tank-hud.evt,.tank-hud.hung,#topbar .tank-hud.evt,#topbar .tank-hud.hung{animation:none!important;position:relative;overflow:visible!important}
-  #coinHud.shopnew::after,#hdRealm.heronew::after,.tank-hud.evt::after,body:not(.hg-seen) .tank-hud.hung::after{content:"";position:absolute;inset:-4px -4px auto auto!important;width:12px!important;height:12px!important;min-width:0;min-height:0;transform:none;margin:0;border-radius:50%;background:#e03131;border:2px solid #fff;box-sizing:border-box;pointer-events:none}`; document.head.appendChild(st);
+  #coinHud.shopnew,#hdGrowth.heronew,.tank-hud.evt,.tank-hud.hung,#topbar .tank-hud.evt,#topbar .tank-hud.hung{animation:none!important;position:relative;overflow:visible!important}
+  #coinHud.shopnew::after,#hdGrowth.heronew::after,.tank-hud.evt::after,body:not(.hg-seen) .tank-hud.hung::after{content:"";position:absolute;inset:-4px -4px auto auto!important;width:12px!important;height:12px!important;min-width:0;min-height:0;transform:none;margin:0;border-radius:50%;background:#e03131;border:2px solid #fff;box-sizing:border-box;pointer-events:none}`; document.head.appendChild(st);
     const day = () => new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), hg = () => { try { document.body.classList.toggle('hg-seen', localStorage.getItem('jhvocab:hgseen') === day()); } catch (e) { /* */ } };
     hg(); setInterval(hg, 60000);
     document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('.tank-hud'); if (!t) return; try { if (t.classList.contains('evt')) { localStorage.setItem('jhvocab-game:evtseen', 'fish1'); t.classList.remove('evt'); } if (t.classList.contains('hung')) { localStorage.setItem('jhvocab:hgseen', day()); hg(); } } catch (er) { /* */ } }, true); }

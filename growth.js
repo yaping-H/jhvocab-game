@@ -125,7 +125,15 @@
   .gw-bd.gw-pr { border:3px solid transparent !important;
            background:linear-gradient(var(--bg,#fff), var(--bg,#fff)) padding-box, conic-gradient(currentColor calc(var(--p,0) * 1%), #dde1ea 0) border-box !important; }
   .gw-bd:hover { filter:brightness(.97); }
-  @media (max-width:520px) { .gw-bd .gw-bd-l { display:none; } .gw-bd { gap:3px; } .gw-bd .gw-bd-g svg { width:13px; height:13px; } .gw-bd { height:32px; padding:0 10px 0 7px !important; font-size:14px; } }
+  /* ONE1_20261230 使用者：「字」和「今天 NN%」合成一顆，中間寫字數，外圈顏色就是今天進度 */
+  .gw-bd .rl-bd-u { font-size:12px; font-weight:600; color:#4a5468; } .gw-bd b { font-weight:800; color:#2a2f62; }
+  .gw-nav { position:sticky; top:0; z-index:5; background:var(--bg,#f5f7fb); border-bottom:1px solid var(--line,#e3e7f0); }
+  .gw-nav > div { max-width:760px; margin:0 auto; padding:8px 14px; display:flex; align-items:center; gap:8px; box-sizing:border-box; }
+  .gw-nav button.gw-nt { flex:1; min-width:0; height:42px; border:1.5px solid var(--line,#d5dbe8); border-radius:12px; background:var(--card,#fff); color:var(--muted,#6b7385); font:inherit; font-size:16px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .gw-nav button.gw-nt.on { background:#2f6fde; border-color:#2f6fde; color:#fff; }
+  .gw-ov .gw-nav + .gw .gw-top h2, .gw-ov .gw-nav + .gw .gw-top .gw-x:not(.rl-back), .gw-ov .gw-nav + .gw .rl-top .hr-h, .gw-ov .gw-nav + .gw .rl-top .gw-x:not(.rl-back) { display:none; }
+  .gw-ov .gw-nav + .gw .gw-top { position:static; padding:0; } .gw-ov .gw-nav + .gw .rl-back { font-size:15px; font-weight:700; padding:7px 14px; border-radius:999px; }
+  @media (max-width:520px) { .gw-bd .gw-bd-l, .gw-bd.gw-one .gw-bd-g { display:none; } .gw-bd.gw-one { padding:0 10px !important; } .gw-bd { gap:3px; } .gw-bd .gw-bd-g svg { width:13px; height:13px; } .gw-bd { height:32px; padding:0 10px 0 7px !important; font-size:14px; } }
   .rl-bd { display:inline-flex !important; align-items:center; gap:5px; height:34px; padding:0 12px !important; border-radius:999px !important; border:2px solid #b9a6f0 !important;
            background:linear-gradient(120deg,#2a2f62,#5b4a8f) !important; color:#fff !important; font:inherit; font-size:15px; white-space:nowrap; cursor:pointer; box-shadow:0 1px 4px rgba(30,40,70,.18); }
   .rl-bd b { font-weight:800; } .rl-bd .rl-bd-u { font-size:12px; opacity:.85; }
@@ -368,7 +376,9 @@
         <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）、段考第一次答對 1 題 0.5 點（交卷才給，重寫不再給）。遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
       </div>`;
   }
+  const navOn = (box, k) => { const n = box && box.previousElementSibling; if (n && n.classList.contains("gw-nav")) n.querySelectorAll(".gw-nt").forEach((b) => b.classList.toggle("on", b.dataset.t === k)); };
   function render(box, R, opts) {
+    navOn(box, "g");
     const c = R.cfg, est = startOf(c) + R.mastered + R.known;
     const towards = Math.min(1, R.totalNew / Math.max(1, c.add));
     const st = stats(S.range ? R.rows.slice(-S.range) : R.rows), sk = streaks(R.rows);
@@ -505,6 +515,7 @@
   const lvOf = (n) => Math.max(1, Math.min(99, 1 + Math.floor(n / (TOP / 98))));
   const plain = () => { try { return localStorage.getItem("realmMode") === "lv"; } catch (e) { return false; } };
   function realm(box, R, opts, I) {
+    navOn(box, "h");
     const c = R.cfg, est = startOf(c) + R.mastered + R.known, G = gateInfo(I), m = realmOf(est, G.ok);
     const P = plain(), shown = Math.min(est, m.capped ? REALMS.find((r) => r.gate).lo - 1 : est);
     const lad = REALMS.map((r, i) => {
@@ -641,7 +652,7 @@
       if (!el.isConnected) note("還沒登上天資榜，等一下按「🏆 英雄榜」再試一次。");
     };
   }
-  const box0 = () => ov && ov.firstElementChild;
+  const box0 = () => ov && ov.querySelector(".gw");
 
   /* ---------- 🏆 英雄榜：雲端排行（只顯示暱稱和境界，自己選要不要上榜）----------
      opts.hero(body) → 呼叫雲端 /hero（網站：帶 localStorage 的代號密碼；電腦版：/api/hero 代轉）
@@ -826,6 +837,7 @@
   async function heroSync(opts) { try { const I = await opts.load(), R = compute(I); statsSync(opts, R); const asked = await heroOnce(R, opts).catch(() => false), up = asked ? false : await heroAuto(R, opts); wkpSync(up); homeRank(opts, up); } catch (e) { wkpSync(); } }
   function hero(box, R, opts, I) {
     if (!box) return;
+    navOn(box, "h");
     const c = R.cfg, est = c.hb == null ? null : startOf(c) + R.mastered + R.known;   // 英雄榜的分數：第一次測驗的起點＋背熟的字
     const plainM = plain();
     // 境界名稱：化神要先收服托福雅思（別人的看不到，一律照沒過門檻算；自己的照自己的門檻）
@@ -833,7 +845,7 @@
     const myOk = I ? gateInfo(I).ok : false;
     const back = () => (I ? realm(box, R, opts, I) : close());
     box.innerHTML = `<div class="rl hero">${SCENE}
-      <div class="rl-top"><button class="gw-x rl-back" title="回境界">←</button><h2 class="hr-h">🏆 英雄榜</h2><button class="gw-x" title="關閉">✕</button></div>
+      <div class="rl-top"><button class="gw-x rl-back" title="回境界">${I ? "← 境界" : "←"}</button><h2 class="hr-h">🏆 英雄榜</h2><button class="gw-x" title="關閉">✕</button></div>
       <div class="hr-tip" style="max-width:480px;margin:12px auto -4px;font-size:13px;line-height:1.6;opacity:.9;text-align:center">有練習就會自動上榜，沒取名的顯示「無名修士」。<br>點自己那一列，可以改名或退出榜單。</div>
       <div class="hr-list hr-3"><div class="rl-note">讀取中…</div></div>
       <div class="hr-me"></div></div>`;
@@ -1299,17 +1311,22 @@
     if (!ovHist) { try { history.pushState({ gwov: 1 }, ""); ovHist = true; } catch (e) { /* */ } }
     ov = document.createElement("div");
     ov.className = "gw-ov";
-    ov.innerHTML = `<div class="gw"><div class="gw-top"><h2>修為境界</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;
+    ov.innerHTML = `<div class="gw-nav"><div><button class="gw-nt" data-t="g">📊 學習成長</button><button class="gw-nt" data-t="h">🏆 英雄榜</button><button class="gw-x" title="關閉">✕</button></div></div><div class="gw"><div class="gw-top"><h2>修為境界</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;
     document.body.appendChild(ov);
     ov.querySelector(".gw-x").onclick = close;
     document.addEventListener("keydown", onKey);
-    const box = ov.firstElementChild;
+    const box = box0();
     S.anim = true; S.sel = null;
     try {
       const I = await opts.load(), R = compute(I);
       if (Object.keys(R.freeze).length && opts.saveHist) Promise.resolve(opts.saveHist(R.freeze)).catch(() => {});
-      if (ov && ov.firstElementChild === box && opts.view === "growth") render(box, R, opts);   // 統計按鈕：直接打開學習成長
-      else if (ov && ov.firstElementChild === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); else if (opts.heroNow) hero(box, R, opts, I); }
+      if (ov && box0() === box) {   // ONE1_20261230 左右兩個分頁
+        const top = ov, nt = [...ov.querySelectorAll(".gw-nt")];
+        nt[0].onclick = () => { top.scrollTop = 0; render(box, R, opts); };
+        nt[1].onclick = () => { top.scrollTop = 0; if (opts.hero) hero(box, R, opts, I); else realm(box, R, opts, I); };
+      }
+      if (ov && box0() === box && opts.view === "growth") render(box, R, opts);   // 統計按鈕：直接打開學習成長
+      else if (ov && box0() === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); else if (opts.heroNow) hero(box, R, opts, I); }
     } catch (e) {
       box.querySelector(".gw-note").textContent = "讀不到學習紀錄：" + (e && e.message || e);
     }
@@ -1323,7 +1340,9 @@
     const rate = t ? t.rate : null;
     btn.classList.add("gw-bd");
     btn.classList.remove("ok", "mid", "low");
-    if (rate == null) { btn.classList.remove("gw-pr"); btn.innerHTML = ICON + '<span class="gw-bd-l">學習成長</span>'; return; }
+    const tn = (R && R.totalNew) || 0, num = `<span class="gw-bd-g">${ICON}</span><span class="rl-bd-u">字</span><b>${R ? kfOf(tn) : "…"}</b>`;   // ONE1_20261230 字＝累積背過的字（和修為榜同一個數字）
+    btn.classList.add("gw-one");
+    if (rate == null) { btn.classList.remove("gw-pr"); btn.innerHTML = num; btn.title = `累積背過 ${tn.toLocaleString()} 字（點開看學習成長、英雄榜）`; return; }
     let p = Math.max(0, Math.min(100, Math.round(rate * 100)));
     try {   // ELESIM_20261227 國小：地圖今天走的那一天還有站沒做完，就不寫 100%（四站各 25%）
       if (/^el[a-z]$/.test(localStorage.getItem('cnnDeck') || '')) {
@@ -1334,9 +1353,10 @@
     } catch (e) { /* */ }
     btn.classList.add(p < 100 && rate >= 1 ? "mid" : rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
     btn.classList.add("gw-pr"); btn.style.setProperty("--p", p);
-    btn.innerHTML = `<span class="gw-bd-g">${ICON}</span><span class="gw-bd-l">今天</span><span>${p}%</span>`;   // 小統計圖：看得出這裡點開是學習成長（2026-12-17 使用者：不要字，太占空間）
-    btn.title = `學習成長：今天執行率 ${p}%（點開看每天新學、複習和累積單字量）`;
+    btn.innerHTML = num;
+    btn.title = `累積背過 ${tn.toLocaleString()} 字・今天執行率 ${p}%（點開看學習成長、英雄榜）`;
   }
+  const kfOf = (tn) => (tn >= 10000 ? Math.floor(tn / 1000) + "k" : tn >= 1000 ? Math.floor(tn / 100) / 10 + "k" : String(tn));
   let rTimer = 0;
   function refresh(btn, load) {      // 讀資料、算今天執行率、更新按鈕（連續呼叫只算最後一次）
     if (!btn) return;
