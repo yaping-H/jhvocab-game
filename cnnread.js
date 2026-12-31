@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=zhp1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=gd1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -5495,7 +5495,8 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
           ${ln('每天新字', `<select data-n="goal" aria-label="每天新字">${G.map(g => `<option value="${g}" ${g === g0 ? 'selected' : ''}>${g * SIZE} 字</option>`).join('')}</select>`)}
           ${ln('每天複習上限', `<select data-n="rvcap" aria-label="每天複習上限">${RV_CAPS.map(c => `<option value="${c}" ${c === rc ? 'selected' : ''}>${c < 0 ? '不限' : c > 0 ? `${c} 組` : `自動 ${rvAuto(s)} 組`}</option>`).join('')}</select>`)}
           ${rc > 0 && rc < rvAuto(s) ? `<p class="ps-wn">每天 ${g0 * SIZE} 個新字，大約要複習 ${rvAuto(s)} 組。只複習 ${rc} 組會越堆越多。</p>` : ''}
-          ${FW[psTab] ? '' : ln('段考練習', pp('xt', xtOff() ? '0' : '1', [['1', '開'], ['0', '關']]))}</div></div>`;
+          ${FW[psTab] ? '' : ln('段考練習', pp('xt', xtOff() ? '0' : '1', [['1', '開'], ['0', '關']]))}
+          ${FW[psTab] ? '' : ln('文法', '<button type="button" class="btn" data-gdm style="min-height:40px;padding:4px 16px;font-size:16px">選項目 ›</button>')}</div></div>`;
       w.scrollTop = y;
     };
     const pick = i => {
@@ -5532,6 +5533,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       if ((b = q('.ps-row'))) return pick(+b.dataset.d);
       if (q('[data-rs]')) return ask();
       if (q('[data-un]')) { psUndo(); return draw(); }
+      if (q('[data-gdm]')) return void lmGramLoad().then(() => { if (window.Gram && Gram.daySet) Gram.daySet({ get: () => load().gram, set: g => { const x = load(); x.gram = g; save(x); } }); });   // GD1_20260101
       if ((b = q('.ps-pp button'))) {
         const n = b.parentNode.dataset.n, v = b.dataset.v;
         if (n === 'gm') { gmSet(v); }
@@ -9160,7 +9162,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     if (st.t === 'rq') return 3;
     if (st.t === 'anim') return 8;   // 短文：讀＋答題約 8 分鐘   // 跟讀一段約 4 分鐘
     if (st.t === 'gramx') return 4;
-    if (st.t === 'gram') return st.parts ? st.parts.reduce((a, p) => a + p.fs.length * 1.5 + (p.rev ? 2 : 0), 0) : (st.ids || []).length * 6;
+    if (st.t === 'gram') return st.parts ? st.parts.reduce((a, p) => a + p.fs.length * 0.8, 0) : (st.ids || []).length * 6;
     return 0;
   }
   // 這一段的資訊，畫進地圖裡（2026-12-22 使用者：不要另外一張卡；時間放左上角，獎勵放終點）
@@ -9687,6 +9689,12 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
             let c = 4; const tk = () => { const e2 = document.getElementById('lmGcd'); if (!e2 || !root.isConnected) return; if (document.getElementById('rpBox')) { lmGT = setTimeout(tk, 500); return; } if (c <= 0) return go(); e2.textContent = `${c} 秒後${more ? '接著練' : '往下一站'}`; c--; lmGT = setTimeout(tk, 1000); };
             if (pass) tk();
           } };
+        /* GD1_20260101 今天的式：法卡一張一張看完，再考一組；教完最後一式的招一起算練熟 */
+        const fin2 = fin, GG = () => (Gram.dmOf ? Gram.dmOf(load().gram).some(k => k === 's' || k === 'c') : 1);
+        if (Gram.day) { const R3 = RR(), L = left(); if (!L.length) return fin();
+          return void Gram.day(el, O, L.flatMap(p => p.fs.filter(i => !lmGHas(R3, p, i)).map(i => [p.id, i])), L.filter(p => p.rev && !p.lgr).map(p => p.id), r => {
+            if (r.partial) return el.isConnected ? lmOpen(d, l) : undefined; if (!el.isConnected) return;
+            toast(`📜 ${r.n ? `挑戰這一課：一次就對 ${r.ok} / ${r.n} 題` : '今天的法卡念完了'}${r.up.length ? `，練熟「${r.up.join('」「')}」` : ''}`, 3000); if (GG()) return fin2(); lmMark(d, l, st.k); setTimeout(() => { clearInterval(lmTimer); lmGo(d, l); }, 0); }); }   // 沒勾遊戲：直接跳下一站，不停下來問
         nextPart();
       } else {
       const ids = st.ids, first = ids.find(id => !(((load().gram || {}).m || {})[id] || {}).ok) || ids[0];
