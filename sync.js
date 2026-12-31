@@ -97,7 +97,7 @@
       max: ['ext', 'v', 'notified', 'zjL', 'sxL', 'qxL', 'lu', 'chf', 'chOwn', 'intro', 'pzfix', 'rbfix1', 'nfix1', 'chfix1', 'rv.*', 'rvf.*', 'lsx.*', 'rbx.*', 'xfx.*', 'zfx.*', 'xtx.*', 'rbdx.*', 'hgx.*', 'ysx.*', 't2x.*', 'kpx.*', 'cgx.*', 'tkx.*', 'pzx.*', 'acx.*'],
       or: ['q.*'], day: ['cv', 'dg'], whole: ['stk', 'bdRun'],
     },
-    'jhvocab-game:tank': { add: ['food', 'spring', 'gems.*', 'gemAll.*'], max: ['v', 'seq', 'gseq', 'unl'], or: [], day: ['mc'], whole: [] },
+    'jhvocab-game:tank': { add: ['food', 'spring', 'gems.*', 'gemAll.*', 'plc.*'], max: ['v', 'seq', 'gseq', 'unl'], or: [], day: ['mc', 'plc'], whole: [] },   // plc：清道夫今天收了幾顆（PLC1_20261231）
   };
   // 在單字術賺的記在 coinx，遊戲頁打開時才加進來；兩台都加過同一筆的話只算一次
   const CLAIM = [['spx', 'spins', 1], ['sspx', 'sspins', 1], ['lsx', 'ls'], ['rbx', 'rbp'], ['xfx', 'xf'], ['zfx', 'zf'], ['xtx', 'xt'], ['rbdx', 'rbd'], ['hgx', 'hg'], ['ysx', 'ys'], ['t2x', 'ticket2'], ['kpx', 'kp']];
@@ -170,6 +170,8 @@
         if (l1 && c1) put1(s1 && l1.at === s1.at ? c1.at : s1 && c1.at === s1.at ? l1.at : (later ? l1 : c1).at, go(s1 && s1.f, l1.f, c1.f, 'fish.' + q));
         else if (!s1 || !(l1 ? knows(C) : knows(L)) || (s1.at === 'box' && !Array.isArray((l1 ? C : L).box))) put1((l1 || c1).at, (l1 || c1).f);
       }
+      const pl = [...(Array.isArray(v.pl) ? v.pl : [])], hv = new Set(pl.map(f => f && f.u)); for (const x of [C, L]) for (const f of Array.isArray(x.pl) ? x.pl : []) if (f && f.u && !hv.has(f.u)) { hv.add(f.u); pl.push(f); }   // PLC1 清道夫只會變多：有一邊有就留著
+      if (pl.length) v.pl = pl;
       if (v.fish || o.fish.length) v.fish = o.fish; if (v.box || o.box.length) v.box = o.box;
     }
     const v = go(strip(S), strip(L), strip(C), '');

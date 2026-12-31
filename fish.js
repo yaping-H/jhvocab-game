@@ -29,6 +29,9 @@ const Tank = (() => {
   };
   SPECIES.forEach(s => (s.vs = VARIANTS[s.id].map(([n, c, c2]) => ({ n, c, c2 }))));
   const SP = Object.fromEntries(SPECIES.map(s => [s.id, s]));
+  SP.pleco = { id: 'pleco', n: '清道夫', p: 550000, c: '#2a8a69', c2: '#f5c542' };   // PLC1_20261231 不放進 SPECIES：不是一般的魚，不掉寶、不進寶鼎和拍賣
+  // 2026-12-31 使用者「每款魚只留一個顏色 選漂亮的」：商店只賣這個顏色（0＝第一種、1＝第二種）；已經養的不變
+  const SHOPV = { puffer: 1, shark: 1 };
   // 成長：0 小小魚 → 1 小魚 → 2 中魚 → 3 大魚；有 3 天餵過（中魚→大魚要 9 天，2026-12-22 起）、而且中間沒讓牠餓到躺平，就長大一級；餓到躺平就重新算（不會變小）
   const STAGES = ['小小魚', '小魚', '中魚', '大魚'];
   const SCALE = [0.5, 0.65, 0.82, 1];
@@ -37,6 +40,7 @@ const Tank = (() => {
   const GROW_D = [3, 3, 9], growDays = g => GROW_D[g] || 9;
   // 進化：長成大魚後，再餵飽 30 天、90 天各變身一次（第二次要契機）
   const EVO = {
+    pleco: ['寶石清道夫', '琉璃清道夫王'],
     gold: ['皇家金魚', '黃金龍魚'], clown: ['小丑魚隊長', '彩帶小丑魚王'], angel: ['皇冠神仙魚', '天使神仙魚王'], tang: ['閃電倒吊', '忍者倒吊'],
     puffer: ['刺刺河豚', '河豚大王'], jelly: ['月光水母', '極光水母'], shark: ['大白鯊', '巨齒鯊'], rainbow: ['流星彩虹魚', '宇宙彩虹魚'],
   };
@@ -124,6 +128,8 @@ const Tank = (() => {
     T.fish.forEach(f => { if (f.ft == null) f.ft = Date.now() - Math.max(0, td - (f.fed == null ? td : f.fed)) * 864e5; }); }
   T.fish.forEach(f => { if (f.g == null) f.g = 3; if (!f.col) f.col = [SP[f.sp].c, SP[f.sp].c2]; if (f.st == null) f.st = 0; if (f.e == null) f.e = 0; if (f.ad == null) f.ad = 0; });
   T.dpos = T.dpos || {};
+  T.pl = Array.isArray(T.pl) ? T.pl : [];
+  const allF = () => T.fish.concat(T.pl || []);   // 魚＋清道夫：餵食、長大一起算
   T.box = T.box || [];   // 收納箱（2026-12-19 使用者：靈魚池滿了，可以把魚收起來換別的魚）：收起來的魚不會餓、不會長大
   T.dsz = T.dsz || {}; T.dhue = T.dhue || {};   // 縮放液的大小、彩液的色相（每個裝飾各自存）
   // 魚的商店：一開始只看得到最便宜的 10 種（魚×顏色），買到看得到的最貴那種，再往後開 2 種（2026-12-14 使用者）
@@ -143,7 +149,7 @@ const Tank = (() => {
   const EMPTY_H = 48;
   const full = f => Math.max(0, Math.min(1, 1 - (Date.now() - (f.ft || 0)) / (EMPTY_H * 36e5)));
   const hp = f => full(f) > 0 ? full(f) : 0;               // 0 = 餓到躺在缸底
-  const hungry = () => { autoTick(); return T.fish.filter(f => full(f) < 0.5).length; };   // 首頁顯示「幾條餓了」（自動餵食器開著時先幫忙餵）
+  const hungry = () => { autoTick(); return allF().filter(f => full(f) < 0.5).length; };   // 首頁顯示「幾條餓了」（自動餵食器開著時先幫忙餵）
   // 自動餵食器（2026-12-21 使用者）：花 1 張活動券，台灣日期的「今天」魚只要不是全飽就自動餵飽（靈魚池開著時每 30 秒看一次）；魚照進度長大。
   // 存檔只新增 T.af = 'YYYY-MM-DD'（哪一天有效）、T.afAt = 啟用的時間。隔天就失效，要再用一張券。
   const twDay = (t = Date.now()) => new Date(t + 8 * 36e5).toISOString().slice(0, 10);
@@ -172,8 +178,8 @@ const Tank = (() => {
      今天跑完（跟「今天跑完了」寶箱同一個紀錄：cnnread 存檔的 'dfc:日期'，地圖和今日任務共用）→ 當天免費餵一次，不扣飼料，一天一次。
      用掉就記 T.ff＝那一天；魚都飽就先留著，當天餓一點再進來才用。 */
   const dayDone = () => { try { return !!(JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {})['dfc:' + twDay()]; } catch (e) { return false; } };
-  const freeFeed = () => T.ff !== twDay() && T.fish.length > 0 && dayDone();
-  const canEat = () => T.fish.some(f => full(f) < 0.95);        // 不是全飽就可以餵
+  const freeFeed = () => T.ff !== twDay() && allF().length > 0 && dayDone();
+  const canEat = () => allF().some(f => full(f) < 0.95);        // 不是全飽就可以餵
   const count = () => T.fish.length;
 
   /* ---------------- 魚的圖（原創 SVG，朝右） ---------------- */
@@ -184,6 +190,7 @@ const Tank = (() => {
   };
   // 魚的圖（原創 SVG，朝右）：漸層身體、半透明魚鰭、會擺動的尾巴
   function fishSvg(sp, w = 70, col) {
+    if (sp === 'pleco') return plSvg({}, w);
     const s = col ? { ...SP[sp], c: col[0], c2: col[1] } : SP[sp];
     const h = Math.round(w * 0.62);
     const id = 'f' + sp + s.c.slice(1) + s.c2.slice(1);
@@ -276,6 +283,138 @@ const Tank = (() => {
     return `<svg viewBox="0 0 60 62" width="${w}" height="${Math.round(w * 62 / 60)}" aria-hidden="true">${art}</svg>`;
   }
 
+  const ageTxt = f => `${f.g < 3 ? `${STAGES[f.g]} ${Math.min(growDays(f.g), Math.floor(f.st || 0))}/${growDays(f.g)}天` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${Math.floor(f.ad)}/${EVO_DAYS[f.e]}`) : `👑 ${EVO[f.sp][1]}`}`;
+  /* ---------------- 清道夫（PLC1_20261231 使用者）：養大後在水底慢慢亂游，碰到寶物就收進儲物袋，一隻一天最多 7 顆，收滿就吸在玻璃上打瞌睡 ----------------
+     不佔魚的位置，最多 3 隻；55 萬，養了彩虹魚才買得到。存在 T.pl（跟 T.fish 分開，舊版網頁讀到也不會壞）：每隻多一格 k＝收過哪幾種寶石（背上鑲的）。
+     T.plc = { d: 台灣日期, 每隻的 u: 今天收了幾顆 }：換裝置會加起來（sync.js RULE）。 */
+  const PL_MAX = 3, PL_DAY = 7;
+  const PL_GEM = { clown: ['#ff6f7f', 244, 202, 1], tang: ['#4d8dff', 282, 176, 1.15], gold: ['#ffc02e', 296, 218, 1], jelly: ['#b06bff', 328, 180, 1.3], angel: ['#e8f4ff', 348, 222, 1], puffer: ['#ff9a3c', 312, 100, 1.05] };
+  let plSaw = {};   // 這台存檔裡看到的今天數量（別的分頁也會收）
+  const plCnt = f => { const d = twDay(), s = plSaw.d === d ? +plSaw[f.u] || 0 : 0; return Math.max(s, T.plc && T.plc.d === d ? +T.plc[f.u] || 0 : 0); };
+  const plHungry = f => hp(f) <= 0.25;
+  const plState = f => !hp(f) ? 'down' : plHungry(f) ? 'hungry' : f.g < 3 ? 'young' : plCnt(f) >= PL_DAY ? 'nap' : 'work';
+  const plLab = f => ({ down: '餓到游不動了', hungry: '肚子餓，先餵我', young: '長大後會收寶石', nap: `今天收滿 ${PL_DAY} 顆 💤`, work: `今天收了 ${plCnt(f)}/${PL_DAY} 顆` })[plState(f)];
+  const PL_D = `<linearGradient id="plcG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f4a3a"/><stop offset=".35" stop-color="#2a8a69"/><stop offset=".6" stop-color="#1f6b52"/><stop offset="1" stop-color="#c9f0cf"/></linearGradient><linearGradient id="plcA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#f5c542"/><stop offset="1" stop-color="#c98a12"/></linearGradient>`;
+  function plSvg(k, w) {
+    k = k || {}; const got = Object.keys(PL_GEM).filter(s => k[s]), A = 'stroke="url(#plcA)" stroke-linejoin="round"';
+    const gem = s => { const [c, x, y, z] = PL_GEM[s]; return `<g transform="translate(${x} ${y}) scale(${z})"><path d="M-12 -3L-6 -11H6L12 -3L0 12Z" fill="${c}"/><path d="M-12 -3H12M-6 -11L0 12L6 -11" fill="none" stroke="#fff" stroke-width="1.4" opacity=".8"/></g>`; };
+    const star = [[232, 130, 1, 1.8], [350, 78, 1.3, 2.2], [160, 176, 1, 2.6], [400, 284, 1, 1.5]].slice(0, got.length ? 1 + Math.ceil(got.length / 2) : 0)
+      .map(([x, y, z, d]) => `<g transform="translate(${x} ${y}) scale(${z})"><path class="pl-st" style="animation-duration:${d}s" d="M0 -13Q2 -2 13 0Q2 2 0 13Q-2 2 -13 0Q-2 -2 0 -13Z" fill="#fffbe0"/></g>`).join('');
+    return `<svg class="pl-svg${got.length === 6 ? ' all' : ''}" viewBox="90 52 462 258" width="${w}" height="${Math.round(w * 0.558)}" aria-hidden="true"><defs>${PL_D}</defs>
+      <path class="pl-tail" d="M206 212Q150 140 116 150Q104 158 126 190Q96 206 104 222Q116 232 132 228Q118 262 134 268Q164 268 210 224Z" fill="#2a8a69" stroke-width="8" ${A}/>
+      <path d="M268 140Q262 74 318 66Q344 92 366 124Z" fill="#2a8a69" stroke-width="8" ${A}/>
+      <path d="M190 215C220 120 380 104 450 130C500 148 512 184 506 212C498 262 440 284 370 284C290 284 220 262 190 215Z" fill="url(#plcG)" stroke="#0c3127" stroke-width="5"/>
+      <ellipse class="pl-belly" cx="352" cy="262" rx="104" ry="40" fill="#c9f0cf" stroke="#0c3127" stroke-width="5"/>
+      <path d="M226 182Q300 124 384 132" fill="none" stroke="#d8ffe9" stroke-width="6" stroke-linecap="round" opacity=".55"/>
+      <path d="M214 226Q290 262 380 252" fill="none" stroke="url(#plcA)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 11"/>
+      <g stroke-width="3.5" ${A}>${got.map(gem).join('')}</g>
+      <path d="M496 176Q518 178 536 160V250Q518 234 496 236Q506 206 496 176Z" fill="#f2a99b" stroke="#0c3127" stroke-width="5" stroke-linejoin="round"/>
+      <ellipse class="pl-lip" cx="537" cy="205" rx="8" ry="48" fill="#f7c3b6" stroke-width="5" ${A}/>
+      <path d="M372 238Q340 256 336 298Q378 302 406 256Z" fill="#2a8a69" stroke-width="7" ${A}/><ellipse cx="446" cy="216" rx="18" ry="10" fill="#ff9f9a" opacity=".85"/>
+      <g stroke="#0c3127" stroke-width="5" fill="#fff"><circle cx="468" cy="118" r="29"/><circle cx="410" cy="110" r="34"/></g>
+      <g class="pl-eye"><g fill="#15241f"><circle cx="475" cy="122" r="18"/><circle cx="419" cy="115" r="22"/></g><g fill="#fff"><circle cx="482" cy="114" r="6.5"/><circle cx="428" cy="106" r="8"/><circle cx="412" cy="125" r="4"/></g></g>
+      <g class="pl-shut" stroke="#0c3127" stroke-width="5" fill="#2a8a69"><circle cx="468" cy="118" r="29"/><circle cx="410" cy="110" r="34"/><path d="M448 124Q468 138 488 124M386 117Q410 134 434 117" fill="none" stroke-linecap="round"/></g>
+      ${star}</svg>`;
+  }
+  const plW = f => Math.round(Math.min(innerWidth * 0.36, 76 * 2 * (innerWidth >= 900 ? 1.35 : 1) * SCALE[f.g] * EVO_SCALE[f.e]) * FISH_K);
+  const plHtml = () => T.pl.map((f, i) => `<div class="fk-pl s-${plState(f)} evo${f.e}" data-pl="${i}"><div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
+        <div class="fk-age">${ageTxt(f)}</div><div class="fk-drop pl-lab">${plLab(f)}</div>
+        <div class="fk-body">${f.e ? CROWN : ''}<span class="pl-in">${plSvg(f.k, plW(f))}</span></div></div>`).join('');
+  function plCss() {
+    if (document.getElementById('fkPlCss')) return;
+    const st = document.createElement('style'); st.id = 'fkPlCss';
+    st.textContent = `.fk-pl{position:absolute;left:0;top:0;z-index:2;cursor:pointer;will-change:transform}.fk-pl .fk-body{position:relative}.fk-pl .pl-in,.pl-svg{display:block}
+.pl-tail{transform-box:fill-box;transform-origin:100% 60%;animation:plTail 1.6s ease-in-out infinite}.pl-lip{transform-box:fill-box;transform-origin:center;animation:plLip 1.4s ease-in-out infinite}
+.pl-st{animation:plSt 2s ease-in-out infinite}.pl-svg.all{filter:drop-shadow(0 0 5px rgba(255,236,150,.95))}.pl-shut,.pl-belly{display:none}.s-nap .pl-shut,.s-nap .pl-belly{display:inline}.s-nap .pl-eye{display:none}
+.s-nap .pl-in{animation:plNap 3.4s ease-in-out infinite}.s-nap .pl-tail{animation-duration:4s}.s-down .fk-body{filter:grayscale(.8) brightness(.9);transform:rotate(180deg)!important}.fk-pl .pl-in.yay{animation:plYay .7s ease-out}
+.fk-pl.evo2 .pl-svg{filter:drop-shadow(0 0 7px #ffd43b)}.fk-pl .fk-crown{left:66%;top:-9px}.fk-pl.evo1 .fk-body,.fk-pl.evo2 .fk-body{margin-top:10px}.g-item .pl-svg *{animation:none}
+@keyframes plTail{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}@keyframes plLip{50%{transform:scaleY(.88)}}@keyframes plSt{0%,100%{opacity:.1}50%{opacity:1}}
+@keyframes plNap{50%{transform:scale(1.03,1.07)}}@keyframes plYay{30%{transform:translateY(-12px) rotate(-10deg)}60%{transform:translateY(-3px) rotate(8deg)}80%{transform:translateY(-7px)}}`;
+    document.head.appendChild(st);
+  }
+  const plPos = {};   // 重畫靈魚池時留在原來的地方
+  function plInit(tank) {
+    tank._pl = $$('.fk-pl', tank).map((el, i) => {
+      const f = T.pl[+el.dataset.pl], o = { el, f, i, w: el.offsetWidth, h: el.offsetHeight, b: el.querySelector('.fk-body'), dir: Math.random() < 0.5 ? 1 : -1, cd: 0, wait: 0, zz: 0, st: '' };
+      const p = plPos[f.u]; o.face = o.dir;
+      if (p) { [o.x, o.y, o.dir, o.face] = p; } else { o.x = 10 + Math.random() * Math.max(1, tank.clientWidth - o.w - 20); o.y = tank.clientHeight - o.h - 14 - Math.random() * 40; }
+      plGo(tank, o); return o;
+    });
+  }
+  // 下一個要去的地方：水底一條帶子裡亂選，不看寶石在哪裡（使用者「隨機」）；還小的有時候去玻璃上吃藻類
+  function plGo(tank, o) {
+    const W = tank.clientWidth, H = tank.clientHeight, low = H - o.h - 14;
+    o.wall = o.f.g < 3 && Math.random() < 0.3 ? (Math.random() < 0.5 ? 1 : -1) : 0;
+    o.tx = o.wall ? (o.wall > 0 ? W - o.w + 2 : -2) : 4 + Math.random() * Math.max(1, W - o.w - 8);
+    o.ty = low - Math.random() * Math.min(110, H * 0.16);
+  }
+  function plStep(tank, now) {
+    const L = tank._pl || []; if (!L.length) return;
+    const W = tank.clientWidth, H = tank.clientHeight, dt = Math.min(3, (now - (tank._plT || now)) / 16.7); tank._plT = now;
+    for (const o of L) {
+      const f = o.f, low = H - o.h - 14;
+      if (!o.chk || now - o.chk > 1000) {   // 每秒看一次：餓了、收滿、過了午夜
+        o.chk = now; const s = plState(f), lab = o.el.querySelector('.pl-lab'), t = plLab(f);
+        if (s !== o.st) { if (o.st) { o.wait = 0; plGo(tank, o); } o.st = s; o.el.className = `fk-pl s-${s} evo${f.e}`; }
+        if (lab.dataset.t !== t) { lab.dataset.t = t; lab.textContent = t; }
+      }
+      if (o.st === 'nap') { o.wall = o.i % 2 ? -1 : 1; o.tx = o.wall > 0 ? W - o.w + 2 : -2; o.ty = Math.max(90, Math.min(low, H * (o.i === 2 ? 0.27 : 0.68) - o.h / 2)); }
+      if (o.st === 'down') o.y += (low + 6 - o.y) * 0.03 * dt;
+      else if (o.wait > now) { /* 停一下 */ }
+      else {
+        o.tx = Math.max(-2, Math.min(W - o.w + 2, o.tx)); o.ty = Math.max(0, Math.min(low + 6, o.ty));   // 手機轉向、畫面變矮：目標跟著移進來
+        const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy), v = 0.42 * dt * (f.e ? 1.2 : 1) * (o.st === 'nap' ? 1.8 : o.st === 'hungry' ? 0.5 : 1);
+        if (d <= v + 0.5) {
+          o.x = o.tx; o.y = o.ty;
+          if (o.wall) o.dir = o.wall;
+          if (o.st === 'nap') { if (now > o.zz) { o.zz = now + 3600; fx(o.x + o.w * (o.wall > 0 ? 0.6 : 0.3), o.y + 10, ['💤']); } }
+          else if (!o.wall) { o.wait = now + 300 + Math.random() * 1500; plGo(tank, o); }
+          else if (!o.next) { o.wait = now + 5000; o.next = 1; }   // 在玻璃上停 5 秒
+        } else { o.x += dx / d * v; o.y += dy / d * v; if (Math.abs(dx) > 2) o.dir = dx > 0 ? 1 : -1; }
+      }
+      if (o.next && o.wait <= now) { o.next = 0; plGo(tank, o); }
+      o.x = Math.max(-2, Math.min(W - o.w + 2, o.x)); o.y = Math.max(0, Math.min(low + 6, o.y));
+      o.face += (o.dir - o.face) * Math.min(1, 0.08 * dt);
+      o.el.style.transform = `translate(${o.x.toFixed(1)}px, ${o.y.toFixed(1)}px)`;
+      if (o.st !== 'down') o.b.style.transform = `perspective(500px) rotateY(${((1 - o.face) * 90).toFixed(1)}deg)`;
+      plPos[f.u] = [o.x, o.y, o.dir, o.face];
+      if (o.st === 'work' && now > o.cd) {   // 身體真的碰到才收，一次一顆
+        const l = o.x + o.w * 0.08, r = o.x + o.w * 0.92, t = o.y + o.b.offsetTop + o.b.offsetHeight * 0.2, b = o.y + o.h;
+        for (const g of $$('.fk-gem', tank)) {
+          if (g.classList.contains('new') && now - (tank._plT0 = tank._plT0 || now) < 1300) continue;   // 還在往下掉
+          const x = g.offsetLeft + 8, y = g.offsetTop + 8, s = 24;
+          if (x + s > l && x < r && y + s > t && y < b) { o.cd = now + 1400; plEat(tank, o, g); break; }
+        }
+      }
+    }
+  }
+  function plEat(tank, o, el) {
+    const f = o.f, d = twDay(), g = T.floor.find(z => z.id === +el.dataset.id); if (!g) return;
+    let D = null; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* */ }
+    if (D && Array.isArray(D.floor) && !D.floor.some(z => z.id === g.id)) { el.remove(); return; }   // 別的分頁已經收走了：不再算一次
+    if (D && D.plc && D.plc.d === d) plSaw = { ...D.plc };
+    if (plCnt(f) >= PL_DAY) { o.chk = 0; return; }
+    T.plc = { ...(T.plc && T.plc.d === d ? T.plc : {}), d }; T.plc[f.u] = (+T.plc[f.u] || 0) + 1;
+    if (plSaw.d === d) plSaw[f.u] = (+plSaw[f.u] || 0) + 1;
+    const fresh = PL_GEM[g.sp] && !(f.k && f.k[g.sp]); if (fresh) f.k = { ...(f.k || {}), [g.sp]: 1 };
+    pickGem(el, true);
+    const box = o.el.querySelector('.pl-in');
+    if (fresh) box.innerHTML = plSvg(f.k, plW(f));
+    box.classList.remove('yay'); void box.offsetWidth; box.classList.add('yay'); setTimeout(() => box.classList.remove('yay'), 750);
+    fx(o.x + o.w * 0.45, o.y, fresh ? ['✨', '💖', '✨'] : ['💖']);
+    if (canHear()) tone2([[1319, 0, 0.09], [1760, 0.08, 0.09], [2217, 0.16, 0.1], [2637, 0.24, 0.35], [3520, 0.3, 0.3]]);
+    const n = plCnt(f), all = Object.keys(PL_GEM).every(s => f.k && f.k[s]);
+    if (fresh && all) toast('💎 清道夫收齊六種寶石，全身珠光寶氣！', 2600);
+    else if (fresh) say(o.x + o.w / 2, o.y, `背上多了${GEM[g.sp][0]}！`);   // 用泡泡說，不用下面的提示框（會擋住水底）
+    else if (n >= PL_DAY) say(o.x + o.w / 2, o.y, '吃飽了，去睡一下～');
+    o.chk = 0;
+  }
+  function plPoke(tank, i) {
+    const o = (tank._pl || [])[i]; if (!o) return; const s = plState(o.f), x = o.x + o.w / 2, y = o.y;
+    say(x, y, { down: '好餓…動不了…', hungry: '肚子好餓～', young: '我還小，先吃藻類～', nap: '吃飽了…呼嚕…', work: '找寶石中～' }[s]);
+    fx(x, y, [{ down: '💤', hungry: '🍤', young: '🌿', nap: '💤', work: '✨' }[s]]); blip(s === 'nap' || s === 'down' ? 240 : 620);
+  }
+
   /* ---------------- 我的靈魚池 ---------------- */
   let raf = 0, curBack = null;
   function show(back, noAuto) {
@@ -285,7 +424,7 @@ const Tank = (() => {
     const col = CL[T.color] || COLORS[0];
     const fishHtml = T.fish.map((f, i) => `<div class="fk-fish ${hp(f) ? '' : 'down'} evo${f.e} ${f.sp === 'jelly' && T.color === 'night' ? 'nightglow' : ''}" data-i="${i}">
         <div class="fk-hp"><i style="width:${Math.round(full(f) * 100)}%"></i></div>
-        <div class="fk-age">${f.g < 3 ? `${STAGES[f.g]} ${Math.min(growDays(f.g), Math.floor(f.st || 0))}/${growDays(f.g)}天` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${Math.floor(f.ad)}/${EVO_DAYS[f.e]}`) : `👑 ${EVO[f.sp][1]}`}</div>
+        <div class="fk-age">${ageTxt(f)}</div>
         <div class="fk-drop">吐 ${dropIcons(f.sp)}${f.g >= 3 ? ` <span class="fk-dc">再 ${DROP_DAYS - (f.dc || 0)} 天產寶</span>` : ''}</div>
         <div class="fk-body">${f.e ? CROWN : ''}${fishSvg(f.sp, Math.round(Math.min(innerWidth * 0.36, (f.sp === 'shark' || f.sp === 'rainbow' ? 84 : 68) * 2 * (innerWidth >= 900 ? 1.35 : 1) * SCALE[f.g] * EVO_SCALE[f.e]) * FISH_K), f.col)}</div></div>`).join('');
     const gemHtml = T.floor.map(g => `<div class="fk-gem ${g.n ? 'new' : ''}" data-id="${g.id}" style="left:${g.x}%">${g.k ? dropIcon(g, 24) : gemSvg(g.sp)}</div>`).join('');
@@ -301,19 +440,20 @@ const Tank = (() => {
         ${decorHtml}
         ${gemHtml}
         ${fishHtml}
+        ${plHtml()}
         ${T.up.includes('bubbles') ? '<div class="fk-machine"></div>' : ''}
         ${afOn() ? FEEDER : ''}
         ${hgOn() ? `<div class="fk-hgfx" aria-hidden="true"><i></i><i></i><i></i></div><button class="fk-hgt" id="fkHgT" type="button">${hgBadge()}</button>` : ''}
         <div class="fk-sand"></div>
         <div id="fkFx"></div>
-        ${T.fish.length ? '' : '<div class="fk-empty">靈魚池還是空的～<br>去「靈魚池商店」買第一條魚吧！</div>'}
+        ${allF().length ? '' : '<div class="fk-empty">靈魚池還是空的～<br>去「靈魚池商店」買第一條魚吧！</div>'}
         ${EVENTS.length ? '<button class="fk-event" id="fkEvent" aria-label="活動">🎉<span>活動</span></button>' : ''}
       </div>
       <div class="fk-bar">
         <button class="fk-mini fk-back" id="gBack">${window.RET_LABEL || '← 返回'}</button>
         <span class="fk-sp"><span class="fk-gems" id="fkGems">${gemBar()}</span></span>
         <span class="fk-btns"><!-- TANKBAR20261227 放不下時整排換到下一行 -->
-        <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>${freeFeed() ? '🎁 免費餵魚' : '🍤 餵魚 ' + T.food}</button>
+        <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${allF().length ? '' : 'disabled'}>${freeFeed() ? '🎁 免費餵魚' : '🍤 餵魚 ' + T.food}</button>
         ${T.spring ? `<button class="fk-mini" id="fkSpring" ${T.fish.length ? '' : 'disabled'}>💧 靈泉 ${T.spring}</button>` : ''}
         ${hgLeft() > 0 ? `<button class="fk-mini fk-hgb" id="fkHg" ${T.fish.length ? '' : 'disabled'}>⌛ 撒一份光陰沙（${hgLeft()}）</button>` : ''}
         ${canEdit ? '<button class="fk-mini" id="fkEdit">🛠️ 布置</button>' : ''}
@@ -331,7 +471,7 @@ const Tank = (() => {
     const spb = document.getElementById('fkSpring'); if (spb) spb.onclick = useSpring;
     const hgb = document.getElementById('fkHg'); if (hgb) hgb.onclick = useHg;
     const hgt = document.getElementById('fkHgT'); if (hgt) hgt.onclick = () => { const e = hgEnds(); if (e.length) toast(`⌛ 光陰沙加速中：${e.length} 份一起，魚長大 ×${hgSum(e.length)}。${e.length > 1 ? '每份還有 ' + e.map(hgLeftTxt).join('、') : '還有 ' + hgLeftTxt(e[0])}。每份對每條魚算一次`, 4200); };
-    hgCss(); hgWatch();
+    hgCss(); hgWatch(); plCss();
     if (+T.cp > 0 && !music) { const c = T.cp; setTimeout(() => {   // 上次音樂會沒放完就關掉了：補吐一次（別的分頁已經吐過就不再吐）
       if (T.cp !== c || music || !document.getElementById('fkTank')) return;
       let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* */ }
@@ -340,6 +480,7 @@ const Tank = (() => {
     }, Math.min(26000, Math.max(900, 26000 - (Date.now() - c)))); }
     $$('.fk-fish').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); poke(+el.dataset.i, el); }));
     $$('.fk-decor').forEach(el => dragDecor(el));
+    $$('.fk-pl').forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); plPoke($('#fkTank'), +el.dataset.pl); }));
     const eb = document.getElementById('fkEdit');
     if (eb) eb.onclick = () => { editOn = !editOn; editSel = null; $('#fkTank').classList.toggle('editing', editOn); eb.classList.toggle('glow', editOn); paintEdit(); };
     editOn = false; editSel = null;
@@ -533,6 +674,7 @@ const Tank = (() => {
       o.tx = bx; o.ty = by;
     };
     tank._fish = st;
+    plInit(tank);
     const tick = now => {
       if (!document.body.contains(tank)) return stop();
       if (now - obsT > 500) { obsT = now; readTop(); readObs(); }
@@ -600,6 +742,7 @@ const Tank = (() => {
         o.el.style.transform = `translate(${o.x}px, ${o.y}px)`;
         o.b.style.transform = `rotate(${tilt.toFixed(1)}deg) perspective(500px) rotateY(${((1 - o.face) * 90).toFixed(1)}deg)`;
       }
+      try { plStep(tank, now); } catch (e) { console.warn('pleco', e); }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -660,7 +803,7 @@ const Tank = (() => {
   }
   // 靈魚池上方：撿到的寶石，每一種一個圖案＋數量
   const gemBar = () => SPECIES.filter(sp => T.gems[sp.id]).map(sp => `<span class="fk-gemc" title="${sp.n}">${gemSvg(sp.id, 18)}<b>${T.gems[sp.id]}</b></span>`).join('');
-  function pickGem(el) {
+  function pickGem(el, quiet) {   // quiet：清道夫收的，聲音另外放
     const id = +el.dataset.id, g = T.floor.find(z => z.id === id);
     if (!g) return;
     T.floor = T.floor.filter(z => z.id !== id);
@@ -674,7 +817,7 @@ const Tank = (() => {
       if (TGEM[g.sp]) fx(r.left - t.left, r.top - t.top - 40, [`+1 ${GEM[g.sp][0]}`]);   // 寶石那行放高一點，兩行不會疊在一起（12-25）
       if (TGEM[g.sp]) { const gb = $('#fkGems'); if (gb) gb.innerHTML = gemBar(); }
       el.remove();
-      if (g.k === 'coin') tone2([[1568, 0, 0.07], [2093, 0.07, 0.18]]); else tone2([[1319, 0, 0.1], [1760, 0.1, 0.12], [2637, 0.22, 0.3]]);
+      if (quiet) { /* */ } else if (g.k === 'coin') tone2([[1568, 0, 0.07], [2093, 0.07, 0.18]]); else tone2([[1319, 0, 0.1], [1760, 0.1, 0.12], [2637, 0.22, 0.3]]);
       if (Game.hud) Game.hud();
       return;
     }
@@ -685,7 +828,7 @@ const Tank = (() => {
     fx(r.left - t.left, r.top - t.top - 10, ['✨', '💎']);
     el.remove();
     const gb = $('#fkGems'); if (gb) { gb.innerHTML = gemBar(); const c = gb.querySelector(`[title="${SP[g.sp].n}"]`); if (c) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
-    tone2([[988, 0, 0.08], [1319, 0.08, 0.15]]);
+    if (!quiet) tone2([[988, 0, 0.08], [1319, 0.08, 0.15]]);
   }
   // 裝飾可以用手指或滑鼠拖到喜歡的位置；只是點一下（沒拖動）就照舊會動一下
   function dragDecor(el) {
@@ -765,7 +908,7 @@ const Tank = (() => {
         if (f.e < 1 && f.ad >= EVO_DAYS[0]) { f.e++; out.evolved.push(f); }
         // 2026-12-22 使用者：成魚改成每 3 個「有餵飽的日子」才掉一次（f.dc＝累積幾天，新欄位；舊魚從 0 開始算）；躺平那天不算
         let drop = false; if (alive) { f.dc = (f.dc || 0) + 1; if (f.dc >= DROP_DAYS) { f.dc = 0; drop = true; } }
-        if (drop) for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); out.gems++; }
+        if (drop && f.sp !== 'pleco') for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); out.gems++; }
       }
       f.st = alive ? (f.st || 0) + inc : 1;   // 沒有餓到躺平就算連續
       f.ld = day;
@@ -780,17 +923,17 @@ const Tank = (() => {
   }
   // 自動餵食器：有效的那一天裡，魚一變餓（半飽）就算那一刻被餵了（網站沒開著也一樣，下次打開時補算）
   function autoTick() {
-    if (!T.af || !T.fish.length) return null;
+    if (!T.af || !allF().length) return null;
     const s = Date.parse(T.af + 'T00:00:00+08:00'), e = s + 864e5, now = Date.now(), half = EMPTY_H * 36e5 / 2;
     if (!(s > 0)) return null;
     const out = { grown: [], evolved: [], gems: 0, n: 0 }, got = new Set();
-    T.fish.forEach(f => {   // 網站沒開著時：補算魚變半飽的那一刻被餵了
+    allF().forEach(f => {   // 網站沒開著時：補算魚變半飽的那一刻被餵了
       const h = (f.ft || 0) + half, t = Math.max(h, s, T.afAt || 0);
       if (h < e && t <= now) { feedFish(f, t, out); got.add(f); }
     });
     // 2026-12-21 使用者「自動餵食器 是不是應該能餵就要餵了 我剛進去魚沒有全飽」：有效的那天，只要不是全飽（跟手動「能餵」一樣 < 95%）就馬上餵到全飽。
     //   長大／掉寶照 feedFish 原本「一天第一次餵才算」，多餵幾次不會多長大、多掉寶；不扣飼料
-    if (now >= s && now < e) T.fish.forEach(f => { if (full(f) < 0.95) { feedFish(f, now, out); got.add(f); } });
+    if (now >= s && now < e) allF().forEach(f => { if (full(f) < 0.95) { feedFish(f, now, out); got.add(f); } });
     out.n = got.size;
     if (!out.n) return null;
     save();
@@ -798,7 +941,7 @@ const Tank = (() => {
   }
 
   function feed() {
-    if (!T.fish.length) return;
+    if (!allF().length) return;
     const free = freeFeed();   // RBF1_20261230
     if (!free && T.food <= 0) {
       if (confirm('飼料吃完了！要去「靈魚池商店」買飼料嗎？')) { stop(); const back = $('#gBack').onclick; showShop(() => show(() => back && back())); }
@@ -808,7 +951,7 @@ const Tank = (() => {
     if (free) T.ff = twDay(); else T.food--;
     { const b = document.getElementById('fkFeed'); if (b) b.textContent = '🍤 餵魚 ' + T.food; }
     const out = { grown: [], evolved: [], gems: 0 }, now = Date.now();
-    T.fish.forEach(f => feedFish(f, now, out));
+    allF().forEach(f => feedFish(f, now, out));
     save();
     // 飼料從上面掉下來，魚游過去吃
     const tank = $('#fkTank');
@@ -829,7 +972,8 @@ const Tank = (() => {
     {
       // 重畫生命條，躺著的魚起來游
       $$('.fk-fish', tank).forEach(el => { const f = T.fish[+el.dataset.i]; if (!f) return; if (hp(f)) el.classList.remove('down'); el.querySelectorAll('.fk-hp i').forEach(i => (i.style.width = Math.round(full(f) * 100) + '%')); });
-      $$('.fk-fish', tank).forEach(el => { const r = el.getBoundingClientRect(), tr = tank.getBoundingClientRect(); fx(r.left - tr.left + 30, r.top - tr.top, ['💗']); });
+      $$('.fk-pl', tank).forEach(el => { const f = T.pl[+el.dataset.pl], i = el.querySelector('.fk-hp i'); if (f && i) i.style.width = Math.round(full(f) * 100) + '%'; });
+      $$('.fk-fish, .fk-pl', tank).forEach(el => { const r = el.getBoundingClientRect(), tr = tank.getBoundingClientRect(); fx(r.left - tr.left + 30, r.top - tr.top, ['💗']); });
       const s = document.querySelector('.fk-status');
       if (s) s.innerHTML = `😊 魚都吃飽了！<span>飼料：<b>${T.food}</b> 份</span><span>魚：${T.fish.length} / ${MAX_FISH}</span>`;
       // 長大了：重畫靈魚池並慶祝；沒長大也更新進度點點
@@ -980,22 +1124,22 @@ const Tank = (() => {
   function evoRite(list, done) {   // 二階進化儀式（一條一條）
     if (!list.length) return done && done();
     const f = list[0], d = document.createElement('div'); d.className = 'fk-evo';
-    d.innerHTML = `<div class="fk-evo-f">${CROWN.replace('width="18" height="13"', 'width="54" height="39"')}<br>${fishSvg(f.sp, Math.min(220, innerWidth * 0.55), f.col)}</div>
-      <h2>${SP[f.sp].n}進化成「${EVO[f.sp][1]}」！</h2><p>光陰沙落進水裡，靈氣終於找到了出口。</p><p class="small" style="opacity:.75">（二階進化：每次吐的寶物更多）</p><button type="button">太好了！</button>`;
+    d.innerHTML = `<div class="fk-evo-f">${CROWN.replace('width="18" height="13"', 'width="54" height="39"')}<br>${f.sp === 'pleco' ? plSvg(f.k, Math.min(220, innerWidth * 0.55)) : fishSvg(f.sp, Math.min(220, innerWidth * 0.55), f.col)}</div>
+      <h2>${SP[f.sp].n}進化成「${EVO[f.sp][1]}」！</h2><p>光陰沙落進水裡，靈氣終於找到了出口。</p>${f.sp === 'pleco' ? '' : '<p class="small" style="opacity:.75">（二階進化：每次吐的寶物更多）</p>'}<button type="button">太好了！</button>`;
     document.body.appendChild(d);
     try { tone2([[523, 0, 0.14], [659, 0.14, 0.14], [784, 0.28, 0.14], [1047, 0.42, 0.18], [1319, 0.6, 0.4]]); } catch (e) { /* */ }
     const t0 = Date.now();
     d.onclick = () => { if (Date.now() - t0 < 900) return; d.remove(); evoRite(list.slice(1), done); };
   }
   function useHg() {
-    if (!T.fish.length || hgLeft() <= 0) return;
+    if (!allF().length || hgLeft() <= 0) return;
     const n0 = hgEnds().length, x = hgSum(n0 + 1);
     if (!confirm(`要撒一份「光陰沙」到靈魚池嗎？\n${n0 ? `現在 ${n0} 份、長大 ×${hgSum(n0)}，再撒一份變成 ×${x}。` : `整缸的魚長大 ×${x}。`}\n每份各算 24 小時，每條魚算一次：今天或明天餵魚、魚長大的時候算進去。\n還在等「契機」的魚會馬上進化。（還有 ${hgLeft()} 份）`)) return;
     if (!(typeof Game !== 'undefined' && Game.useHg && Game.useHg())) { toast('光陰沙不夠了'); return; }
     const now = Date.now();
     T.hgd = [...hgAll().filter(d => +d.s > now - 5 * 864e5), { id: 'h' + now.toString(36) + Math.random().toString(36).slice(2, 6), s: now }];   // 過期很久的順便清掉
-    T.fish.concat(T.box || []).forEach(f => { if (f.hgc) f.hgc = Object.fromEntries(Object.entries(f.hgc).filter(([k]) => T.hgd.some(d => d.id === k))); });
-    const evo = T.fish.filter(f => f.g >= 3 && f.e === 1 && (f.ad || 0) >= EVO_DAYS[1]);
+    allF().concat(T.box || []).forEach(f => { if (f.hgc) f.hgc = Object.fromEntries(Object.entries(f.hgc).filter(([k]) => T.hgd.some(d => d.id === k))); });
+    const evo = allF().filter(f => f.g >= 3 && f.e === 1 && (f.ad || 0) >= EVO_DAYS[1]);
     evo.forEach(f => { f.e = 2; });
     save();
     const tank = document.getElementById('fkTank');
@@ -1015,9 +1159,9 @@ const Tank = (() => {
     if (!confirm(`要滴一滴「上古靈泉」到水裡嗎？\n還在長大的魚會長大一級，大魚會馬上吐一次寶物。（還有 ${T.spring} 滴）`)) return;
     T.spring--;
     const grown = []; let gems = 0;
-    T.fish.forEach(f => {
+    allF().forEach(f => {
       if (f.g < 3) { f.g++; f.st = 0; grown.push(f); }
-      else for (let k = 0; k <= (f.e || 0) && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); gems++; }
+      else if (f.sp !== 'pleco') for (let k = 0; k <= (f.e || 0) && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); gems++; }
     });
     save();
     const tank = $('#fkTank');
@@ -1031,6 +1175,12 @@ const Tank = (() => {
   }
 
   /* ---------------- 靈魚池商店 ---------------- */
+  // 清道夫：養了彩虹魚（靈魚池或收納箱）才賣，最多 3 隻
+  const plOpen = () => T.pl.length > 0 || T.fish.concat(T.box).some(f => f.sp === 'rainbow');
+  const plShop = () => { const s = SP.pleco, on = plOpen(), n = T.pl.length, can = Game.canPay(s.p); plCss();
+    return `<div class="g-item${on ? '' : ' fk-locked'}"><div class="g-item-pic fk-pic">${plSvg(on ? { gold: 1, clown: 1, angel: 1, tang: 1, puffer: 1, jelly: 1 } : {}, 46)}</div>
+        <div class="g-item-txt"><b>${s.n}</b><span class="muted">${on ? `長大後在水底巡邏，碰到寶物就幫你收，每隻一天最多 ${PL_DAY} 顆。收到新寶石，背上就多鑲一顆。不佔魚的位置，最多 ${PL_MAX} 隻。<br>進化：${EVO.pleco[0]} → ${EVO.pleco[1]}（游得快一點）` : '會幫你收寶石的魚。還沒解鎖：先養一條彩虹魚，就能買'}</span><span class="g-price">💰 ${fmt(s.p)}${n ? `　（養了 ${n} / ${PL_MAX} 隻）` : ''}</span></div>
+        ${!on ? '' : n >= PL_MAX ? '<button class="btn ghost small-btn" disabled>養滿了</button>' : `<button class="btn primary small-btn" data-buy="pleco" ${can ? '' : 'disabled'}>${can ? '購買' : Game.lack(s.p)}</button>`}</div>`; };
   function showShop(back, tab) {
     tab = tab || 'fish';
     const TABS = { fish: '🐟 魚', food: '🍤 飼料', decor: '🐚 裝飾', tank: '✨ 升級', gems: '💎 寶石・靈石' };
@@ -1038,12 +1188,12 @@ const Tank = (() => {
     const btn = (key, price, owned, label) => owned ? `<button class="btn ghost small-btn" disabled>${label || '已擁有'}</button>`
       : `<button class="btn primary small-btn" data-buy="${key}" ${Game.canPay(price) ? '' : 'disabled'}>${Game.canPay(price) ? '購買' : Game.lack(price)}</button>`;
     if (tab === 'fish') rows = (T.fish.length >= MAX_FISH ? `<p class="small" style="margin:0 0 4px;color:#d9480f;font-weight:700">靈魚池滿了（${MAX_FISH} 條）：現在買的魚會先放進「📦 收納箱」，到靈魚池按「📦 收納」就能換進去。</p>` : '') + '<p class="muted small" style="margin:0 0 4px">買來的是「小小魚」，有 3 天餵過、中間沒讓牠餓到躺在缸底，就會長大一級；中魚要 9 天才變成大魚（成魚）（大約 15 天）；成魚每餵飽 3 天吐一次寶物喔！魚每小時都會餓一點，紅線越短代表越餓。</p>'
-      + SHOPFISH.map(({ sp: s, v, vi }, i) => { const have = T.fish.filter(f => f.sp === s.id && f.col && f.col[0] === v.c).length;
+      + SHOPFISH.map(({ sp: s, v, vi }, i) => { if (vi !== (SHOPV[s.id] || 0)) return ''; const have = T.fish.filter(f => f.sp === s.id).length;
         if (i >= T.unl) return `<div class="g-item fk-locked"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, ['#b9bec7', '#d5d9e0'])}<span class="fk-q">？</span></div>
-        <div class="g-item-txt"><b>？？？</b><span class="muted">還沒解鎖：先買到上面最貴的魚，就會再開放兩種</span></div></div>`;
+        <div class="g-item-txt"><b>？？？</b><span class="muted">還沒解鎖：先買到上面最貴的魚，就會再開放一種</span></div></div>`;
         return `<div class="g-item"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, [v.c, v.c2])}</div>
         <div class="g-item-txt"><b>${s.n}（${v.n}）</b><span class="muted">吐：${dropText(s.id)} ${dropIcons(s.id, 14)}<br>能力：${ABIL[s.id]}<br>進化：${EVO[s.id][0]} → ${EVO[s.id][1]}（第二次進化還缺一個契機）</span><span class="g-price">💰 ${fmt(s.p)}${have ? `　（缸裡有 ${have} 條）` : ''}</span></div>
-        ${btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('');
+        ${btn('fish:' + s.id + ':' + vi, s.p, false)}</div>`; }).join('') + plShop();
     else if (tab === 'food') rows = `<div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">🍤</div>
         <div class="g-item-txt"><b>${FOOD.n}</b><span class="muted">一份可以把整缸的魚餵飽一次</span><span class="g-price">💰 ${fmt(FOOD.p)}　（現在有 ${T.food} 份）</span></div>${btn('food', FOOD.p, false)}</div>
         <div class="g-item"><div class="g-item-pic fk-pic" style="font-size:30px">💧</div>
@@ -1096,7 +1246,8 @@ const Tank = (() => {
     };
     $$('[data-buy]').forEach(b => (b.onclick = () => {
       const [kind, id, vi] = b.dataset.buy.split(':');
-      const item = kind === 'fish' ? SP[id] : kind === 'decor' ? DC[id] : kind === 'color' ? CL[id] : kind === 'up' ? UPGRADES.find(u => u.id === id) : FOOD;
+      if (kind === 'pleco' && (!plOpen() || T.pl.length >= PL_MAX)) return;
+      const item = kind === 'pleco' ? SP.pleco : kind === 'fish' ? SP[id] : kind === 'decor' ? DC[id] : kind === 'color' ? CL[id] : kind === 'up' ? UPGRADES.find(u => u.id === id) : FOOD;
       const v = kind === 'fish' ? SP[id].vs[+vi || 0] : null;
       const label = v ? `${item.n}（${v.n}）` : item.n;
       if (!confirm(`要花 ${fmt(item.p)} 金幣買「${label}」嗎？`)) return;
@@ -1108,13 +1259,14 @@ const Tank = (() => {
         const topP = SHOPFISH[T.unl - 1].sp.p;   // 買到看得到的最貴那種：再開 2 種
         if (item.p >= topP && T.unl < SHOPFISH.length) { opened = Math.min(2, SHOPFISH.length - T.unl); T.unl += opened; }
       }
+      else if (kind === 'pleco') T.pl.push({ sp: 'pleco', g: 0, st: 0, e: 0, ad: 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq, u: uid(), k: {} });
       else if (kind === 'decor') T.decor.push(id);
       else if (kind === 'color') { T.colors.push(id); T.color = id; }
       else if (kind === 'up') T.up.push(id);
       else T.food += FOOD.portions;
       save();
       tone2([[523, 0, 0.1], [784, 0.1, 0.1], [1047, 0.2, 0.25]]);
-      toast(kind === 'fish' ? `${label}小小魚${toBox ? '放進收納箱了（靈魚池滿了）' : '住進你的靈魚池了'}！${opened ? `商店解鎖了 ${opened} 種新的魚！` : ''}` : kind === 'food' ? `買了 ${FOOD.portions} 份飼料` : `買到「${item.n}」！`);
+      toast(kind === 'fish' ? `${label}小小魚${toBox ? '放進收納箱了（靈魚池滿了）' : '住進你的靈魚池了'}！${opened ? `商店解鎖了 ${Math.ceil(opened / 2)} 種新的魚！` : ''}` : kind === 'pleco' ? '清道夫住進你的靈魚池了！養大後會幫你收寶石' : kind === 'food' ? `買了 ${FOOD.portions} 份飼料` : `買到「${item.n}」！`);
       showShop(back, tab);
     }));
   }
@@ -1171,7 +1323,7 @@ const Tank = (() => {
     return null;
   }
   function putFish(o) {
-    if (!o || !SP[o.sp]) return false;
+    if (!o || !SP[o.sp] || o.sp === 'pleco') return false;
     (T.fish.length >= MAX_FISH ? T.box : T.fish).push({ sp: o.sp, col: Array.isArray(o.col) ? o.col.slice(0, 2) : [SP[o.sp].c, SP[o.sp].c2], g: Math.max(0, Math.min(3, +o.g || 0)), st: +o.st || 0, e: +o.e || 0, ld: today(), fed: today(), ft: Date.now(), n: ++T.seq, u: uid() });
     save(); return true;
   }
