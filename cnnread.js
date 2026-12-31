@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=sm1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=bp1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -1494,6 +1494,7 @@ window.ZHP = window.ZHP || (() => {
       const st = x.k + 2, nk = st + (late ? 'L' : '');
       if (!b || b.stage !== st || b.late !== late) { b = { date: '', stage: st, ids: [], late }; due.push(b); }
       const g = no[nk] = no[nk] == null ? 0 : no[nk] + 1;
+      if (x.k === RV_N - 1 && ids.some(w => C.get(w)[1] !== t)) for (let i = ids.length - 1; i >= 0; i--) if (C.get(ids[i])[1] === t) ids.splice(i, 1);   // BP1 大丹爐做掉一部分的組：只剩沒做的字
       b.ids.push(...ids);
       groups.push({ b, g, ids, done: ids.every(w => C.get(w)[1] === t), rv: { id: 'w', k: x.k, due: x.u } });
     }
@@ -1841,7 +1842,8 @@ window.ZHP = window.ZHP || (() => {
     const ws = wcSkN(s, t);
     if (R.length + ws <= cap && !Object.keys(s.rvx || {}).length) return out;
     const sk = new Set(); for (const [id, x] of Object.entries(s.rvx || {})) if (x && (((x.s || []).includes(t)) || (x.e && +x.e[0] && ymd(new Date(+x.e[1])) === t))) sk.add(id);   // 今天跳過／標太簡單的組也算今天的量（2026-12-22 實測回饋），不從之後補進來
-    let used = R.filter(g => g.done).length + sk.size + ws;
+    const bx = new Set(bpDay(s).x);   // BP1 大丹爐多做掉的（本來今天排不到的第五次）不佔今天的上限，今天該做的第二～四次照樣排
+    let used = R.filter(g => g.done && !g.ids.every(w => bx.has(w))).length + sk.size + ws;
     const drop = new Set();
     for (const g of R) { if (g.done) continue; if (used < cap) used++; else drop.add(g); }
     if (!drop.size) return out;
@@ -1887,6 +1889,68 @@ window.ZHP = window.ZHP || (() => {
     const s = load(), v = +s.rvcap || 0;
     return v > 0 && v < rvAuto(s) ? `<p class="cnr-capw" id="cnrCapW">⚠️ 照現在的新字量（每天 ~${goalN(s) * SIZE} 字），每天要複習大約 ${rvAuto(s)} 組，上限 ${v} 組會越堆越多。建議少加新字或調高上限。</p>` : '';
   }
+  /* BP1_20270101 大丹爐（使用者 1/1「設一個大單爐 把第5次的累計的全放在一起一起練完 讓大家可以快速度把字全部點完」）
+     到期、還沒做的第五次（最後一次）複習全部放進來，不受「每天複習上限」限制；一爐 10 個字，一爐接一爐。
+     一個字配對成功就算這個字的第五次做完（wcMark，跟一般複習同一個紀錄），每 10 個存一次；中途離開，配好的算、沒配的留著。
+     金幣跟一般中翻英同一筆（'cnr:字:listen'，不會拿兩次）；今天分好的組（s.wct）整組都做完，那一組才算練完 1 組（剩幾個字的組，之後做完才算，不會算兩次）。
+     存檔 s.bp＝{ d: 日期, n: 給過幾組, x: 今天本來排不到、多做掉的字 }：同一天兩台取聯集 */
+  const BP_MIN = 10;
+  const bpDay = s => { const o = s.bp; return o && o.d === ymd() && Array.isArray(o.x) ? o : { d: ymd(), n: 0, x: [] }; };
+  function bpDue(s) {   // 到期、還沒做的第五次：照今天分好的組排（畫面上先出現的組先做），中途離開才不會每一組都剩幾個字
+    s = s || load(); const t = ymd(), { batches, days, keep } = wcCtx(s), { C } = wcSync(s, batches, t, keep, days), K = new Set(s.wct && s.wct.d === t ? s.wct.k || [] : []);
+    const G = new Map(), Z = ['9999', 0]; if (s.wct && s.wct.d === t) (s.wct.g || []).forEach((x, j) => (x.i || []).forEach(w => G.set(w, [x.u < t ? x.u : t, j])));
+    return [...C].filter(([w, c]) => !wcFin(c) && c[0] === RV_N - 1 && c[2] <= t && c[1] < t && !K.has(w) && !fwId(w)).map(x => x[0]).sort((a, b) => { const p = G.get(a) || Z, q = G.get(b) || Z; return p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] - q[1]; });
+  }
+  function bpWords() {   // 放得進丹爐的：[{ id, w, zh, ph, ids 同一個字的編號 }]
+    const by = new Map(allP().map(w => [w.id, w])), M = new Map();
+    for (const id of bpDue()) {
+      const w = by.get(id); if (!w || !w.w || badW(w)) continue;
+      const k = w.w.toLowerCase(), o = M.get(k); if (o) { o.ids.push(id); continue; }
+      const L = String(w.zh || '').split(/\n|；|;/).map(z => z.replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, '').replace(/[（(][^）)]*[）)]/g, '').replace(/[….~～]/g, '').split(/[，,、]/)[0].trim()).filter(z => /[\u3400-\u9fff]/.test(z)), z = L.find(x => x.length <= 8) || (L[0] || '').slice(0, 8);
+      if (z && w.w.length <= 30 && /^[A-Za-zÀ-ÿ]/.test(w.w)) M.set(k, { id, w: w.w, zh: z, ph: w.kk ? kkS(w.w, w.kk) : '', ids: [id], src: w });
+    }
+    return [...M.values()];
+  }
+  const bpBtn = () => { let n = 0; try { n = bpWords().length; } catch (e) { /* */ } return n >= BP_MIN ? `<button type="button" class="bp-go" id="bpGo"><i>🔥</i><span><b>大丹爐</b><small>第五次複習 ${n} 個字，一次練完</small></span><em>▶</em></button>` : ''; };
+  const bpBind = from => { const b = document.getElementById('bpGo'); if (b) b.onclick = () => { Speech.unlock(); b.disabled = true; bpRun(from).catch(() => { /* */ }).then(() => { b.disabled = false; }); }; };
+  async function bpRun(from) {
+    if (!(await loadArcade()) || !window.Arcade.run) return toast('大丹爐載入失敗，請再試一次');
+    if (!dkFit()) await loadDecks();
+    const W = bpWords(); if (W.length < 3) return toast('現在沒有累積的第五次複習');
+    const by = new Map(W.map(w => [String(w.id), w])), hasG = typeof Game !== 'undefined' && Game.earn, bad = new Set(), visNow = () => new Set(plan().groups.filter(g => g.rv && !g.done).flatMap(g => g.ids));
+    let buf = [], ok1 = 0, n = 0, coins = 0, gs = 0, on = false, vis = visNow(), visD = ymd();   // vis：今天清單上本來就有的字
+    const flush = () => {   // 配好的字記成做完：先確認還到期（別台剛做過的不算兩次）
+      if (!buf.length) return; if (visD !== ymd()) { vis = visNow(); visD = ymd(); } const s = load(), t = ymd(), due = new Set(bpDue(s)), W2 = buf; buf = [];
+      const hit = W2.flatMap(w => w.ids).filter(id => due.has(id)); if (!hit.length) return;
+      if (!s.days.includes(t)) { s.days.push(t); s.days.sort(); }
+      wcMark(s, hit, t); n += W2.filter(w => w.ids.some(id => due.has(id))).length;
+      const o = bpDay(s), aft = new Set(bpDue(s)), H = new Set(hit); s.bp = { d: t, n: +o.n || 0, x: [...new Set([...o.x, ...hit.filter(id => !vis.has(id))])] };
+      let k = s.wct && s.wct.d === t ? s.wct.g.filter(g => (g.i || []).some(w => H.has(w)) && !g.i.some(w => aft.has(w))).length : 0; k = Math.min(k, Math.max(0, 40 - s.bp.n)); s.bp.n += k; save(s); gs += k;
+      if (hasG && Game.groupDone) for (; k > 0; k--) try { Game.groupDone(SIZE, false, true, Math.max(0, 1 - bad.size / Math.max(1, ok1 + bad.size)), ''); } catch (e) { /* */ }
+      if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0);
+    };
+    try { player && player.pauseVideo(); } catch (e) { /* */ }
+    try { Speech.stop(); } catch (e) { /* */ }
+    addEventListener('pagehide', flush);
+    const res = await new Promise(done => {
+      const go = window.Arcade.run('pill', { words: W.map(w => ({ id: w.id, w: w.w, zh: w.zh, ph: w.ph })), once: true, big: true,
+        say: en => { const w = W.find(x => x.w === en); try { Speech.stop(); return w ? sayW(w.src) : Speech.say(en, 0.85); } catch (e) { return null; } },
+        hush: () => { try { Speech.stop(); } catch (e) { /* */ } },
+        onAnswer: (key, ok) => { const w = by.get(String(key)); if (!w) return; if (!ok) { bad.add(w.w); return; } ok1++; if (hasG) coins += Game.earn('cnr:' + w.w + ':listen', 250) || 0; },
+        onPair: key => { const w = by.get(String(key)); if (!w) return; buf.push(w); if (buf.length >= SIZE) setTimeout(flush, 0); },
+        onDone: x => done(x || {}), onQuit: x => done({ ...(x || {}), quit: true, nogo: !on }) }); on = go !== false;
+      if (go === false) done({ quit: true, nogo: true });
+    });
+    removeEventListener('pagehide', flush); flush();
+    if (res.nogo) return toast('這些字放不進大丹爐，請照一般的複習練');
+    const back = () => { try { if (from === 'map') { const c = lmSt().lmap.cur || {}; if (c.d && c.l) return lmOpen(c.d, c.l); } } catch (e) { /* */ } showList('', 'today'); };
+    gwTick(); todayPing(); back();
+    if (!n) return;
+    const left = bpWords().length, x = document.createElement('div'); x.className = 'cnr-dlg bp-end';
+    x.innerHTML = `<div class="cnr-dbox" role="dialog" aria-label="大丹爐"><div class="cnr-dt">${left ? '🔥 先練到這裡' : '🎉 大丹爐全部煉完！'}</div><p style="font-size:18px;font-weight:800;margin:6px 0">第五次複習完成 ${n} 個字</p><p style="margin:4px 0">第一次就答對 ${ok1} 個${coins ? `・💰 +${coins.toLocaleString()}` : ''}${gs ? `・算練完 ${gs} 組` : ''}</p>${bad.size ? `<p class="muted small" style="margin:4px 0">答錯過：${[...bad].slice(0, 12).map(esc).join(' · ')}${bad.size > 12 ? ' …' : ''}</p>` : ''}${left ? `<p class="muted small" style="margin:4px 0">還有 ${left} 個字留在大丹爐，隨時可以回來接著練</p>` : ''}<button type="button" class="btn primary big" style="width:100%;margin-top:8px">好</button></div>`;
+    document.body.appendChild(x); x.querySelector('button').onclick = () => { x.remove(); setTimeout(qxCheck, 300); };
+  }
+  (() => { const st = document.createElement('style'); st.textContent = '.bp-go{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin:8px 0;padding:8px 14px;border:0;border-radius:18px;background:linear-gradient(#7a3a22,#5a2418);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 4px 0 #3b150c;-webkit-tap-highlight-color:transparent}.bp-go i{font-style:normal;font-size:28px;line-height:1}.bp-go span{flex:1;min-width:0}.bp-go b{display:block;font-size:18px;font-weight:900;color:#ffe27a;line-height:1.3}.bp-go small{display:block;font-size:14px;font-weight:700;line-height:1.35}.bp-go em{font-style:normal;font-size:18px;color:#ffe27a}.bp-go:disabled{opacity:.6}'; document.head.appendChild(st); })();
   function rvMoreBtn(p) {
     const q = todayState(p);
     return q.rvM && q.rvOK && q.defer ? `<button class="btn cnr-more1" id="cnrMore1">繼續背剩下的 ${q.defer} 組<small>不背也沒關係，會留到明天</small></button>` : '';
@@ -1913,6 +1977,7 @@ window.ZHP = window.ZHP || (() => {
     const cl = card.querySelector('.cnr-rvcap'); if (cl && gr) gr.appendChild(cl);
     const w = document.getElementById('cnrCapW'); if (w && gr) gr.after(w);
     const big = card.querySelector('.btn.big'), mb = document.getElementById('cnrMore1'); if (mb && big) big.after(mb);
+    if (big) { big.insertAdjacentHTML('afterend', bpBtn()); bpBind('today'); }   // BP1 大丹爐
     const q = todayState(p), sr = card.querySelector('.cnr-st.tm-sr');
     if (sr && (q.defer || q.gvDefer)) sr.insertAdjacentHTML('beforeend', `<small class="tm-dfr">今天 ${q.rvM} 組・另外 ${[q.defer ? `${q.defer} 組` : '', q.gvDefer ? `文法 ${q.gvDefer} 式` : ''].filter(Boolean).join('＋')} 排到之後</small>`);
   }
@@ -9971,6 +10036,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       e.preventDefault(); b.click();
     }); }
     { const sb = root.querySelector('#lmStp'); if (sb) sb.onclick = lmStampInfo; }
+    { const o = document.getElementById('bpGo'); if (o) o.remove(); root.insertAdjacentHTML('beforebegin', bpBtn()); bpBind('map'); }   // BP1 大丹爐
     { const b = root.querySelector('#lmPs'); if (b) b.onclick = () => psOpen(() => lmShow(head)); }
     if (!window.lmStpOn) { window.lmStpOn = 1; window.addEventListener('compass:change', () => { const o = document.getElementById('lmStp'); if (!o || !o.isConnected) return; const t = document.createElement('div'); t.innerHTML = lmStampHtml(); const nw = t.firstElementChild; if (nw) { o.replaceWith(nw); nw.onclick = lmStampInfo; } }); }
     { const nb = root.querySelector('#lmNx'); if (nb) nb.onclick = () => { lmVD = null; lmOpen(d, nxL); }; }
