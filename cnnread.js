@@ -7192,7 +7192,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       #duelOv button{font:inherit;padding:6px 14px;border-radius:999px;border:1px solid #4b6584;background:#16283d;color:#fff;cursor:pointer;white-space:nowrap}
       #duelOv button.go{background:#e0a526;border-color:#e0a526;color:#111;font-weight:700}</style>
       <div class="dv-bar"><span class="dv-msg">🎮 聽寫遊戲：${esc(gName(gr))}${typeof Game !== 'undefined' && Game.earn ? `（贏了${r.gst && r.gst.wasNew ? (Game.addLs ? '送 1 顆下品靈石' : '') : '送 5,000 金幣'}）`.replace('（贏了）', '') : ''}</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
-      <iframe src="duel/?v=sm1#w=${encodeURIComponent(JSON.stringify(ws))}" allow="autoplay" title="聽寫遊戲"></iframe>`;
+      <iframe src="duel/?v=ty1#w=${encodeURIComponent(JSON.stringify(ws))}" allow="autoplay" title="聽寫遊戲"></iframe>`;
     document.body.appendChild(ov);
     // 上面一排太寬把頁面撐寬時，遊戲照手機實際看得到的範圍擺，不會被切掉（2026-12-18）
     const fit = () => { const v = window.visualViewport; if (!v) return; Object.assign(ov.style, { left: v.offsetLeft + 'px', top: v.offsetTop + 'px', width: v.width + 'px', height: v.height + 'px', right: 'auto', bottom: 'auto' }); };
@@ -8762,7 +8762,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
   }
   /*arc1223*/ // 小遊戲按鈕（2026-12-23）：單字分頁和「挑戰這一課」共用。o：{ title, deck, les, words 這一課的字, kinds: ['p' 丹爐, 'w' 御劍, 's' 飛劍] }
   //   只玩遊戲：不算進度、不動複習時鐘；最高分記在 gram.cgb（p|字庫|課、w|字庫|課、s|版本|課次）
-  const AG = { p: ['🔥 丹爐合成', '英文對準中文丟下去', '#a8431f', '#ffe9d2'], w: ['🗡️ 御劍拼字', '聽聲音撞字母', '#1f8fbf', '#dff3fa'], s: ['⚔️ 飛劍彈彈', '打破這一課的文法', '#7a2c55', '#ffd9cf'] };
+  const AG = { p: ['🔥 丹爐合成', '看英文，點對的中文', '#a8431f', '#ffe9d2'], w: ['🗡️ 御劍拼字', '聽聲音撞字母', '#1f8fbf', '#dff3fa'], s: ['⚔️ 飛劍彈彈', '打破這一課的文法', '#7a2c55', '#ffd9cf'] };
   const agPh = w => ({ ...w, ph: w.kk ? kkS(w.w, w.kk) : '' });
   const agStore = { get: () => load().gram, set: g => { const st = load(); st.gram = g; save(st); } };
   function agRow(el, o) {

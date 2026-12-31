@@ -318,7 +318,7 @@ window.Arcade = (() => {
   const PILL_N = 10, pillWs = o => o.big ? tidy(o, 30, 0, /^[A-Za-zÀ-ÿ]/, 8, true) : tidy(o, 16, o.once ? 0 : 10, /^[A-Za-z][A-Za-z' -]+$/, 8, true);   // big＝大丹爐（BP1_20270101）：長的字、片語也放進來
     // 整課（或好幾組）的字都放進來，不夠 10 個才補別的字
   const pill = {
-    can: o => { const w = pillWs(o); return w.length >= (o.once ? 3 : 8) && w.some(x => x.own); }, left: g => (g.o.once ? g.o.words : g.ws.filter(w => w.own)).map(w => String(w.id)), busy: () => false, name: '丹爐合成', wonT: '整課的字都配完了！', hearts: 3, maxW: 430, tip: ['移動對準中文，放手丟下去', '第 1 關錯了不扣心'], tipY: 0.4,
+    can: o => { const w = pillWs(o); return w.length >= (o.once ? 3 : 8) && w.some(x => x.own); }, left: g => (g.o.once ? g.o.words : g.ws.filter(w => w.own)).map(w => String(w.id)), busy: () => false, name: '丹爐合成', wonT: '整課的字都配完了！', hearts: 3, maxW: 430, tip: ['點對的中文，瞬間到位', '第 1 關錯了不扣心'], tipY: 0.4,
     stat: g => `配對 ${g.pairs} 個字，過了 ${g.won ? g.round : g.round - 1} 關`,
     start(g) { g.did = new Set(); g.b = []; g.pairs = 0; g.big = 0; g.round = 0; g.ws = pillWs(g.o); g.bag = []; g.x = g.W / 2; g.cool = 0; g.chain = 0; g.chT = 0; g.marks = []; pill.next(g); },
     rad: (g, lv) => g.W * (lv ? [0, 0.062, 0.085, 0.112, 0.145, 0.185, 0.23][lv] : 0.112),
@@ -342,8 +342,14 @@ window.Arcade = (() => {
     async talk(g, cur) { for (let i = 0; i < 3; i++) { if (G !== g || g.over || g.cur !== cur || document.hidden) return; try { await Promise.race([say(cur.t), nap(5000)]); } catch (e) { /* */ } await nap(500); } },
     head(g) { q(g, `<span>${g.o.once ? `${g.pairs} / ${g.ws.length}` : `第 ${g.round} 關 ${g.size - g.todo.length} / ${g.size}`}</span><b class="nx">${g.cur ? esc(g.cur.t) : ''}</b>`); },
     box: g => ({ l: 16, r: g.W - 16, b: g.H - 30, top: 96 }),
-    down(g, x) { g.x = x; }, move(g, x) { g.x = x; }, up(g, x) { g.x = x; pill.drop(g); }, key(g, k) { if (k === ' ' || k === 'Enter' || k === 'ArrowDown') pill.drop(g); },
-    drop(g) { if (g.cool > 0 || g.tn > 0 || !g.cur || g.clear) return; g.tip = null; const r = pill.rad(g, 0), B = pill.box(g), x = clamp(g.x, B.l + r, B.r - r); g.b.push({ ...g.cur, aim: (pill.first(g, x) || {}).id, lv: 0, r, x, y: 48, vx: 0, vy: 2600, age: 0, fresh: 1, sq: 0 }); g.cur = null; g.cool = 0.05; hush(); S.whoosh(); buzz(8); },
+    down(g, x, y) { g.x = x; g.py = y; }, move(g, x, y) { g.x = x; g.py = y; }, up(g, x, y) { g.x = x; g.py = y; pill.drop(g); },
+    // TY1_20270101 手指（滑鼠）點在哪一顆中文上就是哪一顆，被別顆壓住也可以；點在空的地方：同一直線上最上面那一顆
+    aim(g, x) { let z = null, m = 1e9; if (g.py != null) for (const o of g.b) { if (o.lv || o.en) continue; const d = Math.hypot(o.x - g.x, o.y - g.py); if (d <= o.r + 3 && d < m) { m = d; z = o; } } return z || pill.first(g, x); }, key(g, k) { if (/^Arrow(Left|Right)$/.test(k)) g.py = null; if (k === ' ' || k === 'Enter' || k === 'ArrowDown') pill.drop(g); },
+    // TY1 使用者「單爐我不想等他掉下來 能瞬間到位嗎」「但撞到的特效可以保留」：直接放到碰到那顆中文的位置，同一格畫面就判定；一條光表示從哪裡來
+    drop(g, auto) { if (g.cool > 0 || g.tn > 0 || !g.cur || g.clear) return; const r = pill.rad(g, 0), B = pill.box(g), x = clamp(g.x, B.l + r, B.r - r); let z = pill.aim(g, x); if (!z && !auto) return;   // 點在沒有丹的地方：不算錯
+      g.tip = null; const dx = z ? clamp(x - z.x, -z.r, z.r) : 0, fx = z ? clamp(z.x + dx, B.l + r, B.r - r) : x, fy = z ? z.y - Math.sqrt(Math.max(0, (z.r + r) ** 2 - (fx - z.x) ** 2)) : B.b - r;
+      if (z && z.id !== g.cur.id && !(g.py != null && Math.hypot(z.x - g.x, z.y - g.py) <= z.r + 3)) z = g.b.find(o => !o.lv && !o.en && o.id === g.cur.id && Math.hypot(o.x - fx, o.y - fy) - o.r - r < 7) || z;   // 剛好在兩顆中間：算對的
+      g.beam = { x, y: 48 + r, x2: fx, y2: fy, l: 0.16 }; g.b.push({ ...g.cur, z, lv: 0, r, x: fx, y: fy, vx: 0, vy: 0, age: 0, fresh: 1, sq: 0 }); g.cur = null; g.cool = 0.05; hush(); },
     // 丟錯：打叉、寫出它的中文，正確的那一顆亮綠框；這個字排到最後再出一次
     miss(g, a, z) {
       g.b = g.b.filter(o => o !== a); g.bad = 1; const w = g.todo.find(o => o.id === a.id); w.miss++; g.marks.push({ x: a.x, y: a.y, r: a.r, t: a.t, l: 2 }); g.glow = { id: a.id, l: 2.2 }; if (z) z.red = 1;
@@ -354,15 +360,14 @@ window.Arcade = (() => {
       const B = pill.box(g), k = (g.keys.ArrowRight ? 1 : 0) - (g.keys.ArrowLeft ? 1 : 0); g.x = clamp(g.x + k * dt * 420, B.l, B.r); g.marks = g.marks.filter(m => (m.l -= dt) > 0); if (g.glow && (g.glow.l -= dt) <= 0) g.glow = null;
       if (g.clear) { if ((g.clear -= dt) <= 0) { if (g.o.once && !g.bag.length) return finish(g); if (!g.o.once && g.round > 1 && g.ws.every(w => !w.own || g.did.has(w.id))) return won(g); pill.next(g); } }
       else if (!g.todo.length) { g.clear = 0.9; const p = 500 + (g.bad ? 0 : 500); add(g, p); S.win(); pop(g, `${g.bad ? '過關' : '全對'} +${p}`, g.W / 2, g.H * 0.36, 40, '#8fffd0', '#0d4a44', 1.3); if (!g.bad && !g.o.once) heal(g); }
-      else if (g.cur) { g.cool -= dt; const L = pill.lim(g); if (!g.tip) g.hold += dt; if (L && g.hold >= L) pill.drop(g); }
+      else if (g.cur) { g.cool -= dt; const L = pill.lim(g); if (!g.tip) g.hold += dt; if (L && g.hold >= L) pill.drop(g, true); }
       else if (!g.b.some(a => a.en) && (g.cool -= dt) <= 0) { g.cool = 0; pill.turn(g); }
       if (G !== g) return; if ((g.chT -= dt) <= 0) g.chain = 0;
-      const n = g.b.some(a => a.en) ? 12 : 4, h = dt / n, merges = [];   // 掉得快：切細一點才不會穿過去
+      const n = 4, h = dt / n, merges = [];
       for (let s = 0; s < n; s++) {
-        for (const a of g.b) { a.vy += 1500 * h; a.vx *= 0.998; a.x += a.vx * h; a.y += a.vy * h; }
+        for (const a of g.b) { if (a.en) continue; a.vy += 1500 * h; a.vx *= 0.998; a.x += a.vx * h; a.y += a.vy * h; }
         const f = g.b.find(a => a.en);   // 丟下來的英文：第一個碰到的中文就是答案
-        if (f) { const near = g.b.filter(o => !o.lv && !o.en).map(o => [Math.hypot(o.x - f.x, o.y - f.y) - o.r - f.r, o]).sort((x, y) => x[0] - y[0]);
-          if ((near[0] && near[0][0] < 1) || f.y > B.b - f.r) { const own = near.find(([d, o]) => o.id === f.id && (d < 7 || f.aim === f.id)); if (own) { f.gone = own[1].gone = 1; merges.push([f, own[1], true]); } else { pill.miss(g, f, near[0] && near[0][0] < 1 ? near[0][1] : null); if (g.over) return; } g.b = g.b.filter(a => !a.gone); } }
+        if (f) { const z = f.z && g.b.includes(f.z) ? f.z : null; if (z && z.id === f.id) { f.gone = z.gone = 1; merges.push([f, z, true]); } else { pill.miss(g, f, z); if (g.over) return; } g.b = g.b.filter(a => !a.gone); }
         for (let it = 0; it < 3; it++) {
           for (const a of g.b) { if (a.x < B.l + a.r) { a.x = B.l + a.r; a.vx = Math.abs(a.vx) * 0.2; } if (a.x > B.r - a.r) { a.x = B.r - a.r; a.vx = -Math.abs(a.vx) * 0.2; } if (a.y > B.b - a.r) { if (a.vy > 160) { a.sq = 1; if (a.fresh) S.plop(); } a.y = B.b - a.r; a.vy *= -0.12; a.vx *= 0.96; if (a.fresh === 1) a.fresh = 0; } }
           for (let i = 0; i < g.b.length; i++) for (let j = i + 1; j < g.b.length; j++) {
@@ -384,6 +389,7 @@ window.Arcade = (() => {
         g.b.push({ lv, r: pill.rad(g, lv), x, y, vx: 0, vy: -60, age: 0, fresh: 0, high: 0, sq: 1 });
       }
       if (g.tn > 0) g.tn -= dt;
+      if (g.beam && (g.beam.l -= dt) <= 0) g.beam = null;
       if (g.dz) g.dz = g.dz.filter(d => (d.l -= dt) > 0);
       for (const a of g.b) { a.age += dt; a.sq = Math.max(0, a.sq - dt * 5); a.red = Math.max(0, (a.red || 0) - dt); }
     },
@@ -403,12 +409,13 @@ window.Arcade = (() => {
       const f = 1 + Math.sin(g.t * 9) * 0.06; for (let i = 0; i < 7; i++) { const x = W * (i + 0.5) / 7, h = (26 + 12 * Math.sin(g.t * 7 + i * 2)) * f; c.fillStyle = i % 2 ? '#ffb43c' : '#ff7a2e'; c.beginPath(); c.moveTo(x - 24, H + 4); c.quadraticCurveTo(x - 14, H - h * 0.4, x, H - h); c.quadraticCurveTo(x + 14, H - h * 0.4, x + 24, H + 4); c.fill(); }
       c.fillStyle = '#c98a3a'; rr(c, B.l - 11, B.top - 14, B.r - B.l + 22, B.b - B.top + 26, 26); c.fill(); c.fillStyle = '#2c5350'; rr(c, B.l, B.top - 24, B.r - B.l, B.b - B.top + 24, 16); c.fill(); c.fillStyle = '#5a2418'; c.fillRect(B.l, B.top - 30, B.r - B.l, 14); c.fillStyle = '#e9b765'; rr(c, B.l - 15, B.top - 20, 26, 12, 6); c.fill(); rr(c, B.r - 11, B.top - 20, 26, 12, 6); c.fill();
       
+      if (g.beam) { const b = g.beam, k = b.l / 0.16; c.save(); c.globalAlpha = k * 0.7; c.strokeStyle = '#fff4dc'; c.lineCap = 'round'; c.lineWidth = 22 * k; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x2, b.y2); c.stroke(); c.restore(); }
       for (const a of g.b) pill.ball(c, a, a.x, a.y, a.r, a.sq);
       for (const d of g.dz || []) { const k = d.l / 0.22; c.save(); c.globalAlpha = k; pill.ball(c, d, d.x, d.y, d.r * (1.35 - 0.35 * k)); c.restore(); }
       const ring = (a, k, w) => { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.arc(a.x, a.y, a.r + 2, 0, TAU); c.stroke(); };
       for (const a of g.b) { if (a.red) ring(a, '#ff4a3a', 6); if (g.glow && !a.lv && a.id === g.glow.id) ring(a, '#5dff9b', 6 + Math.sin(g.t * 10) * 2); }
       for (const m of g.marks) { c.globalAlpha = Math.min(1, m.l * 2); c.fillStyle = '#d3242f'; c.beginPath(); c.arc(m.x, m.y, m.r, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; const k = m.r * 0.4; c.beginPath(); c.moveTo(m.x - k, m.y - k); c.lineTo(m.x + k, m.y + k); c.moveTo(m.x + k, m.y - k); c.lineTo(m.x - k, m.y + k); c.stroke(); c.globalAlpha = 1; }
-      if (g.cur) { const r = pill.rad(g, 0), x = clamp(g.x, B.l + r, B.r - r), z = pill.first(g, x), L = pill.lim(g); c.strokeStyle = '#ffffff88'; c.lineWidth = 3; c.setLineDash([4, 8]); c.beginPath(); c.moveTo(x, 48 + r); c.lineTo(x, z ? z.y - Math.sqrt((z.r + r) ** 2 - (z.x - x) ** 2) + r : B.b); c.stroke(); c.setLineDash([]); if (z) ring(z, '#ffd84a', 5); { const m = g.todo.find(w => w.id === g.cur.id); if (m && m.miss > 1) { const a = g.b.find(o => !o.lv && !o.en && o.id === m.id); if (a) ring(a, '#5dff9b', 6 + Math.sin(g.t * 8) * 2); } }   // 同一個字錯兩次：先圈出對的
+      if (g.cur) { const r = pill.rad(g, 0), x = clamp(g.x, B.l + r, B.r - r), z = pill.aim(g, x), L = pill.lim(g); c.strokeStyle = '#ffffff88'; c.lineWidth = 3; c.setLineDash([4, 8]); c.beginPath(); c.moveTo(x, 48 + r); c.lineTo(z ? z.x : x, z ? z.y - z.r : B.b); c.stroke(); c.setLineDash([]); if (z) ring(z, '#ffd84a', 5); { const m = g.todo.find(w => w.id === g.cur.id); if (m && m.miss > 1) { const a = g.b.find(o => !o.lv && !o.en && o.id === m.id); if (a) ring(a, '#5dff9b', 6 + Math.sin(g.t * 8) * 2); } }   // 同一個字錯兩次：先圈出對的
        
         pill.ball(c, g.cur, x, 48, r); if (L) { c.strokeStyle = g.hold > L * 0.65 ? '#ff5a4a' : '#ffd84a'; c.lineWidth = 6; c.beginPath(); c.arc(x, 48, r + 3, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - g.hold / L)); c.stroke(); } }
     }

@@ -857,3 +857,15 @@ p {
 .sp-kbd button:active { background:#2c4a6b; }
 /* FIX1225 手機直拿：拼字格一行、中文另一行（長片語 traffic light 不會疊到「紅綠燈」） */
 @media(max-width:760px) and (orientation:portrait){ .question-card:has(.sp-boxes) .card-word, .question-card:has(.sp-boxes) .card-bottom { grid-column:1/-1; justify-content:center; } .question-card:has(.sp-boxes) .card-word { overflow:hidden; } }
+/* TY1_20270101 選字母｜打字 */
+.dt-mode { display:flex; gap:6px; margin:0 0 8px; padding:4px; border-radius:12px; background:#0a1522; border:1px solid #3b5573; }
+.dt-mode button { flex:1; min-height:40px; font:inherit; font-size:16px; font-weight:700; border:0; border-radius:9px; background:none; color:#c7d6e6; cursor:pointer; touch-action:manipulation; }
+.dt-mode button[aria-pressed=true] { background:#ffd27a; color:#1a1206; }
+.dt-mode button:focus-visible { outline:2px solid #fff; }
+#dtHint { font-weight:inherit; }
+.sp-kbd .q { gap:3px; }
+.sp-kbd .q button { height:46px; font-size:20px; max-width:52px; }
+.question-card:has(.q) .sp-kbd { width:calc(100% + 22px); margin-left:-11px; }
+@media(max-width:760px) and (orientation:portrait){ #quiz:has(#quizLive:not([hidden])) .seal-row, #quiz.ty .quiz-footer { display:none; } #quizLive .dt-mode { margin-top:6px; } #stage:has(#quiz.ty #quizLive:not([hidden])) { grid-template-rows:minmax(150px,33%) minmax(0,1fr); } }
+@media(max-width:760px) and (max-height:700px) and (orientation:portrait){ .dt-mode button { min-height:34px; } .dt-mode { margin-bottom:5px; padding:3px; } #quiz.ty .quiz-instruction { display:none; } #quiz:has(#quizLive:not([hidden])) .quiz-heading { display:none; } .sp-kbd .q button { height:42px; } #stage:has(#quiz.ty #quizLive:not([hidden])) { grid-template-rows:minmax(130px,30%) minmax(0,1fr); } }
+@media(max-height:560px) and (orientation:landscape){ .dt-mode { margin-bottom:4px; padding:2px; } .dt-mode button { min-height:32px; } #quiz.ty .seal-row, #quiz.ty .quiz-instruction, #quiz.ty .quiz-footer, #quiz.ty .quiz-heading { display:none; } .sp-kbd .q button { height:36px; } }
