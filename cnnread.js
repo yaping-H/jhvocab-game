@@ -675,14 +675,15 @@ window.ZHP = window.ZHP || (() => {
     for (const [k, ids0] of les) {
       const jtA = sJ && lmJT(did, k), jA = !!jtA && jtA.g.some(x => x[2]), jt = sJ && (jA || !lmOldWay(sJ, did, k)) && jtA, vgS = !jA && VG && VG[k], vg = jt ? (jt.v && vgS ? vgS : jt.g.map(x => x[1])) : vgS;   // JHMAP_20261225：三個版本都照短文／影片的順序分組
       if (vg) {
+        const inL = new Map(); if (/^jh/.test(did)) { const S0 = new Set(ids0); for (const [w, x] of byW) if (S0.has(x.id)) inL.set(w.toLowerCase(), x.id); }   // JH3：這一課自己的字（May 不會被別的字庫的 may 蓋掉）
         const have = new Set(ids0), hsD = /^hs|^el[a-z]$/.test(did), idOf = hsD ? new Map(ids0.map(id => [wLow.get(id), id])) : dkLow(new Map(allP().map(w => [w.w.toLowerCase(), w.id])));   // 高中只在這一課的字裡找（專有名詞大小寫不同也認得）
-        const gd = [], gs = vg.map((g, i) => { const a = [...new Set(g.map(x => idOf.get(hsD ? x.toLowerCase() : x)).filter(id => have.has(id)))]; if (a.length) gd.push(jt && jt.g[i] ? jt.g[i][0] : jt ? jt.D : 0); return a; }).filter(g => g.length);
+        const gd = [], gs = vg.map((g, i) => { const a = [...new Set(g.map(x => { const i0 = idOf.get(hsD ? x.toLowerCase() : x); return have.has(i0) ? i0 : inL.get(x.toLowerCase()); }).filter(id => have.has(id)))]; if (a.length) gd.push(jt && jt.g[i] ? jt.g[i][0] : jt ? jt.D : 0); return a; }).filter(g => g.length);
         const used = new Set(gs.flat()), left = ids0.filter(id => !used.has(id));
         if (left.length && gs.length && /^hs/.test(did) && gs[gs.length - 1].length + left.length < 14) gs[gs.length - 1] = gs[gs.length - 1].concat(left);
         else if (left.length) { gs.push(left); gd.push(jt ? jt.D : 0); }
         const b = { all: true, deck: did, jh: true, les: k, n: gs.length };
         gs.forEach((ids, g) => { const newIds = ids.filter(id => !p.seen.has(id)); out.push({ b, g, jd: gd[g], ...(jA && jt.g.some(x => x[2] && x[1].some(w => idOf.get(w) === ids[0])) ? { add: 1 } : {}), ids, newIds, isNew: newIds.length > 0, learned: !newIds.length, dueToday: ids.some(id => p.dueIds.has(id)), done: false }); });
-        for (const [lk, grs] of lmCapDays(did, k, jt ? jt.D : Math.max(1, Math.min(gs.length, lmPer() === 2 ? 2 : 3)), p)) {   // 2026-12-23：課次後面接地圖的 -4～-6
+        for (const [lk, grs] of /^jh/.test(did) ? [] : lmCapDays(did, k, jt ? jt.D : Math.max(1, Math.min(gs.length, lmPer() === 2 ? 2 : 3)), p)) {   // 2026-12-23：課次後面接地圖的 -4～-6
           const b2 = { all: true, deck: did, jh: true, les: lk, n: grs.length, capx: 1, part: grs[0].b.part, cap: true };
           grs.forEach((gr, g) => out.push({ ...gr, b: b2, g }));
         }
@@ -696,7 +697,7 @@ window.ZHP = window.ZHP || (() => {
         out.push({ b, g, ids, newIds, isNew: newIds.length > 0, learned: !newIds.length, dueToday: ids.some(id => p.dueIds.has(id)), done: false });
       }
       // 2026-12-23：課次後面接地圖的 -4～-6（補充字：段考考過＋會考加強），組和地圖同一份
-      if (/^jh[hkn]$|^hsg$/.test(did)) for (const [lk, grs] of lmCapDays(did, k, Math.max(1, Math.min(n, lmPer() === 2 ? 2 : 3)), p)) {
+      if (did === 'hsg') for (const [lk, grs] of lmCapDays(did, k, Math.max(1, Math.min(n, lmPer() === 2 ? 2 : 3)), p)) {
         const b2 = { all: true, deck: did, jh: true, les: lk, n: grs.length, capx: 1, part: grs[0].b.part, cap: true };
         grs.forEach((gr, g) => out.push({ ...gr, b: b2, g }));
       }
@@ -1066,6 +1067,7 @@ window.ZHP = window.ZHP || (() => {
       }
       localStorage.setItem('cnrNgA', JSON.stringify(m));
     } catch (e) { console.warn('ngPull', e); }
+    try { for (const k of ['jhh', 'jhk', 'jhn']) for (const x of ['cnrJhLes:', 'cnrPackPick2:']) { const v = localStorage.getItem(x + k); if (/-[4-9]$/.test(v || '')) { localStorage.setItem(x + k, lkL(v)); localStorage.removeItem('cnrGrpAt:' + k); } } } catch (e) { /* */ }   // JH3_20260101 課本不再有 -4～-6：停在那裡的回到那一課（背過的字不變）
   }
   // 單字分頁：這一卷要從哪一組開始（gs 的位置）：上次那組之後的 → 這卷前面漏掉的 → 都背過就第一組
   function ngIn(dk, gs, b) {
@@ -1646,10 +1648,11 @@ window.ZHP = window.ZHP || (() => {
       const fk = id + ':' + i, r = F[fk];
       // GRAM6_20261224：正在走地圖的課，文法分六天教，還沒教到的式不考
       const R6 = /^jh[hkn]$|^hs[gjabtvw]$/.test(pt.did) ? L6[lmKey(pt.did, pt.les)] : null;
-      if (R6 && !R6.fin && !r && (Object.keys(R6.s || {}).length || R6.gf)) {
-        const g6 = (R6.gf || {})[fk], lg = (R6.s || {}).gram || (R6.s || {})['gram' + pt.part];
+      const f6 = !!(R6 && R6.fin) && isJH(pt.did) && (lmRe(R6) || Object.keys(R6.s || {}).some(x => /^gramd/.test(x)));   // JH3_20260101 六天改回三天時走到一半的課：沒教到的式先不考
+      if (R6 && (!R6.fin || f6) && !r && (Object.keys(R6.s || {}).length || R6.gf)) {
+        const g6 = (R6.gf || {})[fk], lg = isJH(pt.did) ? jh3Old(R6.s, pt.part) : (R6.s || {}).gram || (R6.s || {})['gram' + pt.part];
         if (!g6 && !lg && !(gG.fd || {})[fk] && !((gG.m || {})[id] || {}).ok) continue;
-        if (g6 && !pt.k && !pt.fin) { const g = ymd(new Date(+g6)); if (g > pt.l) { if (g >= t) continue; const q = m.get(fk), due = rvAdd(g, rvGap(0)); if (!q || due < q.d) m.set(fk, { fk, id, i, k: 0, l: g, d: due, fin: false }); continue; } }
+        if (!f6 && g6 && !pt.k && !pt.fin) { const g = ymd(new Date(+g6)); if (g > pt.l) { if (g >= t) continue; const q = m.get(fk), due = rvAdd(g, rvGap(0)); if (!q || due < q.d) m.set(fk, { fk, id, i, k: 0, l: g, d: due, fin: false }); continue; } }
       }
       if (r && typeof r === 'object') { if (!m.has(fk)) m.set(fk, { fk, id, i, k: +r.k || 0, l: r.l || '', d: r.d || '', w: !!r.w, fin: (+r.k || 0) >= RV_N || !!(r.e && +r.e[0]) }); continue; }
       if (pt.fin) continue;
@@ -7434,7 +7437,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         const m = new Map(((D[dk] || {}).words || []).map(x => [x.id, x.les])), c = {}, hit = () => { const t = Object.entries(c).sort((x, y) => y[1] - x[1])[0]; return t && t[1] * 2 > gr.ids.length ? t[0] : ''; };
         for (const id of ids) { const l = m.get(id); if (l) c[l] = (c[l] || 0) + 1; }
         const l0 = hit(), n0 = c[l0] || 0;
-        try { for (const k in c) delete c[k]; const S = new Set(ids); for (const g of jhGroups(dk, plan())) if (g.b.cap) for (const id of g.ids) if (S.has(id)) { const l = g.b.les.replace(/-[4-9]$/, ''); c[l] = (c[l] || 0) + 1; } } catch (e) { /* */ }   // 補充字（-4～-6）的複習組
+        try { for (const k in c) delete c[k]; const S = new Set(ids), P1 = plan(); for (const l of lmLesList(dk)) for (const [, gr1] of lmCapDays(dk, l, 3, P1)) for (const g of gr1) for (const id of g.ids) if (S.has(id)) c[l] = (c[l] || 0) + 1; } catch (e) { /* */ }   // 補充字（-4～-6）的複習組
         les = hit(); if (les && c[les] >= n0) { deck = dk; cap = true; break; }
         les = l0; if (les) { deck = dk; break; }
       }
@@ -8821,17 +8824,20 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     // 每天念 1/3 課（預設，一課 3 天）／2/3 課（2 天）／一整課（2026-12-21 使用者）；一天＝跟讀（加分）＋單字 → 今日複習 → 文法幾式（這課所有式平均分到每一天）
     const D = nw ? jt.D : Math.max(1, Math.min(n, per === 2 ? 2 : 3)), f = per === 2 ? 2 / 3 : 1 / 3, cut = (N, k) => k >= D ? N : Math.min(N, Math.round(N * f * k)), U = [];
     // GRAM6_20261224（使用者「一課的六天」）：國中文法平均分到前六段（課本字 3 段＋會考字 3 段），第 7 段本課測驗。沒有會考字的課（高中）照舊分在課本字那幾段
-    const cdays = /^jh[hkn]$|^hsg$/.test(d) ? lmCapDays(d, l, D, plan()) : [], G = D + cdays.length, GR = lmRec(lmSt(), d, l);
+    // JH3_20260101（使用者 1-1「每課恢復成三課，文法得分回去」「恢復原本單課生字複習」）：國中課本只有課本字三天，會考加強拿掉（會考另外一張地圖）；段考考過、本課測驗放第三天選做
+    const jh3 = /^jh[hkn]$/.test(d), xdays = jh3 ? lmCapDays(d, l, D, plan()) : [], cdays = d === 'hsg' ? lmCapDays(d, l, D, plan()) : [], G = D + cdays.length, GR = lmRec(lmSt(), d, l);
     for (const id of gi) { const m = (Gram.MOVES || []).find(x => x.id === id), F = ((m || {}).forms || []).length; for (let i = 0; i < F; i++) U.push({ id, i, last: i === F - 1 }); }
     const gcut = k => /^hs/.test(d) && U.length < G ? Math.min(U.length, nw ? k : cut(U.length, k)) : G === D ? cut(U.length, k) : Math.round(U.length * k / G);   // 高中一課只有三、四式：一天一式，先放前面幾天
+    const g3 = jh3 ? lmG3(U.length, D, D + xdays.length, GR, k => cut(U.length, k)) : null;
     // 以前分三天時打過勾的（gram1～3、更早的 gram）：那幾式都算練過，不用重練
     const lgU = new Set(); if (G !== D) for (let k = 1; k <= D; k++) if (GR.s.gram || GR.s['gram' + k]) for (const u of U.slice(cut(U.length, k - 1), cut(U.length, k))) lgU.add(u);
     const addGram = day => {   // 文法分式穿插（2026-12-21 使用者）：這課所有招的式照順序平均分到每一天；一招最後一式在哪天，那天接著做那招的總複習
-      const us = U.slice(gcut(day - 1), gcut(day)); if (!us.length) return;
+      const us = g3 ? g3[day - 1].map(i => U[i]) : U.slice(gcut(day - 1), gcut(day)); if (!us.length) return;
       const parts = [];
       for (const u of us) { let p = parts[parts.length - 1]; if (!p || p.id !== u.id) parts.push(p = { id: u.id, fs: [], rev: false }); p.fs.push(u.i); if (u.last) p.rev = true; if (lgU.has(u)) { (p.lg = p.lg || []).push(u.i); if (u.last) p.lgr = 1; } }
       const st = { k: (G === D ? 'gram' : 'gramd') + day, t: 'gram', ids: parts.map(p => p.id), parts, name: `文法 ${us.length} 式`, ic: '📜', sub: parts.map(p => gName(p.id) + (p.rev ? '＋總複習' : '')).join('、'), day };
       if (G !== D && (GR.fin ? day > D : (GR.pz || {})[day]) && !lmIsDone(GR, st)) st.old = true;   // 已經過關的段不會變回沒過
+      if (jh3 && (GR.fin ? !lmRe(GR) || GR.s['gramd' + day] : (GR.pz || {})[day]) && !lmIsDone(GR, st)) { st.old = true; st.sd = 1; }   // JH3：過關的段、走完的課不會變回沒過；沒教到的式可以補念
       steps.push(st);
     };
     // JHMAP_20261225 新路線：影片課的組沒變（word1～4），其他課是新的組（stw1～），以前的勾不會對到別的字；走完的課照樣算走完
@@ -8861,6 +8867,19 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     }
     const aid = OWN && (d === 'jhh' ? lmAnimId(l) : d === 'hsg' ? lmHsAnimId(l) : '');
     if (aid && !nw) { const RR = lmRec(lmSt(), d, l); steps.push({ k: 'anim', t: 'anim', aid, name: '閱讀', ic: '📗', sub: '讀短文、答題', day: D, old: !!RR.fin }); }
+    if (jh3) {   // JH3：第三天最後的選做：段考考過的字、本課測驗（sd：不會自己帶過去，要自己點）
+      const RR = lmRec(lmSt(), d, l), [xd, lk] = d === 'jhn' ? (LM_NX[l] || '|').split('|') : [d, lmExsKey(d, l)];
+      ((xdays[0] || [])[1] || []).filter(g => g.b.deck === 'exs').forEach((gr, i) => { gr.b.part = 4; steps.push({ k: 'capx' + (4 + i), t: 'word', capx: 1, gr, name: '段考考過', ic: '📝', sub: `${gr.ids.length} 個字`, day: D, old: true, opt: 1, sd: 1 }); });
+      const M = xdays.length && lk ? await lmMini() : null;
+      if (M) {
+        const by = new Map(allP().map(w => [w.id, w.w])), gs = steps.filter(x => x.t === 'gram'), tk = Object.keys(RR.s || {}).find(k => /^test\d$/.test(k)) || 'test' + D, had = !!(RR.s || {})[tk] || Object.keys(RR.mx || {}).some(k => /^test/.test(k));
+        const o = { deck: xd, les: lk, words: [...new Set(steps.filter(x => x.t === 'word' && x.gr).flatMap(x => x.gr.ids))].map(id => by.get(id)).filter(Boolean), moves: [...new Set(gs.flatMap(x => x.parts.map(p => p.id)))], n: 20, fill: true };
+        const ck = d + '|' + l + '|' + tk; let p = _mxN.get(ck);
+        if (!p) { p = Promise.race([Promise.resolve().then(() => M.count({ ...o, io: lmMiniIo() })), new Promise(ok => setTimeout(() => ok(0), 4000))]).catch(() => 0); _mxN.set(ck, p); p.then(n => { if (!n) _mxN.delete(ck); }); }
+        const n = await p;
+        if (had || n >= (d === 'jhn' ? 2 : 5)) steps.push({ k: tk, t: 'gramx', o, name: '本課測驗', ic: '🏅', sub: `段考題 ${n ? Math.min(20, n) : 20} 題`, day: D, old: true, opt: 1, sd: 1, min: Math.max(3, Math.round(15 * Math.min(20, n || 20) / 20)) });
+      }
+    }
     // -4 補充字（國中兩版）：段考考過 1～2 小組 → 會考加強 cap1～3（鍵和分法都跟以前一樣，只是換到 -4；扣掉這版課本教過的字）
     // -4 起補充字（國中兩版；使用者 12-23「會考字應該要自己一天」「對 那就變成六天」）：-4＝段考考過＋會考第 1 組，-5、-6＝會考第 2、3 組；跟「單字」頁同一份（lmCapDays）
     if (cdays.length) {
@@ -8911,6 +8930,21 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     return steps;
   }
   // 國中翰林短文（動畫故事）：七上 1–6、七下 1–6、八上 1,2,4,5,6、八下 1–5、九上 1–6（單字術 /anim/h7a_l05，讀完 7 成以上記在 st.animd）
+  // JH3_20260101 國中文法每一天練第幾式（回傳 [[式的位置…], …]）。一般：平均分三天。12-24～12-31 照六天走過的段只教了六分之一：還沒教到的式平均排到還沒過關的那幾天，不會漏教
+  const JH3_O = Date.UTC(2026, 11, 24, 16);   // 改成六天（12-24）以前打的 gram1～3：那幾式都教過
+  const jh3Old = (S, k) => !!(S || {}).gram || (+(S || {})['gram' + k] > 0 && +S['gram' + k] < JH3_O);
+  function lmG3(N, D, G, R, cut) {
+    const S = R.s || {}, pz = R.pz || {}, rg = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i), all = rg(1, D + 1), base = k => rg(cut(k - 1), cut(k));
+    if (R.fin) return all.map(base);
+    const old3 = k => jh3Old(S, k), six = all.filter(k => +pz[k] && !old3(k) && !(+S['gram' + k] > 0 && +S['gram' + k] <= +pz[k]));   // 過關以前就打了 gram＝照三天走的；過關以後才去點的不算
+    if (!six.length) return all.map(base);
+    const out = all.map(() => []), used = new Set(), put = (k, a) => { for (const i of a) if (!used.has(i)) { used.add(i); out[k - 1].push(i); } };
+    all.filter(old3).forEach(k => put(k, base(k)));
+    six.forEach(k => put(k, rg(Math.round(N * (k - 1) / G), Math.round(N * k / G))));
+    const open = all.filter(k => !old3(k) && !six.includes(k)), rest = rg(0, N).filter(i => !used.has(i));
+    if (!open.length) put(D, rest); else open.forEach((k, j) => put(k, rest.slice(Math.round(rest.length * j / open.length), Math.round(rest.length * (j + 1) / open.length))));
+    return out;
+  }
   const LM_ANIM = { '七上': [1, 2, 3, 4, 5, 6], '七下': [1, 2, 3, 4, 5, 6], '八上': [1, 2, 4, 5, 6], '八下': [1, 2, 3, 4, 5], '九上': [1, 2, 3, 4, 5, 6] };
   // 高中龍騰短文：高一上=b1 … 高三上=b5；課 l01、Review r01（單字術 /hs/b1_l01）
   function lmHsAnimId(l) {
@@ -8973,7 +9007,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     const at = +R.s[st.k] || 0; return (load().qxd || {})[at ? ymd(new Date(at)) : ymd()] ? lmJue(st, true) : '';
   }
   const lmFinAll = (R, steps) => steps.every(st => lmOpt(st) || lmIsDone(R, st));
-  const lmNext = (R, steps) => steps.find(st => !lmIsDone(R, st) && !(st.old && (/^(rq|spk|gsr|gsq)$/.test(st.t) || (st.gr && st.gr.add))) && !(lmOpt(st) && (R.sk || {})[st.k]));   // JHMAP_20261225：已過關那幾段新加的跟讀、閱讀測驗是選做，不拉回去
+  const lmNext = (R, steps) => steps.find(st => !lmIsDone(R, st) && !(st.old && (/^(rq|spk|gsr|gsq)$/.test(st.t) || (st.gr && st.gr.add) || st.sd)) && !(lmOpt(st) && (R.sk || {})[st.k]));   // JHMAP_20261225：已過關那幾段新加的跟讀、閱讀測驗是選做，不拉回去
   // 今天的份走完了：前一天的每一步都做完、而且是今天做完的，還沒按「還想多走一段」→ 停下來（皮皮紮營）
   function lmStopDay(R, steps, nx) {
     if (!lmPer() || !nx || !(nx.day > 1) || R.more === ymd()) return false;
@@ -9008,7 +9042,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
   // 下一段大約要做多少：幾個字、幾式文法、幾分鐘（10 個字約 6 分鐘、複習約 3 分鐘、一式文法約 1.5 分鐘）
   function lmPartInfo(steps, n) {
     const st = steps.filter(x => x.day === n);
-    const w = st.filter(x => x.t === 'word').reduce((a, x) => a + ((x.gr || {}).ids || []).length, 0);
+    const w = st.filter(x => x.t === 'word' && !x.sd).reduce((a, x) => a + ((x.gr || {}).ids || []).length, 0);
     const f = st.filter(x => x.t === 'gram').reduce((a, x) => a + (x.parts || []).reduce((b, p) => b + p.fs.length, 0), 0);
     return { w, f, min: Math.max(5, Math.round(st.filter(x => !x.old).reduce((a, x) => a + lmMin(x), 0))) };   // 跟地圖牌子同一個算法（2026-12-22）
   }
@@ -9664,7 +9698,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     const spin = first && lmPer() ? lmSup() : false;   // 最後一段也送特級天機寶鼎（加上寶箱）
     let bonus = 0; try { const D = Math.max(1, ...steps.map(x => x.day || 1)); if (first && D > 1) bonus = lmStreak(d, l, D); } catch (e) { /* */ }
     const T = { spk: '跟讀', read: '故事', pick: '故事', word: '單字', rev: '複習', gram: '文法', anim: '閱讀', rq: '閱讀' };
-    let words = []; try { const ids = [...new Set(steps.filter(x => x.t === 'word' && x.gr).flatMap(x => x.gr.ids))], A = allP(); words = ids.map(id => A.find(w => w.id === id)).filter(Boolean); } catch (e) { /* */ }
+    let words = []; try { const ids = [...new Set(steps.filter(x => x.t === 'word' && x.gr && !x.sd).flatMap(x => x.gr.ids))], A = allP(); words = ids.map(id => A.find(w => w.id === id)).filter(Boolean); } catch (e) { /* */ }
     lmOpen(d, l, { fin: true, chest, spin, bonus, d, words, n: steps.length, what: [...new Set(steps.filter(x => lmIsDone(R, x) && T[x.t]).map(x => T[x.t]))].join('、') });   // FX7_TDT_20261226 跳過的跟讀不寫「跟讀…全部走完了」
   }
   /* ---------- 地圖分頁（最前面的「地圖」）：可愛的關卡小路，皮皮站在現在這一步；點任何一關可以跳過去 ---------- */
@@ -9874,7 +9908,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
         <select id="lmL" hidden style="display:none" aria-label="課次">${LL.map(x => { const r = (lmSt().lmap.L[lmKey(d, x)] || {}); return `<option value="${esc(x)}" ${x === l ? 'selected' : ''}>${esc(x)}${r.fin ? ' 🏆' : r.t ? ' ⏳' : ''}</option>`; }).join('')}${lmEleW(d).map(x => `<option disabled>${esc(x)}（還在做）</option>`).join('')}</select></div>
       ${(k => (k ? `<div class="lm-away" id="lmNoMap"><span>${esc(LK_PLAIN[k])}沒有地圖，在「今日」背。<br>下面是課本的地圖。</span><button type="button" id="lmNoMapGo">去今日</button></div>` : ''))(lkPlain(load(), 1))}
       ${away > 3 && (() => { try { return lmRevGroups().gs.some(g => !g.done); } catch (e) { return true; } })() ? `<div class="lm-away">⏰ 這一課已經 ${away} 天沒走了，先把今日複習做完再往下 💪<button id="lmAwayGo">先複習</button></div>` : ''}
-      <div class="lm-hd${per && D > 1 ? ' lm-slim' : ''}"><div><b${per && D > 1 && !isTfn(d) ? ' hidden style="display:none"' : ''}>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${isSt(d) && D > 1 ? `<b style="font-size:16px">第 ${vd} 天，共 ${D} 天</b> ${esc(((DECKS()[d] || {}).tt || {})[l] || '')}` : isEl(d) && D > 1 ? (g => `<b style="font-size:16px">第 ${vd} 天，共 ${D} 天</b>　這一課背了 ${g(steps.filter(x => x.t === 'word' && lmIsDone(R, x)))}/${g(steps.filter(x => x.t === 'word'))} 字`)(a => a.reduce((n, x) => n + x.gr.ids.length, 0)) : per && D > 1 ? `${esc(lmPN(l, vd, D))}　${lmCx(d, l) ? (steps.some(x => x.day === vd && /^test/.test(x.k)) ? '本課測驗（段考題）' : steps.capE && vd >= steps.capE ? (d === 'hsg' ? '學測加強＋文法' : '補充字（段考考過＋會考加強）＋文法') : `一天一段，${D} 段走完這一課`) : `（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）`}` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : isTfn(d) ? '讀故事 → 單字 → 複習，一段一段走' : '跟讀 → 單字，一段一段走'}</small></div>
+      <div class="lm-hd${per && D > 1 ? ' lm-slim' : ''}"><div><b${per && D > 1 && !isTfn(d) ? ' hidden style="display:none"' : ''}>${esc(l)}${isTfn(d) && lmTfnC[d] && lmTfnC[d].ch[lmTfnN(l)] ? `　${esc(lmTfnC[d].ch[lmTfnN(l)].zh || '')}` : ''}</b>${isTfn(d) ? lmTfnModeHtml(d, l) : ''}<small>${isSt(d) && D > 1 ? `<b style="font-size:16px">第 ${vd} 天，共 ${D} 天</b> ${esc(((DECKS()[d] || {}).tt || {})[l] || '')}` : isEl(d) && D > 1 ? (g => `<b style="font-size:16px">第 ${vd} 天，共 ${D} 天</b>　這一課背了 ${g(steps.filter(x => x.t === 'word' && lmIsDone(R, x)))}/${g(steps.filter(x => x.t === 'word'))} 字`)(a => a.reduce((n, x) => n + x.gr.ids.length, 0)) : per && D > 1 ? `${esc(lmPN(l, vd, D))}　${lmCx(d, l) ? (steps.capE && steps.some(x => x.day === vd && /^test/.test(x.k)) ? '本課測驗（段考題）' : steps.capE && vd >= steps.capE ? (d === 'hsg' ? '學測加強＋文法' : '補充字（段考考過＋會考加強）＋文法') : `一天一段，${D} 段走完這一課`) : `（每次念 1/${D} ${isTfn(d) ? '章' : '課'}）`}` : noVid && !isTfn(d) ? (OWN && d === 'jhh' ? '這課的影片還在做，先走單字' : '這課沒有跟讀影片') : isTfn(d) ? '讀故事 → 單字 → 複習，一段一段走' : '跟讀 → 單字，一段一段走'}</small></div>
         ${per && D > 1 ? `<div class="lm-days">${Array.from({ length: D }, (_, i) => i + 1).map(n => `<button data-day="${n}" class="${n === vd ? 'on ' : ''}${dayFin(n) ? 'ok' : n === today ? 'now' : ''}">${dayFin(n) ? '✓' : n}</button>`).join('')}</div>`
           : `<div class="lm-pc" title="${nDone} / ${vs.length}">${vs.map((s, i) => `<i class="${dn[i] ? 'on' : ''}"></i>`).join('')}</div>`}</div>
       <div class="lm-map" id="lmMap" style="height:${H}px">${lmIf.time}${(x => x + psBtnHtml(!!x))(lmStampHtml())}
