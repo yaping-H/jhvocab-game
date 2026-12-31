@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=bp1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=zhp1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -143,9 +143,22 @@
   const V = 'aeiouüāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ', R = new RegExp(`(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?[${V}]+(?:ng(?![${V}])|n(?![${V}])|r(?![${V}]))?`, 'gi');
   const T = ['āēīōūǖ', 'áéíóúǘ', 'ǎěǐǒǔǚ', 'àèìòùǜ'], e = s => s.replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   const tone = s => { const l = s.toLowerCase(); for (let i = 0; i < 4; i++) for (const c of T[i]) if (l.includes(c)) return i + 1; return 0; };
-  const html = p => { let o = '', k = 0; p = String(p || ''); for (const m of p.matchAll(R)) { o += e(p.slice(k, m.index)); const t = tone(m[0]); o += `<span class="tn t${t}">${m[0]}${t ? `<sup>${t}</sup>` : ''}</span>`; k = m.index + m[0].length; } return o + e(p.slice(k)); };
-  const st = document.createElement('style'); st.textContent = '.tn{font-weight:800;white-space:nowrap}.tn sup{font-size:.62em;font-weight:900;line-height:0;margin-left:.06em;vertical-align:baseline;position:relative;top:-.5em}.t1{color:#1d7a35}.t2{color:#1a5fd0}.t3{color:#8a2bab}.t4{color:#c9201a}.t0{color:#6b7280}html ruby rt{font-family:system-ui,sans-serif;font-size:1em;font-weight:800;letter-spacing:0;padding:0 .18em;line-height:1.35}.zh-g ruby,.story ruby{margin:0 1px}.tn-lg{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:center;align-items:baseline;font-size:17px;line-height:1.5;margin:4px 0;font-family:system-ui,sans-serif}.tnp{font-size:1.5em;line-height:1.35}'; document.head.appendChild(st);
-  return { html, tone, lg: `<div class="tn-lg" data-noui>${html('mā')}${html('má')}${html('mǎ')}${html('mà')}${html('ma')}</div>` };
+  // ZHP1_20270101 讀音可以換成注音：localStorage zhRd＝zy（只改顯示；閱讀頁從網址 zy= 帶進來）
+  try { const q = /[?&]zy=([01])/.exec(location.search); if (q) localStorage.setItem('zhRd', q[1] === '1' ? 'zy' : 'py'); } catch (x) { /* */ }
+  const isZy = () => { try { return localStorage.getItem('zhRd') === 'zy'; } catch (x) { return false; } };
+  const ZI = { zh: 'ㄓ', ch: 'ㄔ', sh: 'ㄕ', b: 'ㄅ', p: 'ㄆ', m: 'ㄇ', f: 'ㄈ', d: 'ㄉ', t: 'ㄊ', n: 'ㄋ', l: 'ㄌ', g: 'ㄍ', k: 'ㄎ', h: 'ㄏ', j: 'ㄐ', q: 'ㄑ', x: 'ㄒ', r: 'ㄖ', z: 'ㄗ', c: 'ㄘ', s: 'ㄙ' };
+  const ZF = { a: 'ㄚ', o: 'ㄛ', e: 'ㄜ', ai: 'ㄞ', ei: 'ㄟ', ao: 'ㄠ', ou: 'ㄡ', an: 'ㄢ', en: 'ㄣ', ang: 'ㄤ', eng: 'ㄥ', er: 'ㄦ', i: 'ㄧ', ia: 'ㄧㄚ', io: 'ㄧㄛ', ie: 'ㄧㄝ', iao: 'ㄧㄠ', iu: 'ㄧㄡ', ian: 'ㄧㄢ', in: 'ㄧㄣ', iang: 'ㄧㄤ', ing: 'ㄧㄥ', iong: 'ㄩㄥ', u: 'ㄨ', ua: 'ㄨㄚ', uo: 'ㄨㄛ', uai: 'ㄨㄞ', ui: 'ㄨㄟ', uan: 'ㄨㄢ', un: 'ㄨㄣ', uang: 'ㄨㄤ', ueng: 'ㄨㄥ', ong: 'ㄨㄥ', 'ü': 'ㄩ', 'üe': 'ㄩㄝ', 'üan': 'ㄩㄢ', 'ün': 'ㄩㄣ' };
+  const YW = { yi: 'i', ya: 'ia', yo: 'io', ye: 'ie', yao: 'iao', you: 'iu', yan: 'ian', yin: 'in', yang: 'iang', ying: 'ing', yong: 'iong', yu: 'ü', yue: 'üe', yuan: 'üan', yun: 'ün', wu: 'u', wa: 'ua', wo: 'uo', wai: 'uai', wei: 'ui', wan: 'uan', wen: 'un', wang: 'uang', weng: 'ueng' };
+  const flat = s => s.toLowerCase().normalize('NFD').replace(/[\u0300\u0301\u0304\u030c]/g, '').normalize('NFC');   // 拿掉聲調，ü 留著
+  const zy = (s, t) => {   // 一個音節；不認得的回傳空的（照拼音顯示）
+    let b = flat(s), er = ''; if (/.r$/.test(b) && b !== 'er') { b = b.slice(0, -1); er = 'ㄦ'; }
+    let o = ''; if (YW[b]) o = ZF[YW[b]]; else if (ZF[b]) o = ZF[b]; else { const m = /^(zh|ch|sh|[bpmfdtnlgkhjqxrzcs])(.+)$/.exec(b); if (!m) return '';
+      const f = /^[jqx]$/.test(m[1]) ? m[2].replace(/^u/, 'ü') : m[2]; if (f === 'i' && /^(zh|ch|sh|[rzcs])$/.test(m[1])) o = ZI[m[1]]; else if (ZF[f]) o = ZI[m[1]] + ZF[f]; }
+    return !o ? '' : t === 0 ? '˙' + o + er : o + (t > 1 ? ' ˊˇˋ'[t - 1] : '') + er; };
+  const bare = p => { const s = flat(String(p || '')); return `<span class="tn t0">${isZy() ? e(s.replace(/'/g, '').replace(R, m => (zy(m, 1) || m) + ' ').trim()) : e(s)}</span>`; };   // 只有音、不標聲調（選聲調的題目用）
+  const html = p => { let o = '', k = 0; p = String(p || ''); for (const m of p.matchAll(R)) { o += e(p.slice(k, m.index)); const t = tone(m[0]); const z = isZy() ? zy(m[0], t) : ''; if (z) o = o.replace(/&#39;$|'$/, ' '); o += (z && m.index && /\S$/.test(o) && k === m.index ? ' ' : '') + `<span class="tn t${t}${z ? ' zy' : ''}">${z || m[0]}${t && !z ? `<sup>${t}</sup>` : ''}</span>`; k = m.index + m[0].length; } return o + e(p.slice(k)); };
+  const st = document.createElement('style'); st.textContent = '.tn{font-weight:800;white-space:nowrap}.tn.zy{font-size:.68em}.tnp .tn.zy{font-size:.82em}.tn sup{font-size:.62em;font-weight:900;line-height:0;margin-left:.06em;vertical-align:baseline;position:relative;top:-.5em}.t1{color:#1d7a35}.t2{color:#1a5fd0}.t3{color:#8a2bab}.t4{color:#c9201a}.t0{color:#6b7280}html ruby rt{font-family:system-ui,sans-serif;font-size:1em;font-weight:800;letter-spacing:0;padding:0 .18em;line-height:1.35}.zh-g ruby,.story ruby{margin:0 1px}.tn-lg{display:flex;flex-wrap:wrap;gap:2px 14px;justify-content:center;align-items:baseline;font-size:17px;line-height:1.5;margin:4px 0;font-family:system-ui,sans-serif}.tnp{font-size:1.5em;line-height:1.35}'; document.head.appendChild(st);
+  return { html, tone, bare, isZy, lg: `<div class="tn-lg" data-noui>${html('mā')}${html('má')}${html('mǎ')}${html('mà')}${html('ma')}</div>` };
 })();
 
 /* PIN_20261227 說明裡的國字（前後有 U+2063 記號）換成「國字＋拼音」 */
@@ -185,9 +198,13 @@ window.ZHP = window.ZHP || (() => {
     if (x.sh) y.sh = { ...x.sh, s: x.sh.s.map(a => { a = [...a]; if (a[8]) a[4] = a[8]; return a; }) };
     if (x.pt && x.pte) y.pt = x.pt.map((a, i) => [a[0], x.pte[i] || a[1]]);
     y.w = Object.fromEntries(Object.entries(x.w || {}).map(([a, v]) => [a, v[2] ? [v[0], v[2]] : v])); return y; };
-  const fwLb = (t, k) => { const F = FW[k], en = F && fwMean(k) === 'en'; if (F && !en && /^中翻英(（一般）)?$/.test(t)) t = '看中選英'; return F && F.nm && F.nm[t] ? F.nm[t] : F ? String(t).replace(/[中英]/g, c => c === '英' ? F.lang : en ? '英' : c) : t; };   // 練習名稱：看英選中 → 看德選中（德－英：看德選英）
+  const fwLb = (t, k) => { const F = FW[k], en = F && fwMean(k) === 'en'; if (F && /^中翻英(（一般）)?$/.test(t)) t = '看中選英'; return F && F.nm && F.nm[t] ? F.nm[t] : F ? String(t).replace(/[中英]/g, c => c === '英' ? F.lang : en ? '英' : c) : t; };   // 練習名稱：看英選中 → 看德選中（德－英：看德選英）
+  // ZHP1_20270101 練習設定裡每一項的說明：看到什麼、要選什麼（和練習時的標題同一個名稱）
+  const PL_DS = { flash: '看單字、聽發音和例句，不用作答', quick: '單字快快看過一輪，不用作答', pick: '看中文、聽發音，選出英文單字', zh: '看英文單字、聽發音，選出中文意思', listen: '看中文、聽發音，選出英文單字', vowel: '看中文、聽發音，填上缺的母音 aeiou', cons: '看中文、聽發音，填上缺的子音', spelleasy: '看中文、聽發音，一個字母一個字母拼出來', duel: '打字對戰遊戲：聽發音，把單字打出來', spell: '看例句，把缺的單字填進去' };
+  const plDs = (m, k, gm) => { const F = FW[k]; if (!F) return m === 'listen' && gm ? '小遊戲：把單字和中文意思配成一對' : PL_DS[m]; if (!F.han) return fwLb(PL_DS[m], k); const r = ZHT.isZy() ? '注音' : '拼音';
+    return { flash: `看中文字和${r}，聽發音和例句，不用作答`, quick: `中文字和${r}快快看過一輪，不用作答`, zh: `看中文字和${r}，選出英文意思`, listen: `看英文、聽發音，選出中文字（每個選項都有${r}）`, vowel: '聽發音，選出對的聲調' }[m]; };
   const fwNear = {}; for (const k in FW) fwNear[k] = FW[k].near.split(';').map(x => x.split(',').map(y => y + '\u200b'));
-  window.CNR_F = { r: (w, k) => { const e = fwX(w); return e && FW[e.k].han ? fwR(w, '') : ''; }, pin: w => (HANR.test(w || '') ? ZHT : null), tones: w => { const e = fwX(w); return e && FW[e.k].han ? zhTones(e.x.kk) : null; }, near: (a, b) => isF(a) && isF(b) && Object.values(fwNear).some(L => L.some(g => g.includes(a) && g.includes(b))), is: isF, ex: fwEx, lb: (t, w) => { const e = fwX(w); return e ? fwLb(t, e.k) : t; } };
+  window.CNR_F = { han: w => { const e = fwX(w); return !!(e && FW[e.k].han); }, bare: w => { const e = fwX(w); return `<ruby class="zw">${esc(e.x.c)}<rt>${ZHT.bare(e.x.kk)}</rt></ruby>`; }, r: (w, k) => { const e = fwX(w); return e && FW[e.k].han ? fwR(w, '') : ''; }, pin: w => (HANR.test(w || '') ? ZHT : null), tones: w => { const e = fwX(w); return e && FW[e.k].han ? zhTones(e.x.kk) : null; }, near: (a, b) => isF(a) && isF(b) && Object.values(fwNear).some(L => L.some(g => g.includes(a) && g.includes(b))), is: isF, ex: fwEx, lb: (t, w) => { const e = fwX(w); return e ? fwLb(t, e.k) : t; } };
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};
     for (const d of Object.values(D)) if (d && typeof d.name === 'string') d.name = pubN(d.name.replace(/（對應(.+?)版(.*?)）/, '($1$2)'));   // DN1_20261225 使用者：「國中(翰林)」
@@ -5335,7 +5352,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   window.CNR_gmOn = gmOn;
   const gmSet = v => { const s = load(); s.gm = v; s.gm_t = psNow(s.gm_t); save(s); };
   const gmTip = () => '預設：中翻英玩丹爐合成，其他照一般版。按「一般」中翻英也改回選擇題；按「遊戲」聽寫易也換成聽寫遊戲。遊戲要打完整組才算這一項，輸了或跳過就接著用一般版練完；遊戲裡錯的字一樣進錯題重練。' + (typeof Game !== 'undefined' && Game.earn ? '金幣照遊戲給（聽寫遊戲打贏：新字 1 顆下品靈石、複習 5,000；丹爐：第一次就對每字 500），拼字連擊只算一般版的聽寫。' : '');
-  const PL_NM = { flash: '閃卡', quick: '快速閃卡', pick: '看中選英', duel: '聽寫遊戲', listen: '中翻英', zh: '看英選中', vowel: '母音', cons: '子音', spelleasy: '聽寫易', spell: '句子填空' };
+  const PL_NM = { flash: '閃卡', quick: '快閃卡', pick: '看中選英', duel: '聽寫遊戲', listen: '中翻英', zh: '看英選中', vowel: '母音', cons: '子音', spelleasy: '聽寫易', spell: '句子填空' };
   const isTbDeck = d => /^jh/.test(d || '') || /^hs[a-z]$/.test(d || '');
   const tbSp = L => L.some(m => /^spell/.test(m)) || (L.includes('vowel') && L.includes('cons'));   // 有練到拼字（聽寫易／句子填空，或母音＋子音）
   const modesOwn = () => (load().modes || []).some(x => MODE_KEYS.includes(x) && x !== 'retry');   // 自己設定過練習模式
@@ -5391,20 +5408,20 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   const psGet = () => { const p = load().pset; return p && typeof p === 'object' ? p : {}; };
   const psOk = a => a.some(m => m !== 'flash' && m !== 'quick');   // 只有閃卡沒有題目，不算練習
   const psClean = a => [...new Set((Array.isArray(a) ? a : []).map(m => (m === 'snipe' ? 'listen' : m)))].filter(m => PS_KEYS.includes(m));
-  const psDef = k => (k === 'b' ? TB_PLAN : GEN_PLAN);
+  const psDef = k => (FW[k] ? FW[k].plan : k === 'b' ? TB_PLAN : GEN_PLAN), psKs = k => (FW[k] ? FW[k].modes : PS_KEYS);   // ZHP1 pset.elz、pset.eld＝中文、德文自己的設定
   const psOld = () => { const s = load(); return modesOwn() ? psClean((s.modes || []).filter(m => m !== 'duel' || s.g2)) : []; };   // 以前自己勾的（每天都一樣）；沒 g2 的聽寫遊戲是以前自動加的，不算
-  const psDay = (k, i) => { const a = psClean((psGet()[k] || {})[i]); return psOk(a) ? a : null; };   // 這一天在設定頁改過才有
+  const psDay = (k, i) => { const a = psClean((psGet()[k] || {})[i]).filter(m => psKs(k).includes(m)); return psOk(a) ? a : null; };   // 這一天在設定頁改過才有
   const psUq = a => (a && a.includes('pick') && a.includes('listen') && !gmOn('listen') ? a.filter(m => m !== 'listen') : a);   // PICK1 選「一般」時中翻英也是選擇題，和看中選英一樣：只練一次
   const psPlan0 = (k, i) => psDay(k, i) || (modesOwn() ? null : psDef(k)[i] || psDef(k)[1]), psPlan = (k, i) => psUq(psPlan0(k, i));   // 練習流程用；null＝這天還是照以前自己勾的（規則也照舊）
   function psShow(k) {   // 設定頁顯示的
-    const o = psOld(), r = {};
+    const o = FW[k] ? [] : psOld(), r = {};
     for (let i = 1; i <= 5; i++) r[i] = psDay(k, i) || (o.length ? o : psDef(k)[i]).slice();
     return r;
   }
   const psNow = o => Math.max(Date.now(), (+o || 0) + 1, PM_T + 1);   // 別台的時鐘比較快也不會蓋掉後改的
   function psSetDay(k, i, a) {   // 只改這一天；其他天照原本的
     const s = load(), p = { ...(s.pset || {}) }, d = { ...(p[k] || {}), [i]: a.slice() };
-    if (!modesOwn() && JSON.stringify(a) === JSON.stringify(psDef(k)[i])) delete d[i];   // 跟建議一樣就不存，以後建議表改了會跟著改
+    if ((FW[k] || !modesOwn()) && JSON.stringify(a) === JSON.stringify(psDef(k)[i])) delete d[i];   // 跟建議一樣就不存，以後建議表改了會跟著改
     if (Object.keys(d).length) p[k] = d; else delete p[k];
     s.pset = p; s.pset_t = psNow(s.pset_t); save(s);
   }
@@ -5445,7 +5462,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
 .ps-wn{font-size:14px;line-height:1.5;color:#c92a2a;font-weight:700;margin:0 0 10px}.ps-rs{border:0;background:none;min-height:32px;padding:0 5px;font-size:12.5px!important;font-weight:700!important;color:#5f6f48!important;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.ps-un{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 9px;padding:5px 6px 5px 14px;border-radius:16px;background:#fff3bf;font-size:15px;font-weight:700}.ps-un button{border:0;border-radius:12px;min-height:36px;padding:0 16px;background:#fff;font-weight:900;white-space:nowrap;box-shadow:0 2px 0 #e9d3a6}.ps-dim.mid{align-items:center;padding:16px}.ps-ask{width:100%;max-width:360px;max-height:92vh;overflow:auto;background:#fffdf5;border-radius:22px;padding:20px 18px 18px}.ps-ask h3{margin:0 0 8px;font-size:21px;font-weight:900;color:#5c3a0c}.ps-ask p{margin:0;font-size:15.5px;line-height:1.55}.ps-ask ul{margin:4px 0 10px;padding-left:22px;font-size:15.5px;line-height:1.65}.ps-ask div{display:flex;gap:10px;margin-top:16px}.ps-ask div button{flex:1;min-height:48px;border-radius:24px;font-size:17px;font-weight:900}.ps-ask [data-no]{border:0;background:linear-gradient(#ffb45c,#ff922b);color:#5c2a00}.ps-ask [data-yes]{border:2px solid #e3d2ab;background:#fff;color:#7a5c30}
 .ps-dim{position:fixed;inset:0;background:#3b2a1066;display:flex;align-items:flex-end;justify-content:center}.ps-sh{width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#fffdf5;border-radius:28px 28px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}.ps-sh h3{margin:0;font-size:22px;font-weight:900;color:#5c3a0c}.ps-sh h3 span{color:#d9480f}.ps-sh p{margin:2px 0 14px;font-size:14px;font-weight:700;color:#7a5c30}
 .ps-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 9px}.ps-it{position:relative;min-height:82px;border:3px solid transparent;border-radius:18px;background:#f4efe4;padding:4px 0;font-size:15px!important;font-weight:900!important;color:#85785f!important}.ps-it u{display:block;text-decoration:none;font-size:25px;line-height:34px;filter:grayscale(1);opacity:.6}.ps-it.on{border-color:var(--f)}.ps-it.on u{filter:none;opacity:1}.ps-it s{position:absolute;right:-7px;top:-10px;width:26px;height:26px;border-radius:50%;background:#e8590c;color:#fff;border:2px solid #fff;font-size:14px;line-height:22px;text-align:center;text-decoration:none}
-.ps-ok{display:block;width:100%;margin-top:20px;min-height:52px;border:0;border-radius:26px;font-size:20px!important;font-weight:900!important;color:#5c2a00!important;background:linear-gradient(#ffb45c,#ff922b);box-shadow:0 4px 0 #d9731a}.ps-ok:disabled{opacity:.45}
+.ps-g.ls{display:block}.ls .ps-it{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:6px 10px;margin:0 0 7px;text-align:left}.ls .ps-it u{flex:0 0 36px;text-align:center;font-size:23px;white-space:nowrap}.ls .ps-it span{flex:1;min-width:0;font-size:17px;line-height:1.3}.ls .ps-it small{display:block;font-size:14px;font-weight:600;line-height:1.35;color:#6b5c3f}.ls .ps-it s{position:static;flex:none}.ps-g.ls+.ps-ok{position:sticky;bottom:0;margin-top:12px}.ps-h.w3{flex-wrap:wrap}.ps-h.w3 .ps-tabs{flex:1 0 100%}.ps-h.w3 .ps-tabs button{flex:1}.ps-ok{display:block;width:100%;margin-top:20px;min-height:52px;border:0;border-radius:26px;font-size:20px!important;font-weight:900!important;color:#5c2a00!important;background:linear-gradient(#ffb45c,#ff922b);box-shadow:0 4px 0 #d9731a}.ps-ok:disabled{opacity:.45}
 @media (max-width:409px){.ps-it{font-size:13.5px!important}.ps-pp button{padding:0 7px}.ps-card{padding:3px 10px}.ps-row{gap:4px}.ps-row>b{width:47px;font-size:15px}.ps-row>em{font-size:17px}.ps-cs{gap:3px}.ps-c{padding:5px 4px;font-size:13px;gap:2px}}
 @media (max-width:409px){.ps-h{gap:4px}.ps-tabs button{padding:0 9px}}
 @media (max-width:389px){.ps-h{font-size:17px;margin-left:2px}.ps-tabs{gap:2px}.ps-tabs button{padding:0 7px;font-size:13px}.ps-rs{padding:0 3px;font-size:12px!important}}
@@ -5460,31 +5477,32 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
     if (document.getElementById('psPage')) return;
     psCss();
     if (!psTab) { let d = ''; try { d = (lmSt().lmap.cur || {}).d || localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } psTab = !d || isTbDeck(d) ? 'b' : 'g'; }
+    let fks = []; { let d = ''; try { d = localStorage.getItem('cnnDeck') || (lmSt().lmap.cur || {}).d || ''; } catch (e) { /* */ } const g = load().ngp || {}; fks = Object.keys(FW).filter(k => k === d || g[k]); if (FW[d]) psTab = d; else if (FW[psTab]) psTab = isTbDeck(d) ? 'b' : 'g'; }   // ZHP1 正在學中文／德文：先開那一頁
     const w = document.createElement('div'); w.className = uiEn() ? 'ps en' : 'ps'; w.id = 'psPage'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '練習模式');
-    const snap = () => { const s = load(); return JSON.stringify([s.pset, s.modes, s.gm, s.goal, s.rvcap]); }, s0 = snap();
+    const snap = () => { const s = load(); return JSON.stringify([s.pset, s.modes, s.gm, s.goal, s.rvcap, ZHT.isZy()]); }, s0 = snap();
     let sheet = null;
     const pp = (n, v, L) => `<span class="ps-pp" data-n="${n}">${L.map(([k, t]) => `<button type="button" data-v="${k}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${t}</button>`).join('')}</span>`;
     const ln = (t, x) => `<div class="ps-ln"><b>${t}</b>${x}</div>`;
-    const psNm = m => (m === 'listen' && gmOn('listen') ? '丹爐合成' : PL_NM[m]);   // PICK1 中翻英現在玩的是丹爐就寫丹爐，不會和看中選英搞混
-    const chip = m => `<span class="ps-c" data-c="${m}"><u>${m === 'listen' && gmOn('listen') ? '🔥' : PS_IC[m]}</u>${psNm(m)}</span>`;
+    const psNm = m => (FW[psTab] ? fwLb(PL_NM[m], psTab) : m === 'listen' && gmOn('listen') ? '丹爐合成' : PL_NM[m]);   // PICK1 中翻英現在玩的是丹爐就寫丹爐，不會和看中選英搞混
+    const psIc = m => (FW[psTab] ? (m === 'vowel' ? '🎵' : PS_IC[m]) : m === 'listen' && gmOn('listen') ? '🔥' : PS_IC[m]), chip = m => `<span class="ps-c" data-c="${m}"><u>${psIc(m)}</u>${psNm(m)}</span>`;
     const draw = () => {
       const s = load(), T = psShow(psTab), y = w.scrollTop, g0 = goalN(s), rc = +s.rvcap || 0, gm = s.gm === 'g' || s.gm === 'n' ? s.gm : '';
       const G = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; if (!G.includes(g0)) G.push(g0);
       w.innerHTML = `<div class="ps-in"><div class="ps-top"><button type="button" class="ps-bk" data-x aria-label="返回">←</button><div class="ps-tt">練習模式<small>選一次，全部地方都照這個練</small></div>${LM_PIP}</div>
-        <div class="ps-h"><span><i style="font-style:normal">📖 </i>單字</span><button type="button" class="ps-rs" data-rs>還原預設</button><span class="ps-tabs"><button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>${psUndoD && psSnap() === psUndoD.now ? '<div class="ps-un" role="status"><span>已經還原成預設設定</span><button type="button" data-un>復原</button></div>' : ''}
+        <div class="ps-h${fks.length ? ' w3' : ''}"><span><i style="font-style:normal">📖 </i>單字</span><button type="button" class="ps-rs" data-rs>還原預設</button><span class="ps-tabs">${fks.map(k => `<button type="button" data-tab="${k}" class="${psTab === k ? 'on' : ''}">${FW[k].han ? '學中文' : '學德文'}</button>`).join('')}<button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>${psUndoD && psSnap() === psUndoD.now ? '<div class="ps-un" role="status"><span>已經還原成預設設定</span><button type="button" data-un>復原</button></div>' : ''}
         <div class="ps-card">${PS_DAYS.map((d, i) => `<button type="button" class="ps-row" data-d="${i + 1}"><b>第${i + 1}次<small>${i ? `隔 ${d - PS_DAYS[i - 1]} 天` : '背新字'}</small></b><span class="ps-cs">${psUq(T[i + 1]).map(chip).join('')}</span><em>›</em></button>`).join('')}</div>
-        <div class="ps-card">${ln('練習版本', pp('gm', gm, [['', '建議'], ['n', '一般'], ['g', '🎮 遊戲']]))}
+        <div class="ps-card">${FW[psTab] && FW[psTab].han ? ln('中文字上面標', pp('zy', ZHT.isZy() ? 'zy' : 'py', [['py', '拼音'], ['zy', '注音']])) : ''}${FW[psTab] ? '' : ln('練習版本', pp('gm', gm, [['', '建議'], ['n', '一般'], ['g', '🎮 遊戲']]))}
           ${ln('每天新字', `<select data-n="goal" aria-label="每天新字">${G.map(g => `<option value="${g}" ${g === g0 ? 'selected' : ''}>${g * SIZE} 字</option>`).join('')}</select>`)}
           ${ln('每天複習上限', `<select data-n="rvcap" aria-label="每天複習上限">${RV_CAPS.map(c => `<option value="${c}" ${c === rc ? 'selected' : ''}>${c < 0 ? '不限' : c > 0 ? `${c} 組` : `自動 ${rvAuto(s)} 組`}</option>`).join('')}</select>`)}
           ${rc > 0 && rc < rvAuto(s) ? `<p class="ps-wn">每天 ${g0 * SIZE} 個新字，大約要複習 ${rvAuto(s)} 組。只複習 ${rc} 組會越堆越多。</p>` : ''}
-          ${ln('段考練習', pp('xt', xtOff() ? '0' : '1', [['1', '開'], ['0', '關']]))}</div></div>`;
+          ${FW[psTab] ? '' : ln('段考練習', pp('xt', xtOff() ? '0' : '1', [['1', '開'], ['0', '關']]))}</div></div>`;
       w.scrollTop = y;
     };
     const pick = i => {
       const a = psShow(psTab)[i].slice(), k = psTab;
       sheet = document.createElement('div'); sheet.className = 'ps-dim';
       const dr = () => {
-        sheet.innerHTML = `<div class="ps-sh"><h3><span>第 ${i} 次</span>要練什麼？</h3><p>照 1、2、3 的順序練，閃卡以外至少選一項</p><div class="ps-g">${PS_KEYS.map(m => `<button type="button" class="ps-it ${a.includes(m) ? 'on' : ''}" data-c="${m}" aria-pressed="${a.includes(m)}"><u>${m === 'listen' && gmOn('listen') ? '🔥' : PS_IC[m]}</u>${psNm(m)}${a.includes(m) ? `<s>${a.indexOf(m) + 1}</s>` : ''}</button>`).join('')}</div><button type="button" class="ps-ok" ${psOk(a) ? '' : 'disabled'}>好了</button></div>`;
+        sheet.innerHTML = `<div class="ps-sh"><h3><span>第 ${i} 次</span>要練什麼？</h3><p>照 1、2、3 的順序練，閃卡以外至少選一項</p><div class="ps-g ls">${psKs(k).map(m => `<button type="button" class="ps-it ${a.includes(m) ? 'on' : ''}" data-c="${m}" aria-pressed="${a.includes(m)}"><u>${psIc(m)}</u><span>${psNm(m)}<small>${plDs(m, k, gmOn('listen'))}</small></span>${a.includes(m) ? `<s>${a.indexOf(m) + 1}</s>` : ''}</button>`).join('')}</div><button type="button" class="ps-ok" ${psOk(a) ? '' : 'disabled'}>好了</button></div>`;
       };
       dr(); w.appendChild(sheet); push();
       sheet.onclick = e => {
@@ -5517,6 +5535,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       if ((b = q('.ps-pp button'))) {
         const n = b.parentNode.dataset.n, v = b.dataset.v;
         if (n === 'gm') { gmSet(v); }
+        else if (n === 'zy') { try { localStorage.setItem('zhRd', v); } catch (er) { /* */ } }
         else if (n === 'xt') { try { if (v === '1') localStorage.removeItem('cnr-xt0'); else localStorage.setItem('cnr-xt0', '1'); } catch (er) { /* */ } }
         draw();
       }
@@ -6890,7 +6909,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // 國高中課本的組（2026-12-23 使用者）：沒自己設定的照第幾次換練習；自己設定的照自己的，沒拼字就補聽寫易、第 1 天認字不到 3 項就補
       const tb = !r.p.sp && tbGroup(gr, byId), tbSt = wasNew || !gr.b || gr.b.all || gr.b.fresh ? 1 : (gr.b.stage || 1);
       const fg = gr.ids.map(fwId).find(Boolean) || '';   // ELD_20261227 外語的組：只用那種語言有的練習；自己設定過的，留下有的那幾項
-      const fgPl = () => { const c = [...new Set((psDay('g', tbSt) || (modesOwn() ? psOld() : [])).map(m => (m === 'pick' ? 'listen' : m === 'duel' ? 'spelleasy' : m)))].filter(m => FW[fg].modes.includes(m)); return psOk(c) ? c : FW[fg].plan[tbSt] || FW[fg].plan[1]; };
+      const fgPl = () => psDay(fg, tbSt) || FW[fg].plan[tbSt] || FW[fg].plan[1];   // ZHP1_20270101 照設定頁「中文」「德文」那一頁
       const PL = r.p.sp ? null : fg ? fgPl() : psPlan(tb ? 'b' : 'g', tbSt), pl = !!PL;   // pl：沒自己設定練習模式 → 照第幾天的表，表上的全部做完才算（2026-12-23 使用者）
       const M0 = pl ? PL.slice() : (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
       if (pl) { /* 照表，不自動補項目 */ } else if (tb) {
@@ -9445,7 +9464,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     { // RQSEG_20261225 使用者：閱讀測驗用原本的短文頁（大字、字級、朗讀、點字…），只顯示這一段和這一段的題目
       const pg = N0 > 0 && L.length ? (/short_/.test(st.sid) ? 'hs/' + ({ ie: 'ie_', to: 'to_', jk: 'jk_', jn: 'jn_', lt: '', hl: 'hl_', sm: 'sm_', sy: 'sy_', dd: 'dd_', lv: 'lv_', lw: 'lw_', tf: 'tf_', el: 'el_', de: 'de_', zh: 'zh_' }[st.sid.slice(0, 2)] || '') + st.sid.replace(/^[a-z]+short_/, '') : 'anim/' + st.sid) : null;
       if (pg) {
-        const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.filter(q => q[8] >= 0).map(q => q[8]).join(',')}${L.some(q => q[8] < 0) ? '&x=1' : ''}${fwSid(st.sid) === 'eld' && fwMean(fwSid(st.sid)) === 'en' ? '&mean=en' : ''}${uiEn() ? '&ui=en' : ''}${re ? '&re=1' : ''}`;
+        const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.filter(q => q[8] >= 0).map(q => q[8]).join(',')}${L.some(q => q[8] < 0) ? '&x=1' : ''}${fwSid(st.sid) === 'eld' && fwMean(fwSid(st.sid)) === 'en' ? '&mean=en' : ''}${fwSid(st.sid) === 'elz' ? `&zy=${ZHT.isZy() ? 1 : 0}` : ''}${uiEn() ? '&ui=en' : ''}${re ? '&re=1' : ''}`;
         screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・${full ? '完整版' : '閱讀測驗'}</b>${lmBar(st.sid) ? `<button type="button" class="lm-hop" id="lmSpk">🎤 ${full ? (uiEn() ? 'Back' : '回跟讀') : '跟讀'}</button>` : ''}</div><div class="novel-wrap"><iframe id="novelFrame" src="${src}" title="閱讀測驗" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
         const bye = () => window.removeEventListener('message', onS); let bk = 0;
         const onS = e => {

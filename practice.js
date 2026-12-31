@@ -10,7 +10,7 @@
    words / pool: [{ w, zh, ph }]; speak(word) → Promise; actions: [{ key, label, primary, auto }]. */
 (function () {
   const MODES = {
-    flash: "閃卡", quick: "快速閃卡", pick: "看中文選單字", listen: "聽音選單字", zh: "看英文選中文", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫拼字（簡易）", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成",   // PILL1225 中翻英遊戲換成丹爐； 單字狙擊手（2026-12-19 使用者，Willy 原創）
+    flash: "閃卡", quick: "快閃卡", pick: "看中選英", listen: "中翻英", zh: "看英選中", vowel: "母音", cons: "子音", spelleasy: "聽寫易", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成",   // PILL1225 中翻英遊戲換成丹爐； 單字狙擊手（2026-12-19 使用者，Willy 原創）
       // 聽寫遊戲：打字對戰遊戲，用這一組的字（2026-12-18 使用者）   // 錯題重作：這一組前面答錯的字，用答錯的那種題目再做一次（2026-12-18 使用者加回，放最後）
   };
   const VOW = "aeiou", CONS = "bcdfghjklmnpqrstvwxyz";
@@ -89,6 +89,7 @@
   .pr:not(.nh) .pr-opts button:hover, .pr:not(.nh) .pr-letters button:hover { border-color:var(--brand,#2f6fde); }
   .pr-opts button.good, .pr-letters button.good { background:#d8f3e3; border-color:#2fa86a; }
   .pr-opts button.bad, .pr-letters button.bad { background:#fde2e2; border-color:#e06c75; }
+  .pr-opts button ruby { line-height:1.3; margin:0 .1em; } .pr-opts button:has(ruby) { padding:30px 12px 10px !important; } .pr-opts button ruby rt { line-height:1.3; }
   .pr-opts button .k { color:var(--muted,#9aa1b2); font-size:13px; margin-right:6px; }
   .pr-letters { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin:12px 0; }
   .pr-letters button { min-width:56px; text-transform:uppercase; }
@@ -201,6 +202,7 @@
   const phH = (w) => { const z = window.CNR_F && CNR_F.pin && w.ph ? CNR_F.pin(w.w) : null; return z ? `<span class="tnp">${z.html(w.ph)}</span>` : esc(w.ph || ""); };   // TONE_20261227
   const lb = (t, w) => (window.CNR_F && w ? CNR_F.lb(t, w.w || w) : t);
   const shw = (w) => w.sh || esc(dw(w)), isF = (w) => !!(window.CNR_F && CNR_F.is(w)), LTR = (c, w) => (isF(w.w) ? /[a-zäöüß]/i : /[a-z]/i).test(c);   // ELD_20261227 sh：外語名詞連冠詞（der Hund）
+  const hz = (w) => !!(window.CNR_F && CNR_F.han && CNR_F.han(w.w)), rb = (w) => (hz(w) ? CNR_F.r(w.w) : shw(w));   // ZHP1_20270101 中文字一律帶讀音（拼音或注音）
   const dw = (w) => w.c || w.w;   // 顯示用：October、Monday 這種字第一個字母大寫
   // 母音／子音填空最多挖 4 格，平均分散在整個字裡（和單字王一樣）
   const spread = (b, max = 4) => (b.length > max ? Array.from({ length: max }, (_, k) => b[Math.round(k * (b.length - 1) / (max - 1))]) : b);
@@ -322,14 +324,14 @@
     if (mode === "listen" || mode === "zh") {
       const { list, right } = options(P, w, mode);
       box.querySelector(".pr-q").innerHTML = mode === "listen"
-        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph">${phH(w)}</div>` : ""}<div class="pr-hint">${lb("看中文、聽發音，選出正確的英文單字", w)}</div>`
+        ? `<div class="pr-zh pr-bigzh">${esc(String(w.zh || "").replace(/\n/g, "；"))}</div>${posOf(w) ? `<div class="pr-pos">${esc(posOf(w))}</div>` : ""}${w.ph ? `<div class="pr-ph"${hz(w) ? ' style="min-height:38px"' : ""}>${hz(w) ? "" : phH(w)}</div>` : ""}<div class="pr-hint">${lb("看中文、聽發音，選出正確的英文單字", w)}</div>`
         : `<div class="pr-word">${shw(w)}${eleWF(w) ? `<small style="font-size:.5em;font-weight:600;color:#b45309;letter-spacing:0;white-space:nowrap">${eleWF(w)}</small>` : ''}</div><div class="pr-ph">${phH(w)}</div>${exHtml(P, w)}<div class="pr-hint">${eleWF(w) ? '💡 be 會變成 am、are、is<br>' : ''}${lb("選出正確的中文意思", w)}</div>`;
       const zb = box.querySelector(".pr-zhb"), openZh = () => { const pz = zb && zb.parentNode; if (!pz) return; let t = pz.querySelector(".pr-zht"); if (pz.classList.toggle("on")) { if (!t) { t = document.createElement("div"); t.className = "pr-zht"; t.textContent = pz.dataset.zh; pz.insertBefore(t, zb); } zb.textContent = "收起中文 ▴"; } else { if (t) t.remove(); zb.textContent = "看中文 ▾"; } };   // ZH1_1227 按了才展開例句中文；UI1_20261227 再按一次收起來   // ZH1_1227：按了才展開例句中文
       if (zb) zb.onclick = openZh;
       const pex = box.querySelector(".pr-ex");
       if (pex) pex.onclick = (e) => { if (e.target.closest(".cnr-pop")) return; const t = P.onWord && e.target.closest(".pr-tk"); if (t) P.onWord(t.textContent, t, w); else openZh(); };
       const opts = document.createElement("div"); opts.className = "pr-opts";
-      opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${mode === "listen" && isF(v) ? shw(P.pool.find((y) => y.w === v) || w) : esc(mode === "listen" ? ((P.pool.find((y) => y.w === v) || (w.w === v ? w : {})).c || v) : v)}</button>`).join("");
+      opts.innerHTML = list.map((v, i) => `<button data-v="${esc(v)}"><span class="k">${i + 1}</span>${mode === "listen" && isF(v) ? rb(P.pool.find((y) => y.w === v) || w) : esc(mode === "listen" ? ((P.pool.find((y) => y.w === v) || (w.w === v ? w : {})).c || v) : v)}</button>`).join("");
       box.querySelector(".pr-q").appendChild(opts);
       say3();   // 看英選中、聽音選字：念三次（2026-12-17 使用者：聽音選字也要念三次）；選對就不再念
       return new Promise((res) => {
@@ -341,7 +343,7 @@
             P.locked = true; b.classList.add("good");
             // 答對：下面一行「單字 [音標] 詞性 中文」＋第一次就對的叮一聲（和單字王一樣，2026-12-14 使用者）
             const rv = document.createElement("div"); rv.className = "pr-rv";
-            rv.innerHTML = `<b>${shw(w)}</b>${w.ph ? `<span class="pr-rv-ph">${phH(w)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
+            rv.innerHTML = `<b>${rb(w)}</b>${w.ph && !hz(w) ? `<span class="pr-rv-ph">${phH(w)}</span>` : ""}${posOf(w) ? `<span class="pr-rv-pos">${esc(posOf(w))}</span>` : ""}<span>${esc(String(w.zh || "").replace(/\n/g, "；"))}</span>`;
             opts.after(rv);
             hit(P, !miss);
             if (mode === "zh") { await sleep(900); res(!miss); return; }   // 看英選中：選對就不再念，看一下那一行就下一題
@@ -349,7 +351,8 @@
           } else {   // 選錯：顯示那個選項的意思
             miss = true; missed(P); b.classList.add("bad");
             const x = P.pool.find((y) => (mode === "zh" ? zhO(y.zh) : y.w) === b.dataset.v);
-            if (x && !b.dataset.shown) { b.dataset.shown = 1; b.lastChild.textContent = mode === "zh" ? `${b.dataset.v}（${x.w}）` : `${b.dataset.v}（${zh1(x.zh)}）`; }
+            if (x && !b.dataset.shown && hz(x)) { b.dataset.shown = 1; const t = document.createElement("span"); t.innerHTML = mode === "zh" ? `（${rb(x)}）` : `（${esc(zh1(x.zh))}）`; b.append(t); }   // ZHP1 讀音留著
+            else if (x && !b.dataset.shown) { b.dataset.shown = 1; b.lastChild.textContent = mode === "zh" ? `${b.dataset.v}（${x.w}）` : `${b.dataset.v}（${zh1(x.zh)}）`; }
           }
         };
       });
@@ -358,7 +361,7 @@
     if (tn) tn.sort((a, b) => tnK(a) - tnK(b));
     if (tn) {   // ELZ_20261227 中文沒有母音填空：聽發音，選出對的聲調
       const q = box.querySelector(".pr-q"), right = tn.find((x) => x === (w.src || {}).kk) || w.ph;
-      q.innerHTML = `<div class="pr-word pr-tnq">${esc(dw(w))}</div><div class="pr-zh">${esc(/\u2063/.test(w.zh) ? String(w.zh).split('\n')[0].replace(/\s*\([^()]*\u2063[^()]*\)/g, '').replace(/\u2063/g, '') : w.zh)}</div><div class="pr-hint">聽發音，選出對的聲調</div><div class="pr-opts">${tn.map((v, i) => `<button data-v="${esc(v)}" data-t="${tnK(v)}"><span class="tnp">${ZHT.html(v)}</span></button>`).join("")}</div>`;
+      q.innerHTML = `<div class="pr-ph" style="min-height:28px;margin-bottom:-8px"></div><div class="pr-word pr-tnq">${CNR_F.bare ? CNR_F.bare(w.w) : esc(dw(w))}</div><div class="pr-zh">${esc(/\u2063/.test(w.zh) ? String(w.zh).split('\n')[0].replace(/\s*\([^()]*\u2063[^()]*\)/g, '').replace(/\u2063/g, '') : w.zh)}</div><div class="pr-hint">聽發音，選出對的聲調</div><div class="pr-opts">${tn.map((v, i) => `<button data-v="${esc(v)}" data-t="${tnK(v)}"><span class="tnp">${ZHT.html(v)}</span></button>`).join("")}</div>`;
       const opts = q.querySelector(".pr-opts"); say3();
       return new Promise((res) => {
         let miss = false;
@@ -485,7 +488,7 @@
         填完顯示整句、中文、音標，念整句。沒有例句的字：看中文拼單字。 */
       const q = box.querySelector(".pr-q"), cz = clozeOf(P, w);
       const ttl = box.querySelector(".pr-ttl");   // 手機上標題會被截斷：「句子填空」放前面、字放大
-      if (ttl) { ttl.classList.add("pr-ttlc"); const s = ttl.textContent.split(" · "); if (s.length > 1) ttl.textContent = [s.pop(), ...s].join(" · "); }
+      if (ttl) { ttl.classList.add("pr-ttlc"); }
       if (P.hush) P.hush();   // 上一題的整句還在念就按了下一題：先停
       P.replay = () => {};    // 按「暫停→繼續」也不念，不然就知道答案了
       const en = cz ? cz.en : "", parts = cz ? cz.parts : [], ans = cz ? parts.map((p) => en.slice(p[0], p[1])).join(" ") : w.w;
@@ -636,7 +639,7 @@
       pos(k); P.afterHit = tag ? null : () => { got[k] = !!P.hitOk; pos(k + 1); };
       P.skip = null; P.hint = null; P.onKey = null; P.replay = null; P.qSkip = false;
       if (P.stopClip) P.stopClip();
-      P.box.innerHTML = `<div class="pr nh"><div class="pr-head" onclick="if(event.target.classList.contains('pr-ttl'))event.target.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整">${esc(opts.title || "")}${tag ? " · " + esc(tag) : ""} · ${lb(MODES[mode], list[k])}</span>
+      P.box.innerHTML = `<div class="pr nh"><div class="pr-head" onclick="var t=event.target.closest('.pr-ttl');if(t)t.classList.toggle('open')"><span class="pr-ttl" title="點一下看完整"><b>${lb(MODES[mode], list[k])}</b> · <i style="font-style:normal">${esc(opts.title || "")}</i>${tag ? ` · <i style="font-style:normal">${esc(tag)}</i>` : ""}</span>
         <span>第 ${k + 1} / ${list.length} 題</span></div><div class="pr-q"></div>
         <div class="pr-tools"><button class="pr-prev" ${k ? "" : "disabled"}>◀ 上一題</button><button class="pr-say" ${mode === "spell" ? "hidden" : ""}>🔊 再聽一次</button>${mode === "vowel" || mode === "cons" ? `<button class="pr-hnt">💡 提示</button>` : /^spell/.test(mode) ? `<button class="pr-hnt">💡 暗示</button>` : ""}${mode === "pick" || mode === "listen" || mode === "zh" ? "" : `<button class="pr-skip">看答案</button>`}<button class="pr-quit">❚❚ 暫停</button>${tag ? "" : `<button class="pr-next">下一題 ▶</button>`}</div></div>`;
       { const pe = P.box.firstElementChild, mv = (e) => { if (e.pointerType === "mouse" && (e.movementX || e.movementY)) { pe.classList.remove("nh"); pe.removeEventListener("pointermove", mv); } }; pe.addEventListener("pointermove", mv); }
@@ -752,7 +755,7 @@
   /* 練習模式：一排字塊。點一下變藍（要練），再點一下取消；按住拖曳換順序（手機要長按）。
      照字塊的順序做藍色的。開始練習後可以收成一行（modesFold）。
      modesUI(host, list, onChange)：list＝藍色的（照順序）；onChange(新的 list) */
-  const SHORT = { flash: "閃卡", quick: "快閃卡", pick: "看中選英", listen: "中翻英（一般）", zh: "看英選中", vowel: "母音", cons: "子音", spelleasy: "聽寫易", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成" };
+  const SHORT = { flash: "閃卡", quick: "快閃卡", pick: "看中選英", listen: "中翻英", zh: "看英選中", vowel: "母音", cons: "子音", spelleasy: "聽寫易", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成" };
   const ORDER = Object.keys(MODES).filter((m) => m !== "retry");   // 2026-12-23 可選：錯題重練自動做，練習模式不再有「錯題重作」
   const isCard = (m) => m === "flash" || m === "quick";
   function modesUI(host, list, onChange, sumHost) {
@@ -867,7 +870,7 @@
       <div>${total ? `一次就對 <b>${right}</b> / ${total} 題（${Math.round(right / total * 100)}%）${skip ? `（跳過 ${skip} 題，算答錯）` : ""}${rq ? `，這次錯題重練答了 <b>${rq}</b> 題` : ""}${bad.size ? "，有錯的字之後會再出現。" : ""}` : rq ? `這次錯題重練答了 <b>${rq}</b> 題` : "這次沒有要作答的題目"}</div>
       <div class="pr-actions pr-act1">${acts.map((a, i) => `<button data-i="${i}" class="${a.primary ? "primary" : ""}" ${a.disabled ? "disabled" : ""}>${esc(a.label)}</button>`).join("")}</div>
       ${ext.html || ""}
-      <div class="pr-res">${all.map((w) => `<div><span class="${bad.has(w.w) ? "pr-x" : "pr-o"}">${bad.has(w.w) ? "✗" : "✓"}</span><b>${shw(w)}</b><span class="pr-hint">${esc(zh1(w.zh))}</span></div>`).join("")}</div>
+      <div class="pr-res">${all.map((w) => `<div><span class="${bad.has(w.w) ? "pr-x" : "pr-o"}">${bad.has(w.w) ? "✗" : "✓"}</span><b>${rb(w)}</b><span class="pr-hint">${esc(zh1(w.zh))}</span></div>`).join("")}</div>
       ${ext.today ? `<div class="pr-hint">${esc(ext.today)}</div>` : ""}</div>`;
     return new Promise((res) => {
       let cd = null;
