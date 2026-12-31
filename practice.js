@@ -881,7 +881,7 @@
       btns.forEach((b) => (b.onclick = () => done(acts[+b.dataset.i])));
       const ai = acts.findIndex((a) => a.auto && !a.disabled);
       if (ai >= 0) {   // 1 秒後自動接下一組（按任何按鈕就停）
-        let left = Math.max(acts[ai].wait || 1, bad.size ? 5 : 0); const b = btns[ai], label = acts[ai].label;   // wait：補充包停久一點，看得到這組的獎勵
+        let left = acts[ai].fast ? 2 : Math.max(acts[ai].wait || 1, bad.size ? 5 : 0); const b = btns[ai], label = acts[ai].label;   // wait：補充包停久一點，看得到這組的獎勵
         const tick = () => { b.textContent = `${b.dataset.label || label}（${left} 秒後自動開始）`; };
         tick();
         cd = setInterval(() => { if (!alive(P)) return clearInterval(cd); if (document.getElementById("rlUp") || document.getElementById("rpBox")) return;   /* RPB1_20261227 意見箱開著：倒數先停 */   /* 突破境界的恭喜畫面開著：先等它關掉 */ left--; if (left <= 0) done(acts[ai]); else tick(); }, 1000);

@@ -74,10 +74,19 @@
   })();
 
   /* ---------- 進度 ---------- */
+  /* PM1_20270101 使用者 1/1「有先自己設過得跟沒先自己設過的都給程跟我一樣」：PM_T 以前自己設定的練習項目、練習版本，一次換成預設，原本的留在 s.psold。
+     時間固定寫 PM_T：每台裝置算出來都一樣；之後自己再改的時間一定比較晚，合併時不會被還沒更新的那台蓋掉。每天新字、複習上限不動 */
+  const PM_T = Date.parse('2026-12-31T16:50:00Z');
+  function pmFix(s) {
+    const has = { pset: s.pset && Object.keys(s.pset).length, modes: (s.modes || []).length, gm: s.gm }, o = {};
+    for (const k in has) if (has[k] && (+s[k + '_t'] || 0) < PM_T) { o[k] = s[k]; o.t = Math.max(o.t || 0, +s[k + '_t'] || 0); s[k] = k === 'pset' ? {} : k === 'modes' ? [] : ''; s[k + '_t'] = PM_T; }
+    if (o.t != null) s.psold = { ...(s.psold || {}), ...o };
+    return s;
+  }
   function load() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
-    return Object.assign({ days: [], done: {} }, s || {});
+    return pmFix(Object.assign({ days: [], done: {} }, s || {}));
   }
   function save(s) {
     // 只留 60 天內的完成紀錄
@@ -114,9 +123,9 @@
   /* ELD_20261227 外語字庫（國小故事的德文版…）：字尾有 U+200B 的是外語字，和英文同寫法的字（in、Name）分開記。
      字庫每個字另外有 c 畫面上的寫法、s 連冠詞（der Hund）、g 性別 m/f/n、en/exen 英文意思（德－英用）。
      每種語言一份設定：sr 語音辨識、modes 有哪些練習（沒有母音、子音、句子填空）、plan 第 1、2、4、7、15 天練什麼、id 編號範圍 */
-  const FW = { eld: { sid: 'deshort_', sr: 'de-DE', lang: '德', id: [920000, 930000], modes: ['flash', 'quick', 'zh', 'listen', 'spelleasy'], plan: { 1: ['flash', 'listen', 'zh'], 2: ['flash', 'listen', 'zh'], 3: ['quick', 'listen', 'zh'], 4: ['zh', 'spelleasy'], 5: ['listen', 'spelleasy'] }, col: { m: '#1c6dd0', f: '#d6336c', n: '#2b8a3e' },
+  const FW = { eld: { sid: 'deshort_', sr: 'de-DE', lang: '德', id: [920000, 930000], modes: ['flash', 'quick', 'zh', 'listen', 'spelleasy'], plan: { 1: ['flash', 'zh', 'listen'], 2: ['flash', 'zh', 'spelleasy'], 3: ['listen', 'zh'], 4: ['listen', 'zh'], 5: ['listen'] }, col: { m: '#1c6dd0', f: '#d6336c', n: '#2b8a3e' },
     near: 'das,der / die / das,dieser / diese / dieses;nein,nicht,kein / keine;gehen,fahren;wütend,böse;nett,schön;schlecht,böse;auf,an;wieder,noch,auch;tragen,nehmen;gut,okay,toll,cool,schön;Polizist,Polizei;Mama,Mutter;Papa,Vater;Kuchen,Torte;da,dort,hier;sprechen,reden,sagen;Telefon,Handy;Hut,Mütze;mögen,gern;Laden,Supermarkt;Jacke,Mantel;Hose,Jeans,Shorts;rennen,joggen;Tag,heute;schauen,sehen;sein,sein / seine;sie,ihr / ihre;für,geben;was,welcher / welche / welches;ja,sein;ein / eine,kein / keine,welcher / welche / welches;gut,so,okay;viel / viele,ein paar;mit,zusammen;ja,richtig;Geld,Dollar' },
-    elz: { sid: 'zhshort_', sr: 'zh-TW', lang: '中', mean: 'en', han: 1, id: [910000, 920000], modes: ['flash', 'quick', 'zh', 'listen', 'vowel'], nm: { '母音填空': '選聲調' }, plan: { 1: ['flash', 'listen', 'zh', 'vowel'], 2: ['flash', 'listen', 'zh', 'vowel'], 3: ['quick', 'listen', 'vowel'], 4: ['zh', 'vowel', 'listen'], 5: ['listen', 'vowel'] }, col: {}, near: '他,她;二,兩,雙;這,這裡;那,那裡;那,那些;媽媽,母親;爸爸,父親;隻,顆,個,片,條,枝,碗,輛,件,雙,塊,張,杯,把;杯,杯子;看,看到;看,讀;看,找;一,一些;不,沒有;有,還有;有,在;是,在;在,裡;好,棒;好,對;喜歡,愛;喜歡,像;要,想;會,可以;會,要;很,真,太;也,太;也,和;也,都;和,一起;嗎,呢;呢,怎麼樣;什麼,哪;什麼,呢;幾,多少;去,走;去,回;去,進;回,還;來,到;給,還;給,送;開,打開;開,騎,坐;說,說話;叫,名字;覺得,想;知道,懂;懂,聰明;學,讀;學,上課;學,學生;上課,課;課,體育課;玩,打;運動,打;運動,比賽;球,籃球,棒球,桌球;跑,慢跑;跑,快;變成,轉;休息,睡覺;穿,戴;洗,乾淨;舒服,好;開心,笑;難過,哭;高,大;矮,小;高,長;筆,鉛筆;書包,袋子;袋子,箱子;椅子,座位;車,計程車,公車;電話,手機;錢,塊;衣服,外套;衣服,穿;外套,毛衣;褲子,短褲;裙子,洋裝;飯,早餐,午餐,晚餐;早,早安;咖啡,咖啡色;天,今天;房間,教室;家,房間;人,男人;男人,男孩;男孩,兒子,孩子;女孩,女兒,孩子;孩子,寶貝;字,寫字;後面,旁邊;一,隻,顆,個;這,那' } };   // near：意思相近，選擇題不要放在一起
+    elz: { sid: 'zhshort_', sr: 'zh-TW', lang: '中', mean: 'en', han: 1, id: [910000, 920000], modes: ['flash', 'quick', 'zh', 'listen', 'vowel'], nm: { '母音填空': '選聲調' }, plan: { 1: ['flash', 'zh', 'vowel'], 2: ['flash', 'vowel', 'listen'], 3: ['listen', 'zh'], 4: ['listen', 'zh'], 5: ['listen'] }, col: {}, near: '他,她;二,兩,雙;這,這裡;那,那裡;那,那些;媽媽,母親;爸爸,父親;隻,顆,個,片,條,枝,碗,輛,件,雙,塊,張,杯,把;杯,杯子;看,看到;看,讀;看,找;一,一些;不,沒有;有,還有;有,在;是,在;在,裡;好,棒;好,對;喜歡,愛;喜歡,像;要,想;會,可以;會,要;很,真,太;也,太;也,和;也,都;和,一起;嗎,呢;呢,怎麼樣;什麼,哪;什麼,呢;幾,多少;去,走;去,回;去,進;回,還;來,到;給,還;給,送;開,打開;開,騎,坐;說,說話;叫,名字;覺得,想;知道,懂;懂,聰明;學,讀;學,上課;學,學生;上課,課;課,體育課;玩,打;運動,打;運動,比賽;球,籃球,棒球,桌球;跑,慢跑;跑,快;變成,轉;休息,睡覺;穿,戴;洗,乾淨;舒服,好;開心,笑;難過,哭;高,大;矮,小;高,長;筆,鉛筆;書包,袋子;袋子,箱子;椅子,座位;車,計程車,公車;電話,手機;錢,塊;衣服,外套;衣服,穿;外套,毛衣;褲子,短褲;裙子,洋裝;飯,早餐,午餐,晚餐;早,早安;咖啡,咖啡色;天,今天;房間,教室;家,房間;人,男人;男人,男孩;男孩,兒子,孩子;女孩,女兒,孩子;孩子,寶貝;字,寫字;後面,旁邊;一,隻,顆,個;這,那' } };   // near：意思相近，選擇題不要放在一起
   const isF = w => typeof w === 'string' && w.endsWith('\u200b'), isEl = d => /^el[a-z]$/.test(d || ''), isSt = d => /^st[a-z]$/.test(d || ''), ST_BASE = { sti: 'ielts', sto: 'toeic' };   /* STDK_20261227 isSt：每卷一個連續故事的字庫（sti 雅思、sto 多益），字和編號都是原本字庫的 */   // isEl：國小故事的字庫（ele 英文、eld 德文）
   const fwId = id => Object.keys(FW).find(k => id > FW[k].id[0] && id < FW[k].id[1]) || '', fwSid = s => Object.keys(FW).find(k => String(s || '').includes(FW[k].sid)) || '';
   const fwX = w => { if (isF(w)) for (const k in FW) { const e = deckWordIn(k, w); if (e) return { k, ...e }; } return null; };
@@ -5245,8 +5254,8 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   // 沒自己設定練習模式的人：照每一組自己的第幾次（第 1、2、4、7、15 天；晚做也照那一次）換練習；第 2 天起一定要練到拼字（聽寫易，或母音＋子音），第 1 天不用（2026-12-24 使用者「第一天拼字太辛苦」）
   // 各次練習安排（2026-12-23 使用者親手改的表；1～5＝第 1、2、4、7、15 天）：只用在沒自己設定練習模式的人
   /* PICK1_20261230 使用者「看中選英的一般板可以一律放在第二步驟 當成預設」「第1*2*3次練習的需要做」「跟丹爐分開 可以兩個都有」：pick＝看中選英，永遠是選擇題；listen＝中翻英，照「建議｜一般｜遊戲」玩丹爐或選擇題 */
-  const TB_PLAN = { 1: ['flash', 'pick', 'zh', 'vowel'], 2: ['flash', 'pick', 'zh', 'cons'], 3: ['zh', 'pick', 'spell'], 4: ['flash', 'vowel', 'spelleasy'], 5: ['listen', 'spell'] };   // 國高中課本字
-  const GEN_PLAN = { 1: ['flash', 'pick', 'zh', 'vowel'], 2: ['flash', 'pick', 'zh', 'cons'], 3: ['quick', 'pick', 'listen', 'vowel'], 4: ['zh', 'vowel', 'spell'], 5: ['listen', 'spelleasy'] };   // 會考字、托福字（其他字庫、補充字、影片組、舊組都照這份）
+  /* PM1_20270101 使用者 1/1「課本跟托福的預設模式全部都改成同一種 像我這樣」（截圖）：課本、會考、托福、其他字庫同一份，取代 12-30 的 -pick1 */
+  const GEN_PLAN = { 1: ['flash', 'zh', 'vowel', 'cons'], 2: ['flash', 'vowel', 'duel'], 3: ['pick', 'zh'], 4: ['pick', 'zh'], 5: ['pick', 'listen'] }, TB_PLAN = GEN_PLAN;
   // 練習「一般｜遊戲」（2026-12-23 使用者「點遊戲也是該一班就一班 有替換的再幫他換」）：s.gm＝'g' 遊戲／其他＝一般（會同步，誰後改用誰的）
   const GM_MAP = { spelleasy: 'duel', listen: 'snipe' };   // 有遊戲版的項目；之後接答案做好：zh: 'catch'、文法 → 'catch'
   // 今天這一組哪個項目遊戲沒打完（改用一般版練完）：cnr-gmx＝{ d: 日期, k: { '組|項目': 1 } }（只在這台、只算今天）
@@ -5256,7 +5265,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   // GMDEF1225 建議設定（s.gm 空的）：中翻英玩丹爐、聽寫易一般；'g' 都遊戲；'n' 都一般（使用者 12-25）
   const gmOn = m => { const v = load().gm; return v === 'g' || (v !== 'n' && m === 'listen'); };
   window.CNR_gmOn = gmOn;
-  const gmSet = v => { const s = load(); s.gm = v; s.gm_t = Date.now(); save(s); };
+  const gmSet = v => { const s = load(); s.gm = v; s.gm_t = psNow(s.gm_t); save(s); };
   const gmTip = () => '預設：中翻英玩丹爐合成，其他照一般版。按「一般」中翻英也改回選擇題；按「遊戲」聽寫易也換成聽寫遊戲。遊戲要打完整組才算這一項，輸了或跳過就接著用一般版練完；遊戲裡錯的字一樣進錯題重練。' + (typeof Game !== 'undefined' && Game.earn ? '金幣照遊戲給（聽寫遊戲打贏：新字 1 顆下品靈石、複習 5,000；丹爐：第一次就對每字 500），拼字連擊只算一般版的聽寫。' : '');
   const PL_NM = { flash: '閃卡', quick: '快速閃卡', pick: '看中選英', duel: '聽寫遊戲', listen: '中翻英', zh: '看英選中', vowel: '母音填空', cons: '子音填空', spelleasy: '聽寫易', spell: '句子填空' };
   const isTbDeck = d => /^jh/.test(d || '') || /^hs[a-z]$/.test(d || '');
@@ -5324,7 +5333,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     for (let i = 1; i <= 5; i++) r[i] = psDay(k, i) || (o.length ? o : psDef(k)[i]).slice();
     return r;
   }
-  const psNow = o => Math.max(Date.now(), (+o || 0) + 1);   // 別台的時鐘比較快也不會蓋掉後改的
+  const psNow = o => Math.max(Date.now(), (+o || 0) + 1, PM_T + 1);   // 別台的時鐘比較快也不會蓋掉後改的
   function psSetDay(k, i, a) {   // 只改這一天；其他天照原本的
     const s = load(), p = { ...(s.pset || {}) }, d = { ...(p[k] || {}), [i]: a.slice() };
     if (!modesOwn() && JSON.stringify(a) === JSON.stringify(psDef(k)[i])) delete d[i];   // 跟建議一樣就不存，以後建議表改了會跟著改
@@ -5456,7 +5465,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
   function bindModes(sumHost) {   // 一排字塊：點選變藍、長按拖曳換順序；平常收成一行（sumHost：「設定練習模式」按鈕放那一排）
     const host = document.getElementById('cnrModes');
     if (!host || !window.Practice) return;
-    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = Date.now(); save(s); { const nt = document.getElementById('cnrPlanNote'); if (nt) nt.style.display = modesOwn() ? 'none' : ''; } if (m.length && !tbSp(m)) toast('國高中課本的字從第二次起要練拼字：沒選聽寫易（或母音＋子音）的話，複習課本的組會自動加上聽寫易', 4500); }, sumHost || null);
+    Practice.modesUI(host, curModes(), m => { const s = load(); s.modes = m; s.g2 = 1; if (window.DUEL_ON) s.duel0 = 1; s.modes_t = psNow(s.modes_t); save(s); { const nt = document.getElementById('cnrPlanNote'); if (nt) nt.style.display = modesOwn() ? 'none' : ''; } if (m.length && !tbSp(m)) toast('國高中課本的字從第二次起要練拼字：沒選聽寫易（或母音＋子音）的話，複習課本的組會自動加上聽寫易', 4500); }, sumHost || null);
     Practice.modesFold(host, true);   // 平常收成一行，點一下展開（和電腦版一樣的字塊）
     for (const k of ['cnrXtRow', 'cnrPlanNote']) { const o = document.getElementById(k); if (o) o.remove(); }   // PSET：段考練習的開關、說明都在設定頁裡
     { const sm = (sumHost || host).querySelector('.pm-sum'); if (sm) { sm.title = '練習模式'; sm.innerHTML = '<span class="pm-edit">⚙ 練習模式</span>';
@@ -6944,7 +6953,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           for (const w of bad) { r.gst.bad.add(w); (r.gst.badM[base] = r.gst.badM[base] || new Set()).add(w); if (dictG) r.gst.rtAdd(w, base); }   // 錯的字：有聽寫的組最後一起用聽寫重練
           if (gx.won) {
             { const n = gq.ids.length; r.gst.q += n; r.gst.ok += Math.max(0, n - bad.length); if (r.gst.rtw && r.gst.rtw.size) r.gst.rtSave(); }   // 天機寶鼎題數：打贏算這組字數（和一般版一樣），錯的字算錯
-            finish(sg, true);   // 打贏整組：這一項算完成（沒有聽寫的組，錯的字接著馬上重練一次）
+            await finish(sg, true); if (!alive(r)) return;   // 打贏整組：這一項算完成（沒有聽寫的組，錯的字接著馬上重練一次）
             if (!dictG && bad.length) { act = await practice(r, gq, byId, [base], null, false, new Set(bad), '', { retryOnly: true, autoRetry: true }); if (!alive(r)) return; if (act === 'stop') break; }   // 沒有聽寫的組：遊戲錯的字馬上用一般版重練一次
             act = lastS ? await practice(r, gr, byId, [], null, true) : 'next';   // 最後一步：照樣出這一組的結算
           } else {
@@ -7636,7 +7645,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
         return out;
       },
       onFinish: onFinish ? async all => onFinish(all) : null,   // 2026-12-23：要把「每一題都答了」傳回去（聽寫的規則以前收不到）
-      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.lm ? 3 : r.p.mode === 'all' && deckSel() === 'sup' ? 5 : 3 },   // B1_20261225：新單字的結算以前只停 1 秒
+      actions: [{ key: 'next', label: '繼續下一組 ▶', primary: true, auto: true, wait: r.p.lm ? 3 : r.p.mode === 'all' && deckSel() === 'sup' ? 5 : 3, fast: !!(r.gst && r.gst.rv) },   // PM1 fast：複習的組，有錯字也只停 2 秒
+      // B1_20261225：新單字的結算以前只停 1 秒
 
         { key: 'redo', label: '↺ 這一組再讀一次' }, { key: 'stop', label: '回列表' }],
     });
