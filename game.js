@@ -257,6 +257,15 @@ const Game = (() => {
     { k: 'tea', e: '🍃', n: '葉療茶', les: '8a_l01', d: '快輸時自動喝一杯回 5% 的血。戰鬥中可用，打完不會少。', n0: 3 },
     { k: 'fire', e: '🔥', n: '火種', les: '8a_l05', d: '挑戰魔王時吃一顆，這一場攻擊力 ×1.3。戰鬥中可用，打完不會少。', n0: 3 },
     { k: 'stone', e: '🌑', n: '河靈石', les: '8b_l03', d: '戰鬥運氣變穩：本來就打得贏的仗，不會因為運氣差而輸' }];
+  // SM1_20270101 哪一部的哪一課藏著哪一個道具（和 cnnread.js 的 nitOf 要一樣）
+  const NIT_OF = (() => {
+    const K = ['bell', 'cloak', 'tea', 'fire', 'stone'], J = '7a_l05 7b_l03 8a_l01 8a_l05 8b_l03', JN = '7a_l02 7b_l03 8a_l01 8a_l05 8b_l03', B = 'b1_l03 b2_l03 b3_l03 b4_l03 b5_l03', L = 'l03 l05 l07 l09 l11', C = 'ch05 ch10 ch15 ch20 ch25', S7 = '002 003 005 006 007';
+    const T = { kangxuan: J, nanyi: J, hanlin: J, hanlin2: J, anim: J, jkshort: JN, jnshort: JN,
+      longteng: B, longteng2: B, sanmin: B, sanmin2: 'b1_l03 b2_l03 b3_l03 b4_l03 b4_l08', hanlinsh: B, ltshort: B, hlshort: B, smshort: B, syshort: B, ddshort: B, lvshort: B, lwshort: B,
+      elshort: L, deshort: L, zhshort: L, tfshort: 'c05 c10 c15 c20 c25', ieshort: 'v1_l03 v1_l05 v2_l03 v3_l03 v4_l03', toshort: 'v1_l02 v1_l03 v2_l02 v3_l01 v3_l03',
+      huikao: '005 030 055 080 105', toefl: '005 020 035 050 065', tfn: C, tfn2: C, tfn3: C, sand: S7, shop: S7 };
+    return ch => { const m = /^([a-z]+\d?)_(.+)$/.exec(String(ch || '')), l = m && Object.prototype.hasOwnProperty.call(T, m[1]) ? T[m[1]].split(' ') : []; return l.length ? K[l.indexOf(m[1] === 'anim' ? m[2].replace(/^[hkn]/, '') : m[2])] || '' : ''; };
+  })();
   const nit = k => (G.it || {})[k] || 0;   // 永久道具 1／消耗品剩幾個
   // 故事道具格（2026-12-20 使用者）：5 格，還沒拿到是灰色剪影＋「傳說藏在小說裡……」，拿到的亮起來（不寫哪一課，保留驚喜）
   const nitSlots = () => { const got = t => nit(t.k) || (G.itg || {})[t.k];
@@ -1790,6 +1799,7 @@ const Game = (() => {
     $('#gBdOk').onclick = next;
   }
   function showChar(back) {
+    try { credit(); } catch (e) { /* */ }   // SM1 剛讀完拿到的機緣道具、金幣，一打開就在
     rf2Back();
     { const bdr = bdClaim();
       const nx = () => { if (bdr && bdr.next === 'real') setTimeout(() => bdLaunch(() => showChar(back), true), 400); else if (bdr && bdr.again) setTimeout(() => bdLaunch(() => showChar(back), bdr.real, bdr.l2, bdr.b), 400); };
@@ -1823,7 +1833,7 @@ const Game = (() => {
           <div class="g-statline">🎯 最近答對率 <b>${sk === null ? '—' : Math.round(sk * 100) + '%'}</b>${G.rvAcc.length ? `　🔁 複習 <b>${Math.round(avg(G.rvAcc) * 100)}%</b>` : ''}</div>
           <!-- 2026-12-20 使用者：寶箱、玄鐵爐分成兩顆圖片按鈕（沒找到寶箱／還沒有爐子就是灰的），按進去才去開、去煉 -->
           <div class="g-tiles"><button class="g-tile ${chf() ? 'on' : ''}" id="gMineChest"><span class="g-tile-pic">${CHEST_SVG}</span><b>${chf() ? (keys() ? '🎁 可以打開了！' : '🎁 找到寶箱') : '再練 ' + chLeft() + ' 組找到寶箱'}</b><small>🔑${keys()}・🧩${(G.kp || 0) % KP}/${KP}</small></button><button class="g-tile ${G.lu ? 'on' : ''}" id="gMineFurn"><span class="g-tile-pic">${LU_PIC}</span><b>${G.lu ? '🔥 玄鐵爐・去煉' : '還沒有玄鐵爐'}</b><small>${G.lu ? `📜${G.zf || 0}・🔴${G.rbd || 0}・✨${G.xf || 0}` : `⛏️ 玄鐵碎片 ${G.xt || 0}/${XT_NEED}`}</small></button></div>
-          <div class="g-mine-btns">${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
+          <div class="g-mine-btns"><button class="btn gbtn g-spinmini" id="gMineSpin">🎰 天機寶鼎 ×${G.spins || 0}</button><button class="btn gbtn g-spinmini sup" id="gMineSpinS" ${G.sspins > 0 ? '' : 'disabled'}>🌟 特級 ×${G.sspins || 0}</button>${dupCount() ? `<button class="btn gbtn" id="gMineDup">📦 重複的獎品 ×${dupCount()}</button>` : ''}</div>
           <div class="g-furn-pop" id="gFurnPop" hidden><div class="g-furn-card"><h3>🔥 玄鐵爐</h3>
           ${G.rbd ? `<div class="g-statline">🔴 紅豆丹碎片 <b>${G.rbd}</b> / ${RBD_NEED}${G.rbd >= RBD_NEED ? (G.lu ? `　<button class="btn primary small-btn" id="gRbdMake">放進玄鐵爐煉 1 顆紅豆丹</button>` : '　要有玄鐵爐才能煉成紅豆丹') : ''}${G.rbp ? `　（紅豆丹 ${G.rbp} 顆）` : ''}</div>` : ''}
           ${G.xt ? `<div class="g-statline">⛏️ 玄鐵碎片 <b>${G.xt}</b> / ${XT_NEED}${G.xt >= XT_NEED ? ((G.xtq || 0) >= XT_Q ? `　<button class="btn primary small-btn" id="gXtMake">${G.lu ? '再煉一座玄鐵爐' : '淬鍊成玄鐵爐'}</button>` : `　再練 ${XT_Q - (G.xtq || 0)} 組單字就能${G.lu ? '再煉一座' : '淬鍊成'}玄鐵爐（${G.xtq || 0} / ${XT_Q}）`) : `　集滿就能${G.lu ? '再煉一座玄鐵爐，拿去拍賣或送人' : '開始淬鍊玄鐵爐'}`}</div>` : ''}
@@ -1868,7 +1878,7 @@ const Game = (() => {
     $('#gBack').onclick = back;
     $('#gToShop').onclick = () => showShop(me);
     $('#gMineTank').onclick = () => Tank.show(me);
-    const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false, true);
+    const sp = document.getElementById('gMineSpin'); if (sp) sp.onclick = () => showSpin(me, false);
     $('#gMineChest').onclick = () => showChest(me, true);
     { const fp = document.getElementById('gFurnPop'); $('#gMineFurn').onclick = () => { fp.hidden = false; }; $('#gFurnClose').onclick = () => { fp.hidden = true; }; fp.onclick = e => { if (e.target === fp) fp.hidden = true; }; const fs = document.getElementById('gFurnShop'); if (fs) fs.onclick = () => showShop(me); }
     { const rm = document.getElementById('gRbdMake'); if (rm) rm.onclick = () => {
@@ -2092,7 +2102,7 @@ const Game = (() => {
       ${gear.length ? '' : `<p class="muted" style="margin:0">${slot ? `沒有${on ? '別的' : ''}${SLOT_NAME[slot]}，可以到商店買。` : (G.owned || []).length ? '裝備都穿在身上了。拿下來的會放在這裡。' : '還沒有裝備，可以到商店買。'}</p>${gm ? '' : '<div><button class="btn gbtn" id="gBagShop">🛒 去商店</button></div>'}`}
       ${!gm && dupCount() ? `<button class="g-item" id="gBagDup" type="button" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="g-item-pic"><span class="g-sl-emo">📦</span></div><div class="g-item-txt"><b>重複的獎品　<span style="color:#b26a00">× ${fmt(dupCount())}</span></b><span class="muted">多的裝備、獎品和碎片都留著，想賣再點進來賣。</span></div></button>` : ''}
       <h3 style="margin:6px 0 0">📖 機緣道具 ${NIT.filter(got).length} / ${NIT.length}</h3>
-      <p class="muted small" style="margin:0">${NIT.every(got) ? '全部找到了！' : '機緣藏在小說裡……讀完故事裡出現它的那一課，它就會來找你。'}</p>
+      <p class="muted small" style="margin:0">${NIT.every(got) ? '全部找到了！' : '每一部小說都藏著機緣……讀到對的那一課，它就會來找你。'}</p>
       <div class="g-shop">${NIT.map(t => got(t) ? card(t.e, t.n, t.n0 ? nit(t.k) : null, t.d + (t.n0 ? '' : '（永久，自動生效）')) : card(t.e, '？？？', null, '還沒找到。', true)).join('')}${YS().stone ? card(gsPic(), '龜石', null, '溫潤又沉穩的石頭，能讓時間的碎片聚在一起（御時術的契機）。永久持有，不會消耗。', false, 'stone:got') : card('🌑', '？？？', null, '傳說有一顆沉穩的石頭，能讓時間的碎片聚在一起……', true, 'stone')}</div>
       <h3 style="margin:6px 0 0">💊 丹藥和材料</h3>
       <div class="g-shop">${mats.map(x => card(x[0], x[1], x[2], x[3], x[4] !== undefined ? x[4] : (x[2] ? false : 'fade'), x[5], x[6])).join('')}</div>
@@ -2546,13 +2556,12 @@ const Game = (() => {
     try { zjSync(); } catch (e) { /* */ }
     try { qxSync(); } catch (e) { /* */ }
     try {   // 小說故事道具：單字術存檔 novelqd 裡有那一課答完 → 送（每個版本各一次）
-      const qd = (JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}).novelqd || {};
-      const done = Object.keys(qd).map(c => c.replace(/^[a-z0-9]+_/, ''));
+      const cr = JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {}, qd = { ...cr.nvrd, ...cr.animd, ...cr.novelqd };   // SM1：短文 animd、沒有測驗的小說 nvrd 也算
       G.it = G.it || {}; G.itg = G.itg || {}; let got = 0;
       // 2026-12-20 使用者「以後特殊小說送的道具都這樣」：每個版本那一課第一次答完，各送一份完整的（G.itc 記哪一章送過了）
       G.itc = G.itc || {};
       for (const t of NIT) {
-        const chs = Object.keys(qd).filter(c => c.replace(/^[a-z0-9]+_/, '') === t.les).sort((a, b) => String(qd[a]).localeCompare(String(qd[b])));
+        const chs = Object.keys(qd).filter(c => NIT_OF(c) === t.k).sort((a, b) => String(qd[a]).localeCompare(String(qd[b])));
         if (G.itg[t.k] && !G.itc['m:' + t.k]) { if (chs[0]) G.itc[t.k + ':' + chs[0]] = 1; G.itc['m:' + t.k] = 1; got = 1; }   // 以前（任一版本送一次）已經送過的：算最早答完那一章的
         for (const c of chs) if (!G.itc[t.k + ':' + c]) { G.itc[t.k + ':' + c] = 1; G.itg[t.k] = 1; G.it[t.k] = (G.it[t.k] || 0) + (t.n0 || 1); got = 1; }
       }

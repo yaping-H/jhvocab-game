@@ -113,7 +113,7 @@
         if (t === 'ls') put1('ls', +a || 0); else if (t === 'dy') put1('dy.' + a, +b || 1);
         else if (t === 'gear') { const g = 'gear:' + a; put1('dup.' + g, both(num((L.dup || {})[g]) - num((S.dup || {})[g]), num((C.dup || {})[g]) - num((S.dup || {})[g])) ? 1 : 0); } }
     }
-    for (const k of Object.keys(L.itc || {})) if (!k.startsWith('m:') && (C.itc || {})[k] && !(S.itc || {})[k]) { const i = 'it.' + k.split(':')[0]; put1(i, 1); }
+    for (const k of Object.keys(L.itc || {})) if (!k.startsWith('m:') && (C.itc || {})[k] && !(S.itc || {})[k]) { const i = k.split(':')[0]; put1('it.' + i, /^(tea|fire)$/.test(i) ? 3 : 1); }   // SM1 葉療茶、火種一次送 3 個，兩台都領到就扣回 3
     for (const [k, e] of Object.entries(L.bdGot || {})) if (e && (C.bdGot || {})[k] && !(S.bdGot || {})[k]) for (const [p, n] of Object.entries(e.d || {})) if (typeof n === 'number') put1(p.replace('|', '.'), n);
     return o;
   }
@@ -564,7 +564,7 @@
   }
   function mergeNovel(x, y) {
     const out = {};
-    for (const f of ['novelq', 'novelqd', 'nqp']) {
+    for (const f of ['novelq', 'novelqd', 'nqp', 'animd', 'nvrd']) {
       const m = { ...((y || {})[f] || {}) };
       for (const [k, v] of Object.entries((x || {})[f] || {})) if (!(k in m) || JSON.stringify(v) < JSON.stringify(m[k])) m[k] = v;
       if (Object.keys(m).length) out[f] = m;

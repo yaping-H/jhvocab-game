@@ -752,7 +752,7 @@
   /* 練習模式：一排字塊。點一下變藍（要練），再點一下取消；按住拖曳換順序（手機要長按）。
      照字塊的順序做藍色的。開始練習後可以收成一行（modesFold）。
      modesUI(host, list, onChange)：list＝藍色的（照順序）；onChange(新的 list) */
-  const SHORT = { flash: "閃卡", quick: "快閃卡", pick: "看中選英", listen: "中翻英（一般）", zh: "看英選中", vowel: "母音填空", cons: "子音填空", spelleasy: "聽寫易", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成" };
+  const SHORT = { flash: "閃卡", quick: "快閃卡", pick: "看中選英", listen: "中翻英（一般）", zh: "看英選中", vowel: "母音", cons: "子音", spelleasy: "聽寫易", spell: "句子填空", retry: "錯題重作", duel: "聽寫遊戲", snipe: "丹爐合成" };
   const ORDER = Object.keys(MODES).filter((m) => m !== "retry");   // 2026-12-23 可選：錯題重練自動做，練習模式不再有「錯題重作」
   const isCard = (m) => m === "flash" || m === "quick";
   function modesUI(host, list, onChange, sumHost) {

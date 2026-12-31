@@ -31,7 +31,8 @@ window.Arcade = (() => {
     win() { [2, 4, 5, 7].forEach((p, i) => tone(PEN[p], i * 0.08, 0.5, 0.11)); }, end() { [5, 4, 2, 0].forEach((p, i) => tone(PEN[p] / 2, i * 0.15, 0.5, 0.12)); }
   };
   const buzz = p => { if (!pref.nobz) try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* */ } };
-  const say = t => { if (!sndOn || !G) return; if (G.o.say) { try { G.o.say(t); } catch (e) { /* */ } return; } try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.85; speechSynthesis.speak(u); } catch (e) { /* */ } };
+  const say = t => { if (!sndOn || !G) return; if (G.o.say) { try { return G.o.say(t); } catch (e) { /* */ } return; } try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = 0.85; return new Promise(r => { u.onend = u.onerror = r; speechSynthesis.speak(u); }); } catch (e) { /* */ } };
+  const nap = ms => new Promise(r => setTimeout(r, ms));
 
   const hush = () => { try { speechSynthesis.cancel(); } catch (e) { /* */ } try { if (G && G.o.hush) G.o.hush(); } catch (e) { /* */ } };
 
@@ -310,7 +311,7 @@ window.Arcade = (() => {
   const zh1 = z => String(z || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, '').replace(/[（(][^）)]*[）)]/g, '').split(/[，,、]/)[0].trim();
   const senses = z => String(z || '').replace(/\[?[a-z]+\.\]?/gi, '').replace(/[（(][^）)]*[）)]/g, '').split(/[\n；;，,、\s\/]+/).map(x => x.replace(/[的地]$/, '')).filter(Boolean);
   const clash = (a, b) => a.some(x => b.some(y => x === y || (x.length > 1 && y.includes(x)) || (y.length > 1 && x.includes(y))));
-  function tidy(o, max, min, re, zl = 5, dup = false) { const out = [], seen = new Set(); for (const [i, l] of [o.words || [], shuf(o.pool || [])].entries()) for (const w of l) { if (i && out.length >= min) break; const e = String(w.w || '').trim(), z = zh1(w.zh), se = senses(w.zh); if (!re.test(e) || e.length > max || !z || z.length > zl || /[….~～]/.test(z) || !/[\u3400-\u9fff]/.test(z) || seen.has(e.toLowerCase()) || (!dup && out.some(x => clash(x.se, se)))) continue; seen.add(e.toLowerCase()); out.push({ id: String(w.id != null ? w.id : e), en: e, zh: z, se, own: !i }); } return out; }
+  function tidy(o, max, min, re, zl = 5, dup = false) { const out = [], seen = new Set(); for (const [i, l] of [o.words || [], shuf(o.pool || [])].entries()) for (const w of l) { if (i && out.length >= min) break; const e = String(w.w || '').trim(), z = zh1(w.zh), se = senses(w.zh); if (!re.test(e) || e.length > max || !z || z.length > zl || /[….~～]/.test(z) || !/[\u3400-\u9fff]/.test(z) || seen.has(e.toLowerCase()) || (!dup && out.some(x => clash(x.se, se)))) continue; seen.add(e.toLowerCase()); out.push({ id: String(w.id != null ? w.id : e), en: e, zh: z, ph: String(w.ph || ''), se, own: !i }); } return out; }
   const PILL = [null, ['#7fd6a8', '#2f9a70', '青丹'], ['#8ab6ff', '#3f6fd0', '水丹'], ['#d7a1ff', '#8a4bc9', '紫丹'], ['#ff9c8a', '#d6463a', '赤丹'], ['#ffe27a', '#e09a1c', '金丹'], ['#fff', '#ff9d3c', '日丹']];
   // 一關 10 個字（2026-12-23 使用者「下面先配 10 個中文，上面直接丟對準 10 個英文」）：中文先排在爐底，一次丟一顆英文，第一個碰到的中文就是答案
   // o.once＝當練習用（中翻英）：只玩這一組、不扣心，錯的排到最後再出，全部配完直接 onDone(結果)
@@ -335,11 +336,13 @@ window.Arcade = (() => {
     // 直直丟下去第一個會碰到哪一顆中文（丹會讓路，不擋）
     first(g, x) { const r0 = pill.rad(g, 0); let hit = null, top = 1e9; for (const o of g.b) { if (o.lv || o.en) continue; const m = o.r + r0, dx = o.x - x; if (Math.abs(dx) >= m) continue; const y = o.y - Math.sqrt(m * m - dx * dx); if (y < top) { top = y; hit = o; } } return hit; },
     open(g, id) { const B = pill.box(g), r0 = pill.rad(g, 0), z = g.b.find(o => !o.lv && !o.en && o.id === id); return !!z && [0, -0.3, 0.3, -0.6, 0.6].some(k => pill.first(g, clamp(z.x + k * r0, B.l + r0, B.r - r0)) === z); },
-    turn(g) { const ok = g.todo.filter(w => pill.open(g, w.id)), from = ok.length ? ok : g.todo, m = Math.min(...from.map(w => w.miss)), w = pick(from.filter(z => z.miss === m)); g.cur = { id: w.id, t: w.en, en: 1 }; g.hold = 0; pill.head(g); },
+    turn(g) { const ok = g.todo.filter(w => pill.open(g, w.id)), from = ok.length ? ok : g.todo, m = Math.min(...from.map(w => w.miss)), w = pick(from.filter(z => z.miss === m)); g.cur = { id: w.id, t: w.en, ph: w.ph, en: 1 }; g.hold = 0; pill.head(g); g.tn = 0.28; pill.talk(g, g.cur); },   // tn：換字後 0.28 秒內的點不算，連點兩下才不會把還沒看到的字丟掉
+    // SM1_20270101 使用者「英文字出現後 也可以念三次英文 但使用者按了答案了就停」：丟下去（drop 會 hush）、換字、離開就不再念
+    async talk(g, cur) { for (let i = 0; i < 3; i++) { if (G !== g || g.over || g.cur !== cur || document.hidden) return; try { await Promise.race([say(cur.t), nap(5000)]); } catch (e) { /* */ } await nap(500); } },
     head(g) { q(g, `<span>${g.o.once ? `${g.pairs} / ${g.ws.length}` : `第 ${g.round} 關 ${g.size - g.todo.length} / ${g.size}`}</span><b class="nx">${g.cur ? esc(g.cur.t) : ''}</b>`); },
     box: g => ({ l: 16, r: g.W - 16, b: g.H - 30, top: 96 }),
     down(g, x) { g.x = x; }, move(g, x) { g.x = x; }, up(g, x) { g.x = x; pill.drop(g); }, key(g, k) { if (k === ' ' || k === 'Enter' || k === 'ArrowDown') pill.drop(g); },
-    drop(g) { if (g.cool > 0 || !g.cur || g.clear) return; g.tip = null; const r = pill.rad(g, 0), B = pill.box(g); g.b.push({ ...g.cur, lv: 0, r, x: clamp(g.x, B.l + r, B.r - r), y: 48, vx: 0, vy: 420, age: 0, fresh: 1, sq: 0 }); g.cur = null; g.cool = 0.35; S.whoosh(); buzz(8); },
+    drop(g) { if (g.cool > 0 || g.tn > 0 || !g.cur || g.clear) return; g.tip = null; const r = pill.rad(g, 0), B = pill.box(g), x = clamp(g.x, B.l + r, B.r - r); g.b.push({ ...g.cur, aim: (pill.first(g, x) || {}).id, lv: 0, r, x, y: 48, vx: 0, vy: 2600, age: 0, fresh: 1, sq: 0 }); g.cur = null; g.cool = 0.05; hush(); S.whoosh(); buzz(8); },
     // 丟錯：打叉、寫出它的中文，正確的那一顆亮綠框；這個字排到最後再出一次
     miss(g, a, z) {
       g.b = g.b.filter(o => o !== a); g.bad = 1; const w = g.todo.find(o => o.id === a.id); w.miss++; g.marks.push({ x: a.x, y: a.y, r: a.r, t: a.t, l: 2 }); g.glow = { id: a.id, l: 2.2 }; if (z) z.red = 1;
@@ -349,16 +352,16 @@ window.Arcade = (() => {
     update(g, dt) {
       const B = pill.box(g), k = (g.keys.ArrowRight ? 1 : 0) - (g.keys.ArrowLeft ? 1 : 0); g.x = clamp(g.x + k * dt * 420, B.l, B.r); g.marks = g.marks.filter(m => (m.l -= dt) > 0); if (g.glow && (g.glow.l -= dt) <= 0) g.glow = null;
       if (g.clear) { if ((g.clear -= dt) <= 0) { if (g.o.once && !g.bag.length) return finish(g); if (!g.o.once && g.round > 1 && g.ws.every(w => !w.own || g.did.has(w.id))) return won(g); pill.next(g); } }
-      else if (!g.todo.length) { g.clear = 1.4; const p = 500 + (g.bad ? 0 : 500); add(g, p); S.win(); pop(g, `${g.bad ? '過關' : '全對'} +${p}`, g.W / 2, g.H * 0.36, 40, '#8fffd0', '#0d4a44', 1.3); if (!g.bad && !g.o.once) heal(g); }
+      else if (!g.todo.length) { g.clear = 0.9; const p = 500 + (g.bad ? 0 : 500); add(g, p); S.win(); pop(g, `${g.bad ? '過關' : '全對'} +${p}`, g.W / 2, g.H * 0.36, 40, '#8fffd0', '#0d4a44', 1.3); if (!g.bad && !g.o.once) heal(g); }
       else if (g.cur) { g.cool -= dt; const L = pill.lim(g); if (!g.tip) g.hold += dt; if (L && g.hold >= L) pill.drop(g); }
       else if (!g.b.some(a => a.en) && (g.cool -= dt) <= 0) { g.cool = 0; pill.turn(g); }
       if (G !== g) return; if ((g.chT -= dt) <= 0) g.chain = 0;
-      const n = 4, h = dt / n, merges = [];
+      const n = g.b.some(a => a.en) ? 12 : 4, h = dt / n, merges = [];   // 掉得快：切細一點才不會穿過去
       for (let s = 0; s < n; s++) {
         for (const a of g.b) { a.vy += 1500 * h; a.vx *= 0.998; a.x += a.vx * h; a.y += a.vy * h; }
         const f = g.b.find(a => a.en);   // 丟下來的英文：第一個碰到的中文就是答案
         if (f) { const near = g.b.filter(o => !o.lv && !o.en).map(o => [Math.hypot(o.x - f.x, o.y - f.y) - o.r - f.r, o]).sort((x, y) => x[0] - y[0]);
-          if ((near[0] && near[0][0] < 1) || f.y > B.b - f.r) { const own = near.find(([d, o]) => o.id === f.id && d < 7); if (own) { f.gone = own[1].gone = 1; merges.push([f, own[1], true]); } else { pill.miss(g, f, near[0] && near[0][0] < 1 ? near[0][1] : null); if (g.over) return; } g.b = g.b.filter(a => !a.gone); } }
+          if ((near[0] && near[0][0] < 1) || f.y > B.b - f.r) { const own = near.find(([d, o]) => o.id === f.id && (d < 7 || f.aim === f.id)); if (own) { f.gone = own[1].gone = 1; merges.push([f, own[1], true]); } else { pill.miss(g, f, near[0] && near[0][0] < 1 ? near[0][1] : null); if (g.over) return; } g.b = g.b.filter(a => !a.gone); } }
         for (let it = 0; it < 3; it++) {
           for (const a of g.b) { if (a.x < B.l + a.r) { a.x = B.l + a.r; a.vx = Math.abs(a.vx) * 0.2; } if (a.x > B.r - a.r) { a.x = B.r - a.r; a.vx = -Math.abs(a.vx) * 0.2; } if (a.y > B.b - a.r) { if (a.vy > 160) { a.sq = 1; if (a.fresh) S.plop(); } a.y = B.b - a.r; a.vy *= -0.12; a.vx *= 0.96; if (a.fresh === 1) a.fresh = 0; } }
           for (let i = 0; i < g.b.length; i++) for (let j = i + 1; j < g.b.length; j++) {
@@ -372,19 +375,24 @@ window.Arcade = (() => {
       if (merges.length) g.b = g.b.filter(a => !a.gone);
       for (const [a, b] of merges) {
         const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, lv = a.lv + 1; g.chain++; g.chT = 1.3; g.top = Math.max(g.top, g.chain); let p;
-        if (!a.lv) { g.pairs++; g.todo = g.todo.filter(w => w.id !== a.id); pill.head(g); const e = a.en ? a : b, z = a.en ? b : a; p = 200 * Math.min(6, g.streak + 1); g.streak++; pop(g, `✓ ${e.t} ${z.t}`, x, y - 26, 27, '#fff', '#12403c', 1.5); good(g, a.id, x, y); pop(g, `${g.streak > 1 ? `連對 ${g.streak} ` : ''}+${p}`, x, y - 62, 25, '#ffe27a', '#6b2c12', 1.3); say(e.t); } else { p = 60 * 2 ** lv * Math.min(6, g.chain); g.fl = g.fl.filter(f => !f.pl); pop(g, `${g.chain > 2 ? `連 ${g.chain} 次 ` : ''}${PILL[lv][2]}！+${p}`, x, Math.max(y - 20, 190), 22 + lv * 3, '#ffe27a', '#6b2c12', 1.2); g.fl[g.fl.length - 1].pl = 1; }
+        if (!a.lv) { g.pairs++; g.todo = g.todo.filter(w => w.id !== a.id); pill.head(g); const e = a.en ? a : b, z = a.en ? b : a; p = 200 * Math.min(6, g.streak + 1); g.streak++; pop(g, `✓ ${e.t} ${z.t}`, x, y - 26, 27, '#fff', '#12403c', 1); good(g, a.id, x, y); pop(g, `${g.streak > 1 ? `連對 ${g.streak} ` : ''}+${p}`, x, y - 62, 25, '#ffe27a', '#6b2c12', 1.3); } else { p = 60 * 2 ** lv * Math.min(6, g.chain); g.fl = g.fl.filter(f => !f.pl); pop(g, `${g.chain > 2 ? `連 ${g.chain} 次 ` : ''}${PILL[lv][2]}！+${p}`, x, Math.max(y - 20, 190), 22 + lv * 3, '#ffe27a', '#6b2c12', 1.2); g.fl[g.fl.length - 1].pl = 1; }
         add(g, p); S.hit(g.chain + lv); buzz(12 + g.chain * 8); g.stopT = fxOn ? 0.03 + lv * 0.012 : 0; g.shake = 2 + lv * 2 + g.chain; burst(g, x, y, 10 + lv * 5, 170 + lv * 40, [PILL[lv][0], PILL[lv][1], '#fff']);
-        if (g.chain === 3 && fxOn) g.slow = 0.3; if (lv > g.big) { g.big = lv; if (lv > 2) S.win(); }
+        if (a.lv && g.chain === 3 && fxOn) g.slow = 0.3; if (lv > g.big) { g.big = lv; if (lv > 2) S.win(); }
         for (const o of g.b) { const dx = o.x - x, dy = o.y - y, d = Math.hypot(dx, dy) || 1; if (d < 120) { o.vx += dx / d * 90; o.vy += dy / d * 90 - 40; } }
+        if (!a.lv) { g.dz = [...(g.dz || []), { ...a, l: 0.22 }, { ...b, l: 0.22 }]; continue; }   // SM1 使用者「應該對到就直接兩顆一起瓦解」：不再留一顆丹在爐裡
         g.b.push({ lv, r: pill.rad(g, lv), x, y, vx: 0, vy: -60, age: 0, fresh: 0, high: 0, sq: 1 });
       }
+      if (g.tn > 0) g.tn -= dt;
+      if (g.dz) g.dz = g.dz.filter(d => (d.l -= dt) > 0);
       for (const a of g.b) { a.age += dt; a.sq = Math.max(0, a.sq - dt * 5); a.red = Math.max(0, (a.red || 0) - dt); }
     },
     resize(g, sx, sy) { const B = pill.box(g); for (const a of g.b) { a.x *= sx; a.y = B.b - (B.b / sy - a.y) * sx; a.r = pill.rad(g, a.lv); } g.x *= sx; },
     ball(c, a, x, y, r, sq = 0) {
       c.save(); c.translate(x, y); c.scale(1 + sq * 0.12, 1 - sq * 0.12); c.fillStyle = '#0003'; c.beginPath(); c.arc(0, 3, r, 0, TAU); c.fill();
       if (a.lv) { const p = PILL[a.lv]; c.fillStyle = p[1]; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.fillStyle = p[0]; c.beginPath(); c.arc(-r * 0.06, -r * 0.08, r * 0.86, 0, TAU); c.fill(); c.fillStyle = '#ffffffb0'; c.beginPath(); c.ellipse(-r * 0.38, -r * 0.48, r * 0.22, r * 0.12, -0.6, 0, TAU); c.fill(); c.fillStyle = '#3a2430'; c.beginPath(); c.arc(-r * 0.28, 0, r * 0.09, 0, TAU); c.arc(r * 0.28, 0, r * 0.09, 0, TAU); c.fill(); c.strokeStyle = '#3a2430'; c.lineWidth = Math.max(1.5, r * 0.07); c.lineCap = 'round'; c.beginPath(); c.arc(0, r * 0.12, r * 0.2, 0.3, 2.85); c.stroke(); }
-      else { c.fillStyle = a.en ? '#fff4dc' : '#12605a'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.strokeStyle = a.en ? '#d9722e' : '#6fd3bf'; c.lineWidth = 3.5; c.beginPath(); c.arc(0, 0, r - 2, 0, TAU); c.stroke(); c.fillStyle = a.en ? '#2b1a14' : '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; const m = !a.en && a.t.length > 3 ? Math.ceil(a.t.length / 2) : 0, L = m ? [a.t.slice(0, m), a.t.slice(m)] : [a.t], z = Math.min(...L.map(t => fit(c, t, r * (m ? 1.5 : 1.72), 25, 11))); c.font = `800 ${z}px ${LAT}`; if (a.en && z < 18) { c.font = `800 18px ${LAT}`; const w = c.measureText(a.t).width + 16; c.fillStyle = '#fff4dc'; rr(c, -w / 2, -15, w, 30, 12); c.fill(); c.strokeStyle = '#d9722e'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#2b1a14'; c.fillText(a.t, 0, 1); }   // 長的英文：字牌比丸子寬，字才夠大
+      else { c.fillStyle = a.en ? '#fff4dc' : '#12605a'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.strokeStyle = a.en ? '#d9722e' : '#6fd3bf'; c.lineWidth = 3.5; c.beginPath(); c.arc(0, 0, r - 2, 0, TAU); c.stroke(); c.fillStyle = a.en ? '#2b1a14' : '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; const m = !a.en && a.t.length > 3 ? Math.ceil(a.t.length / 2) : 0, L = m ? [a.t.slice(0, m), a.t.slice(m)] : [a.t], z = Math.min(...L.map(t => fit(c, t, r * (m ? 1.5 : 1.72), 25, 11))); c.font = `800 ${z}px ${LAT}`; const pz = a.en && a.ph ? fit(c, a.ph, r * 1.7, 15, 9) : 0;   // SM1 題目那顆也有音標
+        if (a.en && (z < 18 || (pz && pz < 13))) { c.font = `600 15px ${LAT}`; const pw = a.ph ? c.measureText(a.ph).width : 0; c.font = `800 18px ${LAT}`; const w = Math.max(c.measureText(a.t).width, pw) + 16, h = a.ph ? 24 : 15; c.fillStyle = '#fff4dc'; rr(c, -w / 2, -h, w, h * 2, 12); c.fill(); c.strokeStyle = '#d9722e'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#2b1a14'; c.fillText(a.t, 0, a.ph ? -9 : 1); if (a.ph) { c.font = `600 15px ${LAT}`; c.fillStyle = '#7a4a2a'; c.fillText(a.ph, 0, 12); } }
+        else if (pz) { c.font = `800 ${z}px ${LAT}`; c.fillText(a.t, 0, -7); c.font = `600 ${pz}px ${LAT}`; c.fillStyle = '#7a4a2a'; c.fillText(a.ph, 0, 14); }   // 長的英文：字牌比丸子寬，字才夠大
         else L.forEach((t, i) => c.fillText(t, 0, 1 + (i - (L.length - 1) / 2) * z * 1.12)); }
       c.restore();
     },
@@ -394,6 +402,7 @@ window.Arcade = (() => {
       c.fillStyle = '#c98a3a'; rr(c, B.l - 11, B.top - 14, B.r - B.l + 22, B.b - B.top + 26, 26); c.fill(); c.fillStyle = '#2c5350'; rr(c, B.l, B.top - 24, B.r - B.l, B.b - B.top + 24, 16); c.fill(); c.fillStyle = '#5a2418'; c.fillRect(B.l, B.top - 30, B.r - B.l, 14); c.fillStyle = '#e9b765'; rr(c, B.l - 15, B.top - 20, 26, 12, 6); c.fill(); rr(c, B.r - 11, B.top - 20, 26, 12, 6); c.fill();
       
       for (const a of g.b) pill.ball(c, a, a.x, a.y, a.r, a.sq);
+      for (const d of g.dz || []) { const k = d.l / 0.22; c.save(); c.globalAlpha = k; pill.ball(c, d, d.x, d.y, d.r * (1.35 - 0.35 * k)); c.restore(); }
       const ring = (a, k, w) => { c.strokeStyle = k; c.lineWidth = w; c.beginPath(); c.arc(a.x, a.y, a.r + 2, 0, TAU); c.stroke(); };
       for (const a of g.b) { if (a.red) ring(a, '#ff4a3a', 6); if (g.glow && !a.lv && a.id === g.glow.id) ring(a, '#5dff9b', 6 + Math.sin(g.t * 10) * 2); }
       for (const m of g.marks) { c.globalAlpha = Math.min(1, m.l * 2); c.fillStyle = '#d3242f'; c.beginPath(); c.arc(m.x, m.y, m.r, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 9; c.lineCap = 'round'; const k = m.r * 0.4; c.beginPath(); c.moveTo(m.x - k, m.y - k); c.lineTo(m.x + k, m.y + k); c.moveTo(m.x + k, m.y - k); c.lineTo(m.x - k, m.y + k); c.stroke(); c.globalAlpha = 1; }
