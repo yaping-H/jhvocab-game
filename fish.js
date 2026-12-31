@@ -168,6 +168,11 @@ const Tank = (() => {
   }
   const hgLeft = () => { try { return typeof Game !== 'undefined' && Game.hgLeft ? Game.hgLeft() : 0; } catch (e) { return 0; } };
   const dayNo = t => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 864e5);   // 跟 app.js 的 today() 一樣，只是可以算別的時間
+  /* RBF1_20261230 使用者「完成今日地圖或完成今日任務…去魚箱的時候放彩虹就順便可以送免費餵食一次」：
+     今天跑完（跟「今天跑完了」寶箱同一個紀錄：cnnread 存檔的 'dfc:日期'，地圖和今日任務共用）→ 當天免費餵一次，不扣飼料，一天一次。
+     用掉就記 T.ff＝那一天；魚都飽就先留著，當天餓一點再進來才用。 */
+  const dayDone = () => { try { return !!(JSON.parse(localStorage.getItem('jhvocab-game:cnnread') || 'null') || {})['dfc:' + twDay()]; } catch (e) { return false; } };
+  const freeFeed = () => T.ff !== twDay() && T.fish.length > 0 && dayDone();
   const canEat = () => T.fish.some(f => full(f) < 0.95);        // 不是全飽就可以餵
   const count = () => T.fish.length;
 
@@ -308,7 +313,7 @@ const Tank = (() => {
         <button class="fk-mini fk-back" id="gBack">${window.RET_LABEL || '← 返回'}</button>
         <span class="fk-sp"><span class="fk-gems" id="fkGems">${gemBar()}</span></span>
         <span class="fk-btns"><!-- TANKBAR20261227 放不下時整排換到下一行 -->
-        <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>🍤 餵魚 ${T.food}</button>
+        <button class="fk-mini ${h ? 'glow' : ''}" id="fkFeed" ${T.fish.length ? '' : 'disabled'}>${freeFeed() ? '🎁 免費餵魚' : '🍤 餵魚 ' + T.food}</button>
         ${T.spring ? `<button class="fk-mini" id="fkSpring" ${T.fish.length ? '' : 'disabled'}>💧 靈泉 ${T.spring}</button>` : ''}
         ${hgLeft() > 0 ? `<button class="fk-mini fk-hgb" id="fkHg" ${T.fish.length ? '' : 'disabled'}>⌛ 撒一份光陰沙（${hgLeft()}）</button>` : ''}
         ${canEdit ? '<button class="fk-mini" id="fkEdit">🛠️ 布置</button>' : ''}
@@ -321,7 +326,7 @@ const Tank = (() => {
     $('#gBack').onclick = () => { stop(); stopMusic(); back(); };
     $('#fkShop').onclick = () => { stop(); stopMusic(); showShop(() => show(back)); };
     const ev = document.getElementById('fkEvent'); if (ev) ev.onclick = showEvents;
-    $('#fkFeed').onclick = () => feed();
+    $('#fkFeed').onclick = e => { if (/免費|Free/.test(e.currentTarget.textContent) && !freeFeed()) { e.currentTarget.textContent = '🍤 餵魚 ' + T.food; return; } feed(); };   // 過了午夜：免費的沒了，先換回平常的字，不直接扣飼料
     $('#fkBox').onclick = () => showBox();
     const spb = document.getElementById('fkSpring'); if (spb) spb.onclick = useSpring;
     const hgb = document.getElementById('fkHg'); if (hgb) hgb.onclick = useHg;
@@ -343,8 +348,10 @@ const Tank = (() => {
     swim();
     const fdb = document.getElementById('fkFeeder'); if (fdb) fdb.onclick = feederTip;
     // 今日複習全部完成（清心印，2026-12-21）：之後第一次打開靈魚池，出現彩虹、魚跳起來慶祝（只播一次）
-    try { const qp = localStorage.getItem('jhvocab-game:qxparty');
-      if (qp && qp === twDay() && localStorage.getItem('jhvocab-game:qxseen') !== qp) { localStorage.setItem('jhvocab-game:qxseen', qp); setTimeout(qxParty, 600); } } catch (e) { /* */ }
+    try { const qp = localStorage.getItem('jhvocab-game:qxparty'), td = twDay(), done = dayDone(), first = done && T.fr !== td;
+      if (first) { T.fr = td; save(); if (qp === td) localStorage.setItem('jhvocab-game:qxseen', td); setTimeout(() => qxParty(!T.fish.length ? '🌈 今天的進度完成了！' : !freeFeed() ? '🌈 今天的進度完成了！魚兒們為你慶祝！' : canEat() ? '🌈 今天的進度完成了！送你免費餵魚一次' : '🌈 今天的進度完成了！魚還很飽，免費餵魚一次先幫你留到今天結束'), 600); }
+      if (freeFeed() && canEat()) { const tk = document.getElementById('fkTank'); setTimeout(() => { if (tk.isConnected && !editOn && !music && freeFeed() && canEat()) feed(); }, first ? 4200 : 1200); }   // RBF1_20261230
+      if (!first && qp && qp === twDay() && localStorage.getItem('jhvocab-game:qxseen') !== qp) { localStorage.setItem('jhvocab-game:qxseen', qp); setTimeout(qxParty, 600); } } catch (e) { /* */ }
     afWatch();
     if (afFed && fdb) { afFed.auto = 1; setTimeout(() => feederPour(afFed), 700); }
   }
@@ -792,12 +799,14 @@ const Tank = (() => {
 
   function feed() {
     if (!T.fish.length) return;
-    if (T.food <= 0) {
+    const free = freeFeed();   // RBF1_20261230
+    if (!free && T.food <= 0) {
       if (confirm('飼料吃完了！要去「靈魚池商店」買飼料嗎？')) { stop(); const back = $('#gBack').onclick; showShop(() => show(() => back && back())); }
       return;
     }
     if (!canEat()) { toast('魚都吃得飽飽的，過一陣子再來餵吧！'); return; }
-    T.food--;
+    if (free) T.ff = twDay(); else T.food--;
+    { const b = document.getElementById('fkFeed'); if (b) b.textContent = '🍤 餵魚 ' + T.food; }
     const out = { grown: [], evolved: [], gems: 0 }, now = Date.now();
     T.fish.forEach(f => feedFish(f, now, out));
     save();
@@ -846,13 +855,13 @@ const Tank = (() => {
     }
   }
 
-  function qxParty() {
+  function qxParty(msg) {
     const tank = document.getElementById('fkTank'); if (!tank) return;
     const rb = document.createElement('div'); rb.className = 'fk-rainbow'; tank.appendChild(rb); setTimeout(() => rb.remove(), 7200);
     $$('.fk-fish', tank).forEach((el, k) => setTimeout(() => { el.classList.add('fk-jump'); setTimeout(() => el.classList.remove('fk-jump'), 3000); }, k * 150));
     (tank._fish || []).forEach(o => fx(o.x + 20, o.y, ['🎉', '✨', '🌈']));
     if (canHear()) tone2([[523, 0, 0.15], [659, 0.15, 0.15], [784, 0.3, 0.15], [1047, 0.45, 0.4], [1319, 0.65, 0.5]]);
-    toast('🌸 今日複習全部完成！魚兒們跳起來為你慶祝！', 3500);
+    toast(msg || '🌸 今日複習全部完成！魚兒們跳起來為你慶祝！', 3500);
   }
   /* ---------------- 仙級餵食器（自動餵食器啟用的那一天，靈魚池左邊浮著；2026-12-21 使用者） ---------------- */
   const FEEDER = `<button class="fk-feeder" id="fkFeeder" type="button" aria-label="仙級餵食器"><span class="fd-halo"></span>
