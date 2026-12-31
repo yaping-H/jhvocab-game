@@ -132,6 +132,17 @@
   .gw-nav button.gw-nt { flex:1; min-width:0; height:42px; border:1.5px solid var(--line,#d5dbe8); border-radius:12px; background:var(--card,#fff); color:var(--muted,#6b7385); font:inherit; font-size:16px; font-weight:700; cursor:pointer; white-space:nowrap; }
   .gw-nav button.gw-nt.on { background:#2f6fde; border-color:#2f6fde; color:#fff; }
   .gw-ov .gw-nav + .gw .gw-top h2, .gw-ov .gw-nav + .gw .gw-top .gw-x:not(.rl-back), .gw-ov .gw-nav + .gw .rl-top .hr-h, .gw-ov .gw-nav + .gw .rl-top .gw-x:not(.rl-back) { display:none; }
+  /* WTB1_20261231 使用者：第三個分頁「念過的生字表」，照日期排，一列一個字（電腦兩個） */
+  .gw-nav button.gw-nt[hidden] { display:none; } @media (max-width:520px) { .gw-nav > div { gap:6px; padding:8px 10px; } .gw-nav button.gw-nt { font-size:14px; line-height:1.15; padding:0 2px; white-space:normal; } }
+  .wt-top { font-size:15px; margin:4px 2px 8px; } .wt-top b { font-size:20px; color:#2f6fde; }
+  .wt-d { position:sticky; top:58px; z-index:3; display:flex; align-items:baseline; gap:8px; margin-top:12px; padding:7px 10px; border-radius:10px 10px 0 0; background:#e4edfd; color:#23407a; font-size:15px; } .wt-d b { font-size:16px; } .wt-d span:last-child { margin-left:auto; }
+  .wt-t { display:grid; grid-template-columns:minmax(0,1fr); background:var(--card,#fff); border:1px solid var(--line,#dfe4ee); border-top:0; border-radius:0 0 10px 10px; overflow:hidden; }
+  .wt-t button { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1.25fr); align-items:center; gap:8px; width:100%; min-height:42px; margin:0; padding:6px 10px; border:0; border-bottom:1px solid var(--line,#e8ecf4); border-radius:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; box-shadow:none; }
+  .wt-t button.on { background:#fff6d6; color:#1f2430; } .wt-t b { font-size:17px; line-height:1.25; overflow-wrap:anywhere; } .wt-k { font-size:14px; line-height:1.3; color:var(--muted,#6b7385); overflow-wrap:anywhere; }
+  .wt-t b.l1 { font-size:14px; } .wt-t b.l2 { font-size:13px; }
+  .wt-z { font-size:15px; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; } .wt-t button.on .wt-z { -webkit-line-clamp:unset; }
+  .wt-m { padding:7px 10px; font-size:13px; color:var(--muted,#6b7385); }
+  @media (min-width:700px) { .wt-t { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .wt-t button:nth-of-type(odd) { border-right:1px solid var(--line,#e8ecf4); } .wt-m { grid-column:1/-1; } }
   .gw-ov .gw-nav + .gw .gw-top { position:static; padding:0; } .gw-ov .gw-nav + .gw .rl-back { font-size:15px; font-weight:700; padding:7px 14px; border-radius:999px; }
   @media (max-width:520px) { .gw-bd .gw-bd-l, .gw-bd.gw-one .gw-bd-g { display:none; } .gw-bd.gw-one { padding:0 10px !important; } .gw-bd { gap:3px; } .gw-bd .gw-bd-g svg { width:13px; height:13px; } .gw-bd { height:32px; padding:0 10px 0 7px !important; font-size:14px; } }
   .rl-bd { display:inline-flex !important; align-items:center; gap:5px; height:34px; padding:0 12px !important; border-radius:999px !important; border:2px solid #b9a6f0 !important;
@@ -377,6 +388,38 @@
       </div>`;
   }
   const navOn = (box, k) => { const n = box && box.previousElementSibling; if (n && n.classList.contains("gw-nav")) n.querySelectorAll(".gw-nt").forEach((b) => b.classList.toggle("on", b.dataset.t === k)); };
+  /* WTB1_20261231 生字表：days＝[{ d:'2026-12-31', ws:[{ w, k, z }]（w、k 是 HTML）, miss }]，新的在前面；say(d, i) 念那個字。
+     獨立的元件（別的單字表也能用）：一次畫約 150 個字，捲到底再接著畫 */
+  function wordTable(host, days, o) {
+    let n = 0; const wk = "日一二三四五六";
+    const lab = (d) => { const [y, m, a] = d.split("-").map(Number), t = Date.UTC(y, m - 1, a), far = Date.parse(o.today) - t > 300 * 864e5; return `${far ? y + "/" : ""}${m}/${a}（${wk[new Date(t).getUTCDay()]}）`; };
+    const lg = (h) => { const m = Math.max(...h.replace(/<[^>]*>/g, "").split(/[ -]/).map((x) => x.length)); return m > 13 ? ' class="l2"' : m > 10 ? ' class="l1"' : ""; };   // 很長的字縮小，不要斷成兩行
+    const end = document.createElement("div"); end.style.height = "1px"; host.append(end);
+    const more = () => {
+      let c = 0, h = "";
+      for (; n < days.length && c < 150; n++) {
+        const x = days[n]; c += x.ws.length + 1;
+        h += `<div class="wt-d"><b>${lab(x.d)}</b>${x.d === o.today ? "<span>今天</span>" : ""}<span>${x.ws.length + x.miss} 個字</span></div><div class="wt-t" data-n="${n}">${x.ws.map((w, i) => `<button data-i="${i}" title="聽發音"><b data-noui${lg(w.w)}>${w.w}</b><span class="wt-k" data-noui>${w.k}</span><span class="wt-z" data-noui>${esc(w.z)}</span></button>`).join("")}${x.miss ? `<div class="wt-m">另外 ${x.miss} 個字在網站上沒有資料</div>` : ""}</div>`;
+      }
+      end.insertAdjacentHTML("beforebegin", h);
+      return n < days.length;
+    };
+    if (more()) {
+      if (!window.IntersectionObserver) while (more());
+      else { const io = new IntersectionObserver((E) => { if (!end.isConnected) return io.disconnect(); if (E.some((e) => e.isIntersecting)) { io.unobserve(end); if (more()) io.observe(end); } }, { root: o.root || null, rootMargin: "900px" }); io.observe(end); }
+    }
+    host.addEventListener("click", (e) => {
+      const b = e.target.closest(".wt-t button"); if (!b) return;
+      host.querySelectorAll(".wt-t button.on").forEach((x) => x.classList.remove("on")); b.classList.add("on");
+      o.say(+b.parentElement.dataset.n, +b.dataset.i);
+    });
+  }
+  function wordsTab(box, I) {
+    navOn(box, "w");
+    const L = I.wl(), n = L.days.reduce((a, x) => a + x.ws.length + x.miss, 0);
+    box.innerHTML = n ? `<div class="wt-top"><b>${n.toLocaleString()}</b> <span>個念過的字，點一下聽發音</span></div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
+    if (n) wordTable(box.querySelector(".wt"), L.days, { today: I.today, root: ov, say: L.say });
+  }
   function render(box, R, opts) {
     navOn(box, "g");
     const c = R.cfg, est = startOf(c) + R.mastered + R.known;
@@ -1311,7 +1354,7 @@
     if (!ovHist) { try { history.pushState({ gwov: 1 }, ""); ovHist = true; } catch (e) { /* */ } }
     ov = document.createElement("div");
     ov.className = "gw-ov";
-    ov.innerHTML = `<div class="gw-nav"><div><button class="gw-nt" data-t="g">📊 學習成長</button><button class="gw-nt" data-t="h">🏆 英雄榜</button><button class="gw-x" title="關閉">✕</button></div></div><div class="gw"><div class="gw-top"><h2>修為境界</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;
+    ov.innerHTML = `<div class="gw-nav"><div><button class="gw-nt" data-t="g">📊 學習成長</button><button class="gw-nt" data-t="h">🏆 英雄榜</button><button class="gw-nt" data-t="w">📖 生字表</button><button class="gw-x" title="關閉">✕</button></div></div><div class="gw"><div class="gw-top"><h2>修為境界</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;
     document.body.appendChild(ov);
     ov.querySelector(".gw-x").onclick = close;
     document.addEventListener("keydown", onKey);
@@ -1324,6 +1367,7 @@
         const top = ov, nt = [...ov.querySelectorAll(".gw-nt")];
         nt[0].onclick = () => { top.scrollTop = 0; render(box, R, opts); };
         nt[1].onclick = () => { top.scrollTop = 0; if (opts.hero) hero(box, R, opts, I); else realm(box, R, opts, I); };
+        nt[2].hidden = !I.wl; nt[2].onclick = () => { top.scrollTop = 0; wordsTab(box, I); };   // WTB1_20261231（電腦版沒有 wl：不顯示）
       }
       if (ov && box0() === box && opts.view === "growth") render(box, R, opts);   // 統計按鈕：直接打開學習成長
       else if (ov && box0() === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); else if (opts.heroNow) hero(box, R, opts, I); }

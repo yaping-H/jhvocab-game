@@ -2024,6 +2024,15 @@ window.ZHP = window.ZHP || (() => {
     const open = b => allF.some(g => g.b === b && !g.learned);
     return les.slice(k).find(open) || les[k] || les[0] || null;
   }
+  // WTB1_20261231 念過的生字表（學習成長的第三個分頁）：照學習日期，新的在前面；同一天照背的順序
+  function learnedTable(batches) {
+    const W = new Map(allP().map(w => [w.id, w])), X = new Map();
+    for (const [did, d] of deckList()) for (const x of d.words || []) if (!W.has(x.id) && !X.has(x.id)) X.set(x.id, [did, x]);   // 別的字庫裡同一個字的另一個編號
+    const get = id => { if (W.has(id)) return W.get(id); const e = X.get(id); if (!e) return null; const [did, x] = e, u = deckWordIn(did, x.w) || {}; return { id, w: x.w, kk: x.kk, zh: x.zh, c: x.c || '', deck: did, au: u.au, j: u.j, tts: u.tts }; };
+    const days = Object.keys(batches).filter(d => (batches[d] || []).length).sort().reverse().map(d => { const a = batches[d].map(id => id && get(id)), src = a.filter(Boolean);
+      return { d, src, miss: a.length - src.length, ws: src.map(w => ({ w: isF(w.w) ? fwShow(w.w) : esc(capW(w) || w.w), k: w.kk ? kkH(w.w, w.kk) : '', z: String(w.zh || '').split('\n')[0] })) }; });
+    return { days, say: (n, i) => { const w = days[n] && days[n].src[i]; if (w) { Speech.stop(); sayW(w); } } };
+  }
   async function growthData(noPull) {
     await loadDecks();
     if (!noPull && window.Sync && Sync.pullKey) { try { await Sync.pullKey(KEY); } catch (e) { /* 沒網路就用這台的 */ } }
@@ -2048,7 +2057,7 @@ window.ZHP = window.ZHP || (() => {
     { const W = new Map(allP().map(w => [w.id, w.w])), seen = new Set();
       for (const [, d] of deckList()) for (const x of d.words || []) if (!W.has(x.id)) W.set(x.id, x.w);   // 別的字庫裡同一個字的另一個編號
       for (const id of Object.values(batches).flat()) { if (!id) continue; const w = W.get(id), k = !w ? '#' + id : fwId(id) ? '~' + w : w.trim().toLowerCase(); if (seen.has(k)) dup++; else seen.add(k); } }
-    return { today: t, learned, fl, dup, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
+    return { today: t, wl: () => learnedTable(batches), learned, fl, dup, waiting: p.nFreshAll, days, done: s.done, goal_hist: gh, goal_now: goalNow,
              known: Object.entries(s.decks || {}).reduce((a, [k, v]) => a + (FW[k] ? 0 : Object.keys(v.known || {}).filter(w => !(ST_BASE[k] && ((((s.decks || {})[ST_BASE[k]] || {}).known) || {})[w])).length), 0),
              xp: (() => { try { return ptInfo(s); } catch (e) { return null; } })(), hist: s.ghis || {}, cfg: Object.assign({ base: defBase(), add: 5000 }, s.gcfg || {}), group: SIZE,
              // 修為境界的門檻：托福、雅思字庫背過（加進來背）或篩成認得的字數
