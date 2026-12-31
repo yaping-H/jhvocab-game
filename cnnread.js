@@ -2341,12 +2341,64 @@ window.ZHP = window.ZHP || (() => {
     };
     try { fit(); } catch (e) { /* */ } setTimeout(() => { try { fit(); } catch (e) { /* */ } }, 400); addEventListener('resize', fit);
   }
+  /* CHB1_20261230 開寶箱的動畫（2026-12-30 使用者「開寶箱有動畫好」）：寶箱落下 → 搖三下 → 打開、發光、獎品跳出來 → 獎品一行一行出現、「收下」才出來。
+     o.chest = { at: 幾毫秒後打開 }；還沒打開就點＝馬上打開（不會直接關掉）。原創圖，三個網站共用 */
+  function cbCss() {
+    if (document.getElementById('cbCss')) return; const st = document.createElement('style'); st.id = 'cbCss';
+    st.textContent = `
+.cb-w{position:relative;width:132px;height:122px;margin:4px auto 0;flex:none;opacity:0;animation:cbDrop .6s 2.3s cubic-bezier(.5,0,.8,.5) forwards}
+.cb-w svg{position:absolute;left:0;bottom:0;width:132px;height:110px;display:block;overflow:visible;filter:drop-shadow(0 8px 10px rgba(0,0,0,.45));transform-origin:50% 100%;animation:cbShake .42s 3s ease-in-out 3}
+.qx-rite.dfc .cb-w{animation-delay:.4s;width:150px;height:140px}.qx-rite.dfc .cb-w svg{animation-delay:1.05s;width:150px;height:125px}
+.cb-ol,.cb-in{opacity:0}.cb-ol{transform-origin:60px 46px;transform:scaleY(.1)}
+.cb-ray{position:absolute;left:50%;bottom:44px;width:260px;height:260px;margin:0 0 -130px -130px;border-radius:50%;background:radial-gradient(circle,rgba(255,244,190,.95),rgba(255,214,102,.45) 32%,transparent 66%);opacity:0;transform:scale(.2);pointer-events:none}
+.cb-p{position:absolute;left:50%;bottom:44px;width:44px;margin-left:-22px;font-size:34px;line-height:44px;text-align:center;opacity:0;pointer-events:none;filter:drop-shadow(0 0 8px rgba(255,230,140,.95))}
+.cb-s{position:absolute;left:50%;bottom:52px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#ffe066;opacity:0;pointer-events:none}
+.qx-rite.cbx:not(.cbo) .qx-sum,.qx-rite.cbx:not(.cbo) .qx-ok,.qx-rite.cbx:not(.cbo) .qx-hint{animation:none;opacity:0}
+.cbo .cb-w,.qx-rite.dfc.cbo .cb-w{animation:none;opacity:1}
+.cbo .cb-w svg,.qx-rite.dfc.cbo .cb-w svg{animation:cbPop .5s ease-out}
+.cbo .cb-cl{opacity:0}.cbo .cb-in{opacity:1}
+.cbo .cb-ol{opacity:1;transform:none;transition:transform .32s cubic-bezier(.2,1.7,.4,1)}
+.cbo .cb-ray{animation:cbRay 1.5s ease-out forwards}
+.cbo .cb-p{animation:cbFly 1.5s calc(.1s + var(--i)*.16s) cubic-bezier(.2,.8,.4,1) forwards}
+.cbo .cb-s{animation:cbSpk .9s ease-out forwards}
+.qx-rite.cbo .qx-sum{animation:qxUp .45s .55s ease-out forwards!important}
+.qx-rite.cbo .qx-sum>div{opacity:0;animation:cbRow .5s calc(.75s + var(--i)*.25s) cubic-bezier(.2,1.6,.4,1) forwards}
+.qx-rite.cbo .qx-ok{animation-delay:1.35s!important}.qx-rite.cbo .qx-hint{animation-delay:1.55s!important}
+@keyframes cbDrop{0%{opacity:0;transform:translateY(-46vh)}30%{opacity:1}70%{opacity:1;transform:none}82%{transform:translateY(-12px)}100%{opacity:1;transform:none}}
+@keyframes cbShake{0%,100%{transform:none}25%{transform:rotate(-7deg) translateY(-3px)}75%{transform:rotate(7deg) translateY(-3px)}}
+@keyframes cbPop{0%{transform:scale(1.12,.84)}45%{transform:scale(.95,1.1)}100%{transform:none}}
+@keyframes cbRay{0%{opacity:0;transform:scale(.2)}25%{opacity:1;transform:scale(1.1)}100%{opacity:.4;transform:scale(.8)}}
+@keyframes cbFly{0%{opacity:0;transform:scale(.3)}22%{opacity:1}55%,80%{opacity:1;transform:translate(var(--x),-52px) scale(1.15)}100%{opacity:0;transform:translate(var(--x),-40px) scale(.9)}}
+@keyframes cbSpk{0%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.4)}}
+@keyframes cbRow{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.cb-w,.cb-w svg,.cbo .cb-w svg,.cbo .cb-p,.cbo .cb-s{animation:none!important}.cb-w{opacity:1}}`;
+    (document.head || document.documentElement).appendChild(st);
+  }
+  const cbHtml = g => { cbCss();
+    const ic = (g || []).map(x => (/^\p{Extended_Pictographic}\uFE0F?/u.exec(x) || [])[0]).filter(Boolean).slice(0, 4);
+    return `<div class="cb-w" aria-hidden="true"><i class="cb-ray"></i><svg viewBox="0 0 120 100"><defs><linearGradient id="cbWd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9742f"/><stop offset="1" stop-color="#8a4413"/></linearGradient><linearGradient id="cbGd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#e0a01c"/></linearGradient></defs>
+      <g class="cb-ol"><path d="M10 46V24Q10 4 34 4H86Q110 4 110 24V46Z" fill="url(#cbGd)" stroke="#6b3410" stroke-width="3"/><path d="M19 46V27Q19 13 36 13H84Q101 13 101 27V46Z" fill="#5a2c0c"/></g>
+      <g class="cb-in"><ellipse cx="60" cy="47" rx="50" ry="9" fill="#3a1b06"/><ellipse cx="60" cy="48" rx="43" ry="7" fill="#ffd43b"/><ellipse cx="60" cy="47" rx="30" ry="4" fill="#fff7cf"/></g>
+      <rect x="10" y="48" width="100" height="48" rx="7" fill="url(#cbWd)" stroke="#6b3410" stroke-width="3"/><path d="M13 71H107" stroke="#6b3410" stroke-width="2" opacity=".55"/><path d="M21.5 49h9v46h-9zM89.5 49h9v46h-9z" fill="#f2b632"/>
+      <g class="cb-cl"><path d="M8 50V38Q8 16 32 16H88Q112 16 112 38V50Z" fill="url(#cbWd)" stroke="#6b3410" stroke-width="3"/><path d="M21.5 18h9v31h-9zM89.5 18h9v31h-9z" fill="#f2b632"/><rect x="8" y="43" width="104" height="8" rx="2" fill="url(#cbGd)" stroke="#6b3410" stroke-width="1.5"/></g>
+      <rect x="49" y="42" width="22" height="25" rx="5" fill="url(#cbGd)" stroke="#6b3410" stroke-width="2.5"/><circle cx="60" cy="52" r="3.6" fill="#5a2c0c"/><path d="M58.4 53h3.2l1.2 8h-5.6z" fill="#5a2c0c"/></svg>
+      ${Array.from({ length: 12 }, (_, i) => { const a = Math.PI * (0.08 + 0.84 * i / 11), r = 70 + (i * 29) % 40; return `<i class="cb-s" style="--x:${Math.round(-Math.cos(a) * r)}px;--y:${Math.round(-Math.sin(a) * r)}px"></i>`; }).join('')}
+      ${ic.map((e, i) => `<span class="cb-p" style="--i:${i};--x:${Math.round((i - (ic.length - 1) / 2) * 44)}px">${e}</span>`).join('')}</div>`; };
+  function cbSound() {   // 打開：木頭「喀」一聲＋往上的亮音（自己合成，沒有音檔）
+    try {
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), t0 = ac.currentTime + 0.03;
+      const tone = (type, f, f2, at, v, len) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, at + len); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.008); g.gain.exponentialRampToValueAtTime(0.0008, at + len); o.connect(g); g.connect(ac.destination); o.start(at); o.stop(at + len + 0.05); };
+      tone('triangle', 210, 90, t0, 0.35, 0.12);
+      [784, 988, 1175, 1568, 2093].forEach((f, i) => tone('sine', f, 0, t0 + 0.1 + i * 0.08, 0.13, 0.9));
+      setTimeout(() => { try { ac.close(); } catch (e) { /* */ } }, 2500);
+    } catch (e) { /* 沒有聲音也沒關係 */ }
+  }
   // o = { n 第幾枚, need 下一層要幾枚, up 升到第幾層（0＝沒升層）, lvName, fx [效果], coins, note }
   const riteQ = [];
   function qxRite(o) {
     if (document.querySelector('.qx-rite')) { riteQ.push(o); return null; }   // STAMP5_20261225：前一個還開著就排隊，收下再出現
     qxRiteCss(); if (/\bsx\b/.test(o.cls || '')) sxCss();
-    const d = document.createElement('div'); d.className = 'qx-rite' + (o.up ? ' up' : ' day') + (o.cls ? ' ' + o.cls : '');
+    const d = document.createElement('div'); d.className = 'qx-rite' + (o.up ? ' up' : ' day') + (o.cls ? ' ' + o.cls : '') + (o.chest ? ' cbx' : '');
     const dots = Array.from({ length: 22 }, (_, i) => `<i class="qx-dot ${i % 3 ? '' : 't'}" style="left:${(i * 47) % 100}%;animation-duration:${5 + (i * 7) % 6}s;animation-delay:${(i * 0.37) % 4}s;transform:scale(${0.6 + (i % 4) * 0.2})"></i>`).join('');
     let t = o.stage ? 2 : 1.55; const at = () => (t += 0.35).toFixed(2) + 's';
     const title = o.title || (o.up ? (o.up >= 4 ? '清心術・練成' : '清心術 突破') : `獲得第 ${o.n} 枚清心印`);
@@ -2367,7 +2419,9 @@ window.ZHP = window.ZHP || (() => {
     const t0 = Date.now();
     const qxKey = e => { if (!d.isConnected) return removeEventListener('keydown', qxKey, true); if (!/^(Enter| |Spacebar|Escape|Esc)$/.test(e.key) && e.code !== 'Space') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); };   // UI1_20261227 Enter、空白、Esc＝收下（太早按就吃掉，不會按到底下的畫面）
     addEventListener('keydown', qxKey, true);
-    let shut = 0; const close = () => { if (shut || Date.now() - t0 < (o.stage ? 1700 : 1200)) return; shut = 1; removeEventListener('keydown', qxKey, true); d.style.transition = 'opacity .35s'; d.style.opacity = '0'; setTimeout(() => { d.remove(); const q = riteQ.shift(); if (q) qxRite(q); }, 360); if (o.onClose) try { o.onClose(); } catch (e) { /* */ } };
+    let cbAt = 0; const cbOpen = () => { if (cbAt || !d.isConnected) return; cbAt = Date.now(); d.classList.add('cbo'); cbSound(); try { navigator.vibrate && navigator.vibrate(30); } catch (e) { /* */ } };   // CHB1_20261230
+    if (o.chest) setTimeout(cbOpen, o.chest.at);
+    let shut = 0; const close = () => { if (shut || Date.now() - t0 < (o.stage ? 1700 : 1200)) return; if (o.chest && !cbAt) return cbOpen(); if (cbAt && Date.now() - cbAt < 1200) return; shut = 1; removeEventListener('keydown', qxKey, true); d.style.transition = 'opacity .35s'; d.style.opacity = '0'; setTimeout(() => { d.remove(); const q = riteQ.shift(); if (q) qxRite(q); }, 360); if (o.onClose) try { o.onClose(); } catch (e) { /* */ } };
     d.addEventListener('click', close);
     return d;
   }
@@ -2461,9 +2515,9 @@ window.ZHP = window.ZHP || (() => {
     <path d="M47 46h26c-2 18 3 34 19 46H28c16-12 21-28 19-46z" fill="url(#sxW${k})"/>
     <rect x="16" y="90" width="88" height="36" rx="7" fill="url(#sxW${k})"/><rect x="16" y="98" width="88" height="5" fill="#f2c94c"/>
     <rect x="20" y="126" width="80" height="11" rx="3" fill="#b3121d"/></svg></div>`; };
-  // 集章的章：圓形朱印「到」（打卡），原創圖
+  // 集章的章：圓形朱印「讚」（2026-12-30 使用者改，原本是「到」），原創圖
   const SX_DAO = `<svg class="sx-s" viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-9 50 50)"><circle cx="50" cy="50" r="44" fill="#fff1ee" stroke="#d6232b" stroke-width="5.5"/><circle cx="50" cy="50" r="36.5" fill="none" stroke="#d6232b" stroke-width="1.8" stroke-dasharray="5 3"/>
-    <text x="50" y="66" text-anchor="middle" font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,Noto Serif TC,serif" font-size="46" font-weight="700" fill="#d6232b">到</text></g></svg>`;
+    <text x="50" y="66" text-anchor="middle" font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,Noto Serif TC,serif" font-size="46" font-weight="700" fill="#d6232b">讚</text></g></svg>`;
   const SX_PUFF = '<i class="sx-puff"></i><i class="sx-puff b"></i>';
   const sxPaper = seal => `<div class="sx-paper"><div class="sx-im">${seal}</div>${SX_PUFF}${sxTool(true)}</div>`;
   // 集章卡：第 k 格是今天的，印章落在那一格
@@ -2476,7 +2530,7 @@ window.ZHP = window.ZHP || (() => {
   /* MANUAL20261225 每天跑完（2026-12-25 使用者「每天任務做完能開寶相嗎」「就是地圖真的能跑完的」「印章是給跑完的才蓋章」「要有儀式感」）：
      地圖走完一段（lmPartDone／lmFinish）或整個今日任務做完（todayState.allOK）→ 蓋章＋直接開一個寶箱，一天一次，記 'dfc:日期'（合併時整欄留著） */
   let dfGot = null, dfTd = false, dfHold = null, dfHT = 0;   // FX7_TDT_20261226 dfTd＝這次是今日任務做完（不是地圖這一天走完）；dfHold＝寶箱已經給了、畫面等地圖這一天走完再出
-  const dfSum = g => (g && g.length ? `<div class="qx-sum" style="margin-top:12px;animation-delay:2.4s"><b class="h">🎁 ${dfTd ? '今日任務完成' : '今天跑完'}，開一個寶箱</b>${g.map(x => `<div>${x}</div>`).join('')}</div>` : '');
+  const dfSum = g => (g && g.length ? `<div class="qx-sum" style="margin-top:12px;animation-delay:2.4s"><b class="h">🎁 ${dfTd ? '今日任務完成' : '今天跑完'}，開一個寶箱</b>${g.map((x, i) => `<div style="--i:${i}">${x}</div>`).join('')}</div>` : '');
   const msStage = m => { msCss(); const [x, y] = Manual.spot(m.k); return `<div class="ms-pz">${Manual.puzzle(m.of, m.k, { now: 1, dark: 1 })}<div class="ms-sl" style="left:${x}%;top:${y}%"><div class="sx-im">${SX_DAO}</div>${SX_PUFF}${sxTool(false)}</div></div>`; };
   function msCss() {
     if (document.getElementById('msRiteCss')) return; const st = document.createElement('style'); st.id = 'msRiteCss';
@@ -2485,7 +2539,7 @@ window.ZHP = window.ZHP || (() => {
   }
   function dfRite() {   // 前 5 個章的日子：章早就蓋了，跑完時只開寶箱
     if (!dfGot) return; const g = dfGot; dfGot = null;
-    qxRite({ cls: 'dfc', seal: lmChest(true), title: dfTd ? '今日任務完成！' : '今天跑完了！', ok: '收下獎品', grid: dfSum(g) });   // FX7_TDT_20261226
+    qxRite({ cls: 'dfc', stage: cbHtml(g), chest: { at: 2350 }, title: dfTd ? '今日任務完成！' : '今天跑完了！', ok: '收下獎品', grid: dfSum(g) });   // FX7_TDT_20261226
   }
   function dayFull(map) {
     try {
@@ -2547,12 +2601,13 @@ window.ZHP = window.ZHP || (() => {
     const game = lmGameOn(), { k, card, need } = C.slot(n, game), on = !!(C.activated && C.activated());   // MANUAL20261225 羅盤之後改成 6 格一張：第 2 張＝武功秘笈，之後每張一份殘頁
     let ms = null; try { ms = game && window.Manual ? Manual.piece(n) : null; } catch (e) { /* */ }   // 羅盤之後：每個章＝一片殘片
     const ch = dfGot; dfGot = null;   // 今天跑完了：寶箱跟章一起開
+    const chB = ch && ch.length ? cbHtml(ch) : '';
     const got = game && n === C.need, wait = game && !on && n > C.need && !ms;   // wait：早就集滿、還沒去啟用
     sxCss(); lmCssOn();
     try { localStorage.setItem('lmStpSeen', C.today()); } catch (e) { /* */ }   // 地圖角落的小卡不用再跳一次
-    qxRite({ cls: 'sx stp', stage: ms ? msStage(ms) : sxCard(k, need, card, game && card === 1 ? '🧭' : ''), n, onClose: ms && ms.done ? () => msRite(ms) : null,
+    qxRite({ cls: 'sx stp', stage: ms ? msStage(ms) : sxCard(k, need, card, game && card === 1 ? '🧭' : ''), n, chest: ch && ch.length ? { at: 4300 } : null, onClose: ms && ms.done ? () => msRite(ms) : null,
       title: got ? '得到傳物羅盤！' : ms ? (ms.done ? '拼成一頁了！' : `拿到第 ${ms.k} 片殘片！`) : ch ? (dfTd ? '今日任務完成！' : '今天跑完了！') : '蓋章！', ok: got ? '收下羅盤' : ms ? (ms.done ? '收下這一頁 ▶' : '收下殘片') : ch ? '收下獎品' : '收下這個章',
-      grid: got && window.Gift && Gift.pic ? `<div class="sx-get"><span>${Gift.pic(92)}</span></div>${dfSum(ch)}` : dfSum(ch),
+      grid: got && window.Gift && Gift.pic ? `<div class="sx-get"><span>${Gift.pic(92)}</span></div>${chB}${dfSum(ch)}` : chB + dfSum(ch),
       sub: got ? `<b>${need} 個章集滿了。</b><br>到儲物袋右上角點羅盤，啟用後就能送禮物給朋友。`
         : ms ? (ms.done ? '6 片剛好拼成一個長方形。' : `再跑完 <b>${6 - ms.k}</b> 天，就能拼成${ms.of === 'book' ? '秘笈的封面' : '一頁'}。`)
         : wait ? `今天的章蓋好了。<br>你已經集滿 <b>${C.need}</b> 個章，傳物羅盤在儲物袋右上角等你啟用。`
@@ -8979,7 +9034,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     let h = '';
     for (let i = 1; i <= need; i++) {
       const on = i <= k, nx = i === k + 1 && !today;
-      h += `<i class="lm-st${on ? ' on' : ''}${on && i === k && anim ? ' new' : ''}${nx ? ' nx' : ''}${i === need && last ? ' end' : ''}">${i === need && last ? `<em>${last}</em>` : ''}${on ? (i === need && last ? '' : '<b>到</b>') : i === need && last ? '' : i}</i>`;
+      h += `<i class="lm-st${on ? ' on' : ''}${on && i === k && anim ? ' new' : ''}${nx ? ' nx' : ''}${i === need && last ? ' end' : ''}">${i === need && last ? `<em>${last}</em>` : ''}${on ? (i === need && last ? '' : '<b>讚</b>') : i === need && last ? '' : i}</i>`;
     }
     return `<button class="lm-stp" id="lmStp" type="button" aria-label="集印章"><small>${card > 1 ? `第 ${card} 張・` : ''}集章 <b>${k}</b>/${need}</small><span${need === 6 ? ' style="grid-template-columns:repeat(3,auto)"' : ''}>${h}</span></button>`;
   }
