@@ -126,7 +126,7 @@
   const BADZH = { nigger: 'n. 黑人（極度侮辱的歧視字）', negro: 'n. 黑人（過時的舊稱，會冒犯人）' };   // 歧視字的中文寫清楚（說明在下面 BADW）
   // PUB1_20261227 使用者：分類名稱改成「翰練」這種（怕被誤以為是出版社官方）。要換名字改這張表；字庫 id、存檔不動
   const PUBN = { '翰林': '翰練', '康軒': '康練', '南一': '南練', '龍騰': '龍練', '三民': '三練', '東大': '東練' }, pubN = s => String(s == null ? "" : s).replace(/翰林|康軒|南一|龍騰|三民|東大/g, m => PUBN[m]);
-  const PUBNOTE = '<p class="muted" style="font-size:12px;line-height:1.4;margin:0 0 6px;text-align:center">本站與各出版社無關，版本只用來對照課次</p>';
+  const PUBNOTE = '<p class="muted" style="font-size:12px;line-height:1.4;margin:0 0 6px;text-align:center">本站與各出版社無關，版本只用來對照課次 · <a href="sources.html" target="_blank" rel="noopener" style="color:inherit">資料來源</a></p>';
 
   /* ELD_20261227 外語字庫（國小故事的德文版…）：字尾有 U+200B 的是外語字，和英文同寫法的字（in、Name）分開記。
      字庫每個字另外有 c 畫面上的寫法、s 連冠詞（der Hund）、g 性別 m/f/n、en/exen 英文意思（德－英用）。

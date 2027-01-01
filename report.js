@@ -66,6 +66,8 @@
 #rpFoot[hidden] { display:none; }
 #rpFoot button { position:relative; background:none; border:1px solid #c9d6ee; border-radius:10px; padding:9px 16px; font:700 14px/1.2 sans-serif; color:#2f5fa8; cursor:pointer; }
 #rpFoot.slim { margin:0 auto; padding:0 !important; height:26px; }
+#rpFoot .rp-src { display:block; width:max-content; margin:8px auto 0; font:13px/1.4 sans-serif; color:#6b7a94; }
+#rpFoot.slim .rp-src { display:none; }
 #rpFoot.slim button { border:0; padding:0 14px; height:26px; font-size:12px; }
 .rp-strip { display:none; }
 .novel-full > .rp-strip { display:block; width:100%; height:26px; margin:0; padding:0; border:0; background:#eef3fb; font:700 12px/26px sans-serif; color:#2f5fa8; text-align:center; cursor:pointer; }
@@ -148,7 +150,7 @@
     const app = document.getElementById('app'); if (!app) return;
     if (!el) {
       el = document.createElement('div'); el.id = 'rpFoot';
-      el.innerHTML = '<button type="button">📮 意見箱・回報問題</button>';
+      el.innerHTML = '<button type="button">📮 意見箱・回報問題</button><a class="rp-src" href="sources.html" target="_blank" rel="noopener">資料來源</a>';   // OWN1_20270101
       el.firstChild.onclick = () => open();
     }
     if (app.nextElementSibling !== el) app.after(el);   // 接在內容後面（不放進 #app，換頁重畫時不會被清掉）
@@ -185,6 +187,7 @@
     if (!st || document.getElementById('rpHome')) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = 'rpHome'; b.textContent = '📮 回報問題';
     b.onclick = () => open();
+    const s = document.createElement('a'); s.href = 'sources.html'; s.target = '_blank'; s.rel = 'noopener'; s.textContent = '資料來源'; s.style.cssText = 'font:13px/1.4 sans-serif;color:#6b7a94;align-self:center'; setTimeout(() => { if (b.isConnected) b.after(s); }, 0);
     const host = st.closest('#app, main, .screen') || st.parentElement.parentElement;
     const adm = document.getElementById('rpAdmin');
     if (adm && adm.parentNode === host) host.insertBefore(b, adm); else host.appendChild(b);
