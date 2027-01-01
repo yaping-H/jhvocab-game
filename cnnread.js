@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=hk1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=try1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -1969,6 +1969,30 @@ window.ZHP = window.ZHP || (() => {
     document.body.appendChild(x); x.querySelector('button').onclick = () => { x.remove(); setTimeout(qxCheck, 300); };
   }
   (() => { const st = document.createElement('style'); st.textContent = '.bp-go{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;margin:8px 0;padding:8px 14px;border:0;border-radius:18px;background:linear-gradient(#7a3a22,#5a2418);color:#fff;font:inherit;text-align:left;cursor:pointer;box-shadow:0 4px 0 #3b150c;-webkit-tap-highlight-color:transparent}.bp-go i{font-style:normal;font-size:28px;line-height:1}.bp-go span{flex:1;min-width:0}.bp-go b{display:block;font-size:18px;font-weight:900;color:#ffe27a;line-height:1.3}.bp-go small{display:block;font-size:14px;font-weight:700;line-height:1.35}.bp-go em{font-style:normal;font-size:18px;color:#ffe27a}.bp-go:disabled{opacity:.6}'; document.head.appendChild(st); })();
+  /* TRY1_20270101 大丹爐試玩（?try=furnace）：跟大丹爐同一個畫面，20 個字（背過的先拿，不夠再補）。完全不寫存檔、不給金幣、不算複習 */
+  function bpTryWords() {
+    const s = load(), L = new Set(Object.values(s.learn || {}).flat()), seen = new Set(), A = [], B = [];
+    for (const w of allP()) {
+      if (!w || !/^[A-Za-z]{3,12}$/.test(w.w || '') || badW(w) || seen.has(w.w.toLowerCase())) continue;
+      const z = String(w.zh || '').split(/\n|；|;/)[0].replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, '').replace(/[（(][^）)]*[）)]/g, '').split(/[，,、]/)[0].trim(); if (!/^[\u3400-\u9fff]{1,6}$/.test(z)) continue;
+      seen.add(w.w.toLowerCase()); (L.has(w.id) ? A : B).push({ id: w.id, w: w.w, zh: z, ph: w.kk ? kkS(w.w, w.kk) : '', src: w });
+    }
+    const mix = a => a.map(x => [Math.random(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+    return [...mix(A), ...mix(B.slice(0, 300))].slice(0, 20);
+  }
+  function bpTry() {
+    const x = document.createElement('div'); x.className = 'bp-try'; x.style.cssText = 'position:fixed;inset:0;z-index:9500;background:#0009;display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(x); let pairs = 0;
+    const box = (t, p, b) => { x.innerHTML = `<div role="dialog" aria-modal="true" aria-label="大丹爐試玩" style="background:#fff;color:#1d2433;border-radius:20px;padding:20px;width:100%;max-width:400px;max-height:100%;overflow:auto;text-align:center"><div style="font-size:23px;font-weight:900">${t}</div><p style="font-size:17px;line-height:1.6;margin:6px 0">${p}</p><button type="button" class="btn primary big" data-go style="width:100%;margin-top:8px">${b}</button><button type="button" class="btn" data-x style="width:100%;margin-top:8px">關閉</button></div>`; x.querySelector('[data-x]').onclick = () => x.remove(); x.querySelector('[data-go]').onclick = go; };
+    const go = async e => {
+      Speech.unlock(); e.currentTarget.disabled = true; pairs = 0;
+      const ok = await loadArcade(); if (!dkFit()) try { await loadDecks(); } catch (er) { /* */ } const W = ok && window.Arcade.run ? bpTryWords() : []; if (W.length < 3) { box('🔥 大丹爐試玩', '載入失敗，請檢查網路再試一次', '再試一次'); return; }
+      x.style.display = 'none'; try { player && player.pauseVideo(); } catch (er) { /* */ }
+      const end = () => { x.style.display = 'flex'; try { Speech.stop(); } catch (er) { /* */ } box('🔥 試玩結束', `配對了 ${pairs} 個字<br>這是試玩，不算進度，也不給金幣`, '再玩一次'); };
+      if (window.Arcade.run('pill', { words: W.map(({ id, w, zh, ph }) => ({ id, w, zh, ph })), once: true, big: true, say: en => { const w = W.find(y => y.w === en); try { Speech.stop(); return w ? sayW(w.src) : null; } catch (er) { return null; } }, hush: () => { try { Speech.stop(); } catch (er) { /* */ } }, onPair: () => { pairs++; }, onDone: end, onQuit: end }) === false) end();
+    };
+    box('🔥 大丹爐試玩', '20 個字，一次練完：上面出現英文，點對的中文就配對成功。<br>這是試玩，不算進度，也不給金幣', '▶ 開始試玩');
+  }
+  if (/[?&]try=furnace\b/.test(location.search)) { const f = () => setTimeout(bpTry, 300); document.readyState !== 'loading' ? f() : document.addEventListener('DOMContentLoaded', f); }
   function rvMoreBtn(p) {
     const q = todayState(p);
     return q.rvM && q.rvOK && q.defer ? `<button class="btn cnr-more1" id="cnrMore1">繼續背剩下的 ${q.defer} 組<small>不背也沒關係，會留到明天</small></button>` : '';
