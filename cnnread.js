@@ -16,9 +16,9 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=elz4'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=bp3'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   // UIFR_20270101 嵌在裡面的頁面也跟著英文介面
-  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=elz4', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
+  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=bp3', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -208,7 +208,7 @@ window.ZHP = window.ZHP || (() => {
     y.w = Object.fromEntries(Object.entries(x.w || {}).map(([a, v]) => [a, v[2] ? [v[0], v[2]] : v])); return y; };
   const fwLb = (t, k) => { const F = FW[k], en = F && fwMean(k) === 'en'; if (F && /^中翻英(（一般）)?$/.test(t)) t = '看中選英'; return F && F.nm && F.nm[t] ? F.nm[t] : F ? String(t).replace(/[中英]/g, c => c === '英' ? F.lang : en ? '英' : c) : t; };   // 練習名稱：看英選中 → 看德選中（德－英：看德選英）
   // ZHP1_20270101 練習設定裡每一項的說明：看到什麼、要選什麼（和練習時的標題同一個名稱）
-  const PL_DS = { flash: '看單字、聽發音和例句，不用作答', quick: '單字快快看過一輪，不用作答', pick: '看中文、聽發音，選出英文單字', zh: '看英文單字、聽發音，選出中文意思', listen: '看中文、聽發音，選出英文單字', big: '今天所有組的字全部併在一起，先一次煉完，再練其他項目', vowel: '看中文、聽發音，填上缺的母音 aeiou', cons: '看中文、聽發音，填上缺的子音', spelleasy: '看中文、聽發音，一個字母一個字母拼出來', duel: '打字對戰遊戲：聽發音，把單字打出來', spell: '看例句，把缺的單字填進去' };
+  const PL_DS = { flash: '看單字、聽發音和例句，不用作答', quick: '單字快快看過一輪，不用作答', pick: '看中文、聽發音，選出英文單字', zh: '看英文單字、聽發音，選出中文意思', listen: '看中文、聽發音，選出英文單字', big: '輪到這一步時，把所有組的字併在一起，一次煉完', vowel: '看中文、聽發音，填上缺的母音 aeiou', cons: '看中文、聽發音，填上缺的子音', spelleasy: '看中文、聽發音，一個字母一個字母拼出來', duel: '打字對戰遊戲：聽發音，把單字打出來', spell: '看例句，把缺的單字填進去' };
   const plDs = (m, k) => { const F = FW[k]; if (!F) return m === 'listen' ? '小遊戲：把單字和中文意思配成一對，每一組自己練' : PL_DS[m]; if (!F.han) return fwLb(PL_DS[m], k); const r = ZHT.isZy() ? '注音' : '拼音';
     return { flash: `看中文字和${r}，聽發音和例句，不用作答`, quick: `中文字和${r}快快看過一輪，不用作答`, zh: `看中文字和${r}，選出英文意思`, listen: `看英文、聽發音，選出中文字（每個選項都有${r}）`, vowel: '聽發音，選出對的聲調' }[m]; };
   const fwNear = {}; for (const k in FW) fwNear[k] = FW[k].near.split(';').map(x => x.split(',').map(y => y + '\u200b'));
@@ -1933,6 +1933,7 @@ window.ZHP = window.ZHP || (() => {
       if (fwId(w) || !(k >= 0 && k < RV_N)) return null;
       const kd = +w < 7700001 && +tw[w] === 1 ? 'b' : 'g', q = kd + k; if (M.has(q)) return M.get(q);
       const a0 = psClean(((s.pset || {})[kd] || {})[k + 2]), a = psOk(a0) ? a0 : own ? [] : psDef(kd)[k + 2] || [], v = a.includes('big') ? a.filter(m => !/^(big|listen|flash|quick)$/.test(m)) : null;
+      if (v) v.pre = a.indexOf('big') > 0;   // BP3_20270101 使用者「一率依照他點大單爐是哪個順序 就那個時候出現」：排在大丹爐前面的項目先練完，字才進大丹爐
       M.set(q, v); return v;
     };
   };
@@ -1946,7 +1947,7 @@ window.ZHP = window.ZHP || (() => {
   function bpDue(s, C0) {   // 大丹爐要煉的字：到期、那一次有勾大丹爐、還沒煉過。其他項目已經練完的先煉，再照今天的清單排，中途離開才不會每一組都剩幾個字
     s = s || load(); const t = ymd(), C = C0 || bpClk(s, t), on = bpOn(s), K = new Set(s.wct && s.wct.d === t ? s.wct.k || [] : []), lt = bpLate(C, t);
     const G = new Map(), Z = ['9999', 9, 0]; if (s.wct && s.wct.d === t) (s.wct.g || []).forEach((x, j) => (x.i || []).forEach(w => G.set(w, [x.u < t ? x.u : t, +x.k || 0, j])));
-    return [...C].filter(([w, c]) => lt(w) && !K.has(w) && on(w, c[0]) && !(bsGet(s, w, c[0]) & 1)).map(([w, c]) => [w, bsGet(s, w, c[0]) & 2 ? 0 : 1, ...(G.get(w) || Z)]).sort((a, b) => a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : a[3] - b[3] || a[4] - b[4])).map(x => x[0]);
+    return [...C].filter(([w, c]) => lt(w) && !K.has(w) && on(w, c[0]) && !(bsGet(s, w, c[0]) & 1) && (!on(w, c[0]).pre || bsGet(s, w, c[0]) & 6)).map(([w, c]) => [w, bsGet(s, w, c[0]) & 2 ? 0 : 1, ...(G.get(w) || Z)]).sort((a, b) => a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : a[3] - b[3] || a[4] - b[4])).map(x => x[0]);
   }
   const bpZh = w => { const L = String(w.zh || '').split(/\n|；|;/).map(z => z.replace(/^(\[?[a-z]+\.\]?\s*[\/&,]?\s*)+/i, '').replace(/[（(][^）)]*[）)]/g, '').replace(/[….~～]/g, '').split(/[，,、]/)[0].trim()).filter(z => /[\u3400-\u9fff]/.test(z)); return L.find(x => x.length <= 8) || (L[0] || '').slice(0, 8); };
   const bpFit = w => !!(w && w.w && !badW(w) && w.w.length <= 30 && /^[A-Za-zÀ-ÿ]/.test(w.w) && bpZh(w));   // 放得進丹爐的字
@@ -5485,8 +5486,9 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     return r;
   }
   const psNow = o => Math.max(Date.now(), (+o || 0) + 1, BIG_T + 1);   // 別台的時鐘比較快也不會蓋掉後改的
+  const bsCut = (s, i) => { const o = {}; for (const [w, b] of Object.entries(s.bs || {})) { if (!Array.isArray(b) || (i && b[0] !== i - 2)) o[w] = b; else if (b[1] & 1) o[w] = [b[0], 1]; } if (s.bs) s.bs = o; };   // BP3 練習項目改過：這一次做到一半的，只留「大丹爐煉過了」，其他項目照新的順序練
   function psSetDay(k, i, a) {   // 只改這一天；其他天照原本的
-    const s = load(), p = { ...(s.pset || {}) }, d = { ...(p[k] || {}), [i]: a.slice() };
+    const s = load(), p = { ...(s.pset || {}) }, d = { ...(p[k] || {}), [i]: a.slice() }; if (JSON.stringify(a) !== JSON.stringify(psDay(k, i) || psDef(k)[i])) bsCut(s, i);
     if ((FW[k] || !modesOwn()) && JSON.stringify(a) === JSON.stringify(psDef(k)[i])) delete d[i];   // 跟建議一樣就不存，以後建議表改了會跟著改
     if (Object.keys(d).length) p[k] = d; else delete p[k];
     s.pset = p; s.pset_t = psNow(s.pset_t); save(s);
@@ -5497,7 +5499,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   let psUndoD = null;   // 還原前的設定；之後又改過（或別台改過）就不能復原
   function psUndo() {
     const u = psUndoD; psUndoD = null; if (!u || psSnap() !== u.now) return;
-    const s = load(); for (const k of PS_F) { s[k] = u.v[k]; s[k + '_t'] = psNow(s[k + '_t']); }
+    const s = load(); bsCut(s); for (const k of PS_F) { s[k] = u.v[k]; s[k + '_t'] = psNow(s[k + '_t']); }
     const h = (s.ghist = s.ghist || {}); if (u.gh == null) delete h[u.day]; else h[u.day] = u.gh;
     save(s); try { if (u.xt == null) localStorage.removeItem('cnr-xt0'); else localStorage.setItem('cnr-xt0', u.xt); } catch (e) { /* */ }
   }
@@ -5506,7 +5508,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     psResetDo(); psUndoD.now = psSnap();
   }
   function psResetDo() {
-    const s = load(); s.pset = {}; s.modes = []; s.goal = 1; s.rvcap = 0; (s.ghist = s.ghist || {})[ymd()] = SIZE;
+    const s = load(); bsCut(s); s.pset = {}; s.modes = []; s.goal = 1; s.rvcap = 0; (s.ghist = s.ghist || {})[ymd()] = SIZE;
     for (const k of ['pset_t', 'modes_t', 'goal_t', 'rvcap_t']) s[k] = psNow(s[k]);
     save(s); try { localStorage.removeItem('cnr-xt0'); } catch (e) { /* */ }
   }
@@ -5587,7 +5589,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       sheet.onclick = e => {
         e.stopPropagation();
         const it = e.target.closest('.ps-it');
-        if (it) { const m = it.dataset.c, x = a.indexOf(m); if (x < 0) { const y = a.indexOf(m === 'big' ? 'listen' : m === 'listen' ? 'big' : ''); if (y >= 0) a.splice(y, 1, m); else a.push(m); if (m === 'big') a.splice(0, a.length, ...bigF(a)); } else a.splice(x, 1); return dr(); }   // BP2 丹爐合成、大丹爐二選一
+        if (it) { const m = it.dataset.c, x = a.indexOf(m); if (x < 0) { const y = a.indexOf(m === 'big' ? 'listen' : m === 'listen' ? 'big' : ''); if (y >= 0) a.splice(y, 1, m); else a.push(m); } else a.splice(x, 1); return dr(); }   // BP2 丹爐合成、大丹爐二選一
         if (e.target.closest('.ps-ok')) { if (JSON.stringify(a) !== JSON.stringify(psShow(k)[i])) psSetDay(k, i, a); return shut(); }
         if (e.target === sheet) shut();
       };
@@ -6991,9 +6993,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const PL = r.p.sp ? null : fg ? fgPl() : psPlan(tb ? 'b' : 'g', tbSt), pl = !!PL;   // pl：沒自己設定練習模式 → 照第幾天的表，表上的全部做完才算（2026-12-23 使用者）
       // BP2 這一組的丹爐併進大丹爐：輪到丹爐就把今天所有要煉的字一次煉完，再回來一組一組練其他項目（看中選英…）
       let dfr = false; const bigO = pl && rv && !fg && !!gr.rv && PL.includes('listen') && !!bpOn(load())(gr.ids[0], gr.rv.k);
-      const bsF = () => { const s = load(), lt = bpLate(bpClk(s, ymd()), ymd()), ids = gr.ids.filter(lt); return bigO && ids.length ? ids.reduce((f, id) => f & (bsGet(s, id, gr.rv.k) | (bpFit(byId.get(id)) ? 0 : 1)), 3) : 0; };   // 這一組還沒做完的字都有的記號（放不進丹爐的字不用煉）；都做完了（重新練）＝0
+      const bsF = () => { const s = load(), lt = bpLate(bpClk(s, ymd()), ymd()), ids = gr.ids.filter(lt); return bigO && ids.length ? ids.reduce((f, id) => f & (bsGet(s, id, gr.rv.k) | (bpFit(byId.get(id)) ? 0 : 1)), 7) : 0; };   // 這一組還沒做完的字都有的記號（放不進丹爐的字不用煉）；都做完了（重新練）＝0
       const bigG = bigO && (() => { const s = load(); return gr.ids.some(bpLate(bpClk(s, ymd()), ymd())); })();
-      const M0 = pl ? (bigO ? bigF(PL, 'listen') : PL.slice()) : (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
+      const M0 = pl ? PL.slice() : (ms => (rvM ? [...new Set(ms.map(m => (m === 'snipe' ? 'listen' : m)))] : ms))(curModes(rvM));
       if (pl) { /* 照表，不自動補項目 */ } else if (tb) {
         if (tbSt === 1) for (const m of ['flash', 'zh', 'vowel']) { if (M0.filter(cntM).length + addM.length >= 3) break; if (!M0.includes(m)) addM.push(m); }
         if (tbSt !== 1 && !tbSp(M0)) addM.push('spelleasy');   // 第 1 天不補拼字（2026-12-24）
@@ -7015,7 +7017,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       r.gst.rtSave = () => { rtPendGSet(gr, r.gst.rtw); rtPut(gr.ids.join(',') + '|q', r.gst.rtw.size ? [r.gst.q, r.gst.ok, r.gst.sk || 0, [...r.gst.bad]] : null); };   // |q：這組已經答的題數、答對數（2026-12-23）
       r.gst.rtAdd = (w, m) => { if (!dictG) return; const x = rtM(m); if (!r.gst.rtw.has(w) || x === 'spell') { r.gst.rtw.set(w, x); r.gst.rtSave(); } };
       r.gst.bigN = bsF() & 1 ? gr.ids.length : 0;   // 大丹爐煉過的也算天機寶鼎的題數
-      const bsL = () => { const f = bsF(); return [...(f & 2 ? M0.filter(m => m !== 'listen') : []), ...(f & 1 ? ['listen'] : [])]; };
+      // BP3 大丹爐前面的項目（PRE）練完記 4；還有別組的前面沒練完就先去練那一組，大家都好了再一次煉
+      const PRE = bigG ? M0.slice(0, M0.indexOf('listen')) : [];
+      const preOk = () => { const L = segL(); return PRE.length > 0 && PRE.every(m => L.includes(m)); };
+      const preNx = () => {
+        if (!preOk()) return null; const s = load(), on = bpOn(s), lt = bpLate(bpClk(s, ymd()), ymd()), P2 = r.p.td && !r.p.lm ? plan() : r.p, id0 = gr.ids.join(',');
+        const k = P2.groups.findIndex(g => g !== gr && g.rv && !g.done && g.ids.join(',') !== id0 && (on(g.ids[0], g.rv.k) || {}).pre && g.ids.some(id => lt(id) && !(bsGet(s, id, g.rv.k) & 7)));
+        return k < 0 ? null : { p: P2, k };
+      };
+      const bsL = () => { const f = bsF(); return [...(f & 2 ? M0.filter(m => m !== 'listen') : []), ...(f & 4 ? PRE : []), ...(f & 1 ? ['listen'] : [])]; };
       const segR = () => { let L = []; try { const o = JSON.parse(localStorage.getItem('cnr-segdone') || '{}'); if (o.d === ymd()) L = (o.g || {})[gr.ids.join(',')] || []; } catch (e) { /* */ } return bigG ? [...new Set([...L, ...bsL()])] : L; };   // LP2 真的做過的
       const segL = () => { const L = segR(); return [...L, ...runM.filter(m => (m === 'flash' || m === 'quick') && !L.includes(m))]; };   // LP2_20261226 閃卡跳過也算做過
       // 課本組什麼時候算讀完：第 1 天做完 need 項認字（閃卡也算），只做聽寫易不算；第 2 天起要練到拼字（2026-12-23、12-24 使用者）
@@ -7101,7 +7111,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       for (let si = s0; si < segs.length; si++) {
         const sg = segs[si]; let gq = gr;
         if ((pl || (marked && r.skC)) && si > s0 && segR().includes(segM(sg))) continue;   // SKP1_20261227 從「還差一步」接著練、已經算背完了：後面做過的那一步不用再做一次（「再讀一次」照舊全部做）   // LP2：真的做過才跳（閃卡沒看過照樣出）   // 照表：接下去的項目今天做過就跳過（自己點的那一項照樣練）
-        if (bigG && !r.noBig && segM(sg) === 'listen' && !segR().includes('listen') && bpWords().length >= BP_MIN) { dfr = true; break; }   // BP2 併進大丹爐（累積不到 10 個字就照一般的丹爐練）
+        if (bigG && segM(sg) === 'listen' && !segR().includes('listen') && preOk()) { const s1 = load(); bsPut(s1, gr.ids, 4, bpClk(s1, ymd())); save(s1); }   // BP3
+        if (bigG && !r.noBig && segM(sg) === 'listen' && !segR().includes('listen') && (preNx() || bpWords().length >= BP_MIN)) { dfr = true; break; }   // BP2 併進大丹爐（累積不到 10 個字就照一般的丹爐練）
         steps(r, segs, si); r.si = si; r.segK = segM(sg); r.p.i0 = 0;   // 學習地圖記位置用
         if (!sg.card && !(r.resQ && r.resQ.m === segM(sg))) posPut(segM(sg), 0);   // RSM1226
         if (sg.card) {
@@ -7195,10 +7206,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       let bigEnd = false;
       if (dfr && !r.gst.marked) {   // BP2 大丹爐：今天所有要煉的一次煉完
         const L = segL(); if (M0.every(m => m === 'listen' || L.includes(m)) && !(dictG && r.gst.rtw.size)) { const s1 = load(); bsPut(s1, gr.ids, 2, bpClk(s1, ymd())); save(s1); if (r.gst.q) gr.ids.forEach(id => bpQ.set(id, r.gst.q / gr.ids.length)); }   // 這一組先練過其他項目了
+        const y = preNx(); if (y) { toast('大丹爐等一下一起煉，先練下一組', 2500); r.lmMore = 0; r.wrap = true; if (y.p !== r.p) { play(y.p, y.k); return; } r.k = y.k; r.i = 0; r.auto = 2; continue; }   // BP3
         const x = (await bpRun('loop', !!r.p.lm)) || {}; if (!alive(r)) return;
         const lt = bpLate(bpClk(load(), ymd()), ymd()); for (const g of r.p.groups) if (g.rv && !g.done && !g.ids.some(lt)) g.done = true;
         if (x.quit && !x.fail) { if (r.p.lm) lmOpen(r.p.lm.d, r.p.lm.l); else toList('', 'today'); return; }   // 中途離開：煉過的都記著，下次接著煉
-        r.noBig = true;   // 開不起來、或煉完還剩放不進去的：這一輪照一般的丹爐練
+        r.noBig = !!x.fail || bpWords().length >= BP_MIN;   // 開不起來、或煉完還剩放不進去的：這一輪照一般的丹爐練
         if (gr.ids.some(lt)) { r.gKeep = { k: gr.ids.join(','), g: r.gst }; r.seg0 = Math.max(0, nxSeg(segL())); r.i = 0; continue; }
         bigEnd = true; act = 'next';
       }
@@ -7254,7 +7266,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // 下一組還沒讀的（從這組往後找，到底再從頭）
       const n = r.p.groups.length;
       let nx = -1;
-      for (let d = 1; d <= n; d++) { if (r.p.lm && r.k + d >= n) break; const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }   // 地圖：照順序做一輪，不繞回去
+      for (let d = 1; d <= n; d++) { if (r.p.lm && r.k + d >= n && !r.wrap) break; const j = (r.k + d) % n; if (!r.p.groups[j].done) { nx = j; break; } }   // 地圖：照順序做一輪，不繞回去
       // 今天的都讀過了（重新複習）：照順序接下一組
       if (nx < 0 && r.again && !r.nxs && !r.nxm && r.k + 1 < n) nx = r.k + 1;   // 今天的都讀過一次了就停；重新複習才照順序往下
       if (nx < 0 && r.p.lm && r.p.groups.some(g => !g.done)) { const lm = r.p.lm, k = r.p.groups.filter(g => !g.done).length; stopRun(); toast(`還有 ${k} 組還沒算讀完，回地圖再按一次就從那組接著練`, 3500); lmOpen(lm.d, lm.l); return; }
