@@ -5533,14 +5533,26 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
 @media (max-width:389px){.ps-h{font-size:17px;margin-left:2px}.ps-tabs{gap:2px}.ps-tabs button{padding:0 7px;font-size:13px}.ps-rs{padding:0 3px;font-size:12px!important}}
 @media (max-width:354px){.ps-h>span:first-child i{display:none}.ps-tabs button{padding:0 5px;font-size:12.5px}.ps-c u{display:none}.ps-c{padding:5px 4px}}
 .ps.en .ps-row>b{width:82px}.ps.en .ps-row>b small{white-space:normal}.ps.en .ps-ln{flex-wrap:wrap;padding:6px 0}.ps.en .ps-ln>.ps-pp,.ps.en .ps-ln>select{margin-left:auto}
+@keyframes psGlow{0%,100%{box-shadow:0 0 0 4px #ffc400,0 0 14px 7px #ffc400b3}50%{box-shadow:0 0 0 7px #ffc40080,0 0 30px 16px #ffc40066}}.lm-map .lm-ps.glow i{background:#ffe98a;animation:psGlow 1.4s ease-in-out infinite}.lm-ps.glow b{background:#ffe98a}@media (prefers-reduced-motion:reduce){.lm-map .lm-ps.glow i{animation:none;box-shadow:0 0 0 5px #ffc400,0 0 18px 9px #ffc400b3}}
 body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-on #chestFloat,body.ps-on #rpFoot{display:none!important}`;
   const psCss = () => { if (!document.getElementById('psCss')) { const st = document.createElement('style'); st.id = 'psCss'; st.textContent = PS_CSS; document.head.appendChild(st); } };
   const PS_GEAR = '<svg viewBox="0 0 32 32" aria-hidden="true">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="13" y="1.5" width="6" height="8" rx="2.4" fill="#fff" transform="rotate(${a} 16 16)"/>`).join('') + '<circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.6" fill="#ff922b"/><circle cx="14" cy="15.4" r="1" fill="#5c2e00"/><circle cx="18" cy="15.4" r="1" fill="#5c2e00"/><path d="M14.4 17.6q1.6 1.6 3.2 0" stroke="#5c2e00" fill="none" stroke-linecap="round"/></svg>';
-  const psBtnHtml = low => { psCss(); return `<button class="lm-ps${low ? '' : ' up'}" id="lmPs" type="button"><i>${PS_GEAR}</i><b>練習模式</b></button>`; };
+  /* PSG1_20270101 使用者「第一次進來的人練習模式設定可能得發光一下 直到點進去才解除」：這台第一次畫地圖時還沒背過字＝新來的，一直發光到打開設定頁（從單字、今日打開也算）。
+     記在這台：cnr-psnew 1＝新來的、0＝本來就在用的；打開過＝pm-modes-seen（跟單字頁那顆同一個記號） */
+  const psGlow = () => {
+    try {
+      if (localStorage.getItem('pm-modes-seen')) return false;
+      let n = localStorage.getItem('cnr-psnew');
+      if (!n) { const s = load(), has = o => Object.keys(o || {}).length > 0; n = s.pset_t || has(s.learn) || has(s.done) || has(s.vadd) ? '0' : '1'; localStorage.setItem('cnr-psnew', n); }
+      return n === '1';
+    } catch (e) { return false; }
+  };
+  const psSeen = () => { try { localStorage.setItem('pm-modes-seen', '1'); } catch (e) { /* */ } document.querySelectorAll('.lm-ps.glow').forEach(x => x.classList.remove('glow')); };
+  const psBtnHtml = low => { psCss(); return `<button class="lm-ps${low ? '' : ' up'}${psGlow() ? ' glow' : ''}" id="lmPs" type="button"><i>${PS_GEAR}</i><b>練習模式</b></button>`; };
   let psTab = '';
   function psOpen(after) {   // after：有改過的話，關掉時重畫原本那一頁
     if (document.getElementById('psPage')) return;
-    psCss();
+    psCss(); psSeen();
     if (!psTab) { let d = ''; try { d = (lmSt().lmap.cur || {}).d || localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } psTab = !d || isTbDeck(d) ? 'b' : 'g'; }
     let fks = []; { let d = ''; try { d = localStorage.getItem('cnnDeck') || (lmSt().lmap.cur || {}).d || ''; } catch (e) { /* */ } const g = load().ngp || {}; fks = Object.keys(FW).filter(k => k === d || g[k]); if (FW[d]) psTab = d; else if (FW[psTab]) psTab = isTbDeck(d) ? 'b' : 'g'; }   // ZHP1 正在學中文／德文：先開那一頁
     const w = document.createElement('div'); w.className = uiEn() ? 'ps en' : 'ps'; w.id = 'psPage'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '練習模式');
