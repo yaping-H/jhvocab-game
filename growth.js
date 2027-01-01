@@ -135,12 +135,13 @@
   /* WTB1_20261231 使用者：第三個分頁「念過的生字表」，照日期排，一列一個字（電腦兩個） */
   .gw-nav button.gw-nt[hidden] { display:none; } @media (max-width:520px) { .gw-nav > div { gap:6px; padding:8px 10px; } .gw-nav button.gw-nt { font-size:14px; line-height:1.15; padding:0 2px; white-space:normal; } }
   .wt-top { font-size:15px; margin:4px 2px 8px; } .wt-top b { font-size:20px; color:#2f6fde; }
-  .wt-d { position:sticky; top:58px; z-index:3; display:flex; align-items:baseline; gap:8px; margin-top:12px; padding:7px 10px; border-radius:10px 10px 0 0; background:#e4edfd; color:#23407a; font-size:15px; } .wt-d b { font-size:16px; } .wt-d span:last-child { margin-left:auto; }
+  .wt-d { position:sticky; top:58px; z-index:3; display:flex; align-items:center; gap:8px; margin-top:12px; padding:4px 10px; border-radius:10px 10px 0 0; background:#e4edfd; color:#23407a; font-size:15px; } .wt-d b { font-size:16px; } .wt-d span:last-child { margin-left:auto; }
   .wt-t { display:grid; grid-template-columns:minmax(0,1fr); background:var(--card,#fff); border:1px solid var(--line,#dfe4ee); border-top:0; border-radius:0 0 10px 10px; overflow:hidden; }
   .wt-t button { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1.25fr); align-items:center; gap:8px; width:100%; min-height:42px; margin:0; padding:6px 10px; border:0; border-bottom:1px solid var(--line,#e8ecf4); border-radius:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; box-shadow:none; }
   .wt-t button.on { background:#fff6d6; color:#1f2430; } .wt-t b { font-size:17px; line-height:1.25; overflow-wrap:anywhere; } .wt-k { font-size:14px; line-height:1.3; color:var(--muted,#6b7385); overflow-wrap:anywhere; }
-  .wt-t b.l1 { font-size:14px; } .wt-t b.l2 { font-size:13px; }
+  @media (max-width:420px) { .wt-t b.l0 { font-size:15px; } } .wt-t b.l1 { font-size:14px; } .wt-t b.l2 { font-size:13px; }
   .wt-z { font-size:15px; line-height:1.35; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; } .wt-t button.on .wt-z { -webkit-line-clamp:unset; }
+  .wt-p { width:36px; height:36px; flex:none; margin:0; padding:0; border:0; border-radius:50%; background:#2f6fde; color:#fff; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; } .wt-p svg { width:18px; height:18px; fill:currentColor; } .wt-p .wt-i1, .wt-p.on .wt-i0 { display:none; } .wt-p.on { background:#d64545; } .wt-p.on .wt-i1 { display:block; }   /* WTB2_20270101 */
   .wt-m { padding:7px 10px; font-size:13px; color:var(--muted,#6b7385); }
   @media (min-width:700px) { .wt-t { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .wt-t button:nth-of-type(odd) { border-right:1px solid var(--line,#e8ecf4); } .wt-m { grid-column:1/-1; } }
   .gw-ov .gw-nav + .gw .gw-top { position:static; padding:0; } .gw-ov .gw-nav + .gw .rl-back { font-size:15px; font-weight:700; padding:7px 14px; border-radius:999px; }
@@ -395,13 +396,13 @@
   function wordTable(host, days, o) {
     let n = 0; const wk = "日一二三四五六";
     const lab = (d) => { const [y, m, a] = d.split("-").map(Number), t = Date.UTC(y, m - 1, a), far = Date.parse(o.today) - t > 300 * 864e5; return `${far ? y + "/" : ""}${m}/${a}（${wk[new Date(t).getUTCDay()]}）`; };
-    const lg = (h) => { const m = Math.max(...h.replace(/<[^>]*>/g, "").split(/[ -]/).map((x) => x.length)); return m > 13 ? ' class="l2"' : m > 10 ? ' class="l1"' : ""; };   // 很長的字縮小，不要斷成兩行
+    const lg = (h) => { const m = Math.max(...h.replace(/<[^>]*>/g, "").split(/[ -]/).map((x) => x.length)); return m > 13 ? ' class="l2"' : m > 10 ? ' class="l1"' : m > 8 ? ' class="l0"' : ""; };   // 很長的字縮小，不要斷成兩行
     const end = document.createElement("div"); end.style.height = "1px"; host.append(end);
     const more = () => {
       let c = 0, h = "";
       for (; n < days.length && c < 150; n++) {
         const x = days[n]; c += x.ws.length + 1;
-        h += `<div class="wt-d"><b>${lab(x.d)}</b>${x.d === o.today ? "<span>今天</span>" : ""}<span>${x.ws.length + x.miss} 個字</span></div><div class="wt-t" data-n="${n}">${x.ws.map((w, i) => `<button data-i="${i}" title="聽發音"><b data-noui${lg(w.w)}>${w.w}</b><span class="wt-k" data-noui>${w.k}</span><span class="wt-z" data-noui>${esc(w.z)}</span></button>`).join("")}${x.miss ? `<div class="wt-m">另外 ${x.miss} 個字在網站上沒有資料</div>` : ""}</div>`;
+        h += `<div class="wt-d"><b>${lab(x.d)}</b>${x.ws.length ? `<button class="wt-p" data-n="${n}" title="念這一天的字" aria-label="念這一天的字"><svg class="wt-i0" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg><svg class="wt-i1" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>` : ""}${x.d === o.today ? "<span>今天</span>" : ""}<span>${x.ws.length + x.miss} 個字</span></div><div class="wt-t" data-n="${n}">${x.ws.map((w, i) => `<button data-i="${i}" title="聽發音"><b data-noui${lg(w.w)}>${w.w}</b><span class="wt-k" data-noui>${w.k}</span><span class="wt-z" data-noui>${esc(w.z)}</span></button>`).join("")}${x.miss ? `<div class="wt-m">另外 ${x.miss} 個字在網站上沒有資料</div>` : ""}</div>`;
       }
       end.insertAdjacentHTML("beforebegin", h);
       return n < days.length;
@@ -411,16 +412,25 @@
       else { const io = new IntersectionObserver((E) => { if (!end.isConnected) return io.disconnect(); if (E.some((e) => e.isIntersecting)) { io.unobserve(end); if (more()) io.observe(end); } }, { root: o.root || null, rootMargin: "900px" }); io.observe(end); }
     }
     host.addEventListener("click", (e) => {
-      const b = e.target.closest(".wt-t button"); if (!b) return;
-      host.querySelectorAll(".wt-t button.on").forEach((x) => x.classList.remove("on")); b.classList.add("on");
-      o.say(+b.parentElement.dataset.n, +b.dataset.i);
+      const b = e.target.closest(".wt-t button, .wt-p"); if (!b) return;
+      const mark = (x) => { host.querySelectorAll(".wt-t button.on").forEach((y) => y.classList.remove("on")); if (x) x.classList.add("on"); };
+      if (!b.classList.contains("wt-p")) { mark(b); o.say(+b.parentElement.dataset.n, +b.dataset.i); return; }   // 一個字：念三次
+      if (e.wtSame) return;   // 正在念這一天：再按一次＝停（已經在 wtHush 停了）
+      // 這一天從頭念一次；念到哪個字就標哪個，標的字還在畫面上才跟著捲（自己捲去看別的就不拉回來）
+      const T = host.querySelector(`.wt-t[data-n="${b.dataset.n}"]`), R = o.root || document.documentElement, seen = (x) => { const r = x.getBoundingClientRect(); return r.bottom > 100 && r.top < R.clientHeight; };
+      let last = null; b.classList.add("on");
+      o.day(+b.dataset.n, (i) => { const x = T.querySelector(`button[data-i="${i}"]`); if (!x) return; const fol = !last || seen(last), r = x.getBoundingClientRect(); mark(x); last = x; if (fol && (r.top < 110 || r.bottom > R.clientHeight - 20)) x.scrollIntoView({ block: "center", behavior: "smooth" }); }, () => b.classList.remove("on"));
     });
   }
+  let wtL = null;   // WTB2_20270101 生字表正在用的那份：按了任何別的按鈕、關掉這一頁，就停下來
+  function wtHush(e) { if (!wtL) return; const b = e && e.target.closest("button"); if (e && !b) return; const p = ov && ov.querySelector(".wt-p.on"); if (p && p === b) e.wtSame = true; wtL.stop(); }
   function wordsTab(box, I) {
     navOn(box, "w");
-    const L = I.wl(), n = L.days.reduce((a, x) => a + x.ws.length + x.miss, 0);
-    box.innerHTML = n ? `<div class="wt-top"><b>${n.toLocaleString()}</b> <span>個念過的字，點一下聽發音</span></div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
-    if (n) wordTable(box.querySelector(".wt"), L.days, { today: I.today, root: ov, say: L.say });
+    if (ov && !ov.dataset.wt) { ov.dataset.wt = 1; ov.addEventListener("click", wtHush, true); }
+    wtHush();
+    const L = wtL = I.wl(), n = L.days.reduce((a, x) => a + x.ws.length + x.miss, 0);
+    box.innerHTML = n ? `<div class="wt-top"><b>${n.toLocaleString()}</b> <span>個念過的字，點一下念三次</span></div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
+    if (n) wordTable(box.querySelector(".wt"), L.days, { today: I.today, root: ov, say: L.say, day: L.day });
   }
   function render(box, R, opts) {
     navOn(box, "g");
@@ -1051,6 +1061,7 @@
   window.addEventListener("popstate", gwPop);
   function close(noHist) {
     if (ov && ovHist && noHist !== true && noHist !== "keep") { ovHist = false; skipPop = true; try { history.back(); } catch (e) { skipPop = false; } }
+    wtHush(); wtL = null;
     if (ov) { ov.remove(); ov = null; document.removeEventListener("keydown", onKey); if (lastBtn) refresh(lastBtn.btn, lastBtn.load); if (lastRealm) realmBadge(lastRealm.btn, lastRealm.load); if (lastCard && lastCard.btn.isConnected) homeCard(lastCard.btn, lastCard.load); } }
   // 頂端的境界按鈕：直接寫出單字量和境界，例如「14,250 字・元嬰」
   let lastRealm = null, rbTimer = 0, lastCard = null;
@@ -1376,7 +1387,7 @@
     if (!ovHist) { try { history.pushState({ gwov: 1 }, ""); ovHist = true; } catch (e) { /* */ } }
     ov = document.createElement("div");
     ov.className = "gw-ov";
-    ov.innerHTML = `<div class="gw-nav"><div><button class="gw-nt" data-t="g">📊 學習成長</button><button class="gw-nt" data-t="h">🏆 英雄榜</button><button class="gw-nt" data-t="w">📖 生字表</button><button class="gw-x" title="關閉">✕</button></div></div><div class="gw"><div class="gw-top"><h2>修為境界</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;
+    ov.innerHTML = `<div class="gw-nav"><div><button class="gw-nt" data-t="w">📖 生字表</button><button class="gw-nt" data-t="g">📊 學習成長</button><button class="gw-nt" data-t="h">🏆 英雄榜</button><button class="gw-x" title="關閉">✕</button></div></div><div class="gw"><div class="gw-top"><h2>修為境界</h2><button class="gw-x">✕</button></div><div class="gw-note">讀取中…</div></div>`;
     document.body.appendChild(ov);
     ov.querySelector(".gw-x").onclick = close;
     document.addEventListener("keydown", onKey);
@@ -1386,12 +1397,13 @@
       const I = await opts.load(), R = compute(I);
       if (Object.keys(R.freeze).length && opts.saveHist) Promise.resolve(opts.saveHist(R.freeze)).catch(() => {});
       if (ov && box0() === box) {   // ONE1_20261230 左右兩個分頁
-        const top = ov, nt = [...ov.querySelectorAll(".gw-nt")];
+        const top = ov, nt = ["g", "h", "w"].map((t) => ov.querySelector(`.gw-nt[data-t="${t}"]`));
         nt[0].onclick = () => { top.scrollTop = 0; render(box, R, opts); };
         nt[1].onclick = () => { top.scrollTop = 0; if (opts.hero) hero(box, R, opts, I); else realm(box, R, opts, I); };
         nt[2].hidden = !I.wl; nt[2].onclick = () => { top.scrollTop = 0; wordsTab(box, I); };   // WTB1_20261231（電腦版沒有 wl：不顯示）
       }
-      if (ov && box0() === box && opts.view === "growth") render(box, R, opts);   // 統計按鈕：直接打開學習成長
+      if (ov && box0() === box && opts.view === "words" && I.wl) wordsTab(box, I);   // WTB2_20270101 使用者：按「字」先看到生字表
+      else if (ov && box0() === box && /^(growth|words)$/.test(opts.view)) render(box, R, opts);   // 統計按鈕：直接打開學習成長
       else if (ov && box0() === box) { realm(box, R, opts, I); if (opts.test) test(R, opts, gateInfo(I)); else if (opts.heroNow) hero(box, R, opts, I); }
     } catch (e) {
       box.querySelector(".gw-note").textContent = "讀不到學習紀錄：" + (e && e.message || e);
@@ -1408,7 +1420,7 @@
     btn.classList.remove("ok", "mid", "low");
     const tn = (R && R.totalNew) || 0, num = `<span class="gw-bd-g">${ICON}</span><span class="rl-bd-u">字</span><b>${R ? kfOf(tn) : "…"}</b>`;   // ONE1_20261230 字＝累積背過的字（和修為榜同一個數字）
     btn.classList.add("gw-one");
-    if (rate == null) { btn.classList.remove("gw-pr"); btn.innerHTML = num; btn.title = `累積背過 ${tn.toLocaleString()} 字（點開看學習成長、英雄榜）`; return; }
+    if (rate == null) { btn.classList.remove("gw-pr"); btn.innerHTML = num; btn.title = `累積背過 ${tn.toLocaleString()} 字（點開看生字表、學習成長、英雄榜）`; return; }
     let p = Math.max(0, Math.min(100, Math.round(rate * 100)));
     try {   // ELESIM_20261227 國小：地圖今天走的那一天還有站沒做完，就不寫 100%（四站各 25%）
       if (/^el[a-z]$/.test(localStorage.getItem('cnnDeck') || '')) {
@@ -1420,7 +1432,7 @@
     btn.classList.add(p < 100 && rate >= 1 ? "mid" : rate >= 1 ? "ok" : rate >= 0.5 ? "mid" : "low");
     btn.classList.add("gw-pr"); btn.style.setProperty("--p", p);
     btn.innerHTML = num;
-    btn.title = `累積背過 ${tn.toLocaleString()} 字・今天執行率 ${p}%（點開看學習成長、英雄榜）`;
+    btn.title = `累積背過 ${tn.toLocaleString()} 字・今天執行率 ${p}%（點開看生字表、學習成長、英雄榜）`;
   }
   const kfOf = (tn) => (tn >= 10000 ? Math.floor(tn / 1000) + "k" : tn >= 1000 ? Math.floor(tn / 100) / 10 + "k" : String(tn));
   let rTimer = 0;

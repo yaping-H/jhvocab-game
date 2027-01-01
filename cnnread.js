@@ -2196,7 +2196,17 @@ window.ZHP = window.ZHP || (() => {
     const get = id => { if (W.has(id)) return W.get(id); const e = X.get(id); if (!e) return null; const [did, x] = e, u = deckWordIn(did, x.w) || {}; return { id, w: x.w, kk: x.kk, zh: x.zh, c: x.c || '', deck: did, au: u.au, j: u.j, tts: u.tts }; };
     const days = Object.keys(batches).filter(d => (batches[d] || []).length).sort().reverse().map(d => { const a = batches[d].map(id => id && get(id)), src = a.filter(Boolean);
       return { d, src, miss: a.length - src.length, ws: src.map(w => ({ w: isF(w.w) ? fwShow(w.w) : esc(capW(w) || w.w), k: w.kk ? kkH(w.w, w.kk) : '', z: String(w.zh || '').split('\n')[0] })) }; });
-    return { days, say: (n, i) => { const w = days[n] && days[n].src[i]; if (w) { Speech.stop(); sayW(w); } } };
+    /* WTB2_20270101 使用者：點一個字念三次，按了別的就停；日期旁邊的 ▶ 把那天的字念一次：英文 → 中文第一個解釋（petal 花瓣、flimsy 脆弱的）。
+       錄音都用同一個播放器（Speech.el）播，iPhone 才能一個接一個念下去 */
+    let tk = 0; const stop = () => { tk++; Speech.stop(); }, nap = ms => new Promise(r => setTimeout(r, ms));
+    const mp3 = u => new Promise(res => { const a = Speech.el; let d = 0; const fin = v => { if (d) return; d = 1; clearTimeout(t); a.onended = a.onerror = null; if (Speech._fin === fin) Speech._fin = null; res(v); }, t = setTimeout(() => fin(1), 8000);
+      Speech._fin = fin; a.onended = () => fin(1); a.onerror = () => fin('err'); a.src = u; const r = Math.max(0.5, Math.min(2, curRate * wspGet())); a.preservesPitch = a.webkitPreservesPitch = true; a.defaultPlaybackRate = a.playbackRate = r; const p = a.play(); if (p) p.then(() => { if (!d) a.playbackRate = r; }).catch(() => fin('err')); });
+    const en = async w => { if (!w.j && w.au && Speech.el && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) { const k = tk; if ((await mp3(w.au)) !== 'err' || k !== tk || isF(w.w)) return; await Speech.say(w.w, 0.85 * curRate); return; } await sayW(w); };
+    const zh1 = z => { const t = String(z || '').split('\n')[0].replace(/\[[^\]]*\]/g, '').replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|int|art|num|phr|abbr|pl|det|modal|excl|interj)\.\s*/gi, '；').replace(/[《》]/g, ''), f = s => s.split(/[；;，,、／\/。|]/).map(x => x.trim()).find(Boolean); return f(t.replace(/[（(〔【][^）)〕】]*[）)〕】]/g, '').replace(/[~～…]/g, '')) || f(t) || ''; };
+    const mean = async w => { const z = zh1(w.zh); if (!z) return; await (isF(w.w) && fwMean((fwX(w.w) || {}).k) === 'en' ? Speech.say(z, curRate) : Speech.sayZh(z, curRate * 2)); };   // 中文兩倍速，和閃卡一樣
+    return { days, stop,
+      say: async (n, i) => { const w = days[n] && days[n].src[i]; if (!w) return; stop(); const k = tk; for (let j = 0; j < 3 && k === tk; j++) { if (j) await nap(450); if (k === tk) await en(w); } },
+      day: async (n, on, end) => { stop(); const k = tk, L = (days[n] || {}).src || []; try { for (let i = 0; i < L.length && k === tk; i++) { on(i); await en(L[i]); if (k !== tk) break; await nap(200); if (k !== tk) break; await mean(L[i]); if (k === tk) await nap(500); } } finally { end(); } } };
   }
   async function growthData(noPull) {
     await loadDecks();
@@ -8395,7 +8405,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const O = { load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin };
     if (b) {
       gwBtn = b;
-      b.onclick = () => Growth.open(Object.assign({ btn: b, view: 'growth' }, O));
+      b.onclick = () => Growth.open(Object.assign({ btn: b, view: 'words' }, O));
       if (Growth.refresh) Growth.refresh(b, () => growthData(true));
     }
     if (rb && Growth.realmBadge) {
