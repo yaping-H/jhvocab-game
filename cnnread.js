@@ -5801,7 +5801,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
       let had = [], t0 = 0; for (const k of Object.keys(X).filter(k => dt(k) > 0).sort((a, b) => dt(a) - dt(b))) { if (!had.length || dt(k) >= t0 + W) { had = []; t0 = dt(k); } had.push(k); }   // 這一輪（從第一次下載算 42 天）下載過的卷；規則和 exam/index.html 的 dact 一樣
       if (Date.now() >= t0 + W) had = [];
       if (!(dt(id) > 0) && (had.length >= 2 || had.some(k => rg(k) !== rg(id)))) { say({ type: 'wordshu-exam-dl', id, ok: 0, full: 1, rec: Object.fromEntries(had.map(k => [k, X[k].dl])) }); return; }
-      if (!(dt(id) > 0) && !exGrp()[rg(id)]) { say({ type: 'wordshu-exam-dl', id, ok: 0, need: 1 }); return; }
+      if (!(dt(id) > 0) && had.length && !exGrp()[rg(id)]) { say({ type: 'wordshu-exam-dl', id, ok: 0, need: 1 }); return; }
       const o = X[id] = X[id] || {}; if (!o.dl) { o.dl = ymd(); save(st); }
       say({ type: 'wordshu-exam-dl', id, ok: o.dl });
     } else if (d.type === 'wordshu-exam-done' && id && +d.score >= 0 && +d.score <= 100) {
