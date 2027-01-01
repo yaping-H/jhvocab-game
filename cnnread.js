@@ -5440,8 +5440,8 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     } catch (e) { return false; }
   }
   /* WTP1_20270101 使用者「那格單字顯示中文跟英標 這樣就好 按下個其他任何鈕（or任何撥放就消失）或1秒後自動消失」「不用跟上面對齊 右邊空間 省點空間」
-     點字的小框（跟讀、例句共用）：浮在字的下面（不推動版面），下面放不下就放上面；按到別的地方、開始播放、滿 1 秒就消失；手指按著它的時候先不消失 */
-  const WTP_MS = 1000, wtpBtn = st => (st === 'add' || st === 'on' ? xwBtn(st) : '');   // 不能按的「✓ 這一課的字」不放
+     點字的小框（跟讀、例句共用）：浮在字的下面（不推動版面），下面放不下就放上面；按到別的地方、開始播放、滿 3 秒就消失（WTP2_20270101 使用者「太短了 要三秒再關掉」）；手指按著它的時候先不消失 */
+  const WTP_MS = 3000, wtpBtn = st => (st === 'add' || st === 'on' ? xwBtn(st) : '');   // 不能按的「✓ 這一課的字」不放
   function popFloat(el, host, anchor) {
     host.appendChild(el);
     const op = el.offsetParent || document.body, o = op.getBoundingClientRect(), rs = [...anchor.getClientRects()], a = rs[0] || anchor.getBoundingClientRect();
