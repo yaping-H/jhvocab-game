@@ -204,7 +204,7 @@ window.ZHP = window.ZHP || (() => {
   const fwLb = (t, k) => { const F = FW[k], en = F && fwMean(k) === 'en'; if (F && /^中翻英(（一般）)?$/.test(t)) t = '看中選英'; return F && F.nm && F.nm[t] ? F.nm[t] : F ? String(t).replace(/[中英]/g, c => c === '英' ? F.lang : en ? '英' : c) : t; };   // 練習名稱：看英選中 → 看德選中（德－英：看德選英）
   // ZHP1_20270101 練習設定裡每一項的說明：看到什麼、要選什麼（和練習時的標題同一個名稱）
   const PL_DS = { flash: '看單字、聽發音和例句，不用作答', quick: '單字快快看過一輪，不用作答', pick: '看中文、聽發音，選出英文單字', zh: '看英文單字、聽發音，選出中文意思', listen: '看中文、聽發音，選出英文單字', big: '今天所有組的字全部併在一起，先一次煉完，再練其他項目', vowel: '看中文、聽發音，填上缺的母音 aeiou', cons: '看中文、聽發音，填上缺的子音', spelleasy: '看中文、聽發音，一個字母一個字母拼出來', duel: '打字對戰遊戲：聽發音，把單字打出來', spell: '看例句，把缺的單字填進去' };
-  const plDs = (m, k, gm) => { const F = FW[k]; if (!F) return m === 'listen' && gm ? '小遊戲：把單字和中文意思配成一對，每一組自己練' : m === 'big' && !gm ? '選「一般」的時候和中翻英一樣：看中文、聽發音，選出英文單字' : PL_DS[m]; if (!F.han) return fwLb(PL_DS[m], k); const r = ZHT.isZy() ? '注音' : '拼音';
+  const plDs = (m, k) => { const F = FW[k]; if (!F) return m === 'listen' ? '小遊戲：把單字和中文意思配成一對，每一組自己練' : PL_DS[m]; if (!F.han) return fwLb(PL_DS[m], k); const r = ZHT.isZy() ? '注音' : '拼音';
     return { flash: `看中文字和${r}，聽發音和例句，不用作答`, quick: `中文字和${r}快快看過一輪，不用作答`, zh: `看中文字和${r}，選出英文意思`, listen: `看英文、聽發音，選出中文字（每個選項都有${r}）`, vowel: '聽發音，選出對的聲調' }[m]; };
   const fwNear = {}; for (const k in FW) fwNear[k] = FW[k].near.split(';').map(x => x.split(',').map(y => y + '\u200b'));
   window.CNR_F = { han: w => { const e = fwX(w); return !!(e && FW[e.k].han); }, bare: w => { const e = fwX(w); return `<ruby class="zw">${esc(e.x.c)}<rt>${ZHT.bare(e.x.kk)}</rt></ruby>`; }, r: (w, k) => { const e = fwX(w); return e && FW[e.k].han ? fwR(w, '') : ''; }, pin: w => (HANR.test(w || '') ? ZHT : null), tones: w => { const e = fwX(w); return e && FW[e.k].han ? zhTones(e.x.kk) : null; }, near: (a, b) => isF(a) && isF(b) && Object.values(fwNear).some(L => L.some(g => g.includes(a) && g.includes(b))), is: isF, ex: fwEx, lb: (t, w) => { const e = fwX(w); return e ? fwLb(t, e.k) : t; } };
@@ -1924,7 +1924,7 @@ window.ZHP = window.ZHP || (() => {
   const bpOn = s => {   // 回傳 (字, k) → 這一次除了大丹爐還要練的項目；null＝這一次沒有勾大丹爐
     const M = new Map(), tw = s.tbw || {}, own = (s.modes || []).some(x => MODE_KEYS.includes(x) && x !== 'retry');
     return (w, k) => {
-      if (s.gm === 'n' || fwId(w) || !(k >= 0 && k < RV_N)) return null;
+      if (fwId(w) || !(k >= 0 && k < RV_N)) return null;
       const kd = +w < 7700001 && +tw[w] === 1 ? 'b' : 'g', q = kd + k; if (M.has(q)) return M.get(q);
       const a0 = psClean(((s.pset || {})[kd] || {})[k + 2]), a = psOk(a0) ? a0 : own ? [] : psDef(kd)[k + 2] || [], v = a.includes('big') ? a.filter(m => !/^(big|listen|flash|quick)$/.test(m)) : null;
       M.set(q, v); return v;
@@ -3405,9 +3405,6 @@ window.ZHP = window.ZHP || (() => {
   .cnr-sl { display:flex; gap:3px; flex:1; min-width:0; flex-wrap:nowrap; justify-content:center; }
   .cnr-st { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:var(--muted,#6b7385); border-radius:999px; padding:5px 5px; font:inherit; font-size:13px; letter-spacing:-0.3px; cursor:pointer; }
   .cnr-st.on { flex:0 0 auto; }
-  .cnr-gm { display:inline-flex; flex:0 0 auto; border:1px solid var(--line,#dde2ee); border-radius:999px; overflow:hidden; margin-right:6px; vertical-align:middle; }
-  .cnr-gm button { border:0; background:var(--card,#fff); color:var(--muted,#6b7385); font:inherit; font-size:13px; padding:4px 9px; cursor:pointer; }
-  .cnr-gm button.on { background:#2f6fde; color:#fff; font-weight:700; }
   body:has(#cnrPrac .pr-tools) #toast { top:max(64px, calc(env(safe-area-inset-top) + 56px)); bottom:auto; pointer-events:none; }
   body:has(#cnrPrac .pr-tools) #toast { font-size:14px; padding:6px 14px; line-height:1.4; max-width:min(92vw, 560px); }   /* UI1_20261227 */   /* 練習中：提示放上面、不擋按鈕（2026-12-23） */
   .cnr-rbox { display:flex; justify-content:flex-end; margin:8px 0 6px; } .cnr-rbox:empty { display:none; }
@@ -5405,17 +5402,13 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   /* PICK1_20261230 使用者「看中選英的一般板可以一律放在第二步驟 當成預設」「第1*2*3次練習的需要做」「跟丹爐分開 可以兩個都有」：pick＝看中選英，永遠是選擇題；listen＝中翻英，照「建議｜一般｜遊戲」玩丹爐或選擇題 */
   /* PM1_20270101 使用者 1/1「課本跟托福的預設模式全部都改成同一種 像我這樣」（截圖）：課本、會考、托福、其他字庫同一份，取代 12-30 的 -pick1 */
   const GEN_PLAN = { 1: ['flash', 'zh', 'vowel', 'cons'], 2: ['flash', 'vowel', 'duel'], 3: ['pick', 'zh'], 4: ['big', 'pick'], 5: ['big', 'pick'] }, TB_PLAN = GEN_PLAN;   // BP2_20270101 使用者「那預設只有榮第四第五次」：big＝大丹爐
-  // 練習「一般｜遊戲」（2026-12-23 使用者「點遊戲也是該一班就一班 有替換的再幫他換」）：s.gm＝'g' 遊戲／其他＝一般（會同步，誰後改用誰的）
   const GM_MAP = { spelleasy: 'duel', listen: 'snipe' };   // 有遊戲版的項目；之後接答案做好：zh: 'catch'、文法 → 'catch'
   // 今天這一組哪個項目遊戲沒打完（改用一般版練完）：cnr-gmx＝{ d: 日期, k: { '組|項目': 1 } }（只在這台、只算今天）
   const gmLost = (gr, m) => { try { const o = JSON.parse(localStorage.getItem('cnr-gmx') || '{}'); return o.d === ymd() && !!(o.k || {})[gr.ids.join(',') + '|' + m]; } catch (e) { return false; } };
   const gmLostSet = (gr, m) => { let o = {}; try { o = JSON.parse(localStorage.getItem('cnr-gmx') || '{}'); } catch (e) { /* */ } if (o.d !== ymd()) o = { d: ymd(), k: {} }; o.k[gr.ids.join(',') + '|' + m] = 1; localStorage.setItem('cnr-gmx', JSON.stringify(o)); };
-  const gmGet = () => (load().gm === 'g' ? 'g' : 'n');
-  // GMDEF1225 建議設定（s.gm 空的）：中翻英玩丹爐、聽寫易一般；'g' 都遊戲；'n' 都一般（使用者 12-25）
-  const gmOn = m => { const v = load().gm; return v === 'g' || (v !== 'n' && m === 'listen'); };
-  window.CNR_gmOn = gmOn;
-  const gmSet = v => { const s = load(); s.gm = v; s.gm_t = psNow(s.gm_t); save(s); };
-  const gmTip = () => '預設：中翻英玩丹爐合成，其他照一般版。按「一般」中翻英也改回選擇題；按「遊戲」聽寫易也換成聽寫遊戲。遊戲要打完整組才算這一項，輸了或跳過就接著用一般版練完；遊戲裡錯的字一樣進錯題重練。' + (typeof Game !== 'undefined' && Game.earn ? '金幣照遊戲給（聽寫遊戲打贏：新字 1 顆下品靈石、複習 5,000；丹爐：第一次就對每字 500），拼字連擊只算一般版的聽寫。' : '');
+  /* GMS1_20270101 使用者「遊戲跟一般的紐切換拿掉 單字卡裡面也有這個紐 好像不需要」：沒有「建議｜一般｜遊戲」了，練什麼只看練習模式勾的項目。
+     中翻英（listen）＝丹爐合成；聽寫易就是聽寫易，想玩聽寫遊戲勾「聽寫遊戲」，不想玩丹爐勾「看中選英」。存檔裡舊的 s.gm 留著不看 */
+  const gmOn = m => m === 'listen';
   const PL_NM = { flash: '閃卡', quick: '快閃卡', pick: '看中選英', duel: '聽寫遊戲', listen: '中翻英', big: '大丹爐', zh: '看英選中', vowel: '母音', cons: '子音', spelleasy: '聽寫易', spell: '句子填空' };
   const isTbDeck = d => /^jh/.test(d || '') || /^hs[a-z]$/.test(d || '');
   const tbSp = L => L.some(m => /^spell/.test(m)) || (L.includes('vowel') && L.includes('cons'));   // 有練到拼字（聽寫易／句子填空，或母音＋子音）
@@ -5475,9 +5468,8 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   const psDef = k => (FW[k] ? FW[k].plan : k === 'b' ? TB_PLAN : GEN_PLAN), psKs = k => (FW[k] ? FW[k].modes : PS_KEYS);   // ZHP1 pset.elz、pset.eld＝中文、德文自己的設定
   const psOld = () => { const s = load(); return modesOwn() ? psClean((s.modes || []).filter(m => m !== 'duel' || s.g2)) : []; };   // 以前自己勾的（每天都一樣）；沒 g2 的聽寫遊戲是以前自動加的，不算
   const psDay = (k, i) => { const a = psClean((psGet()[k] || {})[i]).filter(m => psKs(k).includes(m)); return psOk(a) ? a : null; };   // 這一天在設定頁改過才有
-  const psUq = a => (a && a.includes('pick') && !gmOn('listen') ? a.filter(m => m !== 'listen' && m !== 'big') : a), psMap = a => a && [...new Set(a.map(m => (m === 'big' ? 'listen' : m)))];   // psMap：練習流程裡大丹爐就是丹爐那一步（要不要併在一起看 bpOn）
-    // PICK1 選「一般」時中翻英也是選擇題，和看中選英一樣：只練一次
-  const psPlan0 = (k, i) => psMap(psDay(k, i) || (modesOwn() ? null : psDef(k)[i] || psDef(k)[1])), psPlan = (k, i) => psUq(psPlan0(k, i));   // 練習流程用；null＝這天還是照以前自己勾的（規則也照舊）
+  const psMap = a => a && [...new Set(a.map(m => (m === 'big' ? 'listen' : m)))];   // psMap：練習流程裡大丹爐就是丹爐那一步（要不要併在一起看 bpOn）
+  const psPlan = (k, i) => psMap(psDay(k, i) || (modesOwn() ? null : psDef(k)[i] || psDef(k)[1]));   // 練習流程用；null＝這天還是照以前自己勾的（規則也照舊）
   function psShow(k) {   // 設定頁顯示的
     const o = FW[k] ? [] : psOld(), r = {};
     for (let i = 1; i <= 5; i++) r[i] = psDay(k, i) || (o.length ? o : psDef(k)[i]).slice();
@@ -5491,7 +5483,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     s.pset = p; s.pset_t = psNow(s.pset_t); save(s);
   }
   /* RST_20261227 使用者「這顆太大顆了 老是不小心按到」「以為是上一頁」：改成上面的小字「還原預設」，先問、還原後可以復原 */
-  const PS_F = ['pset', 'modes', 'gm', 'goal', 'rvcap'], psXt = () => { try { return localStorage.getItem('cnr-xt0'); } catch (e) { return null; } };
+  const PS_F = ['pset', 'modes', 'goal', 'rvcap'], psXt = () => { try { return localStorage.getItem('cnr-xt0'); } catch (e) { return null; } };
   const psSnap = () => { const s = load(); return JSON.stringify([...PS_F.map(k => s[k]), psXt()]); };
   let psUndoD = null;   // 還原前的設定；之後又改過（或別台改過）就不能復原
   function psUndo() {
@@ -5501,12 +5493,12 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     save(s); try { if (u.xt == null) localStorage.removeItem('cnr-xt0'); else localStorage.setItem('cnr-xt0', u.xt); } catch (e) { /* */ }
   }
   function psReset() {
-    const o = load(), day = ymd(); psUndoD = { v: { pset: o.pset || {}, modes: o.modes || [], gm: o.gm || '', goal: goalN(o), rvcap: +o.rvcap || 0 }, gh: (o.ghist || {})[day], day, xt: psXt() };
+    const o = load(), day = ymd(); psUndoD = { v: { pset: o.pset || {}, modes: o.modes || [], goal: goalN(o), rvcap: +o.rvcap || 0 }, gh: (o.ghist || {})[day], day, xt: psXt() };
     psResetDo(); psUndoD.now = psSnap();
   }
   function psResetDo() {
-    const s = load(); s.pset = {}; s.modes = []; s.gm = ''; s.goal = 1; s.rvcap = 0; (s.ghist = s.ghist || {})[ymd()] = SIZE;
-    for (const k of ['pset_t', 'modes_t', 'gm_t', 'goal_t', 'rvcap_t']) s[k] = psNow(s[k]);
+    const s = load(); s.pset = {}; s.modes = []; s.goal = 1; s.rvcap = 0; (s.ghist = s.ghist || {})[ymd()] = SIZE;
+    for (const k of ['pset_t', 'modes_t', 'goal_t', 'rvcap_t']) s[k] = psNow(s[k]);
     save(s); try { localStorage.removeItem('cnr-xt0'); } catch (e) { /* */ }
   }
   const PS_CSS = `.lm-ps{position:absolute;right:2px;top:76px;width:74px;z-index:3;border:0;background:none;padding:0;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;-webkit-tap-highlight-color:transparent}.lm-ps.up{top:12px}
@@ -5556,19 +5548,19 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
     if (!psTab) { let d = ''; try { d = (lmSt().lmap.cur || {}).d || localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } psTab = !d || isTbDeck(d) ? 'b' : 'g'; }
     let fks = []; { let d = ''; try { d = localStorage.getItem('cnnDeck') || (lmSt().lmap.cur || {}).d || ''; } catch (e) { /* */ } const g = load().ngp || {}; fks = Object.keys(FW).filter(k => k === d || g[k]); if (FW[d]) psTab = d; else if (FW[psTab]) psTab = isTbDeck(d) ? 'b' : 'g'; }   // ZHP1 正在學中文／德文：先開那一頁
     const w = document.createElement('div'); w.className = uiEn() ? 'ps en' : 'ps'; w.id = 'psPage'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '練習模式');
-    const snap = () => { const s = load(); return JSON.stringify([s.pset, s.modes, s.gm, s.goal, s.rvcap, ZHT.isZy()]); }, s0 = snap();
+    const snap = () => { const s = load(); return JSON.stringify([s.pset, s.modes, s.goal, s.rvcap, ZHT.isZy()]); }, s0 = snap();
     let sheet = null;
     const pp = (n, v, L) => `<span class="ps-pp" data-n="${n}">${L.map(([k, t]) => `<button type="button" data-v="${k}" class="${k === v ? 'on' : ''}" aria-pressed="${k === v}">${t}</button>`).join('')}</span>`;
     const ln = (t, x) => `<div class="ps-ln"><b>${t}</b>${x}</div>`;
-    const psNm = m => (FW[psTab] ? fwLb(PL_NM[m], psTab) : m === 'listen' && gmOn('listen') ? '丹爐合成' : PL_NM[m]);   // PICK1 中翻英現在玩的是丹爐就寫丹爐，不會和看中選英搞混
-    const psIc = m => (FW[psTab] ? (m === 'vowel' ? '🎵' : PS_IC[m]) : m === 'listen' && gmOn('listen') ? '🔥' : PS_IC[m]), chip = m => `<span class="ps-c" data-c="${m}"><u>${psIc(m)}</u>${psNm(m)}</span>`;
+    const psNm = m => (FW[psTab] ? fwLb(PL_NM[m], psTab) : m === 'listen' ? '丹爐合成' : PL_NM[m]);   // PICK1 中翻英玩的是丹爐就寫丹爐，不會和看中選英搞混
+    const psIc = m => (FW[psTab] ? (m === 'vowel' ? '🎵' : PS_IC[m]) : m === 'listen' ? '🔥' : PS_IC[m]), chip = m => `<span class="ps-c" data-c="${m}"><u>${psIc(m)}</u>${psNm(m)}</span>`;
     const draw = () => {
-      const s = load(), T = psShow(psTab), y = w.scrollTop, g0 = goalN(s), rc = +s.rvcap || 0, gm = s.gm === 'g' || s.gm === 'n' ? s.gm : '';
+      const s = load(), T = psShow(psTab), y = w.scrollTop, g0 = goalN(s), rc = +s.rvcap || 0;
       const G = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; if (!G.includes(g0)) G.push(g0);
       w.innerHTML = `<div class="ps-in"><div class="ps-top"><button type="button" class="ps-bk" data-x aria-label="返回">←</button><div class="ps-tt">練習模式<small>選一次，全部地方都照這個練</small></div>${LM_PIP}</div>
         <div class="ps-h${fks.length ? ' w3' : ''}"><span><i style="font-style:normal">📖 </i>單字</span><button type="button" class="ps-rs" data-rs>還原預設</button><span class="ps-tabs">${fks.map(k => `<button type="button" data-tab="${k}" class="${psTab === k ? 'on' : ''}">${FW[k].han ? '學中文' : '學德文'}</button>`).join('')}<button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>${psUndoD && psSnap() === psUndoD.now ? '<div class="ps-un" role="status"><span>已經還原成預設設定</span><button type="button" data-un>復原</button></div>' : ''}
-        <div class="ps-card">${PS_DAYS.map((d, i) => `<button type="button" class="ps-row" data-d="${i + 1}"><b>第${i + 1}次<small>${i ? `隔 ${d - PS_DAYS[i - 1]} 天` : '背新字'}</small></b><span class="ps-cs">${psUq(T[i + 1]).map(chip).join('')}</span><em>›</em></button>`).join('')}</div>
-        <div class="ps-card">${FW[psTab] && FW[psTab].han ? ln('中文字上面標', pp('zy', ZHT.isZy() ? 'zy' : 'py', [['py', '拼音'], ['zy', '注音']])) : ''}${FW[psTab] ? '' : ln('練習版本', pp('gm', gm, [['', '建議'], ['n', '一般'], ['g', '🎮 遊戲']]))}
+        <div class="ps-card">${PS_DAYS.map((d, i) => `<button type="button" class="ps-row" data-d="${i + 1}"><b>第${i + 1}次<small>${i ? `隔 ${d - PS_DAYS[i - 1]} 天` : '背新字'}</small></b><span class="ps-cs">${T[i + 1].map(chip).join('')}</span><em>›</em></button>`).join('')}</div>
+        <div class="ps-card">${FW[psTab] && FW[psTab].han ? ln('中文字上面標', pp('zy', ZHT.isZy() ? 'zy' : 'py', [['py', '拼音'], ['zy', '注音']])) : ''}
           ${ln('每天新字', `<select data-n="goal" aria-label="每天新字">${G.map(g => `<option value="${g}" ${g === g0 ? 'selected' : ''}>${g * SIZE} 字</option>`).join('')}</select>`)}
           ${ln('每天複習上限', `<select data-n="rvcap" aria-label="每天複習上限">${RV_CAPS.map(c => `<option value="${c}" ${c === rc ? 'selected' : ''}>${c < 0 ? '不限' : c > 0 ? `${c} 組` : `自動 ${rvAuto(s)} 組`}</option>`).join('')}</select>`)}
           ${rc > 0 && rc < rvAuto(s) ? `<p class="ps-wn">每天 ${g0 * SIZE} 個新字，大約要複習 ${rvAuto(s)} 組。只複習 ${rc} 組會越堆越多。</p>` : ''}
@@ -5580,7 +5572,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       const a = psShow(psTab)[i].slice(), k = psTab;
       sheet = document.createElement('div'); sheet.className = 'ps-dim';
       const dr = () => {
-        sheet.innerHTML = `<div class="ps-sh"><h3><span>第 ${i} 次</span>要練什麼？</h3><p>照 1、2、3 的順序練，閃卡以外至少選一項</p><div class="ps-g ls">${psKs(k).filter(m => m !== 'big' || i > 1).map(m => `<button type="button" class="ps-it ${a.includes(m) ? 'on' : ''}" data-c="${m}" aria-pressed="${a.includes(m)}"><u>${psIc(m)}</u><span>${psNm(m)}<small>${plDs(m, k, gmOn('listen'))}</small></span>${a.includes(m) ? `<s>${a.indexOf(m) + 1}</s>` : ''}</button>`).join('')}</div><button type="button" class="ps-ok" ${psOk(a) ? '' : 'disabled'}>好了</button></div>`;
+        sheet.innerHTML = `<div class="ps-sh"><h3><span>第 ${i} 次</span>要練什麼？</h3><p>照 1、2、3 的順序練，閃卡以外至少選一項</p><div class="ps-g ls">${psKs(k).filter(m => m !== 'big' || i > 1).map(m => `<button type="button" class="ps-it ${a.includes(m) ? 'on' : ''}" data-c="${m}" aria-pressed="${a.includes(m)}"><u>${psIc(m)}</u><span>${psNm(m)}<small>${plDs(m, k)}</small></span>${a.includes(m) ? `<s>${a.indexOf(m) + 1}</s>` : ''}</button>`).join('')}</div><button type="button" class="ps-ok" ${psOk(a) ? '' : 'disabled'}>好了</button></div>`;
       };
       dr(); w.appendChild(sheet); push();
       sheet.onclick = e => {
@@ -5593,7 +5585,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
     };
     const ask = () => {
       sheet = document.createElement('div'); sheet.className = 'ps-dim mid';
-      sheet.innerHTML = `<div class="ps-ask" role="alertdialog" aria-label="還原預設"><h3>還原成預設設定？</h3><p>課本和其他字庫的都會一起還原：</p><ul><li>每一次要練的項目</li><li>練習版本：建議</li><li>每天新字：10 字</li><li>每天複習上限：自動</li><li>段考練習：開</li></ul><p>背過的字和進度都不會變。</p><div><button type="button" data-no>取消</button><button type="button" data-yes>確定還原</button></div></div>`;
+      sheet.innerHTML = `<div class="ps-ask" role="alertdialog" aria-label="還原預設"><h3>還原成預設設定？</h3><p>課本和其他字庫的都會一起還原：</p><ul><li>每一次要練的項目</li><li>每天新字：10 字</li><li>每天複習上限：自動</li><li>段考練習：開</li></ul><p>背過的字和進度都不會變。</p><div><button type="button" data-no>取消</button><button type="button" data-yes>確定還原</button></div></div>`;
       w.appendChild(sheet); push(); sheet.querySelector('[data-no]').focus();
       const me = sheet; let done = false;
       sheet.onclick = e => { e.stopPropagation(); if (done) return; const y = e.target.closest('[data-yes]'); if (!y && !e.target.closest('[data-no]') && e.target !== me) return; done = true; if (y) psReset(); shut(); };
@@ -5613,8 +5605,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       if (q('[data-gdm]')) return void lmGramLoad().then(() => { if (window.Gram && Gram.daySet) Gram.daySet({ get: () => load().gram, set: g => { const x = load(); x.gram = g; save(x); } }); });   // GD1_20260101
       if ((b = q('.ps-pp button'))) {
         const n = b.parentNode.dataset.n, v = b.dataset.v;
-        if (n === 'gm') { gmSet(v); }
-        else if (n === 'zy') { try { localStorage.setItem('zhRd', v); } catch (er) { /* */ } }
+        if (n === 'zy') { try { localStorage.setItem('zhRd', v); } catch (er) { /* */ } }
         else if (n === 'xt') { try { if (v === '1') localStorage.removeItem('cnr-xt0'); else localStorage.setItem('cnr-xt0', '1'); } catch (er) { /* */ } }
         draw();
       }
@@ -6388,7 +6379,6 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     // 關卡列：點關卡直接跳過去；上一組／下一組直接換組
     document.getElementById('cnrSteps').onclick = e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.gm) { if ((load().gm || '') !== b.dataset.gm) { gmSet(b.dataset.gm); toast(b.dataset.gm === 'g' ? '🎮 遊戲版：有遊戲的項目改用遊戲玩，沒打完就用一般版補' : '改回一般版：照排定的項目練', 2500);   /* FIX1225 */ gmKeep = r.segK || ''; play(r.p, r.k, r.si || 0); } return; }   // 一般｜遊戲（從這一步重新開始）
       if (b.dataset.xt) return toast('前面的練習都做完，就會開始段考練習');
       if (b.dataset.s != null) { if (r.tri) return; return play(r.p, r.k, +b.dataset.s); }   // 三倍積分挑戰中：不能跳步驟
       const nk = r.k + (+b.dataset.g);
@@ -6931,7 +6921,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const many = segs.length > 4 && !PH;
     curRate = segs[si] ? rateOf(segs[si]) : 1;
     const DL = r.segLf ? r.segLf() : null, stDone = i => (DL ? DL.includes(segs[i].as || (r.segBase || (m => m))(segs[i].card || segs[i].quiz[0])) : i < si);   // STP1_20261227
-    el.innerHTML = `${r.gmAble ? `<span class="cnr-gm" title="${esc(gmTip())}"><button data-gm="n" class="${r.gmNow ? '' : 'on'}">一般</button><button data-gm="g" class="${r.gmNow ? 'on' : ''}">🎮遊戲</button></span>` : ''}<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i === si ? 'on' : stDone(i) ? 'done' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}${r.xt ? `<button class="cnr-st" data-xt="1" title="前面都練完就會開始">${N[segs.length] || segs.length + 1}${many ? '段考' : '段考練習'}</button>` : ''}</span>
+    el.innerHTML = `<span class="cnr-sl">${segs.map((sg, i) => `<button class="cnr-st ${i === si ? 'on' : stDone(i) ? 'done' : ''}" data-s="${i}" title="${esc(name(sg))}">${N[i] || i + 1}${many && i !== si ? '' : esc(name(sg))}</button>`).join('')}${r.xt ? `<button class="cnr-st" data-xt="1" title="前面都練完就會開始">${N[segs.length] || segs.length + 1}${many ? '段考' : '段考練習'}</button>` : ''}</span>
       <select class="cnr-rate" title="念的速度（這一步和後面的步驟）">${RATES.map(([v, t]) => `<option value="${v}" ${v === curRate ? 'selected' : ''}>🔊${t}</option>`).join('')}</select>`;
     const rs = el.querySelector('.cnr-rate');
     // 手機直拿的閃卡：語音速度放在例句格子外面的右上方（2026-12-15 使用者）；測驗題照舊放在步驟那一排
@@ -6964,7 +6954,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     rs.onchange = () => { setRate(segs, si, +rs.value); toast(`念的速度：${RATES.find(x => x[0] === +rs.value)[1]}（這一步和後面的步驟）`); };
   }
 
-  let rateObs = null, gmKeep = '';   // PICK1 gmKeep：切換一般｜遊戲前在練哪一項
+  let rateObs = null;
   async function loop(r) {
     let byId = new Map(allP().map(w => [w.id, w]));
     while (alive(r)) {
@@ -7061,7 +7051,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       // 中途離開也要算：答題的天機寶鼎題數、活動券（Game.groupDone 只算一次）
       r.settle = () => { const g = r.gst; if (g && !g.gd && g.marked /* TK2_20261226 回來時項目都做完了、這次 0 題也算 */ && typeof Game !== 'undefined' && Game.groupDone) g.gd = Game.groupDone(g.q + (g.bigN || 0), !!g.wasNew, !!g.rv, g.q ? g.ok / g.q : 0, g.mk || ''); const mp = !!(r.p.lm && /^rev/.test(r.p.lm.k)); setTimeout(() => qxCheck(mp), 0); };   // 第 4 個：這組的答對率（星錘霸主要看，2026-12-22）
       // 照練習模式的順序一段一段做：閃卡（一輪）、快速閃卡（一輪）、測驗（連在一起的一起做）
-      // 一般｜遊戲：選遊戲時，有遊戲版的項目換成遊戲（同一個項目只出一次）；gmBase 把遊戲換回原本的項目名稱（記紀錄、判斷完成用）
+      // 中翻英換成丹爐（同一個項目只出一次）；gmBase 把遊戲換回原本的項目名稱（記紀錄、判斷完成用）
       //   今天這一項遊戲沒打完（gmLost）、或上次一般版的錯題重練還沒練完：這一項今天就用一般版練完，不再回到遊戲（審查建議）
       const gmOk = !r.p.sp && !!window.DUEL_ON && !fg, gmCan = new Map(), gmSub = new Map();   // GMDEF1225 每一項各自看 gmOn(m)
       for (const m of runM) if (GM_MAP[m] && !runM.includes(GM_MAP[m])) gmCan.set(GM_MAP[m], m);
@@ -7071,7 +7061,6 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const duelX = pl && gmOk && runM.includes('duel'), duelP = duelX && gmLost(gr, 'duel');
       const segM = sg => sg.as || gmBase(sg.card || sg.quiz[0]), pfM = m => (m === 'duel' ? 'spelleasy' : m);   // segM 這一步算哪一項；pfM 遊戲沒打完用哪一種題目練
       r.segLf = () => { try { return segL(); } catch (e) { return null; } }; r.segBase = gmBase; r.big = bigO;   // STP1_20261227 步驟格照真的做過的打勾
-      r.gmAble = gmOk && (gmCan.size > 0 || (pl && !fg && (psPlan0(tb ? 'b' : 'g', tbSt) || []).includes('listen'))); r.gmNow = gmSub.size > 0;   // 這一組有可以換成遊戲的項目才顯示「一般｜遊戲」
       const segs = Practice.segments(runM.map(m => (gmSub.has(GM_MAP[m]) ? GM_MAP[m] : m))).map(sg => (duelX && !sg.card && sg.quiz[0] === 'duel' ? { quiz: [duelP ? 'spelleasy' : 'duel'], as: 'duel' } : sg));
       r.gst.miss = () => { try { const L = segL(), k = nxSeg(L), o = []; segs.forEach((sg, i) => { const m = segM(sg); if (!L.includes(m) && (pl ? M0.includes(m) : i === k)) o.push('①②③④⑤⑥⑦⑧'.charAt(i) + (bigO && m === 'listen' ? PL_NM.big : fwLb(PL_NM[m] || m, fwId((gr.ids || [])[0])))); }); return o; } catch (e) { return []; } };   // LP1_20261226 還沒做完的步驟（結果頁寫出來）
       const posPut = r.pos = (m, i, q) => {   // RSM1226 記住做到哪裡
@@ -7083,8 +7072,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       const preOK = pl && !(dictG && r.gst.rtw.size) && canMark() && (rv || (wasNew && (() => { const sn = plan().seen; return gr.newIds.some(id => !sn.has(id)); })()));
       if (preOK) { if (bigO && !r.gst.q) { let q = 0; gr.ids.forEach(id => { q += bpQ.get(id) || 0; }); if (q) r.gst.q = r.gst.ok = Math.round(q); } act = 'card'; await doMark(); if (!alive(r)) return; if (!marked) act = 'stop'; else r.settle(); }   // BP2 沒有結算頁：這一組的獎勵直接給
       const s0 = preOK || (dictG && r.gst.rtw.size && canMark()) ? segs.length : (() => {   // RSM1226 接著上次的地方
-        if (bigG && bsF() & 1 && ((r.auto === 2 && !r.seg0 && !segPos(gr)) || (r.auto === 1 && segs[r.seg0 || 0] && segM(segs[r.seg0 || 0]) === 'listen'))) { const k = nxSeg(segR()); if (k >= 0) { gmKeep = ''; r.resQ = null; return k; } }   // BP2 大丹爐煉過了：從下一個項目開始
-        const kp = gmKeep; gmKeep = ''; if (kp) { const k = segs.findIndex(x => segM(x) === kp); if (k >= 0) return k; }
+        if (bigG && bsF() & 1 && ((r.auto === 2 && !r.seg0 && !segPos(gr)) || (r.auto === 1 && segs[r.seg0 || 0] && segM(segs[r.seg0 || 0]) === 'listen'))) { const k = nxSeg(segR()); if (k >= 0) { r.resQ = null; return k; } }   // BP2 大丹爐煉過了：從下一個項目開始
         const s1 = Math.min(r.seg0 || 0, segs.length - 1), at = r.auto; r.resQ = null; if (!at || r.p.sp || !segs.length) return s1;
         const P = segPos(gr), L = segR(), of = m => segs.findIndex(x => segM(x) === m);
         let k = P ? of(P.m) : -1, same = k >= 0;
@@ -7130,7 +7118,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           act = 'card';
         } else if ((gq = sg.quiz.every(m => m === 'zh') ? gr : { ...gr, ids: gr.ids.filter(id => !badW(byId.get(id))) }) && !gq.ids.length) {
           first = false; await finish(sg); if (!alive(r)) return;   // 這一組只有歧視字：這一項不用做（算做完，不會卡住）
-        } else if (gmSub.has(sg.quiz[0]) || (sg.as && sg.quiz[0] === 'duel')) {   // 遊戲版（一般｜遊戲 選遊戲）：打贏整組才算這一項；沒打完就用一般版練完
+        } else if (gmSub.has(sg.quiz[0]) || (sg.as && sg.quiz[0] === 'duel')) {   // 丹爐、聽寫遊戲：打贏整組才算這一項；沒打完就用一般版練完
           first = false;
           const gx = { won: false, bad: new Set() }, key = segM(sg), base = pfM(key), lastS = si === segs.length - 1 && !dictG;
           act = sg.quiz[0] === 'duel' ? await duelSeg(r, gq, byId, false, gx) : await snipeSeg(r, gq, byId, false, gx);
