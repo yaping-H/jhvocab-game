@@ -2552,7 +2552,7 @@ window.Gram = (() => {
       <p class="muted small" style="margin:0">照「${VERS[v]}」的課次排。本站與各出版社無關，版本只用來對照課次。</p>`;
     // 2026-12-20 使用者：第一次練直接進第 1 式的字卡；練完一次以後才出現總覽（複習、選式）
     root.querySelectorAll('.gr-mv[data-i]').forEach(b => (b.onclick = () => openMove(MOVES[+b.dataset.i])));   // 2026-12-20：中途離開，下次從那一式接著練
-    { const b = root.querySelector('.btn.big[data-cg]'); if (b && cgA) { const sb = (g.cgb || {})['s|' + cgKey(v, cgA)]; b.insertAdjacentHTML('afterend', `<button class="btn big" id="grSw" style="width:100%;min-height:76px;border:3px solid #7a2c55;border-radius:16px;background:#ffd9cf;color:#3a1530;font-weight:800;font-size:24px;line-height:1.3;margin:6px 0">🗡️ 飛劍彈彈<span style="display:block;font-size:16px;font-weight:600">框住對的字，放手打破${sb ? `・最高 ${sb.toLocaleString()} 分` : ''}</span></button>`); root.querySelector('#grSw').onclick = () => playSword(v, cgA, home); } }
+    { const b = root.querySelector('.btn.big[data-cg]'); if (b && cgA) { const sb = (g.cgb || {})['s|' + cgKey(v, cgA)]; b.insertAdjacentHTML('afterend', `<button class="btn big" id="grSw" style="width:100%;min-height:76px;border:3px solid #7a2c55;border-radius:16px;background:#ffd9cf;color:#3a1530;font-weight:800;font-size:24px;line-height:1.3;margin:6px 0">🗡️ 飛劍彈彈<span style="display:block;font-size:16px;font-weight:600">選對的那條，一劍穿過去${sb ? `・最高 ${sb.toLocaleString()} 分` : ''}</span></button>`); root.querySelector('#grSw').onclick = () => playSword(v, cgA, home); } }
     root.querySelectorAll('[data-cg]').forEach(b => (b.onclick = () => playCatch(v, b.dataset.cg.split('.').map(Number), home)));
     root.querySelectorAll('[data-gbk]').forEach(b => (b.onclick = () => { bkSel[v] = b.dataset.gbk; home(); }));
     root.querySelectorAll('[data-qm]').forEach(b => (b.onclick = () => { const g2 = st(), q = qm(); q[b.dataset.qm] = q[b.dataset.qm] ? 0 : 1; if (!Object.values(q).some(Boolean)) return; g2.qm = q; g2.qmv = 2; O.set(g2); home(); }));
@@ -3242,7 +3242,7 @@ window.Gram = (() => {
      答錯的式：答案下面附法卡，最後換一題再考一次。一式考完就記（O.lmForm、formCount），中途離開下次從還沒考完的式接著。
      revs＝今天教完最後一式的招：每一式最後答對 75% 以上就算練熟（獎勵和升層照 done()）。
      done({ ok, n, up:[練熟的招名], partial }) */
-  const DM = [['f', '法卡', '一張接一張念完，中間不考；會的可以跳過'], ['q', '挑戰這一課', '法卡念完馬上考：今天的式混在一起，一式 1 題', 1], ['m', '加強練習', '每一式再多 2 題（選對、排句子、學校段考題）'], ['s', '飛劍彈彈', '框住對的字，放手打破'], ['c', '接答案', '接住對的答案']];
+  const DM = [['f', '法卡', '一張接一張念完，中間不考；會的可以跳過'], ['q', '挑戰這一課', '法卡念完馬上考：今天的式混在一起，一式 1 題', 1], ['m', '加強練習', '每一式再多 2 題（選對、排句子、學校段考題）'], ['s', '飛劍彈彈', '選對的那條，一劍穿過去'], ['c', '接答案', '接住對的答案']];
   const dmOf = g => { const a = (Array.isArray((g || {}).dm) ? g.dm : ['f', (g || {}).dayg]).filter(k => k !== 'q' && DM.some(x => x[0] === k)); return a.concat('q'); };
   function daySet(store, cb) {   // 文法練習項目：勾了就存，挑戰這一課固定要做
     if (document.querySelector('.gr-dms')) return; const get = () => store.get() || {}, el = document.createElement('div'); el.className = 'gr-dms'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '文法練習項目');

@@ -111,200 +111,193 @@ window.Arcade = (() => {
   function blade(c, x, y, a, s = 1, glow) { c.save(); c.translate(x, y); c.rotate(a); c.scale(s, s); if (glow) { c.fillStyle = glow; c.beginPath(); c.ellipse(0, 0, 34, 12, 0, 0, TAU); c.fill(); } c.fillStyle = '#f4fbff'; c.beginPath(); c.moveTo(30, 0); c.lineTo(20, -5); c.lineTo(-10, -5); c.lineTo(-10, 5); c.lineTo(20, 5); c.closePath(); c.fill(); c.fillStyle = '#a9cbe0'; c.beginPath(); c.moveTo(30, 0); c.lineTo(20, 5); c.lineTo(-10, 5); c.lineTo(-10, 0); c.closePath(); c.fill(); c.fillStyle = '#ffd84a'; rr(c, -14, -10, 5, 20, 2); c.fill(); c.fillStyle = '#8a3b2a'; rr(c, -26, -3.5, 13, 7, 3); c.fill(); c.restore(); }
   function fit(c, t, w, max, min = 14) { let s = max; c.font = `800 ${s}px ${LAT}`; const m = c.measureText(t).width; if (m > w) { s = Math.max(min, s * w / m); c.font = `800 ${s}px ${LAT}`; } return s; }
 
-  /* ================= 一、飛劍彈彈：拉一下、放手、飛劍彈來彈去 ================= */
+  /* ================= 一、飛劍彈彈：三條直線，選對的那一條，一劍穿過去 ================= */
+  // LZ1_20270101 飛劍題組：[招 id, 第幾式, 題目, 說明, 三條路 [用法, 例子, 1＝對]]。同一條路＝同一種用法
   const GSETS = [
-    ["g7a_be", 2, "打破 <b>be 動詞用對的</b>", "I am,you are,he is,we are,it is,they are", "I is,you is,he are,we is,it are,they is", "I 配 am，he、she、it 配 is，其他配 are"],
-    ["g7a_imp", 0, "___ it, please. 叫人做事", "Open,Read,Take,Eat,Wash,Stop", "Opening,Reads,Taking,Ate,Washing,Stopped", "叫人做事，開頭用動詞原形"],
-    ["g7a_can", 0, "He can ___.", "swim,sing,cook,dance,drive,read", "swims,sang,cooking,dances,drove,reads", "can 後面用動詞原形"],
-    ["g7a_ing", 0, "She is ___ now.", "eating,running,reading,sleeping,writing,cooking", "eat,run,reads,sleep,writes,cook", "正在做：be＋V-ing"],
-    ["g7a_ing", 2, "打破 <b>ing 拼對的</b>", "making,running,swimming,writing,getting,coming", "makeing,runing,swiming,writeing,geting,comeing", "去 e 或重複字尾，再加 ing"],
-    ["g7a_pron", 0, "This is ___ book.", "my,your,his,her,our,their", "I,you,he,she,we,they", "「誰的」要用 my、your、his…"],
-    ["g7a_adj", 1, "打破 <b>順序對的</b>", "a big dog,a red car,a new bag,a tall boy,an old man", "a dog big,a car red,a bag new,a boy tall,a man old", "形容詞放在名詞前面"],
-    ["g7a_what", 4, "打破 <b>搭配對的</b>", "this book,that cat,these pens,those dogs,these boxes", "this books,these cat,that pens,those dog,this boxes", "this、that 接一個，these、those 接兩個以上"],
-    ["g7a_pl", 1, "打破 <b>a、an 用對的</b>", "an apple,an egg,a book,a dog,an umbrella,a chair", "a apple,a egg,an book,an dog,a umbrella,an chair", "母音發音開頭用 an，子音發音開頭用 a"],
-    ["g7a_pl", 6, "打破 <b>複數拼對的</b>", "children,women,boxes,babies,leaves,feet", "childs,womans,boxs,babys,leafs,foots", "複數不一定只加 s，要看字尾"],
-    ["g7a_where", 1, "Where are the ___?", "keys,books,cats,boys,shoes,boxes", "key,book,cat,boy,shoe,box", "are 後面要兩個以上，字尾加 s"],
-    ["g7a_obj", 1, "Mom loves ___.", "him,her,them,us,me", "he,she,they,we,I", "動詞後面用 him、her、them…"],
-    ["g7a_time", 4, "打破 <b>時間說對的</b>", "at seven,on Monday,at noon,on Sunday,at 6:30,on Friday", "on seven,at Monday,in noon,in Sunday,on 6:30,in Friday", "幾點用 at，星期幾用 on"],
-    ["g7a_date", 5, "打破 <b>日期說對的</b>", "in May,on May 5,in July,on July 2,in March,on June 9", "on May,in May 5,on July,in July 2,at March,at June 9", "月份用 in，幾月幾日用 on"],
-    ["g7a_date", 2, "打破 <b>序數拼對的</b>", "first,second,third,fifth,ninth,twelfth", "oneth,twoth,threeth,fiveth,nineth,twelveth", "這幾個序數拼法很特別"],
-    ["g7a_there", 1, "There are ___.", "two cats,many books,five boys,some eggs,three cars", "a cat,one book,a boy,an egg,one car", "There are 後面要兩個以上"],
-    ["g7b_pres", 1, "He ___ every day.", "runs,studies,cooks,writes,swims,sings", "run,study,cook,write,swim,sing", "he、she、it 的動詞要加 s 或 es"],
-    ["g7b_pres", 5, "He doesn't ___ it.", "like,know,eat,have,want,need", "likes,knows,eats,has,wants,needs", "doesn't 後面用動詞原形"],
-    ["g7b_count", 1, "打破 <b>不可數</b>的東西", "water,rice,money,homework,milk,music", "desk,book,pen,chair,friend,bus", "不可數名詞不能直接加 a 或 s"],
-    ["g7b_count", 2, "How many ___?", "books,eggs,friends,buses,dogs,pens", "water,rice,money,milk,homework,bread", "How many 後面接可數的複數"],
-    ["g7b_whose", 3, "The book is ___.", "mine,yours,hers,ours,theirs", "my,your,her,our,their", "後面沒有名詞，要用 mine、yours…"],
-    ["g7b_past", 1, "___ here last night.", "I was,You were,He was,We were,It was,They were", "I were,You was,He were,We was,It were,They was", "I、he、she、it 配 was，其他配 were"],
-    ["g7b_past", 5, "打破 <b>過去式拼對的</b>", "stopped,studied,played,tried,danced,shopped", "stoped,studyed,plaied,tryed,danceed,shoped", "看字尾決定怎麼加 ed"],
-    ["g7b_past", 6, "He didn't ___.", "eat,go,sleep,run,call,cry", "ate,went,slept,ran,called,cried", "didn't 後面用動詞原形"],
-    ["g7b_irr", 1, "打破 <b>過去式</b>", "went,saw,took,gave,told,found", "go,see,take,give,tell,find", "要選過去式，go、see 是原形"],
-    ["g7b_irr", 0, "打破 <b>過去式拼對的</b>", "came,got,ran,said,lost,made", "comed,getted,runned,sayed,losed,maked", "不規則的字，不能直接加 ed"],
-    ["g7b_irr2", 5, "打破 <b>過去式拼對的</b>", "bought,thought,wrote,slept,drank,flew", "buyed,thinked,writed,sleeped,drinked,flyed", "不規則的字，不能直接加 ed"],
-    ["g7b_ago", 1, "I saw him ___.", "yesterday,last night,two days ago,last week,an hour ago", "on yesterday,in last night,ago two days,at last week,ago an hour", "yesterday、last… 前面不加字，ago 放後面"],
-    ["g7b_some", 0, "打破 <b>順序對的</b>", "something new,something good,anything cold,something hot,nothing new", "new something,good something,cold anything,hot something,new nothing", "something、nothing 的形容詞放後面"],
-    ["g7a_tprep", 0, "打破 <b>時間說對的</b>", "in the morning,at night,in the evening,this week,next month,last year", "at the morning,in night,at the evening,on this week,in next month,at last year", "早上傍晚用 in the，night 用 at；this、next 前面不加字"],
-    ["g7a_tprep", 3, "打破 <b>說對的</b>", "go home,go there,come here,go to school,get home", "go to home,go to there,come to here,go school,get to home", "home、here、there 前面不加 to；school 要加"],
-    ["g8a_wthr", 2, "It is ___ today.", "sunny,rainy,windy,cloudy,snowy,foggy", "sun,rain,wind,cloud,snow,fog", "說天氣要用形容詞，字尾加 y"],
-    ["g8a_pastprog", 0, "He was ___ then.", "eating,sleeping,reading,running,cooking,singing", "eat,slept,reads,ran,cooks,sang", "那時正在做：was＋V-ing"],
-    ["g8a_toing", 0, "I ___ to go.", "want,need,hope,decided,like", "enjoy,finish,mind,keep,avoid", "want、need 接 to V；enjoy、mind 接 V-ing"],
-    ["g8a_toing", 1, "I enjoy ___.", "reading,singing,cooking,dancing,hiking,fishing", "to read,sing,to cook,to dance,hike,to fish", "enjoy 後面接 V-ing"],
-    ["g8a_itto", 1, "It is fun ___.", "to swim,to sing,to cook,to read,to dance", "swim,sings,cooked,read,dances", "It is＋形容詞＋to V"],
-    ["g8a_trans", 0, "He goes to school ___.", "by bus,by car,by bike,by train,on foot", "by a bus,by a car,by a bike,by a train,on feet", "by 後面不加 a，走路是 on foot"],
-    ["g8a_going", 0, "Let's go ___.", "swimming,shopping,hiking,fishing,camping", "swam,to shopping,to hiking,fished,camped", "去做活動：go＋V-ing"],
-    ["g8a_will", 0, "He will ___.", "go,come,eat,help,win,sing", "goes,coming,ate,helps,won,sang", "will 後面用動詞原形"],
-    ["g8a_will", 2, "He is going to ___.", "see it,buy it,take it,make it,run", "saw it,bought it,took it,made it,ran", "be going to 後面用動詞原形"],
-    ["g8a_bcof", 1, "… because of ___.", "the rain,his mom,the game,you,the noise", "it rained,he cried,I was ill,she left,we lost", "because of 後面接名詞，不接句子"],
-    ["g8a_bcof", 0, "… because ___.", "it rained,he cried,I was ill,she came,we lost", "the rain,his mom,the game,the noise,the test", "because 後面要接句子"],
-    ["g8a_tellto", 0, "He told me ___.", "to go,to wait,to stop,to read,to help", "go,waiting,stopped,reading,helped", "tell＋人＋to V"],
-    ["g8b_comp", 0, "She is ___ than me.", "taller,faster,older,better,stronger,busier", "tall,fast,old,good,strong,busy", "有 than，要用比較級"],
-    ["g8b_comp", 1, "打破 <b>比較級拼對的</b>", "bigger,happier,hotter,easier,nicer,busier", "biger,happyer,hoter,easyer,nicier,busyer", "看字尾決定怎麼加 er"],
-    ["g8b_comp", 2, "打破 <b>比較級說對的</b>", "more careful,more famous,more useful,more popular,more helpful", "carefuler,famouser,usefuler,popularer,helpfuler", "長的字前面加 more"],
-    ["g8b_link", 0, "He looks ___ today.", "happy,sad,angry,busy,hungry", "happily,sadly,angrily,busily,hungrily", "look 表示「看起來」，後面接形容詞"],
-    ["g8b_sup", 0, "He is the ___ in my class.", "tallest,best,fastest,oldest,worst,youngest", "taller,better,faster,older,bad,young", "全班最…，用最高級"],
-    ["g8b_self", 0, "打破 <b>拼對的「自己」</b>", "myself,yourself,himself,herself,themselves,ourselves", "meself,youself,hisself,sheself,theirselves,usselves", "反身代名詞要背拼法"],
-    ["g8b_used", 0, "I used to ___.", "swim,sing,live here,play,cook", "swam,sang,lived here,played,cooks", "used to 後面用動詞原形"],
-    ["g8b_adv", 1, "He works ___.", "well,hard,carefully,quietly,carelessly", "good,hardly,careful,quiet,careless", "形容動作要用副詞；hard 不加 ly"],
-    ["g8b_cause", 0, "Let him ___.", "go,eat,try,sleep,speak,win", "goes,eating,to try,slept,spoke,won", "let＋人＋動詞原形"],
-    ["g8b_cause", 1, "She made me ___.", "cry,laugh,wait,clean,study", "to cry,laughing,waited,cleaning,to study", "make＋人＋動詞原形"],
-    ["g8b_sense", 1, "I saw him ___.", "run,dancing,cry,singing,leave", "ran,to dance,cries,to sing,left", "see＋人＋原形或 V-ing"],
-    ["g8b_must", 0, "You should ___.", "go,rest,eat,sleep,try", "to go,rested,eating,slept,tried", "should 後面用動詞原形"],
-    ["g8b_haveto", 0, "He has to ___.", "work,study,wait,leave,drive", "works,studied,waiting,left,drove", "has to 後面用動詞原形"],
-    ["g8b_able", 2, "He is able to ___.", "fly,swim,speak,win,draw", "flew,swam,spoke,won,drew", "be able to 後面用動詞原形"],
-    ["g8b_some", 1, "One of the ___ is here.", "boys,girls,cats,men,books", "boy,girl,cat,man,book", "one of 後面接複數名詞"],
-    ["g9a_perf", 1, "I have ___ it.", "seen,done,eaten,taken,written,broken", "saw,did,ate,took,wrote,broke", "have 後面用過去分詞"],
-    ["g9a_perf", 4, "I've been here ___.", "for two days,since 2020,since Monday,for a week,since May", "since two days,for 2020,for Monday,since a week,for May", "for 接多久，since 接從什麼時候起"],
-    ["g9a_feel", 0, "The movie is ___.", "boring,exciting,interesting,surprising,amazing", "bored,excited,interested,surprised,amazed", "東西讓人覺得…，用 -ing"],
-    ["g9a_feel", 1, "I feel ___.（我的心情）", "bored,excited,interested,surprised,tired", "boring,exciting,interesting,surprising,tiring", "人自己的感覺，用 -ed"],
-    ["g9a_too", 1, "He is ___ to play.", "old enough,tall enough,good enough,big enough,fast enough", "enough old,enough tall,enough good,enough big,enough fast", "形容詞放在 enough 前面"],
-    ["g9a_pass", 0, "It was ___ by him.", "eaten,written,taken,broken,made,drawn", "ate,wrote,took,broke,makes,drew", "被…：be＋過去分詞"],
-    ["g9a_pass2", 0, "It has been ___.", "done,sold,stolen,given,found", "did,sell,stole,gave,find", "has been＋過去分詞"],
-    ["g9a_wh", 0, "I know ___.", "where he is,who she is,what it is,how he is,when it is", "where is he,who is she,what is it,how is he,when is it", "放在句子裡面，不倒裝"],
-    ["g9a_rel", 0, "the ___ who came", "boy,man,girl,teacher,doctor,nurse", "book,car,cup,pen,house,desk", "who 只能指人"],
-    ["g9b_phr", 1, "Please ___.", "put it away,turn it off,pick it up,take it off,throw it away", "put away it,turn off it,pick up it,take off it,throw away it", "it 要夾在中間"],
-    ["g10a_link", 0, "It tastes ___.", "good,sweet,awful,strange,terrible", "well,sweetly,awfully,strangely,terribly", "taste 後面接形容詞"],
-    ["g10a_itto", 0, "It is hard ___.", "to win,to learn,to sleep,to wait,to choose", "win,learn,sleeps,waited,chose", "It is＋形容詞＋to V"],
-    ["g10a_perf", 1, "He has been ill ___.", "for years,since 2019,since then,for a month,since May", "since years,for 2019,for then,since a month,for May", "for 接多久，since 接從什麼時候起"],
-    ["g10a_wh", 0, "I wonder ___.", "who they are,where she is,what it is,how he is,why he left", "who are they,where is she,what is it,how is he,why did he leave", "放在句子裡面，不倒裝"],
-    ["g10a_pass", 1, "It can be ___.", "done,seen,fixed,found,made,taken", "did,saw,fixing,find,make,took", "can be＋過去分詞"],
-    ["g10a_make", 1, "He got me ___.", "to agree,to sign,to try,to sing,to join", "agree,sign,try,sing,join", "get＋人＋to＋原形"],
-    ["g10a_make", 0, "He had me ___.", "clean,wait,cook,sing,write", "to clean,to wait,to cook,sang,wrote", "have＋人＋原形"],
-    ["g10a_because", 0, "… because of ___.", "his illness,the storm,the traffic,her advice,the war", "he was ill,it stormed,she left,I was late,they fought", "because of 接名詞，不接句子"],
-    ["g10a_suchthat", 1, "It was such ___ that I cried.", "a sad story,a hot day,good news,bad luck,a long test", "sad,hot,good,bad,long", "such 後面要有名詞；只有形容詞用 so"],
-    ["g10a_havepp", 0, "I had it ___.（我的車）", "fixed,washed,sold,checked,painted,stolen", "fix,wash,sell,check,paint,stole", "have＋東西＋p.p."],
-    ["g10a_whto", 0, "I know ___.", "how to swim,what to do,where to go,when to stop,what to say", "how swim,what do,where go,when stop,what say", "疑問詞＋to＋原形"],
-    ["g10a_ptc", 0, "He sat there, ___.", "singing,reading,smiling,crying,thinking", "sang,reads,smile,cried,think", "同時在做，用 V-ing"],
-    ["g10b_sense", 0, "I heard her ___.", "sing,crying,laugh,shouting,scream", "sang,cried,to laugh,shouted,to scream", "hear＋人＋原形或 V-ing"],
-    ["g10b_despite", 0, "Despite ___, he won.", "the rain,his age,being ill,the pain,the noise", "it rained,he is old,he was ill,it hurt,was noisy", "despite 接名詞或 V-ing"],
-    ["g10b_asas", 0, "He is as ___ as me.", "tall,fast,old,strong,busy", "taller,faster,older,stronger,busier", "as … as 中間用原級"],
-    ["g10b_hadpp", 0, "He had ___ by then.", "left,gone,eaten,seen it,begun", "leaving,went,ate,saw it,began", "had＋過去分詞"],
-    ["g10b_trouble", 0, "I have trouble ___.", "sleeping,reading,walking,breathing,writing", "to sleep,read,walk,breathe,wrote", "have trouble＋V-ing"],
-    ["g10b_keep", 0, "Keep the room ___.", "clean,warm,quiet,tidy,bright", "cleanly,warmly,quietly,tidily,brightly", "keep＋東西＋形容詞"],
-    ["g10b_upon", 0, "Upon ___ it, he cried.", "seeing,hearing,reading,losing,finding", "see,heard,to read,lose,found", "upon＋V-ing"],
-    ["g11a_findit", 0, "I find it ___ to learn.", "easy,hard,difficult,exciting,helpful", "easily,hardly,difficulty,excitingly,helpfully", "find it＋形容詞＋to V"],
-    ["g11a_seems", 1, "He seems to ___.", "know,like it,be sad,need it,live here", "knows,likes it,is sad,needs it,lives here", "seem to＋原形"],
-    ["g11a_saidto", 0, "He is said to ___.", "be rich,live alone,know it,be ill,own a car", "is rich,lives alone,knows it,was ill,owns a car", "be said to＋原形"],
-    ["g11a_rather", 0, "I would rather ___.", "stay,sleep,walk,wait,read", "to stay,sleeping,walking,to wait,reading", "would rather＋原形"],
-    ["g11a_seenV", 0, "He was seen ___.", "to leave,running,to cry,dancing,to fall", "leave,ran,cry,danced,fell", "被看見：be seen to V 或 V-ing"],
-    ["g11a_nowithout", 0, "He left without ___.", "eating,crying,paying,looking,thinking", "eat,to cry,paid,look,think", "without＋V-ing"],
-    ["g11a_canthelp", 0, "I can't help ___.", "laughing,crying,smiling,thinking,eating", "laugh,to cry,smiled,to think,ate", "can't help＋V-ing"],
-    ["g11a_hightime", 0, "It's high time we ___.", "left,went,slept,began,ate", "to leave,going,to sleep,begun,eating", "high time＋人＋過去式"],
-    ["g11b_suggest", 0, "I suggest that he ___.", "go,rest,leave,study,be here", "going,to rest,leaving,to study,being here", "suggest that＋人＋（should）原形"],
-    ["g11b_if2", 0, "If I ___, I would help.", "had time,were you,knew it,saw him,could swim", "have time,am you,know it,see him,can swim", "跟現在事實相反，用過去式"],
-    ["g11b_essential", 0, "It is essential that he ___.", "rest,study,stay,be ready,try", "to rest,studying,staying,being ready,to try", "essential that＋人＋（should）原形"],
-    ["g11b_if3", 0, "If I had ___, I would have won.", "tried,known,seen it,begun,gone", "try,knew,saw it,began,went", "had＋過去分詞"],
-    ["g11b_musthave", 1, "He must have ___.", "left,gone,seen it,eaten,lost", "leaving,went,saw it,ate,lose", "must have＋過去分詞"],
-    ["g12a_lest", 0, "Run, lest he ___ you.", "see,catch,hear,find,beat", "to see,caught,hearing,to find,beating", "lest＋人＋（should）原形"],
-    ["g12a_time", 1, "By 2030, he will have ___.", "gone,finished,grown up,begun,written it", "went,finish,grew up,began,wrote it", "will have＋過去分詞"],
-    ["g12a_cadj", 0, "a ___ trip", "two-day,five-mile,ten-hour,three-week,one-month", "two-days,five-miles,ten-hours,three-weeks,one-months", "數字-名詞，名詞用單數"],
-    ["g7a_pron", 5, "___ can sing.", "I,You,She,We,They", "My,Your,Her,Our,Their", "當主詞用 I、you、she、we、they"],
-    ["g7a_pron", 7, "打破 <b>「誰的」寫對的</b>", "Kai's dad,Nana's bag,my dad's car,Amy's cat,Tom's book", "Kai dad,Nana bag,my dad car,Amy cat,Tom book", "人的後面加 's，表示「…的」"],
-    ["g7a_pron", 4, "打破 <b>「誰的」用對的</b>", "your pen,my bag,her name,its tail,our class,their dog", "you pen,I bag,she name,it tail,we class,they dog", "後面接名詞，用 my、her、its…"],
-    ["g7a_be", 1, "打破 <b>be 動詞用對的</b>", "Kai is,my dad is,the dogs are,Amy and I are,this book is,my cats are", "Kai are,my dad am,the dogs is,Amy and I am,this book are,my cats is", "一個配 is，兩個以上配 are"],
-    ["g7a_be", 4, "打破 <b>「不是」寫對的</b>", "I'm not,he isn't,they aren't,we aren't,she isn't,it isn't", "I not am,he aren't,they isn't,we isn't,she not is,it not is", "not 放 be 後面；he 用 isn't，they 用 aren't"],
-    ["g7a_be", 6, "打破 <b>問句開頭對的</b>", "Is he …?,Are you …?,Am I …?,Are they …?,Is it …?", "Are he …?,Is you …?,Is I …?,Is they …?,Are it …?", "I 配 am，he、she、it 配 is，其他配 are"],
-    ["g7a_age", 1, "a ___ boy", "six-year-old,ten-year-old,two-year-old,five-year-old,nine-year-old", "six-years-old,ten years old,two-years-old,five years old,nine-years-old", "放在名詞前面，year 不加 s"],
-    ["g7a_adj", 2, "打破 <b>形容詞寫對的</b>", "big dogs,red cars,nice bags,tall boys,good books", "bigs dogs,reds cars,nices bags,talls boys,goods books", "形容詞不加 s，名詞才加"],
-    ["g10a_that", 0, "I think that ___.", "he is nice,she left,we can go,it is late,they know", "he nice,she leaving,we going,it late,they knowing", "that 後面要有主詞＋動詞"],
-    ["g10a_that", 1, "I am ___ that he won.", "sure,glad,sad,surprised,proud", "surely,gladly,sadly,surprise,pride", "be＋形容詞＋that"],
-    ["g10a_link", 1, "It looks ___.", "nice,sad,like snow,like rain,old,like water", "nicely,like sad,snow,rain,like old,water", "look＋形容詞；look like＋名詞"]];
-  const okOf = (g, o) => g.set.ok[o.i] || g.set.ok[0];   // FG_20261225：一題一個答案的題組，錯的牌子都對到同一個答案
-  const wrongNote = (g, o, w) => `要用 ${okOf(g, o)}（${w}）`;
-  // 6 關通關；這一課的題組（sets.own 組）較多就多幾關，最多 8 關
-  const swN = g => Math.max(6, Math.min(8, g.sets.own || 0));
+    ["g7a_be", 2, "打破 <b>be 動詞用對的</b>", "I 配 am，he、she、it 配 is，其他配 are", [["用對 be", "I am,you are,he is,it is,they are", 1], ["全部配 is", "I is,you is,we is,they is", 0], ["全部配 are", "I are,he are,she are,it are", 0]]],
+    ["g7a_imp", 0, "___ it, please. 叫人做事", "叫人做事，開頭用動詞原形", [["動詞原形", "Open,Read,Take,Wash,Stop", 1], ["V-ing", "Opening,Reading,Taking,Washing,Stopping", 0], ["加 s", "Opens,Reads,Takes,Washes,Stops", 0]]],
+    ["g7a_can", 0, "He can ___.", "can 後面用動詞原形", [["動詞原形", "swim,sing,cook,dance,drive", 1], ["V-ing", "swimming,singing,cooking,dancing,driving", 0], ["加 s", "swims,sings,cooks,dances,drives", 0]]],
+    ["g7a_ing", 0, "She is ___ now.", "正在做：be＋V-ing", [["V-ing", "eating,running,reading,sleeping,cooking", 1], ["動詞原形", "eat,run,read,sleep,cook", 0], ["加 s", "eats,runs,reads,sleeps,cooks", 0]]],
+    ["g7a_ing", 2, "打破 <b>ing 拼對的</b>", "去 e 或重複字尾，再加 ing", [["拼對的", "making,running,swimming,writing,coming", 1], ["忘了去 e", "makeing,writeing,comeing,danceing", 0], ["忘了重複字尾", "runing,swiming,geting,siting", 0]]],
+    ["g7a_pron", 0, "This is ___ book.", "「誰的」要用 my、your、his…", [["誰的", "my,your,his,our,their", 1], ["當主詞", "I,he,she,we,they", 0], ["當受詞", "me,him,them,us", 0]]],
+    ["g7a_adj", 1, "打破 <b>順序對的</b>", "形容詞放在名詞前面", [["a＋形容詞＋名詞", "a big dog,a red car,a new bag,a tall boy,an old man", 1], ["形容詞放後面", "a dog big,a car red,a bag new,a boy tall,a man old", 0], ["a 放中間", "big a dog,red a car,new a bag,tall a boy,old a man", 0]]],
+    ["g7a_what", 4, "打破 <b>搭配對的</b>", "this、that 接一個，these、those 接兩個以上", [["搭配對的", "this book,that cat,these pens,those dogs,these boxes", 1], ["this、that 接複數", "this books,that cats,this pens,that dogs", 0], ["these、those 接一個", "these cat,those dog,these box,those pen", 0]]],
+    ["g7a_pl", 1, "打破 <b>a、an 用對的</b>", "母音發音開頭用 an，子音發音開頭用 a", [["a、an 用對的", "an apple,an egg,a book,a dog,an umbrella", 1], ["全部用 a", "a apple,a egg,a umbrella,a orange", 0], ["全部用 an", "an book,an dog,an chair,an pen", 0]]],
+    ["g7a_pl", 6, "打破 <b>複數拼對的</b>", "複數不一定只加 s，要看字尾", [["拼對的", "children,women,boxes,babies,leaves", 1], ["直接加 s", "childs,womans,boxs,babys,leafs", 0], ["加 es 加錯", "childes,womanes,babyes,leafes,footes", 0]]],
+    ["g7a_where", 1, "Where are the ___?", "are 後面要兩個以上，字尾加 s", [["兩個以上", "keys,books,cats,boys,shoes", 1], ["只有一個", "key,book,cat,boy,shoe", 0], ["不可數", "water,money,milk,rice", 0]]],
+    ["g7a_obj", 1, "Mom loves ___.", "動詞後面用 him、her、them…", [["當受詞", "him,her,them,us,me", 1], ["當主詞", "he,she,they,we,I", 0], ["誰的", "their,our,my,your", 0]]],
+    ["g7a_time", 4, "打破 <b>時間說對的</b>", "幾點用 at，星期幾用 on", [["時間說對的", "at seven,on Monday,at noon,on Sunday,at 6:30", 1], ["幾點用 on", "on seven,on 6:30,on ten,on 8:15", 0], ["星期幾用 at", "at Monday,at Sunday,at Friday,at Tuesday", 0]]],
+    ["g7a_date", 5, "打破 <b>日期說對的</b>", "月份用 in，幾月幾日用 on", [["日期說對的", "in May,on May 5,in July,on July 2,on June 9", 1], ["月份用 on", "on May,on July,on March,on June", 0], ["日期用 in", "in May 5,in July 2,in June 9,in March 3", 0]]],
+    ["g7a_date", 2, "打破 <b>序數拼對的</b>", "這幾個序數拼法很特別", [["拼對的", "first,second,third,fifth,twelfth", 1], ["直接加 th", "oneth,twoth,threeth,fiveth,twelveth", 0], ["亂加 st、nd、rd", "onest,twond,threerd,fivest,twelvend", 0]]],
+    ["g7a_there", 1, "There are ___.", "There are 後面要兩個以上", [["兩個以上", "two cats,many books,five boys,some eggs,three cars", 1], ["只有一個", "a cat,one book,a boy,an egg,one car", 0], ["忘了加 s", "two cat,many book,five boy,some egg,three car", 0]]],
+    ["g7b_pres", 1, "He ___ every day.", "he、she、it 的動詞要加 s 或 es", [["加 s、es", "runs,studies,cooks,writes,swims", 1], ["動詞原形", "run,study,cook,write,swim", 0], ["V-ing", "running,studying,cooking,writing,swimming", 0]]],
+    ["g7b_pres", 5, "He doesn't ___ it.", "doesn't 後面用動詞原形", [["動詞原形", "like,know,eat,want,need", 1], ["加 s", "likes,knows,eats,wants,needs", 0], ["加 to", "to like,to know,to eat,to want,to need", 0]]],
+    ["g7b_count", 1, "打破 <b>不可數</b>的東西", "不可數名詞不能直接加 a 或 s", [["不可數", "water,rice,money,homework,music", 1], ["可數，一個", "desk,book,pen,chair,bus", 0], ["可數，很多個", "desks,books,pens,chairs,buses", 0]]],
+    ["g7b_count", 2, "How many ___?", "How many 後面接可數的複數", [["可數，很多個", "books,eggs,friends,buses,dogs", 1], ["可數，只有一個", "book,egg,friend,bus,dog", 0], ["不可數", "water,rice,money,milk,bread", 0]]],
+    ["g7b_whose", 3, "The book is ___.", "後面沒有名詞，要用 mine、yours…", [["誰的東西", "mine,yours,hers,ours,theirs", 1], ["後面要接名詞", "my,your,our,their", 0], ["當主詞", "I,we,they,she", 0]]],
+    ["g7b_past", 1, "___ here last night.", "I、he、she、it 配 was，其他配 were", [["was、were 用對的", "I was,You were,He was,We were,It was", 1], ["全部配 were", "I were,He were,It were,She were", 0], ["全部配 was", "You was,We was,They was,Amy and I was", 0]]],
+    ["g7b_past", 5, "打破 <b>過去式拼對的</b>", "看字尾決定怎麼加 ed", [["拼對的", "stopped,studied,played,tried,danced", 1], ["忘了重複字尾", "stoped,shoped,droped,claped", 0], ["y 改錯", "studyed,tryed,plaied,cryed", 0]]],
+    ["g7b_past", 6, "He didn't ___.", "didn't 後面用動詞原形", [["動詞原形", "eat,go,sleep,run,cry", 1], ["過去式", "ate,went,slept,ran,cried", 0], ["V-ing", "eating,going,sleeping,running,crying", 0]]],
+    ["g7b_irr", 1, "打破 <b>過去式</b>", "要選過去式，go、see 是原形", [["過去式", "went,saw,took,gave,found", 1], ["動詞原形", "go,see,take,give,find", 0], ["V-ing", "going,seeing,taking,giving,finding", 0]]],
+    ["g7b_irr", 0, "打破 <b>過去式拼對的</b>", "不規則的字，不能直接加 ed", [["拼對的", "came,got,ran,said,lost", 1], ["直接加 ed", "comed,getted,runned,sayed,losed", 0], ["變化後又加 ed", "camed,gotted,ranned,saided,losted", 0]]],
+    ["g7b_irr2", 5, "打破 <b>過去式拼對的</b>", "不規則的字，不能直接加 ed", [["拼對的", "bought,thought,wrote,slept,drank", 1], ["直接加 ed", "buyed,thinked,writed,sleeped,drinked", 0], ["變化後又加 ed", "boughted,thoughted,wroted,slepted,dranked", 0]]],
+    ["g7b_ago", 1, "I saw him ___.", "yesterday、last… 前面不加字，ago 放後面", [["說對的", "yesterday,last night,two days ago,last week,an hour ago", 1], ["前面多了 on、in", "on yesterday,in last night,on last week,in yesterday", 0], ["ago 放前面", "ago two days,ago an hour,ago a week,ago one year", 0]]],
+    ["g7b_some", 0, "打破 <b>順序對的</b>", "something、nothing 的形容詞放後面", [["形容詞放後面", "something new,something good,anything cold,something hot,nothing new", 1], ["形容詞放前面", "new something,good something,cold anything,hot something,new nothing", 0], ["名詞加 s", "somethings new,somethings good,anythings cold,nothings new", 0]]],
+    ["g7a_tprep", 0, "打破 <b>時間說對的</b>", "早上傍晚用 in the，night 用 at；this、next 前面不加字", [["時間說對的", "in the morning,at night,this week,next month,last year", 1], ["早上、晚上用錯", "at the morning,in night,at the evening,on night", 0], ["多了 on、in", "on this week,in next month,at last year,on next week", 0]]],
+    ["g7a_tprep", 3, "打破 <b>說對的</b>", "home、here、there 前面不加 to；school 要加", [["說對的", "go home,go there,come here,go to school,get home", 1], ["多了 to", "go to home,go to there,come to here,get to home", 0], ["少了 to", "go school,go park,come school,walk school", 0]]],
+    ["g8a_wthr", 2, "It is ___ today.", "說天氣要用形容詞，字尾加 y", [["天氣的形容詞", "sunny,rainy,windy,cloudy,snowy", 1], ["名詞", "sun,rain,wind,cloud,snow", 0], ["名詞加 s", "suns,rains,winds,clouds,snows", 0]]],
+    ["g8a_pastprog", 0, "He was ___ then.", "那時正在做：was＋V-ing", [["V-ing", "eating,sleeping,reading,running,cooking", 1], ["過去式", "ate,slept,ran,cooked,sang", 0], ["加 s", "eats,sleeps,reads,runs,cooks", 0]]],
+    ["g8a_toing", 0, "I ___ to go.", "want、need 接 to V；enjoy、mind 接 V-ing", [["後面接 to V", "want,need,hope,decided,like", 1], ["後面接 V-ing", "enjoy,finish,mind,keep,avoid", 0], ["後面接原形", "can,must,should,will", 0]]],
+    ["g8a_toing", 1, "I enjoy ___.", "enjoy 後面接 V-ing", [["V-ing", "reading,singing,cooking,dancing,hiking", 1], ["to V", "to read,to sing,to cook,to dance,to hike", 0], ["加 s", "reads,sings,cooks,dances,hikes", 0]]],
+    ["g8a_itto", 1, "It is fun ___.", "It is＋形容詞＋to V", [["to V", "to swim,to sing,to cook,to read,to dance", 1], ["動詞原形", "swim,sing,cook,read,dance", 0], ["加 s", "swims,sings,cooks,reads,dances", 0]]],
+    ["g8a_trans", 0, "He goes to school ___.", "by 後面不加 a，走路是 on foot", [["說對的", "by bus,by car,by bike,by train,on foot", 1], ["多了 a", "by a bus,by a car,by a bike,by a train", 0], ["by 換成 on", "on car,on bus,on train,on bike", 0]]],
+    ["g8a_going", 0, "Let's go ___.", "去做活動：go＋V-ing", [["V-ing", "swimming,shopping,hiking,fishing,camping", 1], ["to＋V-ing", "to swimming,to shopping,to hiking,to fishing,to camping", 0], ["過去式", "swam,shopped,hiked,fished,camped", 0]]],
+    ["g8a_will", 0, "He will ___.", "will 後面用動詞原形", [["動詞原形", "go,eat,help,win,sing", 1], ["V-ing", "going,eating,helping,winning,singing", 0], ["加 s", "goes,eats,helps,wins,sings", 0]]],
+    ["g8a_will", 2, "He is going to ___.", "be going to 後面用動詞原形", [["動詞原形", "see it,buy it,take it,make it,run", 1], ["過去式", "saw it,bought it,took it,made it,ran", 0], ["加 s", "sees it,buys it,takes it,makes it,runs", 0]]],
+    ["g8a_bcof", 1, "… because of ___.", "because of 後面接名詞，不接句子", [["名詞", "the rain,his mom,the game,the noise,the test", 1], ["句子", "it rained,he cried,I was ill,she left,we lost", 0], ["動詞原形", "rain hard,be ill,lose it,cry loudly", 0]]],
+    ["g8a_bcof", 0, "… because ___.", "because 後面要接句子", [["句子", "it rained,he cried,I was ill,she came,we lost", 1], ["名詞", "the rain,his mom,the game,the noise,the test", 0], ["少了動詞", "he ill,I sad,she late,we busy", 0]]],
+    ["g8a_tellto", 0, "He told me ___.", "tell＋人＋to V", [["to V", "to go,to wait,to stop,to read,to help", 1], ["V-ing", "going,waiting,stopping,reading,helping", 0], ["動詞原形", "go,wait,stop,read,help", 0]]],
+    ["g8b_comp", 0, "She is ___ than me.", "有 than，要用比較級", [["比較級", "taller,faster,older,better,stronger", 1], ["原級", "tall,fast,old,good,strong", 0], ["最高級", "tallest,fastest,oldest,best,strongest", 0]]],
+    ["g8b_comp", 1, "打破 <b>比較級拼對的</b>", "看字尾決定怎麼加 er", [["拼對的", "bigger,happier,hotter,easier,nicer", 1], ["忘了重複字尾", "biger,hoter,thiner,fater", 0], ["y 沒改 i", "happyer,easyer,busyer,heavyer", 0]]],
+    ["g8b_comp", 2, "打破 <b>比較級說對的</b>", "長的字前面加 more", [["前面加 more", "more careful,more famous,more useful,more popular,more helpful", 1], ["字尾加 er", "carefuler,famouser,usefuler,popularer,helpfuler", 0], ["more 又加 er", "more carefuler,more famouser,more usefuler,more popularer", 0]]],
+    ["g8b_link", 0, "He looks ___ today.", "look 表示「看起來」，後面接形容詞", [["形容詞", "happy,sad,angry,busy,hungry", 1], ["副詞", "happily,sadly,angrily,busily,hungrily", 0], ["名詞", "happiness,sadness,anger,hunger", 0]]],
+    ["g8b_sup", 0, "He is the ___ in my class.", "全班最…，用最高級", [["最高級", "tallest,best,fastest,oldest,worst", 1], ["比較級加錯", "more tall,more fast,more old,more bad", 0], ["拼錯的最高級", "goodest,baddest,tallist,fastist", 0]]],
+    ["g8b_self", 0, "打破 <b>拼對的「自己」</b>", "反身代名詞要背拼法", [["拼對的", "myself,yourself,himself,herself,themselves", 1], ["前面的字選錯", "meself,youself,hisself,sheself,theirself", 0], ["忘了改 ves", "themselfs,ourselfs,yourselfs", 0]]],
+    ["g8b_used", 0, "I used to ___.", "used to 後面用動詞原形", [["動詞原形", "swim,sing,live here,play,cook", 1], ["過去式", "swam,sang,lived here,played,cooked", 0], ["加 s", "swims,sings,lives here,plays,cooks", 0]]],
+    ["g8b_adv", 1, "He works ___.", "形容動作要用副詞；hard 不加 ly", [["副詞", "well,hard,carefully,quietly,carelessly", 1], ["形容詞", "good,careful,quiet,careless", 0], ["名詞", "care,quietness,carelessness,goodness", 0]]],
+    ["g8b_cause", 0, "Let him ___.", "let＋人＋動詞原形", [["動詞原形", "go,eat,try,sleep,win", 1], ["to V", "to go,to eat,to try,to sleep,to win", 0], ["加 s", "goes,eats,tries,sleeps,wins", 0]]],
+    ["g8b_cause", 1, "She made me ___.", "make＋人＋動詞原形", [["動詞原形", "cry,laugh,wait,clean,study", 1], ["to V", "to cry,to laugh,to wait,to clean,to study", 0], ["V-ing", "crying,laughing,waiting,cleaning,studying", 0]]],
+    ["g8b_sense", 1, "I saw him ___.", "see＋人＋原形或 V-ing", [["動詞原形", "run,dance,cry,sing,leave", 1], ["V-ing", "running,dancing,crying,singing,leaving", 1], ["to V", "to run,to dance,to cry,to sing,to leave", 0]]],
+    ["g8b_must", 0, "You should ___.", "should 後面用動詞原形", [["動詞原形", "go,rest,eat,sleep,try", 1], ["to V", "to go,to rest,to eat,to sleep,to try", 0], ["V-ing", "going,resting,eating,sleeping,trying", 0]]],
+    ["g8b_haveto", 0, "He has to ___.", "has to 後面用動詞原形", [["動詞原形", "work,study,wait,leave,drive", 1], ["加 s", "works,studies,waits,leaves,drives", 0], ["V-ing", "working,studying,waiting,leaving,driving", 0]]],
+    ["g8b_able", 2, "He is able to ___.", "be able to 後面用動詞原形", [["動詞原形", "fly,swim,speak,win,draw", 1], ["V-ing", "flying,swimming,speaking,winning,drawing", 0], ["過去式", "flew,swam,spoke,won,drew", 0]]],
+    ["g8b_some", 1, "One of the ___ is here.", "one of 後面接複數名詞", [["複數名詞", "boys,girls,cats,men,books", 1], ["單數名詞", "boy,girl,cat,man,book", 0], ["a＋單數", "a boy,a girl,a cat,a man,a book", 0]]],
+    ["g9a_perf", 1, "I have ___ it.", "have 後面用過去分詞", [["過去分詞", "seen,done,eaten,taken,written", 1], ["過去式", "saw,did,ate,took,wrote", 0], ["動詞原形", "see,do,eat,take,write", 0]]],
+    ["g9a_perf", 4, "I've been here ___.", "for 接多久，since 接從什麼時候起", [["用對的", "for two days,since 2020,since Monday,for a week,since May", 1], ["since 接多久", "since two days,since a week,since five years,since ten days", 0], ["for 接起點", "for 2020,for Monday,for May,for yesterday", 0]]],
+    ["g9a_feel", 0, "The movie is ___.", "東西讓人覺得…，用 -ing", [["-ing 讓人覺得", "boring,exciting,interesting,surprising,amazing", 1], ["-ed 人的感覺", "bored,excited,interested,surprised,amazed", 0], ["動詞原形", "bore,excite,interest,surprise,amaze", 0]]],
+    ["g9a_feel", 1, "I feel ___.（我的心情）", "人自己的感覺，用 -ed", [["-ed 人的感覺", "bored,excited,interested,surprised,tired", 1], ["-ing 讓人覺得", "boring,exciting,interesting,surprising,tiring", 0], ["動詞原形", "bore,excite,tire,amaze", 0]]],
+    ["g9a_too", 1, "He is ___ to play.", "形容詞放在 enough 前面", [["形容詞＋enough", "old enough,tall enough,good enough,big enough,fast enough", 1], ["enough＋形容詞", "enough old,enough tall,enough good,enough big,enough fast", 0], ["too 又加 enough", "too old enough,too tall enough,too big enough,too good enough", 0]]],
+    ["g9a_pass", 0, "It was ___ by him.", "被…：be＋過去分詞", [["過去分詞", "eaten,written,taken,broken,drawn", 1], ["過去式", "ate,wrote,took,broke,drew", 0], ["V-ing", "eating,writing,taking,breaking,drawing", 0]]],
+    ["g9a_pass2", 0, "It has been ___.", "has been＋過去分詞", [["過去分詞", "done,sold,stolen,given,found", 1], ["過去式用錯", "did,stole,gave,wrote,took", 0], ["動詞原形", "do,sell,steal,give,find", 0]]],
+    ["g9a_wh", 0, "I know ___.", "放在句子裡面，不倒裝", [["主詞在前", "where he is,who she is,what it is,how he is,when it is", 1], ["be 在前", "where is he,who is she,what is it,how is he,when is it", 0], ["少了 be", "where he,who she,what it,how he,when it", 0]]],
+    ["g9a_rel", 0, "the ___ who came", "who 只能指人", [["人", "boy,man,girl,teacher,nurse", 1], ["東西", "book,car,cup,pen,desk", 0], ["地方", "park,room,city,school,store", 0]]],
+    ["g9b_phr", 1, "Please ___.", "it 要夾在中間", [["it 夾中間", "put it away,turn it off,pick it up,take it off,throw it away", 1], ["it 放後面", "put away it,turn off it,pick up it,take off it,throw away it", 0], ["it 放前面", "it put away,it turn off,it pick up,it take off", 0]]],
+    ["g10a_link", 0, "It tastes ___.", "taste 後面接形容詞", [["形容詞", "good,sweet,awful,strange,terrible", 1], ["副詞", "well,sweetly,awfully,strangely,terribly", 0], ["名詞", "goodness,sweetness,strangeness,sadness", 0]]],
+    ["g10a_itto", 0, "It is hard ___.", "It is＋形容詞＋to V", [["to V", "to win,to learn,to sleep,to wait,to choose", 1], ["動詞原形", "win,learn,sleep,wait,choose", 0], ["加 s", "wins,learns,sleeps,waits,chooses", 0]]],
+    ["g10a_perf", 1, "He has been ill ___.", "for 接多久，since 接從什麼時候起", [["用對的", "for years,since 2019,since then,for a month,since May", 1], ["since 接多久", "since years,since a month,since ten days,since a week", 0], ["for 接起點", "for 2019,for then,for May,for Monday", 0]]],
+    ["g10a_wh", 0, "I wonder ___.", "放在句子裡面，不倒裝", [["主詞在前", "who they are,where she is,what it is,how he is,why he left", 1], ["倒裝", "who are they,where is she,what is it,how is he,why did he leave", 0], ["少了動詞", "who they,where she,what it,how he,why he", 0]]],
+    ["g10a_pass", 1, "It can be ___.", "can be＋過去分詞", [["過去分詞", "done,seen,fixed,found,taken", 1], ["動詞原形", "do,see,fix,find,take", 0], ["過去式用錯", "did,saw,took,ate,wrote", 0]]],
+    ["g10a_make", 1, "He got me ___.", "get＋人＋to＋原形", [["to V", "to agree,to sign,to try,to sing,to join", 1], ["動詞原形", "agree,sign,try,sing,join", 0], ["加 s", "agrees,signs,tries,sings,joins", 0]]],
+    ["g10a_make", 0, "He had me ___.", "have＋人＋原形", [["動詞原形", "clean,wait,cook,sing,write", 1], ["to V", "to clean,to wait,to cook,to sing,to write", 0], ["加 s", "cleans,waits,cooks,sings,writes", 0]]],
+    ["g10a_because", 0, "… because of ___.", "because of 接名詞，不接句子", [["名詞", "his illness,the storm,the traffic,her advice,the war", 1], ["句子", "he was ill,it stormed,she left,I was late,they fought", 0], ["少了動詞的句子", "he ill,she late,they angry,I tired", 0]]],
+    ["g10a_suchthat", 1, "It was such ___ that I cried.", "such 後面要有名詞；只有形容詞用 so", [["有名詞", "a sad story,a hot day,good news,bad luck,a long test", 1], ["只有形容詞", "sad,hot,good,bad,long", 0], ["副詞", "sadly,badly,quickly,loudly", 0]]],
+    ["g10a_havepp", 0, "I had it ___.（我的車）", "have＋東西＋p.p.", [["過去分詞", "fixed,washed,sold,checked,stolen", 1], ["動詞原形", "fix,wash,sell,check,steal", 0], ["加 s", "fixes,washes,sells,checks,steals", 0]]],
+    ["g10a_whto", 0, "I know ___.", "疑問詞＋to＋原形", [["疑問詞＋to V", "how to swim,what to do,where to go,when to stop,what to say", 1], ["少了 to", "how swim,what do,where go,when stop,what say", 0], ["換成 V-ing", "how swimming,what doing,where going,when stopping", 0]]],
+    ["g10a_ptc", 0, "He sat there, ___.", "同時在做，用 V-ing", [["V-ing", "singing,reading,smiling,crying,thinking", 1], ["過去式", "sang,smiled,cried,thought,laughed", 0], ["加 s", "sings,reads,smiles,cries,thinks", 0]]],
+    ["g10b_sense", 0, "I heard her ___.", "hear＋人＋原形或 V-ing", [["動詞原形", "sing,cry,laugh,shout,scream", 1], ["V-ing", "singing,crying,laughing,shouting,screaming", 1], ["to V", "to sing,to cry,to laugh,to shout,to scream", 0]]],
+    ["g10b_despite", 0, "Despite ___, he won.", "despite 接名詞或 V-ing", [["名詞", "the rain,his age,the pain,the noise,his illness", 1], ["V-ing", "being ill,being old,losing a shoe,feeling sick", 1], ["句子", "it rained,he is old,he was ill,it hurt", 0]]],
+    ["g10b_asas", 0, "He is as ___ as me.", "as … as 中間用原級", [["原級", "tall,fast,old,strong,busy", 1], ["比較級", "taller,faster,older,stronger,busier", 0], ["最高級", "tallest,fastest,oldest,strongest,busiest", 0]]],
+    ["g10b_hadpp", 0, "He had ___ by then.", "had＋過去分詞", [["過去分詞", "left,gone,eaten,seen it,begun", 1], ["過去式用錯", "went,ate,saw it,began,wrote it", 0], ["V-ing", "leaving,going,eating,seeing it,beginning", 0]]],
+    ["g10b_trouble", 0, "I have trouble ___.", "have trouble＋V-ing", [["V-ing", "sleeping,reading,walking,breathing,writing", 1], ["to V", "to sleep,to read,to walk,to breathe,to write", 0], ["過去式", "slept,walked,breathed,wrote", 0]]],
+    ["g10b_keep", 0, "Keep the room ___.", "keep＋東西＋形容詞", [["形容詞", "clean,warm,quiet,tidy,bright", 1], ["副詞", "cleanly,warmly,quietly,tidily,brightly", 0], ["名詞", "warmth,quietness,tidiness,brightness", 0]]],
+    ["g10b_upon", 0, "Upon ___ it, he cried.", "upon＋V-ing", [["V-ing", "seeing,hearing,reading,losing,finding", 1], ["動詞原形", "see,hear,read,lose,find", 0], ["to V", "to see,to hear,to read,to lose,to find", 0]]],
+    ["g11a_findit", 0, "I find it ___ to learn.", "find it＋形容詞＋to V", [["形容詞", "easy,hard,difficult,exciting,helpful", 1], ["副詞", "easily,hardly,excitingly,helpfully", 0], ["名詞", "ease,difficulty,excitement,helpfulness", 0]]],
+    ["g11a_seems", 1, "He seems to ___.", "seem to＋原形", [["動詞原形", "know,like it,be sad,need it,live here", 1], ["加 s", "knows,likes it,is sad,needs it,lives here", 0], ["V-ing", "knowing,liking it,being sad,needing it,living here", 0]]],
+    ["g11a_saidto", 0, "He is said to ___.", "be said to＋原形", [["動詞原形", "be rich,live alone,know it,be ill,own a car", 1], ["加 s", "is rich,lives alone,knows it,is ill,owns a car", 0], ["V-ing", "being rich,living alone,knowing it,being ill,owning a car", 0]]],
+    ["g11a_rather", 0, "I would rather ___.", "would rather＋原形", [["動詞原形", "stay,sleep,walk,wait,read", 1], ["to V", "to stay,to sleep,to walk,to wait,to read", 0], ["V-ing", "staying,sleeping,walking,waiting,reading", 0]]],
+    ["g11a_seenV", 0, "He was seen ___.", "被看見：be seen to V 或 V-ing", [["to V", "to leave,to run,to cry,to dance,to fall", 1], ["V-ing", "leaving,running,crying,dancing,falling", 1], ["動詞原形", "leave,run,cry,dance,fall", 0]]],
+    ["g11a_nowithout", 0, "He left without ___.", "without＋V-ing", [["V-ing", "eating,crying,paying,looking,thinking", 1], ["動詞原形", "eat,look,think,speak", 0], ["to V", "to eat,to cry,to pay,to look,to think", 0]]],
+    ["g11a_canthelp", 0, "I can't help ___.", "can't help＋V-ing", [["V-ing", "laughing,crying,smiling,thinking,eating", 1], ["to V", "to laugh,to cry,to smile,to think,to eat", 0], ["過去式", "laughed,cried,smiled,thought,ate", 0]]],
+    ["g11a_hightime", 0, "It's high time we ___.", "high time＋人＋過去式", [["過去式", "left,went,slept,began,ate", 1], ["V-ing", "leaving,going,sleeping,beginning,eating", 0], ["to V", "to leave,to go,to sleep,to begin,to eat", 0]]],
+    ["g11b_suggest", 0, "I suggest that he ___.", "suggest that＋人＋（should）原形", [["動詞原形", "go,rest,leave,study,be here", 1], ["V-ing", "going,resting,leaving,studying,being here", 0], ["to V", "to go,to rest,to leave,to study,to be here", 0]]],
+    ["g11b_if2", 0, "If I ___, I would help.", "跟現在事實相反，用過去式", [["過去式", "had time,were you,knew it,saw him,could swim", 1], ["V-ing", "having time,being you,knowing it,seeing him", 0], ["to V", "to have time,to be you,to know it,to see him", 0]]],
+    ["g11b_essential", 0, "It is essential that he ___.", "essential that＋人＋（should）原形", [["動詞原形", "rest,study,stay,be ready,try", 1], ["V-ing", "resting,studying,staying,being ready,trying", 0], ["to V", "to rest,to study,to stay,to be ready,to try", 0]]],
+    ["g11b_if3", 0, "If I had ___, I would have won.", "had＋過去分詞", [["過去分詞", "tried,known,seen it,begun,gone", 1], ["過去式用錯", "knew,saw it,began,went", 0], ["動詞原形", "try,know,see it,begin,go", 0]]],
+    ["g11b_musthave", 1, "He must have ___.", "must have＋過去分詞", [["過去分詞", "left,gone,seen it,eaten,lost", 1], ["V-ing", "leaving,going,seeing it,eating,losing", 0], ["動詞原形", "leave,go,see it,eat,lose", 0]]],
+    ["g12a_lest", 0, "Run, lest he ___ you.", "lest＋人＋（should）原形", [["動詞原形", "see,catch,hear,find,beat", 1], ["V-ing", "seeing,catching,hearing,finding,beating", 0], ["to V", "to see,to catch,to hear,to find,to beat", 0]]],
+    ["g12a_time", 1, "By 2030, he will have ___.", "will have＋過去分詞", [["過去分詞", "gone,finished,grown up,begun,written it", 1], ["過去式用錯", "went,grew up,began,wrote it", 0], ["動詞原形", "go,finish,grow up,begin,write it", 0]]],
+    ["g12a_cadj", 0, "a ___ trip", "數字-名詞，名詞用單數", [["數字-名詞", "two-day,five-mile,ten-hour,three-week,six-month", 1], ["名詞加 s", "two-days,five-miles,ten-hours,three-weeks,six-months", 0], ["沒有連起來又加 s", "two days,five miles,ten hours,three weeks,six months", 0]]],
+    ["g7a_pron", 5, "___ can sing.", "當主詞用 I、you、she、we、they", [["當主詞", "I,You,She,We,They", 1], ["誰的", "My,Your,Our,Their", 0], ["當受詞", "Me,Him,Us,Them", 0]]],
+    ["g7a_pron", 7, "打破 <b>「誰的」寫對的</b>", "人的後面加 's，表示「…的」", [["加 's", "Kai's dad,Nana's bag,my dad's car,Amy's cat,Tom's book", 1], ["忘了加 's", "Kai dad,Nana bag,my dad car,Amy cat,Tom book", 0], ["順序反了", "dad Kai's,bag Nana's,car my dad's,cat Amy's,book Tom's", 0]]],
+    ["g7a_pron", 4, "打破 <b>「誰的」用對的</b>", "後面接名詞，用 my、her、its…", [["誰的＋名詞", "your pen,my bag,her name,our class,their dog", 1], ["用主詞", "you pen,I bag,she name,we class,they dog", 0], ["用受詞", "me bag,us class,them dog,him pen", 0]]],
+    ["g7a_be", 1, "打破 <b>be 動詞用對的</b>", "一個配 is，兩個以上配 are", [["is、are 用對的", "Kai is,my dad is,the dogs are,Amy and I are,this book is", 1], ["一個卻用 are", "Kai are,my dad are,this book are,my cat are", 0], ["兩個以上卻用 is", "the dogs is,my cats is,the boys is,Kai and Amy is", 0]]],
+    ["g7a_be", 4, "打破 <b>「不是」寫對的</b>", "not 放 be 後面；he 用 isn't，they 用 aren't", [["寫對的", "I'm not,he isn't,they aren't,we aren't,she isn't", 1], ["搭配錯", "he aren't,they isn't,we isn't,she aren't", 0], ["not 放前面", "I not am,she not is,it not is,we not are", 0]]],
+    ["g7a_be", 6, "打破 <b>問句開頭對的</b>", "I 配 am，he、she、it 配 is，其他配 are", [["開頭對的", "Is he …?,Are you …?,Am I …?,Are they …?,Is it …?", 1], ["都用 is", "Is you …?,Is I …?,Is they …?,Is we …?", 0], ["都用 are", "Are he …?,Are it …?,Are she …?,Are I …?", 0]]],
+    ["g7a_age", 1, "a ___ boy", "放在名詞前面，year 不加 s", [["數字-year-old", "six-year-old,ten-year-old,two-year-old,five-year-old,nine-year-old", 1], ["year 加了 s", "six-years-old,ten-years-old,two-years-old,nine-years-old", 0], ["少了 old", "six-year,ten-years,two-year,five-years", 0]]],
+    ["g7a_adj", 2, "打破 <b>形容詞寫對的</b>", "形容詞不加 s，名詞才加", [["形容詞不加 s", "big dogs,red cars,nice bags,tall boys,good books", 1], ["兩個都加 s", "bigs dogs,reds cars,nices bags,talls boys,goods books", 0], ["加到形容詞上", "bigs dog,reds car,nices bag,talls boy", 0]]],
+    ["g10a_that", 0, "I think that ___.", "that 後面要有主詞＋動詞", [["主詞＋動詞", "he is nice,she left,we can go,it is late,they know", 1], ["少了動詞", "he nice,it late,they happy,she sad", 0], ["動詞只有 V-ing", "she leaving,we going,they knowing,he running", 0]]],
+    ["g10a_that", 1, "I am ___ that he won.", "be＋形容詞＋that", [["形容詞", "sure,glad,sad,surprised,proud", 1], ["副詞", "surely,gladly,sadly,proudly", 0], ["名詞", "sadness,surprise,pride,gladness", 0]]],
+    ["g10a_link", 1, "It looks ___.", "look＋形容詞；look like＋名詞", [["形容詞", "nice,sad,old,strange,great", 1], ["like＋名詞", "like snow,like rain,like water,like a cat", 1], ["like＋形容詞", "like sad,like old,like nice,like strange", 0]]]];
+  // LZ1_20270101 使用者「調成不反彈，像直線穿透的雷射，盡量只有三個路徑，每個各是不同的用法，同一條就是同個用法不同用處」
+  //   「彈過去效果可以跟現在一樣 但不做反彈」：飛劍、拖尾、打破、連斬的效果照舊。對的用法有兩種時（例：see＋人＋原形或 V-ing）要打兩條
+  //   題組兩種：gramSets 的 lanes（一條 3 個例子）、網站「今天的文法」傳來的 ok／no（一條 1 個答案）
+  const lanesOf = s => s.lanes ? shuf(s.lanes).map(l => ({ l: l.l, ok: l.ok, it: shuf(l.it).slice(0, 3) })) : shuf([{ l: '', ok: 1, it: [s.ok[0]] }, ...shuf([...new Set(s.no)].filter(x => x !== s.ok[0])).slice(0, 2).map(x => ({ l: '', ok: 0, it: [x] }))]);
+  // 字放進框裡：先縮小，還是太長就分行
+  function lines(c, t, w, h, max, min = 15) { for (let s = max; ; s--) { c.font = `800 ${s}px ${LAT}`; const L = []; let wide = false; for (const x of t.split(' ')) { const n = L.length ? L[L.length - 1] + ' ' + x : x; if (c.measureText(x).width > w) wide = true; if (L.length && c.measureText(n).width <= w) L[L.length - 1] = n; else L.push(x); } if (s <= min || (!wide && L.length * s * 1.16 <= h && (L.length === 1 || s <= 20 || t.length > 14))) return [s, L]; } }
   const sword = {
-    can: o => (o.sets || []).length > 0, left: () => [], busy: g => !!g.fly, name: '飛劍彈彈', wonT: '通關！', hearts: 3, maxW: 560, tip: ['黃框是會打到的字，對好再放手', '只框到對的，框越多分數越高'], tipY: 0.66,
-    stat: g => `最多一劍打中 ${g.top} 個，過了 ${g.won ? g.round : g.round - 1} 關`,
-    start(g) { g.round = 0; g.idle = 0; g.sets = g.o.sets; g.fly = null; g.marks = []; g.aimA = -Math.PI / 2; sword.next(g); },
+    can: o => (o.sets || []).length > 0, left: () => [], busy: g => g.round > 2 && !g.wait, name: '飛劍彈彈', wonT: '通關！', hearts: 3, maxW: 560, tip: ['一條路是一種用法', '點對的那一條，一劍穿過去'], tipY: 0.6,
+    stat: g => `答對 ${g.okN || 0} 條，最多連對 ${g.top} 條`,
+    start(g) { g.round = 0; g.N = g.o.sets.length >= 12 ? 12 : 10; g.todo = []; while (g.todo.length < g.N) g.todo.push(...g.o.sets); g.todo.length = g.N; g.fly = null; g.marks = []; g.at = 1; g.hx = g.W / 2; sword.next(g); },
     next(g) {
-      if (g.round >= swN(g)) return won(g); g.idle = 0; g.bad = 0;
-      const s = g.set = g.sets[g.round % g.sets.length]; g.round++; const nOk = Math.min(g.round < 3 ? 4 : 5, s.ok.length), nNo = g.round < 4 ? 2 : 3;
-      const oi = shuf(s.ok.map((_, i) => i)).slice(0, nOk), ni = shuf(s.no.map((_, i) => i)).slice(0, nNo), all = shuf([...oi.map(i => ({ t: s.ok[i], ok: 1, i })), ...ni.map(i => ({ t: s.no[i], ok: 0, i }))]);
-      const cells = []; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) cells.push([c, r]);
-      g.sink = 0; let top = null;   // 排幾種擺法，挑乾淨路線最多的：每一關都要有路可以只打到對的、避開錯的
-      for (let k = 0; k < 10; k++) { const use = shuf(cells); g.tiles = all.map((a, i) => ({ ...a, c: use[i][0], r: use[i][1], hp: 1, in: i * 0.04 })); g.bumps = use.slice(all.length, all.length + (g.round > 1 ? 1 : 0)).map(([c, r]) => ({ c, r, p: 0 }));
-        let v = 0; for (let a = -Math.PI + 0.2; a < -0.2; a += 0.04) { const h = sword.trace(g, a).hit; if (h.length && h.every(o => o.ok)) v += h.length; } if (!top || v > top[0]) top = [v, g.tiles, g.bumps]; if (v > 24) break; }
-      [, g.tiles, g.bumps] = top; g.sink = 0; g.sinkTo = 0; g.t0 = g.t; g.clear = 0;
-      q(g, `<span>第 ${g.round} / ${swN(g)} 關</span>${s.q.includes('___') && !s.q.includes('<b>') ? `${s.q}<em>打破<b>可以填的</b></em>` : s.q}`);
+      if (g.round >= g.N) return won(g);
+      const s = g.set = g.todo[g.round++]; g.lanes = lanesOf(s); g.at = Math.min(g.at, g.lanes.length - 1); g.need = g.lanes.filter(l => l.ok).length; g.fly = null; g.marks = []; g.wait = 0; g.show = false; g.t0 = g.t; g.sink = 0; g.aim = false;
+      g.lanes.forEach(l => { l.hp = 1; l.b = l.it.map(() => 1); });
+      q(g, `<span>第 ${g.round} / ${g.N} 關</span>${s.q}<em>${g.need > 1 ? `對的有 <b>${g.need} 條</b>` : '點對的那一條'}</em>`);
     },
-    geo(g, o) { const w = g.W / 3, h = Math.min(66, g.H * 0.105); return { x: w * (o.c + 0.5) + (o.r % 2 ? 1 : -1) * w * 0.05, y: 44 + h * 0.5 + o.r * (h + 14) + g.sink, w: Math.min(w - 34, 128), h: h - 16 }; },
-    hero: g => [g.W / 2, g.H - 44],
-    setAim(g, x, y) { const [hx, hy] = sword.hero(g); let a = Math.atan2(y - hy, x - hx); if (y > hy - 6) a = x < hx ? -Math.PI + 0.18 : -0.18; g.aimA = clamp(a, -Math.PI + 0.18, -0.18); g.aim = true; },
-    down(g, x, y) { if (!g.fly && !g.clear) sword.setAim(g, x, y); }, move(g, x, y, e) { if (g.fly || g.clear) return; if (g.down || e.pointerType === 'mouse') sword.setAim(g, x, y); if (!g.down) g.aim = e.pointerType === 'mouse'; }, up(g, x, y) { if (g.fly || g.clear || !g.aim) return; sword.setAim(g, x, y); sword.fire(g); },
-    key(g, k) { if (k === ' ' || k === 'Enter' || k === 'ArrowUp') sword.fire(g); },
-    // 走 3 點：撞牆、撞圓盤會彈；f.x,f.y 位置，f.vx,f.vy 方向（長度 1）。飛一趟：上去、下來就收劍，或彈滿 5 次
-    go(g, f, real) {
-      f.x += f.vx * 3; f.y += f.vy * 3; const r = 9;
-      if (f.x < r || f.x > g.W - r) { f.vx = Math.abs(f.vx) * (f.x < r ? 1 : -1); f.x = clamp(f.x, r, g.W - r); f.n++; if (real) { S.ting(); burst(g, f.x, f.y, 4, 120, ['#fff', '#ffd84a']); } }
-      if (f.y < r) { f.vy = Math.abs(f.vy); f.y = r; f.n++; if (real) { S.ting(); burst(g, f.x, f.y, 4, 120, ['#fff', '#ffd84a']); } }
-      for (const b of g.bumps) { const p = sword.geo(g, b), R0 = p.h * 0.5, dx = f.x - p.x, dy = f.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < R0 + r && f.vx * dx + f.vy * dy < 0) { const nx = dx / d, ny = dy / d, k = 2 * (f.vx * nx + f.vy * ny); f.vx -= k * nx; f.vy -= k * ny; if (Math.abs(f.vy) < 0.15) { f.vy = f.vy < 0 ? -0.15 : 0.15; const m = Math.hypot(f.vx, f.vy); f.vx /= m; f.vy /= m; } f.x = p.x + nx * (R0 + r); f.y = p.y + ny * (R0 + r); f.n++; if (real) { b.p = 1; add(g, 20); pop(g, '+20', p.x, p.y - 20, 18); S.ting(); tone(520, 0, 0.18, 0.12, 'square', 780); g.shake = 4; } } }
-      return f.n > 5 || (f.vy > 0 && f.y > g.H - 60);
+    lx: (g, i) => g.W / g.lanes.length * (i + 0.5),
+    size(g) { const n = Math.max(...g.lanes.map(l => l.it.length)), h = n > 1 ? clamp((g.H - 300) / n - 12, 44, 62) : clamp(g.H * 0.2, 90, 130); return { n, w: Math.min(g.W / g.lanes.length - 12, 170), h, gap: 12 }; },
+    geo(g, i, j) { const z = sword.size(g); return { x: sword.lx(g, i), y: 34 + z.h / 2 + j * (z.h + z.gap) + g.sink, w: z.w, h: z.h }; },
+    room(g) { const z = sword.size(g); return g.H - 128 - (34 + z.n * (z.h + z.gap)); },
+    lim: g => g.round < 3 ? 0 : Math.max(9, 16 - g.round * 0.6),   // 第 3 關開始字牌慢慢往下，碰到虛線算沒答
+    pick(g, x) { g.at = clamp(Math.floor(x / (g.W / g.lanes.length)), 0, g.lanes.length - 1); g.aim = true; },
+    down(g, x) { if (!g.fly && !g.wait) sword.pick(g, x); }, move(g, x, y, e) { if (g.fly || g.wait) return; if (g.down || e.pointerType === 'mouse') sword.pick(g, x); }, up(g, x) { if (g.wait) return sword.skip(g); if (g.fly || !g.aim) return; sword.pick(g, x); sword.fire(g); },
+    key(g, k) { if (g.wait) { if (k === ' ' || k === 'Enter') sword.skip(g); return; } if (k === 'ArrowLeft' || k === 'ArrowRight') { g.at = clamp(g.at + (k === 'ArrowLeft' ? -1 : 1), 0, g.lanes.length - 1); g.aim = true; } else if (/^[123]$/.test(k) && +k <= g.lanes.length) { g.at = k - 1; sword.fire(g); } else if (k === ' ' || k === 'Enter' || k === 'ArrowUp') sword.fire(g); },
+    skip(g) { if (g.show && g.t - g.doneT > 0.6) g.wait = 0.001; },   // 看完說明點一下就下一關
+    fire(g) { if (g.fly || g.wait || g.t - g.t0 < 0.35 || !g.lanes[g.at].hp) return; g.tip = null; g.hx = sword.lx(g, g.at); g.fly = { i: g.at, x: g.hx, y: g.H - 70, hits: 0, tr: [], t: 0 }; g.aim = false; S.whoosh(); buzz(10); },
+    fill: (s, t) => s.q.includes('___') && !/<b>|…/.test(s.q) ? s.q.replace(/（.*?）/, '').replace('___', t) : t.replace('…', ''),
+    // 飛完一條：對的加分；錯的扣一顆心，亮出對的那條和每條的用法，這一題過幾關再出一次
+    land(g) {
+      const f = g.fly, l = g.lanes[f.i], n = f.hits, key = g.set.key + '|' + g.round; g.fly = null; l.hp = 0;
+      if (!l.ok) return sword.miss(g, l.it[0]);
+      g.streak++; g.top = Math.max(g.top, g.streak); const m = 1 + Math.min(4, Math.floor(g.streak / 2)) * 0.5, p = Math.round(100 * (n > 1 ? n * n : 4) * m); add(g, p); good(g, key + '|' + f.i, g.W / 2, g.H * 0.66);
+      pop(g, `${n > 1 ? `一劍 ${n} 斬 ` : ''}+${p}`, g.W / 2, g.H * 0.52, 34, '#ffd84a', '#5b1d3a', 1.3); if (g.streak > 1) pop(g, `連對 ${g.streak}`, g.W / 2, g.H * 0.52 + 40, 24, '#fff', '#5b1d3a', 1.2);
+      say(sword.fill(g.set, l.it[l.it.length - 1])); if (g.lanes.some(x => x.ok && x.hp)) return pop(g, '還有一條', g.W / 2, g.H * 0.52 - 42, 26, '#8fffd0', '#0d4a44', 1.2);
+      add(g, 200); S.win(); g.wait = g.need > 1 ? 1.5 : 1.15; g.show = true; g.doneT = g.t; if (g.streak && g.streak % 4 === 0) heal(g);
     },
-    mark(g, o, p, ok) { g.marks.push({ t: o.t, ok, x: p.x, y: p.y, w: p.w, h: p.h, l: ok ? 1 : 2.4 }); },
-    touch(g, f) { for (const o of g.tiles) { if (!o.hp) continue; const p = sword.geo(g, o), dx = Math.max(Math.abs(f.x - p.x) - p.w / 2, 0), dy = Math.max(Math.abs(f.y - p.y) - p.h / 2, 0); if (dx * dx + dy * dy <= 49) return [o, p]; } return null; },
-    trace(g, a) { const [x, y] = sword.hero(g), f = { x, y: y - 26, vx: Math.cos(a), vy: Math.sin(a), n: 0 }, pts = [], hit = []; for (let i = 0; i < 1500; i++) { const end = sword.go(g, f, false), t = sword.touch(g, f); if (t && !hit.includes(t[0])) hit.push(t[0]); if (i % 5 === 0) pts.push([f.x, f.y]); if (end) break; } return { pts, hit }; },
-    fire(g) { if (g.fly || g.clear || g.t - g.t0 < 0.25) return; g.tip = null; const [x, y] = sword.hero(g); g.fly = { x, y: y - 26, vx: Math.cos(g.aimA), vy: Math.sin(g.aimA), n: 0, d: 0, hits: 0, tr: [], t: 0 }; g.aim = false; S.whoosh(); buzz(10); },
+    miss(g, t) {
+      const ok = g.lanes.find(l => l.ok && l.hp) || g.lanes.find(l => l.ok), a = ok.it[0], nt = `要用 ${ok.l ? ok.l + '，例如 ' : ''}${a}`; slip(g, g.set.key + '|' + g.round); g.wrong.set(t || a, `${nt}（${g.set.why}）`); g.show = true; g.doneT = g.t; g.wait = 3.2;
+      if (g.round < g.N - 1) { g.todo.splice(Math.min(g.round + 2, g.N), 0, g.set); g.todo.length = g.N; }
+      const y = g.H * 0.6; note(g, g.set.why, y, 23, '#fff', '#b3202a', 3); say(sword.fill(g.set, a));
+      if (g.round === 1) { g.streak = 0; g.shake = 8; S.bad(); buzz(40); pop(g, '第 1 關不扣心', g.W / 2, y - 42, 21, '#fff3a8', '#4a1020', 2.4); } else hurt(g, t || a, `${nt}（${g.set.why}）`);
+    },
     update(g, dt) {
-      g.sink += (g.sinkTo - g.sink) * Math.min(1, dt * 8); g.bumps.forEach(b => { b.p = Math.max(0, b.p - dt * 4); }); g.marks = g.marks.filter(m => (m.l -= dt) > 0);
-      if (!g.fly) { const k = (g.keys.ArrowRight ? 1 : 0) - (g.keys.ArrowLeft ? 1 : 0); if (k) { g.aimA = clamp(g.aimA + k * dt * 1.3, -Math.PI + 0.18, -0.18); g.aim = true; } }
-      if (g.clear) { g.clear -= dt; if (g.clear <= 0) { g.clear = 0; sword.next(g); } return; }
-      const f = g.fly; if (!f) return; f.t += dt; f.d += 760 * dt;
-      while (f.d >= 3 && g.fly) {
-        f.d -= 3; const end = sword.go(g, f, true), hit = sword.touch(g, f);
-        if (hit) { const [o, p] = hit;
-          if (o.ok) { o.hp = 0; sword.mark(g, o, p, true); f.hits++; g.streak++; f.last = o.t; good(g, g.set.key + '|' + o.t, p.x, p.y); S.hit(f.hits + 1); buzz(12 + f.hits * 6); g.stopT = fxOn ? 0.035 + Math.min(0.06, f.hits * 0.012) : 0; g.shake = 3 + f.hits * 2; burst(g, p.x, p.y, 10 + f.hits * 5, 220 + f.hits * 40, ['#ffd84a', '#fff', '#ff8a5c', '#8fe3c8']); if (f.hits > 1) pop(g, `×${f.hits}`, p.x, p.y - p.h * 0.9, 24 + f.hits * 5, f.hits > 1 ? '#ffd84a' : '#fff'); if (f.hits === 3 && fxOn) g.slow = 0.35; if (!g.tiles.some(z => z.ok && z.hp)) { sword.land(g); return; } }
-          else {   // 打錯：牌子變紅打叉、寫出正確的，扣一顆心（放手前就看得到會打到哪些字，所以不分第幾個）
-            const free = !g.bad; g.bad = (g.bad || 0) + 1; o.hp = 0; sword.mark(g, o, p, false); burst(g, p.x, p.y, 12, 180, ['#ff6a5a', '#5a4a5e']); slip(g, g.set.key + '|' + o.t); g.wrong.set(o.t, wrongNote(g, o, g.set.why));
-            const y = clamp(p.y + p.h + 26, 80, g.H - 190); pop(g, `要用 ${okOf(g, o)}`, g.W / 2, y, Math.min(30, g.W / (okOf(g, o).length + 5) * 1.5), '#fff', '#b3202a', 2.6); note(g, g.set.why, y + 38, 22, '#ffd9d2', '#4a1020', 2.6);
-            sword.land(g, true); if (free) { g.streak = 0; g.shake = 8; S.bad(); buzz(40); pop(g, '這關第一次，不扣心', g.W / 2, y - 40, 21, '#fff3a8', '#4a1020', 2.2); } else hurt(g, o.t, wrongNote(g, o, g.set.why)); return;
-          }
-        }
-        if (end && g.fly) sword.land(g);
-      }
-      if (g.fly) { f.tr.push([f.x, f.y]); if (f.tr.length > 14) f.tr.shift(); }
+      g.marks = g.marks.filter(m => (m.l -= dt) > 0); const to = sword.lx(g, g.at); if (!g.fly) g.hx += (to - g.hx) * Math.min(1, dt * 20);
+      if (g.wait) { g.wait -= dt; if (g.wait <= 0) { g.wait = 0; sword.next(g); } return; }
+      const f = g.fly; if (!f) { const T = sword.lim(g); if (T && !g.tip) { const R0 = sword.room(g); g.sink += Math.max(20, R0) / T * dt; if (g.sink >= R0) { g.sink = R0; pop(g, '來不及了', g.W / 2, g.H * 0.45, 30, '#ffb3a3', '#4a1020', 1.6); sword.miss(g, ''); } } return; }
+      f.t += dt; f.y -= 1500 * dt; f.tr.push([f.x, f.y]); if (f.tr.length > 14) f.tr.shift(); const l = g.lanes[f.i];
+      for (let j = l.it.length - 1; j >= 0; j--) { const p = sword.geo(g, f.i, j); if (!l.b[j] || f.y - 20 > p.y) continue; l.b[j] = 0; f.hits++; g.marks.push({ i: f.i, j, t: l.it[j], ok: l.ok, l: 9 }); g.stopT = fxOn ? 0.035 + f.hits * 0.012 : 0;
+        if (l.ok) { S.hit(f.hits + 1 + Math.min(4, g.streak)); buzz(12 + f.hits * 6); g.shake = 3 + f.hits * 2; burst(g, p.x, p.y, 10 + f.hits * 5, 220 + f.hits * 40, ['#ffd84a', '#fff', '#ff8a5c', '#8fe3c8']); if (f.hits > 1) pop(g, `×${f.hits}`, p.x, p.y - p.h * 0.7, 24 + f.hits * 5, '#ffd84a', '#5b1d3a', 0.8); } else { burst(g, p.x, p.y, 10, 180, ['#ff6a5a', '#5a4a5e']); g.shake = 4; } }
+      if (f.y < -60) sword.land(g);
     },
-    land(g, bad) {
-      const f = g.fly; g.fly = null; const n = f.hits; g.top = Math.max(g.top, n);
-      if (n) { if (f.last && !bad) say(g.set.q.includes('___') && !/<b>|…/.test(g.set.q) ? g.set.q.replace(/（.*?）/, '').replace('___', f.last) : f.last); const p = 100 * n * n; add(g, p); pop(g, n > 1 ? `一劍 ${n} 斬 +${p}` : `+${p}`, g.W / 2, g.H * 0.6, n > 1 ? 34 : 24, n > 1 ? '#ffd84a' : '#fff', '#5b1d3a', 1.4); }
-      if (!g.tiles.some(z => z.ok && z.hp)) { g.clear = 1.1; add(g, 200); if (!g.bad) heal(g); S.win(); g.tiles.forEach(o => { if (o.hp) { const p = sword.geo(g, o); burst(g, p.x, p.y, 8, 200, ['#ffd84a', '#fff']); o.hp = 0; } }); setTimeout(() => { if (G === g) pop(g, `過關 +200`, g.W / 2, g.H * 0.36, 38, '#8fffd0', '#0d4a44', 1.1); }, 180); return; }
-      // 連續兩劍都沒打到：說還有幾個；再兩劍還是沒有：把一個對的框起來（這個就不算自己答對）
-      if (n || bad) g.idle = 0; else if (++g.idle >= 2) { const L = g.tiles.filter(o => o.ok && o.hp); if (g.idle < 4 || L.some(o => o.help)) pop(g, `還有 ${L.length} 個對的沒打`, g.W / 2, g.H * 0.6, 27, '#fff', '#5b1d3a', 2); else { const o = pick(L); o.help = 1; slip(g, g.set.key + '|' + o.t); g.wrong.set(o.t, '這個也是對的'); pop(g, `${o.t} 也是對的`, g.W / 2, g.H * 0.6, 27, '#fff', '#1f7a4d', 2.2); } }
-      if (!bad) g.sinkTo += 14; const line = g.H - 128;
-      for (const o of g.tiles) if (o.ok && o.hp) { const p = sword.geo(g, o); if (p.y - g.sink + g.sinkTo + p.h / 2 > line) { o.hp = 0; pop(g, `${o.t} 掉下來了`, g.W / 2, g.H * 0.5, 24, '#ffb3a3', '#4a1020', 1.6); slip(g, g.set.key + '|' + o.t); hurt(g, o.t, '這個是對的，要打'); break; } }
-      if (!g.over && !g.tiles.some(z => z.ok && z.hp)) g.clear = 1;
-    },
+    resize(g, sx, sy) { g.hx *= sx; g.sink = Math.min(g.sink * sy, Math.max(0, sword.room(g) - 1)); if (g.fly) { g.fly.x = g.hx; g.fly.tr = []; } },
     draw(g, c) {
-      const { W, H } = g, s = c.createLinearGradient(0, 0, 0, H); s.addColorStop(0, '#43235f'); s.addColorStop(0.45, '#c2436a'); s.addColorStop(0.8, '#ff9a5a'); s.addColorStop(1, '#ffc977'); c.fillStyle = s; c.fillRect(-20, -20, W + 40, H + 40);
+      const { W, H } = g, s = c.createLinearGradient(0, 0, 0, H), n = g.lanes.length, lw = W / n; s.addColorStop(0, '#43235f'); s.addColorStop(0.45, '#c2436a'); s.addColorStop(0.8, '#ff9a5a'); s.addColorStop(1, '#ffc977'); c.fillStyle = s; c.fillRect(-20, -20, W + 40, H + 40);
       c.fillStyle = '#ffe2a0'; c.beginPath(); c.arc(W * 0.72, H * 0.68, W * 0.13, 0, TAU); c.fill();
       [['#a83d63', 0.74, 0.07, 1.3], ['#7a2c55', 0.82, 0.05, 2.1]].forEach(([k, y, a, m]) => { c.fillStyle = k; c.beginPath(); c.moveTo(-20, H + 20); for (let x = -20; x <= W + 20; x += 12) c.lineTo(x, H * y - Math.abs(Math.sin(x / W * 4 * m + m)) * H * a * 1.6); c.lineTo(W + 20, H + 20); c.fill(); });
-      c.fillStyle = '#3b1a3d'; c.fillRect(-20, H - 16, W + 40, 40); c.strokeStyle = '#ffffff55'; c.lineWidth = 2; c.setLineDash([4, 8]); c.beginPath(); c.moveTo(0, H - 128); c.lineTo(W, H - 128); c.stroke(); c.setLineDash([]);
-      for (const b of g.bumps) { const p = sword.geo(g, b), r = p.h * 0.5 * (1 + b.p * 0.18); c.fillStyle = '#5b1d3a'; c.beginPath(); c.arc(p.x, p.y + 4, r, 0, TAU); c.fill(); c.fillStyle = b.p > 0 ? '#fff' : '#ffd84a'; c.beginPath(); c.arc(p.x, p.y, r, 0, TAU); c.fill(); c.strokeStyle = '#c9702a'; c.lineWidth = 4; c.beginPath(); c.arc(p.x, p.y, r * 0.62, 0, TAU); c.stroke(); c.fillStyle = '#c9702a'; c.beginPath(); c.arc(p.x, p.y, r * 0.2, 0, TAU); c.fill(); }
-      let fs = 25; for (const o of g.tiles) { const p = sword.geo(g, o); fs = Math.min(fs, fit(c, o.t, p.w - 26, 27, 12)); }
-      for (const o of g.tiles) { if (!o.hp) continue; const p = sword.geo(g, o), k = clamp((g.t - g.t0 - o.in) * 6, 0, 1), y = p.y - (1 - k) * 60; c.globalAlpha = k; c.strokeStyle = '#5b1d3a'; c.lineWidth = 2; c.beginPath(); c.moveTo(p.x, y - p.h / 2); c.lineTo(p.x, y - p.h / 2 - 9); c.stroke(); c.fillStyle = '#5b1d3a'; rr(c, p.x - p.w / 2, y - p.h / 2 + 4, p.w, p.h, 12); c.fill(); c.fillStyle = '#fff6e6'; rr(c, p.x - p.w / 2, y - p.h / 2, p.w, p.h, 12); c.fill(); c.fillStyle = '#e4573d'; rr(c, p.x - p.w / 2, y - p.h / 2, 7, p.h, 3); c.fill(); rr(c, p.x + p.w / 2 - 7, y - p.h / 2, 7, p.h, 3); c.fill(); c.fillStyle = '#2b1a2e'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${fs}px ${LAT}`; c.fillText(o.t, p.x, y + 1); if (o.help) { c.strokeStyle = '#5dff9b'; c.lineWidth = 4 + Math.sin(g.t * 8) * 1.5; rr(c, p.x - p.w / 2 - 3, y - p.h / 2 - 3, p.w + 6, p.h + 6, 14); c.stroke(); } c.globalAlpha = 1; }
-      for (const m of g.marks) { const x = m.x + (m.ok ? 0 : Math.sin(g.t * 50) * Math.max(0, m.l - 2) * 14), t = `${m.ok ? '✓' : '✗'} ${m.t}`; c.save(); c.globalAlpha = Math.min(1, m.l * 3); c.fillStyle = m.ok ? '#1f9d5b' : '#d3242f'; rr(c, x - m.w / 2 - 4, m.y - m.h / 2 - 4, m.w + 8, m.h + 8, 14); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; fit(c, t, m.w - 6, 24, 12); c.fillText(t, x, m.y + 1); c.restore(); }
-      const [hx, hy] = sword.hero(g); if (g.aim && !g.fly && !g.clear) { const T = sword.trace(g, g.aimA); c.fillStyle = '#fff'; T.pts.forEach(([x, y], i) => { c.globalAlpha = Math.max(0.35, 1 - i / 130); c.beginPath(); c.arc(x, y, 3, 0, TAU); c.fill(); }); c.globalAlpha = 1; c.strokeStyle = '#ffd84a'; c.lineWidth = 5; for (const o of T.hit) { const p = sword.geo(g, o); rr(c, p.x - p.w / 2 - 3, p.y - p.h / 2 - 3, p.w + 6, p.h + 6, 14); c.stroke(); } }
-      kid(c, hx, hy, 1.05); if (!g.fly) blade(c, hx + Math.cos(g.aimA) * 30, hy - 14 + Math.sin(g.aimA) * 30, g.aimA, 0.95); else { const f = g.fly; f.tr.forEach(([x, y], i) => { c.globalAlpha = i / 16; c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(x, y, 2 + i * 0.55 + f.hits, 0, TAU); c.fill(); }); c.globalAlpha = 1; blade(c, f.x, f.y, Math.atan2(f.vy, f.vx), 1.05, '#ffe9a855'); }
+      c.fillStyle = '#3b1a3d'; c.fillRect(-20, H - 16, W + 40, 40); if (sword.lim(g)) { c.strokeStyle = '#ffffff55'; c.lineWidth = 2; c.setLineDash([4, 8]); c.beginPath(); c.moveTo(0, H - 128); c.lineTo(W, H - 128); c.stroke(); c.setLineDash([]); }
+      const on = !g.fly && !g.wait, z = sword.size(g), bot = 34 + z.n * (z.h + z.gap) + g.sink;
+      g.lanes.forEach((l, i) => { const x = sword.lx(g, i), lit = on && i === g.at && l.hp, k = g.show ? (l.ok ? '#1f9d5b' : g.marks.some(m => m.i === i) ? '#d3242f' : '#ffffff') : lit ? '#ffd84a' : '#ffffff'; c.fillStyle = k; c.globalAlpha = g.show && (l.ok || k === '#d3242f') ? 0.3 : lit ? 0.24 : 0.08; rr(c, x - lw / 2 + 3, 8, lw - 6, H - 92, 18); c.fill(); c.globalAlpha = 1; if (lit) { c.strokeStyle = '#ffd84a'; c.lineWidth = 3; c.stroke(); } });
+      if (g.fly) { const f = g.fly; c.save(); c.globalAlpha = 0.55; c.fillStyle = '#ffe9a8'; c.fillRect(f.x - 7, f.y, 14, H - 80 - f.y); c.globalAlpha = 0.9; c.fillStyle = '#fff'; c.fillRect(f.x - 2.5, f.y, 5, H - 80 - f.y); c.restore(); }
+      const all = g.lanes.flatMap(l => l.it), fits = all.map(t => lines(c, t, z.w - 12, z.h - 8, z.n > 1 ? 25 : 28)), fs = Math.min(...fits.map(x => x[0]));
+      const put = (t, x, y) => { const [sz, L] = lines(c, t, z.w - 12, z.h - 8, fs); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${sz}px ${LAT}`; L.forEach((r, i) => c.fillText(r, x, y + 1 + (i - (L.length - 1) / 2) * sz * 1.16)); };
+      g.lanes.forEach((l, i) => l.it.forEach((t, j) => { if (!l.b[j]) return; const p = sword.geo(g, i, j), k = clamp((g.t - g.t0 - i * 0.05 - j * 0.03) * 6, 0, 1), y = p.y - (1 - k) * 50; c.globalAlpha = g.show && !l.ok ? k * 0.5 : k; c.fillStyle = '#5b1d3a'; rr(c, p.x - p.w / 2, y - p.h / 2 + 4, p.w, p.h, 12); c.fill(); c.fillStyle = '#fff6e6'; rr(c, p.x - p.w / 2, y - p.h / 2, p.w, p.h, 12); c.fill(); c.fillStyle = '#e4573d'; rr(c, p.x - p.w / 2, y - p.h / 2, 5, p.h, 3); c.fill(); rr(c, p.x + p.w / 2 - 5, y - p.h / 2, 5, p.h, 3); c.fill(); if (g.show && l.ok) { c.strokeStyle = '#5dff9b'; c.lineWidth = 4; rr(c, p.x - p.w / 2, y - p.h / 2, p.w, p.h, 12); c.stroke(); } c.fillStyle = '#2b1a2e'; put(t, p.x, y); c.globalAlpha = 1; }));
+      for (const m of g.marks) { const p = sword.geo(g, m.i, m.j); c.save(); c.fillStyle = m.ok ? '#1f9d5b' : '#d3242f'; rr(c, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, 12); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#fff'; put(m.t, p.x, p.y); c.font = `900 20px ${LAT}`; c.lineWidth = 5; c.strokeStyle = c.fillStyle = m.ok ? '#0d5a34' : '#8a1018'; c.beginPath(); c.arc(p.x + p.w / 2 - 6, p.y - p.h / 2 + 4, 12, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.fillText(m.ok ? '✓' : '✗', p.x + p.w / 2 - 6, p.y - p.h / 2 + 5); c.restore(); }
+      if (g.show) g.lanes.forEach((l, i) => { if (!l.l) return; const x = sword.lx(g, i); c.fillStyle = l.ok ? '#1f7a4d' : '#4a1535'; const [sz, L] = zhLines(c, l.l, lw - 20), h = L.length * sz * 1.25 + 12; rr(c, x - lw / 2 + 5, bot, lw - 10, h, 10); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${sz}px ${FONT}`; L.forEach((r, j) => c.fillText(r, x, bot + h / 2 + 1 + (j - (L.length - 1) / 2) * sz * 1.25)); });
+      const hy = H - 44; if (on) { c.fillStyle = '#fff'; for (let y = hy - 50, i = 0; y > bot - 8; y -= 15, i++) { c.globalAlpha = Math.max(0.35, 1 - i / 40); c.beginPath(); c.arc(g.hx, y, 3, 0, TAU); c.fill(); } c.globalAlpha = 1; }
+      kid(c, g.hx, hy, 1.05); if (!g.fly) blade(c, g.hx, hy - 44, -Math.PI / 2, 0.95); else { const f = g.fly; f.tr.forEach(([x, y], i) => { c.globalAlpha = i / 16; c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(x, y, 2 + i * 0.55 + f.hits, 0, TAU); c.fill(); }); c.globalAlpha = 1; blade(c, f.x, f.y, -Math.PI / 2, 1.25, '#ffe9a855'); }
     }
   };
+  function zhLines(c, t, w) { const s = 17; c.font = `800 ${s}px ${FONT}`; const L = ['']; for (const x of t.match(/[A-Za-z'.-]+|./g) || []) { if (L[L.length - 1] && c.measureText(L[L.length - 1] + x).width > w) L.push(''); L[L.length - 1] += x; } return [s, L]; }
 
   /* ================= 二、丹爐合成：英文碰到自己的中文就合成丹 ================= */
   // words：[{ id, w, zh }]。只留好放進丸子的：英文 2–9 個字母、中文 1–5 個字；中文意思重疊的只留一個
@@ -478,6 +471,6 @@ window.Arcade = (() => {
 .arc-q em{font-style:normal;font-size:.8em;margin-left:10px;white-space:nowrap}.arc-end .cg-why,.arc-end .cg-c{font-size:17px;font-weight:700;margin:8px 0;background:#fff0bf;border-radius:12px;padding:6px 12px}
 `; document.head.appendChild(e); }
   // 文法題組：fs＝[[招 id, 第幾式], …]（照先後）；同一招的式只要有一組就拿那一組
-  function gramSets(fs, n = 8) { const ids = [...new Set(fs.map(f => f[0]))], out = []; for (const id of ids) for (const x of shuf(GSETS.filter(y => y[0] === id))) out.push({ id, fi: x[1], key: 's|' + id + ':' + x[1], q: x[2], ok: x[3].split(','), no: x[4].split(','), why: x[5] }); return out.slice(0, n); }
+  function gramSets(fs, n = 8) { const ids = [...new Set(fs.map(f => f[0]))], out = []; for (const id of ids) for (const x of shuf(GSETS.filter(y => y[0] === id))) out.push({ id, fi: x[1], key: 's|' + id + ':' + x[1], q: x[2], why: x[3], lanes: x[4].map(([l, it, ok]) => ({ l, it: it.split(','), ok })) }); return out.slice(0, n); }
   return { run, stop, pop: pop1, gramSets, hasGram: id => GSETS.some(x => x[0] === id), can: (id, o) => !!DEFS[id] && DEFS[id].can(o), playing: () => !!G, _g: () => G, _step: step };
 })();
