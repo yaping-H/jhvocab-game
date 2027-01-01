@@ -5745,6 +5745,18 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
   }
   function exRetry() { const f = document.getElementById('examFrame'); if (!f) return; const s = f.src; exNet(); f.src = s; }
   window.addEventListener('online', () => { if (document.getElementById('examNet')) exRetry(); });
+  // 哪些段考範圍練過至少一組單字：{ h8a_3: 1 }。一組最多 10 個字（有的組小、有的字被剪掉），所以這個範圍背過 5 個字就算練過一組；不跑 jhGroups，手機才不會卡
+  const EXG_D = { h: 'jhh', k: 'jhk', n: 'jhn', l: 'hsg', s: 'hsb' }, EXG_N = { 七: 7, 八: 8, 九: 9, 高一: 10, 高二: 11, 高三: 12 };
+  const exgKey = (v, l) => { const m = /^(七|八|九|高[一二三])([上下]) (?:第 (\d+) 課|Review (\d+))/.exec(l || ''); return m ? v + EXG_N[m[1]] + (m[2] === '上' ? 'a' : 'b') + '_' + (m[4] || Math.ceil(+m[3] / (EXG_N[m[1]] > 9 ? 3 : 2))) : ''; };
+  function exGrp() {
+    const o = {};
+    try {
+      const s = load(), L = new Set(Object.values(s.studio ? studioBatches(s).out : s.learn || {}).flat()); if (!L.size) return o;
+      const W = new Set(); for (const w of allP()) if (L.has(w.id)) W.add(w.w);
+      for (const [v, dk] of Object.entries(EXG_D)) { const c = {}; for (const x of (DECKS()[dk] || {}).words || []) if (W.has(x.w)) { const k = exgKey(v, x.les); if (k) c[k] = (c[k] || 0) + 1; } for (const k in c) if (c[k] >= 5) o[k] = 1; }
+    } catch (e) { console.warn('exGrp', e); }
+    return o;
+  }
   const exBit = (h, q) => !!(parseInt((h || '')[(q - 1) >> 2] || '0', 16) & (1 << ((q - 1) & 3)));
   const exSet = (h, q) => { const i = (q - 1) >> 2, a = (h || '').padEnd(i + 1, '0').split(''); a[i] = (parseInt(a[i], 16) | (1 << ((q - 1) & 3))).toString(16); return a.join(''); };
   window.addEventListener('message', e => {
@@ -5758,7 +5770,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
       const dk = localStorage.getItem('cnnDeck') || '', les = localStorage.getItem('cnrJhLes:' + dk) || localStorage.getItem('cnrPackPick2:' + dk) || '';
       let u = 0; for (const c of String((window.Sync && Sync.id) || '')) u = (u * 31 + c.charCodeAt(0)) >>> 0;   // 同一台換人：考卷進度分開放（只給號碼，不給代號）
       let sv = null; if (!OWN) { try { sv = localStorage.getItem(DEVK + ':' + u); } catch (e2) { /* */ } }
-      say({ type: 'wordshu-exam-on', coins, ver: { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l', hsb: 's' }[dk] || '', book: (les.match(/[七八九高][一二三]?[上下]/) || [''])[0], rec: load().exam || {}, u, sv });
+      say({ type: 'wordshu-exam-on', coins, ver: { jhh: 'h', jhk: 'k', jhn: 'n', hsg: 'l', hsb: 's' }[dk] || '', book: (les.match(/[七八九高][一二三]?[上下]/) || [''])[0], rec: load().exam || {}, gp: exGrp(), u, sv });
     } else if (d.type === 'wordshu-exam-view') {
       const w = f.parentElement, on = !!d.full;
       if (on !== w.classList.contains('novel-full')) { w.classList.toggle('novel-full', on); if (!on) window.scrollTo(0, 0); }
@@ -5780,6 +5792,18 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
       save(st);
       const got = win.length ? GM.earn('exam:' + id + ':' + win.join('.'), EXAM_COIN * win.length) || 0 : 0;
       say({ type: 'wordshu-exam-got', id, got, q: win });
+    } else if (d.type === 'wordshu-exam-go' && id) {   /* EXAMDL20270101 */ // 「去練單字」：到單字分頁、這張考卷範圍的第一課（只有按了才換課本）
+      const v = EXG_D[id[0]], R = id.replace(/_\d+$/, ''), now = lkL(localStorage.getItem('cnrJhLes:' + v)), W = (DECKS()[v] || {}).words || [], k = exgKey(id[0], now) === R && W.some(x => lkL(x.les) === now) ? now : lkL((W.find(x => exgKey(id[0], x.les) === R) || {}).les); if (!k) return;   // 已經在這個範圍的課：留在那一課
+      localStorage.setItem('cnnDeck', v); localStorage.setItem('cnnDeckT', String(Date.now())); localStorage.setItem('cnrPackPick2:' + v, k); lkSet(v, k); showList('', 'new');
+    } else if (d.type === 'wordshu-exam-dl' && id) {   // 下載紙本：要登入、練過這個範圍一組單字；每 6 週最多 2 張、同一次段考範圍，同一張重抓不多算。存在 st.exam[卷].dl（下載日期）
+      if (!(window.Sync && Sync.id)) { say({ type: 'wordshu-exam-dl', id, ok: 0 }); return; }
+      const st = load(), X = st.exam = st.exam || {}, rg = k => k.replace(/_\d+$/, ''), dt = k => Date.parse(((X[k] || {}).dl || '') + 'T00:00'), W = 42 * 864e5;
+      let had = [], t0 = 0; for (const k of Object.keys(X).filter(k => dt(k) > 0).sort((a, b) => dt(a) - dt(b))) { if (!had.length || dt(k) >= t0 + W) { had = []; t0 = dt(k); } had.push(k); }   // 這一輪（從第一次下載算 42 天）下載過的卷；規則和 exam/index.html 的 dact 一樣
+      if (Date.now() >= t0 + W) had = [];
+      if (!(dt(id) > 0) && (had.length >= 2 || had.some(k => rg(k) !== rg(id)))) { say({ type: 'wordshu-exam-dl', id, ok: 0, full: 1, rec: Object.fromEntries(had.map(k => [k, X[k].dl])) }); return; }
+      if (!(dt(id) > 0) && !exGrp()[rg(id)]) { say({ type: 'wordshu-exam-dl', id, ok: 0, need: 1 }); return; }
+      const o = X[id] = X[id] || {}; if (!o.dl) { o.dl = ymd(); save(st); }
+      say({ type: 'wordshu-exam-dl', id, ok: o.dl });
     } else if (d.type === 'wordshu-exam-done' && id && +d.score >= 0 && +d.score <= 100) {
       const st = load(), X = st.exam = st.exam || {}, o = X[id] = X[id] || {};
       const old = !!o.d && !o.pv;   // 上線前就寫完過的卷：不補發修練點（EXPT20261226）
