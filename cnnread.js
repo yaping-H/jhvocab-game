@@ -16,9 +16,9 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=lz2-bk5-st4-mpt1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=elj1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   // UIFR_20270101 嵌在裡面的頁面也跟著英文介面
-  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=lz2-bk5-st4-mpt1', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
+  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=elj1', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -133,16 +133,32 @@
      每種語言一份設定：sr 語音辨識、modes 有哪些練習（沒有母音、子音、句子填空）、plan 第 1、2、4、7、15 天練什麼、id 編號範圍 */
   const FW = { eld: { sid: 'deshort_', sr: 'de-DE', lang: '德', id: [920000, 930000], modes: ['flash', 'quick', 'zh', 'listen', 'spelleasy'], plan: { 1: ['flash', 'zh', 'listen'], 2: ['flash', 'zh', 'spelleasy'], 3: ['listen', 'zh'], 4: ['listen', 'zh'], 5: ['listen'] }, col: { m: '#1c6dd0', f: '#d6336c', n: '#2b8a3e' },
     near: 'das,der / die / das,dieser / diese / dieses;nein,nicht,kein / keine;gehen,fahren;wütend,böse;nett,schön;schlecht,böse;auf,an;wieder,noch,auch;tragen,nehmen;gut,okay,toll,cool,schön;Polizist,Polizei;Mama,Mutter;Papa,Vater;Kuchen,Torte;da,dort,hier;sprechen,reden,sagen;Telefon,Handy;Hut,Mütze;mögen,gern;Laden,Supermarkt;Jacke,Mantel;Hose,Jeans,Shorts;rennen,joggen;Tag,heute;schauen,sehen;sein,sein / seine;sie,ihr / ihre;für,geben;was,welcher / welche / welches;ja,sein;ein / eine,kein / keine,welcher / welche / welches;gut,so,okay;viel / viele,ein paar;mit,zusammen;ja,richtig;Geld,Dollar' },
+    elj: { sid: 'jashort_', sr: 'ja-JP', lang: '日', mean: 'zh', ja: 1, id: [940000, 950000], modes: ['flash', 'quick', 'zh', 'listen'], plan: { 1: ['flash', 'zh', 'listen'], 2: ['flash', 'zh', 'listen'], 3: ['listen', 'zh'], 4: ['listen', 'zh'], 5: ['listen'] }, col: {}, near: 'ぼく,男の子;これ,この;この,あの;はい,いい;いいえ,違います,じゃありません;です,じゃありません;は,の,か,も;友達,人;誰,何,人' },
+    jps: { sid: 'jpspack_', as: 'elj', sr: 'ja-JP', lang: '日', mean: 'zh', ja: 1, id: [950000, 960000], modes: ['flash', 'quick', 'zh', 'listen'], plan: { 1: ['flash', 'zh', 'listen'], 2: ['flash', 'zh', 'listen'], 3: ['listen', 'zh'], 4: ['listen', 'zh'], 5: ['listen'] }, col: {}, near: '息,呼吸;音,声,産声;声,産声;命,人生;過去,記憶;忘れる,記憶;土曜,休み;寂しい,悲しい;歌,声;空,風' },
     elz: { sid: 'zhshort_', sr: 'zh-TW', lang: '中', mean: 'en', han: 1, id: [910000, 920000], modes: ['flash', 'quick', 'zh', 'listen', 'vowel'], nm: { '母音填空': '選聲調', '母音': '選聲調' }, plan: { 1: ['flash', 'zh', 'vowel'], 2: ['flash', 'vowel', 'listen'], 3: ['listen', 'zh'], 4: ['listen', 'zh'], 5: ['listen'] }, col: {}, near: '他,她;二,兩,雙;這,這裡;那,那裡;那,那些;媽媽,母親;爸爸,父親;隻,顆,個,片,條,枝,碗,輛,件,雙,塊,張,杯,把;杯,杯子;看,看到;看,讀;看,找;一,一些;不,沒有;有,還有;有,在;是,在;在,裡;好,棒;好,對;喜歡,愛;喜歡,像;要,想;會,可以;會,要;很,真,太;也,太;也,和;也,都;和,一起;嗎,呢;呢,怎麼樣;什麼,哪;什麼,呢;幾,多少;去,走;去,回;去,進;回,還;來,到;給,還;給,送;開,打開;開,騎,坐;說,說話;叫,名字;覺得,想;知道,懂;懂,聰明;學,讀;學,上課;學,學生;上課,課;課,體育課;玩,打;運動,打;運動,比賽;球,籃球,棒球,桌球;跑,慢跑;跑,快;變成,轉;休息,睡覺;穿,戴;洗,乾淨;舒服,好;開心,笑;難過,哭;高,大;矮,小;高,長;筆,鉛筆;書包,袋子;袋子,箱子;椅子,座位;車,計程車,公車;電話,手機;錢,塊;衣服,外套;衣服,穿;外套,毛衣;褲子,短褲;裙子,洋裝;飯,早餐,午餐,晚餐;早,早安;咖啡,咖啡色;天,今天;房間,教室;家,房間;人,男人;男人,男孩;男孩,兒子,孩子;女孩,女兒,孩子;孩子,寶貝;字,寫字;後面,旁邊;一,隻,顆,個;這,那;舊,老;暖,熱,燙;又,再;又,也;舅舅,叔叔;爸媽,家人;爸媽,爸爸,媽媽;爸媽,父親,母親;國中,高中;國中,學校;高中,學校;認識,知道;沒事,好;沒事,舒服;帥,漂亮;漂亮,可愛;記得,知道;同學,朋友;同學,學生;先生,男人;太太,先生;表弟,哥哥;問題,問;歲,年;照片,畫;年輕,小;便當,午餐;廚師,農夫;山羊,綿羊;馬,斑馬;動物,動物園;動物,生肖;老鼠,生肖;怎麼了,怎麼辦;怎麼了,怎麼樣;真的,真;真的,對;怕,討厭;只,一;每,都;不見,沒有;變回,變成;變回,回;牽,拿;牽,抱;門口,門;院子,公園;電影院,電視;活,住' } };   // near：意思相近，選擇題不要放在一起
   const isF = w => typeof w === 'string' && w.endsWith('\u200b'), isEl = d => /^el[a-z]$/.test(d || ''), isSt = d => /^st[a-z]$/.test(d || ''), ST_BASE = { sti: 'ielts', sto: 'toeic', stc: 'cap' };   /* HK1_20260101 stc＝會考故事（151 天，一天一段故事 10 個字；使用者 1-1「會考自己獨立成一個地圖(目前沒文法)」） */   /* STDK_20261227 isSt：每卷一個連續故事的字庫（sti 雅思、sto 多益），字和編號都是原本字庫的 */   // isEl：國小故事的字庫（ele 英文、eld 德文）
   const fwId = id => Object.keys(FW).find(k => id > FW[k].id[0] && id < FW[k].id[1]) || '', fwSid = s => Object.keys(FW).find(k => String(s || '').includes(FW[k].sid)) || '';
   const fwX = w => { if (isF(w)) for (const k in FW) { const e = deckWordIn(k, w); if (e) return { k, ...e }; } return null; };
-  const fwShow = w => { const e = fwX(w), x = e && e.x; return !x ? esc(w) : `<span class="fw${FW[e.k].han ? ' han' : ''}"${x.g ? ` style="color:${FW[e.k].col[x.g]}"` : ''}>${esc(x.s || x.c || x.w)}</span>`; };   // 名詞連冠詞：der 藍、die 紅、das 綠
-  const fwR = (w, h) => { const e = fwX(w); return e && FW[e.k].han && e.x.kk ? `<ruby class="zw">${esc(e.x.c)}<rt>${ZHT.html(e.x.kk)}</rt></ruby>` : h; };   // PIN_20261227 國字上面加拼音
+  const fwShow = w => { const e = fwX(w), x = e && e.x; return !x ? esc(w) : FW[e.k].ja ? jaU(x.kn, x.ro, esc(x.c)) : `<span class="fw${FW[e.k].han ? ' han' : ''}"${x.g ? ` style="color:${FW[e.k].col[x.g]}"` : ''}>${esc(x.s || x.c || x.w)}</span>`; };   // 名詞連冠詞：der 藍、die 紅、das 綠
+  const fwR = (w, h) => { const e = fwX(w); return e && FW[e.k].ja ? fwShow(w) : e && FW[e.k].han && e.x.kk ? `<ruby class="zw">${esc(e.x.c)}<rt>${ZHT.html(e.x.kk)}</rt></ruby>` : h; };   // PIN_20261227 國字上面加拼音
   const fwSay = w => { const e = fwX(w); if (e && e.au) return playMp3(e.au, 1); };
   const fwMean = k => { try { return (FW[k] || {}).mean || (localStorage.getItem(k + 'Mean') === 'en' ? 'en' : 'zh'); } catch (e) { return 'zh'; } };
   /* ELZ_20261227 中文字庫：句子切成 [字, 拼音]（課文、例句照編好的，其他照最長的字比對）；標點跟著前一個字，不單獨換行 */
-  const HANR = /[\u3400-\u9fff]/, zhT = new Map(), zhP = new Map();
+  /* ELJ_20270101 日文字庫：字尾是 U+2060＋U+200B（魚、箱 才不會和中文字庫撞在一起）。字庫每個字另外有 kn 平假名、ro 羅馬字。
+     句子存成文節之間有空白（これは 何ですか。），切成 [字, 平假名, 羅馬字]；每個字上面標羅馬字，有漢字的再標平假名 */
+  const JAR = /[\u3041-\u30fa\u30fc-\u30ff\u2060]/, jaT = new Map(), jaP = new Map(); let jaN = -1;
+  const jaDk = () => Object.keys(FW).filter(k => FW[k].ja), isJa = w => typeof w === 'string' && w.endsWith('\u2060\u200b');
+  const jaAdd = (t, a) => { jaT.set(t, a); for (const [w, k, r] of a) if (r && !jaP.has(w)) jaP.set(w, [k, r]); };
+  const jaLoad = () => { const D = DECKS(), n = jaDk().reduce((a, k) => a + ((D[k] || {}).words || []).length, 0); if (n === jaN) return; jaN = n; for (const k of jaDk()) for (const x of (D[k] || {}).words || []) { jaP.set(x.c, [x.kn || '', x.ro]); jaAdd(x.ex, x.xt || []); } };
+  const jaToks = t => { jaLoad(); t = String(t || '').replace(/[\u2060\u200b]/g, ''); if (jaT.has(t)) return jaT.get(t); const K = [...jaP.keys()].sort((a, b) => b.length - a.length), o = []; for (let i = 0; i < t.length;) { const k = K.find(x => t.startsWith(x, i)), e = jaP.get(k); if (k) o.push([k, e[0], e[1]]); else o.push([t[i], '', '']); i += k ? k.length : 1; } return o; };
+  const jaU = (k, r, h) => (r ? `<ruby class="ja"><span>${h}</span><rt><u>${esc(r)}</u>${k ? `<s>${esc(k)}</s>` : ''}</rt></ruby>` : h);
+  // f(字, 包讀音的函式, 平假名)：要不要包成可以點的字；g(第幾個文節, html)
+  const jaHtml = (t, f, g) => { const B = [[]]; for (const [w, k, r] of jaToks(t)) { if (!w.trim()) { if (B[B.length - 1].length) B.push([]); continue; } const wr = h => jaU(k, r, h); B[B.length - 1].push(r ? (f ? f(w, wr, k) : wr(esc(w))) : esc(w)); } return B.filter(b => b.length).map((b, i) => `<span class="ja-g">${g ? g(i, b.join('')) : b.join('')}</span>`).join(' '); };
+  // 跟讀：辨識出來的字和課文都換成平假名，一個假名一格比
+  const JAK = { '僕': 'ぼく', '玉子': 'たまご', '友だち': 'ともだち', '貴方': 'あなた', '良い': 'いい', '好い': 'いい', '之': 'これ', '此れ': 'これ', '違い': 'ちがい', '鶏': 'とり', '鳥': 'とり', '函': 'はこ', '達': 'たち', '男': 'おとこ', '子': 'こ', '友': 'とも', '見': 'み', '名': 'な', '前': 'まえ', '犬': 'いぬ', '魚': 'さかな' };
+  const jaKana = t => { jaLoad(); let s = String(t || '').toLowerCase().replace(/no\s*no/g, 'のの'), o = ''; const K = [...new Set([...jaP.keys(), ...Object.keys(JAK)])].filter(x => /[\u3400-\u9fff]/.test(x)).sort((a, b) => b.length - a.length); for (let i = 0; i < s.length;) { const k = K.find(x => s.startsWith(x, i)); o += k ? (jaP.get(k) || [])[0] || JAK[k] || k : s[i]; i += k ? k.length : 1; } return [...o].map(c => (/[\u30a1-\u30f6]/.test(c) ? String.fromCharCode(c.charCodeAt(0) - 96) : c)).filter(c => /[\u3041-\u3096\u3400-\u9fff]/.test(c)); };
+  { const st = document.createElement('style'); st.textContent = 'ruby.ja{display:inline-flex;flex-direction:column;align-items:center;vertical-align:bottom;line-height:1.3;margin:0 .05em;text-align:center}html ruby.ja>span{order:2;white-space:nowrap}html ruby.ja rt{order:1;display:flex;flex-direction:column;align-items:center;font:600 .56em/1.25 system-ui,sans-serif;padding:0 .15em;letter-spacing:0;color:#8a5a00;white-space:nowrap}ruby.ja rt u{text-decoration:none}ruby.ja rt s{text-decoration:none;color:#1a5fd0}.ja-g{display:inline-block;max-width:100%;white-space:normal;vertical-align:bottom;line-height:1.3}.ja-g .cv-k,.ja-g .cv-w,.ja-g mark{display:inline-block;vertical-align:bottom;line-height:1.3}.sp-w.jz b{font-size:21px!important;line-height:1.3!important}#cnrList .tm-map .tm-n small:has(.ja){-webkit-line-clamp:unset;display:block;overflow:visible;font-size:14px;max-width:210px}#cnrWord:has(.ja){line-height:1.2}'; document.head.appendChild(st); }
+  const HANR = { test: t => /[\u3400-\u9fff]/.test(t) && !JAR.test(t) }, zhT = new Map(), zhP = new Map();
   const zhAdd = (t, a) => { zhT.set(t, a); for (const [w, p] of a) if (p && !zhP.has(w)) zhP.set(w, p); };
   const zhToks = t => { if (!zhT.size) for (const k in FW) if (FW[k].han) for (const x of (DECKS()[k] || {}).words || []) { zhP.set(x.c, x.kk); if (x.xt) zhAdd(x.ex, x.xt); }
     if (zhT.has(t)) return zhT.get(t); const K = [...zhP.keys()].sort((a, b) => b.length - a.length), o = []; for (let i = 0; i < t.length;) { const k = K.find(x => t.startsWith(x, i)) || t[i]; o.push([k, zhP.get(k) || '']); i += k.length; } return o; };
@@ -172,7 +188,7 @@
 /* PIN_20261227 說明裡的國字（前後有 U+2063 記號）換成「國字＋拼音」 */
 window.ZHP = window.ZHP || (() => {
   const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';'), M = '\u2063';
-  const run = r => { const x = (window.ZHLEX || {})[r]; return x ? '<span class="zr">' + x.split('|').map(a => { const i = a.indexOf(' '); return `<ruby>${e(a.slice(0, i))}<rt>${ZHT.html(a.slice(i + 1))}</rt></ruby>`; }).join('<wbr>') + '</span>' : e(r); };
+  const run = r => { if (JAR.test(r) || jaT.has(r)) return jaHtml(r); const x = (window.ZHLEX || {})[r]; return x ? '<span class="zr">' + x.split('|').map(a => { const i = a.indexOf(' '); return `<ruby>${e(a.slice(0, i))}<rt>${ZHT.html(a.slice(i + 1))}</rt></ruby>`; }).join('<wbr>') + '</span>' : e(r); };
   const html = t => e(t).replace(/\u2063([^\u2063]*)\u2063/g, (_, r) => run(r)), plain = t => String(t || '').replace(/\u2063/g, '');
   const go = () => { if (!document.body) return; const w = document.createTreeWalker(document.body, 4), L = []; let n; while (n = w.nextNode()) if (n.data.includes(M) && n.parentElement && !n.parentElement.closest('script,style,textarea,option')) L.push(n);
     for (const n of L) { const s = document.createElement('span'); s.className = 'zp'; s.innerHTML = html(n.data).replace(/\u2063/g, ''); n.replaceWith(s); } };
@@ -182,7 +198,7 @@ window.ZHP = window.ZHP || (() => {
   if (document.body) st(); else document.addEventListener('DOMContentLoaded', st);
   return { html, plain, run };
 })();
-  const kkH = (w, k) => HANR.test(w || '') ? `<span class="tnp">${ZHT.html(k)}</span>` : esc(kkS(w, k));
+  const kkH = (w, k) => isJa(w) ? '' : HANR.test(w || '') ? `<span class="tnp">${ZHT.html(k)}</span>` : esc(kkS(w, k));
   const zhHtml = (t, f) => { const o = []; for (const [w, p] of zhToks(String(t || ''))) { if (!HANR.test(w)) { const h = esc(w); if (o.length) o[o.length - 1] += h; else o.push(h); } else o.push(f(w, p ? h => `<ruby>${h}<rt>${ZHT.html(p)}</rt></ruby>` : h => h)); } return o.map(h => `<span class="zh-g">${h}</span>`).join(''); };
   // 跟讀：語音辨識分不出聲調，同音字都算對
   /* ZHHOM_20261227 */ const zhHom = ['一以姨椅衣醫已意義議易依藝億益宜異遺移伊疑儀役亦譯翼乙夷憶抑槸疫毅誼逸矣怡倚溢驛裔翊蟻彝奕揖邑','七期氣淇起騎其器企奇齊旗汽妻啟棄棋豈欺漆契棲戚鰭琦歧砌蘄乞悽泣綺祁祈迄祺','三散傘繖','上商傷尚賞晌','下夏轄峽嚇瞎俠狹霞蝦暇匣瑕','不部布步補捕怖哺簿','中重鐘種眾終鍾忠腫仲衷','九就究酒久救舊糾舅揪','也爺頁業夜葉野液耶冶','鉛錢前千潛籤遷淺牽遣謙欠嵌歉譴黔褰','了樂','二兒耳而爾','五午物舞無武務吳屋誤烏伍汙吾霧悟屼兀嗚勿侮巫蕪','些寫謝鞋協械斜脅歇攜邪洩諧卸蟹屑瀉挾懈','亮兩輛量良糧梁涼諒','人任認紝忍仁刃岃韌','什身神深甚審伸申沈腎慎屾滲嬸紳','今進金近僅盡緊禁津斤勁晉錦筋謹巾浸襟','他她牠踏它塔塌','件見間建檢監簡劍堅漸減健兼艦尖箭鍵肩踐鑑奸艱薦僭鹼剪煎殲賤諫蹇柬撿儉鐗濺','休修秀袖繡羞朽','位為委未維圍衛微味威危韋謂尾唯偉魏違慰緯胃偽惟畏尉喂鍏巍葦薇','住煮豬著主注助築朱逐諸駐竹珠柱祝鑄株燭囑貯誅蛛矚','你尼泥擬逆膩倪','來萊賴','個哥歌各革格閣隔割葛戈擱胳鴿鎶','們門悶燜','候後猴厚侯喉吼','停廳聽庭廷艇亭挺','像想橡箱象香相向項響鄉襄享祥湘詳巷廂翔鑲餉','兔圖土突途徒吐塗屠凸禿','八巴把爸吧罷拔壩霸粑跋扒灞','公工共功宮供攻貢拱恭弓鞏躬汞','六溜流留劉柳瘤硫琉瀏榴','再在載災仔宰栽哉','冬動懂東洞董凍棟侗','冰病餅並兵秉柄稟丙炳','冷愣稜','到道導倒島刀盜稻蹈搗','包堡報寶抱保爆暴胞薄飽豹鮑孢','北杯背貝被備輩倍悲碑卑陂','匙十室市師是時濕獅視事實使石世式史始士示勢施失食試識似適詩釋屍溼侍氏飾拾駛蝕誓逝鍦仕矢','卡咖喀','去區取曲趣趨屈驅渠娶軀衢粬闃','友有游郵又由遊右優油尤幼憂猶悠幽誘哊佑','叔數書樹舒術屬輸述熟束署殊疏樞鼠蜀蔬豎淑暑薯恕梳庶曙抒','叫教腳蕉交較角焦膠郊椒轎嬌剿繳攪驕礁笅澆絞窖','可客課顆科克刻殼柯渴咳磕棵','吃尺齒持池赤遲馳斥翅恥痴湁嗤','名明命鳴銘冥','和喝合河何核荷赫賀鶴盒呵褐禾','哪拿那納娜鈉吶','哭褲苦庫枯酷窟','唱常場昌廠腸償嘗暢倡敞','問文聞溫穩紋吻','啡飛非費廢肥鐨菲妃肺匪沸斐','喜息洗西系席細習希吸戲析襲稀悉惜熙錫溪浠禧媳夕犧隙昔嘻膝鎴晰羲烯徙','嗎媽馬麻碼罵嘛瑪榪','嘴最罪醉','四司斯死思私絲寺祀肆飼嗣廝撕','回會灰揮匯毀恢繪輝惠徽慧悔賄諱暉','國果過郭鍋裹堝','園遠院員原元源願圓袁緣援怨垸冤淵苑垣猿沅','坐座昨作做左佐琢','塊快筷','壞懷淮槐','壯裝狀莊撞妝樁','外歪','多朵奪躲舵墮垜跺','大打達答搭韃','天田添甜填','太臺態泰抬胎汰苔','套討桃逃陶萄濤掏淘滔','奶乃耐奈','好號毫豪耗浩灝郝鎬蒿','妹沒美每梅媒煤眉枚黴酶媚魅嵋玫昧','子字紫自資姊滋諮姿茲緇梓','孩還海害亥駭','學血雪穴削薛','安案按暗岸氨俺庵鞍胺','家加價架假甲嘉佳駕賈夾嫁頰鎵鉀迦稼','察差茶查插叉詫杈岔','對隊堆兌','小校笑消效銷孝曉蕭肖嘯硝傚瀟宵逍囂','少燒紹稍哨梢邵苕','局橘據舉具居句劇巨距聚拒俱懼矩炬拘菊咀駒','山扇善閃陝珊衫擅杉繕膳','帽毛貓貿冒貌矛茅茂','年念拈碾','幾機計記雞級及己基濟技集即際積極紀擊急繼輯激既季吉跡劑績疾祭忌籍寄脊肌擠稷寂飢冀戟圾妓稽棘藉緝磯羈','床窗創闖','店電點典殿顛奠甸墊澱滇佃','廚出處除初楚礎觸儲畜岀傗','張長章掌障丈漲仗帳杖賬脹璋彰漳','強槍牆搶腔羌','很恨狠痕','得的德','從聰叢匆蔥璁','心新信辛薪欣芯鋅','忘王往網望亡汪旺妄枉','忙茫芒盲莽','愛矮埃礙癌艾哀挨唉哎','慢滿曼漫蠻瞞','成程城稱承乘呈誠懲撐丞澄橙','我握窩臥沃渦斡','戴袋代帶待呆貸逮岱歹怠','戶虎護湖乎胡呼忽互狐糊滬鍙壺弧瑚葫唬','房方放防訪紡仿芳坊妨肪','手瘦首受收守授售壽獸鏉','找照招召趙詔兆昭罩爪沼釗肇','披皮批匹闢疲脾屁劈僻','捷解結接界節階街介屆姐借截皆戒傑揭潔劫竭','旁胖龐','早造遭藻糟棗燥鑿灶躁噪','星行性形型興姓刑幸醒杏腥邢','春純唇醇淳蠢','晚灣玩碗萬完彎頑宛挽腕丸皖婉烷','月約越曰嶽躍閱悅瀹粵閲','朋碰彭捧蓬鵬棚膨烹篷砰','服父府復夫副富負福婦附佛付幅伏符腹浮腐輔撫扶赴賦傅覆俘膚咐輻芙弗甫俯縛拂斧鍑釜敷腑袱阜','本奔錛苯笨','枝汁治直知紙隻之只制至指職質值支織志置致止執植智殖址旨脂秩擲肢侄芝滯幟芷','桌捉卓灼濁','條跳挑','棒邦幫浜榜鎊膀綁傍','樣洋陽央楊養揚羊氧仰鍚癢','歡環換緩患喚幻浣煥寰桓宦','母目木墓畝幕牧姆慕穆募暮沐牡拇睦','比筆鼻必畢幣閉避壁臂逼彼碧陛弊蔽鄙璧婢斃弼庇匕敝','水睡誰稅','沙殺砂傻啥紗廈剎莎煞魦','泳用永擁勇湧庸傭雍傛','派排牌拍','浴育雨魚於與語餘域玉預遇御予欲譽宇愈漁羽豫獄鬱輿裕瑜俞愚娛喻籲寓諭嶼愉渝淤隅禹逾虞芋','淋林臨鄰磷霖鱗琳凜','淨睛警鏡靜經京精境景竟驚荊徑競敬晶井靖頸莖','湯糖堂唐倘躺塘趟燙膛','漢含韓寒汗喊函屽旱罕翰涵憾悍撼','火或活獲貨夥霍禍惑佸鈥豁','熊兄雄胸兇匈洶','熱惹','營英應影迎硬映盈贏鷹嬰穎瀛郢蠅','爬怕帕啪','片偏篇騙','牙鴨亞壓雅呀衙押丫崖啞鴉涯芽訝','牛紐扭','狗構夠購溝勾鉤','現先縣線顯限鮮險獻仙憲陷閒賢鹹纖弦腺銜嫌掀羨嫻','球秋求丘裘囚','理裡力立利歷李離例禮麗黎隸厲粒勵吏釐璃哩梨慄犁莉蠡','生聲省勝升盛聖剩牲繩','男難南喃楠','畫花話化華劃滑譁樺','發髮法罰乏伐閥','白百敗拜擺柏','看刊堪砍勘坎','真鎮陣針震珍振診偵圳禎貞朕枕斟','眼顏言研嚴演驗沿巖煙延鹽堰燕炎掩宴豔咽厭簷衍雁焰閻嫣彥焉淹','短段斷端鍛緞','空控孔恐','穿船傳川串喘','站戰展佔斬粘盞瞻沾詹嶄湛綻','箏政正爭整證徵症鄭蒸掙睜怔錚','籃藍蘭覽攔爛欄濫懶攬瀾纜','粉分份紛奮憤氛芬吩墳焚糞酚','糕高告搞稿膏皋誥','紅洪宏鴻轟哄虹烘弘','累類雷勒淚壘','綠律率旅慮呂履屢氯鋁驢濾閭縷','老勞牢撈姥','肚讀度獨毒督渡杜賭堵睹','腦鬧惱撓瑙','腿推退','臉聯連練蓮鏈煉戀憐廉簾斂濂','色瑟澀','薩撒灑','蘋平評憑瓶屏萍坪','蛋但單彈擔丹淡膽旦誕耽氮','蜂風封豐峰奉鋒鳳縫瘋馮逢諷綘','蜜米密秘迷彌泌麋覓謎','裙群','襪瓦娃挖哇窪蛙嗗','要鑰藥搖腰咬邀妖耀遙瑤姚餚窯謠','親侵秦勤琴欽笉擒禽寢','覺決絕掘爵訣厥嚼','說碩','請情清青輕慶傾頃殑氫卿晴','諾挪糯','變邊便編遍辯辨鞭扁匾貶卞辮','貴規歸鬼桂跪軌櫃硅龜圭瑰詭','買賣脈麥埋邁','賽塞','走奏鄒','超朝潮炒抄吵巢嘲鈔','跑炮泡拋袍','車撤徹扯','轉專磚撰賺','送宋松訟頌誦聳嵩','這者折哲浙遮蔗','運雲允暈鄖孕韻蘊勻','都鬥豆抖陡兜竇逗','開凱慨','關館管官觀冠貫慣灌棺罐','阿啊','雙霜爽','露路陸錄魯鹿盧爐蘆祿虜麓廬滷臚碌鐪','面麵免棉綿眠沔勉緬','音因引銀印陰隱飲殷吟姻尹淫諲蔭','頭投透偷','飯反範犯翻繁凡泛番煩返販樊帆藩勫蕃','餐參殘慘蠶燦慚','餓額鄂俄惡鵝娥峨厄遏鍔萼','髒葬','體提題替梯踢蹄惕鍗','鳥尿','麼么','黃皇荒慌晃煌凰惶恍謊','黑嘿','乾干甘肝敢感趕幹'];
@@ -192,16 +208,17 @@ window.ZHP = window.ZHP || (() => {
   const zhTones = p => { const a = [...String(p || '')], at = a.map((c, i) => (zhM[c] ? i : -1)).filter(i => i >= 0), i = at.length ? at[Math.floor(Math.random() * at.length)] : a.findIndex(c => zhV[c]); if (i < 0) return null; const [v, t] = zhM[a[i]] || [a[i], 4];
     const o = [0, 1, 2, 3].filter(k => k !== t).map(k => a.map((c, j) => (j === i ? zhV[v][k] : c)).join('')).sort(() => Math.random() - .5).slice(0, 3); return [...o, String(p)].sort(() => Math.random() - .5); };
   { const st = document.createElement('style'); st.textContent = 'ruby{ruby-position:over}.zh-g{white-space:nowrap;display:inline-block}body #cnrWord:has(.fw.han){font-size:38px;line-height:1.25}body #cnrKk .tnp{font-size:38px;line-height:1.25}#spW#spW#spW .sp-w.hz b,#spW#spW#spW .sp-w.hz>span{font-size:27px!important;line-height:1.25!important}#spW#spW#spW .sp-w.hz>span span{font-size:inherit!important;line-height:inherit!important}#cnrList .tm-map .tm-n small:has(.zw){-webkit-line-clamp:unset;display:block;overflow:visible;font-size:14px;max-width:210px}.pr-word.pr-tnq{display:flex;align-items:flex-end;justify-content:center;min-height:2.75em;margin-top:0;font-size:34px}@media(max-width:700px){.pr-word.pr-tnq{margin-top:.8em;font-size:32px}}.zw{margin:0 .08em}.zh-g ruby,.zw{line-height:1.3}'; document.head.appendChild(st); }
-  const fwToks = t => HANR.test(t || '') ? zhToks(String(t)).map(([w, p]) => [w, HANR.test(w) ? w : '', p]) : (String(t || '').match(/[\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+/gu) || []).map(x => [x, /\p{L}/u.test(x) ? x.toLowerCase() : '']);
-  const fwWords = t => spkFg && FW[spkFg].han ? [...String(t || '').replace(/1/g, '一').replace(/2/g, '二')].filter(c => HANR.test(c)) : fwToks(t).filter(x => x[1]).map(x => x[1].replace(/ß/g, 'ss').replace(/[’']/g, ''));
+  const fwToks = t => JAR.test(t || '') ? jaToks(t).map(([w, k, r]) => [w, r ? w : '', r]) : HANR.test(t || '') ? zhToks(String(t)).map(([w, p]) => [w, HANR.test(w) ? w : '', p]) : (String(t || '').match(/[\p{L}\p{N}’'-]+|[^\p{L}\p{N}’'-]+/gu) || []).map(x => [x, /\p{L}/u.test(x) ? x.toLowerCase() : '']);
+  const fwWords = t => spkFg && FW[spkFg].ja ? jaKana(t) : spkFg && FW[spkFg].han ? [...String(t || '').replace(/1/g, '一').replace(/2/g, '二')].filter(c => HANR.test(c)) : fwToks(t).filter(x => x[1]).map(x => x[1].replace(/ß/g, 'ss').replace(/[’']/g, ''));
   const fwEx = (t, f, tag) => {   // 例句：這個字（句子裡的寫法 f）標出來
+    if (JAR.test(t || '')) { let n = 0; return jaHtml(t, (w, r) => (w === f && !n++ ? `<${tag}>${r(esc(w))}</${tag}>` : r(esc(w)))); }
     if (HANR.test(t || '')) { let n = 0; return zhHtml(t, (w, r) => (w === f && !n++ ? `<${tag}>${r(esc(w))}</${tag}>` : r(esc(w)))); }
     t = String(t || ''); const i = f ? t.search(new RegExp('(^|[^\\p{L}])' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u')) : -1, j = i < 0 ? -1 : t.indexOf(f, i);
     return j < 0 ? esc(t) : `${esc(t.slice(0, j))}<${tag}>${esc(f)}</${tag}>${esc(t.slice(j + f.length))}`; };
   let spkFg = '';   // 現在跟讀的短文是哪個外語字庫（空的＝英文）
   const _fwD = new WeakSet();
   const fwDeck = D => { for (const k in FW) { const d = D[k]; if (!d) continue; const en = fwMean(k) === 'en'; if (en) d.name = d.name.replace('－中', '－英'); if (en && d.words && d.words.length && !_fwD.has(d.words)) { _fwD.add(d.words); for (const x of d.words) { x.zh = x.en || x.zh; x.exzh = x.exen || x.exzh; } } } return D; };
-  const fwMap = (id, x) => { const k = fwSid(id); for (const t in x.tk || {}) zhAdd(t, x.tk[t]); if (!k || fwMean(k) !== 'en') return x;   // 德－英：短文的翻譯、題目換成英文
+  const fwMap = (id, x) => { const k = fwSid(id); for (const o of [x.tk, x.lx]) for (const t in o || {}) (k && FW[k].ja ? jaAdd : zhAdd)(t, o[t]); if (!k || fwMean(k) !== 'en') return x;   // 德－英：短文的翻譯、題目換成英文
     const y = { ...x, z: x.ze || x.z, tz: x.te || x.tz };
     if (x.sh) y.sh = { ...x.sh, s: x.sh.s.map(a => { a = [...a]; if (a[8]) a[4] = a[8]; return a; }) };
     if (x.pt && x.pte) y.pt = x.pt.map((a, i) => [a[0], x.pte[i] || a[1]]);
@@ -211,8 +228,8 @@ window.ZHP = window.ZHP || (() => {
   const PL_DS = { flash: '看單字、聽發音和例句，不用作答', quick: '單字快快看過一輪，不用作答', pick: '看中文、聽發音，選出英文單字', zh: '看英文單字、聽發音，選出中文意思', listen: '看中文、聽發音，選出英文單字', big: '輪到這一步時，把所有組的字併在一起，一次煉完', vowel: '看中文、聽發音，填上缺的母音 aeiou', cons: '看中文、聽發音，填上缺的子音', spelleasy: '看中文、聽發音，一個字母一個字母拼出來', duel: '打字對戰遊戲：聽發音，把單字打出來', spell: '看例句，把缺的單字填進去' };
   const plDs = (m, k) => { const F = FW[k]; if (!F) return m === 'listen' ? '小遊戲：把單字和中文意思配成一對，每一組自己練' : PL_DS[m]; if (!F.han) return fwLb(PL_DS[m], k); const r = ZHT.isZy() ? '注音' : '拼音';
     return { flash: `看中文字和${r}，聽發音和例句，不用作答`, quick: `中文字和${r}快快看過一輪，不用作答`, zh: `看中文字和${r}，選出英文意思`, listen: `看英文、聽發音，選出中文字（每個選項都有${r}）`, vowel: '聽發音，選出對的聲調' }[m]; };
-  const fwNear = {}; for (const k in FW) fwNear[k] = FW[k].near.split(';').map(x => x.split(',').map(y => y + '\u200b'));
-  window.CNR_F = { han: w => { const e = fwX(w); return !!(e && FW[e.k].han); }, bare: w => { const e = fwX(w); return `<ruby class="zw">${esc(e.x.c)}<rt>${ZHT.bare(e.x.kk)}</rt></ruby>`; }, r: (w, k) => { const e = fwX(w); return e && FW[e.k].han ? fwR(w, '') : ''; }, pin: w => (HANR.test(w || '') ? ZHT : null), tones: w => { const e = fwX(w); return e && FW[e.k].han ? zhTones(e.x.kk) : null; }, near: (a, b) => isF(a) && isF(b) && Object.values(fwNear).some(L => L.some(g => g.includes(a) && g.includes(b))), is: isF, ex: fwEx, lb: (t, w) => { const e = fwX(w); return e ? fwLb(t, e.k) : t; } };
+  const fwNear = {}; for (const k in FW) fwNear[k] = FW[k].near.split(';').map(x => x.split(',').map(y => y + (FW[k].ja ? '\u2060' : '') + '\u200b'));
+  window.CNR_F = { han: w => { const e = fwX(w); return !!(e && (FW[e.k].han || FW[e.k].ja)); }, bare: w => { const e = fwX(w); return `<ruby class="zw">${esc(e.x.c)}<rt>${ZHT.bare(e.x.kk)}</rt></ruby>`; }, r: (w, k) => { const e = fwX(w); return e && (FW[e.k].han || FW[e.k].ja) ? fwR(w, '') : ''; }, pin: w => (HANR.test(w || '') ? ZHT : null), tones: w => { const e = fwX(w); return e && FW[e.k].han ? zhTones(e.x.kk) : null; }, near: (a, b) => isF(a) && isF(b) && Object.values(fwNear).some(L => L.some(g => g.includes(a) && g.includes(b))), is: isF, ex: fwEx, lb: (t, w) => { const e = fwX(w); return e ? fwLb(t, e.k) : t; } };
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};
     for (const d of Object.values(D)) if (d && typeof d.name === 'string') d.name = pubN(d.name.replace(/（對應(.+?)版(.*?)）/, '($1$2)'));   // DN1_20261225 使用者：「國中(翰林)」
@@ -409,7 +426,7 @@ window.ZHP = window.ZHP || (() => {
   // 國中字庫（康軒、翰林）：不用篩字，全部的字都當成選好的生字，照課每 10 個一組
   const isJH = did => /^jh/.test(did || '');
   // 照課次分組的字庫：國中（不用篩字）＋高中翰林（照課次，也可以篩字）
-  const hasLes = did => isJH(did) || /^hs[a-z]$/.test(did || '') || did === 'sup' || isEl(did) || did === 'tfb' || isSt(did);   // 托福・另一個林雨安：照小說課次（2026-12-27）   // 國小基礎字：年段＋主題（2026-12-18）   // 高中各版本分課字庫（hsa、hsb…）也照課次（2026-12-18）
+  const hasLes = did => isJH(did) || /^hs[a-z]$/.test(did || '') || did === 'sup' || did === 'jps' || isEl(did) || did === 'tfb' || isSt(did);   // 托福・另一個林雨安：照小說課次（2026-12-27）   // 國小基礎字：年段＋主題（2026-12-18）   // 高中各版本分課字庫（hsa、hsb…）也照課次（2026-12-18）
   // 內建字庫（國中、托福、雅思…）都照字庫順序先分好組，點了就背；國中照課次，其他每 50 字一段
   const isFix = did => !!did;
   const EX_PER = 50;
@@ -463,8 +480,9 @@ window.ZHP = window.ZHP || (() => {
   const LM_JK = /*JKSHORT_20261227 國中新課文（舊短文還在「閱讀」）*/{"jhk|七上 第 1 課":"jkshort_7a_l01","jhk|七上 第 2 課":"jkshort_7a_l02"}/*JKe*/;
   for (const k in LM_JK) { const [n, g] = LM_JT[k].split('#'); if (+n === 3) LM_JTH[k] = LM_JK[k] + '#' + g.replace(/\//g, '~'); }   // 分組照舊，只換課文
   Object.assign(LM_JTH, /*STDK_20261227 雅思、多益故事*/{"sti|卷1 第 1 課":"ieshort_v1_l01#1:ad~london~first-rate~savings~exactly~obviously~currently~regulations~lost~immediately;2:fourth~slowly~darkness~completely~stripes~definitely~suddenly~unusual~contents~clearly;3:directly~extremely~gently~thanks~truly~certainly~quickly~unfortunately~merely~heavily;4:possibly~old-fashioned~generally~amazing~fully~basically~rarely~slightly~absolutely~scotland;5:relatively~gradually~precisely~french~neighbour~england~anymore~entirely~unable~recently","sti|卷1 第 2 課":"ieshort_v1_l02#1:previously~colleagues~apparently~eventually~working~closely~writing~unlike~warning~living;2:experiments~lab~low-risk~russian~italian~similarly~spanish~statistics~findings~easily;3:chairman~perfectly~colour~personally~organisation~surely~opportunities~benefits~training~achievement;4:theatre~opening~clients~elite~senate~counter-offer~buyer~profits~illegal~essentially;5:naturally~literally~totally~hearing~thinking~constantly~recognise~quietly~virtually~originally","sti|卷1 第 3 課":"ieshort_v1_l03#1:ireland~bible~britain~metre~approximately~killer~emergencies~increasing~strongly~rapidly;2:according~documents~broken~concerned~regularly~above-mentioned~unknown~reading~bristol~retirement;3:parking~facilities~christian~residents~dining-room~africa~asia~occasionally~fishing~fifth;4:criteria~properly~limited~typically~specifically~muscles~pant~realise~deeply~united;5:tourists~chips~canadian~entertainment~shopping~spending~buck~advertising~newly~threats","sti|卷1 第 4 課":"ieshort_v1_l04#1:self-access~centre~teaching~cambridge~programme~existing~graduates~issues~unlikely~priorities;2:complicated~investigators~testimony~co-operation~prosecutor~options~assessment~necessarily~self-defense~proceeding;3:frequently~mainly~increasingly~europe~ought~illness~surprising~crops~products~australia;4:maker~equipment~techniques~reader~catholic~elements~primarily~european~latin~finding;5:readers~locations~self-discipline~suggestions~ultimately~planning~objectives~risks~terms~water-proof","sti|卷1 第 5 課":"ieshort_v1_l05#1:york~rome~berlin~spain~germany~italy~france~birmingham~african~professions;2:normally~awareness~purest~trends~soviet~advantages~developing~understanding~resources~effectively;3:organise~british~volunteers~dining~marketing~widely~indian~respondents~irish~olympic;4:households~agencies~institutions~investment~states~participants~disputes~loans~rating~spokesman;5:canada~russia~involved~german~establishment~earnings~sales~grants~hunting","sto|卷1 第 1 課":"toshort_v1_l01#1:laptop~impatient~homeless~lifestyle~daytime~receptionist~unused~comfortably~silently~doorman;2:euro~intern~internship~fortunately~assignment~wisely~loudly~unemployed~officially;3:cordless~trainee~unnecessary~taker~conditioner~tablecloth~unattended~unpleasant~sedan~smoothly;4:honestly~storeroom~footwear~copier~mini~headphones~skateboard~inexperience~extinguisher~correctly~memo;5:baker~cleanliness~homemade~donut~timer~cookbook~diner~paycheck~overtime","sto|卷1 第 2 課":"toshort_v1_l02#1:announcer~interactive~sightsee~yen~poorly~lightweight~steadily~promptly~wristwatch;2:actively~upcoming~repeatedly~urgently~sender~overpay~smartphone~delete;3:ballroom~appetizer~mister~specially~cooler~dishwasher~sauna~attire~sewer~underground;4:sunshine~inexpensive~homeowner~unplug~uncomfortable~misplace~commonly~safely;5:explorer~disappointment~lighter~renter~housekeeping~seaside~unfamiliar~unsure","sto|卷1 第 3 課":"toshort_v1_l03#1:lunchtime~thunderstorm~shopper~newsstand~sunscreen~cheeseburger~cab~getaway~planner;2:concierge~hardworking~unpaid~unexpected~checkout~reschedule~luncheon~caller~coworker;3:flyer~audition~fitness~trainer~rider~hiker~mower~seller~irregular;4:redecorate~sticker~programmer~wireless~firefighter~e-book~spa~walkway;5:unreal~teen~deluxe~overcharge"}/*STe*/);
+  Object.assign(LM_JTH, /*ELJg*/{"elj|第 1 課":"jashort_l01#1:ぼく⁠​~は⁠​~です⁠​~男の子⁠​~猫⁠​~これ⁠​~何⁠​~卵⁠​~か⁠​~いいえ⁠​;2:見て⁠​~の⁠​~じゃありません⁠​~鳥⁠​~犬⁠​~魚⁠​~箱⁠​~ママ⁠​~この⁠​~違います⁠​;3:誰⁠​~友達⁠​~あの⁠​~人⁠​~あなた⁠​~名前⁠​~はい⁠​~いい⁠​~帽子⁠​~も⁠​"}/*ELJge*/);
   Object.assign(LM_JTH, /*HK1_20260101*/{"stc|第一冊 第 1 卷":"hkshort_v1_l01#1:first~minute~remember~away~shout~know~happen~people~forget~think;2:pond~maybe~tell~still~voice~hear~ask~win~smile~world;3:next~fun~learn~often~little~fire~hit~ring~dangerous~same","stc|第一冊 第 2 卷":"hkshort_v1_l02#1:use~way~cost~miss~news~hard~make~always~word~important;2:letter~help~never~answer~show~fast~love~change~bring~wait;3:animal~believe~keep~follow~dark~find~break~call~thing~fix;4:last~leave~hour~half~almost~need~safe~trust~move~end","stc|第一冊 第 3 卷":"hkshort_v1_l03#1:map~tonight~plan~decide~join~group~road~worry~trip~finally;2:price~beautiful~place~appear~smell~understand~meet~life~deal~sell;3:large~mud~sound~heart~pull~begin~moment~scared~lucky~terrible;4:mountain~really~easy~fight~later~steal~enough~hurt~notice~several;5:family~village~song~enjoy~meal~together~even~different~visit~power","stc|第一冊 第 4 卷":"hkshort_v1_l04#1:problem~least~idea~high~city~care~true~serious~line~poison;2:kill~die~save~plant~million~proud~sorry~special~chance~job;3:teach~report~pet~example~hide~habit~interested~shirt~finish~lesson;4:second~sure~farm~already~guess~shake~afraid~delicious~full~celebrate;5:mean~right~stay~choose~hope~rule~start~gift~soon~practice","stc|第一冊 第 5 卷":"hkshort_v1_l05#1:wall~police~picture~store~town~month~trash~popular~business~enter;2:light~pick~trouble~spend~collect~careful~part~become~clear~welcome;3:usually~pass~drop~paper~ago~house~real~difficult~wrong~low","stc|第一冊 第 6 卷":"hkshort_v1_l06#1:climb~leader~street~famous~country~history~free~birthday~party~possible;2:rise~ground~size~rest~exercise~weekend~cover~perhaps~fact~shape;3:apartment~empty~vacation~island~surprised~photo~experience~bright~grow~person;4:agree~noise~dream~health~age~ever~invite~well~wonderful~surprise;5:build~number~machine~wake~mind~dead~player~team~prize~check","stc|第二冊 第 1 卷":"hkshort_v2_l01#1:level~poor~piano~pay~rich~count~violin~quick~arrive~strange;2:bridge~truck~garbage~worker~pot~front~laugh~throw~useful~whole;3:race~explain~mistake~band~ready~theater~top~simple~lovely~cheer","stc|第二冊 第 2 卷":"hkshort_v2_l02#1:buy~knife~joy~sweet~bowl~chocolate~side~noon~boss~choice;2:comfortable~cream~excuse~owner~sale~carry~cheap~question~trick~act;3:south~lamp~honest~weak~tool~straight~attack~wind~push~actually;4:paint~hate~piece~asleep~stupid~hold~reason~lock~alone~pray;5:guy~somewhere~building~pocket~quite~mark~neck~artist~probably~third","stc|第二冊 第 3 卷":"hkshort_v2_l03#1:bake~taste~fill~candle~room~bite~floor~twice~allow~story;2:movie~actor~funny~factory~energy~earth~river~garden~sometimes~sea;3:fail~lose~wish~shine~thousand~sign~far~north~snow~hill","stc|第二冊 第 4 卷":"hkshort_v2_l04#1:able~lend~borrow~bath~course~prepare~medicine~expect~date~sports;2:afternoon~interesting~program~center~ahead~hop~block~stranger~cross~successful;3:handsome~grade~kick~copy~favorite~neighbor~pretty~lake~fat~leaf;4:travel~boat~dish~vegetable~sugar~crazy~lazy~hotel~visitor~service;5:tomato~list~clothes~foreign~language~abroad~ice~fresh~total~expensive","stc|第二冊 第 5 卷":"hkshort_v2_l05#1:burn~land~horse~roll~blow~sheep~note~information~hunt~unhappy;2:frog~hike~whale~boring~seldom~test~common~butterfly~likely~season;3:born~raise~office~museum~glass~calendar~plate~point~wife~married;4:diary~brush~cut~mouse~chart~hobby~writer~subject~knowledge~sentence;5:healthy~catch~secret~send~parent~bakery~friendly~belong~past~future","stc|第二冊 第 6 卷":"hkshort_v2_l06#1:area~feed~rain~farmer~market~balcony~holiday~treat~king~grape;2:nature~company~government~soldier~order~action~pack~helpful~space~heat;3:meeting~speaker~national~war~public~newspaper~radio~soccer~tennis~teenager;4:homework~modern~gun~interview~driver~planet~lead~mail~dictionary~safety","stc|第三冊 第 1 卷":"hkshort_v3_l01#1:everywhere~respect~seem~touch~deep~festival~lie~east~brave~decision;2:dragon~event~hang~snack~corner~fry~giant~tail~magic~shoulder;3:mile~reach~wide~middle~tie~rope~sharp~rat~toy~fool;4:lonely~type~round~comic~pair~bottom~midnight~joke~set~west","stc|第三冊 第 2 卷":"hkshort_v3_l02#1:wheel~blanket~knee~silence~ugly~polite~air~cloud~height~glad;2:slow~hug~uniform~main~couple~headache~button~pop~knock~quarter;3:circle~finger~thunder~gate~ghost~towel~screen~exciting~bat~feeling;4:tape~charge~earthquake~row~department~bell~bottle~cola~engineer~wise;5:step~forward~skin~fox~nest~dozen~insect~meaning~grass~sight","stc|第三冊 第 3 卷":"hkshort_v3_l03#1:message~video~square~prince~excellent~super~item~bill~smoke~weekday;2:net~internet~shy~camera~influence~matter~truth~topic~repeat~correct;3:thick~pipe~thirsty~storm~slim~belt~distance~rock~waste~suggest;4:pork~umbrella~bench~menu~seafood~dumpling~pumpkin~spoon~oven~yummy;5:basket~potato~dessert~lemon~honey~kiss~steak~pound~butter~wallet","stc|第三冊 第 4 卷":"hkshort_v3_l04#1:castle~furniture~church~refrigerator~blind~sir~officer~rose~queen~actress;2:hot dog~define~football~department store~sneakers~dentist~elementary school~junior high school~senior high school~download;3:mask~bow~cent~secretary~member~left~stomach~zero~present~address","stc|第三冊 第 5 卷":"hkshort_v3_l05#1:god~temple~seed~root~sand~pool~inch~shower~mosquito~difference;2:puppy~shopkeeper~waiter~waitress~hard-working~husband~housework~lawyer~businessman~clerk;3:chess~beef~boil~flu~state~convenient~yard~title~envelope~postcard","stc|第三冊 第 6 卷":"hkshort_v3_l06#1:law~workbook~blackboard~error~quiz~club~classmate~glove~social~foreigner;2:relative~vest~beard~guitar~rainbow~snowy~cheese~pleasure~doll~frank;3:reporter~file~drawer~case~string~strawberry~barbecue~mix~salt~fork;4:activity~partner~metal~angle~dot~package~peach~winner~swing~playground;5:comb~snake~poem~jog~sail~typhoon~interest~dear~wave~bank","stc|第四冊 第 1 卷":"hkshort_v4_l01#1:stairs~iron~spider~lady~adult~thief~bun~amount~gram~fair;2:create~human~meat~bone~perfect~offer~result~imagine~bean~crime;3:return~continue~lack~direction~system~beat~nearly~alive~wood~pain","stc|第四冊 第 2 卷":"hkshort_v4_l02#1:hole~support~impossible~pop music~nail~ham~degree~spot~rather~toe;2:forest~branch~bug~turtle~rare~centimeter~natural~environment~protect~beauty;3:edge~speed~extra~single~weight~kilogram~double~pear~stone~cash","stc|第四冊 第 3 卷":"hkshort_v4_l03#1:goose~hen~wedding~traditional~serve~salad~toast~sore~dining room~couch;2:drum~noisy~soul~culture~death~peace~professor~lip~avoid~thought;3:popcorn~clap~fear~sense~blank~realize~dig~goal~private~host;4:silver~captain~flight~restroom~style~century~design~appreciate~nice-looking~central;5:court~judge~accident~hall~responsible~contract~former~manager~doubt~opinion","stc|第四冊 第 4 卷":"hkshort_v4_l04#1:sidewalk~motorcycle~scooter~local~fries~papaya~guava~watermelon~value~salesman;2:gold~pin~female~role~attention~wing~movement~scene~marry~seesaw;3:conversation~accept~independent~daily~coach~active~regular~basic~advice~improve;4:camp~picnic~gas~chopsticks~tidy~tent~necessary~army~zebra~pajamas;5:slide~wild~blood~patient~spirit~available~promise~gain~lift~unique","stc|第四冊 第 5 卷":"hkshort_v4_l05#1:cause~especially~project~chalk~notebook~population~include~glue~link~method;2:speech~mop~control~provide~produce~major~comment~record~vote~final;3:primary~education~university~similar~general~focus~throat~bored~positive~personal;4:nation~society~pressure~freedom~mass~spread~youth~success~evil~increase","stc|第四冊 第 6 卷":"hkshort_v4_l06#1:engine~tip~ant~fisherman~income~male~purpose~period~handle~memory;2:badminton~score~cousin~position~robot~oil~consider~international~station~traffic;3:airport~metro~beach~painter~stamp~medium~housewife~eve~bomb~ticket;4:film~term~coast~upload~channel~latest~review~surf~cancer~operation;5:model~negative~overweight~goat~match~direct~section~cheat~fit~search","stc|第五冊 第 1 卷":"hkshort_v5_l01#1:tower~chase~path~crowd~guard~suit~magazine~command~enemy~exist;2:maximum~steam~calm~ill~overseas~golden~limit~upper~sudden~tiny;3:hero~principal~assistant~equal~recover~roof~childhood~blame~beginning~certain","stc|第五冊 第 2 卷":"hkshort_v5_l02#1:climate~temperature~valley~priest~kingdom~false~debate~receive~toilet~shut;2:curious~rob~diamond~fancy~cotton~clever~silly~discover~fault~regret;3:anger~painful~manner~silent~sheet~forgive~tear~gentle~precious~emotion;4:brick~hammer~complain~gather~soap~measure~depend~pleased~earn~mirror;5:stream~monster~trap~horrible~desert~physics~curve~solve~ruin~sink","stc|第五冊 第 3 卷":"hkshort_v5_l03#1:ocean~cable~lightning~burst~rush~survive~shore~campus~progress~repair;2:narrow~downtown~coin~closet~entrance~ceiling~rude~ancient~corn~treasure;3:damage~complete~guide~importance~broad~effort~describe~object~tank~form;4:exam~pattern~nervous~confident~basement~ordinary~tunnel~powder~trace~woods","stc|第五冊 第 4 卷":"hkshort_v5_l04#1:bother~tube~liquid~pleasant~customer~princess~sample~bitter~talent~valuable;2:wolf~chemistry~instant~paste~pan~genius~ease~dawn~victory~distant;3:friendship~hunter~guest~refuse~seek~tradition~pollution~biology~affect~ignore;4:platform~rubber~universe~difficulty~motion~exit~pump~courage~shoot~tongue;5:beer~instrument~jazz~humor~express~praise~generous~peaceful~rent~concern","stc|第五冊 第 5 卷":"hkshort_v5_l05#1:railway~fence~usual~anywhere~base~garage~discuss~danger~fee~argue;2:print~fever~duty~cure~assume~select~lay~alike~passenger~aim;3:fantastic~dumb~apologize~hardly~remind~master~trade~deliver~wound~add;4:introduce~plain~symbol~indicate~skill~college~latter~novel~railroad~highway;5:jealous~secondary~alarm~eagle~quit~hip~angel~compare~formal~president","stc|第五冊 第 6 卷":"hkshort_v5_l06#1:board~broadcast~custom~pile~desire~principle~character~hire~album~develop;2:turkey~parking lot~soft drink~men's room~women's room~journalist~drama~cancel~golf~current;3:discussion~intelligent~carpet~flag~minor~invitation~gentleman~scientist~electric~succeed;4:airlines~mall~strike~production~cage~credit card~jam~pepper~decrease~classical","stc|第六冊 第 1 卷":"hkshort_v6_l01#1:pale~hunger~bark~frighten~altogether~scarf~emphasize~crowded~yell~disappear;2:puzzle~kilometer~sleepy~worm~admire~selfish~impolite~flashlight~pillow~naughty;3:minus~wrist~snowman~freezing~detect~greet~servant~satisfy~punish~arrange","stc|第六冊 第 2 卷":"hkshort_v6_l02#1:behave~advise~pause~obey~sincere~armchair~cereal~ketchup~foolish~nod;2:omit~humble~cruel~interrupt~carrot~lettuce~cabbage~insist~upstairs~honesty;3:flour~loaf~inspire~musician~flute~sailor~barber~kitten~balloon~supper;4:freezer~buffet~greedy~vendor~mechanic~kindergarten~pigeon~subway~raincoat~swallow;5:stomachache~diet~waterfall~colorful~swan~ox~donkey~goodness~kangaroo~spaghetti","stc|第六冊 第 3 卷":"hkshort_v6_l03#1:tofu~lamb~onion~shrimp~soy sauce~crab~vinegar~doughnut~pineapple~nut;2:mango~teapot~lid~wok~slippers~parrot~ink~thumb~marvelous~fashionable;3:mat~vocabulary~textbook~aloud~scenery~dishonest~confuse~snail~childish~foggy;4:earrings~reject~terrific~handkerchief~semester~drugstore~blouse~necklace~envy~advertisement","stc|第六冊 第 4 卷":"hkshort_v6_l04#1:cough~ambulance~elect~contact lens~diligent~geography~triangle~crayon~careless~underline;2:printer~stationery~cartoon~bundle~backpack~locker~convenience store~overpass~underpass~slice;3:air conditioner~stormy~dizzy~bucket~cowboy~lick~straw~meter~elder~chubby;4:beginner~tangerine~swimsuit~volleyball~frisbee~helicopter~humid~homesick~embarrass~pronounce;5:soda~divide~skinny~sweep~cockroach~trousers~loser~ankle~bathe~brunch","stc|第六冊 第 5 卷":"hkshort_v6_l05#1:burger~microwave~rectangle~recycle~curtain~hippo~heater~needle~liter~employ;2:waist~cafeteria~napkin~chin~toothache~talkative~saucer~considerate~downstairs~skillful;3:gesture~energetic~bowling~tub~panda~jeep~flat tire~pollute~invent~babysitter;4:ski~skate~deer~alphabet~stove~hanger~backward~shark~pardon~sour;5:shelf~purse~magician~faucet~fog~dolphin~underwear~dial~sneaky~rub","stc|第六冊 第 6 卷":"hkshort_v6_l06#1:nephew~niece~toothbrush~absent~softball~diplomat~roller skate~grandson~granddaughter~stingy;2:trumpet~hairdresser~haircut~dodge ball~humorous~deaf~slender~decorate~revise~dresser;3:dinosaur~koala~bookcase~bless~childlike~lantern~congratulation~excite~dryer"}/*HKe*/);
-  const lmBar = id => /^(tfshort|elshort|deshort|zhshort|jkshort|jnshort|ieshort|toshort|hkshort)_/.test(id);   // TFSHORT_20261226
+  const lmBar = id => /^(tfshort|elshort|deshort|zhshort|jashort|jkshort|jnshort|ieshort|toshort|hkshort)_/.test(id);   // TFSHORT_20261226
   const lmStHs = id => /short_/.test(id), lmStCh = id => (lmStHs(id) ? id : 'anim_' + id), lmStDir = id => (lmStHs(id) ? 'hs' : 'anim');
   const _jt = {}, lmRe = R => +(R || {}).r >= Date.UTC(2026, 11, 24, 16);   // lmRe：新路線上線以後才按「再走一次」的；以前重走過的課照樣算走完
   function lmJT(d, l) {
@@ -916,7 +934,7 @@ window.ZHP = window.ZHP || (() => {
         <div class="dk-ws">${ws.map(x => `<span class="dk-w ${mine.has(x.w) ? 'in' : kn[x.w] || (x.j && jw[x.j]) ? 'kn' : ''}" data-w="${esc(x.w)}">${x.v ? '🎬' : ''}${esc(x.w)}<small data-noui>${esc(String(x.zh || '').split(/[；;,，]/)[0])}</small></span>`).join('')}</div></details>`).join('')}</div>`;
   }
   // 字庫選單由簡單到難（2026-12-14 使用者）：國中 → 高中 → 多益 → 托福 → 雅思 → GRE
-  const DECK_ORDER = ['ele', 'eld', 'elz', 'cap', 'stc', 'jhk', 'jhh', 'jhn', 'ceec', 'hsh', 'hsj', 'hsa', 'hsb', 'hsc', 'hsg', 'hst', 'hsv', 'hsw', 'toeic', 'sto', 'toefl', 'tfb', 'ielts', 'sti', 'gre', 'sup'];   // 2026-12-19 使用者：國小基礎字最上面、補充包最下面（預設字庫還是會考，看 deckSel）   // 南一、三民、龍騰、東大：2026-12-18   // 會考（全）、學測（全）：2026-12-18
+  const DECK_ORDER = ['ele', 'eld', 'elj', 'elz', 'cap', 'stc', 'jhk', 'jhh', 'jhn', 'ceec', 'hsh', 'hsj', 'hsa', 'hsb', 'hsc', 'hsg', 'hst', 'hsv', 'hsw', 'toeic', 'sto', 'toefl', 'tfb', 'ielts', 'sti', 'gre', 'sup', 'jps'];   // 2026-12-19 使用者：國小基礎字最上面、補充包最下面（預設字庫還是會考，看 deckSel）   // 南一、三民、龍騰、東大：2026-12-18   // 會考（全）、學測（全）：2026-12-18
   const deckRank = id => { const i = DECK_ORDER.indexOf(id); return i < 0 ? 50 : i; };
   const deckSel = () => { const v = localStorage.getItem('cnnDeck') || (guideStep() || (localStorage.getItem('cnnDeck') == null && !Object.values(load().vadd || {}).some(v => !(v || {}).x)) ? 'cap' : ''); return DECKS()[v] ? v : ''; };   // 第一次來的人：預設國中會考（全），不是空的自選影片單字
   /* ---------- 補充包（2026-12-15 使用者）：sup.bin 加密，輸入密碼才解得開；解開的鑰匙記在這台（cnrSupK） ---------- */
@@ -932,7 +950,28 @@ window.ZHP = window.ZHP || (() => {
     _hyd = false; _dw = null; _aw = null; _ap = null; known = null;
     return d;
   }
-  async function supUnlock(pw) {
+  /* ELJ_20270101 第二個補充包（sup2.bin，字庫 jps）：自己的密碼；解開的鑰匙記在這台（cnrSupK2） */
+  const supN = () => ['sup', 'jps'].filter(k => DECKS()[k]), supL = () => (supN().length ? '🔒 其他補充包（要密碼）' : '🔒 補充包（要密碼）');
+  async function supLoad2(hex) {
+    const r = await fetch('sup2.bin?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('net');
+    const d = await cvDec(await supKey(hex), await r.arrayBuffer()); d.id = 'jps';
+    if (window.CNN) window.CNN.decks = { ...((window.CNN.decks) || {}), jps: d };
+    _hyd = false; _dw = null; _aw = null; _ap = null; known = null; return d;
+  }
+  async function supUnlock(pw) {   // 回傳現在要用哪一包；都不對＝空的。同一個密碼可以開兩包：兩包都進選單，再問要先背哪一包
+    const h0 = supN(), a = (await supUnlock1(pw)) ? 'sup' : '', b = await supUnlock2(pw);
+    if (!a || !b) return a || b;
+    if (h0.length === 1) return h0[0] === 'sup' ? b : a;   // 另一包早就開了：用新打開的這一包
+    return confirm('這個密碼打開了兩本，都放進字庫選單了。現在要背日文那一本嗎？（按「取消」＝先背英文那一本）') ? b : a;
+  }
+  async function supUnlock2(pw) {
+    try {
+      const base = await crypto.subtle.importKey('raw', enc8(String(pw || '').trim().toLowerCase()), 'PBKDF2', false, ['deriveBits']);
+      const hex = [...new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc8('supdeck:sup2'), iterations: 100000 }, base, 256))].map(x => x.toString(16).padStart(2, '0')).join('');
+      await supLoad2(hex); localStorage.setItem('cnrSupK2', hex); return 'jps';
+    } catch (e) { return ''; }
+  }
+  async function supUnlock1(pw) {
     try {
       pw = String(pw || '').trim().toLowerCase();   // 手機常自動把第一個字母變大寫：密碼不分大小寫
       const base = await crypto.subtle.importKey('raw', enc8(pw), 'PBKDF2', false, ['deriveBits']);
@@ -952,8 +991,13 @@ window.ZHP = window.ZHP || (() => {
       return true;
     } catch (e) { return false; }
   }
-  let supP = null;
-  function supAuto() {   // 這台解開過：一進來就載入
+  let supP = null, supP2 = null;
+  function supAuto() { return Promise.all([supAuto1(), supAuto2()]); }
+  function supAuto2() {
+    const hex = localStorage.getItem('cnrSupK2'); if (!hex || supP2 || (window.CNN && window.CNN.decks && window.CNN.decks.jps)) return supP2 || Promise.resolve();
+    supP2 = supLoad2(hex).catch(e => { if (String(e.message) === 'key') localStorage.removeItem('cnrSupK2'); supP2 = null; }); return supP2;
+  }
+  function supAuto1() {   // 這台解開過：一進來就載入
     const hex = localStorage.getItem('cnrSupK');
     if (!hex || supP || (window.CNN && window.CNN.decks && window.CNN.decks.sup)) return supP || Promise.resolve();
     supP = supLoad(hex).catch(e => { if (String(e.message) === 'key') localStorage.removeItem('cnrSupK'); supP = null; });
@@ -3089,7 +3133,7 @@ window.ZHP = window.ZHP || (() => {
   const wtLoad = d => {
     const u = OWNMP4[d.yt] || '', m = /^(.*)\/audio\/([^/?]+)\.mp3$/.exec(u); if (!m || d.wtOn || (d.sents || []).some(s => (s[6] || []).length)) return; d.wtOn = 1;
     fetch(`${m[1]}/wt/${m[2]}.json`).then(r => (r.ok ? r.json() : null)).then(x => {
-      if (!x) return; const get = (o, s) => { const a = o && o[String(s[1])], n = HAN1.test(s[3]) ? [...s[3]].filter(c => HAN1.test(c)).length : s[3].trim().split(/\s+/).length; return a && a.length === n ? a.map(c => s[1] + c / 100) : []; };
+      if (!x) return; const get = (o, s) => { const a = o && o[String(s[1])], n = HANR.test(s[3]) ? [...s[3]].filter(c => HAN1.test(c)).length : s[3].trim().split(/\s+/).length; return a && a.length === n ? a.map(c => s[1] + c / 100) : []; };
       d.sents.forEach(s => { s[6] = get(x, s); }); if (x.slow) d.wz = d.sents.map(s => { const a = get(x.slow, s); return a.length ? a : null; });
     }).catch(() => { d.wtOn = 0; });
   };
@@ -4166,7 +4210,7 @@ window.ZHP = window.ZHP || (() => {
     wtLoad(d);   // WDH1_20261227 課文每個字的秒數
     // 照空白切成一段一段（和電腦版逐字時間對應），播到哪段就 highlight
     let k = 0;
-    const fwS = fwSid(d.id), fwSent = s => FW[fwS].han ? zhHtml(s[3], (n => (w, r) => { const q = n; n += [...w].filter(c => HAN1.test(c)).length; return `<span class="cv-k" data-k="${q}">${zhW(w, r)}</span>`; })(0)) : fwSp(s, fwToks(s[3])), zhW = (w, r) => { const l = forms[w] || w, x = dict[l]; return x ? `<span class="cv-w${lesW.has(l) ? ' les' : ''}${have.has(x.w) ? ' mine' : ''}" data-l="${esc(l)}">${r(esc(w))}</span>` : r(esc(w)); }, fwSp = (s, T) => { let u = ''; return T.map(x => { const h = fwOne(s, x); u += x[0]; return x[1] ? `<span class="cv-k" data-k="${u.trim().split(/\s+/).length - 1}">${h}</span>` : h; }).join(''); }, fwOne = (s, [w, p]) => { const ph = p && (s[8] || []).find(x => x[0].toLowerCase().split(' ').includes(p)), l = ph ? ph[1].toLowerCase() : forms[p] || p, x = p && dict[l]; return x ? `<span class="cv-w${lesW.has(l) ? ' les' : ''}${have.has(x.w) ? ' mine' : ''}" data-l="${esc(l)}">${esc(w)}</span>` : esc(w); };   // ELD_20261227 句子裡變化過的字先查這一句的對照 s[8]，再查 forms
+    const fwS = fwSid(d.id), fwSent = s => FW[fwS].ja ? jaHtml(s[3], (w, r) => zhW(w, r), (i, h) => `<span class="cv-k" data-k="${i}">${h}</span>`) : FW[fwS].han ? zhHtml(s[3], (n => (w, r) => { const q = n; n += [...w].filter(c => HAN1.test(c)).length; return `<span class="cv-k" data-k="${q}">${zhW(w, r)}</span>`; })(0)) : fwSp(s, fwToks(s[3])), zhW = (w, r) => { const l = forms[w] || w, x = dict[l]; return x ? `<span class="cv-w${lesW.has(l) ? ' les' : ''}${have.has(x.w) ? ' mine' : ''}" data-l="${esc(l)}">${r(esc(w))}</span>` : r(esc(w)); }, fwSp = (s, T) => { let u = ''; return T.map(x => { const h = fwOne(s, x); u += x[0]; return x[1] ? `<span class="cv-k" data-k="${u.trim().split(/\s+/).length - 1}">${h}</span>` : h; }).join(''); }, fwOne = (s, [w, p]) => { const ph = p && (s[8] || []).find(x => x[0].toLowerCase().split(' ').includes(p)), l = ph ? ph[1].toLowerCase() : forms[p] || p, x = p && dict[l]; return x ? `<span class="cv-w${lesW.has(l) ? ' les' : ''}${have.has(x.w) ? ' mine' : ''}" data-l="${esc(l)}">${esc(w)}</span>` : esc(w); };   // ELD_20261227 句子裡變化過的字先查這一句的對照 s[8]，再查 forms
     const phOf = s => { const o = {}, t = s[3].split(/\s+/).map(x => x.toLowerCase().replace(/^[^a-z]+|[^a-z]+$/g, '')); for (const [f, w] of s[8] || []) { const q = f.toLowerCase().split(' '); for (let a = 0; a + q.length <= t.length; a++) if (q.every((x, j) => x === t[a + j])) { q.forEach((x, j) => { o[a + j] = w.toLowerCase(); }); break; } } return o; };
     const sentHtml = s => { if (fwS) return fwSent(s); const ph = phOf(s); return s[3].split(/(\s+)/).map((c, n) => ph[n / 2] && dict[ph[n / 2]] ? `<span class="cv-k" data-k="${k++}"><span class="cv-w les${have.has(ph[n / 2]) ? ' mine' : ''}" data-l="${esc(ph[n / 2])}">${esc(c)}</span></span>` : (!c || /^\s+$/.test(c)) ? esc(c) : `<span class="cv-k" data-k="${k++}">${wordHtml(c)}</span>`).join(''); };
     const draw = () => {
@@ -4620,7 +4664,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     if (!$('pcCss')) { const st = document.createElement('style'); st.id = 'pcCss'; st.textContent = PC_CSS; (document.body || document.head).appendChild(st); }
     const L = document.createElement('div'), R = document.createElement('div'); L.className = 'pc-l'; L.id = 'pcL'; R.className = 'pc-r'; R.id = 'pcR';
     const canRec = !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-    const fs0 = fwSid(d.id), LN = [fs0 === 'elz' ? '中文' : fs0 === 'eld' ? '德文' : '英文', fs0 && fwMean(fs0) === 'en' ? '英文' : '中文'];
+    const fs0 = fwSid(d.id), LN = [fs0 === 'elz' ? '中文' : fs0 === 'eld' ? '德文' : fs0 === 'elj' ? '日文' : '英文', fs0 && fwMean(fs0) === 'en' ? '英文' : '中文'];
     R.innerHTML = `<div class="pc-c pc-now" id="pcNow"><div class="pc-row pc-h"><label><input type="checkbox" id="pcEn" checked> ${LN[0]}</label><label><input type="checkbox" id="pcZh" checked> ${LN[1]}</label><button type="button" class="pb" data-c="fs-" title="字小一點">A−</button><button type="button" class="pb" data-c="fs+" title="字大一點">A+</button><span id="pcPos"></span><button type="button" class="pb pc-sp" data-c="star">☆ 收藏</button><button type="button" class="pb" data-c="rev">⟳ 待複習</button></div><div class="cv-s" id="pcS"></div></div>
       <div class="pc-c"><div class="pc-row"><button type="button" class="pb" data-c="prev" title="上一句（鍵盤 ←）">⏮ 上一句</button><button type="button" class="pb pr" data-c="play" title="播放或暫停（空白鍵）">▶ 播放</button><button type="button" class="pb" data-c="next" title="下一句（鍵盤 →）">下一句 ⏭</button><button type="button" class="pb" data-c="again" title="這一句從頭再播一次">↺ 重播</button><button type="button" class="pb" data-c="loop" data-lp="0" title="這句念 3 次">🔁 念 3 次</button></div>
         <div class="pc-t"><span id="pcT0">0.0</span><input type="range" id="pcRg" min="0" max="1" step="0.01" value="0" aria-label="這一句的進度"><span id="pcT1"></span><button type="button" class="pb pc-spd" data-c="spd">速度 1×</button><button type="button" class="pb" data-c="cont" title="關掉的話，念完一句就停"></button></div></div>
@@ -4793,7 +4837,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   const spkGrp = (d, ids, ws) => { const a = (ws || []).map(x => ids.filter(i => spkHas(d, i, x))).filter(g => g.length); return a.length ? a : ids.map(i => [i]); };
   const spkAll = (G, a) => G.every(g => g.some(i => a.includes(i)));
   function spkPick(d, ids, ws) {
-    const len = i => { const t = String(d.sents[i][3]), h = (t.match(/[\u4e00-\u9fff]/g) || []).length, n = h ? h / 1.5 : t.split(/\s+/).filter(Boolean).length; return n < 3 ? 6 : n; };   // 太短的（Oh!）不特別優先
+    const len = i => { const t = String(d.sents[i][3]), h = (t.match(/[\u4e00-\u9fff\u3041-\u30fa]/g) || []).length, n = h ? h / 1.5 : t.split(/\s+/).filter(Boolean).length; return n < 3 ? 6 : n; };   // 太短的（Oh!）不特別優先
     // WSP2_20270101 使用者「幾個字就念幾句」：一個字配一句自己的（短的先挑，不夠配就讓別的字換一句）；真的只出現在同一句的字才共用那一句
     const left = (ws || []).map(x => ids.filter(i => spkHas(d, i, x)).sort((a, b) => len(a) - len(b))).filter(a => a.length); if (!left.length) return ids.slice();
     const own = new Map(), put = (k, seen) => { for (const i of left[k]) { if (seen.has(i)) continue; seen.add(i); if (!own.has(i) || put(own.get(i), seen)) { own.set(i, k); return true; } } return false; };
@@ -4860,6 +4904,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     const pcH = (i, hit, live) => { const q = o.pc && o.pc(); if (!q) return; const han = !!(spkFg && FW[spkFg].han); let n = 0; q.hit(i, !hit ? [] : han ? hit : d.sents[i][3].split(/\s+/).filter(Boolean).map(c => { const m = spkWords(c).length; if (!m) return null; const r = hit.slice(n, n + m).every(Boolean); n += m; return r; }), han, live); };   // PC1_20261227
     const enHtml = (i, hit) => {
       pcH(i, hit, !!S.live);
+      if (spkFg && FW[spkFg].ja) { let q = 0; return jaHtml(d.sents[i][3], (w, r) => { const n = jaKana(w).length, ok = !!hit && hit.slice(q, q + n).every(Boolean); q += n; return r(hit ? `<span class="${ok ? 'ok' : 'no'}">${esc(w)}</span>` : esc(w)); }); }
       if (spkFg && FW[spkFg].han) { let q = 0; return zhHtml(d.sents[i][3], (w, r) => r([...w].map(c => (hit ? `<span class="${hit[q++] ? 'ok' : 'no'}">${esc(c)}</span>` : esc(c))).join(''))); }
       if (!hit) return esc(d.sents[i][3]);
       // 把原句的字和比對結果對起來：照順序，每個原句字展開後對到的字都有說到才算綠
@@ -4894,7 +4939,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     const kAt = () => sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0;   // 上次念到的那一句
     const who = i => d.sents[i][7] ? `<div class="spk-who">${esc(d.sents[i][7])}</div>` : '';
     const fewT = () => skip ? '<div class="spk-st">只念有新單字的句子</div>' : few ? '<div class="spk-st">只念有新單字的句子。想聽整篇，按「聽讀」</div>' : '';
-    const intro = () => (hgSettle(), show(/^(sh_(el|de|zh)|st_hk)short/.test(id) ? `<div class="spk-st" style="font-size:22px"><b>🎤 聽一句，念一句</b></div>${fewT()}
+    const intro = () => (hgSettle(), show(/^(sh_(el|de|zh|ja)|st_hk)short/.test(id) ? `<div class="spk-st" style="font-size:22px"><b>🎤 聽一句，念一句</b></div>${fewT()}
       <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始說讀</button><button data-s="watch">🎧 改成聽讀</button></div>${autoBox()}`   /* ELESIM_20261227 國小：說明只留一句 */
       : `<div class="spk-st"><b>🎤 說讀</b>：${few ? '只念有新單字的句子，播完換你念' : '每句播完換你念，念完自動下一句'}${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：念完 1 支影片算 1、只看影片或純聽讀 1 篇算 0.5，滿 ${HG_PER} 得 1 份` : ''}</div>
       <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始說讀</button><button data-s="watch">🎧 改成聽讀</button></div>${autoBox()}`), ctlHide());
@@ -5610,7 +5655,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
     if (document.getElementById('psPage')) return;
     psCss(); psSeen();
     if (!psTab) { let d = ''; try { d = (lmSt().lmap.cur || {}).d || localStorage.getItem('cnnDeck') || ''; } catch (e) { /* */ } psTab = !d || isTbDeck(d) ? 'b' : 'g'; }
-    let fks = []; { let d = ''; try { d = localStorage.getItem('cnnDeck') || (lmSt().lmap.cur || {}).d || ''; } catch (e) { /* */ } const g = load().ngp || {}; fks = Object.keys(FW).filter(k => k === d || g[k]); if (FW[d]) psTab = d; else if (FW[psTab]) psTab = isTbDeck(d) ? 'b' : 'g'; }   // ZHP1 正在學中文／德文：先開那一頁
+    let fks = []; { let d = ''; try { d = localStorage.getItem('cnnDeck') || (lmSt().lmap.cur || {}).d || ''; } catch (e) { /* */ } const g = load().ngp || {}; fks = [...new Set(Object.keys(FW).filter(k => k === d || g[k]).map(k => FW[k].as || k))]; if (FW[d]) psTab = FW[d].as || d; else if (FW[psTab]) psTab = isTbDeck(d) ? 'b' : 'g'; }   // ZHP1 正在學中文／德文：先開那一頁
     const w = document.createElement('div'); w.className = uiEn() ? 'ps en' : 'ps'; w.id = 'psPage'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '練習模式');
     const snap = () => { const s = load(); return JSON.stringify([s.pset, s.modes, s.goal, s.rvcap, ZHT.isZy()]); }, s0 = snap();
     let sheet = null;
@@ -5622,7 +5667,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
       const s = load(), T = psShow(psTab), y = w.scrollTop, g0 = goalN(s), rc = +s.rvcap || 0;
       const G = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; if (!G.includes(g0)) G.push(g0);
       w.innerHTML = `<div class="ps-in"><div class="ps-top"><button type="button" class="ps-bk" data-x aria-label="返回">←</button><div class="ps-tt">練習模式<small>選一次，全部地方都照這個練</small></div>${LM_PIP}</div>
-        <div class="ps-h${fks.length ? ' w3' : ''}"><span><i style="font-style:normal">📖 </i>單字</span><button type="button" class="ps-rs" data-rs>還原預設</button><span class="ps-tabs">${fks.map(k => `<button type="button" data-tab="${k}" class="${psTab === k ? 'on' : ''}">${FW[k].han ? '學中文' : '學德文'}</button>`).join('')}<button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>${psUndoD && psSnap() === psUndoD.now ? '<div class="ps-un" role="status"><span>已經還原成預設設定</span><button type="button" data-un>復原</button></div>' : ''}
+        <div class="ps-h${fks.length ? ' w3' : ''}"><span><i style="font-style:normal">📖 </i>單字</span><button type="button" class="ps-rs" data-rs>還原預設</button><span class="ps-tabs">${fks.map(k => `<button type="button" data-tab="${k}" class="${psTab === k ? 'on' : ''}">${FW[k].han ? '學中文' : FW[k].ja ? '學日文' : '學德文'}</button>`).join('')}<button type="button" data-tab="b" class="${psTab === 'b' ? 'on' : ''}">課本</button><button type="button" data-tab="g" class="${psTab === 'g' ? 'on' : ''}">會考・托福・其他</button></span></div>${psUndoD && psSnap() === psUndoD.now ? '<div class="ps-un" role="status"><span>已經還原成預設設定</span><button type="button" data-un>復原</button></div>' : ''}
         <div class="ps-card">${PS_DAYS.map((d, i) => `<button type="button" class="ps-row" data-d="${i + 1}"><b>第${i + 1}次<small>${i ? `隔 ${d - PS_DAYS[i - 1]} 天` : '背新字'}</small></b><span class="ps-cs">${T[i + 1].map(chip).join('')}</span><em>›</em></button>`).join('')}</div>
         <div class="ps-card">${FW[psTab] && FW[psTab].han ? ln('中文字上面標', pp('zy', ZHT.isZy() ? 'zy' : 'py', [['py', '拼音'], ['zy', '注音']])) : ''}
           ${ln('每天新字', `<select data-n="goal" aria-label="每天新字">${G.map(g => `<option value="${g}" ${g === g0 ? 'selected' : ''}>${g * SIZE} 字</option>`).join('')}</select>`)}
@@ -6066,7 +6111,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
       allF = jh ? tuGroups(dk, p) : p.all.filter(g => g.b.deck === dk);
       const xwA = xwGroups(dk, p), xwR = g => g.full && g.isNew;   // XW1_20261227 這個字庫的自選單字：課本的組不動，另外接在後面（沒分課的字庫：滿的先）
       allF = jh ? allF.concat(xwA) : [...xwA.filter(xwR), ...allF, ...xwA.filter(g => !xwR(g))];
-      pkCssOn(); pre = `<div class="cnr-goal cnr-deck">字庫 <button type="button" class="lm-pkb" id="cnrDeckPk"><span>${esc(!dk ? '自選影片單字' : tuDeckNm(DECKS()[dk]))}</span><i>換 ▾</i></button><select id="cnrDeck" hidden style="display:none" aria-label="字庫">${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${dkMiss(d.id) ? 'data-w="1"' : ''} ${d.id === dk ? 'selected' : ''}>${esc(dkOptTx(d))}</option>`).join('')}<option value="" ${dk ? '' : 'selected'}>自選影片單字</option>${DECKS().sup ? '' : '<option value="__sup">🔒 補充包（要密碼）</option>'}</select></div>${/^(jh[hkn]|hs[a-z])$/.test(dk || '') ? PUBNOTE : ''}`;   // 自選影片單字、補充包放最後（2026-12-18 使用者）
+      pkCssOn(); pre = `<div class="cnr-goal cnr-deck">字庫 <button type="button" class="lm-pkb" id="cnrDeckPk"><span>${esc(!dk ? '自選影片單字' : tuDeckNm(DECKS()[dk]))}</span><i>換 ▾</i></button><select id="cnrDeck" hidden style="display:none" aria-label="字庫">${deckInfo().sort((a, b) => deckRank(a.id) - deckRank(b.id)).map(d => `<option value="${esc(d.id)}" ${dkMiss(d.id) ? 'data-w="1"' : ''} ${d.id === dk ? 'selected' : ''}>${esc(dkOptTx(d))}</option>`).join('')}<option value="" ${dk ? '' : 'selected'}>自選影片單字</option>${supN().length > 1 ? '' : `<option value="__sup">${supL()}</option>`}</select></div>${/^(jh[hkn]|hs[a-z])$/.test(dk || '') ? PUBNOTE : ''}`;   // 自選影片單字、補充包放最後（2026-12-18 使用者）
       if (di && jh) {
         const allT = allF.filter(g => !g.b.xw), nL = allT.filter(g => g.learned).length;
         help = `<p class="muted small" style="margin:0">${esc(di.name)}：${di.total} 個字${isJH(dk) || (hasLes(dk) && window.SITE && SITE.own) ? '照課次排好，每課' : hasLes(dk) ? '照課次排好（課文影片裡出現的先後），每課' : `照字庫順序，每 ${EX_PER} 個字一段，每段`}分成幾組（每組最多 ${SIZE} 個），${!isJH(dk) ? '可以直接背，也可以先篩字。' : ''}選好${hasLes(dk) ? '課' : '段'}按「▶ 開始背單字」，或在「📖 全部生字」裡點哪一組就背哪一組。讀完那組就從今天開始排進「今日」。已背 <b>${nL}</b> / ${allT.length} 組。${window.SITE && SITE.own ? ((dk === 'jhh' || dk === 'hsh' || dk === 'jhk') ? '課次對應只供參考，本站與出版社無關；例句和發音都是我們自己做的。' : '') : dk === 'jhh' || dk === 'hsh' ? '🎬＝課文影片裡有這個字（登入代號後，背的時候會播影片裡那一句）。' : ''}</p>`;
@@ -6157,8 +6202,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     if (dsel) dsel.onchange = async () => {
       if (dsel.value === '__sup') {   // 補充包：輸入密碼解開（記在這台，下次不用再輸入）
         const pw = prompt('請輸入補充包的密碼');
-        if (!pw || !(await supUnlock(pw.trim()))) { if (pw) alert('密碼不對，或是網路沒連上'); dsel.value = deckSel(); return; }
-        localStorage.setItem('cnnDeck', 'sup'); showList('', 'new'); return;
+        const sk = pw && (await supUnlock(pw.trim())); if (!sk) { if (pw) alert('密碼不對，或是網路沒連上'); dsel.value = deckSel(); return; }
+        localStorage.setItem('cnnDeck', sk); showList('', 'new'); return;
       }
       localStorage.setItem('cnnDeck', dsel.value); { const v = dsel.value; ngPull(1); ngPut(v, localStorage.getItem('cnrJhLes:' + v) || localStorage.getItem('cnrPackPick2:' + v), localStorage.getItem('cnrGrpAt:' + v)); } showList('', 'new');
     };
@@ -6329,7 +6374,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     const render = () => {
       document.getElementById('cnrPk').innerHTML = ws.map(w => `<button class="pick ${off.has(w.id) ? 'known' : ''}" data-id="${w.id}">
         <span class="pk-mark">${off.has(w.id) ? '✕' : ''}</span>
-        <span class="pk-w"><b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${kkH(w.w, w.kk)}</span>` : ''}<br><span class="muted" data-noui>${esc(String(w.zh || '').split('\n')[0])}</span></span></button>`).join('');
+        <span class="pk-w"><b>${isJa(w.w) ? fwShow(w.w) : esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${kkH(w.w, w.kk)}</span>` : ''}<br><span class="muted" data-noui>${esc(String(w.zh || '').split('\n')[0])}</span></span></button>`).join('');
       const left = ws.length - off.size;
       document.getElementById('cnrPkGo').textContent = left ? `開始背這 ${left} 個字 →` : '全部劃掉，回列表';
       document.getElementById('cnrPkInfo').textContent = off.size ? (XW ? `拿掉 ${off.size} 個字` : `劃掉 ${off.size} 個太簡單的字`) : '';
@@ -6478,7 +6523,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
       const box = document.createElement('div');
       box.id = 'cnrFixBox'; box.className = 'cnr-dlg';
       box.innerHTML = `<div class="cnr-fix">
-        <div class="cnr-fix-t">「${esc(w.w)}」 <span class="muted">${w.kk ? kkH(w.w, w.kk) : ''}</span></div>
+        <div class="cnr-fix-t">「${isJa(w.w) ? fwShow(w.w) : esc(w.w)}」 <span class="muted">${w.kk ? kkH(w.w, w.kk) : ''}</span></div>
         <div class="cnr-fix-r"><button class="btn" data-p="sys">▶ 系統的聲音</button><button class="btn" data-p="tts">▶ 手機語音</button></div>
         <p class="muted small">哪裡不對？按下去就送出了，每周五早上會檢查並修好，不用再做別的事。</p>
         <div class="cnr-fix-r"><button class="btn" data-r="kk">音標不對</button><button class="btn" data-r="say">聲音不對</button></div>
@@ -6574,7 +6619,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
   }
   const eleWF = ((w) => (w && w.w === 'be' && localStorage.getItem('cnnDeck') === 'ele' ? '（am / are / is）' : ''));   // ELEBE_20261227 國小：be 在句子裡會變樣子
   function exWords(w) {
-    if (HANR.test(w.w)) return fwEx(w.ex, w.form, 'mark');
+    if (HANR.test(w.w) || isJa(w.w)) return fwEx(w.ex, w.form, 'mark');
     if (isF(w.w)) return String(fwEx(w.ex, w.form, 'mark')).split(/(\s+)/).map(t => (t.trim() ? `<span class="cnr-t">${t}</span>` : t)).join('');
     const be = eleWF(w);
     const target = (w.form || w.w).toLowerCase().replace(/[^a-z0-9']/g, '');
@@ -6639,7 +6684,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     const K = ['bell', 'cloak', 'tea', 'fire', 'stone'], J = '7a_l05 7b_l03 8a_l01 8a_l05 8b_l03', JN = '7a_l02 7b_l03 8a_l01 8a_l05 8b_l03', B = 'b1_l03 b2_l03 b3_l03 b4_l03 b5_l03', L = 'l03 l05 l07 l09 l11', C = 'ch05 ch10 ch15 ch20 ch25', S7 = '002 003 005 006 007';
     const T = { kangxuan: J, nanyi: J, hanlin: J, hanlin2: J, anim: J, jkshort: JN, jnshort: JN,
       longteng: B, longteng2: B, sanmin: B, sanmin2: 'b1_l03 b2_l03 b3_l03 b4_l03 b4_l08', hanlinsh: B, ltshort: B, hlshort: B, smshort: B, syshort: B, ddshort: B, lvshort: B, lwshort: B,
-      elshort: L, deshort: L, zhshort: L, tfshort: 'c05 c10 c15 c20 c25', ieshort: 'v1_l03 v1_l05 v2_l03 v3_l03 v4_l03', toshort: 'v1_l02 v1_l03 v2_l02 v3_l01 v3_l03',
+      elshort: L, deshort: L, zhshort: L, jashort: L, tfshort: 'c05 c10 c15 c20 c25', ieshort: 'v1_l03 v1_l05 v2_l03 v3_l03 v4_l03', toshort: 'v1_l02 v1_l03 v2_l02 v3_l01 v3_l03',
       huikao: '005 030 055 080 105', toefl: '005 020 035 050 065', tfn: C, tfn2: C, tfn3: C, sand: S7, shop: S7 };
     return ch => { const m = /^([a-z]+\d?)_(.+)$/.exec(String(ch || '')), l = m && Object.prototype.hasOwnProperty.call(T, m[1]) ? T[m[1]].split(' ') : []; return l.length ? K[l.indexOf(m[1] === 'anim' ? m[2].replace(/^[hkn]/, '') : m[2])] || '' : ''; };
   })();
@@ -6653,7 +6698,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     on() { return OWN; } /* 2026-12-21 使用者：以後閱讀都維持促銷後的給分（不再限時） */, end: '12/26（六）晚上 12 點' };
   window.NQE = NQE;
   function novelMsg(e) {
-    const nf0 = document.getElementById('novelFrame'), ownA = e.origin === 'https://wordshu.pages.dev' && !!nf0 && e.source === nf0.contentWindow && /^(anim|ltshort|hlshort|smshort|syshort|ddshort|lvshort|lwshort|elshort|deshort|zhshort|jkshort|jnshort|ieshort|toshort|hkshort)_/.test(String((e.data || {}).chapter || ''));   // RQSEG2_20261225
+    const nf0 = document.getElementById('novelFrame'), ownA = e.origin === 'https://wordshu.pages.dev' && !!nf0 && e.source === nf0.contentWindow && /^(anim|ltshort|hlshort|smshort|syshort|ddshort|lvshort|lwshort|elshort|deshort|zhshort|jashort|jkshort|jnshort|ieshort|toshort|hkshort)_/.test(String((e.data || {}).chapter || ''));   // RQSEG2_20261225
     if (e.origin !== NOVEL_URL && !ownA) return;   // 只接受小說網站（和地圖嵌的單字術短文頁）
     const RO = ownA ? e.origin : NOVEL_URL;
     if (ownA) {
@@ -6777,7 +6822,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     el.id = 'cnrPop'; el.className = 'cnr-pop';
     const surf = anchor.textContent;
     el.innerHTML = w
-      ? `<div class="cnr-pop-t"><b>${esc(w.w)}</b> <span class="muted">${w.kk ? kkH(w.w, w.kk) : ''}</span><div>${zhPos(w)}</div></div>${wtpBtn(xwS)}`
+      ? `<div class="cnr-pop-t"><b>${isJa(w.w) ? fwShow(w.w) : esc(w.w)}</b> <span class="muted">${w.kk ? kkH(w.w, w.kk) : ''}</span><div>${zhPos(w)}</div></div>${wtpBtn(xwS)}`
       : info ? `<div class="cnr-pop-t"><b>${esc(info.lem)}</b> <span class="muted">${info.kk ? kkH(info.lem, info.kk) : ''}</span><div>${esc(info.zh)}</div>
           </div>${wtpBtn(xwS)}`
       : `<div class="cnr-pop-t"><b>${esc(lemma)}</b><div class="muted small">${mine ? '已在你的生字庫（這個字沒有放上網站）' : '查不到這個字'}</div></div>`;
@@ -7013,6 +7058,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     while (alive(r)) {
       const gr = r.p.groups[r.k];
       if (gr.ids.some(id => !byId.has(id))) { if (!wcDecks) { toast('載入中…', 2500); await loadDecks(); if (!alive(r)) return; } byId = new Map(allP().map(w => [w.id, w])); }   // RSM1226
+      if (fwId(gr.ids[0]) === 'jps' && !DECKS().jps) {   // ELJ_20270101
+        await supAuto2(); if (!alive(r)) return;
+        if (!DECKS().jps) { const t = '這一組是補充包的字，這台還沒打開。到「單字」的字庫選單選「🔒 補充包」，輸入密碼就能複習'; if (r.p.lm) { toast(t, 5000); lmOpen(r.p.lm.d, r.p.lm.l); } else toList(t, 'today'); return; }
+        byId = new Map(allP().map(w => [w.id, w]));
+      }
       const wasNew = !!(gr.newIds && gr.newIds.length);
       const rvM = !wasNew && !!gr.b && !gr.b.all && !gr.b.fresh && gr.b.stage !== 1;   // 今天的複習組（練習模式預設不同）
       // rv：今天到期的複習組、而且今天還沒練完過（2026-12-21：重練、單字庫裡的舊組不算今天的組數，免得刷鑰匙拼圖）
@@ -7031,7 +7081,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
       // 國高中課本的組（2026-12-23 使用者）：沒自己設定的照第幾次換練習；自己設定的照自己的，沒拼字就補聽寫易、第 1 天認字不到 3 項就補
       const tb = !r.p.sp && tbGroup(gr, byId), tbSt = wasNew || !gr.b || gr.b.all || gr.b.fresh ? 1 : (gr.b.stage || 1);
       const fg = gr.ids.map(fwId).find(Boolean) || '';   // ELD_20261227 外語的組：只用那種語言有的練習；自己設定過的，留下有的那幾項
-      const fgPl = () => psDay(fg, tbSt) || FW[fg].plan[tbSt] || FW[fg].plan[1];   // ZHP1_20270101 照設定頁「中文」「德文」那一頁
+      const fgPl = () => psDay(FW[fg].as || fg, tbSt) || FW[fg].plan[tbSt] || FW[fg].plan[1];   // ZHP1_20270101 照設定頁「中文」「德文」那一頁
       const PL = r.p.sp ? null : fg ? fgPl() : psPlan(tb ? 'b' : 'g', tbSt), pl = !!PL;   // pl：沒自己設定練習模式 → 照第幾天的表，表上的全部做完才算（2026-12-23 使用者）
       // BP2 這一組的丹爐併進大丹爐：輪到丹爐就把今天所有要煉的字一次煉完，再回來一組一組練其他項目（看中選英…）
       let dfr = false; const bigO = pl && rv && !fg && !!gr.rv && PL.includes('listen') && !!bpOn(load())(gr.ids[0], gr.rv.k);
@@ -7757,7 +7807,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     if (last && r.gst) r.gst.sum = true;   // 這一組的結算出過了
     const card = document.querySelector('.cnr-play'), host = document.getElementById('cnrPrac');
     const raw = gr.ids.map(id => byId.get(id)).filter(Boolean), OP = (() => { try { return optPool2(raw); } catch (e) { return { list: optPool(), lv: () => null }; } })();
-    const toP = w => ({ w: w.w, c: capW(w), ...(isF(w.w) ? { sh: fwShow(w.w) } : {}), zh: w.zh, ph: w.kk ? kkS(w.w, w.kk) : '', src: w, ps: psOf(w), lv: OP.lv(w) });
+    const toP = w => ({ w: w.w, c: capW(w), ...(isF(w.w) ? { sh: fwShow(w.w) } : {}), zh: w.zh, ph: w.kk && !isJa(w.w) ? kkS(w.w, w.kk) : '', src: w, ps: psOf(w), lv: OP.lv(w) });
     const words = raw.map(toP).filter(w => !only || only.has(w.w));
     if (!words.length || !window.Practice) { if (onFinish) await onFinish(); return 'next'; }
     try { player && player.pauseVideo(); } catch (e) { /* */ }
@@ -7998,8 +8048,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
   }
   async function pkSup() {   // 補充包：輸入密碼解開（和原本的選單一樣）
     const pw = prompt('請輸入補充包的密碼');
-    if (!pw || !(await supUnlock(pw.trim()))) { if (pw) alert('密碼不對，或是網路沒連上'); return showList('', 'new'); }
-    localStorage.setItem('cnnDeck', 'sup'); showList('', 'new');
+    const sk = pw && (await supUnlock(pw.trim())); if (!sk) { if (pw) alert('密碼不對，或是網路沒連上'); return showList('', 'new'); }
+    localStorage.setItem('cnnDeck', sk); showList('', 'new');
   }
   function pkFin2(d, l) {   // d：字庫（tfn3＝托福普通版的地圖）；l：課（沒有就空的）
     const ok = pkNew(1); localStorage.setItem('cnrPk', ymd());   // 等的時候雲端存檔進來了：照他原本的
@@ -8024,11 +8074,11 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
       <button type="button" class="lkp-r${C && pkLv(C.d) === 'oth' ? ' now' : ''}" data-k="oth"><span>其他字庫</span><small>${C ? '會考、學測等' : '會考、學測、高職'} ›</small></button>
       ${C ? '' : `<button type="button" class="lkp-r" data-k="test"><span>不知道自己的程度？</span><small>${cvAcc() ? '3～5 分鐘測一下 ›' : '要先登入 ›'}</small></button>`}</div>`, { crumb: C ? '換課本' : '第一次使用' });
     if (has('eld')) {   // ELD_20261227 之後加語言：B 多一顆
-      const R0 = document.getElementById('pkRoot'), e = R0.querySelector('.lkp-c[data-k="ele"]'), cd = C ? C.d : '', B = [['ele', '英文'], ['eld', '德文'], ['elz', 'Chinese']].filter(x => has(x[0])), bt = (k, t, on) => `<button type="button" class="el-b${on ? ' on' : ''}" data-k="${k}">${t}</button>`, m = fwMean('eld'), d = document.createElement('div');
+      const R0 = document.getElementById('pkRoot'), e = R0.querySelector('.lkp-c[data-k="ele"]'), cd = C ? C.d : '', B = [['ele', '英文'], ['eld', '德文'], ['elj', '日文'], ['elz', 'Chinese']].filter(x => has(x[0])), bt = (k, t, on) => `<button type="button" class="el-b${on ? ' on' : ''}" data-k="${k}">${t}</button>`, m = fwMean('eld'), d = document.createElement('div');
       d.className = 'lkp-c el-c' + (isEl(cd) ? ' now' : '');
       d.innerHTML = `<div class="el-1"><span>${e.querySelector('span').innerHTML}</span><div class="el-bs">${B.map(([k, t]) => bt(k, t, k === cd)).join('')}</div></div><div class="el-2"><small>一天 10 個字，跟著故事背</small>${cd === 'eld' ? `<div class="el-m">${bt('mean:zh', '德－中', m !== 'en')}${bt('mean:en', '德－英', m === 'en')}</div>` : ''}</div>`;
       e.replaceWith(d);
-      const st = document.createElement('style'); st.textContent = '.p1 .lkp-c.el-c{grid-column:1/-1;cursor:default;padding:9px 12px;min-height:0;display:block;position:relative}.el-1,.el-2{display:flex;align-items:center;justify-content:space-between;gap:10px}.p1 .el-1>span{margin:0!important;flex:none}.el-2{margin-top:5px}.el-bs{display:flex;gap:6px;flex:0 1 auto;margin-left:auto}.el-b{font:inherit;white-space:nowrap;flex:none;color:#4a3214;border:2px solid #f0dfc4;background:#fff8ec;border-radius:14px;cursor:pointer;font-weight:900}.el-1{gap:6px!important}.el-bs .el-b{flex:1 1 auto;font-size:17px;min-width:58px;min-height:46px;padding:4px 7px}.el-b.on{background:#ff9f3f;border-color:#ff9f3f;color:#3a2000}.el-m{display:flex;gap:6px}.el-m .el-b{font-size:14px;min-height:34px;padding:2px 12px;border-radius:11px}@media(max-width:375px){.el-bs{gap:4px}.el-bs .el-b{min-width:46px;padding:4px 5px;font-size:15px}}@media(max-height:700px){.p1 .lkp-c.el-c{padding:5px 12px}.el-bs .el-b{min-height:38px}.el-2{margin-top:2px}.el-m .el-b{min-height:28px}}'; R0.prepend(st);
+      const st = document.createElement('style'); st.textContent = '.p1 .lkp-c.el-c{grid-column:1/-1;cursor:default;padding:9px 12px;min-height:0;display:block;position:relative}.el-1,.el-2{display:flex;align-items:center;justify-content:space-between;gap:10px}.p1 .el-1>span{margin:0!important;flex:none}.el-2{margin-top:5px}.el-bs{display:flex;gap:6px;flex:0 1 auto;margin-left:auto}.el-b{font:inherit;white-space:nowrap;flex:none;color:#4a3214;border:2px solid #f0dfc4;background:#fff8ec;border-radius:14px;cursor:pointer;font-weight:900}.el-1{gap:6px!important}.el-bs .el-b{flex:1 1 auto;font-size:17px;min-width:58px;min-height:46px;padding:4px 7px}.el-b.on{background:#ff9f3f;border-color:#ff9f3f;color:#3a2000}.el-m{display:flex;gap:6px}.el-m .el-b{font-size:14px;min-height:34px;padding:2px 12px;border-radius:11px}@media(max-width:430px){.p1 .lkp-c.el-c{padding:9px 8px}.el-bs{gap:4px}.el-bs .el-b{min-width:44px;padding:4px 5px;font-size:16px}}@media(max-width:375px){.el-bs{gap:3px}.el-bs .el-b{min-width:38px;padding:4px 3px;font-size:14px}}@media(max-height:700px){.p1 .lkp-c.el-c{padding:5px 12px}.el-bs .el-b{min-height:38px}.el-2{margin-top:2px}.el-m .el-b{min-height:28px}}'; R0.prepend(st);
     }
     window.scrollTo(0, 0);
     document.getElementById('pkRoot').onclick = async e => {
@@ -8061,18 +8111,18 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     };
     function pkList(ttl, sub, ids, back) {   // 一排一個字庫；back：從下一層回來，不再記一筆
       if (!back) pkSub(() => pkShow(C));
-      const I = new Map(deckInfo().map(d => [d.id, d])), tx = k => (k === 'hsv' ? '高職課本' : k === '' ? '自選影片單字' : k === '__sup' ? '🔒 補充包（要密碼）' : tuDeckNm(I.get(k)));
+      const I = new Map(deckInfo().map(d => [d.id, d])), tx = k => (k === 'hsv' ? '高職課本' : k === '' ? '自選影片單字' : k === '__sup' ? supL() : tuDeckNm(I.get(k)));
       screen(`<div class="lkp" id="pkRoot">${LK_BG}<div class="lkp-top"><button type="button" data-k="back">← ${C ? '上一層' : '重選'}</button><span>${ttl}</span></div>${hi('選一個字庫', sub)}
         ${ids.filter(k => k === '' || k === '__sup' || (has(k) && I.has(k))).map(k => `<button type="button" class="lkp-r${C && C.d === k ? ' now' : ''}" style="position:relative" data-k="${k}"><span>${esc(tx(k))}${ST_BASE[ids[0]] === k ? '全部單字' : ''}</span><small>${isSt(k) ? '有地圖、短文和插圖 ›' : LM_DECKS[k] && !isEl(k) ? '選版本和課次 ›' : td && k && k !== '__sup' ? TD + ' ›' : ST_BASE[ids[0]] === k ? '沒有地圖，在「今日」背 ›' : '›'}</small></button>`).join('')}</div>`, { crumb: C ? '換課本' : '第一次使用' });
       window.scrollTo(0, 0);
-      document.getElementById('pkRoot').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; k === 'back' ? pkBack() : k === 'hsv' ? pkLes('vh', () => pkOth(1)) : isSt(k) ? pkLes(k, () => pkSt(ST_BASE[k], k, 1)) : C ? (Speech.unlock(), pkGo2(C, k)) : pkFin(k); };
+      document.getElementById('pkRoot').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; k === 'back' ? pkBack() : k === 'hsv' ? pkLes('vh', () => pkOth(1)) : isSt(k) ? pkLes(k, () => pkSt(ST_BASE[k], k, 1)) : C ? (Speech.unlock(), pkGo2(C, k)) : k === '__sup' ? (async () => { const pw = prompt('請輸入補充包的密碼'), sk = pw && (await supUnlock(pw.trim())); if (sk) pkFin(sk); else if (pw) alert('密碼不對，或是網路沒連上'); })() : pkFin(k); };
     }
-    function pkOth(back) { pkList('其他字庫', C ? '原本的進度都會留著' : '之後隨時能改', C ? [...PK_OTH.filter(k => !/^hs[vw]$/.test(k)), ...(C.from === 'new' ? ['', DECKS().sup ? 'sup' : '__sup'] : [])] : PK_OTH.filter(k => k !== 'hsw'), back); }
+    function pkOth(back) { pkList('其他字庫', C ? '原本的進度都會留著' : '之後隨時能改', C ? [...PK_OTH.filter(k => !/^hs[vw]$/.test(k)), ...(C.from === 'new' ? [''] : []), ...supN(), ...(supN().length > 1 ? [] : ['__sup'])] : [...PK_OTH.filter(k => k !== 'hsw'), ...supN(), ...(supN().length > 1 ? [] : ['__sup'])], back); }
     function pkSt(k, q, back) { pkList(k === 'ielts' ? '雅思' : '多益', C ? '原本的進度都會留著' : '之後隨時能改', [q, k], back); }
     function pkTf(back) { pkList('托福', '原本的進度都會留著', ['tfb', 'toefl'], back); }
     function pkLes(lvl, back) {
       pkSub(back || (() => pkShow(C)));
-      const ds = lvl === 'tf' ? ['tfn3', 'tfn', 'tfn2'].filter(k => lmTfnIx[k] && (C.from === 'map' || k === 'tfn3')) : isEl(lvl) ? [lvl] : PK_LV[lvl].filter(has), S = { d: ds[0], b: '', l: '' }, bkOf = l => (/^第 /.test(l) ? '' : String(l).split(' ')[0]), nmL = { jh: '國中', sh: '高中', vh: '高職', ele: '國小', eld: (DECKS().eld || {}).name, elz: (DECKS().elz || {}).name, tf: '托福', sti: '雅思', sto: '多益' }[lvl], vNm = b => { const t = ((DECKS()[S.d] || {}).vn || {})[b]; return t ? `${b} ${t}` : b; };
+      const ds = lvl === 'tf' ? ['tfn3', 'tfn', 'tfn2'].filter(k => lmTfnIx[k] && (C.from === 'map' || k === 'tfn3')) : isEl(lvl) ? [lvl] : PK_LV[lvl].filter(has), S = { d: ds[0], b: '', l: '' }, bkOf = l => (/^第 /.test(l) ? '' : String(l).split(' ')[0]), nmL = { jh: '國中', sh: '高中', vh: '高職', ele: '國小', eld: (DECKS().eld || {}).name, elz: (DECKS().elz || {}).name, elj: (DECKS().elj || {}).name, tf: '托福', sti: '雅思', sto: '多益' }[lvl], vNm = b => { const t = ((DECKS()[S.d] || {}).vn || {})[b]; return t ? `${b} ${t}` : b; };
       const dNm = k => (isTfn(k) ? LM_TFN[k].name.replace(/^托福/, '') : pkNm(k)), cd = C && (C.d === 'tfb' ? 'tfn3' : C.d), cl = C && (C.d === 'tfb' ? C.l.replace('課', '章') : C.l);   // LK5_20261227
       const last = () => { if (!C) return; const l = S.d === cd && lmLesList(S.d).includes(cl) ? cl : lkLes(load(), S.d) || ''; S.l = l; S.b = l ? bkOf(l) : ''; };   // 換課本：先翻到現在（或上次）那一冊
       if (C && ds.includes(cd)) S.d = cd; let fresh = true;
@@ -8830,7 +8880,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     const box = document.getElementById('spW'), ws = sp.ws;
     if (!box) return null;
     const ar = (n, h) => `<button class="sp-ar" data-ar="${n}" aria-label="${n < 0 ? '往前看' : '往後看'}" hidden>${h}</button>`;   // CAR1_20261227
-    box.innerHTML = ar(-1, '◀') + '<div class="sp-trk">' + ws.map((x, i) => `<button class="sp-w${/[\u3400-\u9fff]/.test(x.w.w) ? ' hz' : ''}" data-i="${i}"${eleWF(x.w) ? ' style="max-width:none"' : ''}><b>${isF(x.w.w) ? fwShow(x.w.w) : esc(capW(x.w) || x.w.w)}${eleWF(x.w) ? `<em style="font-size:14px;font-style:normal;color:#b45309">${eleWF(x.w)}</em>` : ''}</b><span>${kkH(x.w.w, x.w.kk)}</span><small>${esc(eleWF(x.w) ? '是' : String(x.zh || x.w.zh).replace(/\n?\s*\([^()]*\u2063[^()]*\)/g, ''))}</small><i data-say="${i}">🔊</i></button>`).join('') + '</div>' + ar(1, '▶');
+    box.innerHTML = ar(-1, '◀') + '<div class="sp-trk">' + ws.map((x, i) => `<button class="sp-w${isJa(x.w.w) ? ' jz' : HANR.test(x.w.w) ? ' hz' : ''}" data-i="${i}"${eleWF(x.w) ? ' style="max-width:none"' : ''}><b>${isF(x.w.w) ? fwShow(x.w.w) : esc(capW(x.w) || x.w.w)}${eleWF(x.w) ? `<em style="font-size:14px;font-style:normal;color:#b45309">${eleWF(x.w)}</em>` : ''}</b><span>${kkH(x.w.w, x.w.kk)}</span><small>${esc(eleWF(x.w) ? '是' : String(x.zh || x.w.zh).replace(/\n?\s*\([^()]*\u2063[^()]*\)/g, ''))}</small><i data-say="${i}">🔊</i></button>`).join('') + '</div>' + ar(1, '▶');
     const cards = [...box.querySelectorAll('.sp-w')];
     const trk = box.querySelector('.sp-trk'), ars = [...box.querySelectorAll('.sp-ar')], sc = () => getComputedStyle(trk).display === 'contents' ? box : trk;   // 手機：整個框在滑；平板、電腦：中間那一段在滑
     const arUp = () => { const max = trk.scrollWidth - trk.clientWidth; ars.forEach(a => { a.disabled = +a.dataset.ar < 0 ? trk.scrollLeft < 2 : trk.scrollLeft > max - 2; }); };
@@ -8884,7 +8934,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
      存檔（跟著代號同步，只加欄位）：st.lmap = { cur: { d, l, t }, L: { "字庫|課": { s: { 步驟: 完成時間 }, at: { k, si, i, sn, t }, fin, t } } }
        s＝做完的步驟（spk1/word1/…/rev/gram），at＝上次做到哪（步驟、練習第幾項、第幾個字、影片第幾句），fin＝整課完成的時間。
      整塊在這裡（lm 開頭）；外面只有幾個掛鉤：spEnd、openVid、play、loop、spkSetup、文法 Gram.open、sync.js mergeLmap */
-  const LM_DECKS = { jhn: { gram: 'n' }, jhk: { gram: 'k' }, jhh: { gram: 'h' }, hsg: { gram: 'l' }, hsj: { hs: 1 }, hsa: { hs: 1 }, hsb: { hs: 1 }, hst: { hs: 1 }, hsv: { hs: 1 }, hsw: { hs: 1 }, ele: { el: 1 }, eld: { el: 1 }, elz: { el: 1 }, sti: { st: 1 }, sto: { st: 1 }, stc: { st: 1 } };   // HSMAP_20261225：翰林、三民甲、三民乙、東大技高   // 2026-12-22 加高中龍騰（文法照龍騰課次）   // 第一階段：國中翰林（有影片）、國中康軒；以後高中、托福照這個格式加
+  const LM_DECKS = { jhn: { gram: 'n' }, jhk: { gram: 'k' }, jhh: { gram: 'h' }, hsg: { gram: 'l' }, hsj: { hs: 1 }, hsa: { hs: 1 }, hsb: { hs: 1 }, hst: { hs: 1 }, hsv: { hs: 1 }, hsw: { hs: 1 }, ele: { el: 1 }, eld: { el: 1 }, elz: { el: 1 }, elj: { el: 1 }, sti: { st: 1 }, sto: { st: 1 }, stc: { st: 1 } };   // HSMAP_20261225：翰林、三民甲、三民乙、東大技高   // 2026-12-22 加高中龍騰（文法照龍騰課次）   // 第一階段：國中翰林（有影片）、國中康軒；以後高中、托福照這個格式加
   let lmTimer = 0, lmLast = '', lmGramP = null;
   const lmKey = (d, l) => `${d}|${l}`;
   const lmSt = () => { const s = load(); s.lmap = s.lmap || {}; s.lmap.L = s.lmap.L || {}; return s; };
@@ -9483,7 +9533,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       const ws = gr.ids.map(id => by.get(id)).filter(Boolean), XW = !!gr.b.xw;
       lmCutPick({ page, bind, unit: '個字', title: one ? `✂ ${st.name}` : `✂ ${nm}`, bk: one ? '← 學習地圖' : '← 回單字表',
         note: XW ? '不要的字點一下剪掉，會從自選單字拿掉。' : '會的字點一下剪掉，以後不會再背、也不會排進複習。剪錯了，再點一下就救回來。',
-        items: ws.map(w => ({ k: w.w, off: !XW && sk.has(w.w), say: () => sayW(w), h: `<b>${esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${kkH(w.w, w.kk)}</span>` : ''}<br><span class="muted" data-noui>${esc(String(w.zh || '').split('\n')[0])}</span>` })),
+        items: ws.map(w => ({ k: w.w, off: !XW && sk.has(w.w), say: () => sayW(w), h: `<b>${isJa(w.w) ? fwShow(w.w) : esc(w.w)}</b>${w.kk ? ` <span class="kk-inline">${kkH(w.w, w.kk)}</span>` : ''}<br><span class="muted" data-noui>${esc(String(w.zh || '').split('\n')[0])}</span>` })),
         back: () => (one ? toMap() : lmCutOpen(d, l, st)),
         save: (cut, res) => {
           if (XW) xwDel(cut); else { if (cut.length) setSkip(cut, true); if (res.length) setSkip(res, false); }
@@ -9597,7 +9647,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     const sh = lmStHs(S.sid) && X0.sh, X = sh ? { ...X0, s: sh.s, b: X0.b.map((x, i) => i + 1), im: sh.s.filter((s, i) => !i || s[6] !== sh.s[i - 1][6]).map(s => [s[1], s[6]]) } : X0;
     const D = X.b.length - 1, a = X.b[S.no - 1], b = X.b[S.no];
     // FULL1_20261227 使用者「我剛看了雅思的跟讀，這是完整內容嗎，還是閱讀那裡有完整版」：這一段的劇本比原文短一成以上＝精簡版（差不多長的不標）
-    const nw = (x, p, q) => x.filter(s => s[0] >= p && s[0] < q).reduce((n, s) => n + (s[3].match(/[\u4e00-\u9fff]|[\p{Script=Latin}\d'’]+/gu) || []).length, 0);
+    const nw = (x, p, q) => x.filter(s => s[0] >= p && s[0] < q).reduce((n, s) => n + (s[3].match(/[\u4e00-\u9fff\u3041-\u30fa]|[\p{Script=Latin}\d'’]+/gu) || []).length, 0);
     const cut = !!sh && nw(X.s, a, b) < 0.9 * nw(X0.s, X0.b[S.no - 1], X0.b[S.no]);
     const byW = new Map(allP().map(w => [w.w.toLowerCase(), w])); if (/^elshort_/.test(S.sid)) for (const x of (DECKS().ele || {}).words || []) { const k = x.w.toLowerCase(); if (byW.has(k)) byW.set(k, { ...(allP().find(w => w.w === x.w) || byW.get(k)), w: x.w, zh: x.zh, kk: x.kk }); }   // 國小：字的寫法和中文照國小字庫（I 不會變小寫）
     const hk = /^hkshort_/.test(S.sid), tz = hk ? (X.tt || [])[S.no - 1] || X.tz : X.tz; if (hk) { const A = new Map(allP().map(w => [w.w, w])); for (const x of (DECKS().stc || {}).words || []) byW.set(x.w.toLowerCase(), { ...(A.get(x.w) || x), w: x.w, zh: x.zh, kk: x.kk }); }   // 會考故事：意思照故事字庫
@@ -9614,14 +9664,14 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
       for (const w of les) if (byW.has(w) && (sh && (s[7] || []).some(x => x[1].toLowerCase() === w) || fs.includes(w) || low.includes(' ' + tok(w).join(' ') + ' '))) { if (got.has(w)) { ws.find(x => x.k === w).sis.push(X.s.indexOf(s)); continue; } got.add(w); ws.push({ w: byW.get(w), zh: '', t0: s[1], t1: s[2], k: w, sis: [X.s.indexOf(s)] }); } }   // WSP1_20261230 sis＝有這個字的每一句
     OWNMP4[vid] = `https://wordshu.pages.dev/${lmStDir(S.sid)}/audio/${sh ? sh.a : lmStCh(S.sid) + '.mp3'}`;
     { const z = sh ? sh.slow : X0.slow; if (z) OWNSLOW[vid] = `https://wordshu.pages.dev/${lmStDir(S.sid)}/audio/${z}`; }   // SLOW1_20261227
-    if (/^(el|de|zh)short_/.test(S.sid)) { const g = (String(LM_JTH[(fg || 'ele') + '|' + l] || '').split('#')[1] || '').split(';').find(x => +x.split(':')[0] === S.no), t = g ? g.slice(g.indexOf(':') + 1).toLowerCase().split('~') : null; if (t) ws.splice(0, ws.length, ...ws.filter(x => t.includes(x.w.w.toLowerCase()))); }   // ELEQA_20261227 國小：字卡只放今天的 10 個字
+    if (/^(el|de|zh|ja)short_/.test(S.sid)) { const g = (String(LM_JTH[(fg || 'ele') + '|' + l] || '').split('#')[1] || '').split(';').find(x => +x.split(':')[0] === S.no), t = g ? g.slice(g.indexOf(':') + 1).toLowerCase().split('~') : null; if (t) ws.splice(0, ws.length, ...ws.filter(x => t.includes(x.w.w.toLowerCase()))); }   // ELEQA_20261227 國小：字卡只放今天的 10 個字
     return { ws, ...(sh ? { rg: [X.s.indexOf(mine[0]), X.s.indexOf(mine[mine.length - 1])] } : {}), d: { bar: lmBar(S.sid), cut, ...(sh ? { old: 'st_' + S.sid } : {}), id: vid, yt: vid, title: tz, sents, forms, words, les: [...les], im: X.im.map(x => [x[0], `https://wordshu.pages.dev/${lmStDir(S.sid)}/img/${x[1]}`]) },
       v: { id: vid + '~' + S.no, tip: (X.pt || [])[S.no - 1], vid, no: S.no, title: tz, st: 1, pm: D, ri: mine.length ? [X.s.indexOf(mine[0]), X.s.indexOf(mine[mine.length - 1])] : null,   /* FX7_TDP1_20261226 */ t0: S.no > 1 && mine[0] ? Math.max(0, mine[0][1] - 0.4) : 0, t1: nx ? nx[1] - 0.3 : Infinity, les: { id: S.sid, name: l, les: l } } };
   }
   // 插圖跟著朗讀換
   function lmStImg(d, sp, me) {
     const box = document.getElementById('cvBox'); if (!box || !d.im || !d.im.length) return;
-    const im = document.createElement('img'); im.className = 'st-im'; im.alt = ''; box.classList.toggle('st-el', /^sh_(el|de|zh|jk|jn|ie|to)short/.test(d.id));
+    const im = document.createElement('img'); im.className = 'st-im'; im.alt = ''; box.classList.toggle('st-el', /^sh_(el|de|zh|ja|jk|jn|ie|to)short/.test(d.id));
     im.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:calc(100% - 46px);object-fit:contain;background:#000;z-index:1;pointer-events:none';
     box.insertBefore(im, box.children[1] || null);
     const pre = {}, ld = k => { const u = d.im[k] && d.im[k][1]; if (!u) return Promise.resolve(); return pre[u] || (pre[u] = new Promise(r => { const q = new Image(); pre['$' + u] = q; q.onload = () => (q.decode ? q.decode().then(r, r) : r()); q.onerror = () => { delete pre[u]; r(); }; q.src = u; })); };   // ELPIC_20261227 圖先載好才換，後面兩張先載
@@ -9716,9 +9766,9 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     if (!document.getElementById('rqCss')) { const c = document.createElement('style'); c.id = 'rqCss'; c.textContent = RQ_CSS + '.lm-hop { border:2px solid #2f6fe4; color:#1c4fb8; background:#fff; border-radius:999px; font:inherit; font-size:16px; font-weight:800; padding:3px 12px; min-height:40px; white-space:nowrap; cursor:pointer; }'; document.head.appendChild(c); }
     const ch = lmStCh(st.sid), N0 = X.q.filter(q => q[8] >= 0).length, L = X.q.filter(q => q[0] === st.no), a = X.b[st.no - 1], b = X.b[st.no];
     const pa = [...new Set(X.s.map(s => s[0]))].filter(p => p >= a && p < b), en = p => X.s.filter(s => s[0] === p).map(s => s[3]).join(' ');
-    const whole = L.some(q => q[8] === N0 - 1) && X.b.length > 2 && !/^(tfshort|elshort|deshort|zhshort|jkshort|jnshort|ieshort|toshort|hkshort)/.test(st.sid);   // 最後一題問整篇：可以展開前面幾天念過的
+    const whole = L.some(q => q[8] === N0 - 1) && X.b.length > 2 && !/^(tfshort|elshort|deshort|zhshort|jashort|jkshort|jnshort|ieshort|toshort|hkshort)/.test(st.sid);   // 最後一題問整篇：可以展開前面幾天念過的
     { // RQSEG_20261225 使用者：閱讀測驗用原本的短文頁（大字、字級、朗讀、點字…），只顯示這一段和這一段的題目
-      const pg = N0 > 0 && L.length ? (/short_/.test(st.sid) ? 'hs/' + ({ hk: 'hk_', ie: 'ie_', to: 'to_', jk: 'jk_', jn: 'jn_', lt: '', hl: 'hl_', sm: 'sm_', sy: 'sy_', dd: 'dd_', lv: 'lv_', lw: 'lw_', tf: 'tf_', el: 'el_', de: 'de_', zh: 'zh_' }[st.sid.slice(0, 2)] || '') + st.sid.replace(/^[a-z]+short_/, '') : 'anim/' + st.sid) : null;
+      const pg = N0 > 0 && L.length ? (/short_/.test(st.sid) ? 'hs/' + ({ hk: 'hk_', ie: 'ie_', to: 'to_', jk: 'jk_', jn: 'jn_', lt: '', hl: 'hl_', sm: 'sm_', sy: 'sy_', dd: 'dd_', lv: 'lv_', lw: 'lw_', tf: 'tf_', el: 'el_', de: 'de_', zh: 'zh_', ja: 'ja_' }[st.sid.slice(0, 2)] || '') + st.sid.replace(/^[a-z]+short_/, '') : 'anim/' + st.sid) : null;
       if (pg) {
         const src = `${LM_HOST}${pg}?seg=${st.no}&p=${whole ? X.b[0] : a}-${b}&q=${L.filter(q => q[8] >= 0).map(q => q[8]).join(',')}${L.some(q => q[8] < 0) ? '&x=1' : ''}${fwSid(st.sid) === 'eld' && fwMean(fwSid(st.sid)) === 'en' ? '&mean=en' : ''}${fwSid(st.sid) === 'elz' ? `&zy=${ZHT.isZy() ? 1 : 0}` : ''}${uiEn() ? '&ui=en' : ''}${re ? '&re=1' : ''}`;
         screen(`<div class="stack" id="cnrList"><div class="row" style="justify-content:space-between"><button class="cnr-back" id="lmBk">← 學習地圖</button><b>${esc(l)}・${full ? '完整版' : '閱讀測驗'}</b>${lmBar(st.sid) ? `<button type="button" class="lm-hop" id="lmSpk">🎤 ${full ? (uiEn() ? 'Back' : '回跟讀') : '跟讀'}</button>` : ''}</div><div class="novel-wrap"><iframe id="novelFrame" src="${src}" title="閱讀測驗" allow="autoplay; fullscreen"></iframe></div></div>`, { crumb: '學習地圖' });
@@ -10729,7 +10779,7 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     const shw = () => pre.forEach(e => { e.style.display = sp.tdpOpen ? '' : 'none'; });
     shw();
     const hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center';
-    hd.innerHTML = (/^sh_zhshort_l01/.test(sp.v.vid) ? ZHT.lg.replace('class="tn-lg"', 'class="tn-lg" style="flex:1 0 100%"') : '') + (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 ${/^(sh_(el|de|zh|ie|to)|st_hk)short/.test(sp.v.vid) ? `第 ${N} 天，共 ${M} 天` : `今天第 ${N} 段，共 ${M} 段`}${sp.data && sp.data.cut ? ' <i class="cutT">精簡版</i>' : ''}</b>` : '')
+    hd.innerHTML = (/^sh_zhshort_l01/.test(sp.v.vid) ? ZHT.lg.replace('class="tn-lg"', 'class="tn-lg" style="flex:1 0 100%"') : '') + (M > 1 ? `<b style="font-size:18px;color:#1c4fb8">📖 ${/^(sh_(el|de|zh|ja|ie|to)|st_hk)short/.test(sp.v.vid) ? `第 ${N} 天，共 ${M} 天` : `今天第 ${N} 段，共 ${M} 段`}${sp.data && sp.data.cut ? ' <i class="cutT">精簡版</i>' : ''}</b>` : '')
       + (pre.length ? `<button type="button" class="tdp-pre" style="font:inherit;font-size:16px;border:2px solid #dbe1ea;background:#fff;color:#4b5563;border-radius:12px;padding:6px 12px;min-height:40px;cursor:pointer"></button>` : '');
     const tb = hd.querySelector('.tdp-pre');
     const lab = () => { if (tb) tb.textContent = sp.tdpOpen ? `▾ 收起前面讀過的 ${pre.length} 句` : `▸ 前面讀過的 ${pre.length} 句（點開看）`; };
