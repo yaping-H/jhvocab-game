@@ -5590,7 +5590,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
 @media (max-width:354px){.ps-h>span:first-child i{display:none}.ps-tabs button{padding:0 5px;font-size:12.5px}.ps-c u{display:none}.ps-c{padding:5px 4px}}
 .ps.en .ps-row>b{width:82px}.ps.en .ps-row>b small{white-space:normal}.ps.en .ps-ln{flex-wrap:wrap;padding:6px 0}.ps.en .ps-ln>.ps-pp,.ps.en .ps-ln>select{margin-left:auto}
 @keyframes psGlow{0%,100%{box-shadow:0 0 0 4px #ffc400,0 0 14px 7px #ffc400b3}50%{box-shadow:0 0 0 7px #ffc40080,0 0 30px 16px #ffc40066}}.lm-map .lm-ps.glow i{background:#ffe98a;animation:psGlow 1.4s ease-in-out infinite}.lm-ps.glow b{background:#ffe98a}@media (prefers-reduced-motion:reduce){.lm-map .lm-ps.glow i{animation:none;box-shadow:0 0 0 5px #ffc400,0 0 18px 9px #ffc400b3}}
-body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-on #chestFloat,body.ps-on #rpFoot{display:none!important}`;
+body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-on #rpFoot{display:none!important}`;
   const psCss = () => { if (!document.getElementById('psCss')) { const st = document.createElement('style'); st.id = 'psCss'; st.textContent = PS_CSS; document.head.appendChild(st); } };
   const PS_GEAR = '<svg viewBox="0 0 32 32" aria-hidden="true">' + [0, 45, 90, 135, 180, 225, 270, 315].map(a => `<rect x="13" y="1.5" width="6" height="8" rx="2.4" fill="#fff" transform="rotate(${a} 16 16)"/>`).join('') + '<circle cx="16" cy="16" r="10.5" fill="#fff"/><circle cx="16" cy="16" r="5.6" fill="#ff922b"/><circle cx="14" cy="15.4" r="1" fill="#5c2e00"/><circle cx="18" cy="15.4" r="1" fill="#5c2e00"/><path d="M14.4 17.6q1.6 1.6 3.2 0" stroke="#5c2e00" fill="none" stroke-linecap="round"/></svg>';
   /* PSG1_20270101 使用者「第一次進來的人練習模式設定可能得發光一下 直到點進去才解除」：這台第一次畫地圖時還沒背過字＝新來的，一直發光到打開設定頁（從單字、今日打開也算）。
@@ -5718,7 +5718,7 @@ body.ps-on{overflow:hidden}body.ps-on .cx-float,body.ps-on .coin-float,body.ps-o
 #examFrame{display:block;width:100%;height:max(480px,calc(100vh - 150px));border:0;background:#faf5e9}
 .exam-wrap.novel-full{position:fixed;inset:0;z-index:2147483000;box-sizing:border-box;margin:0;max-width:none;border-radius:0;background:#faf5e9;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .exam-wrap.novel-full #examFrame{height:100%!important}
-body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,body.exam-on #chestFloat{display:none!important}`;
+body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{display:none!important}`;
     document.head.appendChild(st);
   }
   function showExam(head) {
@@ -5864,59 +5864,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     const inside = on => { document.body.classList.toggle('rd-in', on); key = ''; fit(); };
     addEventListener('message', e => { const f = document.getElementById('novelFrame'); if (f && e.source === f.contentWindow && e.data && e.data.type === 'wordshu-quiz-hello') { hello = true; inside(true); } });
     document.addEventListener('load', e => { if (e.target && e.target.id === 'novelFrame') { inside(hello); hello = false; } }, true); }
-  let cfTick = null;
-  (function chestFloat() {
-    const st = document.createElement('style');
-    st.textContent = `#chestFloat { display:inline-flex; flex:none; align-items:center; gap:3px; background:#fffaf0; border:1.5px solid #f0c14b; border-radius:999px; padding:0 8px; min-height:30px; box-sizing:border-box; font:800 13px/1 sans-serif; color:#7a4b00; white-space:nowrap; cursor:pointer; user-select:none; -webkit-user-select:none; }
-  #chestFloat .cf-i { font-size:17px; line-height:1; }
-  #chestFloat.found { border-color:#ffb703; box-shadow:0 0 8px rgba(255,183,3,.6); }
-  .cnr-steps > #chestFloat { margin-left:auto; align-self:flex-end; } .cv-bar > #chestFloat { margin-left:auto; } .rd-seg > #chestFloat { align-self:center; }
-  @media (max-width:519px) { #chestFloat { padding:0 6px; } .cv-bar > #chestFloat { margin-left:0; } }`;
-    document.head.appendChild(st);
-    let el = null, last = '';
-    // GAP1_20261227 放在哪一行：跟讀＝「今天第 1 段」那一行（沒有就字幕設定那一行）、練習＝步驟那一行、閱讀＝國中短文／高中短文那一行；那一行沒出現時就不顯示
-    const vis = e => e && e.getClientRects().length ? e : null;
-    const host = () => {
-      const pl = document.querySelector('.cnr-play'); if (!pl) return vis(document.querySelector('.rd-seg'));
-      return pl.classList.contains('cv-play') ? vis(pl.querySelector('.tdp-hd')) || vis(pl.querySelector('.cv-bar')) : vis(pl.querySelector('.cnr-steps'));
-    };
-    const tick = () => {
-      const h = host(), p = h && typeof Game !== 'undefined' && Game.chestProg ? Game.chestProg() : null;
-      if (!p) { if (el) el.remove(); return; }
-      if (!el) {
-        el = document.createElement('span'); el.id = 'chestFloat'; el.setAttribute('role', 'button');
-        el.onclick = e => { e.stopPropagation(); const q = Game.chestProg(); if (!q) return; toast(q.found ? `寶箱已經是你的了！新單字每 2 組 1 片鑰匙拼圖（一天最多 5 片）、複習每 3 組 1 片，湊滿 ${q.kpn} 片就能打開（現在 ${q.kp} / ${q.kpn}）` : `再練 ${q.need - q.n} 組就會發現寶箱（單字新字、複習一組，或讀完一章小說都算 1 組）`, 3200); };
-      }
-      const k = JSON.stringify(p);
-      if (k !== last) {
-        last = k; el.classList.toggle('found', p.found);
-        el.innerHTML = p.found ? `<span class="cf-i">🎁</span><span>🧩 ${p.kp}/${p.kpn}</span>` : `<span class="cf-i">🎁</span><span>${p.n}/${p.need}</span>`;
-        el.title = p.found ? '找到寶箱了：鑰匙拼圖' : '再練幾組會發現寶箱';
-      }
-      if (el.parentNode !== h) { const b = h.classList.contains('tdp-hd') && h.querySelector(':scope > #spSpd, :scope > #spNx'); if (b) h.insertBefore(el, b); else h.appendChild(el); }
-    };
-    cfTick = tick; setInterval(tick, 600);
-    // 寶箱下面：限時活動「三倍積分」的提示（2026-12-18 使用者）
-    let tf = null;
-    function triFloat(chest) {
-      if (true || !TRI.on()) { if (tf) tf.style.display = 'none'; return; }   // 2026-12-18 使用者：練習時的活動提示拿掉（提示放在「設定練習模式」那裡）
-      triCss();
-      if (!tf) {
-        tf = document.createElement('div'); tf.id = 'triFloat'; document.body.appendChild(tf);
-        tf.innerHTML = `<b>🔥×2</b>兩倍積分<br>到 12/21`;
-        tf.onclick = () => triInfo();
-      }
-      tf.style.display = '';
-      requestAnimationFrame(() => {
-        const b = chest.getBoundingClientRect();
-        tf.style.top = (b.bottom + 6) + 'px';
-        tf.style.left = chest.style.left || ''; tf.style.right = chest.style.right || '';
-        if (!chest.style.left) tf.style.right = '6px';
-      });
-    }
-    const hide0 = () => { if (tf && !document.querySelector('.cnr-play')) tf.style.display = 'none'; };
-    setInterval(hide0, 600);
-  })();
+  // CFL1_20270101 使用者「這個鈕都拿掉吧 禮照送 但不強佔頁面 只在 我的角色內保留」：🎁🧩 進度鈕拿掉，進度看「我的角色」的寶箱格
   // 「字」發亮＋提示：英雄榜更新了，快來登榜（2026-12-18 使用者：按過一次就不再亮）。新的一次更新：改 HERO_NEW
   const HERO_NEW = 'boards3', HERO_NEW_TXT = '📜 英雄榜更新了，快來登榜！';
   let heroTipGone = false;
@@ -8815,7 +8763,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
   function spdPlace(sp) {   // SPD2_20261227 窄螢幕：放在句子上面那一排（和「下一段」同一排），不蓋住影片上的「第 N 句・先聽」
     const b = document.getElementById('spSpd') || (sp && sp.spdB), ss = document.getElementById('cvSents'); if (!b || !ss || innerWidth >= 520) return; if (sp) sp.spdB = b;
     let hd = ss.querySelector('.tdp-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'tdp-hd'; hd.style.cssText = 'padding:8px 6px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center'; ss.prepend(hd); }
-    const nx = hd.querySelector('#spNx') || (sp && sp.nxB); if (nx && nx.parentNode !== hd) hd.appendChild(nx); if (nx) hd.insertBefore(b, nx); else hd.appendChild(b); spdSync(); spTfit(); if (cfTick) cfTick();
+    const nx = hd.querySelector('#spNx') || (sp && sp.nxB); if (nx && nx.parentNode !== hd) hd.appendChild(nx); if (nx) hd.insertBefore(b, nx); else hd.appendChild(b); spdSync(); spTfit();
   }
   function spdSet(r) { try { localStorage.setItem(SPDK, String(r)); } catch (e) { /* */ } document.querySelectorAll('video[data-spd]').forEach(v => { try { if (v._spk) v._spk(); v._spr(); } catch (e) { /* */ } }); spdSync(); }
   function spdHook(v) {
