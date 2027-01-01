@@ -7368,7 +7368,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       #duelOv button{font:inherit;padding:6px 14px;border-radius:999px;border:1px solid #4b6584;background:#16283d;color:#fff;cursor:pointer;white-space:nowrap}
       #duelOv button.go{background:#e0a526;border-color:#e0a526;color:#111;font-weight:700}</style>
       <div class="dv-bar"><span class="dv-msg">🎮 聽寫遊戲：${esc(gName(gr))}${typeof Game !== 'undefined' && Game.earn ? `（贏了${r.gst && r.gst.wasNew ? (Game.addLs ? '送 1 顆下品靈石' : '') : '送 5,000 金幣'}）`.replace('（贏了）', '') : ''}</span><button class="dv-skip">${last ? '結束 ✕' : '跳過 ▶'}</button></div>
-      <iframe src="duel/?v=ty1#w=${encodeURIComponent(JSON.stringify(ws))}" allow="autoplay" title="聽寫遊戲"></iframe>`;
+      <iframe src="duel/?v=bk1#w=${encodeURIComponent(JSON.stringify(ws))}" allow="autoplay" title="聽寫遊戲"></iframe>`;
     document.body.appendChild(ov);
     // 上面一排太寬把頁面撐寬時，遊戲照手機實際看得到的範圍擺，不會被切掉（2026-12-18）
     const fit = () => { const v = window.visualViewport; if (!v) return; Object.assign(ov.style, { left: v.offsetLeft + 'px', top: v.offsetTop + 'px', width: v.width + 'px', height: v.height + 'px', right: 'auto', bottom: 'auto' }); };

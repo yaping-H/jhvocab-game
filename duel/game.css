@@ -869,3 +869,9 @@ p {
 @media(max-width:760px) and (orientation:portrait){ #quiz:has(#quizLive:not([hidden])) .seal-row, #quiz.ty .quiz-footer { display:none; } #quizLive .dt-mode { margin-top:6px; } #stage:has(#quiz.ty #quizLive:not([hidden])) { grid-template-rows:minmax(150px,33%) minmax(0,1fr); } }
 @media(max-width:760px) and (max-height:700px) and (orientation:portrait){ .dt-mode button { min-height:34px; } .dt-mode { margin-bottom:5px; padding:3px; } #quiz.ty .quiz-instruction { display:none; } #quiz:has(#quizLive:not([hidden])) .quiz-heading { display:none; } .sp-kbd .q button { height:42px; } #stage:has(#quiz.ty #quizLive:not([hidden])) { grid-template-rows:minmax(130px,30%) minmax(0,1fr); } }
 @media(max-height:560px) and (orientation:landscape){ .dt-mode { margin-bottom:4px; padding:2px; } .dt-mode button { min-height:32px; } #quiz.ty .seal-row, #quiz.ty .quiz-instruction, #quiz.ty .quiz-footer, #quiz.ty .quiz-heading { display:none; } .sp-kbd .q button { height:36px; } }
+/* BK1_20270101 打字：鍵少了就放大；一排最多幾顆決定每顆多寬，三排一樣大 */
+.sp-kbd .q { gap:6px; }
+.sp-kbd:has(.q) { gap:7px; }
+.sp-kbd .q button { flex:0 0 min(84px, calc((100% - (var(--n,6) - 1) * 6px) / var(--n,6))); max-width:none; height:60px; font-size:28px; border-radius:10px; }
+@media(max-width:760px) and (max-height:700px) and (orientation:portrait){ .sp-kbd .q button { height:52px; } }
+@media(max-height:560px) and (orientation:landscape){ .sp-kbd:has(.q) { gap:5px; } .sp-kbd .q button { height:42px; font-size:24px; } }
