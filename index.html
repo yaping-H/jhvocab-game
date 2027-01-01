@@ -30,7 +30,7 @@
 <script>/* UIPRE_20261227 還沒登入、程式還沒載入時的中英文切換鈕；cnnread.js 載入後換成它自己的 */
 (function(){var K='uiLang',id='',r=null;try{id=(JSON.parse(localStorage.getItem('jhvocab-sync')||'null')||{}).id||'';r=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}if(id)return;
 var en=!!r&&!r.a&&r.l==='en',bar=document.getElementById('topbar');if(!bar||document.getElementById('uiTg'))return;
-function load(){if(window.UIEN||document.getElementById('uienJs'))return;var s=document.createElement('script');s.id='uienJs';s.charset='utf-8';s.src='uien.js?v=uie4';s.onerror=function(){s.remove()};document.head.appendChild(s)}
+function load(){if(window.UIEN||document.getElementById('uienJs'))return;var s=document.createElement('script');s.id='uienJs';s.charset='utf-8';s.src='uien.js?v=npb1';s.onerror=function(){s.remove()};document.head.appendChild(s)}
 var b=document.createElement('button');b.type='button';b.id='uiTg';b.dataset.pre='1';b.dataset.noui='1';b.style.cssText='margin-left:auto;font:800 14px/1 system-ui,sans-serif;border:1.5px solid #2563eb;background:#2563eb;color:#fff;border-radius:999px;min-height:34px;padding:4px 12px;cursor:pointer;white-space:nowrap';
 function put(){b.textContent=en?'中文':'English'}put();if(en)load();
 b.onclick=function(){en=!en;try{localStorage.setItem(K,JSON.stringify({a:'',l:en?'en':'zh',m:1}))}catch(e){}if(!en)return location.reload();put();load()};bar.appendChild(b)})();</script>

@@ -1160,6 +1160,7 @@
   const wkpS = (wk) => { const x = wkpBook(); return ((x && x.s) || {})["wkp" + wk] || {}; };
   const wkpPage = (p, i) => /^page:/.test(wkpKeys(p, i)[0] || "");   // 這一樣是秘笈殘頁
   const wkpOld = (p) => (p.opts || []).some((o) => o.keys[0] === "page:1");   // 2026-W52 發的獎：整頁，照舊給
+  const wkpNx = (p) => { const M = wkpMan(); return M && wkpOld(p) ? M.draw(true) : ""; };   // NPB1_20270101 寶鼎不再給秘笈（使用者 1/1）：只有 W52 的舊獎還抽得到；送空的，worker 就會跳過那一類
   const wkpMan = () => { const M = window.Manual; return M && M.award ? M : null; };
   const wkpDone = (p) => {   // 這一週的獎是不是都在存檔裡了
     const x = wkpBook(); if (!x) return true;   // 存檔讀不懂：不動它
@@ -1212,7 +1213,7 @@
     const a = wkpAcc(); if (!a || a.id !== wkpWho || !wkpSame(a)) return 0;
     if ((p.opts || []).length) {   // 先讓雲端抽好、記住，再寫進存檔
       if (p.pick == null) {
-        const M = wkpMan(); let r = null; try { r = await wkpPost(a, { draw: { wk: p.wk, x: M ? M.draw(wkpOld(p)) : "", have: wkpHave(p), no: wkfNo() } }); } catch (e) {}
+        let r = null; try { r = await wkpPost(a, { draw: { wk: p.wk, x: wkpNx(p), have: wkpHave(p), no: wkfNo() } }); } catch (e) {}
         if (!r || !r.ok || r.pick == null) return 0; p.pick = +r.pick; p.x = r.x || ""; p.f = r.f || "";
       }
       const b = wkpAcc(); if (!b || b.id !== a.id || !wkpSame(a)) return 0;   // 等的時候換了帳號
@@ -1285,7 +1286,7 @@
     if (!p) return;
     css(); wkpCss();
     const el = document.createElement("div"); el.id = "rlUp"; el.className = "rl-up big"; el.style.setProperty("--c", "#f5cf4a"); el.style.zIndex = 9600;   // 蓋在英雄榜上面
-    const M = wkpMan(), nx = M ? M.draw(wkpOld(p)) : "", name = (o, i) => !wkpPage(p, i) ? o.n : (p.pick != null ? p.x : nx) === "book" ? "武功秘笈的書殼" : p.pick != null && p.x && M && M.pageName ? M.pageName(p.x) || o.n : o.n;
+    const M = wkpMan(), nx = wkpNx(p), name = (o, i) => !wkpPage(p, i) ? o.n : (p.pick != null ? p.x : nx) === "book" ? "武功秘笈的書殼" : p.pick != null && p.x && M && M.pageName ? M.pageName(p.x) || o.n : o.n;
     // 這次抽得到的（已經有的裝備、秘笈集滿的殘頁不算）
     const O = p.opts || [], od = wkpOdds(O, new Set([...wkpHave(p).map((k) => "gear:" + k), ...(nx ? [] : ["page"])])), shown = O.map((o, i) => i).filter((i) => od[i] > 0);
     // 只寫裡面有什麼，不寫機率，也不說「完全隨機」（使用者 14:05：感覺是隨機給，但事實上有設計）
@@ -1322,7 +1323,7 @@
   }
   function wkpCard() {
     const L = wkpMine();
-    return `<div style="font-size:13px;line-height:1.7;padding:2px 4px 6px;opacity:.95">🎁 每週獎：<br>🥇 2 顆上品靈石　🥈 5 顆中品　🥉 1 顆中品<br>前三名還可以開一個寶鼎，得到一份珍稀獎品（星耀裝備、少見丹藥，第 1 名還有機會開到秘笈殘片）<br>第 1、2 名再加送一個隨機碎片<br>第 4 名：3 顆下品靈石＋1,000 金幣<br>第 5 名：1 顆下品靈石＋1,000 金幣<br>其他這週練滿 ${MINP} 點的人：1,000 金幣參加獎<br>${Date.now() < Date.UTC(2027, 0, 3, 16) ? "第一次發獎是 1/4（週一）" : "每週一"} 00:10 後打開${WKP_ON ? "就能領" : "「單字術」領（用同一個代號登入）"}</div>`
+    return `<div style="font-size:13px;line-height:1.7;padding:2px 4px 6px;opacity:.95">🎁 每週獎：<br>🥇 2 顆上品靈石　🥈 5 顆中品　🥉 1 顆中品<br>前三名還可以開一個寶鼎，得到一份珍稀獎品（星耀裝備或少見丹藥）<br>第 1、2 名再加送一個隨機碎片<br>第 4 名：3 顆下品靈石＋1,000 金幣<br>第 5 名：1 顆下品靈石＋1,000 金幣<br>其他這週練滿 ${MINP} 點的人：1,000 金幣參加獎<br>${Date.now() < Date.UTC(2027, 0, 3, 16) ? "第一次發獎是 1/4（週一）" : "每週一"} 00:10 後打開${WKP_ON ? "就能領" : "「單字術」領（用同一個代號登入）"}</div>`
       + (L.length ? `<div style="display:flex;align-items:center;gap:8px;justify-content:space-between;padding:4px 4px 8px"><span style="font-size:14px;line-height:1.6"><b>${wkpRank(L[0])}</b>：有獎可以領</span><button class="rl-go hr-wkb">領獎</button></div>` : "");
   }
   function wkpBind(el) { const b = el.querySelector(".hr-wkb"); if (b) b.onclick = (e) => { e.stopPropagation(); wkpOpen(); }; }
