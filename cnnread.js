@@ -6466,6 +6466,22 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
   }
 
   // 🔧 發音不對（字卡、每個測驗步驟都用這個）：再聽一次、回報音標或聲音不對給電腦版檢查
+  /* FIXM_20270101 🔧 的回報送到雲端：借用單字修正表（/wordfix 只有管理員寫得進去、大家都能讀），
+     鍵是「zzkk 字」「zzsay 字」，不是真的單字，不會蓋到任何字。每周五雲端看一次、修好，結果寫在 hs/fixlog.json。
+     沒送成功的先留在這台（cnrFixQ），下次按 🔧 再送。 */
+  const fixQ = () => { try { return JSON.parse(localStorage.getItem('cnrFixQ') || '{}') || {}; } catch (e) { return {}; } };
+  async function fixSend(word, kind) {   // kind：kk｜say｜off
+    const q = fixQ(); q[word] = kind; localStorage.setItem('cnrFixQ', JSON.stringify(q));
+    const acc = cvAcc(); if (!acc) return false;
+    let ok = true;
+    for (const [w, k] of Object.entries(q)) {
+      const say = k === 'say', one = body => fetch(WF_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, id: acc.id, pw: acc.pw }) }).then(r => r.ok || r.status === 404).catch(() => false);
+      const a = k === 'off' ? true : await one({ act: 'put', w: (say ? 'zzsay ' : 'zzkk ') + w, set: { zh: '回報 ' + Date.now() } });
+      for (const x of k === 'off' ? ['zzkk ', 'zzsay '] : [say ? 'zzkk ' : 'zzsay ']) if (WF.fix[x + w] || k === 'off') await one({ act: 'del', w: x + w });
+      if (a) { const n = fixQ(); if (n[w] === k) { delete n[w]; localStorage.setItem('cnrFixQ', JSON.stringify(n)); } } else ok = false;
+    }
+    return ok;
+  }
   function openFix(w, onDone) {
       document.getElementById('cnrFixBox')?.remove();
       const rep = (load().rep || {})[w.w];
@@ -6474,11 +6490,13 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
       box.innerHTML = `<div class="cnr-fix">
         <div class="cnr-fix-t">「${esc(w.w)}」 <span class="muted">${w.kk ? kkH(w.w, w.kk) : ''}</span></div>
         <div class="cnr-fix-r"><button class="btn" data-p="sys">▶ 系統的聲音</button><button class="btn" data-p="tts">▶ 手機語音</button></div>
-        <p class="muted small">哪裡不對？回報之後，電腦版打開這個字的 🔧 會自動檢查音標（對發音字典）和聲音（AI 聽聲音打分數），改好之後手機版跟著更新。</p>
+        <p class="muted small">哪裡不對？按下去就送出了，每周五早上會檢查並修好，不用再做別的事。</p>
         <div class="cnr-fix-r"><button class="btn" data-r="kk">音標不對</button><button class="btn" data-r="say">聲音不對</button></div>
-        ${rep && rep[0] ? `<p class="small">已回報（${rep[2] === 'kk' ? '音標' : '聲音'}不對），等電腦版檢查。 <button class="cnr-zhed" data-r="off">取消回報</button></p>` : ''}
+        ${rep && rep[0] ? `<p class="small">已回報（${rep[2] === 'kk' ? '音標' : '聲音'}不對），這周五會修。 <button class="cnr-zhed" data-r="off">取消回報</button></p>` : ''}
+        <p class="small" id="cnrFixLog"></p>
         <div class="cnr-fix-r"><button class="btn" data-x>關閉</button></div></div>`;
       document.body.appendChild(box);
+      fetch('https://wordshu.pages.dev/hs/fixlog.json?t=' + Math.floor(Date.now() / 6e5)).then(r => r.json()).then(j => { const l = j && j[w.w], el = box.querySelector('#cnrFixLog'); if (l && el) { el.textContent = '上次處理（' + l[0] + '）：' + l[1]; if (rep && rep[0] && l[2] > rep[1]) { const s = load(); s.rep[w.w] = [0, Date.now()]; save(s); const o = box.querySelector('[data-r=off]'); if (o) o.parentNode.remove(); } } }).catch(() => { /* 還沒有紀錄 */ });
       box.onclick = ev => {
         if (ev.target === box || ev.target.closest('[data-x]')) { box.remove(); if (onDone) onDone(); return; }
         const b = ev.target.closest('button'); if (!b) return;
@@ -6490,7 +6508,8 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
           save(s);
           if (window.Sync && Sync.on && Sync.push) Sync.push(false).catch(() => {});
           box.remove();
-          toast(b.dataset.r === 'off' ? '已取消回報' : `已回報${b.dataset.r === 'kk' ? '音標' : '聲音'}不對，電腦版會檢查`);
+          const kd = b.dataset.r;
+          fixSend(w.w, kd).then(ok => toast(!ok ? '先記在這台了，還沒送到雲端，下次按 🔧 會再送一次' : kd === 'off' ? '已取消回報' : `已送出：${kd === 'kk' ? '音標' : '聲音'}不對，這周五會修`));
           if (onDone) onDone();
         }
       };
