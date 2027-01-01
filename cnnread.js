@@ -16,7 +16,7 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=nod1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=min30'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -2686,7 +2686,7 @@ window.ZHP = window.ZHP || (() => {
     let h = '';
     for (let i = 1; i <= need; i++) { const pz = i === need && prize;
       h += `<i class="sx-c${i < k ? ' on' : ''}${pz ? ' prize' : ''}">${i < k ? SX_DAO : pz ? `<span>${prize}</span>` : i === k ? '' : i}${i === k ? `<span class="sx-im">${SX_DAO}</span>${SX_PUFF}${sxTool(false)}` : ''}</i>`; }
-    return `<div class="sx-card"><b>📅 集章卡${card > 1 ? `・第 ${card} 張` : ''}</b><div class="sx-row" style="grid-template-columns:repeat(${need},1fr)">${h}</div></div>`;
+    return `<div class="sx-card"><b>📅 集章卡${card > 1 ? `・第 ${card} 張` : ''}</b><div class="sx-row" style="grid-template-columns:repeat(${need === 10 ? 5 : need},1fr)">${h}</div></div>`;
   }
   /* MANUAL20261225 每天跑完（2026-12-25 使用者「每天任務做完能開寶相嗎」「就是地圖真的能跑完的」「印章是給跑完的才蓋章」「要有儀式感」）：
      地圖走完一段（lmPartDone／lmFinish）或整個今日任務做完（todayState.allOK）→ 蓋章＋直接開一個寶箱，一天一次，記 'dfc:日期'（合併時整欄留著） */
@@ -2753,24 +2753,26 @@ window.ZHP = window.ZHP || (() => {
     msCss(); const bk = m.of === 'book', T = bk ? '真傳' : '殘頁';
     const seal = '<svg viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" rx="9" fill="#c9232b"/><rect x="13" y="13" width="74" height="74" rx="5" fill="none" stroke="#fff1ee" stroke-width="3"/><g font-family="Kaiti TC,BiauKai,DFKai-SB,STKaiti,KaiTi,serif" font-size="32" font-weight="700" fill="#fff1ee" text-anchor="middle"><text x="67" y="46">秘</text><text x="67" y="79">笈</text><text x="33" y="46">' + T[0] + '</text><text x="33" y="79">' + T[1] + '</text></g></svg>';
     qxRite({ cls: 'sx msr', stage: `<div class="ms-pz">${Manual.puzzle(m.of, 6, { whole: 1 })}<div class="ms-sl" style="left:80%;top:86%"><div class="sx-im">${seal}</div>${SX_PUFF}${sxTool(false)}</div></div>`, title: bk ? '恭喜拿到武功秘笈！' : '恭喜拿到秘笈殘頁！', ok: bk ? '收下秘笈' : '收下殘頁',
-      sub: bk ? '裡面只有總綱和丹藥，其他頁都是空白。<br>之後每 <b>6</b> 片殘片，再拼成一頁。' : `<b>${m.label}</b>夾進武功秘笈了。${m.all ? '<br>整本都到齊了！' : ''}`, note: '在「我的角色」的儲物袋最上面，點一下就翻開' });
+      sub: bk ? '裡面只有總綱和丹藥，其他頁都是空白。<br>之後每完成 <b>10</b> 天得 1 片殘片，6 片拼成一頁。' : `<b>${m.label}</b>夾進武功秘笈了。${m.all ? '<br>整本都到齊了！' : ''}`, note: '在「我的角色」的儲物袋最上面，點一下就翻開' });
   }
   // 今天的章蓋好了：全畫面蓋章；第 5 個章＝得到傳物羅盤
   function stRite() {
     const C = window.Compass; if (!C || !C.days) return;
     let n = 0; try { n = C.count(); } catch (e) { /* */ } if (!n) return;
     const game = lmGameOn(), { k, card, need } = C.slot(n, game), on = !!(C.activated && C.activated());   // MANUAL20261225 羅盤之後改成 6 格一張：第 2 張＝武功秘笈，之後每張一份殘頁
-    let ms = null; try { ms = game && window.Manual ? Manual.piece(n) : null; } catch (e) { /* */ }   // 羅盤之後：每個章＝一片殘片
+    let ms = null, pw = null; try { ms = game && window.Manual ? Manual.piece(n) : null; } catch (e) { /* */ }   // 羅盤之後：前 6 個章拼封面；PIECE6_20270101 之後每 10 天一片
+    if (ms && !ms.gain) { pw = ms; ms = null; }   // 今天沒有拿到片：蓋在 10 格的卡上
     const ch = dfGot; dfGot = null;   // 今天跑完了：寶箱跟章一起開
     const chB = ch && ch.length ? cbHtml(ch) : '';
-    const got = game && n === C.need, wait = game && !on && n > C.need && !ms;   // wait：早就集滿、還沒去啟用
+    const got = game && n === C.need, wait = game && !on && n > C.need && !ms && !pw;   // wait：早就集滿、還沒去啟用
     sxCss(); lmCssOn();
     try { localStorage.setItem('lmStpSeen', C.today()); } catch (e) { /* */ }   // 地圖角落的小卡不用再跳一次
-    qxRite({ cls: 'sx stp', stage: ms ? msStage(ms) : sxCard(k, need, card, game && card === 1 ? '🧭' : ''), n, chest: ch && ch.length ? { at: 4300 } : null, onClose: ms && ms.done ? () => msRite(ms) : null,
+    qxRite({ cls: 'sx stp', stage: ms ? msStage(ms) : pw ? sxCard(10 - pw.left, 10, 1, '📜') : sxCard(k, need, card, game && card === 1 ? '🧭' : ''), n, chest: ch && ch.length ? { at: 4300 } : null, onClose: ms && ms.done ? () => msRite(ms) : null,
       title: got ? '得到傳物羅盤！' : ms ? (ms.done ? '拼成一頁了！' : `拿到第 ${ms.k} 片殘片！`) : ch ? (dfTd ? '今日任務完成！' : '今天跑完了！') : '蓋章！', ok: got ? '收下羅盤' : ms ? (ms.done ? '收下這一頁 ▶' : '收下殘片') : ch ? '收下獎品' : '收下這個章',
       grid: got && window.Gift && Gift.pic ? `<div class="sx-get"><span>${Gift.pic(92)}</span></div>${chB}${dfSum(ch)}` : chB + dfSum(ch),
       sub: got ? `<b>${need} 個章集滿了。</b><br>到儲物袋右上角點羅盤，啟用後就能送禮物給朋友。`
-        : ms ? (ms.done ? '6 片剛好拼成一個長方形。' : `再跑完 <b>${6 - ms.k}</b> 天，就能拼成${ms.of === 'book' ? '秘笈的封面' : '一頁'}。`)
+        : ms ? (ms.done ? '6 片剛好拼成一個長方形。' : ms.of === 'book' ? `再跑完 <b>${6 - ms.k}</b> 天，就能拼成秘笈的封面。` : `${ms.label}還缺 <b>${6 - ms.k}</b> 片。<br>再 <b>${ms.left}</b> 天得下一片殘片。`)
+        : pw ? `今天的章蓋好了。<br>再 <b>${pw.left}</b> 天得 📜 秘笈殘片`
         : wait ? `今天的章蓋好了。<br>你已經集滿 <b>${C.need}</b> 個章，傳物羅盤在儲物袋右上角等你啟用。`
         : k === need ? `這張集滿了，已經累積 <b>${n}</b> 天。`
         : `今天的章蓋好了，已經累積 <b>${n}</b> 天。${game && card === 1 ? `<br>再 <b>${need - k}</b> 個章得到 🧭 傳物羅盤` : ''}`,
@@ -2823,6 +2825,10 @@ window.ZHP = window.ZHP || (() => {
     const M = window.Gram && Gram.MOVES; if (!M) return YS_FORMS;
     const o = {}; for (const id of Object.keys(YS_FORMS)) { const m = M.find(x => x.id === id); o[id] = m ? m.forms.length : YS_FORMS[id]; } return o;
   }
+  // YSB_20270101 文法以外送的御時碎片（試煉榜前兩名，以後故事也用）：每一份一個欄位 'ysb:來源'＝幾片，加在時態練出來的上面，不動文法的進度；同一個來源只算一次
+  const ysBonus = s => Object.keys(s).reduce((a, k) => a + (k.startsWith('ysb:') ? Math.max(0, Math.floor(+s[k]) || 0) : 0), 0);
+  function ysAdd(src, n) { const s = load(), k = 'ysb:' + src; if (!s[k]) { s[k] = n || 1; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { return false; } ysSoon(); } return !!load()[k]; }
+  const ysGot = src => !!load()['ysb:' + src];
   function yushi(s) {
     s = s || load();
     const g = s.gram || {}, m = g.m || {}, fd = g.fd || {}, F = ysForms();
@@ -2833,7 +2839,7 @@ window.ZHP = window.ZHP || (() => {
     for (const k of Object.keys(fd)) { if (!fd[k]) continue; const i = k.lastIndexOf(':'), id = k.slice(0, i), n = +k.slice(i + 1); if (F[id] && n >= 0 && n < F[id]) fdN++; }
     let leg = +g.ys || 0;
     try { leg = Math.max(leg, +((JSON.parse(localStorage.getItem(VER + ':rpg') || 'null') || {}).ys) || 0); } catch (e) { /* */ }
-    const tot = Object.values(F).reduce((a, b) => a + b, 0), frag = Math.max(fdN, leg), stone = +s.gs || 0;
+    const tot = Object.values(F).reduce((a, b) => a + b, 0), frag = Math.min(Math.max(tot, leg), Math.max(fdN, leg) + ysBonus(s)), stone = +s.gs || 0;
     const ys = !stone ? 0 : frag >= tot ? 4 : YS_NEED.filter(t => frag >= t).length;
     return { yzN, yz, yzNext, yzName: yz >= 10 ? '御字術・圓滿' : `御字術 第 ${yz} 層`, frag, tot, stone, ys, ysNext: ys >= 4 ? 0 : ys === 3 ? tot : YS_NEED[ys],
       ysName: ys ? `御時術 ${YS_LVN[ys]}` : '御時術', slow: YS_SLOW[ys], cast: YS_CAST[ys], castTxt: ysCastTxt(YS_CAST[ys]), fish: YS_FISH[ys], fishOn: VER === 'jhvocab-game' };
@@ -9267,8 +9273,8 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     let seen = ''; try { seen = localStorage.getItem('lmStpSeen') || ''; } catch (e) { /* */ }
     const anim = today && seen !== t; if (anim) try { localStorage.setItem('lmStpSeen', t); } catch (e) { /* */ }
     const last = lmGameOn() && card === 1 ? '🧭' : '';
-    let mp = null; try { mp = n && lmGameOn() && window.Manual ? Manual.piece(n) : null; if (mp && mp.done && !today) mp = Manual.info().done ? null : { k: 0, of: 'book' }; } catch (e) { /* */ }   // MANUAL20261225 羅盤之後：小卡改成殘片拼圖
-    if (mp) return `<button class="lm-stp" id="lmStp" type="button" aria-label="秘笈殘片" style="display:flex;align-items:center;gap:6px;padding:4px 7px"><small>秘笈殘片<br><b>${mp.k}</b>/6</small><span style="display:block;width:32px;line-height:0">${Manual.puzzle(mp.of, mp.k)}</span></button>`;   // 第 1 張集滿＝傳物羅盤；一般版、第 2 張以後還沒定獎品：一般的章
+    let mp = null; try { mp = n && lmGameOn() && window.Manual ? Manual.piece(n) : null; if (mp && mp.done && mp.all) mp = null; else if (mp && ((mp.done && !today) || !mp.of)) mp = { k: 0, of: 'book', left: mp.left, in: 1 }; } catch (e) { /* */ }   // MANUAL20261225 羅盤之後：小卡改成殘片拼圖
+    if (mp) return `<button class="lm-stp" id="lmStp" type="button" aria-label="秘笈殘片" style="display:flex;align-items:center;gap:6px;padding:4px 7px"><small>秘笈殘片<br><b>${mp.k}</b>/6${mp.of !== 'book' || mp.in ? `<br>再 ${mp.left} 天得殘片` : ''}</small><span style="display:block;width:32px;line-height:0">${Manual.puzzle(mp.of, mp.k)}</span></button>`;   // 第 1 張集滿＝傳物羅盤；一般版、第 2 張以後還沒定獎品：一般的章
     let h = '';
     for (let i = 1; i <= need; i++) {
       const on = i <= k, nx = i === k + 1 && !today;
@@ -9281,7 +9287,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     const w = document.createElement('div'); w.className = 'cnr-dlg';
     w.innerHTML = `<div class="cnr-dbox"><div class="cnr-dt">📅 集印章</div>
       <p style="margin:8px 0;line-height:1.6">${game && n >= need && C.ruleFull ? esc(C.ruleFull) + '，還會開一個寶箱。不用連續，漏掉也不會歸零。' : C.ruleText ? esc(C.ruleText) : '每天<b>做完學習地圖的任何一關</b>，或<b>今日任務的任何一組</b>，就蓋一個章。一天最多一個，不用連續，漏掉也不會歸零。'}</p>
-      <p style="margin:8px 0;line-height:1.6">${game && n >= need ? (window.Manual && (Manual.full() || Manual.info().done) ? '📖 武功秘笈已經全部到齊了！' : '每個章得到一片殘片，6 片拼成一頁：先拼成 📖 <b>武功秘笈</b>的封面，之後拼裡面的每一頁。') : game ? `集滿 ${need} 個章，得到 🧭 <b>傳物羅盤</b>：放在儲物袋右上角，點一下就能送禮物給朋友。` : '每天蓋一個章，看看自己累積了幾天。'}</p>
+      <p style="margin:8px 0;line-height:1.6">${game && n >= need ? (window.Manual && (Manual.full() || Manual.info().done) ? '📖 武功秘笈已經全部到齊了！' : window.Manual && Manual.has() ? `每完成 10 天得到一片 📖 <b>武功秘笈</b>的殘片，6 片拼成一頁。再 <b>${Manual.info().days}</b> 天得殘片。` : '先集 6 個章，拼成 📖 <b>武功秘笈</b>的封面；之後每完成 10 天得到一片殘片，6 片拼成裡面的一頁。') : game ? `集滿 ${need} 個章，得到 🧭 <b>傳物羅盤</b>：放在儲物袋右上角，點一下就能送禮物給朋友。` : '每天蓋一個章，看看自己累積了幾天。'}</p>
       <p class="muted small" style="margin:6px 0 10px">目前累積 ${n} 天${!game ? '' : n >= need ? '・🧭 已經得到了！' : `・再 ${need - n} 天`}</p>
       ${todayOk ? '<p class="small" style="margin:0 0 10px;color:#2b8a3e;font-weight:700">✔ 今天的章蓋好了</p>' : ''}
       ${!todayOk && document.getElementById('lmGo') ? '<button class="btn primary big" style="width:100%;margin-bottom:8px" data-go>▶ 去走今天的一' + (game && n >= need ? '段' : '關') + '</button>' : ''}<button class="btn${todayOk ? ' primary' : ''}" style="width:100%" data-x>好</button></div>`;
@@ -10837,5 +10843,5 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     }
     return out;
   }
-  window.CnnRead = { lmStops, lmCur: () => { try { return (load().lmap || {}).cur || null; } catch (e) { return null; } }, ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  window.CnnRead = { lmStops, lmCur: () => { try { return (load().lmap || {}).cur || null; } catch (e) { return null; } }, ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), ysAdd, ysGot, gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();

@@ -1,13 +1,12 @@
-/* 📖 武功秘笈 MANUAL20261225（2026-12-25 使用者：先拿到空白的秘笈，頁要收集；羅盤之後跑完一天才蓋章；「就是一頁的某個角」「拿六次剛好拚出一個長方形」；每一隻、每一層魔王第一次打贏也給一頁、可能重複）
+/* 📖 武功秘笈 MANUAL20261225（2026-12-25 使用者：先拿到空白的秘笈，頁要收集；羅盤之後跑完一天才蓋章；「就是一頁的某個角」「拿六次剛好拚出一個長方形」。2026-12-28 起只給殘片，規則看下面 PIECE6_20270101）
    - 這個檔由 secret-manual/game/build_manual.py 產生，書的內容改 index.html 再重跑
-   - 前 5 個章＝羅盤；之後每個章＝一片殘片，6 片拼成一張：第 2 張卡＝秘笈封面（得到書，裡面有總綱＋丹藥），之後每張＝隨機一頁還沒有的（開始拼的時候就決定）
-   - 每一隻／每一層「真實」的互動魔王第一次打贏隨機掉一頁（可能重複，重複的放進「重複的獎品」，自己拿去賣 DUP 金幣；不會掉正在拼的那一頁）
+   - 前 5 個章＝羅盤；再 6 個章＝秘笈封面（得到書，裡面有總綱＋丹藥）；之後拼裡面的頁，一次拼一頁（開始拼的時候就決定是哪一頁）
    - 存在看單字的存檔（<版本>:cnnread）最外層，只加欄位，合併時不認識的欄位整欄留著：
-     'msp:頁'＝拿到的時間、'msc:第幾張卡'＝那張卡拼的是哪一頁、'msb:魔王'＝那隻魔王掉哪一頁（後面有 * ＝重複）、'mss:頁'＝翻開看過了 */
+     'msp:頁'＝拿到的時間、'msc:第幾張卡'＝那張卡拼的是哪一頁、'msb:魔王'＝那隻魔王給了什麼（'#'＝一片殘片；以前是整頁：哪一頁，後面有 * ＝重複）、'mss:頁'＝翻開看過了 */
 (function () {
   if (window.Manual) return;
   const KEY = (((window.SITE || {}).ver) || ((document.querySelector('script[data-ver]') || {}).dataset || {}).ver || (location.pathname.includes('jhvocab-game') ? 'jhvocab-game' : 'jhvocab')) + ':cnnread';
-  const FIRST = 5, EVERY = 6, DUP = 1000, PARTS = ['zijue', 'qingxin', 'yushi', 'shenshi', 'yuzi', 'fabao', 'cuilian'];
+  const FIRST = 5, EVERY = 6, PARTS = ['zijue', 'qingxin', 'yushi', 'shenshi', 'yuzi', 'fabao', 'cuilian'];
   const NAME = { zijue: '字訣術', qingxin: '清心術', yushi: '御時術', shenshi: '神識', yuzi: '御字術', fabao: '法器', cuilian: '淬鍊', danyao: '丹藥與機緣' };
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch (e) { return {}; } };
   const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch (e) { return false; } };
@@ -35,48 +34,63 @@
   const has = () => full() || early() || stamps() >= FIRST + EVERY;
   const owned = (s = load()) => full() ? PARTS.slice() : PARTS.filter(p => s['msp:' + p]);
   const pick = L => L[Math.floor(Math.random() * L.length)];
-  // KEEPDUP20261226 使用者「系統不能直接賣掉重複的東西」：重複的頁留著，讓玩家自己賣（舊的 game.js 沒有 addDup 才照舊給金幣）
-  const pay = L => { try { if (!L.length || typeof Game === 'undefined') return;   /* game.js 的 Game 不在 window 上：以前寫 window.Game，金幣其實沒給到 */ if (Game.addDup) L.forEach(x => Game.addDup('page:' + x.part)); else if (Game.addCoins) Game.addCoins(DUP * L.length); } catch (e) { /* */ } };
   const cardOf = n => (n <= FIRST ? null : { card: Math.floor((n - FIRST - 1) / EVERY) + 2, k: (n - FIRST - 1) % EVERY + 1 });
-  // 排好每張卡拼哪一頁；拼滿的那一頁就給（離線時漏掉的也在這裡補）
+  // PIECE6_20270101（使用者 12-28「不想給武功秘笈 讓他慢慢拼 一頁也得拼」「一頁切成1/6?」「好 10天1片嗎」）：不再給整頁，都是給殘片，6 片拼一頁。
+  //   殘片＝① 有書殼以後跑完的天數：CUT 以前一天一片（已經拿到的不收回），CUT 起每 PER 天一片 ② 欄位值是 '#' 的 'msb:魔王'（每隻每層第一次打贏）、'msg:w週'、'msg:wf:週'（試煉榜）：一個欄位一片。
+  //   片數每次從存檔算，不另外記；兩台的欄位合起來就是總數。同一時間只拼一頁，拼滿才換下一頁
+  const CUT = '2027-01-03', PER = 10, BIT = '#';
+  const days = () => { try { return window.Compass ? Compass.days() : []; } catch (e) { return []; } };
+  const after = s => days().slice(early(s) ? FIRST : FIRST + EVERY);   // 有書殼以後跑完的日子
+  function bits(s = load()) { const L = after(s), a = L.filter(d => d < CUT).length, b = L.length - a; return { a, b, T: a + Math.floor(b / PER) + Object.keys(s).filter(k => /^ms[bg]:/.test(k) && s[k] === BIT).length }; }
+  // 第 j 張拼哪一頁：照代號固定挑，兩台各自排也會一樣
+  const choose = (L, j) => { let h = 7; for (const c of id() + ':' + j) h = (h * 31 + c.charCodeAt(0)) >>> 0; return L[(h >>> 7) % L.length]; };
+  // 排好每張拼哪一頁；拼滿的那一頁就給（離線時漏掉的也在這裡補）
   function settle() {
     if (full()) return;
-    const n = stamps(), at = cardOf(n); const s = load(), j0 = early(s) ? 2 : 3; if (!at || at.card < j0) return;
-    let ch = false;
-    for (let j = j0; j <= at.card; j++) {
-      const fin = j < at.card || at.k === EVERY; let p = s['msc:' + j];
-      if (!p) { const L = PARTS.filter(q => !s['msp:' + q]); if (!L.length) break; p = s['msc:' + j] = pick(L); ch = true; }
+    const s = load(), { T } = bits(s), j0 = early(s) ? 2 : 3, F = Math.floor(T / EVERY), end = j0 + F - (T % EVERY ? 0 : 1); let ch = false;
+    const got = new Set(Object.keys(s).filter(k => /^ms[bg]:/.test(k)).map(k => s[k]));   // 從別處拿到整頁的（以前的魔王、W52 的獎）
+    for (let j = j0; j <= end; j++) {
+      const fin = j < j0 + F; let p = s['msc:' + j];
+      if (!p || got.has(p) || (!fin && s['msp:' + p])) { const L = PARTS.filter(q => !s['msp:' + q]); if (!L.length) break; p = s['msc:' + j] = choose(L, j); ch = true; } got.add(p);   // 這張拼的頁從別處整頁拿到了（兩台合併後也會遇到）：換一頁，片數不會白費
       if (fin && !s['msp:' + p]) { s['msp:' + p] = Date.now(); ch = true; }
     }
     if (ch) save(s);
   }
-  // 第 n 個章是哪一張的第幾片：{ k, of: 'book'／頁, done: 這片剛好拼滿, all: 全書到齊 }；null＝不用拼（還在集羅盤、已經集滿全書、一般版）
+  // 現在拼到哪：{ k 片數, of 哪一頁（''＝剛拼滿一頁、下一片才知道）, last 剛拼滿的那頁, left 再跑完幾天得一片 }
+  function now() {
+    settle(); const s = load(), { T, b } = bits(s), j0 = early(s) ? 2 : 3, F = Math.floor(T / EVERY), all = owned(s).length === PARTS.length, k = all ? 0 : T % EVERY;
+    return { k, of: k ? s['msc:' + (j0 + F)] || '' : '', last: F && T % EVERY === 0 ? s['msc:' + (j0 + F - 1)] || '' : '', left: PER - b % PER, all, T };
+  }
+  // 今天的章（第 n 個）得到什麼：{ k, of: 'book'／頁, done: 這片剛好拼滿, all: 全書到齊, gain: 今天有沒有拿到片, left: 再幾天 }；null＝不用拼（還在集羅盤、已經集滿全書、一般版）
   function piece(n) {
-    const at = cardOf(n); if (!at || full()) return null;
-    if (at.card === 2 && !early()) return { k: at.k, of: 'book', done: at.k === EVERY };
-    settle(); const s = load(), p = s['msc:' + at.card]; return p ? { k: at.k, of: p, done: at.k === EVERY, name: NAME[p], label: label(p), all: owned(s).length === PARTS.length } : null;
+    const at = cardOf(n), s = load(); if (!at || full()) return null;
+    if (at.card === 2 && !early(s)) return { k: at.k, of: 'book', done: at.k === EVERY, gain: true, left: at.k === EVERY ? PER : 1 };
+    const c = now(), L = after(s), { b } = bits(s), gain = !!L.length && (L[L.length - 1] < CUT || b % PER === 0), done = gain && !c.k && !!c.last; if (c.all && !done) return null;
+    const p = done ? c.last : c.of; return { k: done ? EVERY : c.k, of: p, done, gain, left: c.left, name: NAME[p], label: p ? label(p) : '', all: c.all };
   }
-  // 打贏過的真實魔王（game.js 給 [[代號, 名字], …]）：每一隻只掉一次，上線前打贏的、還沒有秘笈時打贏的，之後一起補。回傳這次掉的
+  // 打贏過的真實魔王（game.js 給 [[代號, 名字], …]）：每一隻只給一片，還沒有秘笈時打贏的，之後一起補。回傳這次拿到的；書已經到齊就不給
   function boss(won) {
-    if (full() || !has()) return [];
-    settle(); const s = load(), out = [], now = piece(stamps()), busy = now && !now.done ? now.of : '';
+    if (full() || !has()) return []; const out = [];
     for (const [b, n] of won) {
-      if (s['msb:' + b]) continue; const own = owned(s); if (own.length === PARTS.length) break;
-      const p = pick(PARTS.filter(q => q !== busy)), dup = own.includes(p); s['msb:' + b] = p + (dup ? '*' : ''); if (!dup) s['msp:' + p] = Date.now(); out.push({ part: p, dup, label: label(p), boss: n });
+      let s = load(); if (s['msb:' + b]) continue; if (now().all) break;
+      s = load(); s['msb:' + b] = BIT; if (!save(s)) break;
+      const c = now(), done = !c.k, p = done ? c.last : c.of; out.push({ part: p, done, k: done ? EVERY : c.k, label: label(p), boss: n });
     }
-    if (!out.length || !save(s)) return [];
-    pay(out.filter(x => x.dup)); return out;
+    return out;
   }
-  // WKP1_20261227 試煉榜的獎（使用者「也能給殘頁? 書殼?」「最多給一頁」）：draw()＝抽中殘頁時要給什麼：還沒有秘笈＝'book' 書殼，有了＝隨機一頁還沒有的（不挑正在拼的那一頁），集滿了＝''；
-  // award(週, 頁或 'book')＝放進存檔。'msg:w週'＝那週給了什麼，同一週只給一次；給什麼由雲端記住，兩台一起領也一樣
-  const draw = () => { if (full()) return ''; settle(); if (!has()) return 'book'; const s = load(), pc = piece(stamps()), busy = pc && !pc.done ? pc.of : '', L = PARTS.filter(p => !s['msp:' + p] && p !== busy); return L.length ? pick(L) : ''; };
+  // WKP1_20261227 試煉榜的獎。draw()＝抽中這一類時要給什麼：還沒有秘笈＝'book' 書殼，有了＝'piece' 一片殘片，集滿了＝''；draw(true)＝2026-W52 的舊獎，照舊給一整頁
+  // award(週, 'book'、'piece' 或頁)＝放進存檔。'msg:w週'＝那週給了什麼，同一週只給一次；給什麼由雲端記住，兩台一起領也一樣
+  const draw = old => { if (full()) return ''; settle(); const s = load(); if (!has()) return 'book'; if (!old) return now().all ? '' : 'piece'; const busy = now().of, L = PARTS.filter(p => !s['msp:' + p] && p !== busy); return L.length ? pick(L) : ''; };
   const awarded = wk => !!load()['msg:w' + wk];
   function award(wk, x) {
-    const s = load(); let dup = 0; if (s['msg:w' + wk]) return true; if (x !== 'book' && !PARTS.includes(x)) return false;
-    if (x === 'book') s['msg:book'] = 1; else if (!s['msp:' + x]) s['msp:' + x] = Date.now(); else dup = 1;
-    s['msg:w' + wk] = x; return save(s) && awarded(wk) && (dup ? 'dup' : true);
+    const s = load(); let dup = 0; if (s['msg:w' + wk]) return true; if (x !== 'book' && x !== 'piece' && !PARTS.includes(x)) return false;
+    const late = x === 'book' && has(); if (late) x = 'piece';   // 抽中書殼還沒領，中間自己拼好了：換成一片殘片
+    if (x === 'book') s['msg:book'] = 1; else if (x === 'piece') dup = full() || now().all ? 1 : 0; else if (!s['msp:' + x]) s['msp:' + x] = Date.now(); else dup = 1;
+    s['msg:w' + wk] = x === 'piece' ? (dup ? '-' : BIT) : x; if (!save(s) || !awarded(wk)) return false; settle(); return dup ? 'dup' : late ? 'bit' : true;
   }
-  const info = () => { settle(); const o = owned(), s = load(), n = stamps(), pc = piece(n); return { has: has(), n: o.length, all: PARTS.length, done: o.length === PARTS.length, fresh: full() ? 0 : o.filter(p => !s['mss:' + p]).length, left: Math.max(0, FIRST + EVERY - n), k: pc && !pc.done ? pc.k : 0, of: pc && !pc.done ? pc.of : '', next: EVERY - (pc && !pc.done ? pc.k : 0) }; };
+  // 領到殘片以後給畫面用的一句話
+  const pieceTxt = () => { if (!has()) return '先收好，拿到秘笈的書殼就會拼進去'; const c = now(); return c.k ? `${label(c.of)}拼了 ${c.k}／${EVERY} 片，還缺 ${EVERY - c.k} 片` : c.last ? `${label(c.last)}拼好了！` : ''; };
+  const info = () => { settle(); const o = owned(), s = load(), n = stamps(), pc = has() ? now() : piece(n) || { k: 0, of: '' }; return { has: has(), n: o.length, all: PARTS.length, done: o.length === PARTS.length, fresh: full() ? 0 : o.filter(p => !s['mss:' + p]).length, left: Math.max(0, FIRST + EVERY - n), k: pc.done ? 0 : pc.k, of: pc.done ? '' : pc.of, next: EVERY - (pc.done ? 0 : pc.k), days: pc.left || PER }; };
 
 const I='fill="none" stroke="#1b1d20" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"',B='#1d3f63',R='#c22a20',P='#f4f5f1';
 const sword=(x,y,a,k,t)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})"><path d="M0-70L9-54V18H-9V-54Z" fill="${P}" stroke="#1b1d20" stroke-width="4"/><path d="M0-54V14" stroke="${B}" stroke-width="3"/><path d="M-22 20H22" stroke="${B}" stroke-width="8" stroke-linecap="round"/><path d="M0 24V46" stroke="#1b1d20" stroke-width="8" stroke-linecap="round"/>${t?`<text y="70" text-anchor="middle" font-size="22" font-weight="700" fill="${B}">${t}</text>`:''}</g>`;
@@ -158,7 +172,7 @@ nav #where{flex:1;text-align:center;font-size:15px}
 .blank{min-height:100%;display:grid;place-content:center;justify-items:center;text-align:center;gap:10px}
 .blank svg{width:min(62vw,250px);opacity:.09;filter:grayscale(1)}
 .blank h2{color:var(--soft);font-size:32px}.blank b{color:var(--blue)}
-.bit svg{width:min(56vw,210px);opacity:1;filter:none}
+.bitbar{display:flex;align-items:center;gap:14px;margin-bottom:12px}.bitbar svg{flex:0 0 62px;width:62px}.torn{position:relative}.torn .grid{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/1fr 1fr}.torn .grid i{border:1.5px dashed #9aa3a6;background:#e4e7e4}.torn .grid i.on{border-color:#c3a86a;background:#fffdf4}.torn .two{position:relative;padding:10px 12px}.torn .two>div:first-child{position:static}
 .me{background:#dfe8ee;padding:10px 14px;margin:0 0 6px;font-weight:700}.me+h3{margin-top:14px!important}
 .none b{color:var(--soft);font-weight:400}
 .slots{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;max-width:420px;margin:14px 0}
@@ -242,16 +256,20 @@ const G=[[['神識第 3 層',11],['裝備：鑽石全套',12,6,3],['御時碎片
 [['玄鐵爐',27,18,9],['全身一階淬鍊的碎片',33,21,12],['神識圓滿',46],['字訣術圓滿',135,70,31],['御字術第 6 層',142]]];
 
     const nx = info();
-    const sec = a => { if (!st(a.id)) return nx.of === a.id ? `<section id="${a.id}"><div class="blank bit">${puzzle(a.id, nx.k)}<h2>拼了 ${nx.k}／6 片</h2><p>再跑完 <b>${nx.next}</b> 天，這一頁就拼好了。</p></div></section>`
-        : `<section id="${a.id}"><div class="blank"><svg viewBox="0 0 300 290" aria-hidden="true">${pic[a.id]}</svg><h2>這一頁還是空白</h2><p>每天跑完得到一片殘片，6 片拼成一頁。<br>第一次打贏一隻新的互動魔王，也會掉一頁。</p><p class="s">沒有這一頁，功夫照樣能練。</p></div></section>`;
-      return `<section id="${a.id}"><div class="in two"><div class="top"><h2>${a.n}</h2><svg class="art" viewBox="0 0 300 290" aria-hidden="true">${pic[a.id]}</svg><div class="p1"><p class="verse">${a.v.map((x, i) => `<span>${x}</span>${i % 2 ? '<br>' : ''}`).join('')}</p><p class="use">${a.u}</p></div></div><div>${me[a.id] ? `<p class="me">${me[a.id]}</p>` : ''}<div class="p2"><h3>怎麼練</h3><p>${a.how}</p><h3>${a.id === 'danyao' ? '有哪些' : '層層門檻'}</h3><table data-a="${a.id}"></table>${a.x || ''}<p class="tip"><b>心法：</b>${a.t}</p></div></div></div></section>`; };
+    const body = a => `<div class="top"><h2>${a.n}</h2><svg class="art" viewBox="0 0 300 290" aria-hidden="true">${pic[a.id]}</svg><div class="p1"><p class="verse">${a.v.map((x, i) => `<span>${x}</span>${i % 2 ? '<br>' : ''}`).join('')}</p><p class="use">${a.u}</p></div></div><div>${me[a.id] ? `<p class="me">${me[a.id]}</p>` : ''}<div class="p2"><h3>怎麼練</h3><p>${a.how}</p><h3>${a.id === 'danyao' ? '有哪些' : '層層門檻'}</h3><table data-a="${a.id}"></table>${a.x || ''}<p class="tip"><b>心法：</b>${a.t}</p></div></div>`;
+    // 一頁分成 2×3 格，有幾片就露出幾格（和拼圖同一個順序）；其他地方剪掉，底下畫虛線框
+    const cut = k => `polygon(evenodd,${ORDER.slice(0, k).map(i => { const x = i % 2 * 50, y = Math.floor(i / 2) * 100 / 3, X = x + 50, Y = y + 100 / 3; return `0 0,${x}% ${y}%,${X}% ${y}%,${X}% ${Y}%,${x}% ${Y}%,${x}% ${y}%,0 0`; }).join(',')})`;
+    const how = `每完成 10 天、第一次打贏一隻互動魔王，都得到 1 片；試煉榜的寶鼎也有機會開到。`;
+    const sec = a => { if (!st(a.id)) return nx.of === a.id && nx.k ? `<section id="${a.id}" data-part="${nx.k}"><div class="in"><div class="bitbar">${puzzle(a.id, nx.k)}<p><b>拼了 ${nx.k}／6 片，還缺 ${6 - nx.k} 片</b><br><span class="s">再完成 ${nx.days} 天得 1 片殘片</span></p></div><div class="torn"><div class="grid" aria-hidden="true">${ORDER.map((_, i) => `<i class="${ORDER.indexOf(i) < nx.k ? 'on' : ''}"></i>`).join('')}</div><div class="two" style="clip-path:${cut(nx.k)}" inert>${body(a)}</div></div></div></section>`
+        : `<section id="${a.id}"><div class="blank"><svg viewBox="0 0 300 290" aria-hidden="true">${pic[a.id]}</svg><h2>這一頁還是空白</h2><p>6 片殘片拼成一頁，有幾片就看得到幾格。<br>${how}</p><p class="s">沒有這一頁，功夫照樣能練。</p></div></section>`;
+      return `<section id="${a.id}"><div class="in two">${body(a)}</div></section>`; };
     const cnt = A.filter(a => st(a.id) === 3).length, lock = t => `<div class="blank"><h2>末頁還是空白</h2><p>集滿前面八頁，<b>${t}</b>就會浮現。</p></div>`;
     const toc = A.map(a => { const v = st(a.id); return v ? `<li><a href="#${a.id}"><b class="${isNew(a.id) ? 'new' : ''}">${a.n}</b><span>${a.k}</span></a></li>` : `<li class="none"><a href="#${a.id}"><b>空白</b><span>${nx.of === a.id ? `拼了 ${nx.k}／6 片` : '還沒找到'}</span></a></li>`; }).join('')
       + [['where-it-works', '哪一門，用在哪裡', '三種對手'], ['days', '練功路線圖', '先練什麼']].map(x => done ? `<li><a href="#${x[0]}"><b>${x[1]}</b><span>${x[2]}</span></a></li>` : `<li class="none"><a href="#${x[0]}"><b>空白</b><span>集滿八頁</span></a></li>`).join('');
     const pace = `<div class="pace" role="group" aria-label="每天新字"><span>每天背新字</span><button data-n="0">10 字</button><button data-n="1">20 字</button><button data-n="2">50 字</button></div>`;
     const wrapLock = (h, i, t) => done ? h : `<section id="${i}">${lock(t)}</section>`;
     Q.innerHTML = `<style>${CSS}</style><div class="wrap" role="dialog" aria-modal="true" aria-label="武功秘笈"><main id="book" tabindex="-1">${COVER}
-<section id="contents"><div class="in"><h2>總綱</h2><p style="margin-top:10px">${done ? '八頁都到齊了，後面兩頁也浮現了。' : `有 ${cnt} 頁了，還差 ${8 - cnt} 頁。每天把地圖走完一段，或把今日任務全部做完，得到一片殘片，6 片拼成一頁。每一隻真實的互動魔王，第一次打贏也會掉一頁，但可能重複，重複的換成 1,000 金幣。`}</p>
+<section id="contents"><div class="in"><h2>總綱</h2><p style="margin-top:10px">${done ? '八頁都到齊了，後面兩頁也浮現了。' : `有 ${cnt} 頁了，還差 ${8 - cnt} 頁。6 片殘片拼成一頁，有幾片就看得到幾格。${how}`}</p>
 <div class="slots" aria-hidden="true">${A.map(a => `<i class="${st(a.id) ? 'on' : ''}"></i>`).join('')}</div><ul class="toc">${toc}</ul>${pace}
 <p class="s">門檻表裡的天數從零開始算，並假設每天把複習做完。比較後面的層不寫天數，照自己的步調練，一定會到。畫紅線的那一層，是打新魔王夜刹的門檻。</p></div></section>
 ${A.map(sec).join('')}${wrapLock(WHERE, 'where-it-works', '每門功夫用在哪裡')}${wrapLock(DAYS.replace('練不練得過？', '練功路線圖'), 'days', '練功路線圖')}</main>
@@ -271,7 +289,7 @@ ${A.map(sec).join('')}${wrapLock(WHERE, 'where-it-works', '每門功夫用在哪
     document.body.appendChild(host); document.documentElement.style.overflow = 'hidden'; draw();
     $$('.pace button').forEach(b => (b.onclick = () => { N = +b.dataset.n; try { localStorage.setItem('ms-n', N); } catch (e) { /* */ } draw(); }));
     const book = $('#book'), S = $$('#book>section'); let at = 0;
-    const nm = q => q.id === 'cover' ? '封面' : q.id === 'contents' ? '總綱' : q.querySelector('.blank') ? '空白' : NAME[q.id] || (q.id === 'days' ? '路線圖' : '用在哪裡');
+    const nm = q => q.id === 'cover' ? '封面' : q.id === 'contents' ? '總綱' : q.querySelector('.blank') ? '空白' : q.dataset.part ? `殘頁 ${q.dataset.part}／6` : NAME[q.id] || (q.id === 'days' ? '路線圖' : '用在哪裡');
     const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
     const mark = () => { const i = Math.max(0, Math.min(S.length - 1, Math.round(book.scrollLeft / (book.clientWidth || 1)))); at = i; $('#where').textContent = `${nm(S[i])} ${i + 1}/${S.length}`; $('#prev').disabled = !i; $('#next').disabled = i === S.length - 1; seen(S[i].id); };
     function seen(a) { if (!isNew(a) || S[at].classList.contains('fresh')) return; S[at].classList.add('fresh'); const s = load(); s['mss:' + a] = Date.now(); save(s); }
@@ -284,13 +302,13 @@ ${A.map(sec).join('')}${wrapLock(WHERE, 'where-it-works', '每門功夫用在哪
     new ResizeObserver(() => book.scrollTo({ left: at * book.clientWidth, behavior: 'instant' })).observe(book);
     const w = o.page ? S.findIndex(q => q.id === o.page) : 0; if (w > 0) go(w, true); mark();
   }
-  // 魔王掉殘頁的小視窗
+  // 魔王掉殘片的小視窗
   function drop(L, onOpen) {
-    const d = document.createElement('div'), nw = L.find(x => !x.dup);
+    const d = document.createElement('div'), nw = L[L.length - 1];
     d.style.cssText = 'position:fixed;inset:0;z-index:2147482900;display:grid;place-items:center;padding:20px;background:rgba(10,20,35,.72);font-family:inherit';
-    d.innerHTML = `<div style="background:#f4f5f1;color:#1b1d20;max-width:360px;width:100%;max-height:86vh;overflow:auto;box-sizing:border-box;padding:22px 20px;text-align:center;border:3px solid #1d3f63" role="dialog" aria-modal="true"><h2 style="margin:0 0 8px;font-size:24px">魔王掉下秘笈殘頁！</h2>${L.map(x => `<p style="margin:0 0 12px;line-height:1.6;font-size:17px">${x.boss}：<b>${x.label}</b><br>${x.dup ? `已經有了，先收進「📦 重複的獎品」，想賣再到商店賣（💰 ${DUP.toLocaleString()}）` : '夾進武功秘笈了'}</p>`).join('')}<div style="display:flex;gap:10px;justify-content:center">${nw ? '<button class="btn primary big" data-o type="button">翻開看看</button>' : ''}<button class="btn big${nw ? '' : ' primary'}" data-x type="button">收下</button></div></div>`;
+    d.innerHTML = `<div style="background:#f4f5f1;color:#1b1d20;max-width:360px;width:100%;max-height:86vh;overflow:auto;box-sizing:border-box;padding:22px 20px;text-align:center;border:3px solid #1d3f63" role="dialog" aria-modal="true"><h2 style="margin:0 0 8px;font-size:24px">魔王掉下秘笈殘片！</h2><div style="width:110px;margin:0 auto 10px;line-height:0">${puzzle(nw.part, nw.k, { whole: nw.done })}</div>${L.map(x => `<p style="margin:0 0 12px;line-height:1.6;font-size:17px">${x.boss}：<b>1 片殘片</b><br>${x.done ? `${x.label}拼好了！` : `${x.label}拼了 ${x.k}／6 片，還缺 ${6 - x.k} 片`}</p>`).join('')}<div style="display:flex;gap:10px;justify-content:center">${nw ? '<button class="btn primary big" data-o type="button">翻開看看</button>' : ''}<button class="btn big${nw ? '' : ' primary'}" data-x type="button">收下</button></div></div>`;
     document.body.appendChild(d);
     d.onclick = e => { if (e.target.closest('[data-o]')) { d.remove(); onOpen(nw.part); } else if (e.target.closest('[data-x]')) d.remove(); };
   }
-  window.Manual = { pageName: p => (NAME[p] ? `秘笈殘頁${label(p)}` : ''), ready, has, full, info, piece, puzzle, spot, boss, draw, award, awarded, settle, open, close, drop, parts: PARTS };
+  window.Manual = { pageName: p => (NAME[p] ? `秘笈殘頁${label(p)}` : ''), ready, has, full, info, piece, puzzle, spot, boss, draw, award, awarded, settle, open, close, drop, parts: PARTS, pieceTxt };
 })();

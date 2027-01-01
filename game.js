@@ -2026,7 +2026,7 @@ const Game = (() => {
   const hold = it => { G.owned = G.owned || []; if (it && !G.owned.includes(it.id)) G.owned.push(it.id); };   // 舊存檔壞掉、穿著卻不在清單裡的：先補回清單，拿下或換掉才不會不見
   const takeOff = sl => { const it = ITEM[G.eq[sl]]; hold(it); G.eq[sl] = null; save(true); hud(); if (it) toast(`拿下「${eff(it).n}」，放進儲物袋了`); };
   const wear = id => { const it = ITEM[id]; if (!it || !(G.owned || []).includes(id)) return; const old = ITEM[G.eq[it.s]]; hold(old); G.eq[it.s] = id; save(true); hud(); toast(`穿上「${eff(it).n}」${old && old !== it ? `，「${eff(old).n}」放回儲物袋` : ''}`); };
-  /* 📖 武功秘笈 MANUAL20261225（書在 manual.js）：儲物袋最上面的卡、每一門自己的進度、打贏魔王掉殘頁 */
+  /* 📖 武功秘笈 MANUAL20261225（書在 manual.js）：儲物袋最上面的卡、每一門自己的進度、第一次打贏魔王掉一片殘片 */
   function msMe() {
     const Y = YS(), zl = zjLv(), sl = sxLv(), n = qxN(), nx = qxNext(n), s = stats(G.eq), on = SLOTS.map(x => ITEM[G.eq[x]]).filter(Boolean), rf = on.filter(it => rfLv(it.id)).length;
     const dy = [['紅豆丹', G.rbp || 0], ...Object.keys(DY).map(k => [DY[k][1], (G.dy || {})[k] || 0])].filter(x => x[1] > 0).map(x => `${x[0]} ${x[1]}`);
@@ -2044,7 +2044,7 @@ const Game = (() => {
   const msOpen = (page, done) => Manual.open({ me: msMe(), page, onClose: done });
   function msCard() {
     if (!window.Manual) return ''; const m = Manual.info();
-    return `<button class="g-item" id="gMsBook" type="button" ${m.has ? '' : 'disabled'} style="width:100%;text-align:left;font:inherit;color:inherit;${m.has ? 'cursor:pointer;border-color:#1d3f63' : 'opacity:.6'}"><div class="g-item-pic" style="display:flex;align-items:center;justify-content:center"><div style="width:48px;line-height:0">${Manual.puzzle('book', m.has ? 6 : m.of === 'book' ? m.k : 0, { whole: m.has })}</div></div><div class="g-item-txt"><b>${m.has ? '武功秘笈' : '？？？'}${m.fresh ? ' <span style="background:#c22a20;color:#fff;font-size:12px;padding:1px 6px;border-radius:3px">有新的殘頁</span>' : ''}</b><span class="muted">${m.has ? (m.n >= m.all ? '八門全本，每一頁都到齊了。' : `拿到 ${m.n} / ${m.all} 頁，正在拼的殘片 ${m.k} / 6 片。`) : (m.of === 'book' ? `一本書的封面，拼了 ${m.k} / 6 片，再跑完 ${m.left} 天就拼好。` : '不知道是什麼書……先集滿 5 個章，再把殘片拼起來。')}</span></div>${m.has ? '<span class="btn gbtn small-btn">翻開</span>' : ''}</button>`;
+    return `<button class="g-item" id="gMsBook" type="button" ${m.has ? '' : 'disabled'} style="width:100%;text-align:left;font:inherit;color:inherit;${m.has ? 'cursor:pointer;border-color:#1d3f63' : 'opacity:.6'}"><div class="g-item-pic" style="display:flex;align-items:center;justify-content:center"><div style="width:48px;line-height:0">${Manual.puzzle('book', m.has ? 6 : m.of === 'book' ? m.k : 0, { whole: m.has })}</div></div><div class="g-item-txt"><b>${m.has ? '武功秘笈' : '？？？'}${m.fresh ? ' <span style="background:#c22a20;color:#fff;font-size:12px;padding:1px 6px;border-radius:3px">有新的殘頁</span>' : ''}</b><span class="muted">${m.has ? (m.n >= m.all ? '八門全本，每一頁都到齊了。' : `拿到 ${m.n} / ${m.all} 頁，正在拼的殘片 ${m.k} / 6 片。再 ${m.days} 天得殘片。`) : (m.of === 'book' ? `一本書的封面，拼了 ${m.k} / 6 片，再跑完 ${m.left} 天就拼好。` : '不知道是什麼書……先集滿 5 個章，再把殘片拼起來。')}</span></div>${m.has ? '<span class="btn gbtn small-btn">翻開</span>' : ''}</button>`;
   }
   const msWon = () => [['r', '真實的星錘霸主', G.bdrw1], ['l2', '星錘霸主第二層', G.bdl2w1], ...NBK.map(b => [b, NB[b].n, nbWon(b)])].filter(x => x[2]);
   function msDrop() { if (!window.Manual || !G.on) return; const L = Manual.boss(msWon()); if (L.length) Manual.drop(L, p => msOpen(p)); }
