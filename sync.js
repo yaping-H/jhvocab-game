@@ -440,6 +440,7 @@
         // 練習模式：誰後改就用誰的
         ...(((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes ? { modes: ((a.v.modes_t || 0) >= (b.v.modes_t || 0) ? a.v : b.v).modes, modes_t: Math.max(a.v.modes_t || 0, b.v.modes_t || 0) } : {}),
         ...((a.v.bp || b.v.bp) ? { bp: (([x, y]) => (x.d === y.d ? { d: x.d, n: Math.max(+x.n || 0, +y.n || 0), x: [...new Set([...(x.x || []), ...(y.x || [])])] } : (x.d || '') > (y.d || '') ? x : y))([a.v.bp || {}, b.v.bp || {}]) } : {}),   // BP1_20270101 大丹爐今天多做掉的字
+        ...((a.v.bs || b.v.bs) ? { bs: (([x, y]) => { const o = { ...x }; for (const [w, q] of Object.entries(y)) { const p = o[w]; o[w] = !Array.isArray(p) || (Array.isArray(q) && q[0] > p[0]) ? q : Array.isArray(q) && q[0] === p[0] ? [p[0], (+p[1] || 0) | (+q[1] || 0)] : p; } return o; })([a.v.bs || {}, b.v.bs || {}]) } : {}),   // BP2_20270101 大丹爐：這一次做到哪（1 煉過、2 其他項目做完），兩台合起來
         ...((a.v.psold || b.v.psold) ? { psold: (L => Object.assign({}, ...L.sort((x, y) => (+x.t || 0) - (+y.t || 0))))([a.v, b.v].flatMap(v => [v.psold || {}, ...['pset', 'modes', 'gm'].filter(f => v[f] && Object.keys(v[f]).length && (+v[f + '_t'] || 0) < Date.parse('2026-12-31T16:50:00Z')).map(f => ({ [f]: v[f], t: +v[f + '_t'] || 0 }))])) } : {}),   // PM1_20270101 1/1 統一練習模式以前自己的設定（留底）
         // 一般｜遊戲：誰後改就用誰的（2026-12-23）
         ...((a.v.pset_t || b.v.pset_t) ? { pset: ((a.v.pset_t || 0) >= (b.v.pset_t || 0) ? a.v : b.v).pset || {}, pset_t: Math.max(a.v.pset_t || 0, b.v.pset_t || 0) } : {}),   // PSET_20261225 練習模式設定頁：誰後改用誰的，空的（回到建議設定）也算
