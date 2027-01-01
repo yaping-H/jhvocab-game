@@ -3420,10 +3420,6 @@ window.ZHP = window.ZHP || (() => {
   .cv-w.les:not(.mine) { border-bottom:2px solid #6c8ee0; }   /* 列為單字的、選過的生字：粗體，比較明顯（2026-12-14 使用者） */
   .cv-s { flex-wrap:wrap; }
   .cv-s > div { flex:1; min-width:0; }
-  .cv-s > .cv-pop { flex:0 0 calc(100% - 44px); margin:6px 0 0 44px; }
-  .cv-pop .btn { white-space:nowrap; }
-  .cv-pop .cnr-pop-b { flex-wrap:wrap; }
-  .cv-gl { background:#eef8ef; border-radius:6px; padding:3px 6px; margin:4px 0; font-size:15px; }
   .cnr-deck { font-size:19px; font-weight:800; color:inherit; display:flex; flex-direction:column; align-items:stretch; gap:6px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); border-radius:16px; padding:12px; text-align:left; }
   .cnr-deck select { font-size:19px !important; padding:9px 10px !important; width:100%; min-width:0; border-radius:10px !important; margin-left:0 !important; font-weight:400; }
   .cnr-steps { display:flex; align-items:center; gap:6px; margin:0 0 6px; }
@@ -3508,8 +3504,10 @@ window.ZHP = window.ZHP || (() => {
   .cnr-k.cnr-kb { text-decoration:none; }
   .pr-ex .cnr-pop { font-size:16px; line-height:1.5; }
   .pr-ex .cnr-pop b { background:none; padding:0; }
-  .cnr-pop { margin-top:8px; padding:10px 12px; border-radius:10px; background:var(--card,#fff); border:1px solid var(--line,#dde2ee); box-shadow:0 6px 18px rgba(0,0,0,.12); }
-  .cnr-pop-b { display:flex; gap:8px; margin-top:6px; }
+  .cnr-pop { position:absolute; z-index:40; left:0; top:0; box-sizing:border-box; display:flex; align-items:center; gap:12px; width:max-content; max-width:min(92vw,420px); margin:0; padding:5px 6px 5px 12px; text-align:left; font-size:17px; line-height:1.4; border-radius:10px; color:var(--ink,#1d2433); background:var(--card,#fff); border:1px solid var(--line,#dde2ee); box-shadow:0 6px 18px rgba(0,0,0,.18); }   /* WTP1_20270101 */
+  .cnr-pop-t { flex:1 1 auto; min-width:0; padding-right:6px; }
+  .cnr-pop-t > div { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .cnr-pop > .btn { flex:none; white-space:nowrap; min-height:44px; padding:6px 12px; font-size:16px; }
   .cnr-ctl { display:flex; justify-content:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
   #cnrToNew { font-size:14px; font-weight:400; padding:8px 12px; }
   .cnr-play .cnr-zh { font-size:24px; }
@@ -5396,6 +5394,31 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
       return await tts(sf || l);
     } catch (e) { return false; }
   }
+  /* WTP1_20270101 使用者「那格單字顯示中文跟英標 這樣就好 按下個其他任何鈕（or任何撥放就消失）或1秒後自動消失」「不用跟上面對齊 右邊空間 省點空間」
+     點字的小框（跟讀、例句共用）：浮在字的下面（不推動版面），下面放不下就放上面；按到別的地方、開始播放、滿 1 秒就消失；手指按著它的時候先不消失 */
+  const WTP_MS = 1000, wtpBtn = st => (st === 'add' || st === 'on' ? xwBtn(st) : '');   // 不能按的「✓ 這一課的字」不放
+  function popFloat(el, host, anchor) {
+    host.appendChild(el);
+    const op = el.offsetParent || document.body, o = op.getBoundingClientRect(), rs = [...anchor.getClientRects()], a = rs[0] || anchor.getBoundingClientRect();
+    const w = el.offsetWidth, h = el.offsetHeight, z = op.offsetWidth ? o.width / op.offsetWidth : 1;   // z：外面有縮放時
+    const put = y => { el.style.left = (Math.max(6, Math.min(a.left, document.documentElement.clientWidth - w - 6)) - o.left) / z - op.clientLeft + op.scrollLeft + 'px'; el.style.top = (y - o.top) / z - op.clientTop + op.scrollTop + 'px'; };
+    const seen = () => { const r = el.getBoundingClientRect(); return [r.top + 4, r.bottom - 4].every(y => [r.left + 8, r.right - 8].every(x => el.contains(document.elementFromPoint(x, y)))); };
+    put(a.bottom + 4);
+    if (!seen()) { put(a.top - h - 4); if (!seen()) put(a.bottom + 4); }
+    let t = 0, idle = false;
+    const arm = () => { clearTimeout(t); t = setTimeout(off, WTP_MS); };
+    const off = () => { clearTimeout(t); clearInterval(iv); document.removeEventListener('click', out, true); el.remove(); };
+    const out = e => { if (el.contains(e.target) || (e.target.closest && e.target.closest('.cv-w'))) return; off(); };   // 點別的字：交給 vidPop 換字
+    const iv = setInterval(() => {
+      if (!el.isConnected) return off();
+      let on = false; try { on = !!player && player.getPlayerState() === 1; } catch (e) { /* */ }
+      if (!on) idle = true; else if (idle) off();   // 影片剛按暫停時還會回報播放中：先看到停了，再播才算
+    }, 100);
+    document.addEventListener('click', out, true);
+    el.addEventListener('pointerdown', () => clearTimeout(t)); el.addEventListener('pointerup', arm); el.addEventListener('pointercancel', arm);
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') clearTimeout(t); }); el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') arm(); });
+    arm();
+  }
   function vidPop(d, si, anchor, redraw) {
     const old = document.getElementById('cnrPop');
     if (old) {
@@ -5413,18 +5436,13 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     try { if (player && player.seekTo) player.seekTo(s[1], true); } catch (e) { /* */ }   // TAP1_20261227 位置跳到這一句（不念整句）；按播放就從這一句開始
     const el = document.createElement('div');
     el.id = 'cnrPop'; el.className = 'cnr-pop cv-pop'; el._anchor = anchor;
-    el.innerHTML = `<b>${isF(l) ? fwShow(w.w) : esc(l)}</b> <span class="muted">${w.kk ? kkH(w.w || l, w.kk) : ''}</span>
-      ${g ? `<div class="cv-gl">這句裡：<b>${esc(g[0])}</b> ${esc(g[1])}</div>` : ''}
-      <div data-noui>${esc(w.zh || '')}${w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : ''}</div>
-      <div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>
-      ${xwBtn(xwS)}
-      <button class="btn" data-a="x">關閉</button></div>`;
-    anchor.closest('.cv-s').appendChild(el);
+    // WTP1_20270101 中文只放一行：這一句裡有特別意思的放那個（片語連片語一起），沒有才放字典的
+    el.innerHTML = `<div class="cnr-pop-t"><b>${isF(l) ? fwShow(w.w) : esc(l)}</b> <span class="muted">${w.kk ? kkH(w.w || l, w.kk) : ''}</span>
+      <div data-noui>${g ? `${/\s/.test(g[0].trim()) ? `<b>${esc(g[0])}</b> ` : ''}${esc(g[1])}` : `${esc(w.zh || '')}${w.pos ? ` <span class="cnr-pos">[${esc(w.pos)}]</span>` : ''}`}</div></div>${wtpBtn(xwS)}`;
+    popFloat(el, anchor.closest('.cv-s'), anchor);
     tapSay(surf, l, d.lang, w);   // TAP1_20261227 點字：只念這個字
     el.onclick = e => {
       const a = e.target.closest('button'); if (!a) return;
-      if (a.dataset.a === 'say') tapSay(surf, l, d.lang, w);
-      if (a.dataset.a === 'x') el.remove();
       if (a.dataset.a === 'add') {
         // 故事跟讀（sh_／st_）不是影片：例句用字庫的
         xwAdd(xwW0, isF(l) || /^(sh|st)_/.test(d.id) ? null : { id: xwW0.id, lid: d.id, sid: s[0], t: surf, kk: w.kk || '', zh: (g && g[1]) || w.zh || '', pos: w.pos || '',
@@ -6787,17 +6805,15 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float,bod
     el.id = 'cnrPop'; el.className = 'cnr-pop';
     const surf = anchor.textContent;
     el.innerHTML = w
-      ? `<b>${esc(w.w)}</b> <span class="muted">${w.kk ? kkH(w.w || l, w.kk) : ''}</span><div>${zhPos(w)}</div><div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>${xwBtn(xwS)}<button class="btn" data-a="x">關閉</button></div>`
-      : info ? `<b>${esc(info.lem)}</b> <span class="muted">${info.kk ? kkH(info.lem, info.kk) : ''}</span><div>${esc(info.zh)}</div>
-          ${!mine && !xwW0 ? '<div class="muted small">常用的簡單字，不用加</div>' : ''}
-          <div class="cnr-pop-b"><button class="btn" data-a="say">🔊</button>${mine && !xwS ? '<button class="btn" disabled>✓ 已在生字裡</button>' : xwBtn(xwS)}<button class="btn" data-a="x">關閉</button></div>`
-      : `<b>${esc(lemma)}</b><div class="muted small">${mine ? '已在你的生字庫（這個字沒有放上網站）' : '查不到這個字'}</div><div class="cnr-pop-b"><button class="btn" data-a="x">關閉</button></div>`;
-    (anchor.closest('.ex, .pr-ex') || anchor.parentNode).appendChild(el);
+      ? `<div class="cnr-pop-t"><b>${esc(w.w)}</b> <span class="muted">${w.kk ? kkH(w.w, w.kk) : ''}</span><div>${zhPos(w)}</div></div>${wtpBtn(xwS)}`
+      : info ? `<div class="cnr-pop-t"><b>${esc(info.lem)}</b> <span class="muted">${info.kk ? kkH(info.lem, info.kk) : ''}</span><div>${esc(info.zh)}</div>
+          </div>${wtpBtn(xwS)}`
+      : `<div class="cnr-pop-t"><b>${esc(lemma)}</b><div class="muted small">${mine ? '已在你的生字庫（這個字沒有放上網站）' : '查不到這個字'}</div></div>`;
+    popFloat(el, anchor.closest('.ex, .pr-ex') || anchor.parentNode, anchor);
+    Speech.stop(); if (w) sayW(w); else if (info) Speech.say(info.lem, 0.85);   // WTP1 拿掉 🔊，改成點字就念一次（和跟讀一樣）
     el.onclick = e => {
       e.stopPropagation();
       const a = e.target.closest('button'); if (!a) return;
-      if (a.dataset.a === 'say') { Speech.stop(); if (w) sayW(w); else Speech.say(info ? info.lem : lemma, 0.85); }
-      if (a.dataset.a === 'x') el.remove();
       if (a.dataset.a === 'add' && xwW0) {
         const c = ctx || {}, z = info || w || xwW0;
         xwAdd(xwW0, { id: xwW0.id, t: surf, kk: z.kk || '', zh: z.zh || '', pos: z.pos || '',
