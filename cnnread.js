@@ -16,9 +16,9 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=bp4'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=wsp2'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   // UIFR_20270101 嵌在裡面的頁面也跟著英文介面
-  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=bp4', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
+  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=wsp2', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -4176,14 +4176,14 @@ window.ZHP = window.ZHP || (() => {
     draw();
     const spHi = sp ? spCards(sp) : null;
     if (d.im) lmStImg(d, sp, me);
-    spkH = spkSetup({ d, id, me, sp, box: document.getElementById('cvBox'), sents: document.getElementById('cvSents'), auto: spkAuto, segTap, segOff, pc: () => pc });
+    spkH = spkSetup({ d, id, me, sp, box: document.getElementById('cvBox'), sents: document.getElementById('cvSents'), auto: spkAuto, segTap, segOff, seg: () => seg, pc: () => pc });
     const segGo = i => { seg = null; if (spkH && spkH.hush) spkH.hush(); if (sp) { sp.stopped = false; sp.jp = true; } Promise.race([playerReady, sleep(6000)]).then(() => { if (me !== tok) return; try { player.seekTo(d.sents[i][1], true); player.playVideo(); } catch (e) { /* */ } }); };
     pc = pcSetup({ d, sp, me, card: document.getElementById('cvSents').closest('.cv-play'), html: i => (k = 0, sentHtml(d.sents[i])), H: () => spkH, seg: () => (seg ? seg.i : null), go: segGo, tap: segTap,
       word: (i, w, re) => { try { if (spkH && spkH.tap) spkH.tap(i); } catch (e) { /* */ } vidPop(d, i, w, () => { draw(); re(); }); } });   // PC1_20261227
     if (sp) sp.quiet = t0 => {   // GAP1_20261227 念單字前：影片、單句循環、麥克風都先停
       const sg = seg; seg = null; const act = spkH && spkH.busy(); try { player.pauseVideo(); } catch (e) { /* */ }
       if (act) return spkH.quiet(); if (spkH) spkH.quiet(); if (sg) { if (spkH && spkH.rest) spkH.rest(sg.i); return; }
-      if (!spkH || !spkH.on()) try { player.seekTo(Math.max(0, t0 - 0.3), true); } catch (e) { /* */ }
+      if (!spkH || !spkH.on()) try { player.seekTo(Math.max(0, (spkH && spkH.at ? spkH.at(t0) : t0) - 0.3), true); } catch (e) { /* */ }   // WSP2_20270101
     };
     if (pc) pc.lay();
     if (sp && sp.lm) lmRdkAdd(sp, me, () => spkH);   // FX7_RDS1_20261226 只有從學習地圖進來才有
@@ -4222,7 +4222,7 @@ window.ZHP = window.ZHP || (() => {
         if (sp && !seg && !sp.stopped && t >= sp.v.t1 && !sp.jp) { sp.stopped = true; sp.spkFin = 0; try { player.pauseVideo(); } catch (e) { /* */ } spEnd(sp, me); }   // 完整版：念完這一組的字就停，去練習
         let k = -1;
         for (let i = 0; i < d.sents.length; i++) if (d.sents[i][1] <= t + 0.15) k = i; else break;
-        if (spkH && spkH.busy() && spkH.cur() != null) k = spkH.cur();   // 跟讀中：停在正在念的這一句，念完才換下一句
+        if (spkH && spkH.busy() && spkH.cur() != null) k = spkH.cur(); else if (spkH && spkH.snap) k = spkH.snap(k);   // 跟讀中：停在正在念的這一句，念完才換下一句
         if (seg) k = seg.i;
         segPaint(k, playing);   // SEG1_20261227
         // 逐字：這一句裡念到哪一段
@@ -4774,7 +4774,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
       word: q => { const S = $('pcS'); if (!on || !S) return; let e = null; if (cur >= 0) for (; q >= 0 && !e; q--) e = S.querySelector(`.cv-k[data-k="${q}"]`); if (e !== kEl) { if (kEl) kEl.classList.remove('now'); if (e) e.classList.add('now'); kEl = e; } },
       hit: (i, a, han, live) => { hit = { i, a, han, live }; if (on) { if (i !== cur) { cur = i; draw(); } else paint(); } }, passed: i => { mkSet(i, x => { x.n = (x.n || 0) + 1; }); }, take: (i, b) => { if (on) add(i, b); } };
   }
-  /* WSP1_20261230 使用者「跟讀一律只讓獨有單字的那一句喔 其他不用讀」：說讀只念有今天新單字的句子，一個字一句，挑短的；一句有兩個新字就算兩個。聽讀照樣每一句。
+  /* WSP1_20261230 使用者「跟讀一律只讓獨有單字的那一句喔 其他不用讀」：說讀只念有今天新單字的句子，一個字一句，挑短的。WSP2_20270101：地圖的跟讀，聽讀也一樣只念這幾句（其他地方的聽讀照樣每一句）。
      ws＝今天的新字 [{ w, t0, sis:[有這個字的句子] }]，ids＝這一段的句子；一個字都對不到就照舊全部念 */
   const spkHas = (d, i, x) => {
     if (x.sis) return x.sis.includes(i);
@@ -4786,13 +4786,11 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
   const spkAll = (G, a) => G.every(g => g.some(i => a.includes(i)));
   function spkPick(d, ids, ws) {
     const len = i => { const t = String(d.sents[i][3]), h = (t.match(/[\u4e00-\u9fff]/g) || []).length, n = h ? h / 1.5 : t.split(/\s+/).filter(Boolean).length; return n < 3 ? 6 : n; };   // 太短的（Oh!）不特別優先
-    let left = (ws || []).map(x => ids.filter(i => spkHas(d, i, x))).filter(a => a.length); if (!left.length) return ids.slice();
-    const out = [];
-    while (left.length) {
-      const c = Math.min(...left.map(a => a.length)), cand = new Set(left.filter(a => a.length === c).flat());   // 先排只有一句可以選的字
-      let b = -1, bv = 1e9; for (const i of cand) { const v = len(i) / left.filter(a => a.includes(i)).length; if (v < bv) { bv = v; b = i; } }
-      out.push(b); left = left.filter(a => !a.includes(b));
-    }
+    // WSP2_20270101 使用者「幾個字就念幾句」：一個字配一句自己的（短的先挑，不夠配就讓別的字換一句）；真的只出現在同一句的字才共用那一句
+    const left = (ws || []).map(x => ids.filter(i => spkHas(d, i, x)).sort((a, b) => len(a) - len(b))).filter(a => a.length); if (!left.length) return ids.slice();
+    const own = new Map(), put = (k, seen) => { for (const i of left[k]) { if (seen.has(i)) continue; seen.add(i); if (!own.has(i) || put(own.get(i), seen)) { own.set(i, k); return true; } } return false; };
+    left.map((a, k) => k).sort((a, b) => left[a].length - left[b].length).forEach(k => put(k, new Set()));
+    const out = [...own.keys()];
     return out.sort((a, b) => a - b);
   }
   const spkIn = (d, t0, t1) => d.sents.map((s, i) => i).filter(i => d.sents[i][1] >= t0 - 0.3 && d.sents[i][1] < t1 && /[\p{L}\p{N}]/u.test(d.sents[i][3]));
@@ -4823,16 +4821,17 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     const idxA = d.sents.map((s, i) => i).filter(i => d.sents[i][1] >= rng[0] - 0.3 && d.sents[i][1] < rng[1] && spkWords(d.sents[i][3]).length);
     if (!idxA.length) return null;
     // WSP1_20261230 idxA＝每一句（聽讀）；idxS＝有今天新單字的句子（說讀）；idx＝現在這個模式的
-    const idxS = sp ? spkPick(d, idxA, sp.tw || sp.ws) : idxA, few = idxS.length < idxA.length; let idx = idxA, need = rng[0] < 0 && few ? spkGrp(d, idxA, sp.tw || sp.ws) : null;   // need＝整篇念完要的
-    const needGo = () => (need || !sp || !sp.need ? null : sp.need().then(x => { need = x; }).catch(() => { /* */ })); needGo();
+    const idxS = sp ? spkPick(d, idxA, sp.tw || sp.ws) : idxA, few = idxS.length < idxA.length, skip = !!(few && sp && sp.lm);   // WSP2_20270101 skip＝地圖的跟讀：聽讀也只念 idxS
+    let idx = skip ? idxS : idxA, need = rng[0] < 0 && few ? spkGrp(d, idxA, sp.tw || sp.ws) : null;   // need＝整篇念完要的
+    const needGo = () => (need || !sp || !sp.need ? null : sp.need().then(x => { need = x; if (skip && wSeen.size) wDone(); }).catch(() => { /* */ })); needGo();
     const use = on => {   // 換模式：句子清單也跟著換；說讀把其他句子收起來
-      idx = on ? idxS : idxA; if (!few) return;
+      on = on || skip; idx = on ? idxS : idxA; if (!few) return;
       if (!document.getElementById('spkFew')) { const st = document.createElement('style'); st.id = 'spkFew'; document.head.appendChild(st); }
       document.getElementById('spkFew').textContent = on ? `#cvSents.spk-few .cv-s[data-i]${idxS.map(i => `:not([data-i="${i}"])`).join('')},#cvSents.spk-few .tdp-pre{display:none!important}` : '';
       sents.classList.toggle('spk-few', !!on); const q = o.pc && o.pc(); if (q && q.redraw) q.redraw();
     };
     const near = i => { const j = idx.findIndex(x => x >= i); return j < 0 ? idx.length - 1 : j; };
-    const tg = document.createElement('span'); tg.className = 'spk-tg'; tg.id = 'spkTg'; tg.innerHTML = '<button type="button" data-m="l"><i>🎧</i><b>聽讀</b></button><button type="button" data-m="s"><i>🎤</i><b>說讀</b></button>' + (d.cut && sp && sp.lm ? '<button type="button" class="cutB" data-full="1"><b>看完整版</b></button>' : '');   // LP3_20261227 兩種模式：聽讀｜說讀
+    const tg = document.createElement('span'); tg.className = 'spk-tg'; tg.id = 'spkTg'; tg.innerHTML = '<button type="button" data-m="l"><i>🎧</i><b>聽讀</b></button><button type="button" data-m="s"><i>🎤</i><b>說讀</b></button>' + ((d.cut && sp && sp.lm) || (skip && sp.v.st) ? '<button type="button" class="cutB" data-full="1"><b>看完整版</b></button>' : '');   // LP3_20261227 兩種模式：聽讀｜說讀
     const p = document.createElement('div'); p.className = 'spk-p'; p.id = 'spkP'; p.hidden = true;
     box.appendChild(tg); box.appendChild(p);
     const ctlV = () => { const c = p.closest('.cnr-vid') || box; return c.querySelector('video'); };   // BIG1_20261227 開場時把播放列藏起來，免得被兩顆鈕壓住
@@ -4886,7 +4885,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
     };
     const kAt = () => sp && sp.k0 != null ? Math.max(0, idx.findIndex(i => i >= sp.k0)) : 0;   // 上次念到的那一句
     const who = i => d.sents[i][7] ? `<div class="spk-who">${esc(d.sents[i][7])}</div>` : '';
-    const fewT = () => few ? '<div class="spk-st">只念有新單字的句子。想聽整篇，按「聽讀」</div>' : '';
+    const fewT = () => skip ? '<div class="spk-st">只念有新單字的句子</div>' : few ? '<div class="spk-st">只念有新單字的句子。想聽整篇，按「聽讀」</div>' : '';
     const intro = () => (hgSettle(), show(/^(sh_(el|de|zh)|st_hk)short/.test(id) ? `<div class="spk-st" style="font-size:22px"><b>🎤 聽一句，念一句</b></div>${fewT()}
       <div class="spk-b spk-bi"><button class="main" data-s="go">▶ 開始說讀</button><button data-s="watch">🎧 改成聽讀</button></div>${autoBox()}`   /* ELESIM_20261227 國小：說明只留一句 */
       : `<div class="spk-st"><b>🎤 說讀</b>：${few ? '只念有新單字的句子，播完換你念' : '每句播完換你念，念完自動下一句'}${SPK_COIN ? `（每句 +${SPK_FIRST.toLocaleString()} 金幣）` : ''}${SPK_COIN && typeof Game !== 'undefined' && Game.addHg && (!Game.on || Game.on()) ? `<br>⌛ 光陰沙 ${hgProg()}/${HG_PER}：念完 1 支影片算 1、只看影片或純聽讀 1 篇算 0.5，滿 ${HG_PER} 得 1 份` : ''}</div>
@@ -5264,7 +5263,7 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
       if (a === 'restart') return start(0);
       if (a === 'tvback') { halt(); spMode = null; return toList('', 'today'); }
       if (a === 'tvlearn') { halt(); p.hidden = true; box.classList.remove('spk-on'); if (sp) { sp.tv = false; sp.stopped = true; spEnd(sp, me); } return; }
-      if (a === 'watch') { toListen(true); if (SPK_COIN) toast(tdpAud(d) ? '🎧 聽讀：聽過的句子都有修練點，整篇故事聽完還有金幣' : '🎧 聽讀：整支看完也有金幣和修練點', 2200); return; }   // SPW1_20261225
+      if (a === 'watch') { toListen(true); if (skip) toast('🎧 聽讀：只念有新單字的句子，聽過就有修練點', 2200); else if (SPK_COIN) toast(tdpAud(d) ? '🎧 聽讀：聽過的句子都有修練點，整篇故事聽完還有金幣' : '🎧 聽讀：整支看完也有金幣和修練點', 2200); return; }   // SPW1_20261225
       if (a === 'stop') { toListen(true); toast('🎧 已經改成聽讀。想念出來，按影片左上角的「🎤 說讀」', 2600); return; }
       if (a === 'redoend') { S.redoEnd = true; return; }   // REC1_20261226
       if (a === 'mine') {   // 聽自己剛剛念的：先不要自動往下（下一句／再聽再念按鈕留著）
@@ -5314,8 +5313,8 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
       try {
         const st = load(); st.spwc = st.spwc || {}; if (st.spwc[d.id] || (d.old && st.spwc[d.old])) return;
         const w = (st.spw || {})[d.id] || [], sk = (st.spk || {})[d.id] || [];
-        if (!w.length || !allI.every(i => w.includes(i) || sk.includes(i))) return;
-        const n = w.filter(i => !sk.includes(i)).length;
+        if (!w.length || !(skip && need ? spkAll(need, w.concat(sk)) : allI.every(i => w.includes(i) || sk.includes(i)))) return;   // WSP2_20270101 只念有新單字的句子：每個新字都聽過或念過一句就算整篇
+        const n = skip && need && spkAll(need, sk) ? 0 : w.filter(i => !sk.includes(i)).length;
         st.spwc[d.id] = ymd(); if (n && !(st.hg3 || {})[d.id] && !(d.old && (st.hg3 || {})[d.old])) st.hw3 = { ...(st.hw3 || {}), [d.id]: 1 }; save(st);
         if (!n || !(SPK_COIN && typeof Game !== 'undefined' && Game.earn)) return;
         const got = Game.earn('spw:' + d.id, SPW_COIN * n) || 0; if (got) { spkCoinSnd(false); toast(`🎬 整支看完 +${got.toLocaleString()} 金幣`, 2500); }
@@ -5340,11 +5339,31 @@ body.sp-vid:not(.sp-wide) .pc2>#cvBox#cvBox#cvBox{height:56dvh}
         wDone();
       } catch (e) { /* */ }
     };
+    // WSP2_20270101 地圖的聽讀：播完一句有新單字的，直接跳到下一句有新單字的；最後一句播完＝這一段聽完
+    const snap = k => { if (!skip || S.active || k < 0) return k; let r = idxS[0]; for (const i of idxS) if (i <= k) r = i; return r; };
+    if (skip) {
+      const A = i => d.sents[i][1], Z = i => { const s = d.sents[i], n = d.sents[i + 1]; return Math.min(s[2] + 0.2, n ? Math.max(n[1] - 0.2, s[2] - 0.05) : Infinity); };
+      let at = -1, sk = 0;
+      const go = i => { sk = Date.now(); sp.jp = true; try { player.seekTo(A(i), true); } catch (e) { /* */ } };
+      const T = setInterval(() => {
+        if (!alive()) return clearInterval(T);
+        if (S.on || S.active || (o.seg && o.seg())) { at = -1; return; }
+        let t = -1, on = false; try { t = player.getCurrentTime(); on = player.getPlayerState() === 1; } catch (e) { /* */ }
+        if (!on || t < 0) return;
+        const j = idxS.find(i => t >= A(i) - 0.35 && t < Z(i)); if (j != null) { at = j; return; }
+        if (Date.now() - sk < 700) return;   // 剛跳，等播放器到位
+        const nx = idxS.find(i => A(i) > t), last = idxS[idxS.length - 1];
+        if (nx != null) { if (nx !== at + 1 || at < 0) go(nx); return; }   // 下一句緊接著：不跳，自然播過去
+        if (at !== last) return go(last);   // 自己拉到後面去：回到最後一句
+        at = -1; if (sp.stopped) return; sp.stopped = true; sp.spkFin = 0; try { player.pauseVideo(); } catch (e) { /* */ } spEnd(sp, me);
+      }, 40);
+      if (!S.on) Promise.race([playerReady, sleep(3000)]).then(() => { if (alive() && !S.on) go(idxS[kAt()]); });   // 一開始就停在第一句（或上次那一句）
+    }
     drawTg();
     if (S.on) { if (auto) setTimeout(() => { if (alive() && S.on && !S.active) start(kAt()); }, 300); else { S.k = kAt(); bar('t'); intro(); } } else if (sp && sp.lm) { S.k = kAt(); bar('t'); }   // LP3_20261227 選過聽讀：換段、換課、重新整理都直接是聽讀，不再問   // 學習地圖：從上次念到的那一句接著
     return { hush: () => { halt(); p.hidden = true; box.classList.remove('spk-on'); }, rest: si => { S.kTap = si; halt(); if (S.on) intro(); },   // SEG1_20261227 hush＝先收起來（單句循環時麥克風關著）；rest＝停下來，跟讀開著就給「開始跟讀」從這一句接著
       on: () => S.on, quiet: () => { try { if (S.au) S.au.pause(); } catch (e) { /* */ } if (!S.active) return; const j = S.k + (p.querySelector('.spk-pass') && S.k + 1 < idx.length ? 1 : 0); S.kTap = idx[j]; halt(); intro(); },   // GAP1_20261227 剛過的那句不用重念
-      tap: si => { S.kTap = si; if (S.active) { halt(); intro(); } }, busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idxA.slice(), few: () => (few && S.on ? idxS : null), did: d.id, go: si => { const j = few ? near(si) : idx.indexOf(si); if (j < 0) return false; start(j); return true; } };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
+      tap: si => { S.kTap = si; if (S.active) { halt(); intro(); } }, busy: () => S.active, cur: () => idx[S.k], tick: wTick, stop: halt, idx: () => idxA.slice(), few: () => (few && (S.on || skip) ? idxS : null), snap, at: t0 => { const x = skip && !S.on && (sp.tw || sp.ws).concat(sp.ws).find(y => y.t0 === t0), i = x ? idxS.find(q => spkHas(d, q, x)) : null; return i == null ? t0 : d.sents[i][1] + 0.3; }, did: d.id, go: si => { const j = few ? near(si) : idx.indexOf(si); if (j < 0) return false; start(j); return true; } };   // FX7_TDP1_20261226   // FX7_RDS1_20261226
   }
 
   // 點字：意思（這一句裡的意思優先）、音標，＋加入生字
