@@ -367,6 +367,8 @@
     return `<b>${md(r.d)}</b>　累積新學 <b>${r.cum}</b>　·　計畫 ${r.target}　·　${diff >= 0 ? `超前 <b class="gw-ok">${diff}</b>` : `落後 <b class="gw-owe">${-diff}</b>`} 字`;
   }
 
+  const farTx = "照現在的步調，每天一點點就會到";   // NOD1_20270101 使用者「超過10天不要定量」
+  const addDone = (k, w) => (k > 10 ? farTx : `預計 ${addDaysText(k)} ${w}`);
   function addDaysText(k) { return k == null || !isFinite(k) ? "—" : `${ymd(Date.now() + Math.ceil(k) * 864e5).replace(/-/g, "/")}（約 ${Math.ceil(k)} 天）`; }
 
   // 學習成長頁的「修練點」卡（PTS20261221，2026-12-21 使用者）
@@ -455,8 +457,8 @@
           : `<span><i style="background:#36b37e"></i>累積新學（不重複）</span><span><i class="ln"></i>照計畫應該到的量</span>`}</div>
         <div class="gw-det"></div>
         ${S.mode === "cum" ? `<div class="gw-note" style="margin-top:6px">目前${diff >= 0 ? `超前計畫 <b class="gw-ok">${diff}</b> 字` : `落後計畫 <b class="gw-owe">${-diff}</b> 字`}，達成 <b>${pct(R.totalTarget ? R.totalNew / R.totalTarget : null)}</b>。
-          照最近 14 天的速度（每天約 ${R.pace.toFixed(1)} 字）：生字庫還有 ${R.waiting} 個字沒背，${R.waiting ? (R.pace > 0 ? `預計 ${addDaysText(R.waiting / R.pace)} 背完` : "目前沒有在背新字") : "已經全部開始背了"}；
-          再多 ${c.add.toLocaleString()} 字的目標${leftAdd ? (R.pace > 0 ? `預計 ${addDaysText(leftAdd / R.pace)} 達成` : "要開始背新字才算得出來") : "已經達成 🎉"}。</div>` : ""}
+          照最近 14 天的速度（每天約 ${R.pace.toFixed(1)} 字）：生字庫還有 ${R.waiting} 個字沒背，${R.waiting ? (R.pace > 0 ? addDone(R.waiting / R.pace, "背完") : "目前沒有在背新字") : "已經全部開始背了"}；
+          再多 ${c.add.toLocaleString()} 字的目標${leftAdd ? (R.pace > 0 ? addDone(leftAdd / R.pace, "達成") : "要開始背新字才算得出來") : "已經達成 🎉"}。</div>` : ""}
       </div>
       <div class="gw-grid">
         <div class="gw-st"><div class="gw-k">累積新學</div><div class="gw-v">${R.totalNew.toLocaleString()}</div></div>
@@ -470,7 +472,7 @@
       </div>
       <div class="gw-card gw-note">
         <div class="gw-set">原本單字量 <input type="number" class="gw-base" value="${startOf(c)}" min="0" step="500"${c.hb != null ? ' disabled title="已經用第一次實力測驗定好起點，之後靠背熟的字往上加"' : ""}> 想再增加 <input type="number" class="gw-add" value="${c.add}" min="100" step="500"> 字</div>
-        <div style="margin-top:6px">「估計單字量」＝原本單字量＋已掌握的字（讀完第 15 個學習日那一輪）＋內建字庫篩字時按「認得」的字。上面的「範圍」只影響圖和平均、達成率、達標天數。每天新字目標用當時的設定，改目標不會改到以前的達成率。</div>
+        <div style="margin-top:6px">「估計單字量」＝原本單字量＋已掌握的字（讀完 5 輪）＋內建字庫篩字時按「認得」的字。上面的「範圍」只影響圖和平均、達成率、達標天數。每天新字目標用當時的設定，改目標不會改到以前的達成率。</div>
       </div>`;
     box.querySelector(".gw-x").onclick = () => close();
     box.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { S.mode = b.dataset.m; S.sel = null; S.anim = true; render(box, R, opts); }));

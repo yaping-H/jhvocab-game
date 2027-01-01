@@ -283,7 +283,7 @@ const Tank = (() => {
     return `<svg viewBox="0 0 60 62" width="${w}" height="${Math.round(w * 62 / 60)}" aria-hidden="true">${art}</svg>`;
   }
 
-  const ageTxt = f => `${f.g < 3 ? `${STAGES[f.g]} ${Math.min(growDays(f.g), Math.floor(f.st || 0))}/${growDays(f.g)}天` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'} ${Math.floor(f.ad)}/${EVO_DAYS[f.e]}`) : `👑 ${EVO[f.sp][1]}`}`;
+  const ageTxt = f => `${f.g < 3 ? `${STAGES[f.g]} ${Math.min(growDays(f.g), Math.floor(f.st || 0))}/${growDays(f.g)}天` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'}・靈氣 ${Math.min(99, Math.floor((f.ad || 0) / EVO_DAYS[f.e] * 100))}%`) : `👑 ${EVO[f.sp][1]}`}`;
   /* ---------------- 清道夫（PLC1_20261231 使用者）：養大後在水底慢慢亂游，碰到寶物就收進儲物袋，一隻一天最多 7 顆，收滿就吸在玻璃上打瞌睡 ----------------
      不佔魚的位置，最多 3 隻；55 萬，養了彩虹魚才買得到。存在 T.pl（跟 T.fish 分開，舊版網頁讀到也不會壞）：每隻多一格 k＝收過哪幾種寶石（背上鑲的）。
      T.plc = { d: 台灣日期, 每隻的 u: 今天收了幾顆 }：換裝置會加起來（sync.js RULE）。 */
@@ -1187,7 +1187,7 @@ const Tank = (() => {
     let rows = '';
     const btn = (key, price, owned, label) => owned ? `<button class="btn ghost small-btn" disabled>${label || '已擁有'}</button>`
       : `<button class="btn primary small-btn" data-buy="${key}" ${Game.canPay(price) ? '' : 'disabled'}>${Game.canPay(price) ? '購買' : Game.lack(price)}</button>`;
-    if (tab === 'fish') rows = (T.fish.length >= MAX_FISH ? `<p class="small" style="margin:0 0 4px;color:#d9480f;font-weight:700">靈魚池滿了（${MAX_FISH} 條）：現在買的魚會先放進「📦 收納箱」，到靈魚池按「📦 收納」就能換進去。</p>` : '') + '<p class="muted small" style="margin:0 0 4px">買來的是「小小魚」，有 3 天餵過、中間沒讓牠餓到躺在缸底，就會長大一級；中魚要 9 天才變成大魚（成魚）（大約 15 天）；成魚每餵飽 3 天吐一次寶物喔！魚每小時都會餓一點，紅線越短代表越餓。</p>'
+    if (tab === 'fish') rows = (T.fish.length >= MAX_FISH ? `<p class="small" style="margin:0 0 4px;color:#d9480f;font-weight:700">靈魚池滿了（${MAX_FISH} 條）：現在買的魚會先放進「📦 收納箱」，到靈魚池按「📦 收納」就能換進去。</p>` : '') + '<p class="muted small" style="margin:0 0 4px">買來的是「小小魚」，有 3 天餵過、中間沒讓牠餓到躺在缸底，就會長大一級；中魚要 9 天才變成大魚（成魚）；成魚每餵飽 3 天吐一次寶物喔！魚每小時都會餓一點，紅線越短代表越餓。</p>'
       + SHOPFISH.map(({ sp: s, v, vi }, i) => { if (vi !== (SHOPV[s.id] || 0)) return ''; const have = T.fish.filter(f => f.sp === s.id).length;
         if (i >= T.unl) return `<div class="g-item fk-locked"><div class="g-item-pic fk-pic">${fishSvg(s.id, 46, ['#b9bec7', '#d5d9e0'])}<span class="fk-q">？</span></div>
         <div class="g-item-txt"><b>？？？</b><span class="muted">還沒解鎖：先買到上面最貴的魚，就會再開放一種</span></div></div>`;
