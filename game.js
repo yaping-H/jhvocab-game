@@ -1864,6 +1864,7 @@ const Game = (() => {
         ${G.bdrw1 ? NBK.filter(b => nbOpen(b) || b === NBK.find(x => !nbOpen(x))).map(b => { const D = NB[b], on = nbOpen(b);   // NBOSS1225：開的都列出來，下一隻只看得到黑影
           return `<button class="btn gbtn fight" ${on ? `data-nb="${b}"` : 'disabled'} style="display:flex;align-items:center;gap:10px;width:100%;margin-top:6px;text-align:left;background:${on ? 'linear-gradient(90deg,#2b0a3d,#7a1022)' : '#343a40'}"><img src="bossdemo/${b}.svg" alt="" style="flex:none;width:52px;height:63px;image-rendering:pixelated${on ? '' : ';filter:brightness(0);opacity:.7'}"><span style="flex:1;min-width:0">${on ? `${nbWon(b) ? '✅ ' : '🔥 '}新魔王 ${D.no}／${NB_ALL}・${D.n}<br><small>${D.d}<br>${nbWon(b) ? `打贏 💰 ${fmt(D.win)}` : `第一次打贏：${nbFirst(b)}`}</small>` : `🔒 新魔王 ${D.no}／${NB_ALL}・？？？<br><small>打倒${b === 'n2' ? '第二層的星錘霸主' : NB[NBK[NBK.indexOf(b) - 1]].s}，牠才會現身</small>`}</span></button>`; }).join('') + (NBK.every(nbWon) ? `<p class="small center" style="margin:6px 0 0;color:#ffc9c9">🌑 第 ${NBK.length + 1} 隻魔王還在閉關，過一陣子就會現身（一共 ${NB_ALL} 隻）</p>` : '') : ''}</div>
       </div>
+      ${window.PvP ? PvP.cardHtml() : ''}
       <button class="g-tankcard ${h ? 'hungry' : ''}" id="gMineTank" aria-label="我的靈魚池">
         ${Tank.preview()}
         <div class="g-tc-label">🐠 我的靈魚池${h ? `<span>🍤 ${h} 條餓了，點進去餵魚</span>` : n ? '<span style="color:#5a6478">點進去看魚、餵魚</span>' : '<span style="color:#5a6478">還沒有魚：點進去看靈魚池，按商店買第一條</span>'}</div>
@@ -1899,6 +1900,7 @@ const Game = (() => {
     const sps = document.getElementById('gMineSpinS'); if (sps) sps.onclick = () => showSpin(me, true);
     const dp = document.getElementById('gMineDup'); if (dp) dp.onclick = () => showDup(me);
     $('#gMineLs').onclick = () => showExchange(me);
+    if (window.PvP) PvP.bindCard(me);   // 互動對戰（pvp.js，2027-01-02）
     if (window.Battle && Battle.bindCard) Battle.bindCard(me);   // 魔物挑戰（battle.js，2026-12-18）
     if (window.CnnRead) { CnnRead.bindGrowth(null, document.getElementById('gMineRealm')); $('#gMineTest').onclick = () => CnnRead.openTest(); }
     else document.querySelector('.g-mine-test').hidden = true;
@@ -2067,9 +2069,9 @@ const Game = (() => {
       ['⛏️', '玄鐵碎片', G.xt || 0, G.lu ? `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能再煉一座玄鐵爐，拿去拍賣或送人。碎片也可以直接到商店「🔨 拍賣區」賣。` : `集滿 ${XT_NEED} 片，再練 ${XT_Q} 組單字，就能煉出玄鐵爐。`, undefined, undefined, 'q|xt'],
       ['🧩', '鑰匙拼圖', (G.kp || 0) % KP, `${KP} 片拼成 1 把鑰匙。`],
       ['🔑', '鑰匙', keys(), '打開寶箱用。'],
-      ['🎟️', '活動券', tkLeft(), '可以開自動餵食器、拉一次天機寶鼎、打互動魔王 1 次，或送禮物給朋友。<br>📍 取得：每學完一組新單字得 1 張，地圖的單字站第一次過關也有；完成今日複習再得 1 張'],   // HGSTACK20261226
+      ['🎟️', '活動券', tkLeft(), '可以開自動餵食器、拉一次天機寶鼎、打互動魔王 1 次、跟朋友互動對戰 1 場，或送禮物給朋友。<br>📍 取得：每學完一組新單字得 1 張，地圖的單字站第一次過關也有；完成今日複習再得 1 張'],   // HGSTACK20261226
       ...Object.keys(DY).map(k => [DY[k][0], DY[k][1], (G.dy || {})[k] || 0, DY[k][2] + '。<br>📍 取得：特級天機寶鼎有機會抽到', undefined, 'dy:' + k]),
-      ['🎫', '特級活動券', G.ticket2 || 0, '參加靈魚池音樂會，或打互動魔王 3 次。每天累計練完 3 組（要有複習）送 1 張。'],
+      ['🎫', '特級活動券', G.ticket2 || 0, '參加靈魚池音樂會，或打互動魔王、互動對戰共 3 次。每天累計練完 3 組（要有複習）送 1 張。'],
       ['⌛', '光陰沙', hgLeft(), `到靈魚池按「⌛ 撒一份光陰沙」，整缸的魚 24 小時長得更快，多撒幾份速度會疊加。${G.hg ? `（已得 ${G.hg} 份、用掉 ${G.hgu || 0} 份）` : ''}<br>📍 取得：每念完 3 支跟讀影片（每一句都念過）得 1 份`, undefined, 'hg'],
       YS().frag ? ['⏳', '御時碎片', YS().frag, `文法練時態，每一式第一次練完得 1 片（不會消耗）。${ysTxt()}`, undefined, 'ys:got'] : ['⏳', '？？？', null, '似乎與時間有關……', true, 'ys'],
     ];
@@ -2676,6 +2678,7 @@ const Game = (() => {
   }
   return { qxTk, addDup, bdMe, lmChest, qxSeal, qxLv, zjSync, sxLv, chestProg, heroStats: () => stats(G.eq), heroPic: scale => avatar(G.eq, G.look, scale), giveSpin, addSup: () => { if (!G.on) return; G.sspins = (G.sspins || 0) + 1; save(true); hud(); }, groupDone, credit, showDup, showChest, showSpin, dailyPiece, sspins: () => (G.on ? G.sspins || 0 : 0), spins: () => (G.on ? G.spins || 0 : 0), showMine, coins: () => G.coins, tickets: () => (G.tickets || []).filter(t => !t.u).length, useTicket: () => { const t = (G.tickets || []).find(x => !x.u); if (!t) return false; t.u = today(); save(true); hud(); return true; }, tickets2: () => G.ticket2 || 0, useTicket2: () => { if (!(G.ticket2 > 0)) return false; G.ticket2--; save(true); hud(); return true; },   /* 特級活動券（2026-12-21 使用者：音樂會要用特級活動券；每天累計第 3 組（要有複習）送；存 G.ticket2 張數） */ earn, spend, pay, canPay, lack, addLs, ls: () => G.ls || 0, showExchange, streak, streakOff, realmReward, addCoins: n => { G.coins += n; save(true); hud(); }, addYs: () => { if (!G.on) return; G.ys = (G.ys || 0) + 1; save(true); hud(); }, addGem: () => { if (!G.on || typeof Tank === 'undefined' || !Tank.addGem) return ''; const k = pickGem().split(':')[1]; Tank.addGem(k, 1); save(true); hud(); return GEMS[k][0] + ' ×1'; },   /* catch1223 接答案連對 5 題：1 顆魚缸寶石 */ addHg: () => { if (!G.on) return; G.hg = (G.hg || 0) + 1; save(true); hud(); }, hgLeft: () => hgLeft(), useHg: () => { if (hgLeft() <= 0) return false; G.hgu = (G.hgu || 0) + 1; save(true); hud(); return true; },   /* 光陰沙：靈魚池撒一份（2026-12-21） */   /* 御時碎片：文法每一招時態第一次練熟送 1 片，目前沒作用（2026-12-20 使用者） */ addTk: () => { if (!G.on) return; G.tickets.push({ g: 'gram', title: '文法', acc: 1, spell: 1, d: today(), id: 'gr' + Date.now().toString(36) }); save(true); hud(); },   /* addTk：文法每招第一次練完送 1 張活動券（2026-12-20 使用者「獎勵比照單字組」） */ shopSwitch, bindShopSwitch, choiceHtml, on, dock, load, save, answer, finish, resultHtml, bindResult, homeHtml, bindHome, hud, showIntro, needIntro: () => G.on && !G.intro, settingsHtml, bindSettings, showShop, showChar, showArena, showSpin,
     _gift: { G: () => G, same, save, hud, grant, putBack, refine, prizeOf, ITEM, buySound, shopSwitch, bindShopSwitch, screen: (h, o) => screen(h, o), toast: (m, ms) => toast(m, ms) },   // 送禮物（gift.js）用
+    _pvp: { G: () => G, same, save, hud, addCoins, bdMe, bdSnap, bdLedger, bdLeft, tkLeft, today: () => today(), avatar, showChar, ITEM, screen: (h, o) => screen(h, o), toast: (m, ms) => toast(m, ms) },   // 互動對戰 pvp.js 用
     _mk: { G: () => G, save, hud, grant, putBack, prizeOf, ITEM, RTIER, refName, buySound, toast: (m, ms) => toast(m, ms) },   // 拍賣區 market.js 用
     _dbg: { G: () => G, gearPool, power, gearPower, loadout, opponent, ITEMS, ITEM, stats, set: g => { G = g; } } };
 })();
