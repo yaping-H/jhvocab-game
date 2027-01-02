@@ -109,6 +109,12 @@
   .pr-kbd div { display:flex; justify-content:center; gap:4px; margin:4px 0; }
   .pr-kbd button { font:inherit; font-size:17px; min-width:34px; padding:9px 0; flex:0 1 44px; border-radius:8px; border:1px solid var(--line,#dde2ee); background:var(--card,#fff); color:inherit; cursor:pointer; }
   .pr-kbd button:active { background:var(--line,#dde2ee); }
+  /* RVA6_20270102 放大的拼字鍵盤 */
+  .pr-kbd.bk { max-width:640px; width:100%; display:flex; flex-direction:column; gap:6px; } .pr-kbd.bk[hidden] { display:none; }
+  .pr-kbd.bk > div { display:block; position:relative; height:clamp(50px, 8.2vh, 84px); margin:0; }
+  .pr-kbd.bk i { position:absolute; top:10%; width:9%; height:80%; display:grid; place-items:center; box-sizing:border-box; border:1px solid var(--line,#dfe4ee); border-radius:6px; color:#a3adc0; font-style:normal; font-size:18px; pointer-events:none; }
+  .pr .pr-kbd.bk button { position:absolute; top:0; height:100%; min-width:0; max-width:none; min-height:0; margin:0; padding:0; box-sizing:border-box; border:2px solid #1f57b8; border-radius:10px; background:#2f6fde; box-shadow:0 3px 0 #1f4b96; color:#fff; font-size:clamp(26px, 4vh, 36px); font-weight:800; line-height:1; touch-action:manipulation; }
+  .pr .pr-kbd.bk button.hk { background:#ffd27a; border-color:#e0a526; box-shadow:0 3px 0 #b98512; color:#111; }
   .pr-in.pr-hinted::placeholder { color:rgba(110,120,140,.45); }
   @media (pointer: coarse) and (min-width: 701px) { .pr-kbd { max-width:none; width:100%; } .pr-kbd div { gap:8px; margin:8px 0; } .pr-kbd button { flex:0 1 calc((100% - 72px) / 10); max-width:none; min-height:clamp(60px, 8vh, 84px); font-size:clamp(26px, 3.4vw, 36px); border-radius:12px; } }   /* 平板：鍵盤撐滿、按鍵放大（2026-12-20 使用者） */
   .pr-sent { font-size:22px; line-height:1.6; max-width:760px; margin:10px auto 4px; text-align:left; }
@@ -313,6 +319,22 @@
     if (k) { const f = clozeFind(k[0], "", w.w); if (f) return { en: k[0], zh: k[1], ...f, fix: 1 }; }
     return null;
   }
+  /* RVA6_20270102 放大的拼字鍵盤（聽寫易、句子填空、總複習的填空拼字）：和聽寫遊戲 duel/game.js 的 BK1_KEYS、BK2_LAY 同一套（那邊改了這裡也要改）：
+     這個字的字母＋3 個容易混淆的，浮在原來的位置上，整個鍵盤淡淡留在後面；每個字只選一次，打的時候鍵不會跑。de＝德文，多一排 äöüß */
+  function bigKeys(word, de) {
+    const R = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', ...(de ? ['äöüß'] : [])], O = [0, 5, 15, 30], g = 1.6, C = { a: 'eou', e: 'ia', i: 'ey', o: 'ua', u: 'oa', y: 'ie', b: 'dpv', c: 'ks', d: 'tb', f: 'vp', g: 'jk', h: 'nf', j: 'gy', k: 'cg', l: 'rn', m: 'nw', n: 'ml', p: 'bq', q: 'kp', r: 'lw', s: 'cz', t: 'dp', v: 'fbw', w: 'vr', x: 'sz', z: 'sx', ...(de ? { a: 'äeo', o: 'öua', u: 'üoa', s: 'ßcz', 'ä': 'ae', 'ö': 'oü', 'ü': 'uö', 'ß': 'sz' } : {}) };
+    const K = [...new Set([...word.toLowerCase()].filter(c => R.some(r => r.includes(c))))], row = c => R.findIndex(r => r.includes(c)), P = [...new Set(K.flatMap(c => [...C[c]]))].filter(c => !K.includes(c));
+    for (let i = 0; i < 3 && K.length < 26; i++) { let p = P.filter(k => !K.includes(k)); if (!p.length) p = [...'etaoinshrdlucmfywgpbvkxqjz'].filter(k => !K.includes(k)).slice(0, 6); const ok = p.filter(k => K.filter(c => row(c) === row(k)).length < 6); if (ok.length) p = ok; K.push(p[Math.floor(Math.random() * p.length)]); }
+    const rows = R.map(r => [...r].filter(c => K.includes(c))), w = Math.min(16, ...rows.map(r => (r.length ? (100 - (r.length - 1) * g) / r.length : 99))), s = w + g;
+    return rows.map((r, i) => {
+      const hi = 100 - w - (r.length - 1) * s, B = [];
+      r.forEach((c, j) => { B.push([O[i] + R[i].indexOf(c) * 10 + 5 - w / 2 - j * s, 1]); while (B.length > 1 && B[B.length - 2][0] > B[B.length - 1][0]) { const b = B.pop(), a = B.pop(); B.push([(a[0] * a[1] + b[0] * b[1]) / (a[1] + b[1]), a[1] + b[1]]); } });
+      const X = B.flatMap(b => Array(b[1]).fill(Math.max(0, Math.min(hi, b[0]))));
+      return '<div>' + [...R[i]].map((c, j) => `<i aria-hidden="true" style="left:${O[i] + j * 10 + 0.5}%">${r.includes(c) ? '' : c}</i>`).join('') + r.map((c, j) => `<button type="button" data-k="${c}" style="left:${(X[j] + j * s).toFixed(2)}%;width:${w.toFixed(2)}%">${c}</button>`).join('') + '</div>';
+    }).join('');
+  }
+  // 淡淡顯示答案的那一格：鍵盤上那個字母也亮起來（和聽寫遊戲一樣）
+  const bkLit = (q) => { const g = q.querySelector('.pr-box.cur .pr-ghost'), a = g ? g.textContent.toLowerCase() : ''; q.querySelectorAll('.pr-kbd.bk button').forEach((b) => b.classList.toggle('hk', b.dataset.k === a)); };
   async function ask(P, mode, w) {
     if (mode === "pick") mode = "listen";   // PICK1_20261230 看中選英：和中翻英（一般）同一種題目，記錄分開
     const box = P.box;
@@ -442,7 +464,7 @@
       const chars = [...dw(w)], idx = chars.map((c, i) => (LTR(c, w) ? i : -1)).filter((i) => i >= 0);
       q.innerHTML = `<div class="pr-zh pr-bigzh">${esc(zh1(w.zh))}</div><div class="pr-boxes" style="--n:${chars.length}"></div>
         <div class="pr-hint">聽發音，一格一格打出字母（同一格錯 3 次會直接告訴你）</div>
-        <div class="pr-kbd">${["qwertyuiop", "asdfghjkl", "zxcvbnm", ...(isF(w.w) ? ["äöüß"] : [])].map((r) => `<div>${[...r].map((c) => `<button type="button" data-k="${c}">${c}</button>`).join("")}</div>`).join("")}</div>`;
+        <div class="pr-kbd bk">${bigKeys(chars.join(""), isF(w.w))}</div>`;
       const boxes = q.querySelector(".pr-boxes"), hint = q.querySelector(".pr-hint");
       let pos = 0, miss = false;
       const wrong = {}, st = {}, ghost = {};   // ghost：按「💡 暗示」的那一格淡淡顯示答案（2026-12-20 使用者）
@@ -450,6 +472,7 @@
         const cur = idx[pos];
         boxes.innerHTML = chars.map((c, i) => (!LTR(c, w) ? `<span class="pr-box fixed">${esc(c)}</span>`
           : `<span class="pr-box ${st[i] || ""} ${i === cur && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(c) : (wrong[i] >= 2 || ghost[i]) && (i === cur || P.qSkip) ? `<span class="pr-ghost">${esc(c.toLowerCase())}</span>` : ""}</span>`)).join("");
+        bkLit(q);
       };
       render();
       say();
@@ -532,7 +555,7 @@
       const TIP = infl ? "照句子的意思填完這個字（注意字的變化，例如字尾）" : words.length > 1 ? "照句子的意思填完這個片語" : "照句子的意思填完這個字";
       q.innerHTML = `${cz ? `<div class="pr-sent pr-csent"></div>` : ""}<div class="pr-sentzh pr-czh"></div>
         <div class="pr-cboxes"></div><div class="pr-hint pr-ctip">${cz ? TIP : "看中文，拼出這個字"}</div>
-        <div class="pr-kbd pr-ckbd">${["qwertyuiop", "asdfghjkl", "zxcvbnm"].map((r) => `<div>${[...r].map((c) => `<button type="button" data-k="${c}">${c}</button>`).join("")}</div>`).join("")}</div>`;
+        <div class="pr-kbd pr-ckbd bk">${bigKeys(ans)}</div>`;
       const sEl = q.querySelector(".pr-csent"), zEl = q.querySelector(".pr-czh"), bEl = q.querySelector(".pr-cboxes"), hint = q.querySelector(".pr-ctip"), hBtn = box.querySelector(".pr-hnt");
       const sameQ = () => q.isConnected && box.isConnected && q.contains(bEl);
       let pos = 0, miss = false, zhOn = false;
@@ -544,6 +567,7 @@
         if (sEl) sEl.innerHTML = sent(end);
         bEl.innerHTML = words.map((g) => `<span class="pr-cw${g.length > 12 ? " lng" : g.length > 7 ? " s8" : ""}" style="--n:${g.length}">${g.map((i) => !AZ.test(chars[i]) ? `<span class="pr-box fixed">${esc(chars[i])}</span>`
           : `<span class="pr-box ${st[i] || ""} ${i === idx[pos] && !P.locked ? "cur" : ""}" data-i="${i}">${st[i] ? esc(chars[i]) : P.qSkip && !P.locked ? `<span class="pr-ghost">${esc(chars[i])}</span>` : ""}</span>`).join("")}</span>`).join("");
+        bkLit(q);
       };
       render();
       return new Promise((res) => {
@@ -985,5 +1009,5 @@
     document.head.appendChild(st);
   }
 
-  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, syllabify, sylHtml, clozeOf, chime, /* RVA3_20270102 總複習的填空拼字用 */ get active() { return !!cur; } };
+  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, syllabify, sylHtml, clozeOf, chime, bigKeys, /* RVA3_20270102 總複習的填空拼字用 */ get active() { return !!cur; } };
 })();
