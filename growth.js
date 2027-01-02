@@ -382,13 +382,13 @@
         <div class="gw-pth"><div><div class="gw-k">累積修練點（修為榜）</div><div class="gw-v">${f(ptRaw(R))} <small>點</small></div></div>
           <div><div class="gw-k">本週修練點（試煉榜）</div><div class="gw-v">${f(wkRaw(R))} <small>點</small></div></div></div>
         <div class="gw-ptl">
-          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次${+x.rw ? `・總複習 ${(x.rw * 2).toLocaleString()} 字次` : ""}`, w + (+x.rw || 0), AC.w)}
+          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次${+x.rw ? `・總複習 ${f(x.rw)} 點` : ""}`, w + (+x.rw || 0), AC.w)}
           ${row("🎤", "跟讀", `念過 ${(x.spkN != null ? x.spkN : x.spk).toLocaleString()} 句${x.spwN ? `・只看／純聽讀 ${x.spwN.toLocaleString()} 句` : ''}`, x.spk, AC.s)}
           ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${(x.gfN != null ? x.gfN : x.gf).toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr, AC.g)}
           ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq, AC.r)}
           ${row("📝", "段考", `第一次答對 ${(+x.exN || 0).toLocaleString()} 題・寫完 ${(+x.exC || 0).toLocaleString()} 張`, +x.ex || 0, AC.e)}
         </div>
-        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）、段考第一次答對 1 題 0.5 點（交卷才給，重寫不再給）、大丹爐總複習第一次就答對 1 字 0.5 點（同一個字一天最多兩次）。其他遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
+        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）、段考第一次答對 1 題 0.5 點（交卷才給，重寫不再給）、大丹爐總複習第一次就答對 1 字 0.5 點、填空拼字一次就拼對 1 字 0.8 點（同一個字一天合起來最多兩次）。其他遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
       </div>`;
   }
   const navOn = (box, k) => { const n = box && box.previousElementSibling; if (n && n.classList.contains("gw-nav")) n.querySelectorAll(".gw-nt").forEach((b) => b.classList.toggle("on", b.dataset.t === k)); };
@@ -433,7 +433,7 @@
     const L = wtL = I.wl(), n = L.days.reduce((a, x) => a + x.ws.length + x.miss, 0);
     box.innerHTML = n ? `<div class="wt-top"><div><b>${n.toLocaleString()}</b> <span>個念過的字，點一下念三次</span></div><div class="wt-bs">${L.canReview && L.canReview() ? `<button type="button" class="wt-ra">🔥 大丹爐總複習</button>` : ""}${L.canSpell && L.canSpell() ? `<button type="button" class="wt-ra sp">✏️ 填空拼字</button>` : ""}</div></div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
     if (n) wordTable(box.querySelector(".wt"), L.days, { today: I.today, root: ov, say: L.say, day: L.day });
-    const sp = box.querySelector(".wt-ra.sp"); if (sp) sp.onclick = () => L.review(ov, (d) => dayLab(d, I.today), null, 1);   // RVA3_20270102 填空拼字
+    const sp = box.querySelector(".wt-ra.sp"); if (sp) sp.onclick = () => L.review(ov, (d) => dayLab(d, I.today), () => I.again && I.again(), 1);   // RVA3_20270102 填空拼字
     const ra = box.querySelector(".wt-ra:not(.sp)"); if (ra) ra.onclick = () => L.review(ov, (d) => dayLab(d, I.today), () => I.again && I.again());   // RVA1_20270102 大丹爐總複習
   }
   function render(box, R, opts) {
@@ -740,7 +740,7 @@
   const weekOf = (R, raw) => { const t = new Date(R.today + "T00:00:00"), mon = addDays(R.today, -((t.getDay() + 6) % 7)); const w = (R.rows || []).filter((r) => r.d >= mon);
     const xd = (R.xp && R.xp.day) || {}, xw = Object.keys(xd).filter((d) => d >= mon && d <= R.today).reduce((a, d) => a + (+xd[d] || 0), 0);
     const ws = w.reduce((a, r) => a + (r.n || 0) + (r.r || 0), 0) + xw;
-    return { week: raw ? ws : Math.floor(ws), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
+    return { week: raw ? ws : Math.floor(ws + 1e-6), week_new: w.reduce((a, r) => a + (r.n || 0), 0) }; };
   // AUH1_20261227 有練習就自動上榜（使用者）。代號是隨機的，跟帳號無關；取過名的人一律用他的名字
   const AUTO_NICK = /^無名修士 [0-9A-Z]{4}$/, TEST_ID = /^(qa\d.*|(mkt)?test(cloud|cnt|er)?\d*|zz+)$/;   // 測試帳號不上榜
   const autoNick = () => "無名修士 " + [...crypto.getRandomValues(new Uint8Array(4))].map((b) => "23456789ABCDEFGHJKMNPQRSTUVWXYZ"[b % 31]).join("");

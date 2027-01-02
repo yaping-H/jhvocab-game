@@ -16,9 +16,9 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=rva3'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=rva5'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   // UIFR_20270101 嵌在裡面的頁面也跟著英文介面
-  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=rva3', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
+  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=rva5', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -2286,7 +2286,7 @@ window.ZHP = window.ZHP || (() => {
           <div class="ra-t">要複習哪些字</div><div class="ra-seg"><button type="button" data-m="all">🎲 全部隨機</button><button type="button" data-m="day">📅 選日子</button></div>
           <div class="ra-days">${D.map(d => `<label><input type="checkbox" value="${d.d}" ${pick.has(d.d) ? 'checked' : ''}><b>${lab(d.d)}</b><span>${d.k.length} 個字</span></label>`).join('')}</div>
           <div class="ra-t">一次幾個字</div><div class="ra-seg">${NS.map(v => `<button type="button" data-n="${v}">${nTx(v)}</button>`).join('')}</div>
-          <p class="ra-s" aria-live="polite"></p><button type="button" class="ra-go" data-go>▶ 開始</button><p class="ra-nt">這是多練的，不會改到複習進度。${sp ? '' : '<br>第一次就答對，每字 0.5 修練點，同一個字一天最多兩次。'}</p>`);
+          <p class="ra-s" aria-live="polite"></p><button type="button" class="ra-go" data-go>▶ 開始</button><p class="ra-nt">這是多練的，不會改到複習進度。<br>${sp ? '一次就拼對，每字 0.8 修練點，同一個字一天最多兩次（和大丹爐總複習合起來算）。' : '第一次就答對，每字 0.5 修練點，同一個字一天最多兩次。'}</p>`);
         const up = () => {
           x.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-pressed', b.dataset.m === m); });
           x.querySelectorAll('[data-n]').forEach(b => { b.classList.toggle('on', +b.dataset.n === n); b.setAttribute('aria-pressed', +b.dataset.n === n); });
@@ -2391,11 +2391,12 @@ window.ZHP = window.ZHP || (() => {
         let P = rest(); if (!P.length) { used = new Set(); P = keys(); }
         P = P.map(k => [Math.random(), k]).sort((a, c) => a[0] - c[0]).map(a => a[1]); if (n) P = P.slice(0, n);
         try { player && player.pauseVideo(); } catch (e) { /* */ }
-        const bad = new Set(); let all = 0, ok1 = 0;
-        const quit = await spellRun(P.map(k => by.get(k)), (w, ok, re) => { if (re) return; all++; used.add(w.w.toLowerCase()); if (ok) ok1++; else bad.add(w.w); });
-        x.onclick = null; if (!x.isConnected) return; if (!all) return form();
+        const bad = new Set(); let all = 0, ok1 = 0, pts = 0;   // RVA5_20270102 修練點：拼對當下就記（raPts，和大丹爐同一份次數）；這一輪結束、或中途關掉，上面的數字再更新
+        const upd = () => { clearInterval(tm); if (pts) { gwTick(); if (onPts) onPts(); } }, tm = setInterval(() => { if (!x.isConnected) upd(); }, 500);
+        const quit = await spellRun(P.map(k => by.get(k)), (w, ok, re) => { if (re) return; all++; used.add(w.w.toLowerCase()); if (ok) { ok1++; pts = Math.round((pts + raPts([w.w], 0.8)) * 10) / 10; } else bad.add(w.w); });
+        if (x.isConnected) upd(); x.onclick = null; if (!x.isConnected) return; if (!all) return form();
         const left = rest().length, c = n ? Math.min(n, left) : left;
-        box(`<div class="ra-h"><b>${quit ? '✏️ 先練到這裡' : '🎉 這一輪拼完了！'}</b></div><p class="ra-s">拼了 ${all} 個字</p><p class="ra-r">一次就拼對 ${ok1} 個</p>${bad.size ? `<p class="ra-nt">拼錯過、看過暗示：<span data-noui>${[...bad].slice(0, 20).map(esc).join(' · ')}${bad.size > 20 ? ' …' : ''}</span></p>` : ''}
+        box(`<div class="ra-h"><b>${quit ? '✏️ 先練到這裡' : '🎉 這一輪拼完了！'}</b></div><p class="ra-s">拼了 ${all} 個字</p><p class="ra-r">一次就拼對 ${ok1} 個${pts ? `・修練點 +${pts}` : ''}</p>${bad.size ? `<p class="ra-nt">拼錯過、看過暗示：<span data-noui>${[...bad].slice(0, 20).map(esc).join(' · ')}${bad.size > 20 ? ' …' : ''}</span></p>` : ''}
           <button type="button" class="ra-go" data-go>${left ? `✏️ 再來 ${c} 個字` : '✏️ 再練一次'}</button>${left ? `<p class="ra-nt">還有 ${left} 個字沒出到</p>` : ''}<button type="button" class="ra-b" data-f>換日子、字數</button><button type="button" class="ra-b" data-x>回生字表</button>`);
         x.querySelector('[data-go]').onclick = e => goSp(e.currentTarget); x.querySelector('[data-f]').onclick = form; x.querySelector('[data-x]').onclick = () => x.remove();
       };
@@ -2463,11 +2464,11 @@ window.ZHP = window.ZHP || (() => {
   const PTDEV = (() => { try { let v = localStorage.getItem('ptdev'); if (!v) { v = Math.random().toString(36).slice(2, 8) || 'x'; localStorage.setItem('ptdev', v); } return v; } catch (e) { return 'x'; } })();
   function ptAdd(k, n) { try { const st = load(), p = st.pt = st.pt || {}, dv = p[PTDEV] = p[PTDEV] || {}, d = ymd(), o = dv[d] = dv[d] || {}; o[k] = (+o[k] || 0) + (+n || 0); save(st); } catch (e) { /* */ } if (k === 'gf' || k === 'gr') { PTG.at = Date.now(); try { if (window.Growth && Growth.statsGram) Growth.statsGram(); } catch (e) { /* */ } } }
   // RVA2_20270102 使用者「0.5 ok」：大丹爐總複習第一次就答對，每字 0.5 修練點，同一個字一天最多 2 次（「一天允許兩次給點吧」）。rap＝今天每個字給過幾次；點數記在 pt[裝置][日期].rw。回傳這次給了幾點
-  function raPts(ws) {
+  function raPts(ws, u = 0.5) {   // u：一個字幾點（填空拼字 0.8，RVA5_20270102）
     if (!ws.length) return 0;
     const s = load(), d = ymd(), r = s.rap && s.rap.d === d && s.rap.w ? { ...s.rap.w } : {}, nw = [...new Set(ws.map(w => w.toLowerCase()))].filter(w => !(+r[w] >= 2)); if (!nw.length) return 0;
-    for (const w of nw) r[w] = (+r[w] || 0) + 1; s.rap = { d, w: r }; const p = s.pt = s.pt || {}, v = p[PTDEV] = p[PTDEV] || {}, o = v[d] = v[d] || {}; o.rw = (+o.rw || 0) + nw.length / 2; save(s);
-    if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0); return nw.length / 2;
+    for (const w of nw) r[w] = (+r[w] || 0) + 1; s.rap = { d, w: r }; const p = s.pt = s.pt || {}, v = p[PTDEV] = p[PTDEV] || {}, o = v[d] = v[d] || {}; o.rw = Math.round(((+o.rw || 0) + nw.length * u) * 10) / 10; save(s);
+    if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0); return nw.length * u;
   }
   const PTG = { at: 0 };   // HERO_20261225：文法點數馬上送後台：離開文法頁、關掉畫面、或 2 分鐘沒再練完新的一式就送一次（不是每題、每式都送）
   // 練習時間（PTS2_20261222，2026-12-22 使用者「要能看到大家做哪一個、做了多久」）：畫面開著、最近 60 秒有操作（或正在播聲音、影片）才算，
@@ -2552,7 +2553,8 @@ window.ZHP = window.ZHP || (() => {
       for (const k of ['tw', 'ts', 'tg', 'tr', 'te']) if (+o[k] > 0) tm[k][d] = (tm[k][d] || 0) + (+o[k]);
     }
     for (const e of ents) { if (!e.d) continue; const k = skc(e.c), v = !k || first[k] === e.c ? 2.5 : 1.25; act.r[e.d] = (act.r[e.d] || 0) + v; lr += v; }
-    return { tot: spk + 2 * gf + gr + nq + xp.p + rw, rw, ex: xp.p, exN: xp.n, exC: xp.c, day, spk, spkN, spwN, gf, gfN, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
+    rw = Math.round(rw * 10) / 10; for (const d in day) day[d] = Math.round(day[d] * 1000) / 1000;   // 0.8 加起來的小數尾巴
+    return { tot: Math.round((spk + 2 * gf + gr + nq + xp.p + rw) * 1000) / 1000, rw, ex: xp.p, exN: xp.n, exC: xp.c, day, spk, spkN, spwN, gf, gfN, gr, nq, nqN: ents.length, ch: Object.keys(s.novelqd || {}).length, mv,
              act, tm, base: { s: Math.max(0, spk - ls), g: Math.max(0, 2 * gf + gr - lg), r: Math.max(0, nq - lr) } };
   }
   function growthHist(o) {   // 7 天前、不會再變的日子存起來（已經有的不改）
