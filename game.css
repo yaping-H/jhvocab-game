@@ -255,9 +255,12 @@ main { padding-bottom: 96px; }
 .fk-gem svg { display: block; filter: drop-shadow(0 0 3px rgba(255,255,255,.85)); }
 .fk-gem.new { animation: fk-gemdrop 1s ease-out; }
 @keyframes fk-gemdrop { from { transform: translateY(-300px); opacity: 0; } 30% { opacity: 1; } 85% { transform: translateY(0); } 92% { transform: translateY(-6px); } }
-.fk-fish.evo1 .fk-body svg { filter: drop-shadow(0 0 5px rgba(255,255,255,.9)); }
-.fk-fish.evo2 .fk-body svg { filter: drop-shadow(0 0 7px #ffd43b); }
+/* GFH1_20270102 使用者「金色是淡淡地身體有陰影」：進化一次淡金光，進化兩次亮一點 */
+.fk-fish.evo1 .fk-body > svg:not(.fk-crown) { filter: drop-shadow(0 0 5px rgba(255,222,110,.95)); }
+.fk-fish.evo2 .fk-body > svg:not(.fk-crown) { filter: drop-shadow(0 0 3px rgba(255,225,110,.9)) drop-shadow(0 0 9px rgba(255,212,60,1)); }
 .fk-fish.nightglow .fk-body svg { filter: drop-shadow(0 0 8px #e0b3ff); }
+.fk-fish.nightglow.evo1 .fk-body > svg:not(.fk-crown) { filter: drop-shadow(0 0 4px rgba(255,222,110,.95)) drop-shadow(0 0 8px #e0b3ff); }
+.fk-fish.nightglow.evo2 .fk-body > svg:not(.fk-crown) { filter: drop-shadow(0 0 6px rgba(255,220,90,1)) drop-shadow(0 0 8px #e0b3ff); }
 .g-tabs { flex-wrap: wrap; }
 .g-tankcard { flex: none; width: 340px; align-self: stretch; display: flex; flex-direction: column; padding: 0; border: 3px solid #3a4a5c; border-radius: 12px; overflow: hidden; cursor: pointer; background: #1f6fb2; font: inherit; }
 .g-tc-water { flex: 1; min-height: 70px; position: relative; background: linear-gradient(var(--wa), var(--wb)); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; padding: 6px 4px 12px; }
