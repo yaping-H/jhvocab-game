@@ -16,9 +16,9 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=rva5'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=owp1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   // UIFR_20270101 嵌在裡面的頁面也跟著英文介面
-  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=rva5', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
+  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=owp1', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -2472,6 +2472,8 @@ window.ZHP = window.ZHP || (() => {
     for (const w of nw) r[w] = (+r[w] || 0) + 1; s.rap = { d, w: r }; const p = s.pt = s.pt || {}, v = p[PTDEV] = p[PTDEV] || {}, o = v[d] = v[d] || {}; o.rw = Math.round(((+o.rw || 0) + nw.length * u) * 10) / 10; save(s);
     if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0); return nw.length * u;
   }
+  // OWP1_20270102 舊單字首頁（冒險版、一般版的會考／課本／CNN／多益…）：新學、複習每字 1 修練點，跟總複習記在同一格 rw
+  function owPts(n) { if (!(n > 0)) return 0; ptAdd('rw', n); if (window.Sync && Sync.pushSoon) setTimeout(() => Sync.pushSoon(), 0); return n; }
   const PTG = { at: 0 };   // HERO_20261225：文法點數馬上送後台：離開文法頁、關掉畫面、或 2 分鐘沒再練完新的一式就送一次（不是每題、每式都送）
   // 練習時間（PTS2_20261222，2026-12-22 使用者「要能看到大家做哪一個、做了多久」）：畫面開著、最近 60 秒有操作（或正在播聲音、影片）才算，
   // 照畫面上正在做的那一項記秒數到 pt[裝置][日期]：tw 單字（閃卡、練習、複習）、ts 跟讀（影片頁）、tg 文法、tr 閱讀（小說）。遊戲、商店、靈魚池、地圖不算。// 存進同步的存檔：畫面關掉／切走時，或每 10 分鐘一次（太常存會一直推雲端、讓另一台一直重新整理）；過午夜先把前一天的存掉
@@ -11264,5 +11266,5 @@ body:has(.cnr-tabs) #gStreak{top:auto!important;right:auto!important;left:10px!i
     }
     return out;
   }
-  window.CnnRead = { lmStops, lmCur: () => { try { return (load().lmap || {}).cur || null; } catch (e) { return null; } }, ptAdd, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, gCut: () => gCutSet(), qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), ysAdd, ysGot, gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
+  window.CnnRead = { lmStops, lmCur: () => { try { return (load().lmap || {}).cur || null; } catch (e) { return null; } }, ptAdd, owPts, ptInfo: () => { try { return ptInfo(); } catch (e) { return null; } }, openMap: lmOpen, gCut: () => gCutSet(), qxInfo: () => { try { return qxInfo(); } catch (e) { return null; } }, yushi: () => { try { return yushi(); } catch (e) { return null; } }, yzLine: () => { try { return yzLine(); } catch (e) { return ''; } }, ysLine: () => { try { return ysLine(); } catch (e) { return ''; } }, ysTick: () => ysSoon(300), ysAdd, ysGot, gsPic: () => GS_PIC, recentWords, entryHtml, bindEntry, open: enter, openTest, bindGrowth, bindHomeCard, _plan: plan, _markDone: markDone, _jhGroups: jhGroups, recNo, recIdx };
 })();
