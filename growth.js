@@ -382,7 +382,7 @@
         <div class="gw-pth"><div><div class="gw-k">累積修練點（修為榜）</div><div class="gw-v">${f(ptRaw(R))} <small>點</small></div></div>
           <div><div class="gw-k">本週修練點（試煉榜）</div><div class="gw-v">${f(wkRaw(R))} <small>點</small></div></div></div>
         <div class="gw-ptl">
-          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次${+x.rw ? `・總複習 ${f(x.rw)} 點` : ""}`, w + (+x.rw || 0), AC.w)}
+          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次${+x.rw ? `・總複習和單字包 ${f(x.rw)} 點` /* OWP1_20270102 */ : ""}`, w + (+x.rw || 0), AC.w)}
           ${row("🎤", "跟讀", `念過 ${(x.spkN != null ? x.spkN : x.spk).toLocaleString()} 句${x.spwN ? `・只看／純聽讀 ${x.spwN.toLocaleString()} 句` : ''}`, x.spk, AC.s)}
           ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${(x.gfN != null ? x.gfN : x.gf).toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr, AC.g)}
           ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq, AC.r)}

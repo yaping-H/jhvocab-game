@@ -576,6 +576,7 @@ function showHome() {
   const day = Store.data.days[today()] || { learn: 0, review: 0 };
   const gi = g !== null ? groupInfo(g) : null;
   const gw = gi ? gi.ids.map(id => BY_ID.get(id)) : [];
+  const ptNew = gi ? gi.ids.filter(id => !Store.data.words[id]).length : 0;   // OWP1_20270102 還沒學過的字才有點
   const m = mode();
   const tabs = [['M', '會考 2000 字'], ...Object.keys(TEXTBOOKS).map(k => [k, k === 'C' ? 'CNN' : isExam(k) ? TEXTBOOKS[k].name : '課本（' + TEXTBOOKS[k].name + '）'])];
   screen(`
@@ -585,11 +586,11 @@ function showHome() {
     ${m === 'M' ? '' : pickBar(m)}
     <button class="action learn-main" id="goLearn" ${gi ? '' : 'disabled'}>
       <h3>▶ ${learned ? '繼續學習' : '開始學習'}${gi ? `：${esc(gi.title)}` : ''}</h3>
-      <p>${gi ? esc(gw.map(w => w.w).slice(0, 5).join('、')) + ` …（${gw.length} 字）` : '這個範圍都學完了！'}</p>
+      <p>${gi ? esc(gw.map(w => w.w).slice(0, 5).join('、')) + ` …（${gw.length} 字）` : '這個範圍都學完了！'}</p>${ptNew ? `<p><b>📝 學完 +${ptNew} 修練點</b></p>` : ''}
     </button>
     <button class="action ${due ? 'hot' : ''}" id="goReview" ${due ? '' : 'disabled'}>
       <h3>🔁 複習 ${due ? `（${Math.min(due, REVIEW_BATCH)} 字）` : ''}</h3>
-      <p>${due ? `看閃卡、選中文、母音填空。今天還有 ${due} 個字到期。` : '今天沒有要複習的字，太棒了！'}</p>
+      <p>${due ? `看閃卡、選中文、母音填空。今天還有 ${due} 個字到期。` : '今天沒有要複習的字，太棒了！'}</p>${due ? `<p><b>📝 複習完 +${Math.min(due, REVIEW_BATCH)} 修練點</b></p>` : ''}
     </button>
     <div class="stats">
       <div class="stat"><b>${learned}</b><span>已學過 / 共 ${TOTAL} 字</span><div class="bar"><i style="width:${(learned / TOTAL * 100).toFixed(1)}%"></i></div></div>
@@ -1335,6 +1336,8 @@ function finishSession() {
   const words = Store.data.words;
   const day = Store.day();
   const results = [];
+  // OWP1_20270102 修練點：這次練的新字、到期複習的字，每字 1 點（打 ✕ 說已經會的不算；同一回合只給一次）
+  let pts = 0;
   for (const id of session.ids) {
     // 有做拼字就看拼字；沒拼字（練習①～⑤、複習）就看答題有沒有錯
     const spelled = session.spellClean.has(id);
@@ -1342,12 +1345,12 @@ function finishSession() {
     const spellOk = spelled ? session.spellClean.get(id) === true : !session.mistakes.has(id);
     let r = words[id];
     if (session.kind === 'learn') {
-      if (!r) { r = words[id] = { b: 0, d: t + 1, n: 0, e: 0 }; day.learn++; }
+      if (!r) { r = words[id] = { b: 0, d: t + 1, n: 0, e: 0 }; day.learn++; pts++; }
       // 新學：拼字一次就對 → 盒子 1；否則盒子 0。兩者都是明天複習
       r.b = Math.max(r.b, spellOk ? 1 : 0);
       r.d = t + 1;
     } else {
-      r.n++; day.review++;
+      if (r.d <= t) pts++; r.n++; day.review++;
       if (spellOk) r.b = Math.min(r.b + 1, INTERVALS.length - 1);
       else r.b = Math.max(0, r.b - 2);
       r.d = t + INTERVALS[r.b];
@@ -1359,6 +1362,7 @@ function finishSession() {
   Store.save(true);
   const gameRes = Game.finish(session, firstTime);
 
+  try { pts = pts && window.CnnRead && CnnRead.owPts ? CnnRead.owPts(pts) : 0; } catch (e) { pts = 0; }
   const good = results.filter(x => x.ok).length;
   const stars = good === results.length ? 3 : good >= results.length * 0.7 ? 2 : 1;
   const due = dueIds().length;
@@ -1377,6 +1381,7 @@ function finishSession() {
     ${top ? '' : `<div class="fin-sub">${esc(session.title)}</div>`}
     <h2 style="margin:0">${top ? '複習完成！' : '這一組練習完成！'}</h2>
     <p class="muted">${good} / ${results.length} 個字一次就全對${good < results.length ? '，有錯的字明天會再出現。' : '，太厲害了！'}</p>
+    ${pts ? `<p><b>📝 修練點 +${pts}</b></p>` : ''}
     ${top ? navRow : `<div class="fin-actions">
       ${ng !== null ? `<button class="btn primary big" id="nLearn">▶ 練習下一組</button>` : ''}
       ${due ? `<button class="btn big fin-rev" id="nReview">🔁 複習今天的任務（${due} 字）</button>` : `<button class="btn big fin-rev done" disabled>✓ 今天的複習任務都完成了</button>`}
