@@ -8682,8 +8682,9 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
   function openTest() { if (window.Growth) Growth.open({ load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin, test: true }); }
   // 頁面最上方的學習成長按鈕（和看影片學單字右上角的同一個）
   // 頂端兩顆：統計（學習成長，顯示今天 NN%）、境界（直接寫單字量和境界）
+  const heroWatch = () => { if (Growth.heroWatch) Growth.heroWatch({ hero: growthHero, account: growthAcc, load: () => growthData(true), raw: () => localStorage.getItem(KEY) || '' }); };   // ABG1_20270102 練完一組就送點數上榜
   function bindGrowth(b, rb) {
-    if (!window.Growth) return;
+    if (!window.Growth) return; heroWatch();
     const O = { load: growthData, saveHist: growthHist, saveCfg: growthCfg, hero: growthHero, account: growthAcc, login: growthLogin };
     if (b) {
       gwBtn = b;
@@ -8701,6 +8702,7 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
     // 還沒測過、或按右邊的「重新測驗」→ 直接開始測驗；否則打開境界頁
     el.onclick = (e) => Growth.open(Object.assign({}, O, !el.dataset.hb || e.target.closest('.pt-retake') ? { test: true } : e.target.closest('.h4-r') ? { heroNow: true } : {}));
     if (Growth.homeCard) Growth.homeCard(el, () => growthData(true));
+    heroWatch();
     if (Growth.heroSync) Growth.heroSync(Object.assign({}, O, { load: () => growthData(true) }));   // 做過測驗的自動上英雄榜
   }
   if (!OWN) setTimeout(loadDecks, 0);   // 一開網站就先在背景載入大字庫（單字術：等用到才載入）

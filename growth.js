@@ -717,7 +717,7 @@
      opts.hero(body) → 呼叫雲端 /hero（網站：帶 localStorage 的代號密碼；電腦版：/api/hero 代轉）
      act: top（前 50 名＋自己的名次）、submit（上榜／更新）、leave（退出） */
   const HERO_NICK = "realmHeroNick";
-  let heroSent = 0;
+  let heroSent = 0, heroSt = 0;
   const MINP = 30;   // MIN30_20261228 練滿 30 點才上榜（試煉榜看這週、修為榜看累積）；發獎的 worker 也是 30，要改兩邊一起改
   // 英雄榜要自己按「確認」登錄才上榜；登錄過的人之後每次打開會自動更新字數。
   // 預設暱稱「修士＋4 位數」只是輸入框裡的建議（由第一次測驗的時間算出來，不會露出代號）
@@ -765,7 +765,7 @@
       const b = wkpAcc(); if (a && (!b || b.id !== a.id || !wkpSame(a))) return { status: 0 };   // 等的時候換了帳號
       let x = await heroCall(opts, heroBody(R, nick)) || { status: 0 };
       if (lsGet(heroK(HERO_OFF))) { const c = wkpAcc(); if (!a || (c && c.id === a.id)) opts.hero({ act: "leave" }).catch(() => {}); return { status: 0 }; }   // 送的時候剛好退出：拿下來
-      if (x && x.status === 400) { lsSet(heroK(HERO_NICK), ""); heroAsk({ hero: "clear", nick }); }   // 這個名字不能用：不要一直重送
+      if (x && x.status === 400 && x.error === "nick") { lsSet(heroK(HERO_NICK), ""); heroAsk({ hero: "clear", nick }); }   // 這個名字不能用：不要一直重送
       if (!x || x.status !== 429 || i >= 7) return x;
       say("剛剛才更新過，名字一分鐘內會換好…"); await new Promise((z) => setTimeout(z, 10e3)); if (lsGet(heroK(HERO_NICK)) !== nick || lsGet(heroK(HERO_OFF))) return { status: 429 };   // 等的時候又改名、退出：不送舊的
     }
@@ -776,7 +776,7 @@
     const sig = () => lsGet(heroK(HERO_OFF)) + "\n" + lsGet(heroK(HERO_NICK)), s0 = sig();
     const same = () => { const b = wkpAcc(); return !!b && b.id === a.id && wkpSame(a) && sig() === s0; };   // 等的時候換了帳號、按了退出或改名：這次不送
     if (!same()) return;
-    heroSent = Date.now();
+    heroSent = Date.now(); heroSt = 0;
     try {
       if (heroPend()) { await heroSendOff(opts); return; }   // 上次退出沒送到
       const st = await heroAsk(); if (!same()) return;
@@ -797,10 +797,10 @@
       const auto = AUTO_NICK.test(nick);
       lsSet(heroK(HERO_NICK), auto ? "" : nick); lsSet(heroK(HERO_OFF), "");
       const b = heroBody(R, nick, { auto: 1 }); if (auto) { delete b.hb; delete b.hb_at; b.realm_est = R.mastered + R.known; }   // 沒取名的不送實力測驗成績
-      const x = await opts.hero(b), c = wkpAcc();
+      const x = await opts.hero(b), c = wkpAcc(); heroSt = (x && x.status) || 0;
       if (!c || c.id !== a.id) return;
       if (lsGet(heroK(HERO_OFF))) { await opts.hero({ act: "leave" }); return; }   // 送的時候剛好按了退出
-      if (x && x.status === 400 && lsGet(heroK(HERO_NICK)) === nick) { lsSet(heroK(HERO_NICK), ""); await heroAsk({ hero: "clear", nick }); }   // 名字被管理員刪掉：下次用代號
+      if (x && x.status === 400 && x.error === "nick" && lsGet(heroK(HERO_NICK)) === nick) { lsSet(heroK(HERO_NICK), ""); await heroAsk({ hero: "clear", nick }); }   // 名字被管理員刪掉：下次用代號
       return !!(x && x.status === 200);   // WKP1：剛送出新分數
     } catch (e) {}
   }
@@ -894,7 +894,26 @@
       else if (r.ok) { lsSet(K, String(Date.now())); if (gv && lsGet(GK) === gv) lsSet(GK, ""); } else statFail = Date.now();
     } catch (e) { statFail = Date.now(); } finally { statBusy = false; }
   }
-  async function heroSync(opts) { wkpOpts = opts.hero ? opts : null; try { const I = await opts.load(), R = compute(I); statsSync(opts, R); const asked = await heroOnce(R, opts).catch(() => false), up = asked ? false : await heroAuto(R, opts); wkpSync(up); homeRank(opts, up); } catch (e) { wkpSync(); } }
+  // ABG1_20270102 使用者「練完一組就自動送上榜」：存檔變了、點數真的變多才送（雲端一分鐘只收一次）。規則都走 heroAuto，這裡只決定什麼時候送
+  const beatK = (a) => "heroV:" + SEEN + ":" + a.id, beatSet = (a, R) => lsSet(beatK(a), String(practiceOf(R)));
+  let beatO = null, beatRaw = null, beatBusy = false, syncing = 0, beatFail = 0, beatNext = 0;
+  function heroWatch(opts) { if (!opts || !opts.hero || !opts.raw) return; const on = !!beatO; beatO = opts; if (!on) setInterval(beat, 5000); }
+  async function beat() {
+    const o = beatO, a = wkpAcc(), box = () => syncing || document.querySelector(".nkb"); if (!a || beatBusy || box() || document.hidden || TEST_ID.test(a.id) || !wkpSame(a)) return;
+    const now = Date.now(); if (now - heroSent < 65e3 || now < beatNext || lsGet(heroK(HERO_OFF)) === "1") return;
+    const k = a.id + "\n" + o.raw(); if (k === beatRaw) return;
+    beatBusy = true;
+    try {
+      const R = compute(await o.load()), b = wkpAcc(); if (!b || b.id !== a.id || !wkpSame(a) || box() || Date.now() - heroSent < 65e3) return;
+      const p = practiceOf(R);
+      if (p <= (+lsGet(beatK(a)) || 0)) { beatRaw = k; beatNext = Date.now() + 15e3; return; }
+      if (p < MINP && !lsGet(heroK(HERO_NICK))) { beatRaw = k; beatNext = Date.now() + 15e3; return; }   // 還不到上榜的點數：不用問雲端
+      if (await heroAuto(R, o)) { beatRaw = k; beatFail = 0; beatSet(a, R); wkpPost(a).catch(() => {}); homeRank(o, true); }   // wkpPost：發獎那邊也記下這週的分數，不跳領獎的框
+      else if (heroSt === 400) { beatRaw = k; beatNext = Date.now() + 60e3; }   // 雲端不收（例如比雲端記的少）：有新的練習再試
+      else beatNext = Date.now() + Math.min(30, 2 ** beatFail++) * 60e3;
+    } catch (e) { beatNext = Date.now() + 60e3; } finally { beatBusy = false; }
+  }
+  async function heroSync(opts) { wkpOpts = opts.hero ? opts : null; syncing++; try { const I = await opts.load(), R = compute(I); statsSync(opts, R); const asked = await heroOnce(R, opts).catch(() => false), a0 = wkpAcc(), up = asked ? false : await heroAuto(R, opts); if (up && a0) beatSet(a0, R); wkpSync(up); homeRank(opts, up); } catch (e) { wkpSync(); } finally { syncing--; } }
   function hero(box, R, opts, I) {
     if (!box) return;
     navOn(box, "h");
@@ -1450,5 +1469,5 @@
     rTimer = setTimeout(async () => { try { badge(btn, compute(await load())); } catch (e) {} }, 400);
   }
 
-  /* MAPFIX_20261224 */ window.Growth = { statsSync, statsGram, statsDue, acts: (R) => acts(R), rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
+  /* MAPFIX_20261224 */ window.Growth = { statsSync, statsGram, statsDue, acts: (R) => acts(R), rootOf, ROOTS, root: () => { const v = localStorage.getItem(SEEN + ":hbv"); return v ? Object.assign({ est: +v }, rootOf(+v)) : null; }, open, close, compute, badge, refresh, realmOf, REALMS, lvOf, realmBadge, homeCard, heroSync, heroWatch, celebrate, est: () => +(localStorage.getItem(SEEN + ":est") || 0) || null, tested: () => !!localStorage.getItem(SEEN + ":hb"), ri: () => +(localStorage.getItem(SEEN + ":ri") || 0), pts: () => +(localStorage.getItem(SEEN + ":pts") || 0), wpts: () => +(localStorage.getItem(SEEN + ":wpts") || localStorage.getItem(SEEN + ":pts") || 0), rname: () => localStorage.getItem(SEEN + ":rn") || "", lv: () => +(localStorage.getItem(SEEN + ":lv") || 0) || null };
 })();
