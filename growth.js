@@ -134,7 +134,7 @@
   .gw-ov .gw-nav + .gw .gw-top h2, .gw-ov .gw-nav + .gw .gw-top .gw-x:not(.rl-back), .gw-ov .gw-nav + .gw .rl-top .hr-h, .gw-ov .gw-nav + .gw .rl-top .gw-x:not(.rl-back) { display:none; }
   /* WTB1_20261231 使用者：第三個分頁「念過的生字表」，照日期排，一列一個字（電腦兩個） */
   .gw-nav button.gw-nt[hidden] { display:none; } @media (max-width:520px) { .gw-nav > div { gap:6px; padding:8px 10px; } .gw-nav button.gw-nt { font-size:14px; line-height:1.15; padding:0 2px; white-space:normal; } }
-  .wt-top { display:flex; align-items:center; gap:10px; font-size:15px; margin:4px 2px 8px; } .wt-top > div { flex:1; min-width:0; } .wt-top b { font-size:20px; color:#2f6fde; }
+  .wt-top { display:flex; align-items:center; gap:10px; font-size:15px; margin:4px 2px 8px; } .wt-top > div { flex:1; min-width:0; } .wt-top > .wt-bs { flex:none; display:flex; gap:8px; } @media (max-width:620px) { .wt-top > .wt-bs { flex-direction:column; } } .wt-ra.sp { background:linear-gradient(#3f7fe8,#2459bd); box-shadow:0 3px 0 #173f8a; color:#fff; } .wt-top b { font-size:20px; color:#2f6fde; }
   .wt-ra { flex:none; min-height:44px; margin:0; padding:6px 12px; border:0; border-radius:14px; background:linear-gradient(#7a3a22,#5a2418); box-shadow:0 3px 0 #3b150c; color:#ffe27a; font:inherit; font-size:16px; font-weight:800; cursor:pointer; white-space:nowrap; } @media (max-width:420px) { .wt-ra { font-size:15px; padding:6px 10px; } }   /* RVA1_20270102 */
   .wt-d { position:sticky; top:58px; z-index:3; display:flex; align-items:center; gap:8px; margin-top:12px; padding:4px 10px; border-radius:10px 10px 0 0; background:#e4edfd; color:#23407a; font-size:15px; } .wt-d b { font-size:16px; } .wt-d span:last-child { margin-left:auto; }
   .wt-t { display:grid; grid-template-columns:minmax(0,1fr); background:var(--card,#fff); border:1px solid var(--line,#dfe4ee); border-top:0; border-radius:0 0 10px 10px; overflow:hidden; }
@@ -431,9 +431,10 @@
     if (ov && !ov.dataset.wt) { ov.dataset.wt = 1; ov.addEventListener("click", wtHush, true); }
     wtHush();
     const L = wtL = I.wl(), n = L.days.reduce((a, x) => a + x.ws.length + x.miss, 0);
-    box.innerHTML = n ? `<div class="wt-top"><div><b>${n.toLocaleString()}</b> <span>個念過的字，點一下念三次</span></div>${L.canReview && L.canReview() ? `<button type="button" class="wt-ra">🔥 大丹爐總複習</button>` : ""}</div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
+    box.innerHTML = n ? `<div class="wt-top"><div><b>${n.toLocaleString()}</b> <span>個念過的字，點一下念三次</span></div><div class="wt-bs">${L.canReview && L.canReview() ? `<button type="button" class="wt-ra">🔥 大丹爐總複習</button>` : ""}${L.canSpell && L.canSpell() ? `<button type="button" class="wt-ra sp">✏️ 填空拼字</button>` : ""}</div></div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
     if (n) wordTable(box.querySelector(".wt"), L.days, { today: I.today, root: ov, say: L.say, day: L.day });
-    const ra = box.querySelector(".wt-ra"); if (ra) ra.onclick = () => L.review(ov, (d) => dayLab(d, I.today), () => I.again && I.again());   // RVA1_20270102 大丹爐總複習
+    const sp = box.querySelector(".wt-ra.sp"); if (sp) sp.onclick = () => L.review(ov, (d) => dayLab(d, I.today), null, 1);   // RVA3_20270102 填空拼字
+    const ra = box.querySelector(".wt-ra:not(.sp)"); if (ra) ra.onclick = () => L.review(ov, (d) => dayLab(d, I.today), () => I.again && I.again());   // RVA1_20270102 大丹爐總複習
   }
   function render(box, R, opts) {
     navOn(box, "g");

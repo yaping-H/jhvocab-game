@@ -985,5 +985,5 @@
     document.head.appendChild(st);
   }
 
-  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, syllabify, sylHtml, get active() { return !!cur; } };
+  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, syllabify, sylHtml, clozeOf, chime, /* RVA3_20270102 總複習的填空拼字用 */ get active() { return !!cur; } };
 })();

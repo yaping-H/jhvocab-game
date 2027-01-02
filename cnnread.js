@@ -16,9 +16,9 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=rva2'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=rva3'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   // UIFR_20270101 嵌在裡面的頁面也跟著英文介面
-  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=rva2', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
+  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=rva3', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -2235,56 +2235,70 @@ window.ZHP = window.ZHP || (() => {
     return les.slice(k).find(open) || les[k] || les[0] || null;
   }
   // RVA1_20270102 大丹爐總複習的小視窗、地圖左下角「已背單字」
-  function raCss() { if (document.getElementById('raCss')) return; const e = document.createElement('style'); e.id = 'raCss'; e.textContent = '.ra-dlg{position:fixed;inset:0;z-index:20;background:#141822a6;display:flex;align-items:center;justify-content:center;padding:12px}.ra-box{width:100%;max-width:440px;max-height:100%;overflow:auto;overscroll-behavior:contain;background:var(--card,#fff);color:var(--text,#1f2430);border-radius:20px;padding:16px;box-sizing:border-box}.ra-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:21px}.ra-h button{width:44px;height:44px;margin:-6px -6px -6px 0;padding:0;border:0;background:none;color:inherit;font-size:20px;cursor:pointer}.ra-t{margin:14px 0 6px;font-size:16px;font-weight:800}.ra-seg{display:flex;gap:6px}.ra-seg button{flex:1;min-width:0;min-height:46px;margin:0;padding:4px 2px;border:2px solid var(--line,#d5dbe8);border-radius:12px;background:none;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer}.ra-seg button.on{border-color:#2f6fde;background:#2f6fde;color:#fff}.ra-days{margin-top:8px;max-height:34vh;overflow:auto;border:1px solid var(--line,#d5dbe8);border-radius:12px}.ra-days[hidden]{display:none}.ra-days label{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 12px;border-bottom:1px solid var(--line,#e8ecf4);font-size:16px;cursor:pointer}.ra-days label:last-child{border-bottom:0}.ra-days input{width:22px;height:22px;margin:0;flex:none}.ra-days span{margin-left:auto;color:var(--muted,#6b7385)}.ra-s{margin:14px 0 8px;text-align:center;font-size:17px;font-weight:800}.ra-r{margin:4px 0;text-align:center;font-size:16px}.ra-nt{margin:8px 0 0;text-align:center;font-size:14px;color:var(--muted,#6b7385)}.ra-go{display:block;width:100%;min-height:54px;margin:10px 0 0;border:0;border-radius:16px;background:linear-gradient(#7a3a22,#5a2418);box-shadow:0 4px 0 #3b150c;color:#ffe27a;font:inherit;font-size:20px;font-weight:900;cursor:pointer}.ra-go:disabled{opacity:.45}.ra-h span{white-space:nowrap}.ra-w{display:block;width:100%;margin:14px 0;padding:10px;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:center;cursor:pointer}.ra-w b{display:block;font-size:34px;line-height:1.2;overflow-wrap:anywhere}.ra-w span{color:var(--muted,#6b7385)}.ra-o{display:grid;gap:10px}.ra-o button{min-height:54px;margin:0;padding:8px 12px;border:2px solid var(--line,#d5dbe8);border-radius:14px;background:none;color:inherit;font:inherit;font-size:20px;font-weight:700;cursor:pointer}.ra-o button.no{border-color:#e06c75;background:#fff1f1;color:#b4232e}.ra-o button.yes{border-color:#2fa86a;background:#e6f7ee;color:#1c7a4a}.ra-b{display:block;width:100%;min-height:46px;margin:10px 0 0;border:2px solid var(--line,#d5dbe8);border-radius:14px;background:none;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer}'; document.head.appendChild(e); }
+  function raCss() { if (document.getElementById('raCss')) return; const e = document.createElement('style'); e.id = 'raCss'; e.textContent = '.ra-dlg{position:fixed;inset:0;z-index:20;background:#141822a6;display:flex;align-items:center;justify-content:center;padding:12px}.ra-box{width:100%;max-width:440px;max-height:100%;overflow:auto;overscroll-behavior:contain;background:var(--card,#fff);color:var(--text,#1f2430);border-radius:20px;padding:16px;box-sizing:border-box}.ra-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:21px}.ra-h button{width:44px;height:44px;margin:-6px -6px -6px 0;padding:0;border:0;background:none;color:inherit;font-size:20px;cursor:pointer}.ra-t{margin:14px 0 6px;font-size:16px;font-weight:800}.ra-seg{display:flex;gap:6px}.ra-seg button{flex:1;min-width:0;min-height:46px;margin:0;padding:4px 2px;border:2px solid var(--line,#d5dbe8);border-radius:12px;background:none;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer}.ra-seg button.on{border-color:#2f6fde;background:#2f6fde;color:#fff}.ra-days{margin-top:8px;max-height:34vh;overflow:auto;border:1px solid var(--line,#d5dbe8);border-radius:12px}.ra-days[hidden]{display:none}.ra-days label{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 12px;border-bottom:1px solid var(--line,#e8ecf4);font-size:16px;cursor:pointer}.ra-days label:last-child{border-bottom:0}.ra-days input{width:22px;height:22px;margin:0;flex:none}.ra-days span{margin-left:auto;color:var(--muted,#6b7385)}.ra-s{margin:14px 0 8px;text-align:center;font-size:17px;font-weight:800}.ra-r{margin:4px 0;text-align:center;font-size:16px}.ra-nt{margin:8px 0 0;text-align:center;font-size:14px;color:var(--muted,#6b7385)}.ra-go{display:block;width:100%;min-height:54px;margin:10px 0 0;border:0;border-radius:16px;background:linear-gradient(#7a3a22,#5a2418);box-shadow:0 4px 0 #3b150c;color:#ffe27a;font:inherit;font-size:20px;font-weight:900;cursor:pointer}.ra-go:disabled{opacity:.45}.ra-h span{white-space:nowrap}.ra-w{display:block;width:100%;margin:14px 0;padding:10px;border:0;background:none;color:inherit;font:inherit;font-size:17px;text-align:center;cursor:pointer}.ra-w b{display:block;font-size:34px;line-height:1.2;overflow-wrap:anywhere}.ra-w span{color:var(--muted,#6b7385)}.ra-o{display:grid;gap:10px}.ra-o button{min-height:54px;margin:0;padding:8px 12px;border:2px solid var(--line,#d5dbe8);border-radius:14px;background:none;color:inherit;font:inherit;font-size:20px;font-weight:700;cursor:pointer}.ra-o button.no{border-color:#e06c75;background:#fff1f1;color:#b4232e}.ra-o button.yes{border-color:#2fa86a;background:#e6f7ee;color:#1c7a4a}.rs-sent{margin:10px 0 6px;font-size:21px;line-height:1.75;overflow-wrap:anywhere}.rs-w{display:inline-flex;gap:3px;align-items:center;vertical-align:middle;white-space:nowrap;margin:2px 1px}.rs-w i{box-sizing:border-box;width:min(25px,calc((min(100vw,560px) - 84px)/var(--n) - 3px));height:33px;display:inline-flex;align-items:center;justify-content:center;border:2px solid #9db4d8;border-radius:6px;background:#f6f9ff;color:#1f2430;font-style:normal;font-size:min(21px,calc((min(100vw,560px) - 84px)/var(--n)));font-weight:800;line-height:1}.rs-w i.fx{width:auto;min-width:7px;border-color:transparent;background:none;color:inherit}.rs-w i.cur{border-color:#e0a526;box-shadow:0 0 0 3px #ffd27a88}.rs-w i.ok{border-color:#2fa86a;color:#1c7a4a;background:#e6f7ee}.rs-w i.hint{border-color:#e06c75;color:#b4232e;background:#fff1f1}.rs-w i em{font-style:normal;color:#b98512;opacity:.7}.rs-w i.bad{animation:rsSh .3s}@keyframes rsSh{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}.rs-sent u{text-decoration:none;letter-spacing:1px;color:#9db4d8}.rs-sent mark{background:none;color:#1c7a4a;font-weight:800;text-decoration:underline;text-underline-offset:4px}.rs-sent mark.x{color:#b4232e}.rs-zh{min-height:24px;font-size:17px;font-weight:700}.rs-zs{margin-top:2px;font-size:15px;color:var(--muted,#6b7385)}.rs-zs:empty{display:none}.rs-b{display:flex;gap:8px;margin-top:10px}.rs-b button{flex:1;min-width:0;min-height:46px;margin:0;padding:4px;border:2px solid var(--line,#d5dbe8);border-radius:14px;background:none;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer;touch-action:manipulation}.rs-tip{margin:8px 0;min-height:21px;text-align:center;font-size:14px;line-height:1.5;color:var(--muted,#6b7385)}.rs-tip.no{color:#b4232e;font-weight:700}.rs-kb{height:192px;display:flex;flex-direction:column;gap:6px}.rs-kb div{position:relative;flex:1}.rs-kb i{position:absolute;top:10%;width:9%;height:80%;display:grid;place-items:center;box-sizing:border-box;border:1px solid var(--line,#dfe4ee);border-radius:6px;color:#a3adc0;font-style:normal;font-size:17px;pointer-events:none}.rs-kb button{position:absolute;top:0;height:100%;margin:0;padding:0;box-sizing:border-box;border:2px solid #1f57b8;border-radius:10px;background:#2f6fde;box-shadow:0 3px 0 #1f4b96;color:#fff;font:inherit;font-size:27px;font-weight:800;cursor:pointer;touch-action:manipulation}.rs-kb button.hk{background:#ffd27a;border-color:#e0a526;box-shadow:0 3px 0 #b98512;color:#111}.rs-kb.up button{animation:rsUp .3s ease-out}@keyframes rsUp{from{transform:scale(.62);opacity:.3}}.rs-e{height:192px;display:flex;flex-direction:column;justify-content:center;text-align:center;font-size:16px}.rs-e b{font-size:27px;line-height:1.2;overflow-wrap:anywhere}.ra-box.rs{max-width:560px}@media(max-width:620px){.ra-box.rs{align-self:flex-end}}.ra-box.rs{display:flex;flex-direction:column;overflow:hidden}.ra-box.rs>*{flex:none}.ra-box.rs>.rs-t{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 4px;margin:0 -4px}@media(max-height:620px){.rs-kb,.rs-e{height:156px}.rs-sent{font-size:19px;line-height:1.6}.rs-b button{min-height:42px}}@media(prefers-reduced-motion:reduce){.rs-kb.up button,.rs-w i.bad{animation:none}}.ra-b{display:block;width:100%;min-height:46px;margin:10px 0 0;border:2px solid var(--line,#d5dbe8);border-radius:14px;background:none;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer}'; document.head.appendChild(e); }
+  /* RVA3_20270102 填空拼字的鍵盤：和聽寫遊戲 duel/game.js 的 BK1_KEYS、BK2_LAY 同一套（那邊改了這裡也要改）：
+     這個字的字母＋3 個容易混淆的，浮在原來的位置上，整個鍵盤淡淡留在後面；每個字只選一次，打的時候鍵不會跑 */
+  function rsKeys(word) {
+    const R = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], O = [0, 5, 15], g = 1.6, C = { a: 'eou', e: 'ia', i: 'ey', o: 'ua', u: 'oa', y: 'ie', b: 'dpv', c: 'ks', d: 'tb', f: 'vp', g: 'jk', h: 'nf', j: 'gy', k: 'cg', l: 'rn', m: 'nw', n: 'ml', p: 'bq', q: 'kp', r: 'lw', s: 'cz', t: 'dp', v: 'fbw', w: 'vr', x: 'sz', z: 'sx' };
+    const K = [...new Set(word.toLowerCase().replace(/[^a-z]/g, ''))], row = c => R.findIndex(r => r.includes(c)), P = [...new Set(K.flatMap(c => [...C[c]]))].filter(c => !K.includes(c));
+    for (let i = 0; i < 3 && K.length < 26; i++) { let p = P.filter(k => !K.includes(k)); if (!p.length) p = [...'etaoinshrdlucmfywgpbvkxqjz'].filter(k => !K.includes(k)).slice(0, 6); const ok = p.filter(k => K.filter(c => row(c) === row(k)).length < 6); if (ok.length) p = ok; K.push(p[Math.floor(Math.random() * p.length)]); }
+    const rows = R.map(r => [...r].filter(c => K.includes(c))), w = Math.min(16, ...rows.map(r => (r.length ? (100 - (r.length - 1) * g) / r.length : 99))), s = w + g;
+    return rows.map((r, i) => {
+      const hi = 100 - w - (r.length - 1) * s, B = [];
+      r.forEach((c, j) => { B.push([O[i] + R[i].indexOf(c) * 10 + 5 - w / 2 - j * s, 1]); while (B.length > 1 && B[B.length - 2][0] > B[B.length - 1][0]) { const b = B.pop(), a = B.pop(); B.push([(a[0] * a[1] + b[0] * b[1]) / (a[1] + b[1]), a[1] + b[1]]); } });
+      const X = B.flatMap(b => Array(b[1]).fill(Math.max(0, Math.min(hi, b[0]))));
+      return '<div>' + [...R[i]].map((c, j) => `<i aria-hidden="true" style="left:${O[i] + j * 10 + 0.5}%">${r.includes(c) ? '' : c}</i>`).join('') + r.map((c, j) => `<button type="button" data-k="${c}" style="left:${(X[j] + j * s).toFixed(2)}%;width:${w.toFixed(2)}%">${c}</button>`).join('') + '</div>';
+    }).join('');
+  }
   // WTB1_20261231 念過的生字表（學習成長的第三個分頁）：照學習日期，新的在前面；同一天照背的順序
   function learnedTable(batches) {
     const W = new Map(allP().map(w => [w.id, w])), X = new Map();
     for (const [did, d] of deckList()) for (const x of d.words || []) if (!W.has(x.id) && !X.has(x.id)) X.set(x.id, [did, x]);   // 別的字庫裡同一個字的另一個編號
-    const get = id => { if (W.has(id)) return W.get(id); const e = X.get(id); if (!e) return null; const [did, x] = e, u = deckWordIn(did, x.w) || {}; return { id, w: x.w, kk: x.kk, zh: x.zh, c: x.c || '', deck: did, au: u.au, j: u.j, tts: u.tts }; };
+    const get = id => { if (W.has(id)) return W.get(id); const e = X.get(id); if (!e) return null; const [did, x] = e, u = deckWordIn(did, x.w) || {}; return { id, w: x.w, kk: x.kk, zh: x.zh, c: x.c || '', deck: did, au: u.au, j: u.j, tts: u.tts, ex: x.ex || '', exzh: x.exzh || '', form: x.form || x.w, ax: u.ax || '' }; };
     const days = Object.keys(batches).filter(d => (batches[d] || []).length).sort().reverse().map(d => { const a = batches[d].map(id => id && get(id)), src = a.filter(Boolean);
       return { d, src, miss: a.length - src.length, ws: src.map(w => ({ w: isF(w.w) ? fwShow(w.w) : esc(capW(w) || w.w), k: w.kk ? kkH(w.w, w.kk) : '', z: String(w.zh || '').split('\n')[0] })) }; });
     /* WTB2_20270101 使用者：點一個字念三次，按了別的就停；日期旁邊的 ▶ 把那天的字念一次：英文 → 中文第一個解釋（petal 花瓣、flimsy 脆弱的）。
        錄音都用同一個播放器（Speech.el）播，iPhone 才能一個接一個念下去 */
     let tk = 0; const stop = () => { tk++; Speech.stop(); }, nap = ms => new Promise(r => setTimeout(r, ms));
-    const mp3 = u => new Promise(res => { const a = Speech.el; let d = 0; const fin = v => { if (d) return; d = 1; clearTimeout(t); a.onended = a.onerror = null; if (Speech._fin === fin) Speech._fin = null; res(v); }, t = setTimeout(() => fin(1), 8000);
-      Speech._fin = fin; a.onended = () => fin(1); a.onerror = () => fin('err'); a.src = u; const r = Math.max(0.5, Math.min(2, curRate * wspGet())); a.preservesPitch = a.webkitPreservesPitch = true; a.defaultPlaybackRate = a.playbackRate = r; const p = a.play(); if (p) p.then(() => { if (!d) a.playbackRate = r; }).catch(() => fin('err')); });
+    const mp3 = (u, sen) => new Promise(res => { const a = Speech.el; let d = 0; const fin = v => { if (d) return; d = 1; clearTimeout(t); a.onended = a.onerror = null; if (Speech._fin === fin) Speech._fin = null; res(v); }, t = setTimeout(() => fin(1), sen ? 30000 : 8000);
+      Speech._fin = fin; a.onended = () => fin(1); a.onerror = () => fin('err'); a.src = u; const r = Math.max(0.5, Math.min(2, curRate * (sen ? 1 : wspGet()))); a.preservesPitch = a.webkitPreservesPitch = true; a.defaultPlaybackRate = a.playbackRate = r; const p = a.play(); if (p) p.then(() => { if (!d) a.playbackRate = r; }).catch(() => fin('err')); });
     const en = async w => { if (!w.j && w.au && Speech.el && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) { const k = tk; if ((await mp3(w.au)) !== 'err' || k !== tk || isF(w.w)) return; await Speech.say(w.w, 0.85 * curRate); return; } await sayW(w); };
     const zh1 = z => { const t = String(z || '').split('\n')[0].replace(/\[[^\]]*\]/g, '').replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|int|art|num|phr|abbr|pl|det|modal|excl|interj)\.\s*/gi, '；').replace(/[《》]/g, ''), f = s => s.split(/[；;，,、／\/。|]/).map(x => x.trim()).find(Boolean); return f(t.replace(/[（(〔【][^）)〕】]*[）)〕】]/g, '').replace(/[~～…]/g, '')) || f(t) || ''; };
     const mean = async w => { const z = zh1(w.zh); if (!z) return; await (isF(w.w) && fwMean((fwX(w.w) || {}).k) === 'en' ? Speech.say(z, curRate) : Speech.sayZh(z, curRate * 2)); };   // 中文兩倍速，和閃卡一樣
     /* RVA1_20270102 大丹爐總複習（使用者 1/2「單字表右上裡面加一個大單爐總複習，裡面可選要複習的單字日子 或全部隨機 一次幾字讓我選」）：
        跟「再玩一次」一樣只是多練：不動複習進度和存檔，金幣每字 83、同一個字一天一次（同一個 :again 紀錄）。剪掉的字不出。上次的選擇記在這台 cnr-rva */
-    const raPool = () => { const sk = skipSet(), ok = w => bpFit(w) && !sk.has(w.w), by = new Map(), D = [];
+    const raPool = sp => { const sk = skipSet(), ok = w => bpFit(w) && !sk.has(w.w) && (!sp || (!isF(w.w) && !isJa(w.w) && /[a-z]{2}/i.test(w.w))), by = new Map(), D = [];
       for (const x of days) { const k = [...new Set(x.src.filter(ok).map(w => { const q = w.w.toLowerCase(); if (!by.has(q)) by.set(q, w); return q; }))]; if (k.length) D.push({ d: x.d, k }); }
       return { by, D }; };
-    const canReview = () => raPool().by.size >= 3;
-    function review(host, lab, onPts) {
-      const { by, D } = raPool(), NS = [10, 20, 30, 50, 0], pick = new Set(), hasG = typeof Game !== 'undefined' && Game.earn;
-      let o = {}; try { o = JSON.parse(localStorage.getItem('cnr-rva') || '{}') || {}; } catch (e) { /* */ }
-      let m = o.m === 'day' ? 'day' : 'all', n = NS.includes(o.n) ? o.n : 20, used = new Set();
+    const canReview = () => raPool().by.size >= 3, canSpell = () => !!(Practice.clozeOf && raPool(1).by.size);
+    function review(host, lab, onPts, sp) {   // sp＝填空拼字（RVA3_20270102）：選字的畫面一樣
+      const { by, D } = raPool(sp), LK = sp ? 'cnr-rvs' : 'cnr-rva', MIN = sp ? 1 : 3, TT = sp ? '✏️ 填空拼字' : '🔥 大丹爐總複習', NS = [10, 20, 30, 50, 0], pick = new Set(), hasG = typeof Game !== 'undefined' && Game.earn;
+      let o = {}; try { o = JSON.parse(localStorage.getItem(LK) || '{}') || {}; } catch (e) { /* */ }
+      let m = o.m === 'day' ? 'day' : 'all', n = NS.includes(o.n) ? o.n : sp ? 10 : 20, used = new Set();
       raCss(); const x = document.createElement('div'); x.className = 'ra-dlg';
       const keys = () => m === 'all' ? [...by.keys()] : [...new Set(D.filter(d => pick.has(d.d)).flatMap(d => d.k))];
       const nTx = v => v ? String(v) : '全部';
       const key = e => { if (!x.isConnected) return document.removeEventListener('keydown', key, true); if (e.key === 'Escape' && !document.getElementById('arcOv')) { e.preventDefault(); e.stopImmediatePropagation(); x.remove(); } }; document.addEventListener('keydown', key, true);
-      const box = h => { x.style.display = ''; x.innerHTML = `<div class="ra-box" role="dialog" aria-modal="true" aria-label="大丹爐總複習">${h}</div>`; };
+      const box = h => { x.style.display = ''; x.innerHTML = `<div class="ra-box" role="dialog" aria-modal="true" aria-label="${TT.slice(3).trim()}">${h}</div>`; };
       const form = () => {
         used = new Set();
-        box(`<div class="ra-h"><b>🔥 大丹爐總複習</b><button type="button" data-x aria-label="關閉">✕</button></div>
+        box(`<div class="ra-h"><b>${TT}</b><button type="button" data-x aria-label="關閉">✕</button></div>
           <div class="ra-t">要複習哪些字</div><div class="ra-seg"><button type="button" data-m="all">🎲 全部隨機</button><button type="button" data-m="day">📅 選日子</button></div>
           <div class="ra-days">${D.map(d => `<label><input type="checkbox" value="${d.d}" ${pick.has(d.d) ? 'checked' : ''}><b>${lab(d.d)}</b><span>${d.k.length} 個字</span></label>`).join('')}</div>
           <div class="ra-t">一次幾個字</div><div class="ra-seg">${NS.map(v => `<button type="button" data-n="${v}">${nTx(v)}</button>`).join('')}</div>
-          <p class="ra-s" aria-live="polite"></p><button type="button" class="ra-go" data-go>▶ 開始</button><p class="ra-nt">這是多練的，不會改到複習進度。<br>第一次就答對，每字 0.5 修練點，同一個字一天最多兩次。</p>`);
+          <p class="ra-s" aria-live="polite"></p><button type="button" class="ra-go" data-go>▶ 開始</button><p class="ra-nt">這是多練的，不會改到複習進度。${sp ? '' : '<br>第一次就答對，每字 0.5 修練點，同一個字一天最多兩次。'}</p>`);
         const up = () => {
           x.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-pressed', b.dataset.m === m); });
           x.querySelectorAll('[data-n]').forEach(b => { b.classList.toggle('on', +b.dataset.n === n); b.setAttribute('aria-pressed', +b.dataset.n === n); });
           x.querySelector('.ra-days').hidden = m !== 'day';
-          const c = keys().length, g = n ? Math.min(n, c) : c, go = x.querySelector('[data-go]'); go.disabled = c < 3;
-          x.querySelector('.ra-s').textContent = m === 'day' && !pick.size ? '請勾要複習的日子，可以勾好幾天' : c < 3 ? '至少要 3 個字，再多勾一天' : g < c ? `從 ${c} 個字裡隨機出 ${g} 個` : `${c} 個字全部出`;
+          const c = keys().length, g = n ? Math.min(n, c) : c, go = x.querySelector('[data-go]'); go.disabled = c < MIN;
+          x.querySelector('.ra-s').textContent = m === 'day' && !pick.size ? '請勾要複習的日子，可以勾好幾天' : c < MIN ? '至少要 3 個字，再多勾一天' : g < c ? `從 ${c} 個字裡隨機出 ${g} 個` : `${c} 個字全部出`;
         };
         x.querySelector('[data-x]').onclick = () => x.remove();
         x.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { m = b.dataset.m; up(); }; });
         x.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { n = +b.dataset.n; up(); }; });
         x.querySelectorAll('.ra-days input').forEach(c => { c.onchange = () => { c.checked ? pick.add(c.value) : pick.delete(c.value); up(); }; });
-        x.querySelector('[data-go]').onclick = e => { try { localStorage.setItem('cnr-rva', JSON.stringify({ m, n })); } catch (er) { /* */ } go(e.currentTarget); };
+        x.querySelector('[data-go]').onclick = e => { try { localStorage.setItem(LK, JSON.stringify({ m, n })); } catch (er) { /* */ } (sp ? goSp : go)(e.currentTarget); };
         up();
       };
       // RVA2_20270102 使用者「錯的練完就開始英中」：這一輪答錯的字接著「看英選中」，選到對的才過；又選錯的排到最後再出一次。不算點數、金幣
@@ -2312,6 +2326,77 @@ window.ZHP = window.ZHP || (() => {
         document.addEventListener('keydown', num, true); ask();
       });
       const rest = () => keys().filter(k => !used.has(k));
+      // RVA3_20270102 填空拼字：例句挖空，一個字母一格；念英文，照聽寫遊戲的規則（錯一次就淡淡提示、錯 3 次補上）。有錯或用了暗示的字，最後再拼一次
+      const spellRun = (W, on) => new Promise(res => {
+        const Q = W.map(w => ({ w })), AZ = /[a-z]/i, E = { exam: w => czPick(w), example: w => (w.ex && w.w !== 'in deed of' ? { en: w.ex, zh: w.exzh || '', form: w.form } : null) }; let i = 0, me = 0, fn = null;
+        const fin = quit => { me++; document.removeEventListener('keydown', kd, true); stop(); res(quit); };
+        const kd = e => {
+          if (!x.isConnected) { stop(); return document.removeEventListener('keydown', kd, true); }
+          if (e.ctrlKey || e.metaKey || e.altKey || !fn) return;
+          const c = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code.charAt(3).toLowerCase() : e.key === ' ' ? ' ' : e.key === 'Enter' ? '\n' : '';
+          if (!c || (c === '\n' && !fn.end)) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) c === ' ' ? fn.hint() : c === '\n' ? fn.end() : fn.key(c);
+        };
+        document.addEventListener('keydown', kd, true);
+        const ask = () => {
+          if (!x.isConnected) return fin(true);
+          if (i >= Q.length) return fin(false);
+          const { w, re } = Q[i], my = ++me, cz = Practice.clozeOf ? Practice.clozeOf(E, w) : null, en0 = cz ? cz.en : '', parts = cz ? cz.parts : [], ans = cz ? parts.map(p => en0.slice(p[0], p[1])).join(' ') : w.w, ch = [...ans], ix = ch.map((c, k) => (AZ.test(c) ? k : -1)).filter(k => k >= 0), st = {}, wr = {}; let ps = 0, miss = false, end = false;
+          const live = () => my === me && x.isConnected, zh = String(w.zh || '').replace(/\n/g, '；'), same = ans.toLowerCase() === w.w.toLowerCase();
+          const hear = () => { stop(); try { const r = same ? en(w) : Speech.say(ans, 0.85 * curRate); if (r && r.catch) r.catch(() => { /* */ }); } catch (e) { /* */ } };   // 句子裡是變化形（prays）：念變化形
+          const cell = (ks, tail) => { const g = []; for (const k of ks) { if (ch[k] === ' ') g.push([]); else { if (!g.length) g.push([]); g[g.length - 1].push(k); } }
+            return g.map((a, n) => `<span class="rs-w" style="--n:${a.length}">${a.map(k => (!AZ.test(ch[k]) ? `<i class="fx">${esc(ch[k])}</i>` : `<i class="${st[k] || ''}${k === ix[ps] ? ' cur' : ''}" data-i="${k}">${st[k] ? esc(ch[k]) : wr[k] && k === ix[ps] ? `<em>${esc(ch[k])}</em>` : ''}</i>`)).join('')}${n === g.length - 1 ? esc(tail) : ''}</span>`).join(' '); };
+          const sent = () => {
+            if (!cz) return end ? `<mark class="${miss ? 'x' : ''}">${esc(ans)}</mark>` : cell(ch.map((c, k) => k), '');
+            let h = '', at = 0, k = 0;
+            for (const [a, b, m] of [...parts.map(p => [p[0], p[1], 1]), ...(cz.also || []).map(p => [p[0], p[1], 0])].sort((p, q) => p[0] - q[0])) {
+              h += esc(en0.slice(at, a)); at = b; const s = en0.slice(a, b);
+              if (!m) { h += end ? esc(s) : `<u>${'＿'.repeat(Math.min(6, s.length))}</u>`; continue; }
+              const n = [...s].length, ks = Array.from({ length: n }, (_, j) => k + j); k += n + 1;
+              if (end) { h += `<mark class="${miss ? 'x' : ''}">${esc(s)}</mark>`; continue; }
+              const tail = (/^[^\sA-Za-z0-9]+/.exec(en0.slice(b)) || [''])[0]; at = b + tail.length; h += cell(ks, tail);
+            }
+            return h + esc(en0.slice(at));
+          };
+          box(`<div class="ra-h"><b style="flex:1">${re ? '錯的再拼一次' : '✏️ 填空拼字'}</b><span>${i + 1} / ${Q.length}</span><button type="button" data-x aria-label="不練了，看成績">✕</button></div><div class="rs-t"><div class="rs-sent" data-noui></div><div class="rs-zh" data-noui>${esc(zh)}</div><div class="rs-zs" data-noui></div></div>
+            <div class="rs-b"><button type="button" data-say>🔊 再聽一次</button><button type="button" data-h>💡 暗示</button></div><p class="rs-tip" aria-live="polite">聽發音，把空格的字拼出來</p><div class="rs-kb up" data-noui>${rsKeys(ans)}</div>`);
+          x.firstChild.classList.add('rs'); const $ = q => x.querySelector(q), tip = (t, no) => { const e = $('.rs-tip'); e.textContent = t; e.classList.toggle('no', !!no); };
+          const draw = () => { $('.rs-sent').innerHTML = sent(); const k = ix[ps], a = k != null && wr[k] ? ch[k].toLowerCase() : ''; x.querySelectorAll('.rs-kb button').forEach(b => b.classList.toggle('hk', b.dataset.k === a)); const s = $('.rs-t'), c = $('.rs-w .cur'); if (c && s.scrollHeight > s.clientHeight) { const r = c.getBoundingClientRect(), q = s.getBoundingClientRect(); if (r.top < q.top + 4) s.scrollTop -= q.top + 8 - r.top; else if (r.bottom > q.bottom - 4) s.scrollTop += r.bottom + 8 - q.bottom; } };
+          const next = () => { if (!live()) return; i++; ask(); };
+          const done = async () => {
+            end = true; fn.key = fn.hint = () => { /* */ }; fn.end = next; if (miss && !re) Q.push({ w, re: 1 }); on(w, !miss, re); draw();
+            $('.ra-h span').textContent = `${i + 1} / ${Q.length}`; if (cz && cz.zh) $('.rs-zs').textContent = cz.zh; $('[data-h]').hidden = true; tip(miss ? '拼好了，等一下再拼一次' : '🎉 一次就拼對'); if (re) tip('拼好了');
+            $('[data-say]').onclick = hear; $('.rs-kb').outerHTML = `<div class="rs-e"><div data-noui><b>${same ? esc(capW(w) || w.w) : `${esc(w.w)} → ${esc(ans)}`}</b>${w.kk ? `<div>${kkH(w.w, w.kk)}</div>` : ''}</div><button type="button" class="ra-go" data-nx>${i + 1 < Q.length ? '下一題 ▶' : '看成績 ▶'}</button></div>`; $('[data-nx]').onclick = next;
+            const t0 = Date.now(); if (!miss) try { Practice.chime(); } catch (e) { /* */ }
+            stop(); await nap(350); if (!live()) return;
+            await Promise.race([nap(4000 + (en0 || ans).length * 250), (async () => { try { if (!cz) await en(w); else if (!cz.fix && w.ax && cz.en === w.ex) await mp3(w.ax, 1); else await Speech.say(cz.en, 0.9 * curRate); } catch (e) { /* */ } })()]);
+            await nap(Math.max(900, 2600 - (Date.now() - t0))); if (live() && !document.hidden) next();
+          };
+          const put = c => { st[ix[ps]] = c; ps++; draw(); if (ps >= ix.length) done(); };
+          fn = { end: null, hint: () => { const k = ix[ps]; miss = true; wr[k] = Math.max(wr[k] || 0, 2); if (cz && cz.zh) $('.rs-zs').textContent = cz.zh; tip('照著淡淡的字母打'); draw(); hear(); },
+            key: c => { const k = ix[ps]; if (c === ch[k].toLowerCase()) { tip('聽發音，把空格的字拼出來'); return put('ok'); }
+              miss = true; wr[k] = (wr[k] || 0) + 1; if (wr[k] >= 3) { tip('這格幫你補上了，繼續拼下一格', 1); return put('hint'); }
+              tip('不對喔，看一下淡淡的字母，再打一次', 1); draw(); hear(); const b = $(`[data-i="${k}"]`); if (b) b.classList.add('bad'); } };
+          $('[data-x]').onclick = () => fin(true); $('[data-say]').onclick = hear; $('[data-h]').onclick = () => fn.hint();
+          x.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k && fn && live()) fn.key(b.dataset.k); b.blur(); };
+          setTimeout(() => { const k = $('.rs-kb'); if (k) k.classList.remove('up'); }, 350);
+          if (!ix.length) { i++; return ask(); }
+          draw(); hear();
+        };
+        ask();
+      });
+      const goSp = async b => {
+        Speech.unlock(); b.disabled = true; b.textContent = '載入句子…'; await czLoad(); if (!x.isConnected) return;
+        let P = rest(); if (!P.length) { used = new Set(); P = keys(); }
+        P = P.map(k => [Math.random(), k]).sort((a, c) => a[0] - c[0]).map(a => a[1]); if (n) P = P.slice(0, n);
+        try { player && player.pauseVideo(); } catch (e) { /* */ }
+        const bad = new Set(); let all = 0, ok1 = 0;
+        const quit = await spellRun(P.map(k => by.get(k)), (w, ok, re) => { if (re) return; all++; used.add(w.w.toLowerCase()); if (ok) ok1++; else bad.add(w.w); });
+        x.onclick = null; if (!x.isConnected) return; if (!all) return form();
+        const left = rest().length, c = n ? Math.min(n, left) : left;
+        box(`<div class="ra-h"><b>${quit ? '✏️ 先練到這裡' : '🎉 這一輪拼完了！'}</b></div><p class="ra-s">拼了 ${all} 個字</p><p class="ra-r">一次就拼對 ${ok1} 個</p>${bad.size ? `<p class="ra-nt">拼錯過、看過暗示：<span data-noui>${[...bad].slice(0, 20).map(esc).join(' · ')}${bad.size > 20 ? ' …' : ''}</span></p>` : ''}
+          <button type="button" class="ra-go" data-go>${left ? `✏️ 再來 ${c} 個字` : '✏️ 再練一次'}</button>${left ? `<p class="ra-nt">還有 ${left} 個字沒出到</p>` : ''}<button type="button" class="ra-b" data-f>換日子、字數</button><button type="button" class="ra-b" data-x>回生字表</button>`);
+        x.querySelector('[data-go]').onclick = e => goSp(e.currentTarget); x.querySelector('[data-f]').onclick = form; x.querySelector('[data-x]').onclick = () => x.remove();
+      };
       const go = async b => {
         Speech.unlock(); b.disabled = true;
         if (!(await loadArcade()) || !window.Arcade.run) { toast('大丹爐載入失敗，請再試一次'); b.disabled = false; return; }
@@ -2338,7 +2423,7 @@ window.ZHP = window.ZHP || (() => {
       };
       form(); host.appendChild(x);
     }
-    return { days, stop, canReview, review,
+    return { days, stop, canReview, canSpell, review,
       say: async (n, i) => { const w = days[n] && days[n].src[i]; if (!w) return; stop(); const k = tk; for (let j = 0; j < 3 && k === tk; j++) { if (j) await nap(450); if (k === tk) await en(w); } },
       day: async (n, on, end) => { stop(); const k = tk, L = (days[n] || {}).src || []; try { for (let i = 0; i < L.length && k === tk; i++) { on(i); await en(L[i]); if (k !== tk) break; await nap(200); if (k !== tk) break; await mean(L[i]); if (k === tk) await nap(500); } } finally { end(); } } };
   }
