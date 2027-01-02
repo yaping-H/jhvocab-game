@@ -45,6 +45,8 @@ const Tank = (() => {
     puffer: ['刺刺河豚', '河豚大王'], jelly: ['月光水母', '極光水母'], shark: ['大白鯊', '巨齒鯊'], rainbow: ['流星彩虹魚', '宇宙彩虹魚'],
   };
   const EVO_DAYS = [30, 90];   // 2026-12-22 使用者「包括第一次跟第二次進化時間都得 3 倍」（原本 10、30）
+  // GFH1_20270102 使用者「最便宜的魚要不要選一隻可以一半15天就能進化」：只有小金魚的第一次進化減半，第二次一樣 90 天
+  const evoDays = f => f.sp === 'gold' && !f.e ? 15 : EVO_DAYS[f.e];
   const DROP_DAYS = 3;   // 成魚每 3 個有餵飽的日子掉一次東西（2026-12-22）
   const EVO_SCALE = [1, 1.15, 1.3];
   // 靈石（以前叫寶石）：大魚每餵飽 3 天掉 1 顆（進化後 2、3 顆）；數字＝值幾顆下品靈石（1 下品＝100 金幣，和以前的金幣價值一樣）
@@ -283,7 +285,7 @@ const Tank = (() => {
     return `<svg viewBox="0 0 60 62" width="${w}" height="${Math.round(w * 62 / 60)}" aria-hidden="true">${art}</svg>`;
   }
 
-  const ageTxt = f => `${f.g < 3 ? `${STAGES[f.g]} ${Math.min(growDays(f.g), Math.floor(f.st || 0))}/${growDays(f.g)}天` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'}・靈氣 ${Math.min(99, Math.floor((f.ad || 0) / EVO_DAYS[f.e] * 100))}%`) : `👑 ${EVO[f.sp][1]}`}`;
+  const ageTxt = f => `${f.g < 3 ? `${STAGES[f.g]} ${Math.min(growDays(f.g), Math.floor(f.st || 0))}/${growDays(f.g)}天` : f.e < 2 ? (f.e && f.ad >= EVO_DAYS[1] ? '✨ 靈氣已滿・缺契機' : `${f.e ? '👑 ' + EVO[f.sp][0] : '成魚'}・靈氣 ${Math.min(99, Math.floor((f.ad || 0) / evoDays(f) * 100))}%`) : `👑 ${EVO[f.sp][1]}`}`;
   /* ---------------- 清道夫（PLC1_20261231 使用者）：養大後在水底慢慢亂游，碰到寶物就收進儲物袋，一隻一天最多 7 顆，收滿就吸在玻璃上打瞌睡 ----------------
      不佔魚的位置，最多 3 隻；55 萬，養了彩虹魚才買得到。存在 T.pl（跟 T.fish 分開，舊版網頁讀到也不會壞）：每隻多一格 k＝收過哪幾種寶石（背上鑲的）。
      T.plc = { d: 台灣日期, 每隻的 u: 今天收了幾顆 }：換裝置會加起來（sync.js RULE）。 */
@@ -327,7 +329,7 @@ const Tank = (() => {
 .pl-tail{transform-box:fill-box;transform-origin:100% 60%;animation:plTail 1.6s ease-in-out infinite}.pl-lip{transform-box:fill-box;transform-origin:center;animation:plLip 1.4s ease-in-out infinite}
 .pl-st{animation:plSt 2s ease-in-out infinite}.pl-svg.all{filter:drop-shadow(0 0 5px rgba(255,236,150,.95))}.pl-shut,.pl-belly{display:none}.s-nap .pl-shut,.s-nap .pl-belly{display:inline}.s-nap .pl-eye{display:none}
 .s-nap .pl-in{animation:plNap 3.4s ease-in-out infinite}.s-nap .pl-tail{animation-duration:4s}.s-down .fk-body{filter:grayscale(.8) brightness(.9);transform:rotate(180deg)!important}.fk-pl .pl-in.yay{animation:plYay .7s ease-out}
-.fk-pl.evo2 .pl-svg{filter:drop-shadow(0 0 7px #ffd43b)}.fk-pl .fk-crown{left:66%;top:-9px}.fk-pl.evo1 .fk-body,.fk-pl.evo2 .fk-body{margin-top:10px}.g-item .pl-svg *{animation:none}
+.fk-pl.evo1 .pl-svg:not(.all){filter:drop-shadow(0 0 5px rgba(255,222,110,.95))}.fk-pl.evo2 .pl-svg{filter:drop-shadow(0 0 3px rgba(255,225,110,.9)) drop-shadow(0 0 9px rgba(255,212,60,1))}.fk-pl .fk-crown{left:66%;top:-9px}.fk-pl.evo1 .fk-body,.fk-pl.evo2 .fk-body{margin-top:10px}.g-item .pl-svg *{animation:none}
 @keyframes plTail{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}@keyframes plLip{50%{transform:scaleY(.88)}}@keyframes plSt{0%,100%{opacity:.1}50%{opacity:1}}
 @keyframes plNap{50%{transform:scale(1.03,1.07)}}@keyframes plYay{30%{transform:translateY(-12px) rotate(-10deg)}60%{transform:translateY(-3px) rotate(8deg)}80%{transform:translateY(-7px)}}`;
     document.head.appendChild(st);
@@ -905,7 +907,7 @@ const Tank = (() => {
       if (wasAdult) {
         f.ad = (f.ad || 0) + inc;
         // 第二次進化不會自動發生（2026-12-21 使用者「總之不能讓他們升 要說還缺契機」）：滿 90 天只顯示「靈氣已滿…還缺一個契機」；已經進化過的魚不變
-        if (f.e < 1 && f.ad >= EVO_DAYS[0]) { f.e++; out.evolved.push(f); }
+        if (f.e < 1 && f.ad >= evoDays(f)) { f.e++; out.evolved.push(f); }
         // 2026-12-22 使用者：成魚改成每 3 個「有餵飽的日子」才掉一次（f.dc＝累積幾天，新欄位；舊魚從 0 開始算）；躺平那天不算
         let drop = false; if (alive) { f.dc = (f.dc || 0) + 1; if (f.dc >= DROP_DAYS) { f.dc = 0; drop = true; } }
         if (drop && f.sp !== 'pleco') for (let k = 0; k <= f.e && T.floor.length < MAX_GEMS_FLOOR; k++) { T.floor.push({ id: ++T.gseq, sp: f.sp, x: 4 + Math.random() * 88, n: 1, ...rollDrop(f.sp) }); out.gems++; }
