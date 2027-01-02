@@ -321,6 +321,9 @@ main { padding-bottom: 96px; }
 @keyframes fk-fin { from { transform: rotate(-8deg); } to { transform: rotate(10deg); } }
 .g-item-pic .fsh .tail, .g-item-pic .fsh .fin, .g-reel .fsh .tail, .g-reel .fsh .fin { animation: none; }
 .fk-fish .fk-body { position: relative; }
+/* FISHDEPTH20270102 魚缸三層：後層的字先淡掉；布置時魚不擋住裝飾 */
+.fk-fish .fk-age, .fk-fish .fk-drop { opacity: var(--fkla, 1); }
+.fk-tank.editing .fk-fish { pointer-events: none; }
 .fk-crown { position: absolute; left: 58%; top: -6px; z-index: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
 /* 魚缸上方：撿到的寶石數量 */
 .fk-gems { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; pointer-events: none; }

@@ -35,7 +35,7 @@ const Tank = (() => {
   // 成長：0 小小魚 → 1 小魚 → 2 中魚 → 3 大魚；有 3 天餵過（中魚→大魚要 9 天，2026-12-22 起）、而且中間沒讓牠餓到躺平，就長大一級；餓到躺平就重新算（不會變小）
   const STAGES = ['小小魚', '小魚', '中魚', '大魚'];
   const SCALE = [0.5, 0.65, 0.82, 1];
-  const FISH_K = 0.81;   // 2026-12-20 使用者「魚太大隻」→ 全部縮成 90%（「太小也不可愛」）；2026-12-28「還是太擠了 魚再小10%？」→ 再乘 0.9
+  const FISH_K = 0.73;   // 2026-12-20 使用者「魚太大隻」→ 全部縮成 90%（「太小也不可愛」）；2026-12-28「還是太擠了 魚再小10%？」→ 再乘 0.9；2027-01-02「太滿了 魚再小10%」→ 再乘 0.9
   // 2026-12-22 使用者「成魚也不能那麼快」「中魚可以維持3天」：小小魚→小魚、小魚→中魚 各 3 天；中魚→大魚（成魚）9 天
   const GROW_D = [3, 3, 9], growDays = g => GROW_D[g] || 9;
   // 進化：長成大魚後，再餵飽 30 天、90 天各變身一次（第二次要契機）
@@ -630,6 +630,8 @@ const Tank = (() => {
     const me = music; setTimeout(() => { if (music === me) stopMusic(); if (done) done(); }, secs * 1000 + 300);
   }
 
+  // FISHDEPTH20270102 使用者「魚缸深度設成三隔，讓他們可遊到不同格」：0 前、1 中、2 後。同一層才會互相讓開；裝飾在中層，前層從它前面游過、後層從它後面游過
+  const LAY = new WeakMap();   // 每條魚現在在哪一層（重畫時留著，不存檔）
   // 游泳：每條魚往隨機的目標慢慢游，到了再換下一個目標
   function swim() {
     stop();
@@ -643,6 +645,7 @@ const Tank = (() => {
       const b = bar.offsetHeight; topY = tank._top = Math.max(24, Math.min(b - 4, H() * 0.4)); full.style.setProperty('--fkbar', b + 'px');
     };
     readTop();
+    const lay0 = Math.floor(Math.random() * 3);
     const st = $$('.fk-fish', tank).map((el, i) => {
       const f = T.fish[+el.dataset.i];
       const fw = el.offsetWidth || 110, fh = el.offsetHeight || 80;
@@ -650,8 +653,27 @@ const Tank = (() => {
       // 身體（不含名字和血條）在 el 裡的位置，碰撞用
       o.bt = o.b ? o.b.offsetTop : 0; o.bh = o.b ? o.b.offsetHeight : fh;
       o.tx = o.x; o.ty = o.y;
+      o.z = o.zd = LAY.has(f) ? LAY.get(f) : (i + lay0) % 3; o.s = 1; o.jx = o.x; o.jy = o.y; o.jt = 0;
       return o;
     });
+    // 越後面越小、越淡；最後一層只留血條，字先收起來，游回前面再出現
+    const depth = o => {
+      LAY.set(o.f, o.z);
+      if (o.zs === o.z && o.zd === o.z) return;
+      o.zd = Math.abs(o.z - o.zd) < 0.01 ? o.z : o.zd + Math.sign(o.z - o.zd) * Math.min(0.02, Math.abs(o.z - o.zd));
+      if (o.zd === o.z) o.zs = o.z;
+      o.s = 1 - 0.16 * o.zd;
+      o.el.style.zIndex = 2 - Math.round(o.zd); o.el.style.opacity = (1 - 0.14 * o.zd).toFixed(2);
+      o.el.style.setProperty('--fkla', Math.max(0, Math.min(1, 1.9 - o.zd)).toFixed(2));
+    };
+    // 換到隔壁層：選魚比較少的那一層；正好疊在裝飾上時先不換（不然會從城堡裡穿出來）
+    const relay = o => {
+      if (over(o)) return false;
+      const n = [0, 0, 0]; st.forEach(z => { if (z !== o && hp(z.f)) n[z.z]++; });
+      const to = o.z === 1 ? (n[0] === n[2] ? (Math.random() < 0.5 ? 0 : 2) : n[0] < n[2] ? 0 : 2) : 1;
+      if (n[to] > n[o.z] + 1) return false;
+      o.z = to; return true;
+    };
     // 障礙物：裝飾品的位置（相對靈魚池），每半秒更新一次（玩家可能拖動裝飾）
     let obs = [], obsT = 0;
     const readObs = () => {
@@ -660,9 +682,11 @@ const Tank = (() => {
         return { l: r.left - tr.left + sx, r: r.right - tr.left - sx, t: r.top - tr.top + sy, b: r.bottom - tr.top }; });
     };
     // 魚身體的方框（以 el 左上角 x,y 為準）
-    const box = (o, x = o.x, y = o.y) => ({ l: x + o.fw * 0.1, r: x + o.fw * 0.9, t: y + o.bt + o.bh * 0.15, b: y + o.bt + o.bh * 0.85 });
+    const box = (o, x = o.x, y = o.y) => { const s = o.s, mx = x + o.fw / 2, my = y + o.fh / 2, q = v => my + (v - o.fh / 2) * s;
+      return { l: mx - o.fw * 0.4 * s, r: mx + o.fw * 0.4 * s, t: q(o.bt + o.bh * 0.15), b: q(o.bt + o.bh * 0.85) }; };
     const hit = (a, r) => a.l < r.r && a.r > r.l && a.t < r.b && a.b > r.t;
-    const blocked = (o, x, y) => { const a = box(o, x, y); return obs.find(r => hit(a, r)); };
+    const over = o => { const a = box(o); return obs.some(r => hit(a, r)); };
+    const blocked = (o, x, y) => { if (o.z !== 1) return undefined; const a = box(o, x, y); return obs.find(r => hit(a, r)); };   // 只有中層要繞開裝飾
     const pick = o => {
       // FISHSPREAD20261228 挑 8 個沒被裝飾擋住的地方，去離別的魚（現在的位置和要去的地方）最遠的那個，整缸散開
       let best = -1, bx = o.x, by = o.y;
@@ -670,7 +694,7 @@ const Tank = (() => {
         const x = 10 + Math.random() * Math.max(1, W() - o.fw - 20), y = topY + Math.random() * Math.max(1, H() - o.fh - 46 - topY);
         if (blocked(o, x, y)) continue;
         let near = 9;
-        for (const z of tank._fish || []) if (z !== o) near = Math.min(near, Math.hypot((z.x - x) / o.fw, (z.y - y) / o.fh), Math.hypot((z.tx - x) / o.fw, (z.ty - y) / o.fh));
+        for (const z of tank._fish || []) if (z !== o && z.z === o.z) near = Math.min(near, Math.hypot((z.x - x) / o.fw, (z.y - y) / o.fh), Math.hypot((z.tx - x) / o.fw, (z.ty - y) / o.fh));
         if (near > best) { best = near; bx = x; by = y; }
       }
       o.tx = bx; o.ty = by;
@@ -684,17 +708,17 @@ const Tank = (() => {
       for (let i = 0; i < st.length; i++) {
         const a = st[i]; if (!hp(a.f)) continue;
         for (let j = i + 1; j < st.length; j++) {
-          const c = st[j]; if (!hp(c.f)) continue;
+          const c = st[j]; if (!hp(c.f) || a.z !== c.z) continue;   // 不同層：一前一後游過去，不用讓
           // 連名字、血條一起算有重疊：輕輕往重疊比較少的方向讓開，字才不會疊在一起（餵食、衝刺時不管）
           if (!(a.eat > 0 || c.eat > 0 || a.boost > 0 || c.boost > 0)) {
-            const gx = Math.min(a.x + a.fw, c.x + c.fw) - Math.max(a.x, c.x), gy = Math.min(a.y + a.fh, c.y + c.fh) - Math.max(a.y, c.y);
+            const gx = (a.fw * a.s + c.fw * c.s) / 2 - Math.abs(a.x + a.fw / 2 - c.x - c.fw / 2), gy = (a.fh * a.s + c.fh * c.s) / 2 - Math.abs(a.y + a.fh / 2 - c.y - c.fh / 2);
             if (gx > 0 && gy > 0) {
               if (gx < gy) { const s = a.x + a.fw / 2 < c.x + c.fw / 2 ? 0.09 : -0.09; a.px -= s; c.px += s; }
               else { const s = a.y + a.fh / 2 < c.y + c.fh / 2 ? 0.09 : -0.09; a.py -= s; c.py += s; }
             }
           }
           const ax = a.x + a.fw / 2, ay = a.y + a.bt + a.bh / 2, cx = c.x + c.fw / 2, cy = c.y + c.bt + c.bh / 2;
-          const rx = (a.fw + c.fw) * 0.36, ry = (a.bh + c.bh) * 0.3;
+          const rx = (a.fw * a.s + c.fw * c.s) * 0.36, ry = (a.bh * a.s + c.bh * c.s) * 0.3;
           const ex = (cx - ax) / rx, ey = (cy - ay) / ry, dn = Math.hypot(ex, ey);
           if (dn >= 1) continue;
           const nx = dn ? ex / dn : 1, ny0 = dn ? ey / dn : 0, ny = Math.abs(ny0) < 0.4 ? (ny0 < 0 ? -0.4 : 0.4) : ny0, f = (1 - dn) * 4;
@@ -709,12 +733,17 @@ const Tank = (() => {
         if (!hp(o.f)) {
           // 沒血：慢慢沉到缸底躺著
           o.y += (H() - o.fh - 30 - o.y) * 0.03;
-          o.el.style.transform = `translate(${o.x}px, ${o.y}px)`;
+          o.z = 0; depth(o);   // 餓到躺平的排在最前面，看得到要餵
+          o.el.style.transform = `translate(${o.x}px, ${o.y}px) scale(${o.s.toFixed(3)})`;
           continue;
         }
         if (o.eat > 0 && !o.cd) { o.tx = o.ftx; o.ty = o.fty; }   // 餵食中：繞完障礙、撞完別的魚，繼續往飼料游
         const dx = o.tx - o.x, dy = Math.max(topY, o.ty) - o.y, d = Math.hypot(dx, dy);
         if (d < 6) { if (o.eat > 0 && o.tx === o.ftx) o.eat = 0; pick(o); }
+        // 1.2 秒幾乎沒前進＝被擠住了：換一層、換個方向，不要停在原地發抖
+        if (now - o.jt > 1200) { if (o.jt && !(o.eat > 0) && Math.hypot(o.x - o.jx, o.y - o.jy) < 9) { relay(o); pick(o); } o.jt = now; o.jx = o.x; o.jy = o.y; }
+        if (now > (o.zt || 0)) { if (o.zt) relay(o); o.zt = now + 4000 + Math.random() * 5000; }   // 每 4～9 秒可能換一層
+        depth(o);
         if (o.eat > 0) o.eat--;
         const v = o.sp * (o.boost > 0 ? 6 : o.eat > 0 ? 2.2 : 1) * (hp(o.f) <= 0.25 && !(o.eat > 0) ? 0.5 : 1);
         if (o.boost > 0) o.boost--;
@@ -741,7 +770,7 @@ const Tank = (() => {
         // 假 3D：轉身時用 rotateY 慢慢轉過去，游的時候身體微微擺動、往上下游會抬頭低頭
         o.face += (o.dir - o.face) * 0.09;
         const tilt = (dy / (d || 1)) * 12 * o.dir + Math.sin(now / 260 + o.ph) * 2.5;
-        o.el.style.transform = `translate(${o.x}px, ${o.y}px)`;
+        o.el.style.transform = `translate(${o.x}px, ${o.y}px) scale(${o.s.toFixed(3)})`;
         o.b.style.transform = `rotate(${tilt.toFixed(1)}deg) perspective(500px) rotateY(${((1 - o.face) * 90).toFixed(1)}deg)`;
       }
       try { plStep(tank, now); } catch (e) { console.warn('pleco', e); }
