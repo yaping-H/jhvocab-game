@@ -917,6 +917,12 @@
   }
 
   function stop() { if (cur) { cur.closed = true; cur = null; } }
+  // RVA7_20270102 疊在上面另外練一輪（大丹爐總複習的錯題）：後面那頁練到一半的題目留著，這輪結束再接回去。回傳 { done, end }
+  function sub(opts) {
+    const old = cur; cur = null; let fin = false, res; const done = new Promise((r) => { res = r; }), p = run(opts), P = cur;
+    const end = (v) => { if (fin) return; fin = true; P.qtok = (P.qtok || 0) + 1; P.closed = true; if (cur === P || !cur) cur = old; res(v); };
+    p.then(end, () => end("stop")); return { done, end: () => end("stop") };
+  }
   // keys while practising (A E I O U / letters / 1–4); returns true when it used the key
   function key(e) {
     if (!cur || !cur.onKey) return false;
@@ -1009,5 +1015,5 @@
     document.head.appendChild(st);
   }
 
-  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, syllabify, sylHtml, clozeOf, chime, bigKeys, /* RVA3_20270102 總複習的填空拼字用 */ get active() { return !!cur; } };
+  window.Practice = { MODES, SHORT, run, stop, modesUI, modesFold, segments, isCard, syllabify, sylHtml, clozeOf, chime, bigKeys, sub, /* RVA3_20270102 總複習的填空拼字用 */ get active() { return !!cur; } };
 })();
