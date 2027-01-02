@@ -114,6 +114,7 @@
   .pr-kbd.bk > div { display:block; position:relative; height:clamp(50px, 8.2vh, 84px); margin:0; }
   .pr-kbd.bk i { position:absolute; top:10%; width:9%; height:80%; display:grid; place-items:center; box-sizing:border-box; border:1px solid var(--line,#dfe4ee); border-radius:6px; color:#a3adc0; font-style:normal; font-size:18px; pointer-events:none; }
   .pr .pr-kbd.bk button { position:absolute; top:0; height:100%; min-width:0; max-width:none; min-height:0; margin:0; padding:0; box-sizing:border-box; border:2px solid #1f57b8; border-radius:10px; background:#2f6fde; box-shadow:0 3px 0 #1f4b96; color:#fff; font-size:clamp(26px, 4vh, 36px); font-weight:800; line-height:1; touch-action:manipulation; }
+  .pr .pr-kbd.bk button.no { opacity:.3; cursor:default; box-shadow:none; } .pr-cokb { margin-top:14px; } .pr-cokb button { text-transform:uppercase; } .pr-cokb i { text-transform:uppercase; }
   .pr .pr-kbd.bk button.hk { background:#ffd27a; border-color:#e0a526; box-shadow:0 3px 0 #b98512; color:#111; }
   .pr-in.pr-hinted::placeholder { color:rgba(110,120,140,.45); }
   @media (pointer: coarse) and (min-width: 701px) { .pr-kbd { max-width:none; width:100%; } .pr-kbd div { gap:8px; margin:8px 0; } .pr-kbd button { flex:0 1 calc((100% - 72px) / 10); max-width:none; min-height:clamp(60px, 8vh, 84px); font-size:clamp(26px, 3.4vw, 36px); border-radius:12px; } }   /* 平板：鍵盤撐滿、按鍵放大（2026-12-20 使用者） */
@@ -321,10 +322,10 @@
   }
   /* RVA6_20270102 放大的拼字鍵盤（聽寫易、句子填空、總複習的填空拼字）：和聽寫遊戲 duel/game.js 的 BK1_KEYS、BK2_LAY 同一套（那邊改了這裡也要改）：
      這個字的字母＋3 個容易混淆的，浮在原來的位置上，整個鍵盤淡淡留在後面；每個字只選一次，打的時候鍵不會跑。de＝德文，多一排 äöüß */
-  function bigKeys(word, de) {
+  function bigKeys(word, de, only) {   // RVA8_20270102 only＝只放這些字母（子音填空不混進母音）
     const R = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm', ...(de ? ['äöüß'] : [])], O = [0, 5, 15, 30], g = 1.6, C = { a: 'eou', e: 'ia', i: 'ey', o: 'ua', u: 'oa', y: 'ie', b: 'dpv', c: 'ks', d: 'tb', f: 'vp', g: 'jk', h: 'nf', j: 'gy', k: 'cg', l: 'rn', m: 'nw', n: 'ml', p: 'bq', q: 'kp', r: 'lw', s: 'cz', t: 'dp', v: 'fbw', w: 'vr', x: 'sz', z: 'sx', ...(de ? { a: 'äeo', o: 'öua', u: 'üoa', s: 'ßcz', 'ä': 'ae', 'ö': 'oü', 'ü': 'uö', 'ß': 'sz' } : {}) };
-    const K = [...new Set([...word.toLowerCase()].filter(c => R.some(r => r.includes(c))))], row = c => R.findIndex(r => r.includes(c)), P = [...new Set(K.flatMap(c => [...C[c]]))].filter(c => !K.includes(c));
-    for (let i = 0; i < 3 && K.length < 26; i++) { let p = P.filter(k => !K.includes(k)); if (!p.length) p = [...'etaoinshrdlucmfywgpbvkxqjz'].filter(k => !K.includes(k)).slice(0, 6); const ok = p.filter(k => K.filter(c => row(c) === row(k)).length < 6); if (ok.length) p = ok; K.push(p[Math.floor(Math.random() * p.length)]); }
+    const K = [...new Set([...word.toLowerCase()].filter(c => R.some(r => r.includes(c))))], row = c => R.findIndex(r => r.includes(c)), fit = c => !only || only.includes(c), P = [...new Set(K.flatMap(c => [...C[c]]))].filter(c => !K.includes(c) && fit(c));
+    for (let i = 0; i < 3 && K.length < 26; i++) { let p = P.filter(k => !K.includes(k)); if (!p.length) p = [...'etaoinshrdlucmfywgpbvkxqjz'].filter(k => !K.includes(k) && fit(k)).slice(0, 6); const ok = p.filter(k => K.filter(c => row(c) === row(k)).length < 6); if (ok.length) p = ok; K.push(p[Math.floor(Math.random() * p.length)]); }
     const rows = R.map(r => [...r].filter(c => K.includes(c))), w = Math.min(16, ...rows.map(r => (r.length ? (100 - (r.length - 1) * g) / r.length : 99))), s = w + g;
     return rows.map((r, i) => {
       const hi = 100 - w - (r.length - 1) * s, B = [];
@@ -399,19 +400,19 @@
       const chars = [...dw(w)], blanks = spread(chars.map((c, i) => (set.includes(c.toLowerCase()) ? i : -1)).filter((i) => i >= 0));
       const q = box.querySelector(".pr-q");
       q.innerHTML = `<div class="pr-blanks">${chars.map((c, i) => (blanks.includes(i) ? `<span class="b" data-i="${i}">&nbsp;</span>` : c === " " ? `<span class="pr-sp"></span>` : esc(c))).join("")}</div>
-        <div class="pr-ph">${phH(w)}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="pr-letters"></div>
+        <div class="pr-ph">${phH(w)}</div><div class="pr-zh">${esc(zh1(w.zh))}</div><div class="${mode === "cons" ? "pr-kbd bk pr-cokb" : "pr-letters"}"></div>
         <div class="pr-hint">${mode === "vowel" ? "依序填入母音（可以直接按鍵盤 A E I O U）" : "依序填入子音（可以直接按鍵盤字母）"}</div>`;
-      const letters = q.querySelector(".pr-letters");
+      const cons = mode === "cons", letters = q.querySelector(cons ? ".pr-cokb" : ".pr-letters");
+      if (cons) { letters.innerHTML = bigKeys(blanks.map((i) => chars[i]).join(""), false, CONS); letters.querySelectorAll("button").forEach((b) => { b.dataset.v = b.dataset.k; }); }   // RVA8_20270102 子音填空：放大的鍵盤，整個字同一排鍵
+      const lit = () => { if (!cons) return; const g = q.querySelector(".b.next .pr-ghost"), a = g ? g.textContent.toLowerCase() : ""; letters.querySelectorAll("button").forEach((b) => b.classList.toggle("hk", b.dataset.k === a)); };
       let pos = 0, miss = false;
       const wrongs = {};   // 格 → 選錯過的字母
       const mark = () => q.querySelectorAll(".b").forEach((b) => b.classList.toggle("next", +b.dataset.i === blanks[pos]));
       const fill = () => {
         mark();
-        const want = chars[blanks[pos]].toLowerCase();
-        let opts = mode === "vowel" ? [...VOW] : shuffle([...CONS].filter((c) => c !== want)).slice(0, 3).concat(want);
-        if (mode === "cons") opts = shuffle(opts);
         const tried = wrongs[blanks[pos]] || new Set();   // 這一格選錯過的字母變灰、不能再按
-        letters.innerHTML = opts.map((c) => `<button data-v="${c}" ${tried.has(c) ? 'disabled class="no"' : ""}>${c}</button>`).join("");
+        if (cons) { letters.querySelectorAll("button").forEach((b) => { b.disabled = tried.has(b.dataset.v); b.classList.toggle("no", b.disabled); b.classList.remove("bad"); }); lit(); }
+        else letters.innerHTML = [...VOW].map((c) => `<button data-v="${c}" ${tried.has(c) ? 'disabled class="no"' : ""}>${c}</button>`).join("");
         { const hh = q.querySelector(".pr-hint"); if (hh && /^剩兩個字母/.test(hh.textContent)) hh.textContent = mode === "vowel" ? "依序填入母音（可以直接按鍵盤 A E I O U）" : "依序填入子音（可以直接按鍵盤字母）"; }   // GM1B1225
       };
       fill();
@@ -428,13 +429,14 @@
             tr.add(v);
             if (btn) { btn.classList.add("bad", "no"); btn.disabled = true; }
             if (tr.size >= 2) b.innerHTML = `<span class="pr-ghost">${esc(chars[blanks[pos]])}</span>`;   // 同一格錯兩次：淡淡顯示答案
+            lit();
             b.classList.remove("pr-shake"); void b.offsetWidth; b.classList.add("pr-shake");
             return;
           }
           b.textContent = chars[blanks[pos]]; b.classList.remove("next");
           pos++;
           if (pos < blanks.length) return fill();
-          P.locked = true; letters.innerHTML = "";
+          P.locked = true; if (cons) letters.style.visibility = "hidden"; else letters.innerHTML = "";
           hit(P, !miss);
           if (mode !== "vowel") await say();   // 母音填空：填完就停，不再念
           await sleep(500); res(!miss);
@@ -448,7 +450,7 @@
           const b = q.querySelector(`.b[data-i="${blanks[pos]}"]`); b.textContent = chars[blanks[pos]]; b.classList.remove("next"); b.classList.add("shown");
           pos++;
           if (pos < blanks.length) return fill();
-          P.locked = true; letters.innerHTML = "";
+          P.locked = true; if (cons) letters.style.visibility = "hidden"; else letters.innerHTML = "";
           hit(P, false); sleep(700).then(() => res(false));
         };
         P.skip = () => {   // 看答案
