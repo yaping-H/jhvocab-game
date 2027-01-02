@@ -6877,16 +6877,20 @@ body.exam-on{overflow:hidden}body.exam-on .cx-float,body.exam-on .coin-float{dis
   /* NVFS1_20261229 使用者「換到下一章維持全螢幕」：閱讀框裡按全螢幕 → 由這裡把整個框開成全螢幕，裡面換章就不會離開；Esc 離開時通知裡面 */
   {
     const fr = () => document.getElementById('novelFrame'), el = () => document.fullscreenElement || document.webkitFullscreenElement;
-    const has = f => { const x = el(); return !!(x && f && (x === f || x.contains(f))); };
+    /* LIS1_20270102 瀏覽器不給全螢幕（iPhone、有些平板）：把閱讀框蓋滿整個畫面，上面那排分頁不再露出來；換章也維持 */
+    const cov = (f, v) => { const w = f && f.closest('.novel-wrap'); if (!w) return false; if (v && !document.getElementById('nvCovCss')) { const s = document.createElement('style'); s.id = 'nvCovCss'; s.textContent = '.novel-wrap.nv-cover #novelFs{display:none!important}.novel-wrap.nv-cover .rp-strip{display:none!important}.novel-wrap.nv-cover{padding:env(safe-area-inset-top) 0 0;box-sizing:border-box;margin:0!important;width:100%!important;max-width:none!important;border-radius:0}.novel-wrap.novel-full.nv-cover.nv-cover #novelFrame{height:100%!important}'; document.head.appendChild(s); } w.classList.toggle('nv-cover', v); w.classList.toggle('novel-full', v); if (window.__rdFit) window.__rdFit(); return true; };
+    const isCov = f => !!(f && f.closest('.nv-cover'));
+    const has = f => { const x = el(); return isCov(f) || !!(x && f && (x === f || x.contains(f))); };
     const say = (f, o) => { try { f.contentWindow.postMessage(Object.assign({ type: 'wordshu-novel-fs-st' }, o), '*'); } catch (e) { /* */ } };
     window.addEventListener('message', e => {
       const d = e.data || {}, f = fr(); if (d.type !== 'wordshu-novel-fs' || !f || e.source !== f.contentWindow) return;
       if (d.act === 'on') {
         if (has(f)) return say(f, { on: true });
-        const q = f.requestFullscreen || f.webkitRequestFullscreen; if (!q || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return say(f, { no: 1 });
+        const q = f.requestFullscreen || f.webkitRequestFullscreen; if (!q || !(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return say(f, cov(f, true) ? { on: true } : { no: 1 });
         say(f, { got: 1 });   // NVFS2_20261229
         try { const p = q.call(f); if (p && p.then) p.then(() => say(f, { on: true }), () => say(f, { no: 1 })); } catch (x) { say(f, { no: 1 }); }
-      } else if (d.act === 'off') { if (el() === f) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (x) { /* */ } }
+      } else if (d.act === 'cover') { if (!has(f) && cov(f, true)) say(f, { on: true });   // 裡面自己開也開不了
+      } else if (d.act === 'off') { if (isCov(f)) { cov(f, false); say(f, { on: false }); } if (el() === f) try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (x) { /* */ } }
       else if (d.act === 'ask') say(f, { on: has(f) });
     });
     const ch = () => { const f = fr(); if (f) say(f, { on: has(f) }); };
