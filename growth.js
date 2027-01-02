@@ -382,13 +382,13 @@
         <div class="gw-pth"><div><div class="gw-k">累積修練點（修為榜）</div><div class="gw-v">${f(ptRaw(R))} <small>點</small></div></div>
           <div><div class="gw-k">本週修練點（試煉榜）</div><div class="gw-v">${f(wkRaw(R))} <small>點</small></div></div></div>
         <div class="gw-ptl">
-          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次`, w, AC.w)}
+          ${row("📘", "單字", `新學 ${R.totalNew.toLocaleString()} 字・複習 ${R.totalRev.toLocaleString()} 字次${+x.rw ? `・總複習 ${(x.rw * 2).toLocaleString()} 字次` : ""}`, w + (+x.rw || 0), AC.w)}
           ${row("🎤", "跟讀", `念過 ${(x.spkN != null ? x.spkN : x.spk).toLocaleString()} 句${x.spwN ? `・只看／純聽讀 ${x.spwN.toLocaleString()} 句` : ''}`, x.spk, AC.s)}
           ${row("📐", "文法", `練熟 ${x.mv.toLocaleString()} 招・練完 ${(x.gfN != null ? x.gfN : x.gf).toLocaleString()} 式・複習 ${x.gr.toLocaleString()} 式`, 2 * x.gf + x.gr, AC.g)}
           ${row("📖", "閱讀", `第一次答對 ${x.nqN.toLocaleString()} 題・讀完 ${x.ch.toLocaleString()} 章`, x.nq, AC.r)}
           ${row("📝", "段考", `第一次答對 ${(+x.exN || 0).toLocaleString()} 題・寫完 ${(+x.exC || 0).toLocaleString()} 張`, +x.ex || 0, AC.e)}
         </div>
-        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）、段考第一次答對 1 題 0.5 點（交卷才給，重寫不再給）。遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
+        <div class="gw-k" style="margin-top:6px">單字 1 字 1 點、跟讀 1 句 1 點、文法新的一式 2 點、到期複習 1 式 1 點、閱讀第一次答對 1 題 2.5 點（別的版本同一課減半）、段考第一次答對 1 題 0.5 點（交卷才給，重寫不再給）、大丹爐總複習第一次就答對 1 字 0.5 點（同一個字一天最多兩次）。其他遊戲只給金幣，不算點。<br>練習時間從 12/22 開始記，只算畫面開著、有在操作或在播的時間；跟讀、文法的天數從 12/21 開始算。</div>
       </div>`;
   }
   const navOn = (box, k) => { const n = box && box.previousElementSibling; if (n && n.classList.contains("gw-nav")) n.querySelectorAll(".gw-nt").forEach((b) => b.classList.toggle("on", b.dataset.t === k)); };
@@ -433,7 +433,7 @@
     const L = wtL = I.wl(), n = L.days.reduce((a, x) => a + x.ws.length + x.miss, 0);
     box.innerHTML = n ? `<div class="wt-top"><div><b>${n.toLocaleString()}</b> <span>個念過的字，點一下念三次</span></div>${L.canReview && L.canReview() ? `<button type="button" class="wt-ra">🔥 大丹爐總複習</button>` : ""}</div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
     if (n) wordTable(box.querySelector(".wt"), L.days, { today: I.today, root: ov, say: L.say, day: L.day });
-    const ra = box.querySelector(".wt-ra"); if (ra) ra.onclick = () => L.review(ov, (d) => dayLab(d, I.today));   // RVA1_20270102 大丹爐總複習
+    const ra = box.querySelector(".wt-ra"); if (ra) ra.onclick = () => L.review(ov, (d) => dayLab(d, I.today), () => I.again && I.again());   // RVA1_20270102 大丹爐總複習
   }
   function render(box, R, opts) {
     navOn(box, "g");
@@ -809,8 +809,8 @@
   const PTK = [["w", "tw", "📘", "單字", "#36b37e"], ["s", "ts", "🎤", "跟讀", "#f08c00"], ["g", "tg", "📐", "文法", "#7048e8"], ["r", "tr", "📖", "閱讀", "#1c7ed6"], ["e", "te", "📝", "段考", "#e64980"]];   // 段考：EXPT20261226
   function acts(R) {
     const x = R.xp || {}, A = x.act || {}, T = x.tm || {}, B = x.base || {};
-    const dw = {}; for (const r of R.rows || []) if ((r.n || 0) + (r.r || 0) > 0) dw[r.d] = (r.n || 0) + (r.r || 0);
-    const P = { w: wordPts(R), s: +x.spk || 0, g: 2 * (+x.gf || 0) + (+x.gr || 0), r: +x.nq || 0, e: +x.ex || 0 };
+    const dw = {}; for (const r of R.rows || []) { const v = (r.n || 0) + (r.r || 0) + (+(A.w || {})[r.d] || 0); if (v > 0) dw[r.d] = v; }   // A.w：大丹爐總複習的點（RVA2_20270102）
+    const P = { w: wordPts(R) + (+x.rw || 0), s: +x.spk || 0, g: 2 * (+x.gf || 0) + (+x.gr || 0), r: +x.nq || 0, e: +x.ex || 0 };
     const out = {};
     for (const [k, tk] of PTK) {
       const day = k === "w" ? dw : (A[k] || {}), td = T[tk] || {};
@@ -826,7 +826,7 @@
     const c = { w: 0, s: 0, g: 0, r: 0, e: 0 };
     for (const k of ["s", "g", "r", "e"]) for (const [d, v] of Object.entries(a[k].day)) if (d < d0) c[k] += +v || 0;   // 比第一天還早的算在第一天
     return rows.map((r) => {
-      c.w += (r.n || 0) + (r.r || 0);
+      c.w += +a.w.day[r.d] || 0;
       for (const k of ["s", "g", "r", "e"]) { c[k] += +a[k].day[r.d] || 0; if (r.d === bd) c[k] += a[k].base; }
       return { d: r.d, w: c.w, s: c.s, g: c.g, r: c.r, e: c.e };
     });
@@ -1056,7 +1056,7 @@
   function gwPop(e) {
     if (e && e === popEv) return true;
     if (window.Arcade && Arcade.pop && Arcade.pop(e)) return true;   // RVA1_20270102 總複習的丹爐蓋在這一頁上面：上一頁只關丹爐
-    { const q = ovHist && ov && ov.querySelector(".ra-dlg"); if (q) { q.remove(); popEv = e; try { history.pushState({ gwov: 1 }, ""); } catch (x) { ovHist = false; } return true; } }   // 上一頁先關總複習的小視窗，留在生字表
+    { const q = ovHist && ov && ov.querySelector(".ra-dlg"); if (q && e && e.state && e.state.gwov) { popEv = e; return true; }   /* 丹爐自己關掉時的「上一頁」晚到（慢的手機）：不是使用者按的，小視窗留著 */ if (q) { q.remove(); popEv = e; try { history.pushState({ gwov: 1 }, ""); } catch (x) { ovHist = false; } return true; } }   // 上一頁先關總複習的小視窗，留在生字表
     if (skipPop) { skipPop = false; popEv = e; return true; }          // close() 自己按的上一頁
     if (ovHist) { ovHist = false; popEv = e; if (window.Placement && Placement.close) Placement.close(); close(true); return true; }   // LK2_20261227 實力測驗蓋在上面：一起關
     if (e && e.state && e.state.gwov) { popEv = e; history.back(); return true; }   // 按「下一頁」回到已經關掉的這一頁：不要
@@ -1399,7 +1399,8 @@
     const box = box0();
     S.anim = true; S.sel = null;
     try {
-      const I = await opts.load(), R = compute(I);
+      const I = await opts.load(); let R = compute(I);
+      I.again = async () => { try { R = compute(await opts.load(true)); } catch (e) { /* */ } };   // RVA2_20270102 總複習給了點：學習成長、英雄榜用新的數字
       if (Object.keys(R.freeze).length && opts.saveHist) Promise.resolve(opts.saveHist(R.freeze)).catch(() => {});
       if (ov && box0() === box) {   // ONE1_20261230 左右兩個分頁
         const top = ov, nt = ["g", "h", "w"].map((t) => ov.querySelector(`.gw-nt[data-t="${t}"]`));
