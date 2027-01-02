@@ -16,9 +16,9 @@
   const uiRec = () => { let r = null; try { r = JSON.parse(localStorage.getItem('uiLang') || 'null'); } catch (e) { /* */ } if (!r || typeof r !== 'object') return null; const me = uiMe(); if (r.a === me) return r; if (!r.a) { uiPut(r.l, r.m); return { a: me, l: r.l, m: r.m }; } try { localStorage.removeItem('uiLang'); } catch (e) { /* */ } return null; };
   function uiPut(l, m) { try { localStorage.setItem('uiLang', JSON.stringify({ a: uiMe(), l, m: m ? 1 : undefined })); } catch (e) { /* */ } }
   const uiEn = () => (uiRec() || {}).l === 'en';
-  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=stt3'; s.onerror = () => s.remove(); document.head.appendChild(s); };
+  const uiLoad = () => { if (window.UIEN || document.getElementById('uienJs')) return; const s = document.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = 'uien.js?v=rva1'; s.onerror = () => s.remove(); document.head.appendChild(s); };
   // UIFR_20270101 嵌在裡面的頁面也跟著英文介面
-  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=stt3', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
+  document.addEventListener('load', e => { const f = e.target; if (!f || f.tagName !== 'IFRAME' || !uiEn()) return; try { const w = f.contentWindow, D = w.document; if (!w.UIEN && !D.getElementById('uienJs')) { const s = D.createElement('script'); s.id = 'uienJs'; s.charset = 'utf-8'; s.src = new URL('uien.js?v=rva1', location.href).href; D.head.appendChild(s); } } catch (x) { try { f.contentWindow.postMessage({ type: 'wordshu-ui-en' }, '*'); } catch (y) { /* */ } } }, true);
   /* UISW_20261227 每一頁都有切換鈕（使用者「切不回中文了」）：放在最上面那一條，讀跟讀那幾頁沒有上面那一條，就放在「← 清單」旁邊。
      m:1＝自己按的；沒有 m＝選 Chinese 時自動換的，換去學別的就自動回中文 */
   async function uiSet(l, open) {
@@ -2234,6 +2234,8 @@ window.ZHP = window.ZHP || (() => {
     const open = b => allF.some(g => g.b === b && !g.learned);
     return les.slice(k).find(open) || les[k] || les[0] || null;
   }
+  // RVA1_20270102 大丹爐總複習的小視窗、地圖左下角「已背單字」
+  function raCss() { if (document.getElementById('raCss')) return; const e = document.createElement('style'); e.id = 'raCss'; e.textContent = '.ra-dlg{position:fixed;inset:0;z-index:20;background:#141822a6;display:flex;align-items:center;justify-content:center;padding:12px}.ra-box{width:100%;max-width:440px;max-height:100%;overflow:auto;overscroll-behavior:contain;background:var(--card,#fff);color:var(--text,#1f2430);border-radius:20px;padding:16px;box-sizing:border-box}.ra-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:21px}.ra-h button{width:44px;height:44px;margin:-6px -6px -6px 0;padding:0;border:0;background:none;color:inherit;font-size:20px;cursor:pointer}.ra-t{margin:14px 0 6px;font-size:16px;font-weight:800}.ra-seg{display:flex;gap:6px}.ra-seg button{flex:1;min-width:0;min-height:46px;margin:0;padding:4px 2px;border:2px solid var(--line,#d5dbe8);border-radius:12px;background:none;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer}.ra-seg button.on{border-color:#2f6fde;background:#2f6fde;color:#fff}.ra-days{margin-top:8px;max-height:34vh;overflow:auto;border:1px solid var(--line,#d5dbe8);border-radius:12px}.ra-days[hidden]{display:none}.ra-days label{display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 12px;border-bottom:1px solid var(--line,#e8ecf4);font-size:16px;cursor:pointer}.ra-days label:last-child{border-bottom:0}.ra-days input{width:22px;height:22px;margin:0;flex:none}.ra-days span{margin-left:auto;color:var(--muted,#6b7385)}.ra-s{margin:14px 0 8px;text-align:center;font-size:17px;font-weight:800}.ra-r{margin:4px 0;text-align:center;font-size:16px}.ra-nt{margin:8px 0 0;text-align:center;font-size:14px;color:var(--muted,#6b7385)}.ra-go{display:block;width:100%;min-height:54px;margin:10px 0 0;border:0;border-radius:16px;background:linear-gradient(#7a3a22,#5a2418);box-shadow:0 4px 0 #3b150c;color:#ffe27a;font:inherit;font-size:20px;font-weight:900;cursor:pointer}.ra-go:disabled{opacity:.45}.ra-b{display:block;width:100%;min-height:46px;margin:10px 0 0;border:2px solid var(--line,#d5dbe8);border-radius:14px;background:none;color:inherit;font:inherit;font-size:16px;font-weight:700;cursor:pointer}'; document.head.appendChild(e); }
   // WTB1_20261231 念過的生字表（學習成長的第三個分頁）：照學習日期，新的在前面；同一天照背的順序
   function learnedTable(batches) {
     const W = new Map(allP().map(w => [w.id, w])), X = new Map();
@@ -2249,7 +2251,68 @@ window.ZHP = window.ZHP || (() => {
     const en = async w => { if (!w.j && w.au && Speech.el && !(window.AUDIO_INDEX && window.AUDIO_INDEX['w' + w.id])) { const k = tk; if ((await mp3(w.au)) !== 'err' || k !== tk || isF(w.w)) return; await Speech.say(w.w, 0.85 * curRate); return; } await sayW(w); };
     const zh1 = z => { const t = String(z || '').split('\n')[0].replace(/\[[^\]]*\]/g, '').replace(/\b(?:n|v|vt|vi|adj|adv|prep|conj|pron|aux|int|art|num|phr|abbr|pl|det|modal|excl|interj)\.\s*/gi, '；').replace(/[《》]/g, ''), f = s => s.split(/[；;，,、／\/。|]/).map(x => x.trim()).find(Boolean); return f(t.replace(/[（(〔【][^）)〕】]*[）)〕】]/g, '').replace(/[~～…]/g, '')) || f(t) || ''; };
     const mean = async w => { const z = zh1(w.zh); if (!z) return; await (isF(w.w) && fwMean((fwX(w.w) || {}).k) === 'en' ? Speech.say(z, curRate) : Speech.sayZh(z, curRate * 2)); };   // 中文兩倍速，和閃卡一樣
-    return { days, stop,
+    /* RVA1_20270102 大丹爐總複習（使用者 1/2「單字表右上裡面加一個大單爐總複習，裡面可選要複習的單字日子 或全部隨機 一次幾字讓我選」）：
+       跟「再玩一次」一樣只是多練：不動複習進度和存檔，金幣每字 83、同一個字一天一次（同一個 :again 紀錄）。剪掉的字不出。上次的選擇記在這台 cnr-rva */
+    const raPool = () => { const sk = skipSet(), ok = w => bpFit(w) && !sk.has(w.w), by = new Map(), D = [];
+      for (const x of days) { const k = [...new Set(x.src.filter(ok).map(w => { const q = w.w.toLowerCase(); if (!by.has(q)) by.set(q, w); return q; }))]; if (k.length) D.push({ d: x.d, k }); }
+      return { by, D }; };
+    const canReview = () => raPool().by.size >= 3;
+    function review(host, lab) {
+      const { by, D } = raPool(), NS = [10, 20, 30, 50, 0], pick = new Set(), hasG = typeof Game !== 'undefined' && Game.earn;
+      let o = {}; try { o = JSON.parse(localStorage.getItem('cnr-rva') || '{}') || {}; } catch (e) { /* */ }
+      let m = o.m === 'day' ? 'day' : 'all', n = NS.includes(o.n) ? o.n : 20, used = new Set();
+      raCss(); const x = document.createElement('div'); x.className = 'ra-dlg';
+      const keys = () => m === 'all' ? [...by.keys()] : [...new Set(D.filter(d => pick.has(d.d)).flatMap(d => d.k))];
+      const nTx = v => v ? String(v) : '全部';
+      const key = e => { if (!x.isConnected) return document.removeEventListener('keydown', key, true); if (e.key === 'Escape' && !document.getElementById('arcOv')) { e.preventDefault(); e.stopImmediatePropagation(); x.remove(); } }; document.addEventListener('keydown', key, true);
+      const box = h => { x.style.display = ''; x.innerHTML = `<div class="ra-box" role="dialog" aria-modal="true" aria-label="大丹爐總複習">${h}</div>`; };
+      const form = () => {
+        used = new Set();
+        box(`<div class="ra-h"><b>🔥 大丹爐總複習</b><button type="button" data-x aria-label="關閉">✕</button></div>
+          <div class="ra-t">要複習哪些字</div><div class="ra-seg"><button type="button" data-m="all">🎲 全部隨機</button><button type="button" data-m="day">📅 選日子</button></div>
+          <div class="ra-days">${D.map(d => `<label><input type="checkbox" value="${d.d}" ${pick.has(d.d) ? 'checked' : ''}><b>${lab(d.d)}</b><span>${d.k.length} 個字</span></label>`).join('')}</div>
+          <div class="ra-t">一次幾個字</div><div class="ra-seg">${NS.map(v => `<button type="button" data-n="${v}">${nTx(v)}</button>`).join('')}</div>
+          <p class="ra-s" aria-live="polite"></p><button type="button" class="ra-go" data-go>▶ 開始</button><p class="ra-nt">這是多練的，不會改到複習進度</p>`);
+        const up = () => {
+          x.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-pressed', b.dataset.m === m); });
+          x.querySelectorAll('[data-n]').forEach(b => { b.classList.toggle('on', +b.dataset.n === n); b.setAttribute('aria-pressed', +b.dataset.n === n); });
+          x.querySelector('.ra-days').hidden = m !== 'day';
+          const c = keys().length, g = n ? Math.min(n, c) : c, go = x.querySelector('[data-go]'); go.disabled = c < 3;
+          x.querySelector('.ra-s').textContent = m === 'day' && !pick.size ? '請勾要複習的日子，可以勾好幾天' : c < 3 ? '至少要 3 個字，再多勾一天' : g < c ? `從 ${c} 個字裡隨機出 ${g} 個` : `${c} 個字全部出`;
+        };
+        x.querySelector('[data-x]').onclick = () => x.remove();
+        x.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { m = b.dataset.m; up(); }; });
+        x.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { n = +b.dataset.n; up(); }; });
+        x.querySelectorAll('.ra-days input').forEach(c => { c.onchange = () => { c.checked ? pick.add(c.value) : pick.delete(c.value); up(); }; });
+        x.querySelector('[data-go]').onclick = e => { try { localStorage.setItem('cnr-rva', JSON.stringify({ m, n })); } catch (er) { /* */ } go(e.currentTarget); };
+        up();
+      };
+      const rest = () => keys().filter(k => !used.has(k));
+      const go = async b => {
+        Speech.unlock(); b.disabled = true;
+        if (!(await loadArcade()) || !window.Arcade.run) { toast('大丹爐載入失敗，請再試一次'); b.disabled = false; return; }
+        if (!x.isConnected) return;
+        let P = rest(); if (P.length < 3) { used = new Set(); P = keys(); }
+        P = P.map(k => [Math.random(), k]).sort((a, c) => a[0] - c[0]).map(a => a[1]); if (n) P = P.slice(0, n);
+        const W = P.map(k => by.get(k)), of = id => W.find(w => String(w.id) === String(id)), bad = new Set(); let ok1 = 0, pairs = 0, coins = 0;
+        try { player && player.pauseVideo(); } catch (e) { /* */ }
+        stop(); x.style.display = 'none';
+        const end = quit => { stop(); if (!x.isConnected) return; if (pairs) done(quit); else form(); };
+        const done = quit => {
+          const left = rest().length, more = left >= 3, c = more ? (n ? Math.min(n, left) : left) : 0;
+          box(`<div class="ra-h"><b>${quit ? '🔥 先練到這裡' : '🎉 這一輪煉完了！'}</b></div><p class="ra-s">大丹爐煉好 ${pairs} 個字</p><p class="ra-r">第一次就答對 ${ok1} 個${coins ? `・💰 +${coins.toLocaleString()}` : ''}</p>${bad.size ? `<p class="ra-nt">答錯過：<span data-noui>${[...bad].slice(0, 20).map(esc).join(' · ')}${bad.size > 20 ? ' …' : ''}</span></p>` : ''}
+            <button type="button" class="ra-go" data-go>${more ? `🔥 再來 ${c} 個字` : '🔥 再玩一次'}</button>${more ? `<p class="ra-nt">還有 ${left} 個字沒出到</p>` : ''}<button type="button" class="ra-b" data-f>換日子、字數</button><button type="button" class="ra-b" data-x>回生字表</button>`);
+          x.querySelector('[data-go]').onclick = e => go(e.currentTarget); x.querySelector('[data-f]').onclick = form; x.querySelector('[data-x]').onclick = () => x.remove();
+        };
+        if (window.Arcade.run('pill', { words: W.map(w => ({ id: w.id, w: w.w, zh: bpZh(w), ph: w.kk ? kkS(w.w, w.kk) : '' })), once: true, big: true,
+          say: t => { const w = W.find(y => y.w === t); stop(); try { return w ? en(w) : null; } catch (e) { return null; } }, hush: stop,
+          onAnswer: (id, ok) => { const w = of(id); if (!w) return; if (!ok) { bad.add(w.w); return; } ok1++; if (hasG) coins += Game.earn('cnr:' + w.w + ':again', Math.round(250 / 3)) || 0; },
+          onPair: id => { const w = of(id); if (!w) return; pairs++; used.add(w.w.toLowerCase()); },
+          onDone: () => end(false), onQuit: () => end(true) }) === false) toast('這些字放不進大丹爐，請換別的字');
+      };
+      form(); host.appendChild(x);
+    }
+    return { days, stop, canReview, review,
       say: async (n, i) => { const w = days[n] && days[n].src[i]; if (!w) return; stop(); const k = tk; for (let j = 0; j < 3 && k === tk; j++) { if (j) await nap(450); if (k === tk) await en(w); } },
       day: async (n, on, end) => { stop(); const k = tk, L = (days[n] || {}).src || []; try { for (let i = 0; i < L.length && k === tk; i++) { on(i); await en(L[i]); if (k !== tk) break; await nap(200); if (k !== tk) break; await mean(L[i]); if (k === tk) await nap(500); } } finally { end(); } } };
   }
@@ -10187,6 +10250,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
 .lm-bub:before{content:'';position:absolute;left:-7px;bottom:8px;border:7px solid transparent;border-left:0;border-right-color:#fff}
 .lm-end{position:absolute;left:50%;margin-left:-60px;width:120px;text-align:center;font-weight:900;color:#5c3b0b;font-size:14px}
 .lm-end svg{display:block;margin:0 auto 2px;filter:drop-shadow(0 4px 0 #0002)}
+.lm-wl{position:absolute;left:10px;bottom:7px;z-index:3;min-height:36px;margin:0;padding:3px 11px;border:2px solid #f1d7b0;border-radius:19px;background:#fff;box-shadow:0 3px 0 #e9d3a6;color:#5c3b0b;font:inherit;font-size:14px;font-weight:900;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}.lm-wl:active{transform:translateY(2px)}
 .lm-end.open svg{animation:lmPop .7s cubic-bezier(.2,1.6,.4,1) both}
 .lm-tip{font-size:13px;color:#8a6d4b;text-align:center;margin:8px 0 0}
 .lm-days{margin-left:auto;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}.lm-hd{flex-wrap:wrap}.lm-gift.lm-gl{left:auto;right:calc(50% + 58px)}.lm-days button{width:34px;height:34px;border-radius:50%;border:2px solid #e9d3a6;background:#fffaf2;font:inherit;font-size:15px;font-weight:900;color:#a0611c;cursor:pointer;padding:0}.lm-days button.now{border-color:#ff922b;color:#d9480f}.lm-days button.ok{background:#d3f9d8;border-color:#40c057;color:#2b8a3e}.lm-days button.on{box-shadow:0 0 0 3px #ffa94d;transform:scale(1.08)}
@@ -10308,7 +10372,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     const lastDay = vd === D, away = per && nx ? lmAway(R) : 0;
     const deckName = k => LM_TFN[k] ? LM_TFN[k].name : k === 'jhn' ? pubN('國中(南一)') : ((DECKS()[k] || {}).name || k).replace(/^(國中|高中)・/, '$1 ');
     const noVid = !steps.some(st => st.t === 'spk');
-    const rowH = 112, top0 = 112, xs = [26, 64, 34, 72, 40, 66, 28, 60], H = top0 + vs.length * rowH + 124;
+    const rowH = 112, top0 = 112, xs = [26, 64, 34, 72, 40, 66, 28, 60], H = top0 + vs.length * rowH + 136;
     const pts = vs.map((st, i) => [xs[i % xs.length], top0 + i * rowH]);
     const endP = [50, top0 + vs.length * rowH + 36];
     const curve = P => P.map((p, i) => (i ? `C ${P[i - 1][0]} ${P[i - 1][1] + rowH / 2}, ${p[0]} ${p[1] - rowH / 2}, ${p[0]} ${p[1]}` : `M ${p[0]} ${p[1]}`)).join(' ');
@@ -10350,6 +10414,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
         ${showPip && bub ? `<div class="lm-bub" style="${ni < 0 ? `left:${pipAt[0] + 8}%;top:${pipAt[1] - 98}px` : `left:${pipX}%;top:${pipAt[1] + 26}px;margin-left:0;transform:translateX(-50%)`}">${bub}</div>` : ''}
         ${showPip && ni >= 0 && vs[ni].t === 'spk' && !vs[ni].old ? `<button class="lm-skp" id="lmSkip" style="left:${pipAt[0]}%;top:${pipAt[1] + 118}px;margin-left:0;transform:translateX(-50%)">⏭ 跳過跟讀</button>` : ''}
         <div class="lm-end ${lastDay && fin ? 'open' : ''}" style="top:${endP[1] - 26}px">${endHtml}</div>${vs.length && pts[vs.length - 1][0] > 50 ? lmIf.gift(endP[1] - 70).replace('class="lm-gift"', 'class="lm-gift lm-gl"') : lmIf.gift(endP[1] - 70)}
+        <button type="button" class="lm-wl" id="lmWl">📖 已背單字</button>
       </div>
       <p class="lm-tip">${per && D > 1 ? '上面的 1、2、3 可以看每一段的路；' : ''}點任何一關可以先做那一關 🐾<br><span>✂ 可以剪掉已經會的</span></p>${/^(jh[hkn]|hs[a-z])$/.test(d) ? PUBNOTE : ''}${lmRvMoreHtml(R, steps)}
       ${rest ? `<div class="lm-foot"><div class="lm-rest" id="lmRestT">🏕 這一課今天的份完成！</div><button class="lm-go dx-go" id="lmNxs" style="margin-top:8px" hidden></button><div class="dx-row" style="margin-top:10px"><button class="btn dx-s" id="lmFRd" hidden>📖 閱讀</button><button class="lm-more dx-s" id="lmMore">${esc(nxsWant(tq))}</button>${nxL ? `<button class="lm-go dx-s" id="lmNx" title="${esc(nxL)}">跳下一課</button>` : ''}</div></div>`
@@ -10379,6 +10444,7 @@ body.sp-v.sp-vid:not(.sp-wide) .cv-play #cvBox#cvBox{height:var(--spV)}body.sp-v
     { const sb = root.querySelector('#lmStp'); if (sb) sb.onclick = lmStampInfo; }
     { const o = document.getElementById('bpGo'); if (o) o.remove(); root.insertAdjacentHTML('beforebegin', bpBtn()); bpBind('map'); }   // BP1 大丹爐
     { const b = root.querySelector('#lmPs'); if (b) b.onclick = () => psOpen(() => lmShow(head)); }
+    { const b = root.querySelector('#lmWl'); if (b) b.onclick = () => { if (gwBtn && gwBtn.onclick) gwBtn.onclick(); }; }   // RVA1_20270102 和頂端「字」同一張生字表
     if (!window.lmStpOn) { window.lmStpOn = 1; window.addEventListener('compass:change', () => { const o = document.getElementById('lmStp'); if (!o || !o.isConnected) return; const t = document.createElement('div'); t.innerHTML = lmStampHtml(); const nw = t.firstElementChild; if (nw) { o.replaceWith(nw); nw.onclick = lmStampInfo; } }); }
     { const nb = root.querySelector('#lmNx'); if (nb) nb.onclick = () => { lmVD = null; lmOpen(d, nxL); }; }
     { const nb = root.querySelector('#lmNxA'); if (nb) nb.onclick = () => { const s2 = lmSt(), R2 = lmRec(s2, d, l); R2.sk = R2.sk || {}; R2.sk[nx.k] = Date.now(); R2.t = Date.now(); save(s2); lmAfterFin = { d, l: nxL }; lmVD = null; lmGo(d, l); }; }

@@ -134,7 +134,8 @@
   .gw-ov .gw-nav + .gw .gw-top h2, .gw-ov .gw-nav + .gw .gw-top .gw-x:not(.rl-back), .gw-ov .gw-nav + .gw .rl-top .hr-h, .gw-ov .gw-nav + .gw .rl-top .gw-x:not(.rl-back) { display:none; }
   /* WTB1_20261231 使用者：第三個分頁「念過的生字表」，照日期排，一列一個字（電腦兩個） */
   .gw-nav button.gw-nt[hidden] { display:none; } @media (max-width:520px) { .gw-nav > div { gap:6px; padding:8px 10px; } .gw-nav button.gw-nt { font-size:14px; line-height:1.15; padding:0 2px; white-space:normal; } }
-  .wt-top { font-size:15px; margin:4px 2px 8px; } .wt-top b { font-size:20px; color:#2f6fde; }
+  .wt-top { display:flex; align-items:center; gap:10px; font-size:15px; margin:4px 2px 8px; } .wt-top > div { flex:1; min-width:0; } .wt-top b { font-size:20px; color:#2f6fde; }
+  .wt-ra { flex:none; min-height:44px; margin:0; padding:6px 12px; border:0; border-radius:14px; background:linear-gradient(#7a3a22,#5a2418); box-shadow:0 3px 0 #3b150c; color:#ffe27a; font:inherit; font-size:16px; font-weight:800; cursor:pointer; white-space:nowrap; } @media (max-width:420px) { .wt-ra { font-size:15px; padding:6px 10px; } }   /* RVA1_20270102 */
   .wt-d { position:sticky; top:58px; z-index:3; display:flex; align-items:center; gap:8px; margin-top:12px; padding:4px 10px; border-radius:10px 10px 0 0; background:#e4edfd; color:#23407a; font-size:15px; } .wt-d b { font-size:16px; } .wt-d span:last-child { margin-left:auto; }
   .wt-t { display:grid; grid-template-columns:minmax(0,1fr); background:var(--card,#fff); border:1px solid var(--line,#dfe4ee); border-top:0; border-radius:0 0 10px 10px; overflow:hidden; }
   .wt-t button { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1.25fr); align-items:center; gap:8px; width:100%; min-height:42px; margin:0; padding:6px 10px; border:0; border-bottom:1px solid var(--line,#e8ecf4); border-radius:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; box-shadow:none; }
@@ -393,9 +394,10 @@
   const navOn = (box, k) => { const n = box && box.previousElementSibling; if (n && n.classList.contains("gw-nav")) n.querySelectorAll(".gw-nt").forEach((b) => b.classList.toggle("on", b.dataset.t === k)); };
   /* WTB1_20261231 生字表：days＝[{ d:'2026-12-31', ws:[{ w, k, z }]（w、k 是 HTML）, miss }]，新的在前面；say(d, i) 念那個字。
      獨立的元件（別的單字表也能用）：一次畫約 150 個字，捲到底再接著畫 */
+  const dayLab = (d, today) => { const [y, m, a] = d.split("-").map(Number), t = Date.UTC(y, m - 1, a), far = Date.parse(today) - t > 300 * 864e5; return `${far ? y + "/" : ""}${m}/${a}（${"日一二三四五六"[new Date(t).getUTCDay()]}）`; };
   function wordTable(host, days, o) {
-    let n = 0; const wk = "日一二三四五六";
-    const lab = (d) => { const [y, m, a] = d.split("-").map(Number), t = Date.UTC(y, m - 1, a), far = Date.parse(o.today) - t > 300 * 864e5; return `${far ? y + "/" : ""}${m}/${a}（${wk[new Date(t).getUTCDay()]}）`; };
+    let n = 0;
+    const lab = (d) => dayLab(d, o.today);
     const lg = (h) => { const m = Math.max(...h.replace(/<[^>]*>/g, "").split(/[ -]/).map((x) => x.length)); return m > 13 ? ' class="l2"' : m > 10 ? ' class="l1"' : m > 8 ? ' class="l0"' : ""; };   // 很長的字縮小，不要斷成兩行
     const end = document.createElement("div"); end.style.height = "1px"; host.append(end);
     const more = () => {
@@ -429,8 +431,9 @@
     if (ov && !ov.dataset.wt) { ov.dataset.wt = 1; ov.addEventListener("click", wtHush, true); }
     wtHush();
     const L = wtL = I.wl(), n = L.days.reduce((a, x) => a + x.ws.length + x.miss, 0);
-    box.innerHTML = n ? `<div class="wt-top"><b>${n.toLocaleString()}</b> <span>個念過的字，點一下念三次</span></div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
+    box.innerHTML = n ? `<div class="wt-top"><div><b>${n.toLocaleString()}</b> <span>個念過的字，點一下念三次</span></div>${L.canReview && L.canReview() ? `<button type="button" class="wt-ra">🔥 大丹爐總複習</button>` : ""}</div><div class="wt"></div>` : `<div class="gw-note" style="text-align:center;padding:40px 0;font-size:16px">還沒有念過的字。背完第一組單字，就會出現在這裡。</div>`;
     if (n) wordTable(box.querySelector(".wt"), L.days, { today: I.today, root: ov, say: L.say, day: L.day });
+    const ra = box.querySelector(".wt-ra"); if (ra) ra.onclick = () => L.review(ov, (d) => dayLab(d, I.today));   // RVA1_20270102 大丹爐總複習
   }
   function render(box, R, opts) {
     navOn(box, "g");
@@ -1052,6 +1055,8 @@
   let ovHist = false, popEv = null, skipPop = false;
   function gwPop(e) {
     if (e && e === popEv) return true;
+    if (window.Arcade && Arcade.pop && Arcade.pop(e)) return true;   // RVA1_20270102 總複習的丹爐蓋在這一頁上面：上一頁只關丹爐
+    { const q = ovHist && ov && ov.querySelector(".ra-dlg"); if (q) { q.remove(); popEv = e; try { history.pushState({ gwov: 1 }, ""); } catch (x) { ovHist = false; } return true; } }   // 上一頁先關總複習的小視窗，留在生字表
     if (skipPop) { skipPop = false; popEv = e; return true; }          // close() 自己按的上一頁
     if (ovHist) { ovHist = false; popEv = e; if (window.Placement && Placement.close) Placement.close(); close(true); return true; }   // LK2_20261227 實力測驗蓋在上面：一起關
     if (e && e.state && e.state.gwov) { popEv = e; history.back(); return true; }   // 按「下一頁」回到已經關掉的這一頁：不要
