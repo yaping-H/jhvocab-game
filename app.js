@@ -1509,7 +1509,7 @@ async function boot() {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadCtl || window.__swReload) return;
       window.__swReload = true;
-      if (Date.now() - t0 < 20000) { Store.save(true); return location.reload(); }
+      if (Date.now() - t0 < 20000) { Store.save(true); if (window.Sync && Sync.quick) Sync.quick(15000); return location.reload(); }   // LD1
       const bar = document.createElement('button');
       bar.textContent = '🔄 單字王有新版本，點這裡更新';
       bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;border:none;padding:10px;font:inherit;font-weight:600;background:#2f6fde;color:#fff;cursor:pointer';

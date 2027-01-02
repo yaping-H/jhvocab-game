@@ -230,9 +230,10 @@ window.ZHP = window.ZHP || (() => {
     return { flash: `看中文字和${r}，聽發音和例句，不用作答`, quick: `中文字和${r}快快看過一輪，不用作答`, zh: `看中文字和${r}，選出英文意思`, listen: `看英文、聽發音，選出中文字（每個選項都有${r}）`, vowel: '聽發音，選出對的聲調' }[m]; };
   const fwNear = {}; for (const k in FW) fwNear[k] = FW[k].near.split(';').map(x => x.split(',').map(y => y + (FW[k].ja ? '\u2060' : '') + '\u200b'));
   window.CNR_F = { han: w => { const e = fwX(w); return !!(e && (FW[e.k].han || FW[e.k].ja)); }, bare: w => { const e = fwX(w); return `<ruby class="zw">${esc(e.x.c)}<rt>${ZHT.bare(e.x.kk)}</rt></ruby>`; }, r: (w, k) => { const e = fwX(w); return e && (FW[e.k].han || FW[e.k].ja) ? fwR(w, '') : ''; }, pin: w => (HANR.test(w || '') ? ZHT : null), tones: w => { const e = fwX(w); return e && FW[e.k].han ? zhTones(e.x.kk) : null; }, near: (a, b) => isF(a) && isF(b) && Object.values(fwNear).some(L => L.some(g => g.includes(a) && g.includes(b))), is: isF, ex: fwEx, lb: (t, w) => { const e = fwX(w); return e ? fwLb(t, e.k) : t; } };
+  const _pnD = new WeakMap();   // LD1：名字改過就不再改（這裡一秒會被叫幾千次）
   const DECKS = () => {
     const D = (window.CNN && window.CNN.decks) || {};
-    for (const d of Object.values(D)) if (d && typeof d.name === 'string') d.name = pubN(d.name.replace(/（對應(.+?)版(.*?)）/, '($1$2)'));   // DN1_20261225 使用者：「國中(翰林)」
+    for (const d of Object.values(D)) if (d && typeof d.name === 'string' && _pnD.get(d) !== d.name) _pnD.set(d, d.name = pubN(d.name.replace(/（對應(.+?)版(.*?)）/, '($1$2)')));   // DN1_20261225 使用者：「國中(翰林)」
     // 大字庫（托福、雅思）的字放在另外的檔案（audio/deck_*.js，loadDecks 載入）
     if (window.CNN_DECKS) for (const [k, v] of Object.entries(window.CNN_DECKS)) if (D[k] && !(D[k].words || []).length && !dkMiss(k)) D[k].words = v;
     if (!_hyd && window.WORDS) {   // 國中的字：音標、中文用單字王本來的資料（words.js），cnn.js 只放編號和課次
@@ -274,8 +275,33 @@ window.ZHP = window.ZHP || (() => {
   const dkMate = k => (isTfn(k) ? ['toefl'] : /^jh/.test(k) ? [k, 'cap'] : k === 'hsg' ? [k, 'ceec'] : [k]);   // 課本字庫的「會考加強／學測加強」組用會考、學測字庫的字
   // 國中「段考考過」的字，有些也在別的字庫（編號用那邊的）。那些字庫還沒載好時，先照這張表用同一個編號：{ 字: [編號, 字庫] }（12-26 線上字庫算出來的）
   const dkXI = {"hurry up":[28286,"hst"],"cry out":[27725,"hsb"],"heat up":[28127,"hsg"],"believe it or not":[27206,"hsa"],"throw away":[28265,"hst"],"look on the bright side":[28373,"hst"],"after all":[27166,"hsa"],"on one's own":[27825,"hsg"],"in need":[28266,"hst"],"believe in":[28282,"hst"],"in total":[28242,"hst"],"tell A from B":[28222,"hst"],"further":[17546,"ceec"],"software":[13029,"ceec"],"laundry":[15924,"ceec"],"sincerely":[17386,"hsb"],"cheerful":[14341,"ceec"],"infection":[12967,"ceec"],"suddenly":[14885,"hst"],"instead":[12635,"ceec"],"float":[13892,"ceec"],"career":[12640,"ceec"],"tourist":[13982,"ceec"],"suppose":[13686,"ceec"],"turn to":[27800,"hsg"],"appearance":[13440,"ceec"],"set off":[27611,"hsb"],"scream":[13883,"ceec"],"pride":[13160,"ceec"],"on purpose":[27400,"hsa"],"turn out":[27812,"hsg"],"role model":[27642,"hsb"],"vision":[14912,"ceec"],"come in":[27850,"hsg"],"fall for":[28142,"hsg"],"come across":[27813,"hsg"],"crossroads":[26587,"hst"],"faraway":[26601,"jhn"],"break out":[27385,"hsa"],"run out of":[27975,"hsg"],"depend on":[28057,"hsg"],"make up":[28149,"hsg"],"turn down":[27961,"hsg"],"pay off":[27538,"hsb"],"hairy":[26589,"jhn"],"fall in love with":[27986,"hsg"],"miss out on":[28279,"hst"],"display":[14198,"ceec"],"stay away from":[28290,"hst"],"manners":[26802,"hsj"]};
+  /* LD1_20270102 deckidx.js：哪個字的編號在哪幾個字庫（tools：make_deckidx.js 產生；字庫檔換了要重跑）。剛登入的裝置只載「背過的字在的那幾個字庫」，不用一個一個試。
+     表是舊的或載不到：照舊一個一個載，只是慢，不會錯。 */
+  let dkiM = null, dkiL = { ids: [], ws: [] };
+  const dkiGet = () => (window.CNN_IDX ? Promise.resolve() : dkScript('deckidx.js?v=' + Math.floor(Date.now() / 6e5)));
+  function dki() {
+    const X = window.CNN_IDX; if (dkiM || !X) return dkiM;
+    try {
+      const id = new Map(), w = new Map(), n = {}, add = (M, x, k) => { const a = M.get(x); if (a) a.push(k); else M.set(x, [k]); };
+      for (const [k, t] of Object.entries(X.d)) { let p = 0, c = 0; for (const q of t ? t.split(',') : []) { const [d, r] = q.split('.'); p += parseInt(d, 36); for (let i = r ? parseInt(r, 36) : 1; i > 0; i--) { add(id, p, k); c++; if (i > 1) p++; } } n[k] = c; }
+      for (const [k, a] of Object.entries(X.w || {})) for (const x of a) add(w, x, k);
+      const J = dkJs(), b = f => String(f).split('/').pop();
+      const cw = ((window.CNN || {}).words || []).length; dkiM = { id, w, n, ok: (!cw || cw === X.n) && Object.keys(J).every(k => X.f[k] === b(J[k])) };
+    } catch (e) { console.warn('deckidx', e); dkiM = { id: new Map(), w: new Map(), n: {}, ok: false }; }
+    return dkiM;
+  }
+  const dkiIn = () => { const K = dki(); return K ? [...dkiL.ids.map(x => K.id.get(+x) || []), ...dkiL.ws.map(x => K.w.get(x) || [])].map(a => a.filter(dkMiss)).filter(a => a.length) : []; };
+  function dkiPick(all) {   // 還認不出來的字在哪些字庫（all＝有的都要；不然挑最少、最小的幾個）
+    let A = dkiIn(); const out = [], K = dki();
+    if (all) return [...new Set(A.flat())];
+    while (A.length) {
+      const c = {}; for (const a of A) for (const k of a) c[k] = (c[k] || 0) + 1;
+      const k = Object.keys(c).sort((x, y) => c[y] / (400 + K.n[y]) - c[x] / (400 + K.n[x]))[0]; out.push(k); A = A.filter(a => !a.includes(k));
+    }
+    return out;
+  }
   let dkB = null, dkBOK = false;
-  const dkBase = () => dkB || (dkB = Promise.all([window.JHEX ? 0 : dkScript(JHEX_FILE), supAuto()]).then(() => { dkBOK = true; dkReset(); }));
+  const dkBase = () => dkB || (dkB = Promise.all([window.JHEX ? 0 : dkScript(JHEX_FILE), dkiGet(), supAuto()]).then(() => { dkBOK = true; dkReset(); }));
   const dkMapD = s => { const c = ((s.lmap || {}).cur || {}).d, d0 = localStorage.getItem('cnnDeck'); return LM_DECKS[c] || isTfn(c) ? c : LM_DECKS[d0] ? d0 : d0 === 'cap' && LM_DECKS.stc ? 'stc' : 'jhh'; };
   function dkWant(tab) {   // 現在要用的字庫
     const s = load(), W = new Set(), add = k => { if (k) for (const x of dkMate(k)) if (dkJs()[x]) W.add(x); }, c = localStorage.getItem('cnnDeck');
@@ -292,13 +318,16 @@ window.ZHP = window.ZHP || (() => {
     if (wcDecks) return true;
     if (!dkBOK) return false;
     s = s || load();
-    const L = s.studio ? studioBatches(s).out : (s.learn || {}), k = [dkOn.size, s.studio ? 1 : 0, Object.entries(L).map(([d, a]) => d + ':' + (a || []).join()).join('|')].join('#');
+    const L = s.studio ? studioBatches(s).out : (s.learn || {}), k = [dkOn.size, dki() ? 1 : 0, s.studio ? 1 : 0, Object.entries(L).map(([d, a]) => d + ':' + (a || []).join()).join('|')].join('#');
     if (k === dkFitK) return dkFitV;
     const I = new Set(allP().map(w => w.id)), S = new Set(Object.values(L).flat().filter(Boolean));
-    let v = [...S].every(id => I.has(id));
-    if (v) {   // CNN 生字表的字要知道是不是「只有 CNN 才有」（cnnOff）
+    // LD1：表是最新的，而且有這個字的字庫都載了（或根本沒有字庫有它）→ 再載別的也認不出來，不用等
+    const K = dki(), dead = a => !!(K && K.ok) && !(a || []).some(dkMiss);
+    dkiL = { ids: [...S].filter(id => !I.has(id)), ws: [] };
+    let v = dkiL.ids.every(id => dead(K && K.id.get(+id)));
+    {   // CNN 生字表的字要知道是不是「只有 CNN 才有」（cnnOff）
       const cb = ((window.CNN || {}).words || []).filter(w => S.has(w.id));
-      if (cb.length) { const D = new Set(); for (const d of Object.values(DECKS())) for (const x of d.words || []) D.add(x.w); v = cb.every(w => D.has(w.w)); }
+      if (cb.length) { const D = new Set(); for (const d of Object.values(DECKS())) for (const x of d.words || []) D.add(x.w); dkiL.ws = cb.map(w => w.w).filter(w => !D.has(w)); v = v && dkiL.ws.every(w => dead(K && K.w.get(w))); }
     }
     dkFitK = k; dkFitV = v; return v;
   }
@@ -307,8 +336,10 @@ window.ZHP = window.ZHP || (() => {
     let n = 0; const go = ks.filter(dkMiss), up = () => { if (step) step(n, go.length); };
     up(); await Promise.all([dkBase(), ...go.map(k => dkGet(k).then(() => { n++; up(); }))]); dkUse(go);
     if (dkFit()) return;
+    const more1 = async a => { a = a.filter(dkMiss); if (!a.length) return; go.push(...a); up(); await Promise.all(a.map(k => dkGet(k).then(() => { n++; up(); }))); dkUse(a); };
+    for (const all of [0, 1]) { await more1(dkiPick(all)); if (dkFit()) return; }   // LD1：照表挑，一次一起載
     const s = load(), more = [...Object.keys(ngObj(s.ngp)), ...Object.keys(localStorage).map(k => (/^cnr(?:JhLes|GrpAt|PackPick2):(.+)$/.exec(k) || [])[1]), 'ceec', 'toefl', 'ielts', 'toeic', ...Object.keys(dkJs())];
-    for (const k of new Set(more)) { if (!k || !dkMiss(k)) continue; go.push(k); up(); await dkGet(k); n++; dkUse([k]); up(); if (dkFit()) return; }
+    const mr = [...new Set(more)].filter(k => k && dkMiss(k)); while (mr.length) { await more1(mr.splice(0, 3)); if (dkFit()) return; }   // LD1：一次三個（每載一批就要重算一次）
   }
   function loadDecks() {   // 全部載好（先載要用的，其他的一個一個來，不搶聲音的網路）
     return deckP || (deckP = Promise.resolve().then(async () => {

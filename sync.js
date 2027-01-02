@@ -866,11 +866,15 @@
     if (need) { const b = LEFT(w) + (lefts(w).length ? ':' + Date.now() : ''), s = JSON.stringify(x); put(b, s); if (get(b) !== s) { room(); put(b, s); } }   // 先清再寫：空間快滿也放得下
     Object.assign(meta, { t: {}, cloudT: 0, dirty: false, last: 0, err: '' });
   }
-  async function pull(ms, first) {
-    const t0 = meta.cloudT || 0, r = await call({ act: 'get', id: acc.id, pw: acc.pw, ver: VER }, ms);
+  /* LD1_20270102 剛和雲端對齊就要自己重新載入（登入、換新版）：記一下，載入後不用再等雲端。只認同一個帳號、同一份、20 秒內、用一次就丟 */
+  const QK = 'jhvocab-quick'; let lastOk = 0;
+  function quick(ms) { try { if (on() && lastOk && Date.now() - lastOk < (ms || 3000)) sessionStorage.setItem(QK, JSON.stringify([acc.id + '|' + (meta.cloudT || 0), Date.now()])); } catch (e) { /* */ } }
+  function quickOk() { try { const a = parse(sessionStorage.getItem(QK)); sessionStorage.removeItem(QK); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  async function pull(ms, first, pre) {   // pre：登入時已經拿到的那份（LD1_20270102），不用再問一次
+    const t0 = meta.cloudT || 0, r = pre || await call({ act: 'get', id: acc.id, pw: acc.pw, ver: VER }, ms);
     if (r.status === 401) { meta.err = 'pw'; saveMeta(); return null; }
     if (r.status !== 200) { meta.err = 'net'; saveMeta(); return null; }
-    meta.err = '';
+    meta.err = ''; lastOk = Date.now();
     let C = null;
     try { C = await unpack(r.body); } catch (e) { C = null; }
     if (r.body && (!C || !isO(C.keys))) { meta.err = 'net'; saveMeta(); return null; }   // 解不開不是「空的」：不能拿空的去蓋雲端
@@ -1056,15 +1060,16 @@
     clearTimeout(timer); timer = null;
     if (!on() || busy || frozen || kickedOn) return;
     if (!mineNow()) { stopOther(); return; }
+    let late = false;   // LD1：打開時沒等雲端，這裡才發現雲端比較新：存好以後要把新的拿回這台
     busy = true; meta.dirty = false;   // 還沒存成功以前，存在這台的記號仍是「有沒存的」（送到一半就關掉也不會漏）
     try {
-      if (!cloud) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; }
+      if (!cloud) { const t0 = meta.cloudT || 0, p = await pull(); if (!p) throw 0; if (lag) { lag = false; if (p.t !== t0) { const L = snap(); late = differs(L, merge(L, p.C)); } } cloud = p.C; meta.cloudT = p.t; }
       for (let i = 0; i < 4; i++) {
         if (!cloud) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; }
         if (frozen || kickedOn) throw 0;   // 剛發現別的地方打開了：不要再存
         // 每次都拿這台現在的（別的分頁可能剛存過）：拿舊的去比會變成「少掉了」
         const r = await putMerged(snap(), claimed ? mySess() : cloud.sess, keepalive);
-        if (r.status === 200) { fails = 0; if (claimed) { known = SID; meta.sd = acc.at || 1; } meta.last = Date.now(); meta.err = ''; if (ahead()) meta.dirty = true;   /* 還有沒算進去的：等一下再存 */ saveMeta(); return; }
+        if (r.status === 200) { fails = 0; if (claimed) { known = SID; meta.sd = acc.at || 1; } meta.last = Date.now(); meta.err = ''; if (ahead()) meta.dirty = true;   /* 還有沒算進去的：等一下再存 */ saveMeta(); if (late) waitHomeThenReload(); return; }
         if (r.status === 409) { const p = await pull(); if (!p) throw 0; cloud = p.C; meta.cloudT = p.t; continue; }
         meta.err = r.status === 401 ? 'pw' : 'net';
         throw 0;
@@ -1083,11 +1088,12 @@
 
   /* ---------- 別台裝置更新過 → 回到首頁時換成最新的 ---------- */
   const atHome = () => { const b = document.getElementById('homeBtn'); return !b || b.hidden; };
-  let pendingSince = 0, hiddenAt = 0;
+  let pendingSince = 0, hiddenAt = 0, lag = false;   // lag：LD1 打開時沒等雲端，還沒再看過
   async function check() {
     if (!on() || busy || frozen) return;
     const p = await pull(8000);
-    if (!p || kickedOn || busy || frozen || p.t === meta.cloudT) return;
+    if (!p || kickedOn || busy || frozen) return;
+    lag = false; if (p.t === meta.cloudT) return;
     cloud = p.C; meta.cloudT = p.t; saveMeta();
     const L = snap(), M = merge(L, p.C);
     if (differs(L, M)) waitHomeThenReload(); else if (differs(M, p.C)) schedule();
@@ -1113,7 +1119,7 @@
         if (!cloud) { pendingSince = 0; return; }
         if (busy) { setTimeout(tick, 1000); return; }
         const M = merge(snap(), cloud);
-        frozen = true; apply(M, cloud); meta.dirty = differs(M, cloud); saveMeta();
+        frozen = true; apply(M, cloud); meta.dirty = differs(M, cloud); saveMeta(); quick();
         location.reload();
       }, 800);
     };
@@ -1174,9 +1180,9 @@
       if (pw.length < 4) return msg('密碼至少 4 個字');
       const go = $('#syGo'); go.disabled = true; msg('連線中…', true);
       const tryLogin = async create => {
-        const r = await call({ act: 'login', id, pw, create }, 12000);
+        const r = await call(create ? { act: 'login', id, pw, create } : { act: 'get', id, pw, ver: VER }, create ? 12000 : 15000);   // LD1：直接拿存檔，密碼一樣會檢查，少跑一趟
         go.disabled = false;
-        if (r.status === 200) { acc = { id, pw, at: Date.now() }; saveAcc(); if (!seenRst()) setRst(-1); else if (rstPage !== null) rstPage = Math.max(0, seenRst()); if (!old) setKeep(id, !!($('#syKeep') || {}).checked); msg(r.created ? '已建立新代號！' : '登入成功！', true); return done(true, !!r.created); }
+        if (r.status === 200) { acc = { id, pw, at: Date.now() }; saveAcc(); if (!seenRst()) setRst(-1); else if (rstPage !== null) rstPage = Math.max(0, seenRst()); if (!old) setKeep(id, !!($('#syKeep') || {}).checked); msg(r.created ? '已建立新代號！' : '登入成功！', true); return done(true, !!r.created, create ? null : r); }
         if (r.status === 404) {
           msg('');
           $('#syBtns').innerHTML = `<p style="margin:0 0 6px;width:100%">「<b>${esc(id)}</b>」還沒有人用過。<br>如果你在別台裝置已經用過代號，請檢查有沒有打錯。</p>
@@ -1211,15 +1217,15 @@
   }
 
   // 登入後第一次對齊：拿雲端 → 合併 → 寫回這台 → 存上雲端
-  async function firstSync(host, back) {   // back：這台收著上次沒存完的紀錄，照平常合併
-    const p = await pull(12000, !back);
+  async function firstSync(host, back, pre) {   // back：這台收著上次沒存完的紀錄，照平常合併
+    const p = await pull(12000, !back, pre);
     if (!p) { if (!back) { settle({ keys: {} }); setRst(-1); } return false; }   // SAVEGUARD20261225 沒連上：記下「這台是從空的開始」，之後只加上新賺的，不會用空的蓋掉雲端
     const L = snap();
     let pick = null;
     const gk = ['jhvocab-game:rpg', 'jhvocab-game:tank'];
     if (back) pick = null;
     else if (VER === 'jhvocab-game' && gk.some(k => L.keys[k] && p.C.keys[k] && JSON.stringify(L.keys[k].v) !== JSON.stringify(p.C.keys[k].v))) {
-      const ans = await askGame(host, L, p.C);
+      const ans = await askGame(host, L, p.C); lastOk = 0;   // LD1：想的時候別台可能又存了：載入後要再看一次雲端
       pick = (k, a, b) => (ans === 'local' ? { ...a, t: Date.now() } : b);
     } else if (Object.keys(p.C.keys).length) {
       pick = (k, a, b) => b;   // 其他存檔：第一次以雲端為準
@@ -1252,15 +1258,15 @@
   // 訪客（略過）之後要登入：跳出登入卡，登入後把這台訪客的紀錄併進帳號
   function openLogin() {
     {
-      const mask = document.createElement('div'); mask.className = 'sy-mask';
+      const mask = document.createElement('div'), t0 = Date.now(); mask.className = 'sy-mask';
       document.body.appendChild(mask);
-      loginCard(mask, { canSkip: true, skipText: '取消' }, async ok => {
+      loginCard(mask, { canSkip: true, skipText: '取消' }, async (ok, created, pre) => {
         if (!ok) { mask.remove(); return; }
         // 先讓畫面把目前的進度存好，再合併
-        await new Promise(r => setTimeout(r, 800));
-        const done = await firstSync(mask);
+        await new Promise(r => setTimeout(r, Math.max(50, 800 - (Date.now() - t0))));   // LD1：登入卡片蓋住畫面就開始算，打字的時候早就存好了
+        const done = await firstSync(mask, false, pre);
         if (!done) { acc = { skip: true }; saveAcc(); mask.remove(); alert('連不上雲端，請稍後再試'); return; }
-        frozen = true;
+        frozen = true; quick();
         location.reload();
       });
     };
@@ -1293,9 +1299,10 @@
   // 卡住保險：15 秒後還是「載入中」，就顯示原因和「重新整理」（不會一直轉）
   const bootErr = [];
   window.addEventListener('error', e => { if (bootErr.length < 3) bootErr.push((e.message || 'error') + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : '')); });
+  let booted = false;   // LD1：程式都載好以後，畫面上的「載入中」是字庫的進度條，不能蓋掉（蓋掉就永遠停在那裡）
   function watchdog(host) {
     setTimeout(() => {
-      if (!host || !/載入中|同步中/.test(host.textContent) || host.children.length > 1) return;
+      if (booted || !host || !/載入中|同步中/.test(host.textContent) || host.children.length > 1) return;
       const inApp = /Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent);
       host.innerHTML = `<div class="card" style="margin-top:30px;text-align:center"><p><b>載入比平常久…</b></p>
         <p class="muted small">可能是網路比較慢。按下面的按鈕再試一次。${inApp ? '<br>如果是在 LINE 裡面打開的，請按右上角，選「用預設瀏覽器開啟」（Chrome／Safari）會比較順。' : ''}</p>
@@ -1303,14 +1310,18 @@
         <button class="btn primary" onclick="location.reload()">🔄 重新整理</button></div>`;
     }, 15000);
   }
+  const LV = Math.floor(Date.now() / 6e5);   // 每 10 分鐘換一次：剛更新完的時候，不會新舊檔案混在一起
+  const srcOf = src => (/_[0-9a-f]{8}\.js$/.test(src) ? src : src + (src.includes('?') ? '&' : '?') + 'v=' + LV);
+  function ahead1(list) {   // LD1：等雲端回答的時候，先把程式下載好（還不執行）
+    try { for (const s of list) { const l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = srcOf(s); document.head.appendChild(l); } } catch (e) { /* */ }
+  }
   function loadList(list) {
     return new Promise(res => {
       let n = list.length;
       if (!n) return res();
-      const v = Math.floor(Date.now() / 6e5);   // 每 10 分鐘換一次：剛更新完的時候，不會新舊檔案混在一起
       for (const src of list) {
         const s = document.createElement('script');
-        s.src = /_[0-9a-f]{8}\.js$/.test(src) ? src : src + (src.includes('?') ? '&' : '?') + 'v=' + v; s.async = false;
+        s.src = srcOf(src); s.async = false;
         s.onload = s.onerror = () => { if (--n === 0) res(); };
         document.body.appendChild(s);
       }
@@ -1578,10 +1589,10 @@
 
   async function start(list) {
     const host = document.getElementById('app');
-    watchdog(host);
+    watchdog(host); const qk = quickOk(); let old = false; if (on()) ahead1(list);
     const hash = location.hash;
     try { strand(); } catch (e) { console.warn('strand', e); }   // RESET1226
-    let back = false, fresh = false;   // 換成這台記得的另一個人 → 要先跟雲端對齊
+    let skipped = false, back = false, fresh = false;   // 換成這台記得的另一個人 → 要先跟雲端對齊
     const become = async p => { if (p.id === acc.id && on()) return; if (await switchUser(p.id)) { acc = { id: p.id, pw: p.pw, at: Date.now() }; saveAcc(); back = unstash(); fresh = true; } };
     try {
       if (hash === '#switch' || hash === '#kid' || hash === '#who' || hash === '#adult' || /^#go-/.test(hash)) history.replaceState(null, '', location.pathname + location.search);
@@ -1613,17 +1624,19 @@
       try { sessionStorage.setItem(WHO, '1'); } catch (e) { /* */ }
       if (fresh) { host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>'; await firstSync(host, back); }
     } catch (e) { console.warn('switch', e); }
-    try { if (on() && !fresh) { await outCard(host, hash); await adopt(); } await byeCard(host); boot = on() && !fresh; stamp(); } catch (e) { console.warn('out', e); }
+    try { if (on() && !fresh) { await outCard(host, hash); old = lefts(UID()).length > 0; await adopt(); } await byeCard(host); boot = on() && !fresh; stamp(); } catch (e) { console.warn('out', e); }
     try {
       if (!acc.id && !acc.skip && window.SITE && SITE.own) { acc = { skip: true }; saveAcc(); }   // 單字術：沒帳號的直接當訪客進來，不先跳雲端帳號畫面；要登入按首頁或上面的「登入／建立帳號」（2026-12-18 使用者）
       else if (!acc.id && !acc.skip) {
-        await new Promise(res => loginCard(host, { canSkip: true }, async ok => {
+        await new Promise(res => loginCard(host, { canSkip: true }, async (ok, created, pre) => {
           if (!ok) { acc = { skip: true }; saveAcc(); return res(); }
           host.innerHTML = '<p class="muted center" style="margin-top:40px">同步中…</p>';
-          const bk = unstash(); await firstSync(host, bk);
+          const bk = unstash(); await firstSync(host, bk, pre);
           res();
         }));
         host.innerHTML = '<p class="muted center" style="margin-top:40px">載入中…</p>';
+      } else if (on() && !fresh && !old && qk[0] === acc.id + '|' + (meta.cloudT || 0) && Math.abs(Date.now() - qk[1]) < 20000 && !kickedOn) {   // LD1：幾秒前才對齊過、自己重新載入的：先開，等一下在背景再看一次
+        setTimeout(() => { if (on() && !frozen) check(); }, 4000); skipped = lag = true;
       } else if (on() && !fresh && navigator.onLine !== false) {
         // 從另一個網站（單字術 ↔ 冒險版）按按鈕過來：多等一下雲端，進來就是同一份身家（2026-12-19 使用者）
         let cross = /^#go-(kid|adult)$/.test(location.hash);
@@ -1642,9 +1655,9 @@
     } catch (e) { console.warn('sync', e); }
     watchUse(); if (ahead()) meta.dirty = true;
     try { remember(); mountWho(); } catch (e) { console.warn('who', e); }
-    if (on() && !cloud && !KEYS.some(k => get(k) !== null)) { settle({ keys: {} }); setRst(-1); }   // RESET1226 沒連上、這台又是空的：記下是從空的開始，之後只加上新賺的
+    if (on() && !cloud && !skipped && !KEYS.some(k => get(k) !== null)) { settle({ keys: {} }); setRst(-1); }   // RESET1226 沒連上、這台又是空的：記下是從空的開始，之後只加上新賺的
     rstPage = on() ? Math.max(0, seenRst()) : 0; if (mineNow()) put(WHOSE, UID());
-    await loadScripts(list);
+    await loadScripts(list); booted = !!window.CnnRead;
     try { if (sessionStorage.getItem('jhvocab-login')) { sessionStorage.removeItem('jhvocab-login'); if (!on()) openLogin(); } } catch (e) { /* */ }
     if (claimed && on()) { clearTimeout(timer); timer = setTimeout(() => push(false), 300); } else if (meta.dirty) schedule();
     document.addEventListener('visibilitychange', () => {
@@ -1691,6 +1704,6 @@
       go();
     })();
   }, true);
-  window.Sync = { start, mark, fresh, settingsHtml, bindSettings, push, pullKey, mountKids, openLogin, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
+  window.Sync = { start, mark, fresh, quick, settingsHtml, bindSettings, push, pullKey, mountKids, openLogin, get on() { return on(); }, get id() { return acc.id || ''; }, get kid() { return profs().some(p => p.id === acc.id && p.kid); },
     get name() { const p = profs().find(x => x.id === acc.id); return p && p.kid ? p.name : (acc.id || ''); }, get profiles() { return profs().length; }, get isKid() { return isKid(); } };
 })();
